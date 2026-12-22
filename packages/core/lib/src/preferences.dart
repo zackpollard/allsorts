@@ -67,7 +67,7 @@ class Setting<T> extends Observable<T> {
   }
 }
 
-enum ScreensaverKind { pictures, clock, off }
+enum ScreensaverKind { pictures, clock, black, off }
 
 /// What to do on reaching an intro, credits and the like.
 enum SegmentAction { none, ask, skip }
@@ -99,6 +99,7 @@ class DevicePreferences {
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
       screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
       screensaverSeconds = Setting.number(store, 'screensaver_seconds', initial: 30),
+      screensaverBrightness = Setting.number(store, 'screensaver_brightness', initial: 100),
       isScreensaverForAllAges = Setting.flag(store, 'screensaver_all_ages', initial: true);
 
   /// Null plays the best the device can.
@@ -140,6 +141,9 @@ class DevicePreferences {
 
   /// How long each picture stays.
   final Setting<int> screensaverSeconds;
+
+  /// In percent, for whoever leaves the TV on in a dark room.
+  final Setting<int> screensaverBrightness;
   final Setting<bool> isScreensaverForAllAges;
 
   /// Null when it never starts by itself.

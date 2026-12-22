@@ -284,7 +284,7 @@ void main() {
   });
 
   testWidgets('at most three messages stand in the corner', (tester) async {
-    final toasts = Toasts();
+    final toasts = Toasts(isQuiet: () => false);
     for (var i = 0; i < 5; i++) {
       toasts.show(Toast('$i'));
     }

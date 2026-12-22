@@ -71,7 +71,11 @@ class Services {
   late final RefusedFiles refusedFiles;
   late final subtitleShifts = SubtitleShifts(platform.store);
   late final requestsStore = RequestsStore(platform.store);
-  final toasts = Toasts();
+
+  /// A screen that was to be black does not light up for a message.
+  late final toasts = Toasts(
+    isQuiet: () => idle.isIdle.value && preferences.screensaver.value == ScreensaverKind.black,
+  );
 
   /// Whether the TV stands there with nobody using it.
   late final IdleWatch idle;
