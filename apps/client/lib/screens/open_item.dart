@@ -59,6 +59,13 @@ Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionT
   _ => LibraryView(view: view, focusNode: focusNode),
 };
 
+/// The tabs of a library, by what a setting remembers them by. It opens on the first unless someone chose another.
+Map<String, String> describeTabs(BaseItemDto view) => switch (view.collectionType) {
+  CollectionType.livetv => {for (final tab in LiveTvTab.values) tab.id: tab.label},
+  CollectionType.homevideos => describePhotoTabs(),
+  _ => {for (final section in LibrarySection.of(view)) section.stored: describeSection(section, view)},
+};
+
 class _ListScreen extends StatelessWidget {
   const _ListScreen({required this.title, required this.query, this.shape = CardShape.poster});
 

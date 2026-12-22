@@ -43,8 +43,9 @@ enum LibrarySection {
     _ => const [folders],
   };
 
-  /// The setting that holds which one a library opens on.
-  static String startSettingFor(BaseItemDto view) => 'landing-${view.id}';
+  /// The setting that holds which one a library opens on. There is only ever one for live TV.
+  static String startSettingFor(BaseItemDto view) =>
+      view.collectionType == CollectionType.livetv ? 'landing-livetv' : 'landing-${view.id}';
 
   /// The list it shows. Null for those that show rows.
   ItemQuery? queryFor(BaseItemDto view) {

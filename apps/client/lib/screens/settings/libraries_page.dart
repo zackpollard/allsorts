@@ -12,7 +12,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../library_view.dart';
+import '../open_item.dart';
 import 'settings_page.dart';
 
 /// All libraries in their order, hidden ones too, each with what can be set about it.
@@ -111,7 +111,7 @@ class _LibraryRowsState extends State<_LibraryRows> {
   }
 
   List<SettingRow> _settingsFor(BaseItemDto library) {
-    final sections = LibrarySection.of(library);
+    final tabs = describeTabs(library);
     return [
       if (_session.profile.canChange) ...[
         if (_libraries.length > 1)
@@ -127,21 +127,16 @@ class _LibraryRowsState extends State<_LibraryRows> {
         if (hasNews(library))
           SettingRow.flag(_arrangement.isLeftOut(library), label: t('library_leave_out'), icon: AppIcons.home),
       ],
-      if (sections.length > 1)
+      if (tabs.length > 1)
         SettingRow.choice(
           _startOf(library),
           label: t('library_start'),
           icon: AppIcons.look,
           // The first one is written as nothing, as in the official apps.
-          choices: ['', for (final section in sections.skip(1)) section.stored],
-          describe: (stored) => describeSection(_sectionOf(library, stored), library),
+          choices: ['', ...tabs.keys.skip(1)],
+          describe: (id) => tabs[id] ?? tabs.values.first,
         ),
     ];
-  }
-
-  static LibrarySection _sectionOf(BaseItemDto library, String stored) {
-    final sections = LibrarySection.of(library);
-    return sections.where((section) => section.stored == stored).firstOrNull ?? sections.first;
   }
 
   String _describe(BaseItemDto library) {
@@ -149,9 +144,10 @@ class _LibraryRowsState extends State<_LibraryRows> {
       return t('library_hidden');
     }
 
-    final start = _sectionOf(library, _startOf(library).value);
+    final tabs = describeTabs(library);
+    final start = tabs[_startOf(library).value];
     return [
-      if (start != LibrarySection.of(library).first) t('library_starts_on', {'tab': describeSection(start, library)}),
+      if (start != null && start != tabs.values.first) t('library_starts_on', {'tab': start}),
       if (_arrangement.isLeftOut(library).value) t('library_left_out'),
     ].join(' · ');
   }

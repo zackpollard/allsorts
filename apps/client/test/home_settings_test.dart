@@ -10,7 +10,7 @@ const _series = {'Id': 'series', 'Name': 'Series', 'Type': 'CollectionFolder', '
 const _sets = {'Id': 'sets', 'Name': 'Sets', 'Type': 'CollectionFolder', 'CollectionType': 'boxsets'};
 
 /// Keeps the settings of a person the way the server does.
-Map<String, Object?> _newAnswers({bool canChange = true}) {
+Map<String, Object?> _newAnswers({required bool canChange, required List<Map<String, Object?>> libraries}) {
   var configuration = <String, Object?>{'HidePlayedInLatest': true};
   var settings = <String, Object?>{
     'CustomPrefs': {
@@ -40,7 +40,7 @@ Map<String, Object?> _newAnswers({bool canChange = true}) {
       final isAll = request.uri.queryParameters['includeHidden'] == 'true';
       return newPage(
         [
-          for (final view in const [_films, _series, _sets])
+          for (final view in libraries)
             if (isAll || !idsOf('MyMediaExcludes').contains(view['Id'])) view,
         ]..sort((a, b) => order.indexOf(a['Id']).compareTo(order.indexOf(b['Id']))),
       );
@@ -54,10 +54,15 @@ Map<String, Object?> _newAnswers({bool canChange = true}) {
 
 void main() {
   /// Goes to the settings, past [libraries] in the row above, and to the page about home.
-  Future<TestContext> open(WidgetTester tester, {bool canChange = true, String? page}) async {
-    final ctx = TestContext(tester, _newAnswers(canChange: canChange));
+  Future<TestContext> open(
+    WidgetTester tester, {
+    bool canChange = true,
+    List<Map<String, Object?>> libraries = const [_films, _series, _sets],
+    String? page,
+  }) async {
+    final ctx = TestContext(tester, _newAnswers(canChange: canChange, libraries: libraries));
     await ctx.start();
-    await ctx.press([up, for (var i = 0; i < 5; i++) right, down]);
+    await ctx.press([up, for (var i = 0; i < libraries.length + 2; i++) right, down]);
     await ctx.choose('Home');
     if (page != null) {
       await ctx.choose(page);
@@ -147,6 +152,31 @@ void main() {
     expect((saved['CustomPrefs']! as Map)['landing-films'], 'genres');
     await ctx.finish();
   });
+
+  for (final (kind, tab, setting) in [
+    ('livetv', 'Channels', ('landing-livetv', 'channels')),
+    ('homevideos', 'Albums', ('landing-other', 'photoalbums')),
+  ]) {
+    testWidgets('so does a library of $kind', (tester) async {
+      final ctx = await open(
+        tester,
+        page: 'Libraries',
+        libraries: [
+          {'Id': 'other', 'Name': 'Other', 'Type': 'CollectionFolder', 'CollectionType': kind},
+        ],
+      );
+
+      await ctx.press([select]);
+      await ctx.choose('Opens on');
+      await ctx.choose(tab);
+      await ctx.back();
+
+      expect(detailOf(tester, 'Other'), 'Opens on $tab');
+      final saved = ctx.server.requests.lastWhere((request) => request.method == 'POST').body! as Map<String, Object?>;
+      expect((saved['CustomPrefs']! as Map)[setting.$1], setting.$2);
+      await ctx.finish();
+    });
+  }
 
   testWidgets('libraries can become one', (tester) async {
     final ctx = await open(tester, page: 'Combine libraries');
