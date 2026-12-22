@@ -16,14 +16,24 @@ import 'details_screen.dart';
 import 'item_list_view.dart';
 import 'live_tv/live_tv_actions.dart';
 import 'live_tv/live_tv_view.dart';
+import 'music/album_screen.dart';
+import 'music/artist_screen.dart';
+import 'music/music_list_view.dart';
+import 'music/music_view.dart';
 import 'photos/photo_list.dart';
 import 'photos/photo_viewer.dart';
 import 'photos/photos_view.dart';
 import 'library_view.dart';
 
-/// Opens an item the way its kind asks for. With [isReplacing], Back passes over the screen it was opened from.
+/// Opens an item the way its kind asks for. A song on its own is where a mix starts. With [isReplacing], Back
+/// passes over the screen it was opened from.
 void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}) {
   if (openBroadcast(context, item)) {
+    return;
+  }
+
+  if (item.isSong) {
+    unawaited(SessionScope.of(context).music.playMix(item));
     return;
   }
 
@@ -50,6 +60,13 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
   _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
   BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),
   BaseItemKind.photo => PhotoViewer(first: item, load: () => SessionScope.of(context).photos.reelAround(item)),
+  BaseItemKind.musicAlbum => AlbumScreen(albumId: item.id!),
+  BaseItemKind.musicArtist => ArtistScreen(artistId: item.id!),
+  BaseItemKind.musicGenre => MusicListScreen(
+    query: MusicQuery(MusicKind.albums, genreId: item.id),
+    title: item.name ?? '',
+    whole: item,
+  ),
   _ => DetailsScreen(itemId: item.id!),
 };
 
@@ -57,6 +74,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
 Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionType) {
   CollectionType.livetv => LiveTvView(focusNode: focusNode),
   CollectionType.homevideos => PhotosView(view: view, focusNode: focusNode),
+  CollectionType.music => MusicView(view: view, focusNode: focusNode),
   _ => LibraryView(view: view, focusNode: focusNode),
 };
 
@@ -64,6 +82,7 @@ Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionT
 Map<String, String> describeTabs(BaseItemDto view) => switch (view.collectionType) {
   CollectionType.livetv => {for (final tab in LiveTvTab.values) tab.id: tab.label},
   CollectionType.homevideos => describePhotoTabs(),
+  CollectionType.music => describeMusicTabs(),
   _ => {for (final section in LibrarySection.of(view)) section.stored: describeSection(section, view)},
 };
 

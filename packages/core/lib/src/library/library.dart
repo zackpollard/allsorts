@@ -26,6 +26,7 @@ class Library {
     CollectionType.books,
     CollectionType.musicvideos,
     CollectionType.playlists,
+    CollectionType.music,
     CollectionType.folders,
     CollectionType.livetv,
     CollectionType.unknown,

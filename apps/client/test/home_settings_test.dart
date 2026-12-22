@@ -156,6 +156,7 @@ void main() {
   for (final (kind, tab, setting) in [
     ('livetv', 'Channels', ('landing-livetv', 'channels')),
     ('homevideos', 'Albums', ('landing-other', 'photoalbums')),
+    ('music', 'Albums', ('landing-other', 'albums')),
   ]) {
     testWidgets('so does a library of $kind', (tester) async {
       final ctx = await open(

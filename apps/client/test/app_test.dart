@@ -622,6 +622,8 @@ void main() {
       for (final colours in PageColours.values) 'page_colours_${keyOf(colours)}',
       for (final view in ComicView.values) 'comic_pages_${keyOf(view)}',
       for (final direction in ReadingDirection.values) 'reading_direction_${keyOf(direction)}',
+      for (final sort in MusicSort.values)
+        if (sort != MusicSort.albumArtist) 'sort_${sort.name}',
     };
 
     expect(strings.difference(used), isEmpty, reason: 'unused texts');

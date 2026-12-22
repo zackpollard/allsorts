@@ -165,7 +165,11 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     if (isOnTop) {
       _navigator.pop();
     }
-    openItem(_navigator.context, item);
+    // Looking at a song on a phone is no reason to play it here.
+    openItem(
+      _navigator.context,
+      item.isSong && item.albumId != null ? BaseItemDto.of(id: item.albumId, type: BaseItemKind.musicAlbum) : item,
+    );
     _shown = _top;
     _shownId = item.id;
   }

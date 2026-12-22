@@ -1,3 +1,4 @@
+import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
@@ -346,6 +347,22 @@ void main() {
   });
 
   group('the sign', () {
+    testWidgets('is reached with Up, opens the screen, and gives the remote back', (tester) async {
+      final ctx = await _listen(tester);
+      await ctx.back();
+      expect(find.byType(NowPlayingScreen), findsNothing);
+      expect(find.text('Song 1'), findsOneWidget);
+
+      await ctx.press([up, up, select]);
+
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await ctx.back();
+      await ctx.back();
+      await ctx.press([down]);
+      expect(tester.widgetList<ItemCard>(find.byType(ItemCard)).any((card) => card.isFocused), isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('stays away from the player for films, and goes when the music does', (tester) async {
       final ctx = await _listen(tester);
       await ctx.back();

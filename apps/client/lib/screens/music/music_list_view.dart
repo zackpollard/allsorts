@@ -1,0 +1,314 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/button_row.dart';
+import '../../components/item_card.dart';
+import '../../components/item_grid.dart';
+import '../../components/letter_rail.dart';
+import '../../components/observe.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../input/remote.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+import '../filter_menu.dart';
+import '../item_menu.dart';
+import '../open_item.dart';
+import '../play_item.dart';
+import 'music_sort.dart';
+import 'song_list.dart';
+
+/// A list of music as a screen of its own.
+class MusicListScreen extends StatelessWidget {
+  const MusicListScreen({super.key, required this.query, required this.title, this.whole});
+
+  final MusicQuery query;
+  final String title;
+  final BaseItemDto? whole;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: Padding(
+      padding: const EdgeInsets.only(top: Sizes.titleTop),
+      child: MusicListView(query: query, title: title, whole: whole),
+    ),
+  );
+}
+
+/// Albums, artists, songs, playlists or genres, with ways to order and narrow them down above.
+class MusicListView extends StatefulWidget {
+  const MusicListView({super.key, required this.query, this.title, this.whole, this.focusNode});
+
+  /// Where the list starts. The viewer can change its order and filters.
+  final MusicQuery query;
+  final String? title;
+
+  /// What all of this belongs to, such as a genre. Play then plays that.
+  final BaseItemDto? whole;
+
+  /// Where focus goes when coming from the navigation above.
+  final FocusNode? focusNode;
+
+  @override
+  State<MusicListView> createState() => _MusicListViewState();
+}
+
+class _MusicListViewState extends State<MusicListView> {
+  /// Fewer than this are found by looking.
+  static const _lettersFrom = 40;
+
+  late final Session _session = SessionScope.of(context);
+  late final _sort = _session.musicLibrary.sortOf(widget.query.parentId, _kind);
+  late final _isReversed = _session.musicLibrary.isReversed(widget.query.parentId, _kind);
+
+  /// Kept for the lists of a library, as with those of films.
+  late final Setting<FilterChoices>? _choices = switch (widget.query.parentId) {
+    final String id => _session.preferences.listChoices('$id-${_kind.name}'),
+    null => null,
+  };
+  late final FilterOptions _options = _session.musicLibrary.filterOptions(widget.query);
+  final _ownListNode = FocusNode();
+  final _toolsNode = FocusNode();
+  final _letterNode = FocusNode();
+  late MusicQuery _query = _kind.sorts.isEmpty
+      ? widget.query.copyWith(choices: _choices?.value)
+      : widget.query.copyWith(sort: _sort.value, isReversed: _isReversed.value, choices: _choices?.value);
+  late PagedList<BaseItemDto> _items = _session.musicLibrary.list(_query);
+  late final void Function() _stopLibrary;
+
+  MusicKind get _kind => widget.query.kind;
+
+  FocusNode get _listNode => widget.focusNode ?? _ownListNode;
+
+  bool get _isNarrowed => !_query.choices.isEmpty || _query.startsWith != null;
+
+  bool get _hasLetters {
+    final isLong = _letterNode.hasFocus || _query.startsWith != null || (_items.total ?? 0) >= _lettersFrom;
+    return _kind.hasLetters && isLong;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _stopLibrary = _session.library.revision.listen((_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _stopLibrary();
+    _ownListNode.dispose();
+    _toolsNode.dispose();
+    _letterNode.dispose();
+    super.dispose();
+  }
+
+  /// A random list would be another one each time.
+  void _refresh() {
+    if (_query.sort != MusicSort.random) {
+      _items.refresh();
+    }
+  }
+
+  void _show(MusicQuery query) => setState(() {
+    _query = query;
+    _items = _session.musicLibrary.list(query);
+  });
+
+  Future<void> _chooseSort() async {
+    final chosen = await chooseMusicSort(context, _query);
+    if (chosen != null && mounted) {
+      _sort.value = chosen.sort;
+      _isReversed.value = chosen.isReversed;
+      _show(chosen);
+    }
+  }
+
+  Future<void> _chooseFilters() => showFilterMenu(
+    context,
+    groups: _kind.filterGroups,
+    choices: _query.choices,
+    options: _options,
+    onChanged: _filter,
+  );
+
+  void _filter(FilterChoices choices) {
+    _show(_query.copyWith(choices: choices));
+    _choices?.value = choices;
+  }
+
+  void _reset() {
+    _show(_query.copyWith(choices: const FilterChoices(), startsWith: () => null));
+    _choices?.value = const FilterChoices();
+  }
+
+  void _play() {
+    final music = _session.music;
+    if (widget.whole case final BaseItemDto whole) {
+      unawaited(music.play(whole));
+    } else if (_kind == MusicKind.songs) {
+      unawaited(music.playFrom(_items, 0));
+    }
+  }
+
+  void _shuffle() {
+    final music = _session.music;
+    unawaited(switch (widget.whole) {
+      final BaseItemDto whole => music.play(whole, isShuffled: true),
+      null when _kind == MusicKind.songs => music.playShuffled(_query),
+      null => music.playShuffled(MusicQuery(MusicKind.songs, parentId: _query.parentId)),
+    });
+  }
+
+  void _playMix() => unawaited(_session.music.playMix(widget.whole!));
+
+  List<RowAction> _tools() {
+    final hasSongs = (_items.total ?? 0) > 0;
+    // Playing all of a genre is not what a narrowed list says.
+    final isPlayable = _kind == MusicKind.songs || (widget.whole != null && !_isNarrowed);
+    final filters = _query.choices.count;
+    return [
+      if (hasSongs && isPlayable) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _play),
+      // Mixing all songs of the library is only what a list of albums says when all of them are there.
+      if (hasSongs && (isPlayable || (_kind == MusicKind.albums && !_isNarrowed)))
+        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: _shuffle),
+      if (hasSongs && widget.whole != null && !_isNarrowed)
+        RowAction(label: t('instant_mix'), icon: AppIcons.mix, onSelect: _playMix),
+      if (_kind.sorts.isNotEmpty)
+        RowAction(
+          label: '${t('sort')}: ${describeMusicSort(_query.sort)}',
+          icon: _query.sort == MusicSort.random
+              ? AppIcons.sort
+              : (_query.order == SortOrder.ascending ? AppIcons.ascending : AppIcons.descending),
+          onSelect: () => unawaited(_chooseSort()),
+        ),
+      if (_kind.filterGroups.isNotEmpty)
+        RowAction(
+          label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
+          icon: AppIcons.filter,
+          isOn: filters > 0,
+          onSelect: () => unawaited(_chooseFilters()),
+        ),
+    ];
+  }
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.up when (_listNode.hasFocus || _letterNode.hasFocus) && _toolsNode.context != null:
+        _toolsNode.requestFocus();
+      case RemoteKey.down when _toolsNode.hasFocus:
+        _listNode.requestFocus();
+      case RemoteKey.right when _listNode.hasFocus && _hasLetters:
+        _letterNode.requestFocus();
+      // The top of a long list can be far away.
+      case RemoteKey.left when _listNode.hasFocus && _kind == MusicKind.songs && _toolsNode.context != null:
+        _toolsNode.requestFocus();
+      case RemoteKey.left when _letterNode.hasFocus:
+        _listNode.requestFocus();
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.title case final String title)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 16),
+            child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        Observe(_items.revision, builder: (_, _) => _bar()),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(child: _content()),
+              PositionedDirectional(
+                top: 0,
+                bottom: 20,
+                end: 4,
+                child: Observe(_items.revision, builder: (_, _) => _letters()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _bar() {
+    final tools = _tools();
+    if (tools.isEmpty) {
+      return const SizedBox();
+    }
+
+    final total = _items.total ?? 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 16),
+      child: Row(
+        children: [
+          ButtonRow(focusNode: _toolsNode, actions: tools),
+          const Spacer(),
+          if (total > 0)
+            Text(plural(_kind == MusicKind.songs ? 'song_count' : 'items', total), style: TextStyles.small),
+        ],
+      ),
+    );
+  }
+
+  Widget _letters() => _hasLetters
+      ? LetterRail(
+          selected: _query.startsWith,
+          focusNode: _letterNode,
+          onSelect: (letter) => _show(_query.copyWith(startsWith: () => letter)),
+        )
+      : const SizedBox();
+
+  Widget _content() {
+    final emptyMessage = _isNarrowed ? t('list_no_match') : null;
+    final emptyAction = _isNarrowed ? RowAction(label: t('filter_reset'), onSelect: _reset) : null;
+    if (_kind == MusicKind.songs) {
+      return SongList(
+        key: ObjectKey(_items),
+        songs: _items,
+        focusNode: _listNode,
+        isAutofocused: true,
+        hasAlbums: true,
+        emptyMessage: emptyMessage,
+        emptyAction: emptyAction,
+        onSelect: (index) => unawaited(_session.music.playFrom(_items, index)),
+        onHold: _openMenu,
+      );
+    }
+
+    return ItemGrid(
+      items: _items,
+      shape: switch (_kind) {
+        MusicKind.artists || MusicKind.albumArtists => CardShape.round,
+        MusicKind.genres => CardShape.wide,
+        _ => CardShape.square,
+      },
+      focusNode: _listNode,
+      isAutofocused: true,
+      emptyMessage: emptyMessage,
+      emptyAction: emptyAction,
+      onSelect: (item) => openItem(context, item),
+      onHold: (item) => unawaited(showItemMenu(context, item)),
+      onPlay: (item) => playWithKey(context, item),
+    );
+  }
+
+  void _openMenu(int index) {
+    if (_items[index] case final BaseItemDto song) {
+      unawaited(showItemMenu(context, song));
+    }
+  }
+}

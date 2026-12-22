@@ -48,6 +48,7 @@ void main() {
     ('livetv', 'schedule'),
     ('homevideos', 'photoalbums'),
     ('playlists', 'favorites'),
+    ('music', 'songs'),
   ]) {
     testWidgets('a library of $kind opens from its picture as it does from the row above', (tester) async {
       final ctx = TestContext(tester, {
