@@ -35,7 +35,6 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   late final IdleWatch _idle = ServicesScope.of(context).idle;
   late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
-  late final StreamSubscription<ServerEvent> _changes;
   Timer? _ticker;
   Timer? _refresh;
   Route<void>? _video;
@@ -57,8 +56,9 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
       _music.notices.listen(_onNotice).cancel,
+      _session.events.all.listen(_onEvent).cancel,
+      _session.changes.stream.listen(_onChange).cancel,
     ];
-    _changes = _session.events.all.listen(_onEvent);
     _session.events.open();
     WidgetsBinding.instance.addObserver(this);
   }
@@ -70,7 +70,6 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       stop();
     }
     _awake?.call();
-    unawaited(_changes.cancel());
     unawaited(_session.events.close());
     _ticker?.cancel();
     _refresh?.cancel();
@@ -113,13 +112,20 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
 
   /// Changes come in bursts, so wait for the end.
   void _refreshSoon(LibraryChange change) {
-    _pending = switch (_pending) {
-      final LibraryChange pending => pending + change,
-      null => change,
-    };
+    _remember(change);
     _refresh?.cancel();
     _refresh = Timer(refreshDelay, _refreshNow);
   }
+
+  void _onChange(LibraryChange change) {
+    _remember(change);
+    _refreshNow();
+  }
+
+  void _remember(LibraryChange change) => _pending = switch (_pending) {
+    final LibraryChange pending => pending + change,
+    null => change,
+  };
 
   /// Behind a video nobody sees it, so it waits until the video is over.
   void _refreshNow() {
@@ -130,6 +136,13 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
 
     _pending = null;
     _session.library.markChanged(change);
+  }
+
+  /// The server is about to hear where the video stopped, which changes the same lists once more.
+  void _refreshAfterVideo() {
+    _video = null;
+    _refresh?.cancel();
+    _refresh = Timer(refreshDelay, _refreshNow);
   }
 
   void _follow() {
@@ -170,9 +183,8 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       widget.navigator.currentState!.push(route).then((_) {
         // Someone left the screen, rather than the video being over.
         if (_video == route) {
-          _video = null;
+          _refreshAfterVideo();
           unawaited(_player.stop());
-          _refreshNow();
         }
       }),
     );
@@ -181,13 +193,12 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   /// Also takes away a menu that is still open over the video.
   void _hide() {
     final route = _video!;
-    _video = null;
+    _refreshAfterVideo();
     if (route.isActive) {
       widget.navigator.currentState!
         ..popUntil((other) => other == route)
         ..pop();
     }
-    _refreshNow();
   }
 
   /// A video that was on has to be out of the way first.

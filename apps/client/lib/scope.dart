@@ -170,6 +170,7 @@ class Session {
     library: library,
     playback: player.playback,
     logger: _services.logger,
+    onAdded: () => changes.add(const LibraryChange.anything()),
   );
 
   /// Songs and videos behind the pages of titles, which make way for [player].
@@ -241,6 +242,9 @@ class Session {
     onDeleted: () => unawaited(_services.checkSignIn(account.token!)),
   );
 
+  /// What playing changed, for [SessionHost] to pass on to the library once no video hides the pages.
+  final changes = StreamController<LibraryChange>.broadcast();
+
   /// Parts of the first screen that someone asked for from elsewhere.
   final places = StreamController<Place>.broadcast();
 
@@ -293,11 +297,11 @@ class Session {
     await profile.load();
   }
 
-  /// Favourite channels can come first, so another favourite moves them. So does having watched one, but the
-  /// channel keys need the list to stay as it is until the server says so after the video.
+  /// Favourite channels can come first, so another favourite moves them. So does having watched one, which only
+  /// gets here after the video, because the channel keys need the list to stay as it is.
   Guide _newGuide() {
     final guide = Guide(liveTv: liveTv, logger: _services.logger);
-    library.revision.listen((_) => library.change.isWatched ? null : guide.channels.value.refresh());
+    library.revision.listen((_) => guide.channels.value.refresh());
     return guide;
   }
 
@@ -326,8 +330,7 @@ class Session {
           logger: _services.logger,
           queue: queue,
           // Songs change nothing worth loading every list again for, and there are many of them.
-          onStopped: () =>
-              music.song.value?.isSong ?? false ? null : library.markChanged(const LibraryChange.watched()),
+          onStopped: () => music.song.value?.isSong ?? false ? null : changes.add(const LibraryChange.watched()),
         ),
         logger: _services.logger,
         turns: _services.playerTurns,

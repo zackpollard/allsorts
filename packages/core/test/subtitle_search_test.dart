@@ -13,14 +13,20 @@ void main() {
 
   late TestContext ctx;
   late HeldTimers timers;
-  late Library library;
   late SubtitleSearch sut;
+  late int arrivals;
   setUp(() async {
     ctx = TestContext();
     timers = HeldTimers();
     final client = ctx.server.client();
-    library = Library(client: client, logger: ctx.logger);
-    sut = SubtitleSearch(client: client, library: library, playback: ctx.sut.playback, logger: ctx.logger);
+    arrivals = 0;
+    sut = SubtitleSearch(
+      client: client,
+      library: Library(client: client, logger: ctx.logger),
+      playback: ctx.sut.playback,
+      logger: ctx.logger,
+      onAdded: () => arrivals++,
+    );
     ctx.server.answers
       ..['GET /Items/e1/RemoteSearch/Subtitles/eng'] = [found.json]
       ..['POST /Items/e1/RemoteSearch/Subtitles/sub1'] = 204
@@ -76,16 +82,15 @@ void main() {
     expect(ctx.sut.playback.state.value.subtitleIndex, isNull);
   });
 
-  test('brings lists up to date for a video that does not play', () async {
+  test('says that something was added for a video that does not play', () async {
     await ctx.sut.playback.stop();
-    final before = library.revision.value;
     final done = add();
     await pumpEventQueue();
     addFile();
     timers.fire();
 
     expect(await done, isTrue);
-    expect(library.revision.value, before + 1);
+    expect(arrivals, 1);
     expect(ctx.sut.playback.state.value.subtitleIndex, isNull);
   });
 

@@ -12,15 +12,18 @@ class SubtitleSearch {
     required Library library,
     required Playback playback,
     required Logger logger,
+    required void Function() onAdded,
   }) : _client = client,
        _library = library,
        _playback = playback,
-       _logger = logger;
+       _logger = logger,
+       _onAdded = onAdded;
 
   final JellyfinClient _client;
   final Library _library;
   final Playback _playback;
   final Logger _logger;
+  final void Function() _onAdded;
 
   /// Where the next search starts, because one is rarely enough.
   String? lastLanguage;
@@ -57,7 +60,7 @@ class SubtitleSearch {
         continue;
       }
 
-      _library.markChanged();
+      _onAdded();
       final PlaybackState(:source, :phase) = _playback.state.value;
       if (source?.id == version.id && phase != PlaybackPhase.stopped) {
         _playback.updateItem(fresh);

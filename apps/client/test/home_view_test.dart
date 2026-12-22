@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
@@ -285,6 +287,26 @@ void main() {
 
     await ctx.back();
     expect(ctx.server.to('/Items/Latest').length, greaterThan(asked));
+    await ctx.finish();
+  });
+
+  testWidgets('loads nothing between two videos, and once when the last is over', (tester) async {
+    final ctx = TestContext(tester, {'GET /Items/m1': newFilm(1), 'GET /Items/m2': newFilm(2)});
+    await ctx.start();
+    int asked() => ctx.server.to('/UserItems/Resume').length;
+    final before = asked();
+
+    unawaited(ctx.session.player.playAll([BaseItemDto(newFilm(1)), BaseItemDto(newFilm(2))]));
+    await ctx.settle();
+    unawaited(ctx.session.player.next());
+    await ctx.settle(const Duration(seconds: 10));
+    expect(ctx.platform.player.sessions, hasLength(2));
+    expect(asked(), before);
+
+    await ctx.back();
+    expect(asked(), before + 1);
+    await ctx.settle(const Duration(seconds: 4));
+    expect(asked(), before + 1);
     await ctx.finish();
   });
 }
