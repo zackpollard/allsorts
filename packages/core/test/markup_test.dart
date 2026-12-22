@@ -252,6 +252,15 @@ void main() {
       expect(parts.map((part) => (part.first as TextBlock).heading), everyElement(2));
     });
 
+    test('puts only so many pictures in a part, because each has to be measured', () {
+      final chapter = read([for (var i = 0; i < 50; i++) '<p>$i</p><img src="$i.jpg"/>'].join());
+
+      final parts = chapter.parts;
+
+      expect(parts.expand((part) => part), chapter.blocks);
+      expect(parts.map((part) => part.whereType<PictureBlock>().length), [20, 20, 10]);
+    });
+
     test('has one empty part when there is nothing in it', () {
       expect(read('').parts, [isEmpty]);
       expect(read('').length, 0);

@@ -97,19 +97,27 @@ class BookChapter {
   List<List<BookBlock>> get parts {
     final parts = <List<BookBlock>>[];
     var part = <BookBlock>[];
+    var pictures = 0;
     for (final block in blocks) {
       final size = part.isEmpty ? 0 : block.start - part.first.start;
       final isHeading = block is TextBlock && block.heading > 0;
-      if (size > _partLength || isHeading && size > _partLength ~/ 2) {
+      final isPicture = block is PictureBlock;
+      final isFull = size > _partLength || isPicture && pictures == _partPictures;
+      if (isFull || isHeading && size > _partLength ~/ 2) {
         parts.add(part);
         part = [];
+        pictures = 0;
       }
       part.add(block);
+      pictures += isPicture ? 1 : 0;
     }
     return [...parts, if (part.isNotEmpty || parts.isEmpty) part];
   }
 
   static const _partLength = 40000;
+
+  /// The size of each has to be fetched before the first page can be laid out.
+  static const _partPictures = 20;
 }
 
 /// Turns one file of a book into blocks. [path] is where it is, because pictures are named from there.
