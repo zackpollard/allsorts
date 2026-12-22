@@ -102,6 +102,9 @@ Future<void> endVideo(TestContext ctx) async {
   session.sink.add(const PlayerEnded());
 }
 
+/// Fails when anything is asked of it.
+class _OtherDevice extends Fake implements PlaybackDirector {}
+
 void main() {
   group('library', () {
     testWidgets('shows folders first and opens them', (tester) async {
@@ -540,6 +543,19 @@ void main() {
       expect(shown(tester), 'Photo 5');
       await watch(ctx, const Duration(milliseconds: 5500));
       expect(shown(tester), 'Photo 6');
+      await ctx.finish();
+    });
+
+    testWidgets('passes by videos while another device plays', (tester) async {
+      final ctx = await startShow(tester);
+      ctx.session.player.director = _OtherDevice();
+      await ctx.press([right, right, right]);
+      await watch(ctx, Duration.zero);
+      expect(shown(tester), 'Photo 4');
+
+      await watch(ctx, const Duration(milliseconds: 5500));
+
+      expect(shown(tester), 'Photo 5');
       await ctx.finish();
     });
 

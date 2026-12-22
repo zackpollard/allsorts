@@ -99,6 +99,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   bool get _isVideo => _item?.type == BaseItemKind.video;
 
+  /// A slideshow does not send its videos to another device or a group. There it shows just their picture.
+  bool get _isShownVideo => _isVideo && _session.player.director == null;
+
   /// No menu or video is over it, and the app is in view.
   bool get _isInFront {
     final state = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
@@ -177,7 +180,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     }
 
     widget.onMove?.call(reel.index - _firstIndex);
-    if (_isRunning && _isVideo) {
+    if (_isRunning && _isShownVideo) {
       _play(isPartOfShow: true);
       return;
     }
@@ -314,7 +317,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     }
 
     _hideOverlay();
-    _isVideo ? _play(isPartOfShow: true) : _advanceSoon();
+    _isShownVideo ? _play(isPartOfShow: true) : _advanceSoon();
   }
 
   /// In place: the video comes up over the picture and gives way to it again.
