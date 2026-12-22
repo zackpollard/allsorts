@@ -61,10 +61,10 @@ void main() {
         final before = ctx.liveTv.revision.value;
 
         for (var i = 0; i < 200; i++) {
-          ctx.line.say(SessionMessageType.timerCreated);
+          ctx.line.emit(SessionMessageType.timerCreated);
         }
         await timers.elapse(timerQuiet ~/ 2);
-        ctx.line.say(SessionMessageType.seriesTimerCreated);
+        ctx.line.emit(SessionMessageType.seriesTimerCreated);
         await pumpEventQueue();
         await timers.elapse(timerQuiet ~/ 2);
         expect(ctx.liveTv.revision.value, before);

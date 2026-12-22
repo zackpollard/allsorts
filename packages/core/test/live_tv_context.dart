@@ -1,34 +1,10 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fake_line.dart';
 import 'fakes.dart';
 import 'playback_test.dart' show FakePlayer, testCapabilities;
 
 export 'fakes.dart' show HeldTimers;
-
-/// Hands out a line to the server that tests can speak on.
-class FakeLine implements ApiSocketConnector, ApiSocket {
-  StreamController<Object?> _incoming = StreamController();
-
-  void say(SessionMessageType type) => _incoming.add({'MessageType': type.value, 'Data': const <String, Object?>{}});
-
-  @override
-  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
-    _incoming = StreamController();
-    return this;
-  }
-
-  @override
-  Stream<Object?> get messages => _incoming.stream;
-
-  @override
-  void send(Object message) {}
-
-  @override
-  Future<void> close() async => unawaited(_incoming.close());
-}
 
 Map<String, Object?> newChannel(int number) => {
   'Id': 'c$number',
