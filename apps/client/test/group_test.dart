@@ -176,7 +176,7 @@ void main() {
     await ctx.press([down, select]);
     await ctx.press([select]);
     await ctx.press([down, right, right, right, right, right, select]);
-    await ctx.press([for (var i = 0; i < 8; i++) down, up, select]);
+    await ctx.choose('Watch together');
     expect(find.text("Ada's group"), findsOneWidget);
 
     await ctx.press([down, down, select]);

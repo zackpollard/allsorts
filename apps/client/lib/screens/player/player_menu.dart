@@ -13,6 +13,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../people_screen.dart';
 import '../remote/device_panel.dart';
 import '../remote/group_panel.dart';
 import '../settings/playback_settings.dart';
@@ -240,6 +241,7 @@ class PlayerMenu {
         option(openDevices, t('play_on'), AppIcons.cast),
         if (_session.syncPlay.canJoin)
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
+        option(_switchPerson, t('switch_person'), AppIcons.switchPerson, _session.account.userName),
         option(_switchInfo, t('playback_info'), AppIcons.info, t(hasInfo() ? 'on' : 'off')),
       ],
     );
@@ -247,6 +249,16 @@ class PlayerMenu {
       await choice.value(context);
     }
   }
+
+  /// What follows covers the video, so it waits for whoever stays after all. The others in a group do not have to.
+  Future<void> _switchPerson(BuildContext context) => choosePerson(
+    context,
+    onChoice: () {
+      if (_player.director == null) {
+        unawaited(_player.pause());
+      }
+    },
+  );
 
   Future<void> _adjustTiming(BuildContext context) {
     onPanelGone();

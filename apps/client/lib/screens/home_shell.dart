@@ -91,23 +91,12 @@ class _Tab {
   final Widget Function(FocusNode node) builder;
 }
 
-/// The other people first, because switching is what this menu is for.
-Future<void> _openPeople(BuildContext context) async {
+/// With what else people do together, because this is the menu of the person.
+Future<void> _openPeople(BuildContext context) {
   final Session(:syncPlay, :devices) = SessionScope.of(context);
-  final accounts = ServicesScope.of(context).accounts;
-  final active = SessionScope.of(context).account;
-  final others = accounts.all.value.where((account) => account.id != active.id);
-  final choice = await showOptions<void Function()>(
+  return choosePerson(
     context,
-    title: active.userName,
-    options: [
-      for (final account in others)
-        Option(
-          value: () => unawaited(switchTo(context, account)),
-          label: account.userName,
-          detail: account.isSignedOut ? t('signed_out') : account.serverName,
-          picture: Avatar(account: account, size: 38),
-        ),
+    more: [
       if (syncPlay.canJoin)
         Option(
           value: () => unawaited(openGroups(context)),
@@ -121,13 +110,8 @@ Future<void> _openPeople(BuildContext context) async {
         detail: devices.current.value?.name,
         icon: AppIcons.cast,
       ),
-      Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
-      Option(value: () => unawaited(managePeople(context)), label: t('manage_people'), icon: AppIcons.person),
     ],
   );
-  if (context.mounted) {
-    choice?.value();
-  }
 }
 
 class _Tabs extends StatefulWidget {

@@ -204,7 +204,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-1: switch between people
 
-- Several people can be signed in on one device. Switching takes a few presses, from a place that is always visible.
+- Several people can be signed in on one device. Switching takes a few presses, from a place that is always visible. Over a video it is in "More". The video waits there while someone enters a PIN, unless others are watching along.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
 - Removing someone also forgets what they chose and searched for on this device. Someone the server has signed out keeps that.

@@ -221,6 +221,59 @@ void main() {
     await ctx.finish();
   });
 
+  group('switching during a video', () {
+    Future<TestContext> start(WidgetTester tester, {String? pin}) async {
+      final ctx = await _start(tester, [
+        _newAccount('u1', 'Zed'),
+        _newAccount('u2', 'Amy', pin: pin),
+      ], isAskingWho: false);
+      await ctx.services.accounts.activate(ctx.services.accounts.find('s1/u1'));
+      await ctx.settle();
+      await ctx.play(newFilm(1));
+      await tester.tap(find.text('More'));
+      await ctx.settle();
+      await ctx.choose('Switch person');
+      return ctx;
+    }
+
+    testWidgets('closes it and starts at the first screen of the other person', (tester) async {
+      final ctx = await start(tester);
+
+      await ctx.choose('Amy');
+
+      expect(ctx.services.accounts.active.value?.userName, 'Amy');
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(ctx.platform.player.sessions.single.log, contains('close'));
+      await ctx.finish();
+    });
+
+    testWidgets('pauses it for the PIN, and leads back to it without one', (tester) async {
+      final ctx = await start(tester, pin: '1234');
+
+      await ctx.choose('Amy');
+      expect(find.byType(PinScreen), findsOneWidget);
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+      await ctx.back();
+
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(ctx.services.accounts.active.value?.userName, 'Zed');
+      await ctx.finish();
+    });
+
+    testWidgets('leads back to it from managing people', (tester) async {
+      final ctx = await start(tester);
+
+      await ctx.choose('Manage people');
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.press([select]);
+
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
   group('managing people', () {
     testWidgets('leads back to where someone was', (tester) async {
       final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')], isAskingWho: false);

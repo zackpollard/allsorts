@@ -10,6 +10,7 @@ import '../components/card_row.dart';
 import '../components/dialog.dart';
 import '../components/focus_frame.dart';
 import '../components/observe.dart';
+import '../components/option_menu.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -18,6 +19,37 @@ import '../theme.dart';
 import 'connect_screen.dart';
 import 'find_server.dart';
 import 'pin_screen.dart';
+
+/// Lets someone change who is using the app. The other people come first, because that is what this menu is for.
+/// [onChoice] is called before anything takes the place of what is on the screen.
+Future<void> choosePerson(
+  BuildContext context, {
+  List<Option<VoidCallback>> more = const [],
+  VoidCallback? onChoice,
+}) async {
+  final active = SessionScope.of(context).account;
+  final others = ServicesScope.of(context).accounts.all.value.where((account) => account.id != active.id);
+  final choice = await showOptions(
+    context,
+    title: active.userName,
+    options: [
+      for (final account in others)
+        Option(
+          value: () => unawaited(switchTo(context, account)),
+          label: account.userName,
+          detail: account.isSignedOut ? t('signed_out') : account.serverName,
+          picture: Avatar(account: account, size: 38),
+        ),
+      ...more,
+      Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
+      Option(value: () => unawaited(managePeople(context)), label: t('manage_people'), icon: AppIcons.person),
+    ],
+  );
+  if (choice != null && context.mounted) {
+    onChoice?.call();
+    choice.value();
+  }
+}
 
 /// Changes who is using the app, asking for their PIN if they have one. Someone the server has signed
 /// out signs in again first.
@@ -36,7 +68,7 @@ Future<void> switchTo(BuildContext context, Account account) async {
   }
 
   if (accounts.active.value?.id == account.id && context.mounted) {
-    return Navigator.of(context).popUntil((route) => route.isFirst);
+    return Navigator.of(context).pop();
   }
 
   await accounts.activate(account);

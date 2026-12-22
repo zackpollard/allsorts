@@ -444,7 +444,7 @@ void main() {
       final ctx = await play(tester);
       await open(ctx, 5);
 
-      await ctx.press([down, down, down, down, down, down, select]);
+      await ctx.choose('Playback information');
       expect(find.byType(PlaybackInfo), findsOneWidget);
       expect(find.text('The original file'), findsOneWidget);
       expect(find.textContaining('23.976 fps'), findsOneWidget);
