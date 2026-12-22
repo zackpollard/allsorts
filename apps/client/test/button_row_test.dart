@@ -95,4 +95,32 @@ void main() {
 
     expect(highlighted(tester), 'Audio');
   });
+
+  testWidgets('a quiet row keeps its place when a button comes in front while a menu is open', (tester) async {
+    final row = FocusNode();
+    final menu = FocusNode();
+    addTearDown(row.dispose);
+    addTearDown(menu.dispose);
+    Widget newRow(List<String> labels) => Column(
+      children: [
+        ButtonRow(
+          focusNode: row,
+          isAutofocused: true,
+          isQuiet: true,
+          actions: [for (final label in labels) newAction(label)],
+        ),
+        Focus(focusNode: menu, child: const SizedBox()),
+      ],
+    );
+    await show(tester, newRow(['Audio', 'More']));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    menu.requestFocus();
+    await tester.pumpAndSettle();
+
+    await show(tester, newRow(['Go to live', 'Audio', 'More']));
+    row.requestFocus();
+    await tester.pumpAndSettle();
+
+    expect(highlighted(tester), 'More');
+  });
 }

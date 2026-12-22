@@ -72,12 +72,14 @@ class _ButtonRowState extends State<ButtonRow> {
 
   List<GlobalKey> _newKeys() => [for (final _ in widget.actions) GlobalKey()];
 
-  int get _start => _startOf(widget);
+  /// What is open, in a row for navigation.
+  static RowAction? _openIn(ButtonRow row) =>
+      row.isQuiet ? row.actions.where((action) => action.isOn).firstOrNull : null;
 
-  static int _startOf(ButtonRow row) {
-    final on = row.actions.indexWhere((action) => action.isOn);
-    return row.isQuiet && on > 0 ? on : 0;
-  }
+  int get _start => switch (_openIn(widget)) {
+    final RowAction open => widget.actions.indexOf(open),
+    null => 0,
+  };
 
   @override
   void didUpdateWidget(ButtonRow old) {
@@ -86,10 +88,9 @@ class _ButtonRowState extends State<ButtonRow> {
       _keys = _newKeys();
     }
 
-    final oldStart = old.actions.elementAtOrNull(_startOf(old))?.label;
-    final hasNewStart = oldStart != widget.actions.elementAtOrNull(_start)?.label;
-    // Someone who is elsewhere, or has not been here yet, comes in at the start.
-    _index = !_hasFocus && (!_wasReached || (widget.isQuiet && hasNewStart))
+    final isOtherOpen = _openIn(old)?.label != _openIn(widget)?.label;
+    // Someone who is elsewhere comes in at what was opened since, and someone who has not been here yet at the start.
+    _index = !_hasFocus && (!_wasReached || isOtherOpen)
         ? _start
         : followHighlight(
             _index,
