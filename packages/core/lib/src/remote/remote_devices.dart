@@ -74,7 +74,7 @@ class RemoteDevices {
   void start() {
     final sessions = _events.on(SessionMessageType.sessions).listen(_onSessions);
     // Whoever sends something here wants it to play here. Two devices could pass it back and forth for ever.
-    final plays = _events.on(SessionMessageType.play).listen((_) => release());
+    final plays = _events.all.where(_isPlay).listen((_) => release());
     _stops = [
       () => unawaited(sessions.cancel()),
       () => unawaited(plays.cancel()),
@@ -85,6 +85,11 @@ class RemoteDevices {
       _syncPlay.group.listen((group) => group == null ? null : release()),
     ];
   }
+
+  static bool _isPlay(ServerEvent event) =>
+      event.type == SessionMessageType.play ||
+      (event.type == SessionMessageType.generalCommand &&
+          GeneralCommand(event.fields).name == GeneralCommandType.playTrailers);
 
   void stop() {
     for (final stop in _stops) {

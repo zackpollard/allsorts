@@ -216,16 +216,41 @@ void main() {
       expect(ctx.sentItems!['itemIds']![int.parse(ctx.sentItems!['startIndex']!.single)], '200');
     });
 
-    _check('ends when something is sent here, or never two devices would agree', (ctx) async {
+    for (final (what, type, data) in <(String, SessionMessageType, Map<String, Object?>)>[
+      (
+        'something',
+        SessionMessageType.play,
+        {
+          'ItemIds': ['a'],
+        },
+      ),
+      (
+        'a trailer',
+        SessionMessageType.generalCommand,
+        {
+          'Name': 'PlayTrailers',
+          'Arguments': {'ItemId': 'a'},
+        },
+      ),
+    ]) {
+      _check('ends when $what is sent here, or never two devices would agree', (ctx) async {
+        await ctx.choose();
+
+        ctx.line.emit(type, data);
+        await ctx.time.settle();
+
+        expect(ctx.sut.current.value, isNull);
+        expect(ctx.player.director, isNull);
+      });
+    }
+
+    _check('holds when someone presses other buttons on a phone', (ctx) async {
       await ctx.choose();
 
-      ctx.line.emit(SessionMessageType.play, {
-        'ItemIds': ['a'],
-      });
+      ctx.line.emit(SessionMessageType.generalCommand, {'Name': 'MoveUp', 'Arguments': const <String, Object?>{}});
       await ctx.time.settle();
 
-      expect(ctx.sut.current.value, isNull);
-      expect(ctx.player.director, isNull);
+      expect(ctx.sut.current.value, isNotNull);
     });
   });
 
