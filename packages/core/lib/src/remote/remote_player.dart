@@ -117,6 +117,8 @@ class RemotePlayer implements PlaybackDirector {
 
   bool get isPlaying => item != null && !(playState.isPaused ?? false);
 
+  bool get isChannel => item?.type == BaseItemKind.tvChannel;
+
   Duration get duration => item?.runtime ?? Duration.zero;
 
   /// Moves by itself between two messages of the server.
@@ -264,9 +266,13 @@ class RemotePlayer implements PlaybackDirector {
     return request;
   }
 
-  Future<void> next() => _control(PlaystateCommand.nextTrack);
+  /// On a channel this goes to the one after it.
+  Future<void> next() => _step(PlaystateCommand.nextTrack, RemoteButton.channelUp);
 
-  Future<void> previous() => _control(PlaystateCommand.previousTrack);
+  Future<void> previous() => _step(PlaystateCommand.previousTrack, RemoteButton.channelDown);
+
+  Future<void> _step(PlaystateCommand command, RemoteButton button) =>
+      isChannel && can(_buttons[button]!) ? press(button) : _control(command);
 
   @override
   Future<void> seekTo(Duration position) {

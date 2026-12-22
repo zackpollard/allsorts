@@ -345,6 +345,24 @@ void main() {
       );
     });
 
+    _check('for the next one goes to the next channel while a channel is on', (ctx) async {
+      await ctx.choose();
+      final channel = {..._item('a'), 'Type': 'TvChannel'};
+      await ctx.say([
+        {
+          ..._device(item: channel),
+          'SupportedCommands': ['ChannelUp'],
+        },
+      ]);
+
+      await ctx.remote.next();
+      await ctx.remote.previous();
+
+      expect(ctx.commands.map((body) => (body! as Map<String, Object?>)['Name']), ['ChannelUp']);
+      expect(ctx.server.to('/Sessions/s1/Playing/NextTrack'), isEmpty);
+      expect(ctx.server.to('/Sessions/s1/Playing/PreviousTrack'), hasLength(1));
+    });
+
     _check('is forgotten when the server says no', (ctx) async {
       ctx.server.answers['POST /Sessions/s1/Playing/Pause'] = 500;
       await ctx.choose();

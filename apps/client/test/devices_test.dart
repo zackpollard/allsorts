@@ -213,9 +213,9 @@ void main() {
       expect(place.inSeconds, inInclusiveRange(660, 665));
 
       await ctx.press([down, select]);
-      await ctx.press([right, right, select]);
       await ctx.press([right, right, right, select]);
-      expect(ordersTo(ctx).skip(2), ['PreviousTrack', 'Unpause', 'Stop']);
+      await ctx.press([right, right, select]);
+      expect(ordersTo(ctx).skip(2), ['Unpause', 'PreviousTrack', 'Stop']);
       await ctx.finish();
     });
 
@@ -263,6 +263,40 @@ void main() {
           'Arguments': {'Index': '3'},
         },
       ]);
+      await ctx.finish();
+    });
+
+    testWidgets('follow the programmes of a channel, and go to the next channel', (tester) async {
+      final ctx = await newContext(tester);
+      final now = tester.binding.clock.now();
+      Map<String, Object?> newChannel(String programme, Duration left) => {
+        'Id': 'c1',
+        'Name': 'Harbour One',
+        'Type': 'TvChannel',
+        'MediaType': 'Video',
+        'CurrentProgram': {
+          'Id': programme,
+          'Name': programme,
+          'Type': 'Program',
+          'ChannelName': 'Harbour One',
+          'StartDate': now.toUtc().toIso8601String(),
+          'EndDate': now.add(left).toUtc().toIso8601String(),
+        },
+      };
+      ctx.server.answers['GET /Items/c1'] = newChannel('News', const Duration(minutes: 1));
+      final playing = _newDevice(item: newChannel('News', const Duration(minutes: 1)), commands: ['ChannelUp']);
+      ctx.server.answers['GET /Sessions'] = [playing];
+      await choose(ctx);
+      await say(ctx, playing);
+      expect(find.text('News'), findsOneWidget);
+      expect(find.textContaining('Harbour One'), findsWidgets);
+
+      ctx.server.answers['GET /Items/c1'] = newChannel('Weather', const Duration(hours: 1));
+      await ctx.settle(const Duration(minutes: 2));
+      expect(find.text('Weather'), findsOneWidget);
+
+      await ctx.press([right, right, right, right, select]);
+      expect((commandsTo(ctx).single! as Map<String, Object?>)['Name'], 'ChannelUp');
       await ctx.finish();
     });
 

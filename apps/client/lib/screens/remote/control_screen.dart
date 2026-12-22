@@ -12,6 +12,7 @@ import '../../components/item_card.dart';
 import '../../components/item_heading.dart';
 import '../../components/option_menu.dart';
 import '../../components/section_column.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -93,6 +94,7 @@ class _ControlsState extends State<_Controls> {
   static const _pictureWidth = 220.0;
   static const _posterRatio = 2 / 3;
   static const _rowHeight = 62.0;
+  static const _changeRetry = Duration(minutes: 1);
 
   late final Session _session = SessionScope.of(context);
   late final List<void Function()> _stops;
@@ -100,6 +102,9 @@ class _ControlsState extends State<_Controls> {
   /// With what this person thinks of it, which the device does not tell.
   BaseItemDto? _details;
   String? _detailsId;
+
+  /// On a channel, when the next programme begins.
+  Timer? _change;
 
   RemotePlayer get _remote => widget.remote;
 
@@ -116,6 +121,7 @@ class _ControlsState extends State<_Controls> {
 
   @override
   void dispose() {
+    _change?.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -130,6 +136,7 @@ class _ControlsState extends State<_Controls> {
   }
 
   Future<void> _loadDetails() async {
+    _change?.cancel();
     final id = _detailsId = _remote.item?.id;
     if (id == null) {
       return;
@@ -137,8 +144,15 @@ class _ControlsState extends State<_Controls> {
 
     try {
       final details = await _session.library.getItem(id);
-      if (mounted && id == _detailsId) {
-        setState(() => _details = details);
+      if (!mounted || id != _detailsId) {
+        return;
+      }
+
+      setState(() => _details = details);
+      if (details.currentProgram?.endDate case final DateTime end) {
+        final left = end.difference(ServicesScope.of(context).now());
+        // The clock of the server can be behind ours.
+        _change = Timer(left.isNegative ? _changeRetry : left + refreshDelay, () => unawaited(_loadDetails()));
       }
     } on Exception {
       // The device says enough to go by.
@@ -174,15 +188,18 @@ class _ControlsState extends State<_Controls> {
   RowAction _button(String label, IconData icon, Future<void> Function() onSelect, {bool isOn = false}) =>
       RowAction(label: label, icon: icon, isIconOnly: true, isOn: isOn, onSelect: () => unawaited(onSelect()));
 
+  /// What does no harm comes first, because the remote can start there.
   List<RowAction> get _transport => [
-    _button(t('previous'), AppIcons.previous, _remote.previous),
-    if (_remote.playState.canSeek ?? false) _button(t('skip_back'), AppIcons.rewind, _skipBack),
     _button(
       t(_remote.isPlaying ? 'pause' : 'play'),
       _remote.isPlaying ? AppIcons.pause : AppIcons.play,
       _remote.togglePause,
     ),
-    if (_remote.playState.canSeek ?? false) _button(t('skip_forward'), AppIcons.forward, _skipForward),
+    if (_remote.playState.canSeek ?? false) ...[
+      _button(t('skip_back'), AppIcons.rewind, _skipBack),
+      _button(t('skip_forward'), AppIcons.forward, _skipForward),
+    ],
+    _button(t('previous'), AppIcons.previous, _remote.previous),
     _button(t('next'), AppIcons.next, _remote.next),
     _button(t('stop'), AppIcons.stop, _remote.stop),
     if (_remote.can(GeneralCommandType.setVolume)) ...[
@@ -306,14 +323,18 @@ class _ControlsState extends State<_Controls> {
     );
   }
 
+  /// On a channel, the programme is what matters.
+  BaseItemDto _onNow(BaseItemDto item) => _remote.isChannel ? item.currentProgram ?? item : item;
+
   Widget _picture(BaseItemDto item) => ClipRRect(
     borderRadius: BorderRadius.circular(Sizes.radius),
     child: SizedBox(
       width: _pictureWidth,
-      height: item.isHeard ? _pictureWidth : _pictureWidth / _posterRatio,
+      height: item.isHeard || _remote.isChannel ? _pictureWidth : _pictureWidth / _posterRatio,
       child: ArtworkImage(
         artwork: item.poster,
         width: _pictureWidth,
+        isWhole: _remote.isChannel,
         name: item.name,
         icon: item.isHeard ? AppIcons.music : AppIcons.movie,
       ),
@@ -328,7 +349,7 @@ class _ControlsState extends State<_Controls> {
       canFocus: false,
       builder: (_, {required isAutofocused}) => item == null
           ? Text(t('device_idle'), style: TextStyles.title, maxLines: 2)
-          : ItemHeading(item: _details?.id == item.id ? _details! : item),
+          : ItemHeading(item: _onNow(_details?.id == item.id ? _details! : item)),
     ),
     if (item != null) ...[
       // A channel has none.
