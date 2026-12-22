@@ -180,6 +180,7 @@ class TestContext {
     Map<String, Object?> firstAudio = const {'Codec': 'aac'},
     Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
     ShownRanges? ranges,
+    SubtitleShifts? shifts,
   }) {
     final source = {
       'Id': 'source1',
@@ -240,6 +241,7 @@ class TestContext {
       streams: streams,
       relay: relay,
       ranges: ranges,
+      shifts: shifts,
       now: () => now,
     );
     sut.notices.listen(notices.add);
@@ -838,6 +840,38 @@ void main() {
     });
   });
 
+  group('SubtitleShifts', () {
+    const source = MediaSourceInfo({'Id': 'source1'});
+    MediaStream track(int index, [String title = 'English']) => MediaStream({'Index': index, 'DisplayTitle': title});
+    late SubtitleShifts sut;
+    setUp(() => sut = SubtitleShifts(MemoryStore()));
+
+    test('belong to one track of one version', () {
+      sut.keep(source, track(3), const Duration(seconds: 1));
+
+      expect(sut.find(source, track(3)), const Duration(seconds: 1));
+      expect(sut.find(source, track(4)), Duration.zero);
+      expect(sut.find(source, track(3, 'Danish')), Duration.zero);
+      expect(sut.find(const MediaSourceInfo({'Id': 'other'}), track(3)), Duration.zero);
+    });
+
+    test('forget the oldest, and those that were taken back', () {
+      for (var index = 0; index < SubtitleShifts.limit; index++) {
+        sut.keep(source, track(index), const Duration(seconds: 1));
+      }
+      sut
+        ..keep(source, track(0), const Duration(seconds: 2))
+        ..keep(source, track(2), Duration.zero)
+        ..keep(source, track(100), const Duration(seconds: 1))
+        ..keep(source, track(101), const Duration(seconds: 1));
+
+      expect(sut.find(source, track(0)), const Duration(seconds: 2));
+      expect(sut.find(source, track(1)), Duration.zero);
+      expect(sut.find(source, track(2)), Duration.zero);
+      expect(sut.find(source, track(3)), const Duration(seconds: 1));
+    });
+  });
+
   group('ShownRanges', () {
     MediaSourceInfo source(String id, {String codec = 'vp9'}) => MediaSourceInfo({
       'Id': id,
@@ -1383,6 +1417,25 @@ void main() {
       await ctx.sut.start(ctx.item);
 
       expect(ctx.sut.subtitleOffset.value, Duration.zero);
+    });
+
+    test('are moved again the next time, each of the tracks by its own time', () async {
+      final store = MemoryStore();
+      final ctx = TestContext(shifts: SubtitleShifts(store));
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.selectSubtitle(3);
+      ctx.sut.setSubtitleOffset(const Duration(seconds: 2));
+
+      await ctx.sut.selectSubtitle(5);
+      expect(ctx.sut.subtitleOffset.value, Duration.zero);
+      ctx.sut.setSubtitleOffset(const Duration(milliseconds: -300));
+      await ctx.sut.stop();
+
+      final later = TestContext(shifts: SubtitleShifts(store));
+      await later.sut.start(later.item, tracks: const TrackChoice(subtitleIndex: 5));
+      expect(later.sut.subtitleOffset.value, const Duration(milliseconds: -300));
+      await later.sut.selectSubtitle(3);
+      expect(later.sut.subtitleOffset.value, const Duration(seconds: 2));
     });
 
     test('are asked for again while the server is still digging them up', () async {

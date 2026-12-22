@@ -156,11 +156,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Subtitles in formats with a layout, such as ASS, are shown as readable text. Signs that belong at the top stay at the top.
 - Italics, bold letters and, in SRT, the colours of the file are kept, because they tell who speaks and from where. A colour too dark to read is made lighter. Whoever chooses a colour gets that one for everything.
 - A second language can be shown together with the first, smaller and above it.
-- The timing can be shifted while watching, for this video only.
+- The timing can be shifted while watching. The shift belongs to this track of this file, and is there again the next time.
 - While a menu is open the subtitles move beside it.
 - Whoever may manage subtitles on the server can search for them from the video and from the menu of a title. They turn on in the video as soon as the server has them.
 
-**Check:** play a video with subtitles as SRT, ASS and PGS, and turn on each. Shift the timing. Show two languages at once. Find new subtitles while watching. Play an SRT file with italics and two colours, then choose yellow.
+**Check:** play a video with subtitles as SRT, ASS and PGS, and turn on each. Shift the timing, stop, and resume. Show two languages at once. Find new subtitles while watching. Play an SRT file with italics and two colours, then choose yellow.
 
 ### PLY-6: before and after the film
 

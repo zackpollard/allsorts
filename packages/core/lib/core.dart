@@ -93,6 +93,7 @@ export 'src/playback/seek_previews.dart';
 export 'src/playback/shown_ranges.dart';
 export 'src/playback/still_watching.dart';
 export 'src/playback/subtitle_search.dart';
+export 'src/playback/subtitle_shifts.dart';
 export 'src/playback/subtitles.dart';
 export 'src/playback/theme_player.dart';
 export 'src/playback/timeline_span.dart';

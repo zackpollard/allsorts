@@ -48,6 +48,7 @@ class Services {
   late final AccountStore accounts;
   late final DevicePreferences preferences;
   late final ShownRanges shownRanges;
+  late final subtitleShifts = SubtitleShifts(platform.store);
   final toasts = Toasts();
 
   /// Whether the TV stands there with nobody using it.
@@ -371,6 +372,7 @@ class Session {
         streams: _services.openStreams,
         relay: _services.platform.relay,
         ranges: _services.shownRanges,
+        shifts: _services.subtitleShifts,
         now: _services.clock.steadyNow,
       ),
     );

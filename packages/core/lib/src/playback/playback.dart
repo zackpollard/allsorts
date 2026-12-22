@@ -15,6 +15,7 @@ import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
 import 'shown_ranges.dart';
+import 'subtitle_shifts.dart';
 import 'subtitles.dart';
 import 'track_memory.dart';
 import 'video_extras.dart';
@@ -118,11 +119,13 @@ class Playback {
     OpenStreams? streams,
     PlaylistRelay? relay,
     ShownRanges? ranges,
+    SubtitleShifts? shifts,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
        _relay = relay,
        _ranges = ranges,
+       _shifts = shifts,
        _planner = planner,
        _reporter = reporter,
        _logger = logger,
@@ -136,6 +139,7 @@ class Playback {
   /// Null on devices that cannot move around in a video that is still being made.
   final PlaylistRelay? _relay;
   final ShownRanges? _ranges;
+  final SubtitleShifts? _shifts;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final Logger _logger;
@@ -295,6 +299,7 @@ class Playback {
       maxBitrate: maxBitrate,
       speed: speed,
     );
+    _recallShift();
     await _open();
   }
 
@@ -564,7 +569,9 @@ class Playback {
 
     final wasDrawnIn = _isDrawnIn(state.value.subtitleIndex);
     final canKeepSecond = index != null && index != state.value.secondSubtitleIndex && !_isDrawnIn(index);
+    _keepShift();
     _set(subtitleIndex: () => index, secondSubtitleIndex: canKeepSecond ? null : () => null);
+    _recallShift();
     if (wasDrawnIn || _isDrawnIn(index)) {
       return _open();
     }
@@ -593,6 +600,19 @@ class Playback {
   void setSubtitleOffset(Duration offset) {
     subtitleOffset.value = offset;
     _showSubtitle();
+  }
+
+  /// Not with every step, because a held key takes many.
+  void _keepShift() {
+    final PlaybackState(:source, :subtitleStream) = state.value;
+    if (source != null) {
+      _shifts?.keep(source, subtitleStream, subtitleOffset.value);
+    }
+  }
+
+  void _recallShift() {
+    final PlaybackState(:source, :subtitleStream) = state.value;
+    subtitleOffset.value = _shifts?.find(source!, subtitleStream) ?? Duration.zero;
   }
 
   double _getSpeedFor(BaseItemDto item) {
@@ -1165,6 +1185,7 @@ class Playback {
   }
 
   Future<void> _close({bool isAtEnd = false}) async {
+    _keepShift();
     final session = _session;
     final plan = _plan;
     final events = _events;
