@@ -318,7 +318,10 @@ class _DetailsViewState extends State<_DetailsView> {
     final recalled = source == null ? const TrackChoice() : _session.player.recallTracks(_item, source);
     final given = source == null ? null : _session.player.findSound(_item, source) ?? source.defaultAudioStreamIndex;
     final audioIndex = _audioIndex ?? recalled.audioIndex ?? given;
-    final subtitleIndex = _subtitleIndex ?? recalled.subtitleIndex ?? source?.defaultSubtitleStreamIndex ?? noSubtitles;
+    final shown = source == null
+        ? null
+        : _session.player.findSubtitles(_item, source, heard: audioIndex) ?? source.defaultSubtitleStreamIndex;
+    final subtitleIndex = _subtitleIndex ?? recalled.subtitleIndex ?? shown ?? noSubtitles;
     return [
       if (_hasVersions)
         _choice(

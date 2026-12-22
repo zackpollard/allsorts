@@ -33,6 +33,9 @@ class Setting<T> extends Observable<T> {
   static Setting<String> text(KeyValueStore store, String key, {String initial = ''}) =>
       Setting._(store, key, initial, (stored) => stored, (value) => value);
 
+  static Setting<String?> code(KeyValueStore store, String key) =>
+      Setting._(store, key, null, (stored) => stored, (value) => value!);
+
   static Setting<int> number(KeyValueStore store, String key, {required int initial}) =>
       Setting._(store, key, initial, int.tryParse, (value) => '$value');
 
@@ -212,6 +215,12 @@ class PersonPreferences {
         SubtitleEdge.values,
         initial: SubtitleEdge.shadow,
       ),
+      otherAudioLanguages = [
+        for (final number in _otherLanguages) Setting.code(store, '$accountId/audio_language_$number'),
+      ],
+      otherSubtitleLanguages = [
+        for (final number in _otherLanguages) Setting.code(store, '$accountId/subtitle_language_$number'),
+      ],
       resumeStepBack = Setting.number(store, '$accountId/resume_step_back', initial: 0),
       hdrBrightness = Setting.number(store, '$accountId/hdr_brightness', initial: 60),
       nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
@@ -269,6 +278,7 @@ class PersonPreferences {
     MediaSegmentType.preview,
     MediaSegmentType.commercial,
   ];
+  static const _otherLanguages = [2, 3, 4];
   static const _askedFor = {MediaSegmentType.intro, MediaSegmentType.outro};
 
   final KeyValueStore _store;
@@ -307,6 +317,10 @@ class PersonPreferences {
   final Setting<SubtitleColor> subtitleColor;
   final Setting<SubtitleBackground> subtitleBackground;
   final Setting<SubtitleEdge> subtitleEdge;
+
+  /// For videos without the first language, which the server keeps. Codes of three letters, or null for none.
+  final List<Setting<String?>> otherAudioLanguages;
+  final List<Setting<String?>> otherSubtitleLanguages;
 
   /// Of everything the app draws while the screen is in HDR, in percent of what it is otherwise.
   final Setting<int> hdrBrightness;

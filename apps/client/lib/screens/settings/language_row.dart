@@ -3,17 +3,21 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import 'language_choice.dart';
+import 'settings_page.dart';
 
-/// Knows the languages by name, as soon as the server has told them. Until then there are only codes.
+/// Knows the languages by name, as soon as the server has told them. Until then there are only codes. Builds again
+/// when one of [settings] changes.
 class LanguageNames extends StatefulWidget {
-  const LanguageNames({super.key, required this.builder});
+  const LanguageNames({super.key, required this.settings, required this.builder});
 
+  final List<Observable<Object?>> settings;
   final Widget Function(BuildContext context, Map<String, String> names) builder;
 
   @override
@@ -44,7 +48,8 @@ class _LanguageNamesState extends State<LanguageNames> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _names);
+  Widget build(BuildContext context) =>
+      ObserveAll(widget.settings, builder: (context) => widget.builder(context, _names));
 }
 
 /// A choice of language, or of none.
@@ -76,5 +81,34 @@ SettingRow languageRow(
         setting.value = chosen.isEmpty ? null : chosen;
       }
     },
+  );
+}
+
+/// Leads to the languages that are looked for when a video does not have the [first]. Null as long as that is not a
+/// language of someone's own.
+SettingRow? otherLanguagesRow(
+  String? first,
+  List<Observable<String?>> others,
+  Map<String, String> names, {
+  required String label,
+  required String Function(String language) explain,
+}) {
+  if (listWishes(first).isEmpty) {
+    return null;
+  }
+
+  String nameOf(String code) => names[code] ?? code;
+  final chosen = [for (final other in others) ?other.value];
+  final places = [t('second_language'), t('third_language'), t('fourth_language')];
+  return SettingRow(
+    label: label,
+    icon: AppIcons.language,
+    detail: () => chosen.isEmpty ? t('no_preference') : chosen.map(nameOf).join(', '),
+    onSelect: (context) => openSettings(
+      context,
+      title: label,
+      text: explain(nameOf(first!)),
+      rows: [for (final (index, other) in others.indexed) languageRow(other, names, label: places[index])],
+    ),
   );
 }

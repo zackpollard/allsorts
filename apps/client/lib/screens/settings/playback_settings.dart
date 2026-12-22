@@ -25,6 +25,7 @@ class PlaybackSettings extends StatelessWidget {
     final Session(:profile, preferences: person) = SessionScope.of(context);
     final canConvert = profile.policy?.enableVideoPlaybackTranscoding != false;
     return LanguageNames(
+      settings: [profile.audioLanguage, ...person.otherAudioLanguages],
       builder: (context, names) => SettingsPage(
         title: t('playback'),
         rows: [
@@ -46,13 +47,21 @@ class PlaybackSettings extends StatelessWidget {
           ),
           SettingRow.flag(person.isCinemaModeOn, label: t('cinema_mode'), icon: AppIcons.movie),
           SettingRow(label: t('skipping'), icon: AppIcons.schedule, onSelect: _openSkipping),
-          if (profile.canChange) ...[
+          if (profile.canChange)
             languageRow(
               profile.audioLanguage,
               names,
               label: t('audio_language'),
               others: [Option(value: originalLanguage, label: t('original_language'))],
             ),
+          ?otherLanguagesRow(
+            profile.audioLanguage.value,
+            person.otherAudioLanguages,
+            names,
+            label: t('other_audio_languages'),
+            explain: (language) => t('other_audio_languages_text', {'language': language}),
+          ),
+          if (profile.canChange) ...[
             SettingRow.flag(profile.isDefaultAudioPlayed, label: t('play_default_audio'), icon: AppIcons.audio),
             SettingRow.flag(profile.isAudioRemembered, label: t('remember_audio'), icon: AppIcons.audio),
           ],

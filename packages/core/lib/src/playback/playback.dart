@@ -712,7 +712,7 @@ class Playback {
   MediaSourceInfo? findVersion(BaseItemDto item) => _planner.findVersion(item);
 
   /// See [PlaybackPlanner.findSound].
-  int? findSound(MediaSourceInfo version) => _planner.findSound(version);
+  int? findSound(MediaSourceInfo version, {int? wished}) => _planner.findSound(version, wished: wished);
 
   /// Whether this track is more work for the server: sound it has to convert, or subtitles it draws into the picture.
   bool isConverted(MediaStream track) =>

@@ -62,6 +62,41 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the further languages of someone count as their own, and are used where the first is missing', (
+    tester,
+  ) async {
+    final ctx = await TestContext.onPageOf(
+      tester,
+      _film,
+      {
+        ..._answers,
+        'GET /Users/Me': {
+          ...?_answers['GET /Users/Me'],
+          'Configuration': {
+            'AudioLanguagePreference': 'ger',
+            'SubtitleLanguagePreference': 'ger',
+            'SubtitleMode': 'Always',
+          },
+        },
+      },
+      (person) {
+        person.otherAudioLanguages.first.value = 'dan';
+        person.otherSubtitleLanguages.first.value = 'chi';
+      },
+    );
+    expect(find.text('Audio: DAN'), findsOneWidget);
+    expect(find.text('Subtitles: CHI'), findsOneWidget);
+    await ctx.press([down, right, select]);
+    expect(ctx.choices, ['Off', 'CHI', 'DAN', 'ENG', 'ARA', 'FRE']);
+    await ctx.back();
+
+    await ctx.press([up, select]);
+
+    final asked = ctx.server.to('/Items/m1/PlaybackInfo').last.body! as Map<String, Object?>;
+    expect((asked['AudioStreamIndex'], asked['SubtitleStreamIndex']), (2, 4));
+    await ctx.finish();
+  });
+
   testWidgets('the language that is on comes first as well', (tester) async {
     final ctx = await TestContext.onPageOf(tester, _film, _answers);
     await ctx.press([down, right, select]);

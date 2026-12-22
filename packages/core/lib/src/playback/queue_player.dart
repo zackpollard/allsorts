@@ -462,7 +462,21 @@ class QueuePlayer {
   /// for this video before.
   int? findSound(BaseItemDto item, MediaSourceInfo source) {
     final isKept = _profile.isAudioRemembered.value && item.userData?.lastPlayedDate != null;
-    return isKept ? null : playback.findSound(source);
+    return isKept ? null : playback.findSound(source, wished: findWishedSound(source, wishes: _audioWishes));
+  }
+
+  /// The same for subtitles, which can depend on the audio that is [heard].
+  int? findSubtitles(BaseItemDto item, MediaSourceInfo source, {required int? heard}) {
+    final isKept = _profile.areSubtitlesRemembered.value && item.userData?.lastPlayedDate != null;
+    final hasOthers = _audioWishes.length > 1 || _subtitleWishes.length > 1;
+    return isKept || !hasOthers
+        ? null
+        : findWishedSubtitles(
+            source,
+            wishes: _subtitleWishes,
+            mode: SubtitleChoice.of(_profile.subtitleMode.value),
+            heard: heard ?? source.defaultAudioStreamIndex,
+          );
   }
 
   /// Holds from now on, wherever this device is now. Null plays the best that gets through.
@@ -787,10 +801,13 @@ class QueuePlayer {
 
     final recalled = recallTracks(item, source);
     final hasSubtitle = picked.subtitleIndex == null && recalled.subtitleIndex != null;
+    final audioIndex = picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source);
     return TrackChoice(
       sourceId: source.id,
-      audioIndex: picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source),
-      subtitleIndex: hasSubtitle ? recalled.subtitleIndex : other.subtitleIndex,
+      audioIndex: audioIndex,
+      subtitleIndex: hasSubtitle
+          ? recalled.subtitleIndex
+          : other.subtitleIndex ?? findSubtitles(item, source, heard: audioIndex),
       secondSubtitleIndex: hasSubtitle ? recalled.secondSubtitleIndex : other.secondSubtitleIndex,
     );
   }
@@ -820,9 +837,13 @@ class QueuePlayer {
     );
   }
 
-  List<String> get _audioWishes => listWishes(_profile.audioLanguage.value);
+  List<String> get _audioWishes =>
+      listWishes(_profile.audioLanguage.value, others: _person.otherAudioLanguages.map((language) => language.value));
 
-  List<String> get _subtitleWishes => listWishes(_profile.subtitleLanguage.value);
+  List<String> get _subtitleWishes => listWishes(
+    _profile.subtitleLanguage.value,
+    others: _person.otherSubtitleLanguages.map((language) => language.value),
+  );
 
   Future<List<BaseItemDto>>? _getIntros(BaseItemDto item) {
     final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted;
