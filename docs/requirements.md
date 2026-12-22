@@ -341,11 +341,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### NAV-2: the home screen someone chose
 
 - Shows the rows they chose, in their order. The choice is kept on the server, so it is the same in every client and in the official apps. Libraries they left out of the rows stay out, and hidden ones are gone from everywhere but the settings and the search.
+- Someone can have "Continue watching" and "Next up" in one row, which then stands where the first of the two was. It has films, videos and episodes, never whole seasons. A series is in it once, with the episode that was started before the one that is next. What was watched last comes first, by the last episode watched of each series. How long ago a series may have been watched counts here too. The official apps cannot do this and keep their two rows, so the choice is off at first and belongs to the clients that know it.
 - Rows with nothing in them are not shown. A row that could not load leaves the others alone.
 - When something changes, only the rows it belongs in load again. Every row and the page stay where they were, with the highlight on the same title.
 - Nothing on a page reloads while a video plays over it. It catches up afterwards.
 
-**Check:** change the rows in the web client and open the app. Stand on the tenth title of the third row, mark a film as watched in the web client, and see that the highlight does not move. Finish an episode, and see the next one in "Next up".
+**Check:** change the rows in the web client and open the app. Stand on the tenth title of the third row, mark a film as watched in the web client, and see that the highlight does not move. Finish an episode, and see the next one in "Next up". Put both rows in one, stop in the middle of a film, then finish an episode of a series: the next episode comes first, then the film.
 
 ### NAV-3: the highlight is always somewhere
 

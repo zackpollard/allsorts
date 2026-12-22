@@ -186,6 +186,75 @@ void main() {
     expect(asked.last['enableRewatching'], 'true');
   });
 
+  group('with Continue watching and Next up in one row', () {
+    const last = {
+      'Id': 'e1',
+      'Type': 'Episode',
+      'SeriesId': 's1',
+      'UserData': {'LastPlayedDate': '2026-12-21T20:00:00Z'},
+    };
+    final answers = {
+      'GET /UserItems/Resume': newPage([
+        {
+          'Id': 'half',
+          'Type': 'Movie',
+          'UserData': {'LastPlayedDate': '2026-12-20T20:00:00Z'},
+        },
+      ]),
+      'GET /Shows/NextUp': newPage([
+        {'Id': 'e2', 'Type': 'Episode', 'SeriesId': 's1'},
+      ]),
+      'GET /Items': newPage([last]),
+    };
+    List<String?>? idsIn(Home sut) => sut.shelves.visible.value?.first.items.value?.map((item) => item.id).toList();
+
+    test('puts it in the place of the first of them, newest first', () async {
+      final context = newContext(
+        sections: const {'homesection0': 'nextup', 'homesection1': 'resumeaudio', 'homesection2': 'resume'},
+        answers: answers,
+      );
+      context.preferences.isNextUpMerged.value = true;
+
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      expect(kinds(context.sut), [ShelfKind.keepWatching, ShelfKind.continueListening]);
+      expect(idsIn(context.sut), ['e2', 'half']);
+      final asked = context.server.to('/Items').single.uri.queryParameters;
+      expect((asked['includeItemTypes'], asked['filters'], asked['sortBy']), ('Episode', 'IsPlayed', 'DatePlayed'));
+    });
+
+    test('keeps to how long ago a series may have been watched', () async {
+      final context = newContext(sections: const {'homesection0': 'nextup'}, answers: answers);
+      context.preferences.isNextUpMerged.value = true;
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      context.preferences.nextUpDays.value = 30;
+      await pumpEventQueue();
+
+      final asked = context.server.to('/Shows/NextUp').map((request) => request.uri.queryParameters).toList();
+      expect(asked.first['nextUpDateCutoff'], startsWith('2025-12-22'));
+      expect(asked.last['nextUpDateCutoff'], startsWith('2026-11-22'));
+    });
+
+    test('goes back to two rows, without a change for the official apps', () async {
+      final context = newContext(
+        sections: const {'homesection0': 'resume', 'homesection1': 'nextup'},
+        answers: answers,
+      );
+      context.preferences.isNextUpMerged.value = true;
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      context.preferences.isNextUpMerged.value = false;
+      await pumpEventQueue();
+
+      expect(kinds(context.sut), [ShelfKind.continueWatching, ShelfKind.nextUp]);
+      expect(context.server.requests.where((request) => request.method == 'POST'), isEmpty);
+    });
+  });
+
   test('loads only the rows that a change is about', () async {
     final context = newContext(sections: const {'homesection0': 'nextup', 'homesection1': 'latestmedia'});
     await context.sut.show(const [films, series]);

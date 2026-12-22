@@ -15,6 +15,9 @@ enum ShelfKind {
   continueWatching,
   continueListening,
   continueReading,
+
+  /// Continue watching and Next up in one.
+  keepWatching,
   onNow,
   programmes,
   nextUp,

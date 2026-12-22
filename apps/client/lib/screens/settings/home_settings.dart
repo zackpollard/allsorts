@@ -41,6 +41,7 @@ class HomeSettings extends StatelessWidget {
           choices: _nextUpDays,
           describe: (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)}),
         ),
+        SettingRow.flag(preferences.isNextUpMerged, label: t('home_merged'), icon: AppIcons.collection),
         SettingRow.flag(preferences.isRewatching, label: t('next_up_rewatching'), icon: AppIcons.replay),
         if (profile.canChange) ...[
           SettingRow.flag(

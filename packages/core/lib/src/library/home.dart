@@ -10,6 +10,7 @@ import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import 'item_source.dart';
+import 'keep_watching.dart';
 import 'library.dart';
 import 'shelf.dart';
 
@@ -85,8 +86,9 @@ class Home {
       slot.listen((_) => _arrangeSoon());
     }
     for (final setting in [preferences.nextUpDays, preferences.isRewatching]) {
-      setting.listen((_) => shelves.reload(const {ShelfKind.nextUp}));
+      setting.listen((_) => shelves.reload(const {ShelfKind.nextUp, ShelfKind.keepWatching}));
     }
+    preferences.isNextUpMerged.listen((_) => _arrangeSoon());
   }
 
   final JellyfinClient _client;
@@ -109,6 +111,9 @@ class Home {
   List<BaseItemDto>? _views;
   String? _arrangement;
   bool _isDue = false;
+
+  /// These can stand in one row, in the place of the first of them.
+  static const _merged = {HomeSection.continueWatching, HomeSection.nextUp};
 
   /// What a stored value stands for. Old versions wrote `folders` for the first default.
   static HomeSection sectionAt(int slot, String stored) =>
@@ -189,11 +194,17 @@ class Home {
 
     // Twice the same row helps nobody.
     final sections = {for (final (index, slot) in slots.indexed) sectionAt(index, slot.value)};
+    if (_preferences.isNextUpMerged.value) {
+      sections.remove(sections.where(_merged.contains).skip(1).firstOrNull);
+    }
     shelves.show([for (final section in sections) ..._shelvesFor(section, views)]);
   }
 
   List<Shelf> _shelvesFor(HomeSection section, List<BaseItemDto> views) => switch (section) {
     HomeSection.none => const [],
+    _ when _preferences.isNextUpMerged.value && _merged.contains(section) => [
+      Shelf(id: 'keep watching', kind: ShelfKind.keepWatching, load: _getKeepWatching, logger: _logger),
+    ],
     _ when section.isLiveTv && !(_profile.policy?.enableLiveTvAccess ?? false) => const [],
     HomeSection.libraries || HomeSection.libraryButtons => [Shelf.of(views, id: section.name, kind: section.kind!)],
     HomeSection.latest => [
@@ -242,6 +253,15 @@ class Home {
     imageTypeLimit: 1,
     enableTotalRecordCount: false,
   )).items;
+
+  Future<List<BaseItemDto>> _getKeepWatching() async {
+    final [started, nextUp, watched] = await Future.wait([
+      _getResume(MediaType.video),
+      _getNextUp(),
+      _library.getLastEpisodes(),
+    ]);
+    return keepWatching(started: started, nextUp: nextUp, watched: watched);
+  }
 
   Future<List<BaseItemDto>> _getNextUp() async {
     final days = _preferences.nextUpDays.value;

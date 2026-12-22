@@ -36,6 +36,7 @@ class FollowingSettings implements KeyValueStore {
     'language',
     'loudness',
     'lyrics',
+    'merged_next_up',
     'next_up_days',
     'offer_next',
     'page_colours',

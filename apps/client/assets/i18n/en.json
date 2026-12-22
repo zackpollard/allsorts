@@ -313,6 +313,7 @@
   "hide": "Hide",
   "home": "Home",
   "home_detail": "Rows, libraries and what to watch next",
+  "home_merged": "Continue watching and Next up in one row",
   "home_row": "Row {number}",
   "home_row_buttons": "Libraries, as buttons",
   "home_row_latest": "What is new, one row for each library",

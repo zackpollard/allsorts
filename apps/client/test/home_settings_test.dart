@@ -90,6 +90,20 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('Continue watching takes in Next up, once someone wants that', (tester) async {
+    final ctx = await open(tester);
+
+    await ctx.choose('Continue watching and Next up in one row');
+    await ctx.back();
+    await ctx.back();
+    await ctx.press([for (var i = 0; i < 5; i++) left, down]);
+
+    expect(titles(tester), ['Continue watching', 'New in Films', 'New in Series']);
+    expect(ctx.server.to('/Shows/NextUp'), hasLength(1));
+    expect(ctx.server.to('/DisplayPreferences/usersettings').where((request) => request.method == 'POST'), isEmpty);
+    await ctx.finish();
+  });
+
   testWidgets('live TV is only offered to those who may watch it', (tester) async {
     final ctx = await open(tester, page: 'Rows');
 

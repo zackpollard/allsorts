@@ -205,6 +205,7 @@ class PersonPreferences {
       hdrBrightness = Setting.number(store, '$accountId/hdr_brightness', initial: 60),
       nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
       isRewatching = Setting.flag(store, '$accountId/rewatching', initial: false),
+      isNextUpMerged = Setting.flag(store, '$accountId/merged_next_up', initial: false),
       searches = Setting.json(
         store,
         '$accountId/searches',
@@ -292,6 +293,9 @@ class PersonPreferences {
 
   /// Whether series watched to the end are offered again.
   final Setting<bool> isRewatching;
+
+  /// Whether Next up stands in one row with Continue watching. Only here, because the official apps cannot do that.
+  final Setting<bool> isNextUpMerged;
 
   /// What was searched for, the last one first.
   final Setting<List<String>> searches;

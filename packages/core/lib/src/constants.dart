@@ -42,6 +42,9 @@ const shelfLimit = 20;
 const musicShelfLimit = 30;
 const nextUpLimit = 24;
 const genreShelfLimit = 12;
+
+/// How many of the episodes watched last tell when each series was.
+const watchedEpisodeLimit = 200;
 const upcomingEpisodeLimit = 100;
 
 /// How many rows of recommendations there are.

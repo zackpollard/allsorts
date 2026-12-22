@@ -294,7 +294,7 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
   final name = {'name': shelf.name ?? ''};
   return switch (shelf.kind) {
     ShelfKind.libraries || ShelfKind.libraryButtons => t('libraries'),
-    ShelfKind.continueWatching => t('continue_watching'),
+    ShelfKind.continueWatching || ShelfKind.keepWatching => t('continue_watching'),
     ShelfKind.continueListening => t('continue_listening'),
     ShelfKind.continueReading => t('continue_reading'),
     ShelfKind.onNow || ShelfKind.programmes => describeProgrammes(shelf.programmes!),

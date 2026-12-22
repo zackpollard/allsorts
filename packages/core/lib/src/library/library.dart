@@ -67,6 +67,23 @@ class Library {
   /// In the order asked for, without those this person cannot see.
   Future<List<BaseItemDto>> getItems(List<String> ids) => _source.getInOrder(ids);
 
+  /// The last episode watched of each series, newest first.
+  Future<List<BaseItemDto>> getLastEpisodes({String? libraryId}) async {
+    final page = await _client.library.getItems(
+      parentId: libraryId,
+      recursive: true,
+      includeItemTypes: const [BaseItemKind.episode],
+      filters: const [ItemFilter.isPlayed],
+      sortBy: const [ItemSortBy.datePlayed],
+      sortOrder: const [SortOrder.descending],
+      limit: watchedEpisodeLimit,
+      enableImages: false,
+      enableTotalRecordCount: false,
+    );
+    final seen = <String?>{null};
+    return [...page.items.where((episode) => seen.add(episode.seriesId))];
+  }
+
   Future<List<BaseItemDto>> getSeasons(String seriesId) async =>
       (await _client.show.getSeasons(seriesId: seriesId, enableImageTypes: cardImages)).items;
 
