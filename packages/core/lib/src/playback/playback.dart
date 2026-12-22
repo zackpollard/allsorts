@@ -1349,9 +1349,9 @@ class Playback {
     final first = _subtitles?.at(moment);
     final second = _secondSubtitles?.at(moment);
     subtitle.value = SubtitleText(
-      main: first?.main ?? '',
-      top: first?.top ?? '',
-      second: [second?.top ?? '', second?.main ?? ''].where((text) => text.isNotEmpty).join('\n'),
+      main: first?.main ?? SubtitleWords.empty,
+      top: first?.top ?? SubtitleWords.empty,
+      second: SubtitleWords.join([?second?.top, ?second?.main]),
     );
 
     final changes = [_subtitles?.changeAfter(moment), _secondSubtitles?.changeAfter(moment)].nonNulls;

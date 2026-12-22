@@ -115,6 +115,7 @@ List<SettingRow> subtitleLookRows(PersonPreferences person, PlaybackCapabilities
     icon: AppIcons.edit,
     choices: SubtitleColor.values,
     describe: (color) => switch (color) {
+      SubtitleColor.original => t('color_original'),
       SubtitleColor.white => t('color_white'),
       SubtitleColor.grey => t('color_grey'),
       SubtitleColor.yellow => t('color_yellow'),
@@ -195,7 +196,7 @@ class _Example extends StatelessWidget {
           child: SizedBox.fromSize(
             size: _screen,
             child: SubtitleView(
-              text: SubtitleText(main: t('subtitle_example')),
+              text: SubtitleText(main: SubtitleWords.read(t('subtitle_example'))),
               preferences: preferences,
             ),
           ),

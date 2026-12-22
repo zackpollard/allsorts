@@ -1284,7 +1284,7 @@ void main() {
       await ctx.sut.start(ctx.item, from: _minute);
 
       await ctx.sut.selectSubtitle(3);
-      expect(ctx.sut.subtitle.value.main, 'Hello');
+      expect(ctx.sut.subtitle.value.main.text, 'Hello');
       await ctx.sut.selectSubtitle(null);
 
       expect(ctx.sut.subtitle.value.isEmpty, isTrue);
@@ -1297,7 +1297,8 @@ void main() {
 
       await ctx.sut.selectSubtitle(3);
       await ctx.sut.selectSecondSubtitle(5);
-      expect(ctx.sut.subtitle.value, const SubtitleText(main: 'Hello', second: 'Hej'));
+      final SubtitleText(:main, :top, :second) = ctx.sut.subtitle.value;
+      expect((main.text, top.text, second.text), ('Hello', '', 'Hej'));
       await ctx.sut.selectSubtitle(null);
 
       expect(ctx.sut.state.value.secondSubtitleIndex, isNull);
@@ -1355,10 +1356,10 @@ void main() {
       expect(ctx.sut.subtitle.value.isEmpty, isTrue);
 
       await Future<void>.delayed(const Duration(milliseconds: 120));
-      expect(ctx.sut.subtitle.value.main, 'Hello');
+      expect(ctx.sut.subtitle.value.main.text, 'Hello');
       await ctx.advance(const Duration(milliseconds: 20));
 
-      expect(ctx.sut.subtitle.value.main, 'Hello', reason: 'the player is a little behind');
+      expect(ctx.sut.subtitle.value.main.text, 'Hello', reason: 'the player is a little behind');
     });
 
     test('wait while paused', () async {
@@ -1378,7 +1379,7 @@ void main() {
       await ctx.sut.selectSubtitle(3);
 
       ctx.sut.setSubtitleOffset(const Duration(seconds: 2));
-      expect(ctx.sut.subtitle.value.main, 'Hello');
+      expect(ctx.sut.subtitle.value.main.text, 'Hello');
       await ctx.sut.start(ctx.item);
 
       expect(ctx.sut.subtitleOffset.value, Duration.zero);
@@ -1400,7 +1401,7 @@ void main() {
 
       await ctx.sut.selectSubtitle(3);
 
-      expect(ctx.sut.subtitle.value.main, 'Hello');
+      expect(ctx.sut.subtitle.value.main.text, 'Hello');
       expect(ctx.notices, [PlaybackNotice.subtitlesSlow]);
     });
 
@@ -1775,7 +1776,8 @@ void main() {
       (30, '', ''),
     ]) {
       test('shows the right lines after $second s', () {
-        expect(newSubtitles().at(Duration(seconds: second)), (main: main, top: top));
+        final shown = newSubtitles().at(Duration(seconds: second));
+        expect((shown.main.text, shown.top.text), (main, top));
       });
     }
 
@@ -1786,18 +1788,61 @@ void main() {
     }
   });
 
-  group('plainSubtitleText', () {
+  group('SubtitleWords', () {
     for (final (raw, plain) in [
       ('Rock &amp; roll&nbsp;&lt;3', 'Rock & roll <3'),
+      ('&quot;It&#39;s&quot; caf&#xe9; &unknown;', '"It\'s" café &unknown;'),
+      ('Written out: &lt;i&gt;', 'Written out: <i>'),
       (r'{\an7\p1}m 0 0 l 100 0 100 50{\p0}Shape', 'Shape'),
       (r'One\hword', 'One word'),
       ('<i>Hi</i> <font color="red">there</font>', 'Hi there'),
       (r'{\an8}{\i1}Up here', 'Up here'),
       (r'One\NTwo', 'One\nTwo'),
       ('2 < 3 and 4 > 1', '2 < 3 and 4 > 1'),
+      ('<i> \n</i>\n Late <b>words \n</b>', 'Late words'),
+      ('<i> </i>', ''),
     ]) {
-      test('turns "$raw" into "$plain"', () => expect(plainSubtitleText(raw), plain));
+      test('turn "$raw" into "$plain"', () => expect(SubtitleWords.read(raw).text, plain));
     }
+
+    String describe(SubtitleRun run) => [
+      run.text,
+      if (run.style.isItalic) 'italic',
+      if (run.style.isBold) 'bold',
+      if (run.style.color case final color?) color.toRadixString(16).padLeft(6, '0'),
+    ].join(' ');
+
+    for (final (raw, runs) in [
+      ('<i>Far</i> near', ['Far italic', ' near']),
+      ('<I>Far <b>and</b></I> near', ['Far  italic', 'and italic bold', ' near']),
+      ('<font color="#FFFF00">Ann</font>\n<font color=#00ffff>Bo</font>', ['Ann ffff00', '\n', 'Bo 00ffff']),
+      ('<font color="#ffff00">A <font face="Arial">B</font></font> C', ['A  ffff00', 'B ffff00', ' C']),
+      ('</font></i>Stray', ['Stray']),
+      (r'{\i1}Far{\i0} near', ['Far italic', ' near']),
+      (r'{\an8\i1\b700}Far{\r} near', ['Far italic bold', ' near']),
+      (r'{\blur2\bord1\iclip(0,0,1,1)}Plain', ['Plain']),
+      (r'{\c&H00FFFF&\fs20}Designed', ['Designed']),
+    ]) {
+      test('keep what "$raw" says about its voices', () {
+        expect(SubtitleWords.read(raw).runs.map(describe), runs);
+      });
+    }
+
+    test('are the same when they look the same', () {
+      expect(SubtitleWords.read('<i>Hi</i>'), SubtitleWords.read(r'{\i1}Hi'));
+      expect(SubtitleWords.read('<i>Hi</i>'), isNot(SubtitleWords.read('Hi')));
+      expect(SubtitleWords.read('Hi <b>you</b>'), isNot(SubtitleWords.read('Hi ')));
+    });
+
+    test('of several lines stand under one another', () {
+      final joined = SubtitleWords.join([
+        SubtitleWords.read('One'),
+        SubtitleWords.empty,
+        SubtitleWords.read('<i>Two</i>'),
+      ]);
+
+      expect(joined.runs.map(describe), ['One', '\nTwo italic']);
+    });
   });
 
   group('mapDeviceProfile', () {

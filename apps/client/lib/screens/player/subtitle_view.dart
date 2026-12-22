@@ -37,6 +37,7 @@ class SubtitleView extends StatelessWidget {
     builder: (context) {
       final style = subtitleStyle(preferences);
       final background = preferences.subtitleBackground.value;
+      final hasColors = preferences.subtitleColor.value == SubtitleColor.original;
       final sides = insets.horizontal == 0 ? _sides : _sidesBesideMenu;
       return Padding(
         padding: insets + EdgeInsets.fromLTRB(sides, margin, sides, 0),
@@ -46,7 +47,7 @@ class SubtitleView extends StatelessWidget {
             if (text.top.isNotEmpty)
               Align(
                 alignment: Alignment.topCenter,
-                child: _Words(text.top, style: style, background: background),
+                child: _Words(text.top, style: style, background: background, hasColors: hasColors),
               ),
             Align(
               alignment: Alignment(0, 1 - preferences.subtitleHeight.value / 50),
@@ -60,7 +61,8 @@ class SubtitleView extends StatelessWidget {
                       style: style.copyWith(color: Palette.textMuted, fontSize: style.fontSize! * _secondSize),
                       background: background,
                     ),
-                  if (text.main.isNotEmpty) _Words(text.main, style: style, background: background),
+                  if (text.main.isNotEmpty)
+                    _Words(text.main, style: style, background: background, hasColors: hasColors),
                 ],
               ),
             ),
@@ -75,7 +77,7 @@ class SubtitleView extends StatelessWidget {
 const _secondSize = 0.85;
 
 class _Words extends StatelessWidget {
-  const _Words(this.text, {required this.style, required this.background});
+  const _Words(this.words, {required this.style, required this.background, this.hasColors = false});
 
   static const _colors = {
     SubtitleBackground.none: Palette.clear,
@@ -83,24 +85,40 @@ class _Words extends StatelessWidget {
     SubtitleBackground.solid: Color(0xFF000000),
   };
 
+  static const _darkest = 0.2;
+
   /// Hebrew, Arabic and the scripts related to them.
   static final _rightToLeft = RegExp('[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]');
 
-  final String text;
+  final SubtitleWords words;
   final TextStyle style;
   final SubtitleBackground background;
+
+  /// Whether the colours of the file are kept.
+  final bool hasColors;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
     decoration: BoxDecoration(color: _colors[background], borderRadius: BorderRadius.circular(4)),
-    child: Text(
-      text,
+    child: Text.rich(
+      TextSpan(
+        children: [for (final run in words.runs) TextSpan(text: run.text, style: _styleOf(run.style))],
+      ),
       style: style,
       textAlign: TextAlign.center,
-      textDirection: _rightToLeft.hasMatch(text) ? TextDirection.rtl : TextDirection.ltr,
+      textDirection: _rightToLeft.hasMatch(words.text) ? TextDirection.rtl : TextDirection.ltr,
     ),
   );
+
+  TextStyle _styleOf(SubtitleStyle file) => TextStyle(
+    fontStyle: file.isItalic ? FontStyle.italic : null,
+    fontWeight: file.isBold ? FontWeight.w700 : null,
+    color: hasColors && file.color != null ? _lighten(Color(0xFF000000 | file.color!)) : null,
+  );
+
+  /// Blue and black tell speakers apart as well, but could not be read over a dark picture.
+  static Color _lighten(Color color) => color.computeLuminance() < _darkest ? Color.lerp(color, _white, 0.5)! : color;
 }
 
 TextStyle subtitleStyle(PersonPreferences preferences) => TextStyles.subtitle.copyWith(
@@ -111,13 +129,15 @@ TextStyle subtitleStyle(PersonPreferences preferences) => TextStyles.subtitle.co
 );
 
 const subtitleColors = {
-  SubtitleColor.white: Color(0xFFFFFFFF),
+  SubtitleColor.original: _white,
+  SubtitleColor.white: _white,
   SubtitleColor.grey: Color(0xFFBFC4CC),
   SubtitleColor.yellow: Color(0xFFFFE45C),
   SubtitleColor.green: Color(0xFF7CF08A),
   SubtitleColor.cyan: Color(0xFF7CE8F5),
 };
 
+const _white = Color(0xFFFFFFFF);
 const _black = Color(0xFF000000);
 const _light = Color(0x99FFFFFF);
 final _edges = {

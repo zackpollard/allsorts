@@ -137,7 +137,15 @@ class DevicePreferences {
       screensaver.value == ScreensaverKind.off ? null : Duration(minutes: screensaverMinutes.value);
 }
 
-enum SubtitleColor { white, grey, yellow, green, cyan }
+enum SubtitleColor {
+  /// White, except where the file has colours to tell who speaks.
+  original,
+  white,
+  grey,
+  yellow,
+  green,
+  cyan,
+}
 
 /// What is behind the words.
 enum SubtitleBackground { none, shaded, solid }
@@ -172,7 +180,7 @@ class PersonPreferences {
         store,
         '$accountId/subtitle_color',
         SubtitleColor.values,
-        initial: SubtitleColor.white,
+        initial: SubtitleColor.original,
       ),
       subtitleBackground = Setting.choice(
         store,
