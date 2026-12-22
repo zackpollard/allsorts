@@ -4,7 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../components/notice.dart';
+import '../components/toasts.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import 'attempt.dart';
@@ -47,15 +47,11 @@ Future<void> shuffleItem(BuildContext context, BaseItemDto item) =>
 /// Plays a lineup once the server has said what is in it.
 Future<void> playLineup(BuildContext context, Future<Lineup> request) async {
   final player = SessionScope.of(context).player;
-  final navigator = Navigator.of(context);
+  final toasts = ServicesScope.of(context).toasts;
   await attempt(context, () async {
     final lineup = await request;
-    if (lineup.items.isNotEmpty) {
-      return player.playAll(lineup.items, start: lineup.start, from: lineup.from);
-    }
-
-    if (navigator.mounted) {
-      showNotice(navigator.context, t('nothing_to_play'));
-    }
+    return lineup.items.isEmpty
+        ? toasts.show(Toast(t('nothing_to_play')))
+        : await player.playAll(lineup.items, start: lineup.start, from: lineup.from);
   });
 }
