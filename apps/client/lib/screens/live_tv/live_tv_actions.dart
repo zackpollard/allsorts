@@ -263,17 +263,6 @@ Future<void> _showRecordingMenu(BuildContext context, String timerId) {
 Future<void> showChannelMenu(BuildContext context, BaseItemDto channel) =>
     showActionMenu(context, title: channel.name ?? '', actions: channelActions(context, channel));
 
-Future<void> showActionMenu(BuildContext context, {required String title, required List<ItemAction> actions}) async {
-  final choice = await showOptions(
-    context,
-    title: title,
-    options: [for (final action in actions) Option(value: action, label: action.label, icon: action.icon)],
-  );
-  if (context.mounted) {
-    await choice?.value.onSelect();
-  }
-}
-
 /// Without sport and news. The server finds no channels for those.
 const _channelFilters = [
   ChannelFilter.all,

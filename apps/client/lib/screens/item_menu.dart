@@ -276,28 +276,46 @@ Future<void> showItemMenu(
   }
 
   final library = SessionScope.of(context).library;
+  final known = itemActions(context, item, special: special, pageId: pageId);
+  await showActionMenu(
+    context,
+    title: item.name ?? '',
+    actions: known,
+    complete: item.id == pageId
+        ? null
+        : () async {
+            final full = await library.getItem(item.id!);
+            return context.mounted ? itemActions(context, full, special: special, pageId: pageId) : known;
+          },
+  );
+}
+
+/// Opens at once with [actions]. When all of them take a request, what [complete] brings replaces them.
+Future<void> showActionMenu(
+  BuildContext context, {
+  required String title,
+  required List<ItemAction> actions,
+  Future<List<ItemAction>> Function()? complete,
+}) async {
   final logger = ServicesScope.of(context).logger;
-  List<Option<ItemAction>> list(BaseItemDto item) => [
-    for (final action in itemActions(context, item, special: special, pageId: pageId))
-      Option(value: action, label: action.label, icon: action.icon),
+  List<Option<ItemAction>> list(List<ItemAction> actions) => [
+    for (final action in actions) Option(value: action, label: action.label, icon: action.icon),
   ];
 
-  final known = list(item);
-  Future<List<Option<ItemAction>>> complete() async {
+  Future<List<Option<ItemAction>>> update(Future<List<ItemAction>> Function() complete) async {
     try {
-      final full = await library.getItem(item.id!);
-      return context.mounted ? list(full) : known;
+      return list(await complete());
     } on Exception catch (error, stack) {
       logger.error('The rest of the menu did not load', error, stack);
-      return known;
+      return list(actions);
     }
   }
 
-  final choice = await showOptions<ItemAction>(
+  final choice = await showOptions(
     context,
-    title: item.name ?? '',
-    options: known,
-    update: item.id == pageId ? null : complete(),
+    title: title,
+    options: list(actions),
+    update: complete == null ? null : update(complete),
   );
   if (choice == null || !context.mounted) {
     return;
