@@ -349,8 +349,10 @@ class Playback {
       return;
     }
 
-    final last = state.value.isGrowing ? reach.value : state.value.duration;
-    final clamped = target < Duration.zero ? Duration.zero : (last > Duration.zero && target > last ? last : target);
+    final PlaybackState(:isGrowing, :isLive, :duration) = state.value;
+    final last = isGrowing ? reach.value : duration;
+    final isKnown = isLive || last > Duration.zero;
+    final clamped = target < Duration.zero ? Duration.zero : (isKnown && target > last ? last : target);
     position.value = clamped;
     _seeks++;
     _showSubtitle();
@@ -785,9 +787,11 @@ class Playback {
   }
 
   Future<void> _begin(PlayerSession session, bool Function() isStale) async {
-    _openedAt = position.value;
-    if (_openedAt > Duration.zero && session is! GrowingSession) {
-      await session.seek(_openedAt);
+    if (session is! GrowingSession) {
+      _openedAt = position.value;
+      if (_openedAt > Duration.zero) {
+        await session.seek(_openedAt);
+      }
     }
     // Play and pause may be pressed while the player is still busy with the last one.
     for (var isPlaying = false; isPlaying == _isPauseWanted && !isStale(); isPlaying = !isPlaying) {
@@ -796,6 +800,7 @@ class Playback {
   }
 
   Future<PlayerSession> _openPlayer(Uri uri) async {
+    _openedAt = position.value;
     final relay = _relay;
     if (relay == null || !state.value.isGrowing) {
       return _player.open(uri);
@@ -808,7 +813,7 @@ class Playback {
       canPlayerSeek: _planner.canSeekGrowing,
       now: _now,
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
-      from: state.value.isLive ? null : position.value,
+      from: state.value.isLive ? null : _openedAt,
     );
   }
 

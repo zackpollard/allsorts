@@ -194,6 +194,37 @@ void main() {
     });
   });
 
+  test('goes where someone moved while a recording was opened again', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(1));
+      ctx.player.holdPrepare = Completer();
+      unawaited(ctx.sut.setMaxBitrate(4000000));
+      await ctx.settle();
+
+      await ctx.sut.seekTo(at(60));
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+      ctx.now = ctx.now.add(growingSeekRest);
+      await timers.elapse(growingSeekRest);
+      await ctx.advance(Duration.zero);
+
+      expect(ctx.sut.position.value, at(60));
+    });
+  });
+
+  test('cannot move in a channel before there is any of it', () async {
+    final ctx = newContext()..player.holdPrepare = Completer();
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+
+    await ctx.sut.seekTo(at(30));
+
+    expect(ctx.sut.position.value, Duration.zero);
+  });
+
   for (final (name, item, expected) in [
     ('keeps its place in a recording', _recording, 60),
     ('is live again on a channel', _channel, 0),
