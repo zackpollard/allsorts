@@ -130,6 +130,15 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('leaves the keys of the music to the music', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory());
+
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause), isFalse);
+      await ctx.press([select]);
+      expect(await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause), isFalse);
+      await ctx.finish();
+    });
+
     testWidgets('goes on with left in a book read from right to left', (tester) async {
       final ctx = await openBookOf(
         tester,

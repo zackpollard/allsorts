@@ -105,7 +105,8 @@ class _ReaderFrameState extends State<ReaderFrame> {
       case RemoteKey.select || RemoteKey.up || RemoteKey.down when !press.isRepeat:
         _show();
       case _:
-        break;
+        // Music that plays meanwhile has keys of its own.
+        return false;
     }
     return true;
   }
@@ -119,7 +120,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
       case RemoteKey.up when !press.isRepeat:
         _hide();
       case _:
-        break;
+        return false;
     }
     return true;
   }
