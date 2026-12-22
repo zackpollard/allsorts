@@ -1,15 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
 import '../../components/load_view.dart';
+import '../../components/reading_page.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
-import '../../input/remote.dart';
 import '../../licences.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -56,84 +54,30 @@ class _LicencesPage extends StatelessWidget {
   );
 }
 
-/// Some of these are as long as a book, so only what is in view is laid out.
-class _LicencePage extends StatefulWidget {
+class _LicencePage extends StatelessWidget {
   const _LicencePage({required this.licence});
+
+  static const _indent = 24.0;
 
   final Licence licence;
 
+  /// Licences are in English.
   @override
-  State<_LicencePage> createState() => _LicencePageState();
-}
-
-class _LicencePageState extends State<_LicencePage> {
-  static const _width = 860.0;
-  static const _step = 320.0;
-  static const _indent = 24.0;
-
-  final _scroll = ScrollController();
-  double _target = 0;
-  late final _paragraphs = [
-    for (final (index, text) in widget.licence.texts.indexed) ...[if (index > 0) null, ...text.paragraphs],
-  ];
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  bool _onPress(RemotePress press) {
-    final direction = switch (press.key) {
-      RemoteKey.up => -1,
-      RemoteKey.down => 1,
-      _ => 0,
-    };
-    if (direction == 0) {
-      return false;
-    }
-
-    // Presses that come while it still moves count too.
-    _target = (_target + direction * _step).clamp(0, _scroll.position.maxScrollExtent);
-    unawaited(_scroll.animateTo(_target, duration: scrollDuration, curve: Curves.easeOutCubic));
-    return true;
-  }
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: RemoteArea(
-      isAutofocused: true,
-      onPress: _onPress,
-      child: Center(
-        child: SizedBox(
-          width: _width,
-          // Licences are in English.
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: ListView.builder(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(vertical: 60),
-              itemCount: _paragraphs.length + 1,
-              itemBuilder: (context, index) => Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: index == 0
-                    ? Text(widget.licence.name, style: TextStyles.title)
-                    : _paragraph(_paragraphs[index - 1]),
-              ),
-            ),
-          ),
-        ),
-      ),
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: ReadingPage(
+      title: licence.name,
+      spacing: 14,
+      children: [
+        for (final (index, text) in licence.texts.indexed) ...[
+          if (index > 0) Container(height: 2, color: Palette.surfaceRaised),
+          for (final paragraph in text.paragraphs) _paragraph(paragraph),
+        ],
+      ],
     ),
   );
 
-  /// Without one, the line between two licences.
-  Widget _paragraph(LicenseParagraph? paragraph) {
-    if (paragraph == null) {
-      return Container(height: 2, margin: const EdgeInsets.symmetric(vertical: 16), color: Palette.surfaceRaised);
-    }
-
+  Widget _paragraph(LicenseParagraph paragraph) {
     final isCentred = paragraph.indent == LicenseParagraph.centeredIndent;
     return Padding(
       padding: EdgeInsets.only(left: isCentred ? 0 : paragraph.indent * _indent),

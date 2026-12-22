@@ -10,12 +10,16 @@ import '../theme.dart';
 void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(ReadingPage(title: title, children: children))));
 
-/// More text than fits on the screen, moved with up and down.
+/// More text than fits on the screen, moved with up and down. It can be as long as a book, because
+/// only the [children] in view are laid out.
 class ReadingPage extends StatefulWidget {
-  const ReadingPage({super.key, required this.title, required this.children});
+  const ReadingPage({super.key, required this.title, required this.children, this.spacing = 24});
 
   final String title;
   final List<Widget> children;
+
+  /// How far the [children] are apart.
+  final double spacing;
 
   @override
   State<ReadingPage> createState() => _ReadingPageState();
@@ -56,20 +60,16 @@ class _ReadingPageState extends State<ReadingPage> {
     child: RemoteArea(
       isAutofocused: true,
       onPress: _onPress,
-      child: SingleChildScrollView(
-        controller: _scroll,
-        child: Center(
-          child: Container(
-            width: _width,
+      child: Center(
+        child: SizedBox(
+          width: _width,
+          child: ListView.separated(
+            controller: _scroll,
             padding: const EdgeInsets.symmetric(vertical: 60),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 24,
-              children: [
-                Text(widget.title, style: TextStyles.title),
-                ...widget.children,
-              ],
-            ),
+            itemCount: widget.children.length + 1,
+            separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+            itemBuilder: (_, index) =>
+                index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
           ),
         ),
       ),
