@@ -600,6 +600,9 @@ class Playback {
     await closing;
   }
 
+  /// Completes when the server knows all there is to tell so far.
+  Future<void> get reported => _reporter.isDone;
+
   /// Follows the player's position, subtitles, stalls and progress reports.
   Future<void> tick() async {
     final session = _session;

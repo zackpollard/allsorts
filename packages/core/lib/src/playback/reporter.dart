@@ -70,6 +70,9 @@ class PlaybackReporter {
   List<QueueEntry>? _sentEntries;
   Future<void> _last = Future.value();
 
+  /// Completes when nothing is left to tell the server, also when it did not listen.
+  Future<void> get isDone => _last;
+
   Future<void> start(PlaybackSnapshot snapshot) =>
       _enqueue(() => _client.session.reportPlaybackStart(body: PlaybackStartInfo(_mapProgress(snapshot).json)));
 

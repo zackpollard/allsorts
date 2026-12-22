@@ -118,6 +118,12 @@ class Session {
   /// Whether someone else is watching by now, or nobody. The screens follow a moment later.
   bool get isOver => _services.accounts.active.value?.id != account.id;
 
+  /// The server has to hear where they stopped while it still knows them.
+  Future<void> signOut() async {
+    await player.close().then((_) => player.playback.reported).timeout(lastReportLimit, onTimeout: () {});
+    await _services.signOut(account);
+  }
+
   /// What this person may do, and their settings on the server.
   late final profile = Profile(client: client, logger: _services.logger);
 

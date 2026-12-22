@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 Map<String, Object?> _newPerson({bool canChange = true, bool isAdministrator = false, String? picture}) => {
   'Id': 'u1',
@@ -139,6 +140,27 @@ void main() {
       await ctx.press([select, select]);
 
       expect(ctx.services.accounts.all.value, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('signs out once the server knows how far they listened', (tester) async {
+      final ctx = TestContext(tester, {
+        'GET /Users/Me': _newPerson(),
+        'GET /Items/s1': newSong(1),
+        'POST /Items/s1/PlaybackInfo': {'MediaSources': newSong(1)['MediaSources']},
+        'POST /Sessions/Logout': 204,
+      });
+      await ctx.start();
+      await ctx.playSongs(1);
+      await ctx.back();
+      await ctx.openSettings('Profile');
+
+      await ctx.choose('Sign out');
+      await ctx.press([select]);
+
+      final paths = [for (final request in ctx.server.requests) request.uri.path];
+      expect(paths, contains('/Sessions/Logout'));
+      expect(paths.indexOf('/Sessions/Playing/Stopped'), inExclusiveRange(0, paths.indexOf('/Sessions/Logout')));
       await ctx.finish();
     });
 

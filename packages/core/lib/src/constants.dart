@@ -71,6 +71,9 @@ const outageLimit = Duration(minutes: 10);
 const cutShortLimit = Duration(minutes: 2);
 const samePlace = Duration(seconds: 5);
 
+/// How long signing out waits for the server to hear where someone stopped.
+const lastReportLimit = Duration(seconds: 3);
+
 /// How long the next channel waits for the server to be done with the last one.
 const tunerReturnLimit = Duration(seconds: 3);
 

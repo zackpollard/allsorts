@@ -149,7 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _signOut() async {
     final account = _session.account;
     if (await confirm(context, question: t('sign_out_question', {'name': account.userName}), yes: t('sign_out'))) {
-      await _services.signOut(account);
+      await _session.signOut();
     }
   }
 
