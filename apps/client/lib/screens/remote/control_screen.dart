@@ -155,8 +155,8 @@ class _ControlsState extends State<_Controls> {
 
       setState(() => _details = details);
       if (details.currentProgram?.endDate case final DateTime end) {
-        final left = end.difference(ServicesScope.of(context).now());
-        // The clock of the server can be behind ours.
+        final left = end.difference(_session.liveTv.now());
+        // The server can be late with the next one.
         _change = Timer(left.isNegative ? _changeRetry : left + refreshDelay, () => unawaited(_loadDetails()));
       }
     } on Exception {

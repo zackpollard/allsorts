@@ -320,6 +320,35 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('go by the clock of the server for what is on', (tester) async {
+      final ctx = await newContext(tester);
+      const behind = Duration(minutes: 10);
+      final now = tester.binding.clock.now().add(behind);
+      Map<String, Object?> newChannel(String programme) => {
+        'Id': 'c1',
+        'Type': 'TvChannel',
+        'CurrentProgram': {
+          'Name': programme,
+          'Type': 'Program',
+          'EndDate': now.add(const Duration(seconds: 15)).toUtc().toIso8601String(),
+        },
+      };
+      ctx.server.answers.addAll({
+        'GET /LiveTv/GuideInfo': {'StartDate': now.toUtc().toIso8601String()},
+        'GET /Items/c1': newChannel('News'),
+        'GET /Sessions': [_newDevice(item: newChannel('News'))],
+      });
+      await ctx.session.liveTv.getGuideEnd();
+      await choose(ctx);
+      await say(ctx, _newDevice(item: newChannel('News')));
+
+      ctx.server.answers['GET /Items/c1'] = newChannel('Weather');
+      await ctx.settle(const Duration(seconds: 20));
+
+      expect(find.text('Weather'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('name the artist and the album of a song', (tester) async {
       final ctx = await newContext(tester);
       final playing = _newDevice(
