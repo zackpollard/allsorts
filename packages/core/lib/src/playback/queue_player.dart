@@ -56,6 +56,7 @@ class QueuePlayer {
        _logger = logger,
        _now = now ?? DateTime.now {
     playback.state.listen(_onPlayback);
+    queue.state.listen((_) => _onQueue());
   }
 
   final Playback playback;
@@ -74,6 +75,9 @@ class QueuePlayer {
   TrackChoice _tracks = const TrackChoice();
   Duration _countdown = Duration.zero;
   DateTime? _countedAt;
+
+  /// What just ended while the next one is announced.
+  QueueEntry? _ended;
 
   /// Set while the app is out of sight, where the device takes the player away.
   Completer<void>? _hidden;
@@ -159,6 +163,8 @@ class QueuePlayer {
   }
 
   void resume() {
+    // The TV may have stopped our clock as well, so the time away is not on it.
+    _countedAt = _now();
     _hidden?.complete();
     _hidden = null;
   }
@@ -214,6 +220,7 @@ class QueuePlayer {
       return;
     }
 
+    _ended = queue.state.value.current;
     final isAutomatic = _person.isAutoplayOn.value;
     _countdown = upNextCountdown;
     _countedAt = _now();
@@ -222,6 +229,14 @@ class QueuePlayer {
       item: state.value.item,
       secondsLeft: isAutomatic ? _countdown.inSeconds : null,
     );
+  }
+
+  /// The announced one may be taken out of the queue.
+  void _onQueue() {
+    final isOver = queue.state.value.current == _ended && queue.state.value.after == null;
+    if (state.value.phase == QueuePhase.upNext && isOver) {
+      unawaited(stop());
+    }
   }
 
   /// Episodes are worth a pause. Songs, and the parts of one film, run on.

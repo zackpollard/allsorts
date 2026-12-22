@@ -171,6 +171,44 @@ void main() {
       expect(ctx.sut.state.value.secondsLeft, 7);
     });
 
+    test('does not count time in which the TV stopped the app altogether', () async {
+      final ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(_item('e1')));
+      await ctx.finishItem();
+
+      await ctx.sut.suspend();
+      ctx.now = ctx.now.add(const Duration(minutes: 1));
+      ctx.sut.resume();
+      await ctx.wait(const Duration(seconds: 1));
+
+      expect(ctx.sut.state.value.secondsLeft, 7);
+    });
+
+    test('is over when the announced episode is taken out of the queue', () async {
+      final ctx = TestContext();
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e2']) BaseItemDto(_item(id)),
+      ]);
+      await ctx.finishItem();
+      expect(ctx.phase, QueuePhase.upNext);
+
+      ctx.sut.queue.remove(ctx.sut.queue.state.value.after!.id);
+      await pumpEventQueue();
+
+      expect(ctx.sut.isIdle, isTrue);
+    });
+
+    test('plays something else that is started while the next one is announced', () async {
+      final ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(_item('e1')));
+      await ctx.finishItem();
+
+      await ctx.sut.playAll([BaseItemDto(_item('e3'))]);
+
+      expect(ctx.playing, 'e3');
+      expect(ctx.phase, QueuePhase.open);
+    });
+
     test('runs straight on to anything but an episode', () async {
       final ctx = TestContext(type: 'Audio');
       await ctx.sut.playAll([
