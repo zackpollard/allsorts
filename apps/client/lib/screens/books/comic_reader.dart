@@ -50,10 +50,10 @@ class _ComicReaderState extends State<ComicReader> {
   late final List<void Function()> _stops;
   final _keeper = PictureKeeper();
 
-  /// Pages that could not be loaded.
-  final _broken = <int>{};
+  /// Why pages could not be loaded.
+  final _problems = <int, String>{};
 
-  /// Whether that was because of the server, which may be back soon.
+  /// The server may be back soon.
   bool _isServerAway = false;
   int _direction = 1;
   bool _isAnimated = false;
@@ -130,8 +130,9 @@ class _ComicReaderState extends State<ComicReader> {
       return;
     }
 
-    if (_isServerAway && pages.any(_broken.contains)) {
-      _retry = Timer(retryDelay, () => unawaited(_load()));
+    if (_isServerAway && pages.any(_problems.containsKey)) {
+      // From the start, because it is not known yet how large the page is.
+      _retry = Timer(retryDelay, () => unawaited(_reading.open(_place.page)));
     }
     final ahead = _reading.view == ComicView.spread ? 2 : 1;
     final beside = [
@@ -154,7 +155,13 @@ class _ComicReaderState extends State<ComicReader> {
 
     final isLoaded = await _keeper.load(context, picture);
     if (mounted) {
-      setState(() => isLoaded ? _broken.remove(page) : _broken.add(page));
+      setState(() {
+        if (isLoaded) {
+          _problems.remove(page);
+        } else {
+          _problems[page] = t(_isServerAway ? 'error_server_unreachable' : 'comic_page_broken');
+        }
+      });
     }
   }
 
@@ -281,7 +288,7 @@ class _ComicReaderState extends State<ComicReader> {
       picture: picture,
       closer: isClose ? closer : null,
       size: _keeper.getSize(picture),
-      problem: _broken.contains(page) ? t(_isServerAway ? 'error_server_unreachable' : 'comic_page_broken') : null,
+      problem: _problems[page],
     );
   }
 
