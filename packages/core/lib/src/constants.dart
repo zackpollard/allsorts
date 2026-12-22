@@ -115,6 +115,12 @@ const brokenSongLimit = 3;
 /// back this soon. Later than that, nobody expects a sound.
 const musicReturnLimit = Duration(minutes: 10);
 
+/// More than this in one collection would take a TV too long to group.
+const collectionLimit = 500;
+
+/// A film has a handful of versions at most.
+const versionLimit = 6;
+
 /// A stream that played this long was fine, so a failure is worth one more try as it was.
 const provenAfter = Duration(seconds: 20);
 
