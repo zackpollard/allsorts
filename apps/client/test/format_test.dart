@@ -75,4 +75,10 @@ void main() {
   for (final (day, age) in [(DateTime(2025, 6, 1), 39), (DateTime(2025, 6, 2), 40), (DateTime(2025, 11, 1), 40)]) {
     test('is $age on $day', () => expect(yearsBetween(DateTime(1985, 6, 2), day), age));
   }
+
+  test('codecs have the name everyone knows them by', () {
+    const codecs = ['h264', 'mpeg2video', 'mpeg1video', 'mpeg4', 'eac3'];
+
+    expect(codecs.map(formatCodec), ['H264', 'MPEG2', 'MPEG1', 'MPEG4', 'EAC3']);
+  });
 }

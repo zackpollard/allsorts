@@ -256,7 +256,7 @@ class PlayerMenu {
     return [
       if (video != null) ?formatResolution(video),
       if (video?.videoRange == VideoRange.hdr) 'HDR',
-      ?video?.codec?.toUpperCase(),
+      if (video?.codec case final String codec) formatCodec(codec),
       if (source.size case final int size) formatSize(size),
     ].join('  ·  ');
   }

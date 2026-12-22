@@ -56,7 +56,7 @@ String? _describeKind(MediaStream stream) => switch (stream.type) {
 List<Fact> _describeStream(MediaStream stream) => _facts({
   t('info_title'): stream.displayTitle ?? stream.title,
   t('info_language'): stream.language,
-  t('info_codec'): [?stream.codec?.toUpperCase(), ?stream.profile].join(' · '),
+  t('info_codec'): [if (stream.codec case final String codec) formatCodec(codec), ?stream.profile].join(' · '),
   if (stream.type == MediaStreamType.video) ..._describePicture(stream),
   if (stream.type == MediaStreamType.audio) ..._describeSound(stream),
   t('info_bitrate'): _describeBitrate(stream.bitRate),

@@ -141,6 +141,9 @@ List<ShortFact> formatFacts(BaseItemDto item) {
   ];
 }
 
+/// The server says `mpeg2video` for what everyone else calls MPEG2.
+String formatCodec(String codec) => codec.toUpperCase().replaceFirst(RegExp(r'VIDEO$'), '');
+
 /// How a song sounds, such as `FLAC`, `24 bit`, `96 kHz` and `2.8 Mbps`. Leaves out what is unknown.
 List<String> formatAudio(MediaStream audio) => [
   if (audio.codec case final String codec) codec.toUpperCase(),

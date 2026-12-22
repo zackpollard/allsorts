@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/reading_page.dart';
 import '../../constants.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -19,7 +20,7 @@ void openDeviceFormats(BuildContext context) {
       for (final video in capabilities.video)
         Row(
           children: [
-            SizedBox(width: 200, child: Text(video.codec.toUpperCase())),
+            SizedBox(width: 200, child: Text(formatCodec(video.codec))),
             Expanded(
               child: Text(describeVideoSupport(video), style: TextStyles.body.copyWith(color: Palette.textMuted)),
             ),
@@ -27,7 +28,7 @@ void openDeviceFormats(BuildContext context) {
         ),
       Text(t('audio'), style: TextStyles.heading),
       Text(
-        capabilities.audioCodecs.map((codec) => codec.toUpperCase()).join('  ·  '),
+        capabilities.audioCodecs.map(formatCodec).join('  ·  '),
         style: TextStyles.body.copyWith(color: Palette.textMuted),
       ),
     ],
