@@ -510,6 +510,10 @@ class QueuePlayer {
       }
 
       _logger.error('Could not open the item', error, stack);
+      if (_isIntro(entry)) {
+        return next();
+      }
+
       if (error is RequestRejected && _passOver()) {
         return;
       }

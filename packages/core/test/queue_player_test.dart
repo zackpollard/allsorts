@@ -189,6 +189,17 @@ void main() {
       expect((ctx.playing, ctx.phase), ('e1', QueuePhase.open));
     });
 
+    test('that this person may not see are passed over', () async {
+      final ctx = TestContext(type: 'Movie')..addIntro();
+      ctx.server.answers['GET /Items/i1'] = 404;
+
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')), tracks: const TrackChoice(subtitleIndex: 7));
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.phase, ctx.queued), ('e1', QueuePhase.open, 'e1'));
+      expect(ctx.sut.playback.state.value.subtitleIndex, 7);
+    });
+
     test('do not come back with Previous', () async {
       final ctx = TestContext(type: 'Movie')..addIntro();
       await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));
