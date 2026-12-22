@@ -144,13 +144,19 @@ class _DetailsViewState extends State<_DetailsView> {
     unawaited(_loadRelated());
   }
 
-  /// Both the button and the row of episodes move on, whichever the remote is on.
-  void _onPlayed(LastPlayed? last) => setState(() {
-    _lastPlayed = last;
-    if (_isInSeries(last?.upNext)) {
-      _seasonId = last?.upNext?.seasonId ?? _seasonId;
+  /// Both the button and the row of episodes move on, whichever the remote is on. Music that ends moves nothing.
+  void _onPlayed(LastPlayed? last) {
+    if (!_isInSeries(last?.item) && !_isInSeries(last?.upNext)) {
+      return;
     }
-  });
+
+    setState(() {
+      _lastPlayed = last;
+      if (_isInSeries(last?.upNext)) {
+        _seasonId = last?.upNext?.seasonId ?? _seasonId;
+      }
+    });
+  }
 
   bool _isInSeries(BaseItemDto? episode) =>
       episode?.seriesId != null && episode?.seriesId == (_isSeries ? _item.id : _item.seriesId);

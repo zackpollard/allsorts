@@ -141,7 +141,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - After two and a half hours without a key press, on the remote or on a phone, the client asks whether anyone is still watching, instead of starting another episode. How long that takes can be chosen, also never.
 - When the video closes, the page behind it is ready for what comes next. The page of the episode has a button for the next one beside "Play", with the highlight on it, and the play key starts that one too. The list of a season, a row of episodes and the rows of the home screen stand on it. After several in a row it is the one after the last. An episode that was left halfway is the next one itself.
 - An episode counts as watched here with less than a tenth of it left, as on the server.
-- The page of an episode that was watched before has the same button, but the highlight starts on "Play". Marking something as watched by hand, or watching it on another device, moves no highlight.
+- The page of an episode that was watched before has the same button, but the highlight starts on "Play". Marking something as watched by hand, watching it on another device, and music that ends behind the page move no highlight.
 
 **Check:** play the last minute of an episode with credits, of one without, and of one with playing on turned off. Set asking to the shortest time and touch nothing for that long. Open an episode from its season, watch three in a row, leave the fourth halfway, and press OK without looking. Go back to the season. Mark the one with the highlight as watched, and see that it stays there.
 

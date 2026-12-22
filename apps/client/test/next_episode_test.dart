@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 const _length = Duration(minutes: 20);
 
@@ -179,6 +180,30 @@ void main() {
       await ctx.press([down, down]);
 
       expect(highlightedCard(tester), 'e21');
+      await ctx.finish();
+    });
+
+    testWidgets('stays as it is when the music behind it ends', (tester) async {
+      final ctx = await TestContext.onPageOf(tester, _Series().episode('e11'), {
+        ..._Series().answers,
+        'POST /Items/s1/PlaybackInfo': {'MediaSources': newSong(1)['MediaSources']},
+      });
+      await ctx.press([select]);
+      await watchToEnd(ctx);
+      await ctx.press([select]);
+      await watchToEnd(ctx);
+      await ctx.back();
+      await ctx.play(newSong(1));
+      await ctx.back();
+      await ctx.press([down, down, left]);
+      expect(highlightedCard(tester), 'e12');
+
+      await watchToEnd(ctx);
+
+      expect(ctx.session.player.isIdle, isTrue);
+      expect(highlightedCard(tester), 'e12');
+      await ctx.press([up, up]);
+      expect(ctx.isHighlighted('Play S1 E3'), isTrue);
       await ctx.finish();
     });
   });
