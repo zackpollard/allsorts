@@ -18,6 +18,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'exit_dialog.dart';
 import 'find_server.dart';
+import 'favorites_view.dart';
 import 'home_view.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
@@ -142,6 +143,12 @@ class _TabsState extends State<_Tabs> {
       builder: (node) => HomeView(views: widget.views, focusNode: node),
     ),
     for (final view in widget.views) _Tab(id: view.id!, label: view.name ?? '', builder: (node) => tabFor(view, node)),
+    _Tab(
+      id: 'favorites',
+      label: t('favorites'),
+      icon: AppIcons.favorite,
+      builder: (node) => FavoritesView(focusNode: node),
+    ),
     _Tab(
       id: 'settings',
       label: t('settings'),

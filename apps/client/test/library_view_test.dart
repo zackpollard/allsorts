@@ -179,4 +179,43 @@ void main() {
     expect(find.text('Sort: Recently added'), findsOneWidget);
     await ctx.finish();
   });
+
+  group('favourites', () {
+    Map<String, Object?> favorites() => {
+      'GET /Items': (ApiRequest request) => newPage([
+        if (request.uri.queryParameters['includeItemTypes'] == 'Movie')
+          for (var i = 0; i < 20; i++) newFilm(i),
+        if (request.uri.queryParameters['includeItemTypes'] == 'Series')
+          {'Id': 'x', 'Name': 'Harbour', 'Type': 'Series'},
+      ]),
+      'GET /Persons': newPage([
+        {'Id': 'p', 'Name': 'Ada Berg', 'Type': 'Person'},
+      ]),
+    };
+
+    testWidgets('have a row for each kind there is, and all of a long one behind its last card', (tester) async {
+      final ctx = TestContext(tester, favorites());
+      await ctx.start();
+      await ctx.press([up, right, right, select]);
+      expect(titles(tester), ['Films', 'Series', 'People']);
+
+      await ctx.press([for (var i = 0; i < 20; i++) right]);
+      await ctx.press([select]);
+
+      expect(ctx.server.to('/Items').last.uri.queryParameters['filters'], 'IsFavorite');
+      expect(find.text('Films'), findsOneWidget);
+      expect(find.text('20 items'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('say how to get some', (tester) async {
+      final ctx = TestContext(tester, {'GET /Items': newPage(const [])});
+      await ctx.start();
+
+      await ctx.press([up, right, right, select]);
+
+      expect(find.textContaining('favourites'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
 }

@@ -25,7 +25,7 @@ Map<String, Object?> _newPerson({bool canChange = true, bool isAdministrator = f
 Future<TestContext> _open(WidgetTester tester, String page, Map<String, Object?> answers) async {
   final ctx = TestContext(tester, {'GET /Users/Me': _newPerson(), ...answers});
   await ctx.start();
-  await ctx.press([up, right, right, down]);
+  await ctx.press([up, right, right, right, down]);
   expect(find.byType(SettingsView), findsOneWidget);
   await _choose(ctx, page);
   return ctx;
@@ -283,12 +283,12 @@ void main() {
           tester.widgetList<ArtworkImage>(find.byType(ArtworkImage)).any((image) => image.width > 900);
       expect(hasBackdrop(), isTrue);
 
-      await ctx.press([up, right, right, down]);
+      await ctx.press([up, right, right, right, down]);
       await _choose(ctx, 'Display');
       await _choose(ctx, 'Pictures behind the pages');
       await ctx.back();
       await ctx.back();
-      await ctx.press([left, left, down]);
+      await ctx.press([left, left, left, down]);
 
       expect(find.text('Continue watching'), findsOneWidget);
       expect(hasBackdrop(), isFalse);
