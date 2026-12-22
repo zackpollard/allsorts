@@ -1,0 +1,180 @@
+# Native Jellyfin client: design
+
+Status: agreed, 22 December 2026. Phase 1 runs on the TV. First target: Samsung The Frame 2021 (QE50LS03AAUXU, Tizen 6.0).
+
+## The idea
+
+One app, written once in Flutter, compiled to native code for each platform. Video always goes through the platform's own hardware player. No web view anywhere.
+
+Every client then has the same screens, the same behaviour and the same bug fixes, because it is the same code. Only a thin layer per platform differs: the video player, storage, and system integration.
+
+## Why Flutter
+
+Samsung allows two kinds of third-party TV app: web apps, and .NET packages (`.tpk`). Flutter apps ship as the second kind. The engine and tooling are maintained by Samsung, and Samsung's own Tizen 10 home screen is built with it.
+
+| Option | Samsung TVs | Other platforms | Verdict |
+| --- | --- | --- | --- |
+| **Flutter** | 2021 and later | Most, from one codebase | **Chosen** |
+| .NET with Samsung's NUI toolkit | 2018 and later | None: a separate UI per platform | Reaches older TVs, but every client is a rewrite |
+| Shared Rust core, native UI per platform | Through .NET | All | Best fit per platform, but N user interfaces to build and debug |
+| Web app | 2016 and later | All | What we are replacing |
+
+The cost of this choice is Samsung TVs from 2020 and earlier. Flutter does not run on them. They keep the official Jellyfin web app.
+
+### Existing Flutter clients
+
+Plezy and Fladder are open-source Flutter clients for Jellyfin, and both have unofficial Samsung ports. They show the approach works on Tizen 6.0. They also show the gaps: the Plezy port expects live TV to fail, limits video to 1080p H.264, and has not been tested beyond one TV. Forking one would be faster to start, but it brings a GPL-3.0 licence and a player design built around desktop and mobile. We start fresh and learn from their published test notes.
+
+## Platform coverage
+
+| Platform | Route | Confidence |
+| --- | --- | --- |
+| Samsung 2021 and later | `flutter-tizen`, maintained by Samsung | High |
+| Android TV, Google TV, Fire OS, phones, tablets | Flutter | High |
+| iPhone, iPad, Mac, Windows, Linux | Flutter | High |
+| LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good; older LG TVs are excluded |
+| Apple TV | `flutter-tvos`, a community project | Moderate; not backed by Google or Apple |
+| Fire TV on Vega OS | React Native or web only | Needs its own UI |
+| Roku | Roku's own language only (from memory, not re-checked) | Needs its own UI |
+
+The last two can never share the UI code. They can share behaviour: `conformance/` holds the rules as data (given this media and this device, choose this playback method), and every client must pass the same cases.
+
+## Shared core, separate quirks
+
+Every platform shares the rules and the screens. Everything a platform does differently lives in its own folder, behind an interface:
+
+| Each platform supplies | Example from the Frame |
+| --- | --- |
+| Video player | Samsung's public player, drawn into Flutter's window |
+| Supported formats | MPEG-TS segments only, no DTS or TrueHD |
+| Input | Which key means Back, how text is typed |
+| Lifecycle | Sleep, wake, Art Mode |
+| Storage and device details | Where settings are kept, model and system version |
+
+Shared code never asks which platform it is on. It reads what the platform supplied, such as "supports fMP4 segments: no". A quirk that cannot be described that way belongs inside the platform's folder.
+
+Fully native apps per platform were considered. They would mean building each screen, and fixing each bug, once per platform. On the Frame every quirk found so far was in playback, which is already separate. Platforms that cannot run Flutter get their own app and must pass the shared `conformance/` cases.
+
+## Structure
+
+```
+apps/client/            the app: screens, components, one platform folder each
+packages/jellyfin_api/  generated from the server's API description
+packages/core/          all rules and state, pure Dart, no Flutter
+conformance/            behaviour cases as JSON, shared with non-Flutter clients
+tool/                   pinned toolchain, containers, test server, device scripts
+```
+
+Dependencies point one way: `client` uses `core`, and `core` knows only interfaces. `core` never touches the network, the disk or a player directly, so nearly every rule can be tested in milliseconds without a TV. A folder becomes its own package when a second app needs it.
+
+The interface is built on Flutter's base widgets, not Material. Flutter 3.50 is moving Material out of the framework, and a TV interface should not look like an Android phone.
+
+## Playback
+
+This is where TV clients fail, so it gets the most structure.
+
+1. **Know the device.** Each TV generation has a capability table: codecs, resolutions, HDR, audio, containers. Seeded from Samsung's specifications, corrected by measurements from the probe app.
+2. **Ask the server.** The table becomes a Jellyfin device profile. The server answers with direct play, remux or transcode.
+3. **Play.** One state machine owns the player. Every command carries a generation number, so a late callback from the previous video can never affect the current one.
+4. **Recover.** If direct play fails, step down to remux, then to transcode, keeping the position. The user sees one short message, not an error page.
+5. **Report.** Start, progress, stop and transcode cleanup are part of the state machine, so they also happen on errors and when the TV suspends the app.
+
+### Samsung specifics
+
+Measured on the Frame unless a source is named.
+
+| Finding | Consequence |
+| --- | --- |
+| The public player plays recorded and live HLS with an ordinary certificate | This is our player. No partner certificate is needed |
+| It rejects HLS with fMP4 segments, for H.264 and HEVC alike | Ask Jellyfin for MPEG-TS segments on this TV. 4K HDR10 HEVC works that way |
+| DTS and TrueHD are rejected | The server converts the audio only, and the video is untouched |
+| Samsung's `video_player_videohole` seeks to zero and sets a speed on every play, which fails on live streams. Calling the player underneath it works | We use the plugin's lower layer and leave out its controller |
+| Samsung's newer plugin (`video_player_avplay`) needs a partner certificate for any HLS, [according to its maintainers](https://github.com/flutter-tizen/plugins/issues/1206) | Not used |
+| Drawing video into Flutter's own window keeps the remote working during playback. Another project used a second window and lost it | Always one window |
+| The TV's Wi-Fi swung between 5 and 128 Mbps within seconds, and 4K at 25 Mbps stalled | Measure the connection, buffer deeply, and step the bitrate down after repeated stalls |
+| The player accepts only a cookie and a user agent as headers (plugin documentation) | Media URLs carry the token as a query parameter |
+| The player stretches the picture over whatever area it is given | We work out the right shape and paint the black bars ourselves |
+| Seeks take about a second, but one in roughly sixty never finished | After 10 seconds the video is opened again at the target, at the same quality |
+| The interface follows the TV's current screen mode, 50 or 60 frames per second | Judge smoothness by dropped frames, not by a fixed rate |
+
+**Fallback:** a converter inside the app can read a live HLS stream and hand the player one continuous stream over loopback. It works on the Frame. Native HLS works too, so this stays in reserve for older or newer models that behave differently.
+
+### Subtitles
+
+Text subtitles (SRT, WebVTT) are drawn by the app. Image subtitles (PGS) and styled ones (ASS) start as server burn-in, then move into the app: burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain.
+
+## Server support
+
+Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
+
+- The playback answer ignores the chosen audio track unless the media source is named too, and then promises direct play of audio the TV cannot decode.
+- Signing in again as the same person on the same device revokes the earlier token.
+- Reporting that playback stopped is also what ends a conversion. For a video that never started, the report is marked as failed, which leaves the watch history alone.
+- Servers may announce themselves on the network with an address that has no `https://`, so announced addresses go through the same steps as typed ones.
+
+Jellyfin 12.x and 10.11. Jellyfin 12 turned off the old sign-in headers by default in September 2026, so we use only the standard `Authorization` header, which both versions accept. The current API has 364 operations; the client is generated from it and pinned to a version.
+
+## Feature plan
+
+Each phase ends with something usable on the TV.
+
+| Phase | Contents |
+| --- | --- |
+| 0. Prove (done) | Probe app on the real TV: HLS, 4K HDR, AV1, live streams, scrolling frame rate |
+| 1. Watch (runs on the TV) | Server discovery, Quick Connect, password sign-in, multiple users and servers, home, libraries, details, search, direct play and transcoding, resume, next up |
+| 2. Watch well | Audio and subtitle choice, chapters, seek previews, intro and credit skipping, multiple versions, extras, trailers, in-app PGS and ASS subtitles |
+| 3. Live TV | Channels, programme guide, recordings, one-off and series timers, pause and rewind |
+| 4. Everything else | Music with lyrics and instant mix, photos, playlists, collections, favourites, SyncPlay, remote control from other devices, plugin channels, books and comics where a TV makes sense |
+| 5. Next platform | Android TV, which proves the shared code and gives a fast development target |
+
+Server administration stays in Jellyfin's web dashboard until there is a phone or desktop client to put it in.
+
+## Quality bar
+
+- **Rules** are unit tested in `core`, without a device.
+- **Every player** passes the same contract suite: open, seek, switch tracks, suspend, resume, fail, recover, and race each of those against the others.
+- **Every screen** has a remote-control test: all controls can be reached with the arrow keys, Back always works, and focus is never lost after a refresh.
+- **Real servers**, 10.11 and 12.x, run in containers with generated media for integration tests.
+- **The real TV** runs the probe as a regression suite before each release. Development builds, which say so under Settings, send results, errors and screenshots to the PC by themselves, and take new test plans from it without a reinstall.
+- **Targets on the Frame**: 60 frames per second while scrolling, including the first time posters load; no missed key presses; stable memory across repeated playback.
+
+## What has been proven so far
+
+Tested on the real Frame on 22 December 2026, with generated clips.
+
+| Check | Result |
+| --- | --- |
+| A Flutter app installs and runs on Tizen 6.0 | Yes, 8.2 MB, using 60 to 70 MB of memory |
+| Scrolling a wall of 280 posters | 60 frames per second, every frame on time. A first run that also downloaded the posters managed 50 |
+| Direct play | H.264 1080p, HEVC 4K HDR10, AV1 4K 10-bit, in MP4 or MKV as tested |
+| Audio | AAC, AC3 5.1, E-AC3 5.1, FLAC. Two audio tracks are both listed |
+| Subtitles | Text embedded in an MKV reaches the app |
+| Transcoded HLS and live HLS | Yes, starting in 0.6 to 2.6 seconds |
+| Remote control during playback | 14 key presses received over video |
+| Seeking | About 0.4 to 1.3 seconds normally, up to 10 seconds when the network dipped |
+| 1.5x speed | The video speeds up. Samsung's documentation says sound is muted, which is not yet checked |
+
+The first real version was then checked on the same TV against a Jellyfin 12.4 test server.
+
+| Check | Result |
+| --- | --- |
+| Sign-in | Typed address and Quick Connect. The sign-in survives an app update |
+| Moving along a shelf | No dropped frames |
+| Direct play | Pause, skip, audio track change and text subtitles, without reopening the video |
+| Conversion | A lower quality, and a DTS film with only its sound converted. The server stops converting on leaving |
+| Next episode | Offered with a countdown, then plays |
+| Another app takes over during a video | The player is released and the position reported. Coming back carries on from there |
+| Opening and closing a film six times | Memory stays at 64 to 66 MB |
+
+Not yet checked: whether HDR and surround sound are output correctly, because the app cannot capture the video layer or the sound; Dolby Vision; image subtitles on the TV; the media keys of the real remote; standby and Art Mode; films longer than a few minutes; Jellyfin 10.11; large libraries.
+
+## Getting it on the TV
+
+Sideloading comes first. It needs Developer Mode on the TV, and the Frame accepts the free Tizen developer certificate with no Samsung account. Samsung's Tizen 10 emulator refuses it, so newer TVs may need a Samsung certificate. The author key must be backed up: with a different key the TV refuses updates, and reinstalling loses the app's data.
+
+The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
+
+## Open decisions
+
+1. **Name and app ID.** The app ID is permanent once installed, because changing it makes a different app. The working name is Everyshore, with the placeholder ID `org.example.everyshore`.
+2. **Licence.** Nothing is copied from other clients, so any licence is possible.

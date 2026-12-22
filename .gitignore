@@ -1,0 +1,12 @@
+.dart_tool/
+build/
+.toolchain/
+.test-server/
+pubspec_overrides.yaml
+*.tpk
+*.p12
+apps/client/tizen/bin/
+apps/client/tizen/obj/
+apps/client/tizen/flutter/ephemeral/
+apps/client/tizen/.app.deps.json
+apps/client/tizen/*.user
