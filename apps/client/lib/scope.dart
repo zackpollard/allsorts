@@ -181,6 +181,7 @@ class Session {
     client: client,
     accountId: account.id,
     now: _services.now,
+    isKnown: () => _services.accounts.find(account.id) != null,
     logger: _services.logger,
   );
   late final preferences = PersonPreferences(settings, account.id);

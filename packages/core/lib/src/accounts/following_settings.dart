@@ -17,11 +17,13 @@ class FollowingSettings implements KeyValueStore {
     required JellyfinClient client,
     required String accountId,
     required DateTime Function() now,
+    required bool Function() isKnown,
     required Logger logger,
   }) : _store = store,
        _client = client,
        _prefix = '$accountId/',
        _now = now,
+       _isKnown = isKnown,
        _logger = logger;
 
   /// Everything else stays on the TV, such as what depends on its screen and how a list was left.
@@ -70,6 +72,9 @@ class FollowingSettings implements KeyValueStore {
   final JellyfinClient _client;
   final String _prefix;
   final DateTime Function() _now;
+
+  /// Whether the person is still on this TV. If not, nothing of theirs may come back to it.
+  final bool Function() _isKnown;
   final Logger _logger;
   final _listeners = <String, List<void Function()>>{};
 
@@ -135,6 +140,10 @@ class FollowingSettings implements KeyValueStore {
       displayPreferencesId: _preferencesId,
       client: _preferencesClient,
     );
+    if (!_isKnown()) {
+      return;
+    }
+
     final kept = _decode(preferences.customPrefs?[_field]);
     final newer = _exchange(kept);
     if (newer.isEmpty) {

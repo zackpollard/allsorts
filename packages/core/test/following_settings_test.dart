@@ -36,12 +36,14 @@ class _Tv {
   final MemoryStore store;
   final logger = MemoryLogger();
   DateTime now = DateTime.utc(2026, 12, 1);
+  bool isKnown = true;
 
   late final sut = FollowingSettings(
     store: store,
     client: server.client(),
     accountId: _account,
     now: () => now,
+    isKnown: () => isKnown,
     logger: logger,
   );
   late final person = PersonPreferences(sut, _account);
@@ -195,6 +197,19 @@ void main() {
     expect(sut.person.nextUpDays.value, 30);
     expect(sut.logger.errors, isEmpty);
     expect(server.writes, 0);
+  });
+
+  test('nothing comes back to a TV that the person was removed from meanwhile', () async {
+    server.settings = {
+      'next_up_days': ['30', 5],
+    };
+    final sut = _Tv(server);
+    final syncing = sut.sut.sync();
+    sut.isKnown = false;
+
+    await syncing;
+
+    expect(sut.store.values, isEmpty);
   });
 
   test('what depends on the TV or was only left that way stays here', () async {
