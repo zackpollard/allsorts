@@ -91,6 +91,21 @@ void main() {
     expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e2', PlaybackPhase.playing));
   });
 
+  test('an episode that could not be fetched stays paused when someone pressed pause meanwhile', () async {
+    final ctx = TestContext();
+    await ctx.sut.play(BaseItemDto(newItem('e1')));
+    ctx.setServer(isUp: false);
+    await ctx.sut.next();
+    await ctx.sut.pause();
+    ctx.setServer(isUp: true);
+
+    await ctx.wait(outageCheckInterval);
+    expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e2', PlaybackPhase.paused));
+
+    await ctx.sut.unpause();
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+  });
+
   test('nothing changes on screen for as long as it lasts', () async {
     final ctx = TestContext();
     await ctx.loseServer();

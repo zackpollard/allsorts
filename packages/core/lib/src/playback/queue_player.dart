@@ -129,7 +129,7 @@ class QueuePlayer {
   bool _isClosed = false;
 
   /// Opens the entry once more, just as it was asked for.
-  late Future<void> Function() _openAgain;
+  late Future<void> Function({required bool isPaused}) _openAgain;
 
   /// Whether what goes with the video was asked for. That waits until the video itself has come.
   bool _hasExtras = false;
@@ -421,7 +421,8 @@ class QueuePlayer {
   Future<void> retry() async {
     final canGoOn = state.value.phase == QueuePhase.open && playback.state.value.source != null;
     if (!canGoOn) {
-      return _openAgain();
+      // A group says when to go on.
+      return _openAgain(isPaused: director != null || playback.isPauseWanted);
     }
 
     final attempt = _attempt;
@@ -554,7 +555,8 @@ class QueuePlayer {
 
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
-    _openAgain = () => _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
+    _openAgain = ({required isPaused}) =>
+        _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
     _hasExtras = false;
     _isNextChosen = false;
     _offers.begin();

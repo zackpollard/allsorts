@@ -341,6 +341,9 @@ class Playback {
 
   Future<void> togglePause() => _isPauseWanted ? play() : pause();
 
+  /// Whether what is on, or comes next, waits for [play].
+  bool get isPauseWanted => _isPauseWanted;
+
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
 
   /// Whether there is still more coming of a video that was being made when it was opened.
