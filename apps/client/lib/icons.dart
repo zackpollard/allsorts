@@ -29,6 +29,7 @@ abstract final class AppIcons {
   static const delete = IconData(0xe1b9, fontFamily: _family);
   static const info = IconData(0xe33c, fontFamily: _family);
   static const shuffle = IconData(0xe5a1, fontFamily: _family);
+  static const surprise = IconData(0xe143, fontFamily: _family);
   static const repeat = IconData(0xe51f, fontFamily: _family);
   static const repeatOne = IconData(0xe521, fontFamily: _family);
   static const previous = IconData(0xe5be, fontFamily: _family);

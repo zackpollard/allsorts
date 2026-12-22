@@ -144,7 +144,7 @@ void main() {
     final ctx = TestContext(tester, answers());
     await ctx.start();
     await ctx.press([up, right, select]);
-    await ctx.press([up, right, right, right, right, right, select]);
+    await ctx.press([up, right, right, right, right, right, right, select]);
     expect(find.byType(TvKeyboard), findsOneWidget);
 
     await ctx.press([select]);

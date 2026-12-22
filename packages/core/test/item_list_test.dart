@@ -246,6 +246,23 @@ void main() {
       test('plays $name', () => expect(query.playable?.kinds, kinds));
     }
 
+    for (final (name, query, canSurprise) in [
+      ('films', ItemQuery.inside(_films), true),
+      (
+        'films and series of a genre',
+        const ItemQuery(kinds: [BaseItemKind.movie, BaseItemKind.series], genreIds: ['g1']),
+        true,
+      ),
+      ('collections', const ItemQuery(kinds: [BaseItemKind.boxSet]), false),
+      ('folders', const ItemQuery(parentId: 'f1', isRecursive: false), false),
+      ('what was searched for', const ItemQuery(kinds: [BaseItemKind.movie], term: 'sea'), false),
+    ]) {
+      test(
+        '${canSurprise ? 'picks' : 'does not pick'} at random from $name',
+        () => expect(query.canSurprise, canSurprise),
+      );
+    }
+
     test('plays everything below a folder', () {
       final sut = ItemQuery.inside(const BaseItemDto({'Id': 'f1', 'Type': 'Folder'})).playable!;
 

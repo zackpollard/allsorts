@@ -100,6 +100,9 @@ const _playable = [
   BaseItemKind.audioBook,
 ];
 
+/// What someone settles down to, rather than looks for.
+const _titles = {BaseItemKind.movie, BaseItemKind.series};
+
 /// The server lists these in other ways than items that lie in a library.
 const _listedApart = {BaseItemKind.genre, BaseItemKind.studio, BaseItemKind.person, BaseItemKind.musicArtist};
 
@@ -236,6 +239,9 @@ class ItemQuery {
     final isSeries = kinds.singleOrNull == BaseItemKind.series;
     return ItemQuery(parentId: parentId, kinds: isSeries ? const [BaseItemKind.episode] : _playable);
   }
+
+  /// Whether any one of these, at random, is something to watch tonight.
+  bool get canSurprise => term == null && kinds.isNotEmpty && kinds.every(_titles.contains);
 
   /// The direction starts over with another [sort]. [startsWith] is a function so that null can clear it.
   ItemQuery copyWith({

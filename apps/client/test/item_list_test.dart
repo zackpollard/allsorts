@@ -400,6 +400,61 @@ void main() {
     });
   });
 
+  group('a surprise', () {
+    const toButton = [up, right, right, right, right, right];
+
+    testWidgets('opens the page of a title', (tester) async {
+      final ctx = await open(tester);
+
+      await ctx.press([...toButton, select]);
+
+      expect(lastList(ctx).queryParameters['sortBy'], 'Random');
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      await ctx.back();
+      expect(find.bySemanticsLabel('Surprise me'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('stays away when someone went on before it came', (tester) async {
+      final ctx = await open(tester);
+      final answer = ctx.server.answers['GET /Items'];
+      final held = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = held;
+
+      await ctx.press([...toButton, select]);
+      ctx.server.answers['GET /Items'] = answer;
+      await ctx.press([down, select]);
+      held.complete(newPage([newFilm(2)]));
+      await ctx.settle();
+
+      expect(tester.widget<DetailsScreen>(find.byType(DetailsScreen, skipOffstage: false)).itemId, 'm0');
+      await ctx.finish();
+    });
+
+    testWidgets('says why there is none, and can be tried again', (tester) async {
+      final ctx = await open(tester);
+      final answer = ctx.server.answers['GET /Items'];
+      ctx.server.answers['GET /Items'] = const ServerUnreachable('');
+
+      await ctx.press([...toButton, select]);
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      ctx.server.answers['GET /Items'] = answer;
+      await ctx.press([select]);
+
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('is not offered where there is only one title', (tester) async {
+      final ctx = await open(tester, {
+        'GET /Items': newPage([newFilm(1)]),
+      });
+
+      expect(find.bySemanticsLabel('Surprise me'), findsNothing);
+      await ctx.finish();
+    });
+  });
+
   testWidgets('says why titles are missing, and gets them once the server is back', (tester) async {
     var isAway = true;
     final ctx = await open(tester, {

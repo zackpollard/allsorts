@@ -6,6 +6,7 @@ import '../observable.dart';
 import '../ports.dart';
 import 'browse.dart';
 import 'filter_options.dart';
+import 'item_filters.dart';
 import 'item_query.dart';
 import 'item_source.dart';
 import 'library_change.dart';
@@ -36,6 +37,7 @@ class Library {
   final JellyfinClient _client;
   final ItemSource _source;
   final Browse browse;
+  String? _lastSurprise;
 
   /// Changes whenever something was watched or marked, so lists know to reload.
   final revision = Observable(0);
@@ -58,6 +60,27 @@ class Library {
 
   /// The whole list, or the start of it when it is too long to play.
   Future<List<BaseItemDto>> getPlayable(ItemQuery query) => _source.getFirst(query, limit: queueLimit);
+
+  /// One of these at random, but not the same one twice in a row. What this person has seen only comes once nothing else
+  /// is left. Null when there is no other.
+  Future<BaseItemDto?> getSurprise(ItemQuery query) async {
+    final states = switch (query.choices) {
+      final choices when choices.has(FilterChoice.played) => const [ItemFilter.isPlayed],
+      final choices when choices.has(FilterChoice.unplayed) => const [ItemFilter.isUnplayed],
+      _ => const [ItemFilter.isUnplayed, ItemFilter.isPlayed],
+    };
+    for (final state in states) {
+      final picks = await _source.getFirst(
+        query.copyWith(sort: ItemSort.random, filters: {...query.filters, state}),
+        limit: 2,
+      );
+      if (picks.where((title) => title.id != _lastSurprise).firstOrNull case final BaseItemDto title) {
+        _lastSurprise = title.id;
+        return title;
+      }
+    }
+    return null;
+  }
 
   /// Where the names with a letter start in a list that is [ItemQuery.isInNameOrder].
   Future<int> findLetter(ItemQuery query, String letter) => _source.findLetter(query, letter);

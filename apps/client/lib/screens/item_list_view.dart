@@ -264,6 +264,22 @@ class _ItemListViewState extends State<ItemListView> {
     }
   }
 
+  Future<void> _surprise() async {
+    if (_isGathering) {
+      return;
+    }
+
+    final page = ModalRoute.of(context);
+    _isGathering = true;
+    BaseItemDto? title;
+    await attempt(context, () async => title = await _library.getSurprise(_query));
+    _isGathering = false;
+    // Someone may have gone elsewhere meanwhile.
+    if (title case final BaseItemDto title when mounted && (page?.isCurrent ?? true)) {
+      openItem(context, title);
+    }
+  }
+
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.up when _gridNode.hasFocus || _letterNode.hasFocus:
@@ -392,6 +408,13 @@ class _ItemListViewState extends State<ItemListView> {
                       onSelect: () => unawaited(_play(isShuffled: true)),
                     ),
                   ],
+                  if (_query.canSurprise && (_items.total ?? 0) > 1)
+                    RowAction(
+                      label: t('surprise_me'),
+                      icon: AppIcons.surprise,
+                      isIconOnly: true,
+                      onSelect: () => unawaited(_surprise()),
+                    ),
                   if (widget.onSearch case final VoidCallback onSearch)
                     RowAction(label: t('search'), icon: AppIcons.search, isIconOnly: true, onSelect: onSearch),
                 ],

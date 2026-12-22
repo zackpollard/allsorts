@@ -31,6 +31,60 @@ void main() {
     });
   });
 
+  group('getSurprise', () {
+    const query = ItemQuery(parentId: 'films', kinds: [BaseItemKind.movie], sort: ItemSort.rating);
+
+    /// A library with these titles, seen or not. Picks the first ones that fit.
+    (Library, FakeServer) newLibrary({List<String> unseen = const [], List<String> seen = const []}) => newSut({
+      'GET /Items': (ApiRequest request) {
+        final titles = request.uri.queryParameters['filters'] == 'IsPlayed' ? seen : unseen;
+        return newPage([
+          for (final id in titles.take(int.parse(request.uri.queryParameters['limit']!))) {'Id': id},
+        ]);
+      },
+    });
+
+    test('picks at random from what has not been seen', () async {
+      final (sut, server) = newLibrary(unseen: ['new'], seen: ['old']);
+
+      expect((await sut.getSurprise(query))?.id, 'new');
+
+      final asked = server.requests.single.uri.queryParametersAll;
+      expect(asked['parentId'], ['films']);
+      expect(asked['includeItemTypes'], ['Movie']);
+      expect(asked['sortBy'], ['Random']);
+    });
+
+    test('picks another one each time, also when that means one that was seen', () async {
+      final (sut, _) = newLibrary(unseen: ['new'], seen: ['old', 'older']);
+
+      final picks = [for (var i = 0; i < 4; i++) (await sut.getSurprise(query))?.id];
+
+      expect(picks, ['new', 'old', 'new', 'old']);
+    });
+
+    test('has nothing when the only title was the last one', () async {
+      final (sut, _) = newLibrary(seen: ['old']);
+      await sut.getSurprise(query);
+
+      expect(await sut.getSurprise(query), isNull);
+    });
+
+    for (final (choice, filters) in [
+      (FilterChoice.played, ['IsPlayed']),
+      (FilterChoice.unplayed, ['IsUnplayed']),
+      (FilterChoice.resumable, ['IsUnplayed,IsResumable', 'IsPlayed,IsResumable']),
+    ]) {
+      test('keeps to the filter for what is ${choice.name}', () async {
+        final (sut, server) = newLibrary();
+
+        await sut.getSurprise(query.copyWith(choices: const FilterChoices().toggle(choice.group, choice.name)));
+
+        expect([for (final request in server.requests) request.uri.queryParametersAll['filters']!.join(',')], filters);
+      });
+    }
+  });
+
   group('list', () {
     test('asks for films wherever they are inside a film library', () async {
       final (sut, server) = newSut({
