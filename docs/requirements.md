@@ -352,7 +352,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - People can start a group, join one and leave it, as far as the server lets them. A group and who is in it are always visible while it plays, and so is the reason when it waits.
 - Pausing, seeking, the queue, repeat and shuffle go for everyone. The volume, the tracks and the quality are each person's own.
-- Everyone sees the same moment, to within half a second. The time comes from the clock of the server, not from the device.
+- Everyone sees the same moment, never more than a second apart. The time comes from the clock of the server, not from the device.
 - A device that falls behind skips to the others. It does not play faster where the sound suffers from that.
 - When one device has to load, the others wait. Each device can choose not to be waited for.
 - Leaving the video does not end it for the others, and does not leave the group. There is a way back in.
