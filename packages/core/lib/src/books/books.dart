@@ -2,13 +2,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../library/library.dart';
 import '../ports.dart';
+import '../remote_file.dart';
 import 'book_exception.dart';
 import 'book_preferences.dart';
 import 'comic.dart';
 import 'epub.dart';
 import 'reading_facts.dart';
 import 'reading_report.dart';
-import 'remote_file.dart';
 import 'zip_archive.dart';
 
 /// A book that has been opened, by how it is read.

@@ -2,20 +2,29 @@ import 'dart:collection';
 import 'dart:math';
 import 'dart:typed_data';
 
-import '../constants.dart';
-import '../ports.dart';
-import 'book_exception.dart';
+import 'constants.dart';
+import 'ports.dart';
+
+/// Something in a file is not where it should be.
+class DamagedFile implements Exception {
+  const DamagedFile(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'Damaged file: $reason';
+}
 
 /// A file that can be read in parts.
 abstract interface class ByteSource {
   int get length;
 
-  /// The bytes from [start] up to [end]. Throws [BookException] when they are not all there.
+  /// The bytes from [start] up to [end]. Throws [DamagedFile] when they are not all there.
   Future<Uint8List> read(int start, int end);
 }
 
 /// A file on the server, fetched only where it is needed. Remembers what it read last, because
-/// books are read in many small steps close together.
+/// files are read in many small steps close together.
 class RemoteFile implements ByteSource {
   RemoteFile._(this._reader, this._uri, this._authorization);
 
@@ -41,7 +50,7 @@ class RemoteFile implements ByteSource {
   @override
   Future<Uint8List> read(int start, int end) async {
     if (start < 0 || end < start || end > length) {
-      throw BookException(BookProblem.damaged, 'Asked for $start to $end of $length');
+      throw DamagedFile('Asked for $start to $end of $length');
     }
 
     if (start == end) {
@@ -84,7 +93,7 @@ class RemoteFile implements ByteSource {
   Future<FilePart> _fetch(int start, int end) async {
     final part = await _reader.read(_uri, authorization: _authorization, start: start, end: end);
     if (part.start > start || part.start + part.bytes.length < end) {
-      throw BookException(BookProblem.damaged, 'Got ${part.bytes.length} bytes for $start to $end');
+      throw DamagedFile('Got ${part.bytes.length} bytes for $start to $end');
     }
 
     _keepWhole(part);

@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import '../background.dart';
 import '../constants.dart';
+import '../remote_file.dart';
 import 'book_exception.dart';
-import 'remote_file.dart';
 
 class ZipEntry {
   const ZipEntry({
@@ -102,7 +102,7 @@ class ZipArchive {
 
   static Future<ZipArchive> open(ByteSource source) async {
     final tailStart = max(0, source.length - _endSize - _longestComment);
-    final tail = ByteData.sublistView(await source.read(tailStart, source.length));
+    final tail = ByteData.sublistView(await _readFrom(source, tailStart, source.length));
     var end = tail.lengthInBytes - _endSize;
     while (end >= 0 && tail.getUint32(end, Endian.little) != _endMark) {
       end--;
@@ -117,7 +117,7 @@ class ZipArchive {
     final locator = end - _bigLocatorSize;
     if (locator >= 0 && tail.getUint32(locator, Endian.little) == _bigLocatorMark) {
       final at = tail.getUint64(locator + 8, Endian.little);
-      final big = ByteData.sublistView(await source.read(at, at + 56));
+      final big = ByteData.sublistView(await _readFrom(source, at, at + 56));
       if (big.getUint32(0, Endian.little) == _bigEndMark) {
         size = big.getUint64(40, Endian.little);
         offset = big.getUint64(48, Endian.little);
@@ -130,7 +130,7 @@ class ZipArchive {
 
     // Something may have been put in front of the archive, which moves everything.
     final start = directoryEnd - size;
-    final directory = await source.read(start, directoryEnd);
+    final directory = await _readFrom(source, start, directoryEnd);
     final entries = await runHeavy(size, () => _readDirectory(directory, shift: max(0, start - offset)));
     return ZipArchive._(source, entries);
   }
@@ -157,7 +157,7 @@ class ZipArchive {
     }
 
     final guess = entry.offset + _localSize + utf8.encode(entry.name).length + _localSlack + size;
-    final bytes = await _source.read(entry.offset, min(_source.length, guess));
+    final bytes = await _readFrom(_source, entry.offset, min(_source.length, guess));
     if (bytes.length < _localSize || ByteData.sublistView(bytes).getUint32(0, Endian.little) != _localMark) {
       throw BookException(BookProblem.damaged, '${entry.name} is not where the index says');
     }
@@ -170,8 +170,16 @@ class ZipArchive {
       size: entry.size,
       bytes: end <= bytes.length
           ? Uint8List.sublistView(bytes, start, end)
-          : await _source.read(entry.offset + start, min(_source.length, entry.offset + end)),
+          : await _readFrom(_source, entry.offset + start, min(_source.length, entry.offset + end)),
     );
+  }
+
+  static Future<Uint8List> _readFrom(ByteSource source, int start, int end) async {
+    try {
+      return await source.read(start, end);
+    } on DamagedFile catch (error) {
+      throw BookException(BookProblem.damaged, error.reason);
+    }
   }
 
   static List<ZipEntry> _readDirectory(Uint8List bytes, {required int shift}) {

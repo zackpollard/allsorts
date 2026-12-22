@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -56,6 +57,37 @@ class FakeServer implements ApiTransport {
       null => const ApiResponse(404),
       _ => ApiResponse(200, answer),
     };
+  }
+}
+
+/// Serves files by the end of their address, and remembers which parts were asked for.
+class FakeFiles implements FileReader {
+  FakeFiles(this.files, {this.isWhole = false});
+
+  final Map<String, Uint8List> files;
+
+  /// Always answers with the whole file, as some servers in between do.
+  final bool isWhole;
+  final reads = <(int, int)>[];
+  Exception? failure;
+  void Function()? onRead;
+
+  @override
+  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end}) async {
+    onRead?.call();
+    if (failure case final Exception error) {
+      throw error;
+    }
+
+    reads.add((start, end));
+    final bytes = files.entries.firstWhere((file) => uri.path.contains(file.key)).value;
+    return isWhole
+        ? FilePart(bytes: bytes, start: 0, total: bytes.length)
+        : FilePart(
+            bytes: Uint8List.sublistView(bytes, start, end.clamp(start, bytes.length)),
+            start: start,
+            total: bytes.length,
+          );
   }
 }
 
