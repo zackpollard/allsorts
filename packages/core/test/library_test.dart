@@ -122,6 +122,32 @@ void main() {
       });
     }
 
+    test('finds a series in a folder of more comics than fit in one answer', () async {
+      late FakeServer server;
+      final all = [
+        for (var i = 0; i < 1000; i++)
+          {'Id': 'c$i', 'Type': 'Book', 'SeriesName': 'Series ${(i ~/ 10).toString().padLeft(2, '0')}'},
+      ];
+      late final Library sut;
+      (sut, server) = newSut({
+        'GET /Items': () {
+          final query = server.requests.last.uri.queryParameters;
+          final page = all.skip(int.parse(query['startIndex'] ?? '0')).take(int.parse(query['limit']!));
+          return {
+            'Items': [...page],
+            'TotalRecordCount': all.length,
+          };
+        },
+      });
+
+      final volumes = await sut.getVolumes(BaseItemDto({...all[598], 'ParentId': 'f'}));
+
+      expect(volumes.map((volume) => volume.id), [for (var i = 590; i < 600; i++) 'c$i']);
+      final requests = server.to('/Items');
+      expect(requests.length, lessThan(4));
+      expect(requests.first.uri.queryParametersAll['sortBy']?.first, 'SeriesSortName');
+    });
+
     test('goes on with the later files of an audiobook', () async {
       final (sut, _) = newSut({'GET /Items': files});
 

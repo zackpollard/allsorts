@@ -99,17 +99,30 @@ class Library {
 
     // Cards do not know which folder they are in.
     final folderId = item.parentId ?? (await getItem(item.id!)).parentId;
-    final neighbours = await _client.library.getItems(
-      parentId: folderId,
-      includeItemTypes: [item.type!],
-      sortBy: const [ItemSortBy.parentIndexNumber, ItemSortBy.indexNumber, ItemSortBy.sortName],
-      fields: cardFields,
-      enableImageTypes: cardImages,
-      imageTypeLimit: 1,
-      limit: queueLimit,
-    );
-    final volumes = [...neighbours.items.where((other) => other.wholeName == item.wholeName)];
-    return volumes.any((volume) => volume.id == item.id) ? volumes : [item];
+    final volumes = <BaseItemDto>[];
+    for (var start = 0; ; start += queueLimit) {
+      final neighbours = (await _client.library.getItems(
+        parentId: folderId,
+        includeItemTypes: [item.type!],
+        sortBy: [
+          item.type == BaseItemKind.book ? ItemSortBy.seriesSortName : ItemSortBy.album,
+          ItemSortBy.parentIndexNumber,
+          ItemSortBy.indexNumber,
+          ItemSortBy.sortName,
+        ],
+        fields: cardFields,
+        enableImageTypes: cardImages,
+        imageTypeLimit: 1,
+        startIndex: start,
+        limit: queueLimit,
+      )).items;
+      volumes.addAll(neighbours.where((other) => other.wholeName == item.wholeName));
+      // In a folder of thousands the others need not be looked through, because what belongs together is in one place.
+      final hasAll = volumes.isNotEmpty && neighbours.last.wholeName != item.wholeName;
+      if (hasAll || neighbours.length < queueLimit) {
+        return volumes.any((volume) => volume.id == item.id) ? volumes : [item];
+      }
+    }
   }
 
   /// What plays after an item that was started by itself: for an episode or a file of an audiobook, the later ones.
