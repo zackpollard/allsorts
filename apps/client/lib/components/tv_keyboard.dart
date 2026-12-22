@@ -14,6 +14,15 @@ class _Key {
   final int width;
 }
 
+enum KeyboardLayout {
+  /// For addresses, names and passwords.
+  full,
+
+  /// Letters and digits in alphabetical order, to stand beside results.
+  plain,
+  digits,
+}
+
 /// Our own on-screen keyboard, so typing is the same on every TV.
 class TvKeyboard extends StatefulWidget {
   const TvKeyboard({
@@ -23,7 +32,7 @@ class TvKeyboard extends StatefulWidget {
     this.onDone,
     this.focusNode,
     this.shortcuts = const [],
-    this.isPlain = false,
+    this.layout = KeyboardLayout.full,
     this.onLeave,
   });
 
@@ -39,8 +48,7 @@ class TvKeyboard extends StatefulWidget {
   /// Whole pieces of text worth one key, such as `.com`.
   final List<String> shortcuts;
 
-  /// Letters and digits only.
-  final bool isPlain;
+  final KeyboardLayout layout;
 
   /// Called when right is pressed at the edge. Returns whether focus moved.
   final bool Function()? onLeave;
@@ -53,28 +61,38 @@ class _TvKeyboardState extends State<TvKeyboard> {
   static const _letters = ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm._:'];
   static const _symbols = ['1234567890', r'!@#$%^&*()', '+=/\\|~`"\'?', '[]{}<>,;€£'];
   static const _plain = ['abcdef', 'ghijkl', 'mnopqr', 'stuvwx', 'yz1234', '567890'];
+  static const _digits = ['123', '456', '789'];
   static const _keyHeight = 52.0;
   static const _gap = 6.0;
 
   /// The first row of letters.
-  late int _row = widget.isPlain ? 0 : 1;
+  late int _row = _isFull ? 1 : 0;
   int _column = 0;
   bool _isShifted = false;
   bool _isSymbols = false;
   bool _hasFocus = false;
 
+  bool get _isFull => widget.layout == KeyboardLayout.full;
+
   List<List<_Key>> get _rows {
-    final characters = widget.isPlain ? _plain : (_isSymbols ? _symbols : _letters);
+    final characters = switch (widget.layout) {
+      KeyboardLayout.full => _isSymbols ? _symbols : _letters,
+      KeyboardLayout.plain => _plain,
+      KeyboardLayout.digits => _digits,
+    };
     return [
       for (final row in characters)
         [for (final character in row.split('')) _Key(_isShifted ? character.toUpperCase() : character)],
       if (widget.shortcuts.isNotEmpty) [for (final shortcut in widget.shortcuts) _Key(shortcut)],
       [
-        if (!widget.isPlain) ...[
+        if (_isFull) ...[
           _Key(t('shift'), action: _KeyAction.shift, width: 2),
           _Key(_isSymbols ? 'abc' : '#+=', action: _KeyAction.symbols, width: 2),
         ],
-        _Key(t('space'), action: _KeyAction.space, width: 2),
+        if (widget.layout == KeyboardLayout.digits)
+          const _Key('0')
+        else
+          _Key(t('space'), action: _KeyAction.space, width: 2),
         _Key(t('delete'), action: _KeyAction.erase, width: 2),
         if (widget.onDone != null) _Key(t('done'), action: _KeyAction.done, width: 2),
       ],

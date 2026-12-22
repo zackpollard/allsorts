@@ -1,0 +1,224 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../app.dart';
+import '../components/avatar.dart';
+import '../components/button_row.dart';
+import '../components/card_row.dart';
+import '../components/focus_frame.dart';
+import '../components/observe.dart';
+import '../i18n.dart';
+import '../icons.dart';
+import '../input/remote.dart';
+import '../scope.dart';
+import '../theme.dart';
+import 'connect_screen.dart';
+import 'pin_screen.dart';
+
+/// Changes who is using the app, asking for their PIN if they have one.
+Future<void> switchTo(BuildContext context, Account account) async {
+  final accounts = ServicesScope.of(context).accounts;
+  final pin = account.pin;
+  final entered = pin == null
+      ? null
+      : await enterPin(context, title: t('pin_for', {'name': account.userName}), accepts: (typed) => typed == pin);
+  if (pin == entered) {
+    await accounts.activate(account);
+  }
+}
+
+void addPerson(BuildContext context) => unawaited(Navigator.of(context).push(screenRoute<void>(const ConnectScreen())));
+
+/// Asks who is watching, and is the place to add, protect and remove people.
+class PeopleScreen extends StatefulWidget {
+  const PeopleScreen({super.key});
+
+  @override
+  State<PeopleScreen> createState() => _PeopleScreenState();
+}
+
+class _PeopleScreenState extends State<PeopleScreen> {
+  late final AccountStore _accounts = ServicesScope.of(context).accounts;
+  late int _index = _accounts.all.value.indexWhere((account) => account.id == _accounts.last?.id);
+  final _people = FocusNode();
+  final _actions = FocusNode();
+
+  @override
+  void dispose() {
+    _people.dispose();
+    _actions.dispose();
+    super.dispose();
+  }
+
+  Future<void> _setPin(Account account) async {
+    if (!await _isAllowed(account) || !mounted) {
+      return;
+    }
+
+    final pin = await enterPin(context, title: t('pin_choose', {'name': account.userName}));
+    if (pin == null || !mounted) {
+      return;
+    }
+
+    final repeated = await enterPin(context, title: t('pin_repeat'), accepts: (typed) => typed == pin);
+    if (repeated != null) {
+      await _accounts.update(account.copyWith(pin: () => pin));
+    }
+  }
+
+  Future<void> _clearPin(Account account) async {
+    if (await _isAllowed(account)) {
+      await _accounts.update(account.copyWith(pin: () => null));
+    }
+  }
+
+  Future<bool> _isAllowed(Account account) async =>
+      account.pin == null ||
+      await enterPin(
+            context,
+            title: t('pin_for', {'name': account.userName}),
+            accepts: (typed) => typed == account.pin,
+          ) !=
+          null;
+
+  List<RowAction> _actionsFor(Account account) => [
+    RowAction(
+      label: t(account.pin == null ? 'pin_set' : 'pin_change'),
+      icon: AppIcons.lock,
+      onSelect: () => unawaited(_setPin(account)),
+    ),
+    if (account.pin != null) RowAction(label: t('pin_clear'), onSelect: () => unawaited(_clearPin(account))),
+    RowAction(
+      label: t('remove_person'),
+      icon: AppIcons.signOut,
+      onSelect: () {
+        _people.requestFocus();
+        unawaited(ServicesScope.of(context).signOut(account));
+      },
+    ),
+  ];
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.down when _people.hasFocus && _index < _accounts.all.value.length:
+        _actions.requestFocus();
+      case RemoteKey.up when _actions.hasFocus:
+        _people.requestFocus();
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Observe(
+    _accounts.all,
+    builder: (context, accounts) {
+      final index = _index.clamp(0, accounts.length);
+      final person = accounts.elementAtOrNull(index);
+      return ColoredBox(
+        color: Palette.background,
+        child: RemoteArea(
+          canFocus: false,
+          onPress: _onPress,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(t('people_title'), style: TextStyles.display),
+              const SizedBox(height: 54),
+              CardRow(
+                count: accounts.length + 1,
+                extent: _PersonCard.extent,
+                height: _PersonCard.height,
+                initialIndex: index,
+                isCentred: true,
+                isAutofocused: true,
+                focusNode: _people,
+                onHighlight: (index) => setState(() => _index = index),
+                onSelect: (index) =>
+                    index < accounts.length ? unawaited(switchTo(context, accounts[index])) : addPerson(context),
+                builder: (context, index, {required isFocused}) => _PersonCard(
+                  account: accounts.elementAtOrNull(index),
+                  hasServer: accounts.map((account) => account.serverId).toSet().length > 1,
+                  isFocused: isFocused,
+                ),
+              ),
+              const SizedBox(height: 40),
+              SizedBox(
+                height: 48,
+                child: person == null ? null : ButtonRow(focusNode: _actions, actions: _actionsFor(person)),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Without an account, the card for adding someone.
+class _PersonCard extends StatelessWidget {
+  const _PersonCard({required this.account, required this.hasServer, required this.isFocused});
+
+  static const _size = 150.0;
+  static const extent = _size + 44;
+  static const height = _size + 80;
+
+  final Account? account;
+  final bool hasServer;
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = this.account;
+    return Semantics(
+      button: true,
+      child: SizedBox(
+        width: _size,
+        child: Column(
+          children: [
+            FocusFrame(
+              isFocused: isFocused,
+              radius: _size / 2,
+              child: account == null ? const _AddCircle(size: _size) : Avatar(account: account, size: _size),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 6,
+              children: [
+                if (account?.pin != null) const Icon(AppIcons.lock, size: 17, color: Palette.textMuted),
+                Flexible(
+                  child: Text(
+                    account?.userName ?? t('add_person'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyles.heading.copyWith(color: isFocused ? Palette.text : Palette.textMuted),
+                  ),
+                ),
+              ],
+            ),
+            if (hasServer && account != null)
+              Text(account.serverName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddCircle extends StatelessWidget {
+  const _AddCircle({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(color: Palette.surfaceRaised, shape: BoxShape.circle),
+    child: const Icon(AppIcons.add, size: 60, color: Palette.textMuted),
+  );
+}

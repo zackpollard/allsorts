@@ -11,6 +11,16 @@ abstract final class Palette {
   static const onFocus = Color(0xFF0A0D13);
   static const scrim = Color(0xD90A0D13);
   static const clear = Color(0x000A0D13);
+
+  /// Behind the initials of people without a picture.
+  static const people = [
+    Color(0xFF3D7A8C),
+    Color(0xFF8C5A3D),
+    Color(0xFF6B5BA6),
+    Color(0xFF4F8A52),
+    Color(0xFFA6506B),
+    Color(0xFF8A7A35),
+  ];
 }
 
 abstract final class TextStyles {

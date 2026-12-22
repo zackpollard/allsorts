@@ -103,7 +103,7 @@ void main() {
       await sut.signIn(newAccount());
       await sut.signIn(newAccount(token: 't2'));
 
-      expect(sut.all.single.token, 't2');
+      expect(sut.all.value.single.token, 't2');
     });
 
     test('has nobody active after the active account is removed', () async {
@@ -113,11 +113,58 @@ void main() {
       await sut.remove(sut.active.value!);
 
       expect(sut.active.value, isNull);
-      expect(sut.all.single.userId, 'u1');
+      expect(sut.all.value.single.userId, 'u1');
     });
 
     test('starts empty when the stored data is damaged', () {
-      expect(AccountStore(MemoryStore({'accounts': '[{"serverId":'})).all, isEmpty);
+      expect(AccountStore(MemoryStore({'accounts': '[{"serverId":'})).all.value, isEmpty);
+    });
+
+    group('at the start', () {
+      Future<MemoryStore> newStore(List<Account> accounts) async {
+        final store = MemoryStore();
+        for (final account in accounts) {
+          await AccountStore(store).signIn(account);
+        }
+        return store;
+      }
+
+      test('asks who is watching when several people use this device', () async {
+        final store = await newStore([newAccount(), newAccount(userId: 'u2')]);
+
+        final sut = AccountStore(store, isAskingWho: true);
+
+        expect(sut.active.value, isNull);
+        expect(sut.last?.userId, 'u2');
+      });
+
+      test('goes on with the only person, or with the last one when told not to ask', () async {
+        final one = await newStore([newAccount()]);
+        final two = await newStore([newAccount(), newAccount(userId: 'u2')]);
+
+        expect(AccountStore(one, isAskingWho: true).active.value?.userId, 'u1');
+        expect(AccountStore(two).active.value?.userId, 'u2');
+      });
+
+      test('never walks into a profile with a PIN', () async {
+        final store = await newStore([newAccount()]);
+        final first = AccountStore(store);
+        await first.update(first.last!.copyWith(pin: () => '1234'));
+
+        expect(AccountStore(store).active.value, isNull);
+      });
+    });
+
+    test('keeps the place of someone who signs in again, and clears the PIN they forgot', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(userId: 'u2'));
+      await sut.update(sut.all.value.first.copyWith(pin: () => '1234'));
+
+      await sut.signIn(newAccount(token: 't2'));
+
+      expect(sut.all.value.map((account) => account.userId), ['u1', 'u2']);
+      expect(sut.active.value?.pin, isNull);
     });
   });
 
@@ -151,7 +198,7 @@ void main() {
       final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': 401});
 
       await expectLater(sut.withPassword(username: 'zed', password: 'x'), throwsA(isA<RequestRejected>()));
-      expect(accounts.all, isEmpty);
+      expect(accounts.all.value, isEmpty);
     });
 
     test('waits for Quick Connect approval through a dropped connection', () async {

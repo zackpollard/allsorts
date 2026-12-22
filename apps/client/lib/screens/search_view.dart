@@ -89,7 +89,7 @@ class _SearchViewState extends State<SearchView> {
             children: [
               TextFieldView(value: _term, hint: t('search')),
               TvKeyboard(
-                isPlain: true,
+                layout: KeyboardLayout.plain,
                 focusNode: widget.focusNode,
                 onType: (text) => _onChanged(_term + text),
                 onErase: () => _onChanged(_term.characters.skipLast(1).string),

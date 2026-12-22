@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -6,20 +8,32 @@ import 'platform/platform.dart';
 
 /// What the whole app shares, whoever is signed in.
 class Services {
-  Services({required this.platform, required this.logger, required this.transport, required this.createClient})
-    : accounts = AccountStore(platform.store),
-      preferences = Preferences(platform.store);
+  Services({required this.platform, required this.logger, required this.transport, required this.createClient}) {
+    preferences = DevicePreferences(platform.store);
+    accounts = AccountStore(platform.store, isAskingWho: preferences.isAskingWho.value);
+  }
 
   final ClientPlatform platform;
   final Logger logger;
   final ApiTransport transport;
   final ClientFactory createClient;
-  final AccountStore accounts;
-  final Preferences preferences;
+  late final AccountStore accounts;
+  late final DevicePreferences preferences;
+
+  /// Ends a sign-in on the server too, but signs out here even when that fails.
+  Future<void> signOut(Account account) async {
+    final client = createClient(account.baseUrl, token: account.token);
+    unawaited(
+      client.session.reportSessionEnded().onError<Exception>(
+        (error, _) => logger.debug('Server did not end the session: $error'),
+      ),
+    );
+    await accounts.remove(account);
+  }
 
   /// Forgets a sign-in the server has ended. Late answers to an older one are ignored.
   Future<void> signOutRevoked(String token) async {
-    final account = accounts.all.where((account) => account.token == token).firstOrNull;
+    final account = accounts.all.value.where((account) => account.token == token).firstOrNull;
     if (account != null) {
       await accounts.remove(account);
     }
@@ -30,12 +44,27 @@ class Services {
 class Session {
   Session({required this.account, required this.client, required Services services})
     : _services = services,
-      library = Library(client: client, logger: services.logger);
+      library = Library(client: client, logger: services.logger),
+      preferences = PersonPreferences(services.platform.store, account.id);
 
   final Account account;
   final JellyfinClient client;
   final Library library;
+  final PersonPreferences preferences;
   final Services _services;
+
+  /// Follows a new name or picture. Nothing depends on it, so it may fail quietly.
+  Future<void> refreshAccount() async {
+    try {
+      final user = await client.user.getCurrentUser();
+      final known = _services.accounts.all.value.where((other) => other.id == account.id).firstOrNull;
+      if (known != null && (known.userName != user.name || known.imageTag != user.primaryImageTag)) {
+        await _services.accounts.update(known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag));
+      }
+    } on Exception catch (error) {
+      _services.logger.debug('Could not refresh the profile: $error');
+    }
+  }
 
   Playback newPlayback() => Playback(
     client: client,

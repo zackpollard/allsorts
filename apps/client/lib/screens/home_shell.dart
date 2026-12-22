@@ -5,8 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
+import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/load_view.dart';
+import '../components/observe.dart';
+import '../components/option_menu.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -17,6 +20,7 @@ import 'browse_view.dart';
 import 'details_screen.dart';
 import 'exit_dialog.dart';
 import 'home_view.dart';
+import 'people_screen.dart';
 import 'search_view.dart';
 import 'settings_view.dart';
 
@@ -53,6 +57,31 @@ class _Tab {
   final Widget Function(FocusNode node) builder;
 }
 
+/// The other people first, because switching is what this menu is for.
+Future<void> _openPeople(BuildContext context) async {
+  final accounts = ServicesScope.of(context).accounts;
+  final active = SessionScope.of(context).account;
+  final others = accounts.all.value.where((account) => account.id != active.id);
+  final choice = await showOptions<void Function()>(
+    context,
+    title: active.userName,
+    options: [
+      for (final account in others)
+        Option(
+          value: () => unawaited(switchTo(context, account)),
+          label: account.userName,
+          detail: account.serverName,
+          picture: Avatar(account: account, size: 38),
+        ),
+      Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
+      Option(value: () => unawaited(accounts.activate(null)), label: t('manage_people'), icon: AppIcons.group),
+    ],
+  );
+  if (context.mounted) {
+    choice?.value();
+  }
+}
+
 class _Tabs extends StatefulWidget {
   const _Tabs({required this.views});
 
@@ -63,8 +92,11 @@ class _Tabs extends StatefulWidget {
 }
 
 class _TabsState extends State<_Tabs> {
-  /// Search comes first in the row, but home is where you start.
+  /// Search comes first, but home is where you start.
   static const _homeIndex = 1;
+
+  /// The profile picture stands before the tabs and opens a menu instead of a page.
+  static const _tabsStart = 1;
 
   final _navigation = FocusNode();
   final _content = FocusNode();
@@ -103,10 +135,22 @@ class _TabsState extends State<_Tabs> {
   }
 
   /// Waits for the highlight to rest, so passing over a library does not load it.
-  void _onHighlight(int index) {
-    _highlighted = index;
+  void _onHighlight(int button) {
     _change?.cancel();
+    final index = button - _tabsStart;
+    if (index < 0) {
+      _highlighted = _index;
+      return;
+    }
+
+    _highlighted = index;
     _change = Timer(backdropDelay, () => setState(() => _index = index));
+  }
+
+  /// The picture and name may have changed since signing in.
+  Account _newest(List<Account> accounts) {
+    final account = SessionScope.of(context).account;
+    return accounts.where((other) => other.id == account.id).firstOrNull ?? account;
   }
 
   void _open(int index) {
@@ -164,6 +208,15 @@ class _TabsState extends State<_Tabs> {
                 return press.key == RemoteKey.down;
               },
               actions: [
+                RowAction(
+                  label: t('switch_person'),
+                  picture: Observe(
+                    ServicesScope.of(context).accounts.all,
+                    builder: (context, accounts) => Avatar(account: _newest(accounts), size: 30),
+                  ),
+                  isIconOnly: true,
+                  onSelect: () => unawaited(_openPeople(context)),
+                ),
                 for (final (index, tab) in _tabs.indexed)
                   RowAction(
                     label: tab.label,

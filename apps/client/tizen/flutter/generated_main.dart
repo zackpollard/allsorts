@@ -18,8 +18,7 @@ import 'package:flutter/src/dart_plugin_registrant.dart';
 @pragma('vm:entry-point')
 class _PluginRegistrant {
   @pragma('vm:entry-point')
-  static void register() {
-  }
+  static void register() {}
 }
 
 typedef _BinaryFunction = dynamic Function(List<String> args, Never message);

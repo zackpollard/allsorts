@@ -1,13 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 
 class RowAction {
-  const RowAction({required this.label, required this.onSelect, this.icon, this.isOn = false, this.isIconOnly = false});
+  const RowAction({
+    required this.label,
+    required this.onSelect,
+    this.icon,
+    this.picture,
+    this.isOn = false,
+    this.isIconOnly = false,
+  });
 
   final String label;
   final IconData? icon;
+
+  /// Shown instead of an icon.
+  final Widget? picture;
   final VoidCallback onSelect;
 
   /// Marks a choice that is in force, such as the open library.
@@ -48,7 +61,10 @@ class ButtonRow extends StatefulWidget {
 
 class _ButtonRowState extends State<ButtonRow> {
   late int _index = _firstOn;
+  late List<GlobalKey> _keys = _newKeys();
   bool _hasFocus = false;
+
+  List<GlobalKey> _newKeys() => [for (final _ in widget.actions) GlobalKey()];
 
   int get _firstOn {
     final on = widget.actions.indexWhere((action) => action.isOn);
@@ -58,6 +74,9 @@ class _ButtonRowState extends State<ButtonRow> {
   @override
   void didUpdateWidget(ButtonRow old) {
     super.didUpdateWidget(old);
+    if (old.actions.length != widget.actions.length) {
+      _keys = _newKeys();
+    }
     if (!_hasFocus && widget.isQuiet) {
       _index = _firstOn;
     }
@@ -88,6 +107,10 @@ class _ButtonRowState extends State<ButtonRow> {
 
   void _highlight(int index) {
     setState(() => _index = index);
+    // Rows longer than the screen follow the highlight.
+    if (_keys[index].currentContext case final BuildContext button) {
+      unawaited(Scrollable.ensureVisible(button, alignment: 0.5, duration: scrollDuration, curve: Curves.easeOutCubic));
+    }
     widget.onHighlight?.call(index);
   }
 
@@ -97,19 +120,24 @@ class _ButtonRowState extends State<ButtonRow> {
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: widget.isQuiet ? 4 : 14,
-      children: [
-        for (final (index, action) in widget.actions.indexed)
-          GestureDetector(
-            onTap: () {
-              _highlight(index);
-              action.onSelect();
-            },
-            child: _Button(action: action, isFocused: _hasFocus && index == _index, isQuiet: widget.isQuiet),
-          ),
-      ],
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: widget.isQuiet ? 4 : 14,
+        children: [
+          for (final (index, action) in widget.actions.indexed)
+            GestureDetector(
+              key: _keys[index],
+              onTap: () {
+                _highlight(index);
+                action.onSelect();
+              },
+              child: _Button(action: action, isFocused: _hasFocus && index == _index, isQuiet: widget.isQuiet),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -138,7 +166,10 @@ class _Button extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 9,
           children: [
-            if (action.icon case final IconData icon) Icon(icon, size: 22, color: color),
+            if (action.picture case final Widget picture)
+              picture
+            else if (action.icon case final IconData icon)
+              Icon(icon, size: 22, color: color),
             if (!action.isIconOnly) Text(action.label, style: TextStyles.label.copyWith(color: color)),
           ],
         ),

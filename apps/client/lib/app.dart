@@ -7,6 +7,7 @@ import 'constants.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/people_screen.dart';
 import 'theme.dart';
 
 final rootBoundary = GlobalKey();
@@ -52,6 +53,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             client: services.createClient(account.baseUrl, token: account.token),
             services: services,
           );
+    unawaited(_session?.refreshAccount());
   }
 
   /// The Back key. Screens that want it for themselves use [PopScope].
@@ -82,7 +84,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             behavior: const ScrollBehavior().copyWith(scrollbars: false),
             child: TvCanvas(
               child: session == null
-                  ? _navigate(const ConnectScreen())
+                  ? _navigate(widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen())
                   : SessionScope(session: session, child: _navigate(const HomeShell())),
             ),
           ),

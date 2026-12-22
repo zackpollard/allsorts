@@ -6,12 +6,15 @@ import '../input/remote.dart';
 import '../theme.dart';
 
 class Option<T> {
-  const Option({required this.value, required this.label, this.detail, this.icon});
+  const Option({required this.value, required this.label, this.detail, this.icon, this.picture});
 
   final T value;
   final String label;
   final String? detail;
   final IconData? icon;
+
+  /// Shown instead of an icon.
+  final Widget? picture;
 }
 
 /// Asks for one choice in a panel at the side. Returns null when dismissed.
@@ -196,7 +199,10 @@ class _OptionRow extends StatelessWidget {
         child: Row(
           spacing: 14,
           children: [
-            if (option.icon case final IconData icon) Icon(icon, size: 24, color: color),
+            if (option.picture case final Widget picture)
+              picture
+            else if (option.icon case final IconData icon)
+              Icon(icon, size: 24, color: color),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,

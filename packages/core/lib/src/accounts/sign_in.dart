@@ -43,6 +43,7 @@ class SignIn {
       userId: user!.id!,
       userName: user.name ?? '',
       token: token,
+      imageTag: user.primaryImageTag,
     );
     await _accounts.signIn(account);
     return account;

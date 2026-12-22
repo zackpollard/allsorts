@@ -17,12 +17,6 @@ sealed class _Choice {
   const _Choice();
 }
 
-class _Saved extends _Choice {
-  const _Saved(this.account);
-
-  final Account account;
-}
-
 class _Found extends _Choice {
   const _Found(this.address);
 
@@ -33,7 +27,7 @@ class _Typed extends _Choice {
   const _Typed();
 }
 
-/// Offers people already signed in, servers found nearby, and typing an address.
+/// Offers servers in use, servers found nearby, and typing an address.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -67,8 +61,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Future<void> _choose(_Choice choice) async {
     switch (choice) {
-      case _Saved(:final account):
-        await _services.accounts.activate(account);
       case _Found(:final address):
         await _connect(address);
       case _Typed():
@@ -113,7 +105,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final accounts = _services.accounts.all;
+    final accounts = _services.accounts.all.value;
+    final known = {for (final account in accounts) account.serverId: account};
     return ColoredBox(
       color: Palette.background,
       child: Center(
@@ -132,14 +125,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   isAutofocused: true,
                   onSelect: (option) => unawaited(_choose(option.value)),
                   options: [
-                    for (final account in accounts)
+                    for (final account in known.values)
                       Option(
-                        value: _Saved(account),
-                        label: account.userName,
-                        detail: account.serverName,
-                        icon: AppIcons.person,
+                        value: _Found('${account.baseUrl}'),
+                        label: account.serverName,
+                        detail: '${account.baseUrl}',
+                        icon: AppIcons.server,
                       ),
-                    for (final server in _servers)
+                    for (final server in _servers.where((server) => !known.containsKey(server.id)))
                       Option(
                         value: _Found(server.address),
                         label: server.name,

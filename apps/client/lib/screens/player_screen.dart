@@ -149,7 +149,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       return;
     }
 
-    if (!_services.preferences.isAutoplayOn.value) {
+    if (!_session.preferences.isAutoplayOn.value) {
       setState(() => _countdown = 0);
       return;
     }

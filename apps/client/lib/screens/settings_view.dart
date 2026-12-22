@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/observe.dart';
 import '../components/option_menu.dart';
@@ -11,7 +10,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 
-enum _Setting { quality, autoplay, switchPerson, signOut, about }
+enum _Setting { quality, autoplay, askWho, signOut, about }
 
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key, required this.focusNode});
@@ -28,30 +27,21 @@ class SettingsView extends StatelessWidget {
           preferences.maxBitrate.value = choice.value;
         }
       case _Setting.autoplay:
-        preferences.isAutoplayOn.value = !preferences.isAutoplayOn.value;
-      case _Setting.switchPerson:
-        await services.accounts.activate(null);
+        final isAutoplayOn = SessionScope.of(context).preferences.isAutoplayOn;
+        isAutoplayOn.value = !isAutoplayOn.value;
+      case _Setting.askWho:
+        preferences.isAskingWho.value = !preferences.isAskingWho.value;
       case _Setting.signOut:
-        await _signOut(services, SessionScope.of(context));
+        await services.signOut(SessionScope.of(context).account);
       case _Setting.about:
         break;
     }
   }
 
-  /// Ends the sign-in on the server too, but signs out here even when that fails.
-  Future<void> _signOut(Services services, Session session) async {
-    unawaited(
-      session.client.session.reportSessionEnded().onError<Exception>(
-        (error, _) => services.logger.debug('Server did not end the session: $error'),
-      ),
-    );
-    await services.accounts.remove(session.account);
-  }
-
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
-    final account = SessionScope.of(context).account;
+    final session = SessionScope.of(context);
     return Center(
       child: Container(
         width: 680,
@@ -59,43 +49,46 @@ class SettingsView extends StatelessWidget {
         child: Observe(
           services.preferences.maxBitrate,
           builder: (context, maxBitrate) => Observe(
-            services.preferences.isAutoplayOn,
-            builder: (context, isAutoplayOn) => OptionList<_Setting>(
-              focusNode: focusNode,
-              isAutofocused: true,
-              onSelect: (option) => unawaited(_select(context, option.value)),
-              options: [
-                Option(
-                  value: _Setting.quality,
-                  label: t('quality'),
-                  detail: describeQuality(maxBitrate),
-                  icon: AppIcons.quality,
-                ),
-                Option(
-                  value: _Setting.autoplay,
-                  label: t('autoplay'),
-                  detail: t(isAutoplayOn ? 'on' : 'off'),
-                  icon: AppIcons.next,
-                ),
-                Option(
-                  value: _Setting.switchPerson,
-                  label: t('switch_person'),
-                  detail: account.userName,
-                  icon: AppIcons.person,
-                ),
-                Option(
-                  value: _Setting.signOut,
-                  label: t('sign_out'),
-                  detail: account.serverName,
-                  icon: AppIcons.signOut,
-                ),
-                Option(
-                  value: _Setting.about,
-                  label: '${t('about')} $appName',
-                  detail: t('about_version', {'version': appVersion, 'device': services.platform.deviceName}),
-                  icon: AppIcons.star,
-                ),
-              ],
+            session.preferences.isAutoplayOn,
+            builder: (context, isAutoplayOn) => Observe(
+              services.preferences.isAskingWho,
+              builder: (context, isAskingWho) => OptionList<_Setting>(
+                focusNode: focusNode,
+                isAutofocused: true,
+                onSelect: (option) => unawaited(_select(context, option.value)),
+                options: [
+                  Option(
+                    value: _Setting.quality,
+                    label: t('quality'),
+                    detail: describeQuality(maxBitrate),
+                    icon: AppIcons.quality,
+                  ),
+                  Option(
+                    value: _Setting.autoplay,
+                    label: t('autoplay'),
+                    detail: t(isAutoplayOn ? 'on' : 'off'),
+                    icon: AppIcons.next,
+                  ),
+                  Option(
+                    value: _Setting.askWho,
+                    label: t('ask_who'),
+                    detail: t(isAskingWho ? 'on' : 'off'),
+                    icon: AppIcons.group,
+                  ),
+                  Option(
+                    value: _Setting.signOut,
+                    label: t('sign_out'),
+                    detail: '${session.account.userName}, ${session.account.serverName}',
+                    icon: AppIcons.signOut,
+                  ),
+                  Option(
+                    value: _Setting.about,
+                    label: '${t('about')} $appName',
+                    detail: t('about_version', {'version': appVersion, 'device': services.platform.deviceName}),
+                    icon: AppIcons.star,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
