@@ -44,7 +44,8 @@ class _ReadingPageState extends State<ReadingPage> {
       RemoteKey.down => 1,
       _ => 0,
     };
-    if (direction == 0) {
+    // From the top, Up goes on to what is around the text.
+    if (direction == 0 || (direction < 0 && _target == 0)) {
       return false;
     }
 

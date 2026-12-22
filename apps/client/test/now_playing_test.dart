@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/components/reading_page.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/music/music_sign.dart';
@@ -398,6 +400,20 @@ void main() {
       expect(ctx.session.music.song.value, isNull);
       await ctx.finish();
     });
+  });
+
+  testWidgets('the sign is reached from the top of a long text', (tester) async {
+    final ctx = await _listen(tester);
+    await ctx.back();
+    openReadingPage(tester.element(find.byType(HomeShell)), title: 'Story', children: const [SizedBox(height: 5000)]);
+    await ctx.settle();
+
+    await ctx.press([down, up, select]);
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    await ctx.press([up, select]);
+
+    expect(find.byType(NowPlayingScreen), findsOneWidget);
+    await ctx.finish();
   });
 
   testWidgets('a failure behind another screen shows in the sign, and is told once', (tester) async {
