@@ -95,10 +95,14 @@ class PagedList<T> {
     revision.value++;
   }
 
-  /// Whoever still shows such a page asks for it, now that something seems to have changed.
+  /// Whoever still shows such a page asks for it, now that something seems to have changed. Before the first page is
+  /// here there are no rows that would.
   void _askAgain() {
     _again = null;
     _failed.removeWhere((_, failure) => failure is ServerUnreachable);
+    if (_total == null && revision.listenerCount > 0) {
+      unawaited(ensure(0));
+    }
     revision.value++;
   }
 

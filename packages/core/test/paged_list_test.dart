@@ -157,6 +157,27 @@ void main() {
       });
     });
 
+    test('is asked for again by the list itself when there is nothing to show yet', () async {
+      await time.run(() async {
+        final sut = PagedList<int>(
+          pageSize: 10,
+          load: (_, _) async {
+            asked++;
+            throw failure;
+          },
+        );
+        final stop = sut.revision.listen((_) {});
+        await sut.ensure(0);
+
+        await time.pass(retryDelay * 3);
+        expect(asked, 4);
+        stop();
+        await time.pass(retryDelay * 3);
+
+        expect(asked, 4);
+      });
+    });
+
     test('is left alone once nobody shows it any more', () async {
       await time.run(() async {
         final sut = newList();

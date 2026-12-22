@@ -64,6 +64,7 @@ class _PhotoListState extends State<PhotoList> {
   Exception? _failure;
   int _index = 0;
   int _attempt = 0;
+  Timer? _again;
   bool _isFavoritesOnly = false;
 
   FocusNode get _gridNode => widget.focusNode ?? _ownGridNode;
@@ -90,6 +91,7 @@ class _PhotoListState extends State<PhotoList> {
   @override
   void dispose() {
     _attempt++;
+    _again?.cancel();
     _stopItems?.call();
     for (final stop in _stops) {
       stop();
@@ -99,9 +101,11 @@ class _PhotoListState extends State<PhotoList> {
     super.dispose();
   }
 
-  /// What is on screen stays there until the new list has the part someone is looking at.
+  /// What is on screen stays there until the new list has the part someone is looking at. While the server cannot be
+  /// reached, this tries again by itself.
   Future<void> _load() async {
     final attempt = ++_attempt;
+    _again?.cancel();
     final items = _session.library.list(_query);
     await items.ensure(_index);
     if (attempt != _attempt) {
@@ -110,6 +114,9 @@ class _PhotoListState extends State<PhotoList> {
 
     if (items.failure case final Exception error) {
       setState(() => _failure = error);
+      if (error is ServerUnreachable) {
+        _again = Timer(retryDelay, _load);
+      }
       return;
     }
 

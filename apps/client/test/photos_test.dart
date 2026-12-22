@@ -465,6 +465,34 @@ void main() {
     });
   });
 
+  testWidgets('come by themselves once the server is back', (tester) async {
+    final server = PhotoServer();
+    final ctx = await openLibrary(tester, server: server, extra: {'GET /Items': const ServerUnreachable('')});
+    expect(find.text("Can't reach your server"), findsOneWidget);
+
+    ctx.server.answers['GET /Items'] = server.answer;
+    await ctx.settle(retryDelay);
+
+    expect(tester.widgetList<PhotoTile>(find.byType(PhotoTile)).where((tile) => tile.isFocused), hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('that did not load can be asked for with OK', (tester) async {
+    final server = PhotoServer();
+    final ctx = await openLibrary(tester, server: server);
+    ctx.server.answers['GET /Items'] = 500;
+    await keepDown(ctx, down, repeats: 12);
+    await ctx.settle();
+    expect(highlighted(tester), isNull);
+
+    ctx.server.answers['GET /Items'] = server.answer;
+    await ctx.press([select]);
+
+    expect(highlighted(tester), isNotNull);
+    expect(find.byType(PhotoViewer), findsNothing);
+    await ctx.finish();
+  });
+
   group('pictures', () {
     testWidgets('are asked for at the size of the screen, and only those around the one shown', (tester) async {
       final ctx = await openLibrary(tester);

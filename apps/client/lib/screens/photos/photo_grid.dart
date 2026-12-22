@@ -109,8 +109,8 @@ class _PhotoGridState extends State<PhotoGrid> {
         _highlight((_index + _columns * stride.clamp(1, lastRow - row)).clamp(0, _total - 1));
       case RemoteKey.down:
         break;
-      case RemoteKey.select when !press.isRepeat && widget.items[_index] != null:
-        widget.onSelect(_index);
+      case RemoteKey.select when !press.isRepeat:
+        widget.items[_index] == null ? unawaited(widget.items.retry(_index)) : widget.onSelect(_index);
       case RemoteKey.select:
         break;
       case _:
