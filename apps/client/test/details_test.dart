@@ -169,6 +169,43 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('keeps the tracks that were chosen when a file with subtitles is gone', (tester) async {
+      Map<String, Object?> newSource({required bool hasFile}) => {
+        ..._newSource('m1', name: 'one'),
+        'MediaStreams': [
+          if (hasFile)
+            {'Type': 'Subtitle', 'Index': 0, 'DisplayTitle': 'Danish', 'IsExternal': true, 'Path': '/one.srt'},
+          {'Type': 'Audio', 'Index': hasFile ? 1 : 0, 'Codec': 'aac', 'DisplayTitle': 'English'},
+          {'Type': 'Audio', 'Index': hasFile ? 2 : 1, 'Codec': 'aac', 'DisplayTitle': 'French'},
+          {'Type': 'Subtitle', 'Index': hasFile ? 3 : 2, 'Codec': 'subrip', 'DisplayTitle': 'Dutch'},
+        ],
+      };
+      Map<String, Object?> newFilmWith({required bool hasFile}) => newFilm(
+        1,
+        extra: {
+          'MediaSources': [newSource(hasFile: hasFile)],
+        },
+      );
+      for (final (choice, index) in [('Dutch', 2), ('Off', noSubtitles)]) {
+        final ctx = await TestContext.onPageOf(tester, newFilmWith(hasFile: true), {
+          'POST /Items/m1/PlaybackInfo': newFilmWith(hasFile: false),
+          'POST /UserFavoriteItems/m1': <String, Object?>{},
+        });
+        await ctx.press([down, select, down, select, right, select]);
+        await ctx.choose(choice);
+
+        ctx.server.answers['GET /Items/m1'] = newFilmWith(hasFile: false);
+        await ctx.press([up, right, right, select, left, left]);
+
+        expect(find.text('Audio: French'), findsOneWidget);
+        expect(find.text('Subtitles: $choice'), findsOneWidget);
+        await ctx.press([select]);
+        expect(_lastPlan(ctx, 'm1'), containsPair('AudioStreamIndex', 1));
+        expect(_lastPlan(ctx, 'm1'), containsPair('SubtitleStreamIndex', index));
+        await ctx.finish();
+      }
+    });
+
     testWidgets('starts at the scene that is chosen', (tester) async {
       final ctx = await TestContext.onPageOf(
         tester,

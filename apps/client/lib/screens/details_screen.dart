@@ -119,10 +119,19 @@ class _DetailsViewState extends State<_DetailsView> {
       return;
     }
 
-    // Another file has other tracks.
-    if (old.details.version.id != _version.id) {
-      _audioIndex = _subtitleIndex = null;
+    final before = old.details.source;
+    final after = widget.details.source;
+    int? follow(int? index) {
+      // Another file has other tracks.
+      if (before == null || after == null || before.id != after.id) {
+        return null;
+      }
+
+      return index == noSubtitles ? index : findRenumbered(index, before: before, after: after);
     }
+
+    _audioIndex = follow(_audioIndex);
+    _subtitleIndex = follow(_subtitleIndex);
     unawaited(_loadRelated());
   }
 
