@@ -1,0 +1,118 @@
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../i18n.dart';
+import '../icons.dart';
+import '../scope.dart';
+import '../theme.dart';
+import 'button_row.dart';
+import 'spinner.dart';
+
+/// Loads something, shows it, and loads it again whenever [reloadOn] changes.
+/// What is on screen stays there until the new version arrives.
+class LoadView<T> extends StatefulWidget {
+  const LoadView({super.key, required this.load, required this.builder, this.reloadOn, this.focusNode});
+
+  final Future<T> Function() load;
+  final Widget Function(BuildContext context, T data) builder;
+  final Observable<int>? reloadOn;
+
+  /// Where focus goes when loading fails.
+  final FocusNode? focusNode;
+
+  @override
+  State<LoadView<T>> createState() => _LoadViewState<T>();
+}
+
+class _LoadViewState<T> extends State<LoadView<T>> {
+  late final void Function()? _stop;
+  T? _data;
+  bool _isLoaded = false;
+  Object? _error;
+  int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = widget.reloadOn?.listen((_) => _load());
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _attempt++;
+    _stop?.call();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final attempt = ++_attempt;
+    try {
+      final data = await widget.load();
+      if (attempt == _attempt) {
+        setState(() {
+          _data = data;
+          _isLoaded = true;
+          _error = null;
+        });
+      }
+    } on Exception catch (error, stack) {
+      if (attempt != _attempt) {
+        return;
+      }
+
+      ServicesScope.of(context).logger.error('Loading failed', error, stack);
+      setState(() => _error = error);
+    }
+  }
+
+  void _retry() {
+    setState(() => _error = null);
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoaded) {
+      return widget.builder(context, _data as T);
+    }
+
+    if (_error case final Object error) {
+      return ErrorPanel(message: describeError(error), focusNode: widget.focusNode, onRetry: _retry);
+    }
+
+    return const Center(child: Spinner());
+  }
+}
+
+String describeError(Object error) => switch (error) {
+  ServerUnreachable() => t('error_server_unreachable'),
+  RequestRejected(isUnauthorized: true) => t('error_signed_out'),
+  _ => t('error_unexpected'),
+};
+
+class ErrorPanel extends StatelessWidget {
+  const ErrorPanel({super.key, required this.message, required this.onRetry, this.focusNode});
+
+  final String message;
+  final VoidCallback onRetry;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 20,
+      children: [
+        const Icon(AppIcons.error, size: 52, color: Palette.textMuted),
+        Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+        ButtonRow(
+          focusNode: focusNode,
+          isAutofocused: true,
+          actions: [RowAction(label: t('try_again'), icon: AppIcons.replay, onSelect: onRetry)],
+        ),
+      ],
+    ),
+  );
+}

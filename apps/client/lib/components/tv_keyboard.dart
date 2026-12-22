@@ -1,0 +1,211 @@
+import 'package:flutter/widgets.dart';
+
+import '../i18n.dart';
+import '../input/remote.dart';
+import '../theme.dart';
+
+enum _KeyAction { type, shift, symbols, space, erase, done }
+
+class _Key {
+  const _Key(this.text, {this.action = _KeyAction.type, this.width = 1});
+
+  final String text;
+  final _KeyAction action;
+  final int width;
+}
+
+/// Our own on-screen keyboard, so typing is the same on every TV.
+class TvKeyboard extends StatefulWidget {
+  const TvKeyboard({
+    super.key,
+    required this.onType,
+    required this.onErase,
+    this.onDone,
+    this.focusNode,
+    this.shortcuts = const [],
+    this.isPlain = false,
+    this.onLeave,
+  });
+
+  /// Text to add at the end. Several can arrive before the next frame, so the
+  /// receiver keeps the text, not the keyboard.
+  final ValueChanged<String> onType;
+  final VoidCallback onErase;
+
+  /// Without it there is no Done key, as when searching while typing.
+  final VoidCallback? onDone;
+  final FocusNode? focusNode;
+
+  /// Whole pieces of text worth one key, such as `.com`.
+  final List<String> shortcuts;
+
+  /// Letters and digits only.
+  final bool isPlain;
+
+  /// Called when right is pressed at the edge. Returns whether focus moved.
+  final bool Function()? onLeave;
+
+  @override
+  State<TvKeyboard> createState() => _TvKeyboardState();
+}
+
+class _TvKeyboardState extends State<TvKeyboard> {
+  static const _letters = ['1234567890', 'qwertyuiop', 'asdfghjkl-', 'zxcvbnm._:'];
+  static const _symbols = ['1234567890', r'!@#$%^&*()', '+=/\\|~`"\'?', '[]{}<>,;€£'];
+  static const _plain = ['abcdef', 'ghijkl', 'mnopqr', 'stuvwx', 'yz1234', '567890'];
+  static const _keyHeight = 52.0;
+  static const _gap = 6.0;
+
+  /// The first row of letters.
+  late int _row = widget.isPlain ? 0 : 1;
+  int _column = 0;
+  bool _isShifted = false;
+  bool _isSymbols = false;
+  bool _hasFocus = false;
+
+  List<List<_Key>> get _rows {
+    final characters = widget.isPlain ? _plain : (_isSymbols ? _symbols : _letters);
+    return [
+      for (final row in characters)
+        [for (final character in row.split('')) _Key(_isShifted ? character.toUpperCase() : character)],
+      if (widget.shortcuts.isNotEmpty) [for (final shortcut in widget.shortcuts) _Key(shortcut)],
+      [
+        if (!widget.isPlain) ...[
+          _Key(t('shift'), action: _KeyAction.shift, width: 2),
+          _Key(_isSymbols ? 'abc' : '#+=', action: _KeyAction.symbols, width: 2),
+        ],
+        _Key(t('space'), action: _KeyAction.space, width: 2),
+        _Key(t('delete'), action: _KeyAction.erase, width: 2),
+        if (widget.onDone != null) _Key(t('done'), action: _KeyAction.done, width: 2),
+      ],
+    ];
+  }
+
+  bool _onPress(RemotePress press) {
+    final rows = _rows;
+    switch (press.key) {
+      case RemoteKey.up when _row > 0:
+        _moveTo(rows, _row - 1);
+      case RemoteKey.down when _row < rows.length - 1:
+        _moveTo(rows, _row + 1);
+      case RemoteKey.left when _column > 0:
+        setState(() => _column--);
+      case RemoteKey.right when _column < rows[_row].length - 1:
+        setState(() => _column++);
+      case RemoteKey.right:
+        return widget.onLeave?.call() ?? true;
+      case RemoteKey.select:
+        _use(rows[_row][_column], isRepeat: press.isRepeat);
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  /// Rows differ in how many keys they have, so this goes to the key straight above or below.
+  void _moveTo(List<List<_Key>> rows, int row) {
+    final centre = _centres(rows[_row])[_column];
+    final distances = _centres(rows[row]).map((other) => (other - centre).abs()).toList();
+    final nearest = distances.reduce((a, b) => a <= b ? a : b);
+    setState(() {
+      _row = row;
+      _column = distances.indexOf(nearest);
+    });
+  }
+
+  List<double> _centres(List<_Key> row) {
+    final total = row.fold(0, (sum, key) => sum + key.width);
+    var left = 0;
+    return [for (final key in row) ((left += key.width) - key.width / 2) / total];
+  }
+
+  void _use(_Key key, {bool isRepeat = false}) {
+    if (key.action == _KeyAction.erase) {
+      return widget.onErase();
+    }
+
+    if (isRepeat) {
+      return;
+    }
+
+    switch (key.action) {
+      case _KeyAction.type:
+        _type(key.text);
+      case _KeyAction.space:
+        _type(' ');
+      case _KeyAction.shift:
+        setState(() => _isShifted = !_isShifted);
+      case _KeyAction.symbols:
+        setState(() => _isSymbols = !_isSymbols);
+      case _KeyAction.done:
+        widget.onDone!();
+      case _KeyAction.erase:
+        break;
+    }
+  }
+
+  void _type(String text) {
+    widget.onType(text);
+    if (_isShifted) {
+      setState(() => _isShifted = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    focusNode: widget.focusNode,
+    isAutofocused: true,
+    onPress: _onPress,
+    onCharacter: _type,
+    onErase: widget.onErase,
+    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: _gap,
+      children: [
+        for (final (row, keys) in _rows.indexed)
+          Row(
+            spacing: _gap,
+            children: [
+              for (final (column, key) in keys.indexed)
+                Expanded(
+                  flex: key.width,
+                  child: GestureDetector(
+                    onTap: () => _use(key),
+                    child: _KeyCap(
+                      label: key.text,
+                      height: _keyHeight,
+                      isFocused: _hasFocus && row == _row && column == _column,
+                      isOn: _isShifted && key.action == _KeyAction.shift,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    ),
+  );
+}
+
+class _KeyCap extends StatelessWidget {
+  const _KeyCap({required this.label, required this.height, required this.isFocused, required this.isOn});
+
+  final String label;
+  final double height;
+  final bool isFocused;
+  final bool isOn;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: isFocused ? Palette.focus : (isOn ? Palette.accent : Palette.surfaceRaised),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      label,
+      style: TextStyles.label.copyWith(fontSize: 19, color: isFocused || isOn ? Palette.onFocus : Palette.text),
+    ),
+  );
+}

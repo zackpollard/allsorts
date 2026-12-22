@@ -1,0 +1,184 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
+
+/// Samsung's public player, driven one level below the plugin's controller. The
+/// controller seeks and sets a speed on every play, which live streams reject.
+class TizenVideoPlayer implements VideoPlayer {
+  final _pictureSize = ValueNotifier<Size?>(null);
+
+  @override
+  Future<PlayerSession> open(Uri uri) async {
+    _pictureSize.value = null;
+    try {
+      final id = await tizen.VideoPlayerPlatform.instance.create(
+        tizen.DataSource(
+          sourceType: tizen.DataSourceType.network,
+          uri: '$uri',
+          formatHint: uri.path.endsWith('.m3u8') ? tizen.VideoFormat.hls : null,
+        ),
+      );
+      return TizenPlayerSession(id!, onPicture: (size) => _pictureSize.value = size);
+    } on PlatformException catch (error) {
+      throw PlayerException('${error.message}');
+    }
+  }
+}
+
+class TizenPlayerSession implements PlayerSession {
+  TizenPlayerSession(this._id, {required ValueChanged<Size> onPicture}) : _onPicture = onPicture {
+    // Nobody waits for this before `prepare`, but the player may already fail.
+    _ready.future.ignore();
+    _subscription = _player.videoEventsFor(_id).listen(_onEvent, onError: _onError);
+  }
+
+  static const _prepareTimeout = Duration(seconds: 30);
+  static const _seekTimeout = Duration(seconds: 20);
+
+  final int _id;
+  final ValueChanged<Size> _onPicture;
+  final _events = StreamController<PlayerEvent>.broadcast();
+  final _ready = Completer<void>();
+  late final StreamSubscription<tizen.VideoEvent> _subscription;
+  bool _isClosed = false;
+
+  tizen.VideoPlayerPlatform get _player => tizen.VideoPlayerPlatform.instance;
+
+  @override
+  Stream<PlayerEvent> get events => _events.stream;
+
+  @override
+  Future<void> prepare() => _run(() async {
+    await _player.prepare(_id);
+    await _ready.future.timeout(_prepareTimeout);
+  });
+
+  @override
+  Future<void> play() => _run(() => _player.play(_id));
+
+  @override
+  Future<void> pause() => _run(() => _player.pause(_id));
+
+  @override
+  Future<void> seek(Duration position) => _run(() => _player.seekTo(_id, position).timeout(_seekTimeout));
+
+  @override
+  Future<bool> selectAudio(int ordinal) async {
+    try {
+      final tracks = await _run(() => _player.getAudioTracks(_id));
+      return ordinal < tracks.length && await _run(() => _player.setTrackSelection(_id, tracks[ordinal]));
+    } on PlayerException {
+      return false;
+    }
+  }
+
+  @override
+  Future<Duration> getPosition() => _run(() => _player.getPosition(_id));
+
+  @override
+  Future<void> close() async {
+    if (_isClosed) {
+      return;
+    }
+
+    _isClosed = true;
+    if (!_ready.isCompleted) {
+      _ready.completeError(const PlayerException('Closed'));
+    }
+    unawaited(_subscription.cancel());
+    unawaited(_events.close());
+    await _player.dispose(_id);
+  }
+
+  Future<T> _run<T>(Future<T> Function() command) async {
+    if (_isClosed) {
+      throw const PlayerException('Closed');
+    }
+
+    try {
+      return await command();
+    } on PlatformException catch (error) {
+      throw PlayerException('${error.code}: ${error.message}');
+    } on TimeoutException {
+      throw const PlayerException('No answer from the player');
+    }
+  }
+
+  void _onEvent(tizen.VideoEvent event) {
+    switch (event.eventType) {
+      case tizen.VideoEventType.initialized:
+        _show(event.size ?? Size.zero);
+        if (!_ready.isCompleted) {
+          _ready.complete();
+        }
+      case tizen.VideoEventType.completed:
+        _events.add(const PlayerEnded());
+      case _:
+    }
+  }
+
+  void _onError(Object error) {
+    final reason = error is PlatformException ? '${error.message}' : '$error';
+    if (!_ready.isCompleted) {
+      _ready.completeError(PlayerException(reason));
+      return;
+    }
+
+    _events.add(PlayerFailed(reason));
+  }
+
+  /// The player stretches the picture over the area it is given, so we give it the right shape.
+  void _show(Size picture) {
+    final screen = PlatformDispatcher.instance.views.first.physicalSize;
+    final area = pictureArea(picture: picture, screen: screen);
+    _onPicture(picture);
+    unawaited(
+      _player.setDisplayGeometry(_id, area.left.round(), area.top.round(), area.width.round(), area.height.round()),
+    );
+  }
+}
+
+/// The largest centred area with the picture's shape.
+Rect pictureArea({required Size picture, required Size screen}) {
+  if (picture.isEmpty) {
+    return Offset.zero & screen;
+  }
+
+  final fitted = applyBoxFit(BoxFit.contain, picture, screen).destination;
+  return Alignment.center.inscribe(fitted, Offset.zero & screen);
+}
+
+/// The TV draws the video behind the app. This leaves a hole for it, and paints the bars.
+class TizenVideoView extends StatelessWidget {
+  const TizenVideoView({super.key, required this.player});
+
+  final TizenVideoPlayer player;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: player._pictureSize,
+    builder: (context, picture, _) => CustomPaint(painter: _HolePainter(picture), size: Size.infinite),
+  );
+}
+
+class _HolePainter extends CustomPainter {
+  const _HolePainter(this.picture);
+
+  final Size? picture;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final screen = Offset.zero & size;
+    canvas.drawRect(screen, Paint()..color = const Color(0xFF000000));
+    if (picture case final Size picture) {
+      canvas.drawRect(pictureArea(picture: picture, screen: size), Paint()..blendMode = BlendMode.clear);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HolePainter old) => old.picture != picture;
+}

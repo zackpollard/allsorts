@@ -1,0 +1,227 @@
+import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
+import '../icons.dart';
+import '../input/remote.dart';
+import '../theme.dart';
+
+class Option<T> {
+  const Option({required this.value, required this.label, this.detail, this.icon});
+
+  final T value;
+  final String label;
+  final String? detail;
+  final IconData? icon;
+}
+
+/// Asks for one choice in a panel at the side. Returns null when dismissed.
+Future<Option<T>?> showOptions<T>(
+  BuildContext context, {
+  required String title,
+  required List<Option<T>> options,
+  T? selected,
+}) => Navigator.of(context).push(
+  PageRouteBuilder(
+    opaque: false,
+    transitionDuration: routeDuration,
+    reverseTransitionDuration: routeDuration,
+    transitionsBuilder: (_, animation, _, child) => SlideTransition(
+      position: Tween(
+        begin: const Offset(1, 0),
+        end: Offset.zero,
+      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+      child: child,
+    ),
+    pageBuilder: (context, _, _) => Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        width: 460,
+        height: double.infinity,
+        color: Palette.surface,
+        padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 16, bottom: 18),
+              child: Text(title, style: TextStyles.title),
+            ),
+            Expanded(
+              child: OptionList(
+                options: options,
+                selected: selected,
+                isAutofocused: true,
+                onSelect: (option) => Navigator.of(context).pop(option),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+/// Choices under each other, as one stop for the remote.
+class OptionList<T> extends StatefulWidget {
+  const OptionList({
+    super.key,
+    required this.options,
+    required this.onSelect,
+    this.selected,
+    this.focusNode,
+    this.isAutofocused = false,
+  });
+
+  final List<Option<T>> options;
+  final ValueChanged<Option<T>> onSelect;
+  final T? selected;
+  final FocusNode? focusNode;
+  final bool isAutofocused;
+
+  @override
+  State<OptionList<T>> createState() => _OptionListState<T>();
+}
+
+class _OptionListState<T> extends State<OptionList<T>> {
+  static const _rowHeight = 62.0;
+
+  late int _index = _selectedIndex;
+  final _scroll = ScrollController();
+  bool _hasFocus = false;
+
+  int get _selectedIndex {
+    final index = widget.options.indexWhere((option) => option.value == widget.selected);
+    return index < 0 ? 0 : index;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+  }
+
+  @override
+  void didUpdateWidget(OptionList<T> old) {
+    super.didUpdateWidget(old);
+    _index = _index.clamp(0, widget.options.isEmpty ? 0 : widget.options.length - 1);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.up when _index > 0:
+        _highlight(_index - 1);
+      case RemoteKey.down when _index < widget.options.length - 1:
+        _highlight(_index + 1);
+      case RemoteKey.select when widget.options.isNotEmpty:
+        if (!press.isRepeat) {
+          widget.onSelect(widget.options[_index]);
+        }
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  void _highlight(int index) {
+    setState(() => _index = index);
+    _reveal(scrollDuration);
+  }
+
+  /// Keeps the highlighted row near the middle.
+  void _reveal(Duration duration) {
+    if (!mounted || !_scroll.hasClients) {
+      return;
+    }
+
+    final position = _scroll.position;
+    final target = (_index + 0.5) * _rowHeight - position.viewportDimension / 2;
+    final offset = target.clamp(0.0, position.maxScrollExtent);
+    duration == Duration.zero
+        ? _scroll.jumpTo(offset)
+        : _scroll.animateTo(offset, duration: duration, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    focusNode: widget.focusNode,
+    isAutofocused: widget.isAutofocused,
+    onPress: _onPress,
+    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    child: ListView.builder(
+      controller: _scroll,
+      shrinkWrap: true,
+      itemExtent: _rowHeight,
+      itemCount: widget.options.length,
+      itemBuilder: (context, index) => GestureDetector(
+        onTap: () {
+          _highlight(index);
+          widget.onSelect(widget.options[index]);
+        },
+        child: _OptionRow(
+          option: widget.options[index],
+          isFocused: _hasFocus && index == _index,
+          isSelected: widget.selected != null && widget.options[index].value == widget.selected,
+        ),
+      ),
+    ),
+  );
+}
+
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.option, required this.isFocused, required this.isSelected});
+
+  final Option<Object?> option;
+  final bool isFocused;
+  final bool isSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = isFocused ? Palette.onFocus : Palette.text;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: isFocused ? Palette.focus : Palette.clear,
+          borderRadius: BorderRadius.circular(Sizes.radius),
+        ),
+        child: Row(
+          spacing: 14,
+          children: [
+            if (option.icon case final IconData icon) Icon(icon, size: 24, color: color),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    option.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyles.label.copyWith(color: color),
+                  ),
+                  if (option.detail case final String detail)
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyles.small.copyWith(color: isFocused ? Palette.surfaceRaised : Palette.textMuted),
+                    ),
+                ],
+              ),
+            ),
+            if (isSelected) Icon(AppIcons.check, size: 24, color: isFocused ? Palette.onFocus : Palette.accent),
+          ],
+        ),
+      ),
+    );
+  }
+}

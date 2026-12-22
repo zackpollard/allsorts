@@ -1,0 +1,50 @@
+import 'package:flutter/widgets.dart';
+
+abstract final class Palette {
+  static const background = Color(0xFF0A0D13);
+  static const surface = Color(0xFF171C26);
+  static const surfaceRaised = Color(0xFF232A38);
+  static const text = Color(0xFFF1F4F9);
+  static const textMuted = Color(0xFF9BA6B8);
+  static const accent = Color(0xFF6FE0CF);
+  static const focus = Color(0xFFFFFFFF);
+  static const onFocus = Color(0xFF0A0D13);
+  static const scrim = Color(0xD90A0D13);
+  static const clear = Color(0x000A0D13);
+}
+
+abstract final class TextStyles {
+  static const _base = TextStyle(
+    fontFamily: 'Figtree',
+    color: Palette.text,
+    decoration: TextDecoration.none,
+    height: 1.25,
+  );
+
+  static final display = _base.copyWith(fontSize: 46, fontWeight: FontWeight.w700, height: 1.1);
+  static final title = _base.copyWith(fontSize: 30, fontWeight: FontWeight.w700);
+  static final heading = _base.copyWith(fontSize: 21, fontWeight: FontWeight.w600);
+  static final body = _base.copyWith(fontSize: 18, fontWeight: FontWeight.w400, height: 1.4);
+  static final label = _base.copyWith(fontSize: 17, fontWeight: FontWeight.w600);
+  static final small = _base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: Palette.textMuted);
+  static final code = _base.copyWith(fontSize: 76, fontWeight: FontWeight.w700, letterSpacing: 10, height: 1);
+  static final subtitle = _base.copyWith(
+    fontSize: 32,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    shadows: const [
+      Shadow(color: Color(0xFF000000), blurRadius: 4, offset: Offset(0, 2)),
+      Shadow(color: Color(0xFF000000), blurRadius: 10),
+    ],
+  );
+}
+
+abstract final class Sizes {
+  /// Every TV lays out on the same canvas, so they all look the same.
+  static const canvasWidth = 1280.0;
+  static const gutter = 56.0;
+  static const radius = 10.0;
+  static const cardGap = 18.0;
+  static const poster = Size(146, 219);
+  static const wide = Size(262, 147);
+}

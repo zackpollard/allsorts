@@ -1,0 +1,25 @@
+name: client
+description: Native Jellyfin client. One app for every platform.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.8.0
+dependencies:
+  core:
+    path: ../../packages/core
+  flutter:
+    sdk: flutter
+  jellyfin_api:
+    path: ../../packages/jellyfin_api
+  video_player_videohole: 0.6.3
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/i18n/
+  fonts:
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree.ttf

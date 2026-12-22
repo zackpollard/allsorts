@@ -1,0 +1,279 @@
+import 'dart:async';
+
+import 'package:client/app.dart';
+import 'package:client/i18n.dart';
+import 'package:client/platform/platform.dart';
+import 'package:client/scope.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+/// Answers by `METHOD /path`. Anything else is not found.
+class FakeServer implements ApiTransport {
+  FakeServer(this.answers);
+
+  final Map<String, Object?> answers;
+  final requests = <ApiRequest>[];
+
+  Iterable<ApiRequest> to(String path) => requests.where((request) => request.uri.path == path);
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async {
+    requests.add(request);
+    return switch (answers['${request.method} ${request.uri.path}']) {
+      final Exception error => throw error,
+      final int status => ApiResponse(status),
+      final Object? Function(ApiRequest) answer => ApiResponse(200, answer(request)),
+      final Completer<Object?> held => ApiResponse(200, await held.future),
+      null => const ApiResponse(404),
+      final Object body => ApiResponse(200, body),
+    };
+  }
+}
+
+class MemoryStore implements KeyValueStore {
+  final values = <String, String>{};
+
+  @override
+  String? read(String key) => values[key];
+
+  @override
+  Future<void> write(String key, String? value) async => value == null ? values.remove(key) : values[key] = value;
+}
+
+class MemoryLogger implements Logger {
+  final errors = <String>[];
+
+  @override
+  void debug(String message) {}
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) => errors.add('$message: $error');
+}
+
+class FakeSession implements PlayerSession {
+  final log = <String>[];
+  final sink = StreamController<PlayerEvent>.broadcast(sync: true);
+  Duration position = Duration.zero;
+
+  @override
+  Stream<PlayerEvent> get events => sink.stream;
+
+  @override
+  Future<void> prepare() async {}
+
+  @override
+  Future<void> play() async => log.add('play');
+
+  @override
+  Future<void> pause() async => log.add('pause');
+
+  @override
+  Future<void> seek(Duration target) async {
+    log.add('seek ${target.inSeconds}');
+    position = target;
+  }
+
+  @override
+  Future<bool> selectAudio(int ordinal) async => true;
+
+  @override
+  Future<Duration> getPosition() async => position;
+
+  @override
+  Future<void> close() async => log.add('close');
+}
+
+class FakePlayer implements VideoPlayer {
+  final sessions = <FakeSession>[];
+
+  @override
+  Future<PlayerSession> open(Uri uri) async {
+    sessions.add(FakeSession());
+    return sessions.last;
+  }
+}
+
+class FakePlatform implements ClientPlatform, ServerDiscovery {
+  FakePlatform({this.nearby = const []});
+
+  final List<DiscoveredServer> nearby;
+  int exits = 0;
+
+  @override
+  final FakePlayer player = FakePlayer();
+
+  @override
+  final KeyValueStore store = MemoryStore();
+
+  @override
+  String get deviceName => 'Test TV';
+
+  @override
+  PlaybackCapabilities get capabilities => const PlaybackCapabilities(
+    containers: ['mkv'],
+    video: [VideoSupport(codec: 'h264')],
+    audioCodecs: ['aac'],
+    segmentFormat: SegmentFormat.ts,
+    segmentVideoCodecs: ['h264'],
+    segmentAudioCodecs: ['aac'],
+  );
+
+  @override
+  ServerDiscovery get discovery => this;
+
+  @override
+  Stream<DiscoveredServer> search() => Stream.fromIterable(nearby);
+
+  @override
+  Widget buildVideo(BuildContext context) => const SizedBox.expand();
+
+  @override
+  Future<void> exit() async => exits++;
+}
+
+class TestContext {
+  TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
+    : server = FakeServer({...defaultAnswers, ...answers}),
+      platform = FakePlatform(nearby: nearby);
+
+  final WidgetTester tester;
+  final FakeServer server;
+  final FakePlatform platform;
+  final logger = MemoryLogger();
+  late final services = Services(
+    platform: platform,
+    logger: logger,
+    transport: server,
+    createClient: (baseUrl, {token}) => JellyfinClient(
+      baseUrl: baseUrl,
+      identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
+      transport: server,
+      token: token,
+    ),
+  );
+
+  Future<void> start({bool isSignedIn = true}) async {
+    tester.view
+      ..physicalSize = const Size(1920, 1080)
+      ..devicePixelRatio = 1.6;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(_loadRealText);
+    if (isSignedIn) {
+      await services.accounts.signIn(
+        Account(
+          serverId: 's1',
+          serverName: 'Home',
+          baseUrl: Uri.parse('http://server'),
+          userId: 'u1',
+          userName: 'Zed',
+          token: 't1',
+        ),
+      );
+    }
+    await tester.pumpWidget(ClientApp(services: services));
+    await settle();
+  }
+
+  /// The test font is far wider than ours, which would report overflows that do not exist.
+  static Future<void> _loadRealText() async {
+    await loadStrings();
+    await (FontLoader('Figtree')..addFont(rootBundle.load('assets/fonts/Figtree.ttf'))).load();
+  }
+
+  /// Long enough for the delays in our own code, without waiting for endless spinners.
+  Future<void> settle([Duration duration = const Duration(seconds: 1)]) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(duration ~/ 10);
+    }
+  }
+
+  Future<void> press(List<LogicalKeyboardKey> keys) async {
+    for (final key in keys) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+    await settle();
+  }
+
+  Future<void> back() async {
+    await tester.binding.handlePopRoute();
+    await settle();
+  }
+
+  /// Takes the app down, so that nothing it started outlives the test.
+  Future<void> finish() async {
+    await tester.pumpWidget(const SizedBox());
+    await settle();
+  }
+}
+
+void hideApp(WidgetTester tester) =>
+    [AppLifecycleState.inactive, AppLifecycleState.hidden].forEach(tester.binding.handleAppLifecycleStateChanged);
+
+void showApp(WidgetTester tester) =>
+    [AppLifecycleState.inactive, AppLifecycleState.resumed].forEach(tester.binding.handleAppLifecycleStateChanged);
+
+const up = LogicalKeyboardKey.arrowUp;
+const down = LogicalKeyboardKey.arrowDown;
+const left = LogicalKeyboardKey.arrowLeft;
+const right = LogicalKeyboardKey.arrowRight;
+const select = LogicalKeyboardKey.select;
+
+Map<String, Object?> newPage(List<Map<String, Object?>> items, {int? total}) => {
+  'Items': items,
+  'TotalRecordCount': total ?? items.length,
+};
+
+Map<String, Object?> newFilm(int number, {Map<String, Object?> extra = const {}}) => {
+  'Id': 'm$number',
+  'Name': 'Film $number',
+  'Type': 'Movie',
+  'ProductionYear': 2000 + number,
+  'RunTimeTicks': const Duration(minutes: 90).inTicks,
+  'MediaSources': [
+    {
+      'Id': 'source$number',
+      'Container': 'mkv',
+      'RunTimeTicks': const Duration(minutes: 90).inTicks,
+      'SupportsDirectPlay': true,
+      'DefaultAudioStreamIndex': 1,
+      'MediaStreams': [
+        {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080},
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'DisplayTitle': 'French'},
+      ],
+    },
+  ],
+  ...extra,
+};
+
+final defaultAnswers = <String, Object?>{
+  'GET /UserViews': newPage([
+    {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+  ]),
+  'GET /UserItems/Resume': newPage([
+    newFilm(
+      1,
+      extra: {
+        'UserData': {'PlaybackPositionTicks': const Duration(minutes: 30).inTicks},
+      },
+    ),
+  ]),
+  'GET /Shows/NextUp': newPage(const []),
+  'GET /Items/Latest': [for (var i = 1; i <= 12; i++) newFilm(i)],
+  'GET /Items': (ApiRequest request) {
+    final start = int.parse(request.uri.queryParameters['startIndex'] ?? '0');
+    return newPage([for (var i = start; i < start + 60 && i < 100; i++) newFilm(i)], total: 100);
+  },
+  for (var i = 0; i < 100; i++) ...{
+    'GET /Items/m$i': newFilm(i),
+    'GET /Items/m$i/Similar': newPage([newFilm(50)]),
+    'POST /Items/m$i/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': newFilm(i)['MediaSources']},
+  },
+  'POST /Sessions/Playing': 204,
+  'POST /Sessions/Playing/Progress': 204,
+  'POST /Sessions/Playing/Stopped': 204,
+};
