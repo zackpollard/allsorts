@@ -45,6 +45,21 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a report does not name a server that everyone has left', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.services.accounts.update(
+      ctx.session.account,
+      (known) => known.copyWith(baseUrl: Uri.parse('http://films.example.org')),
+    );
+
+    await ctx.session.signOut();
+    ctx.journal.add('Server did not end the session: address = films.example.org, t1');
+
+    expect('${ctx.journal}', endsWith(' Server did not end the session: address = server, …'));
+    await ctx.finish();
+  });
+
   testWidgets('says so when the server takes no reports', (tester) async {
     final ctx = TestContext(tester, {
       'POST $_path': 403,

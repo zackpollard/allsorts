@@ -31,7 +31,11 @@ class Services {
     idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
     accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: clock.steadyNow);
     _servers = _findServers();
-    accounts.all.listen((_) => _forgetServers());
+    _noteSecrets();
+    accounts.all.listen((_) {
+      _noteSecrets();
+      _forgetServers();
+    });
     journal
       ..now = now
       ..hidden = _findSecrets;
@@ -54,6 +58,9 @@ class Services {
 
   /// Those that someone here is signed in on.
   late Set<String> _servers;
+
+  /// Of everyone since the start, because what someone asked for may still fail after they have left.
+  final _secrets = <({String host, String? token})>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
   late final ShownRanges shownRanges;
@@ -66,11 +73,14 @@ class Services {
 
   DateTime now() => clock.now();
 
+  void _noteSecrets() =>
+      _secrets.addAll(accounts.all.value.map((account) => (host: account.baseUrl.host, token: account.token)));
+
   /// Reports are passed on, and where someone lives on the network is their business too.
   Map<Pattern, String> _findSecrets() => {
-    for (final Account(:token, :baseUrl) in accounts.all.value) ...{
+    for (final (:host, :token) in _secrets) ...{
       if (token != null && token.isNotEmpty) token: '…',
-      serverNamed(baseUrl.host): 'server',
+      serverNamed(host): 'server',
     },
   };
 
