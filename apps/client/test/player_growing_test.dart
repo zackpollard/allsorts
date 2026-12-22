@@ -113,8 +113,10 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('goes by the clock when it is given the programme', (tester) async {
+  testWidgets('goes by the clock when it is given the programme, and says how far behind it is', (tester) async {
     final ctx = await play(tester, BaseItemKind.tvChannel, relay: FakeRelay());
+    ctx.platform.player.sessions.last.position = const Duration(minutes: 2);
+    await ctx.settle();
     final session = ctx.session;
     final now = tester.binding.clock.now();
     final scrubber = Scrubber(player: session.player, profile: session.profile);
@@ -135,6 +137,24 @@ void main() {
 
     expect(find.text('20:15'), findsOneWidget);
     expect(find.text('21:45'), findsOneWidget);
+
+    // Wound back, it says how far behind the broadcast that is.
+    unawaited(session.player.seekTo(Duration.zero));
+    await tester.pump();
+    expect(find.text('20:15'), findsOneWidget);
+    expect(find.textContaining('-2:0'), findsOneWidget);
+    expect(find.text('21:45'), findsNothing);
+
+    // So does the mark, until it is at live.
+    scrubber.move(1);
+    await tester.pump();
+    expect(find.textContaining('-1:3'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      scrubber.move(1);
+    }
+    await tester.pump();
+    expect(find.text('21:45'), findsOneWidget);
+    scrubber.cancel();
     await ctx.finish();
   });
 }

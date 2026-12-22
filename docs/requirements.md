@@ -40,9 +40,10 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 - Pausing, skipping and scrubbing work back to the moment the channel was opened.
 - "Go to live" is always offered when the picture is behind.
+- When the picture is behind, the end of the time line says how far, like "-0:24", and so it does for the mark while scrubbing. At live it says when the programme ends. A running recording says "Live" there instead.
 - The time line shows the programme that belongs to the picture, also after rewinding into the one before.
 
-**Check:** open a channel, wait two minutes, rewind to the start, scrub forward, then go to live. Pause for a minute and carry on.
+**Check:** open a channel, wait two minutes, rewind to the start and see how far behind live that is, scrub forward, then go to live. Pause for a minute and carry on.
 
 ### LTV-4: from channel to channel
 

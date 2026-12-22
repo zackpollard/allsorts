@@ -54,9 +54,7 @@ class _TimelineState extends State<Timeline> {
           final target = widget.scrubber.target.value;
           final programme = widget.programme;
           final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-          final (:text, :isLive) = programme == null
-              ? _describeRest(target)
-              : (text: formatTime(programme.end), isLive: false);
+          final (:text, :isLive) = _describeRest(target);
           return Row(
             spacing: 18,
             children: [
@@ -101,12 +99,13 @@ class _TimelineState extends State<Timeline> {
     );
   }
 
-  /// How much is left, or how far behind the broadcast it is.
+  /// How much is left, or how far behind the broadcast it is. On a channel that is at live, when the programme ends.
   ({String text, bool isLive}) _describeRest(Duration? target) {
     final shown = target ?? _playback.position.value;
     final isLive = target == null ? _playback.isAtLive : widget.scrubber.isAtLive;
     if (_playback.isComingIn && isLive) {
-      return (text: t('live'), isLive: true);
+      final programme = widget.programme;
+      return programme == null ? (text: t('live'), isLive: true) : (text: formatTime(programme.end), isLive: false);
     }
 
     final state = _playback.state.value;
