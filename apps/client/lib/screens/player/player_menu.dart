@@ -212,6 +212,7 @@ class PlayerMenu {
         option(_changeSubtitleLook, t('subtitle_look'), AppIcons.subtitles),
         if (!state.isLive)
           option(_chooseRepeat, t('repeat'), AppIcons.repeat, _describeRepeat(_player.queue.state.value.repeat)),
+        option(chooseSleep, t('sleep_timer'), AppIcons.sleep, describeSleep(context) ?? t('off')),
         option(openDevices, t('play_on'), AppIcons.cast),
         if (_session.syncPlay.canJoin)
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),

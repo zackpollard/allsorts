@@ -109,6 +109,132 @@ class TestContext {
 }
 
 void main() {
+  group('sleep', () {
+    Map<String, Object?> lastStopped(TestContext ctx) =>
+        ctx.server.to('/Sessions/Playing/Stopped').last.body! as Map<String, Object?>;
+
+    Future<TestContext> play({String type = 'Episode'}) async {
+      final ctx = TestContext(type: type);
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: type)));
+      await ctx.playUpTo(const Duration(minutes: 5));
+      return ctx;
+    }
+
+    test('stops when the time is up, and keeps the place', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopIn(const Duration(minutes: 30));
+
+      await ctx.wait(const Duration(minutes: 29, seconds: 59));
+      expect(ctx.phase, QueuePhase.open);
+      await ctx.wait(const Duration(seconds: 1));
+
+      expect(ctx.phase, QueuePhase.idle);
+      expect(lastStopped(ctx)['PositionTicks'], const Duration(minutes: 5).inTicks);
+      expect(ctx.sut.sleep.plan.value, isNull);
+    });
+
+    test('offers more time in the last minute, also while paused', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopIn(const Duration(minutes: 30));
+      await ctx.sut.pause();
+      await ctx.wait(const Duration(minutes: 28, seconds: 59));
+      expect(ctx.sut.offer.value, isNull);
+
+      await ctx.wait(const Duration(seconds: 1));
+      expect(ctx.sut.offer.value, const SleepOffer(secondsLeft: 60));
+      await ctx.sut.acceptOffer();
+      expect(ctx.sut.offer.value, isNull);
+
+      expect(ctx.sut.sleep.left, const Duration(minutes: 11));
+      await ctx.wait(const Duration(minutes: 10, seconds: 59));
+      expect(ctx.sut.offer.value, const SleepOffer(secondsLeft: 1));
+    });
+
+    test('still stops for someone who put the question away', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopIn(const Duration(minutes: 30));
+      await ctx.wait(const Duration(minutes: 29, seconds: 30));
+
+      ctx.sut.dismissOffer();
+      await ctx.wait(const Duration(seconds: 10));
+      expect(ctx.sut.offer.value, isNull);
+      await ctx.wait(const Duration(seconds: 20));
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+
+    test('is forgotten when the TV was off as the time came', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopIn(const Duration(minutes: 30));
+
+      await ctx.wait(const Duration(hours: 9));
+
+      expect(ctx.phase, QueuePhase.open);
+      expect(ctx.sut.sleep.plan.value, isNull);
+      expect(ctx.sut.offer.value, isNull);
+    });
+
+    test('goes on for whatever is started next, until the time is up', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopIn(const Duration(minutes: 30));
+      await ctx.sut.stop();
+      await ctx.sut.play(BaseItemDto(newItem('e2')));
+
+      await ctx.wait(const Duration(minutes: 30));
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+
+    test('stops after this episode, without announcing the next one', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopAfterThis();
+
+      await ctx.playUpTo(_length - const Duration(seconds: 25));
+      expect(ctx.sut.offer.value, isA<NextOffer>().having((offer) => offer.secondsLeft, 'seconds left', isNull));
+      await ctx.finishItem();
+
+      expect(ctx.phase, QueuePhase.idle);
+      expect(ctx.sut.lastPlayed.value!.upNext!.id, 'e2');
+      expect(ctx.sut.sleep.plan.value, isNull);
+    });
+
+    test('stops after the next episode when someone goes on to that one', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopAfterThis();
+      await ctx.playUpTo(_length - const Duration(seconds: 25));
+
+      await ctx.sut.acceptOffer();
+      await pumpEventQueue();
+      expect(ctx.playing, 'e2');
+      await ctx.finishItem();
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+
+    test('knows nothing of this episode any more once something else is chosen', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopAfterThis();
+
+      await ctx.sut.play(BaseItemDto(newItem('e2')));
+
+      expect(ctx.sut.sleep.plan.value, isNull);
+    });
+
+    test('lets a film follow its trailers', () async {
+      final ctx = TestContext()..addIntro();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      expect(ctx.playing, 'i1');
+      ctx.sut.sleep.stopAfterThis();
+
+      await ctx.finishItem();
+      await ctx.wait(upNextCountdown);
+      expect(ctx.playing, 'e1');
+      await ctx.finishItem();
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+  });
+
   group('play', () {
     test('starts an episode without waiting for the ones after it', () async {
       final ctx = TestContext();
@@ -269,6 +395,21 @@ void main() {
 
       expect(ctx.playing, 'e2');
       expect(ctx.queued, 'e1 e2 e3');
+    });
+
+    test('is played to its end before the sleep timer stops it', () async {
+      final ctx = newContext();
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e3']) BaseItemDto(newItem(id, type: 'Movie')),
+      ]);
+      await pumpEventQueue();
+      ctx.sut.sleep.stopAfterThis();
+
+      await ctx.finishItem();
+      expect(ctx.playing, 'e2');
+      await ctx.finishItem();
+
+      expect(ctx.phase, QueuePhase.idle);
     });
 
     test('leaves a queue alone that someone else decides on', () async {

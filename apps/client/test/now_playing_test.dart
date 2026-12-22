@@ -98,6 +98,39 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('asks before the sleep timer stops the music', (tester) async {
+    final ctx = await _listen(tester);
+    await _use(ctx, _toMore);
+    await ctx.choose('Sleep timer');
+    expect(ctx.choices.last, 'At the end of this song');
+    await ctx.choose('30 minutes');
+    final sleep = ctx.session.player.sleep;
+    expect(sleep.left!.inMinutes, 29);
+
+    sleep.stopIn(const Duration(seconds: 58));
+    await ctx.settle();
+    await ctx.shoot('sleep_music');
+    await ctx.press([select]);
+    expect(sleep.left!.inMinutes, 10);
+    expect(_button(tester), 'More', reason: 'the remote is back where it was');
+
+    sleep.stopIn(const Duration(seconds: 2));
+    await ctx.settle(const Duration(seconds: 4));
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('says anywhere else that the sleep timer is about to stop the music', (tester) async {
+    final ctx = await _listen(tester);
+    await ctx.back();
+
+    ctx.session.player.sleep.stopIn(const Duration(seconds: 58));
+    await ctx.settle();
+
+    expect(find.text('Stops in 0:58'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('goes on with the next song', (tester) async {
     final ctx = await _listen(tester);
 

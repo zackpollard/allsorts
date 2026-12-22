@@ -20,7 +20,7 @@ class Segment {
   bool isLastOf(Duration duration) => type == MediaSegmentType.outro && end >= duration - closingMargin;
 }
 
-/// Something that could be passed over at this moment.
+/// Something to say yes to at this moment.
 sealed class Offer {
   const Offer();
 }
@@ -51,6 +51,19 @@ class NextOffer extends Offer {
 
   @override
   int get hashCode => Object.hash(item.id, secondsLeft);
+}
+
+/// More time before the sleep timer stops what plays.
+class SleepOffer extends Offer {
+  const SleepOffer({required this.secondsLeft});
+
+  final int secondsLeft;
+
+  @override
+  bool operator ==(Object other) => other is SleepOffer && other.secondsLeft == secondsLeft;
+
+  @override
+  int get hashCode => secondsLeft.hashCode;
 }
 
 /// Follows the position through one video, and knows what could be passed over there.

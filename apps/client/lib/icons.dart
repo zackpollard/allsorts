@@ -61,6 +61,7 @@ abstract final class AppIcons {
   static const trailer = IconData(0xe655, fontFamily: _family);
   static const visibility = IconData(0xe6bd, fontFamily: _family);
   static const timer = IconData(0xe662, fontFamily: _family);
+  static const sleep = IconData(0xe0db, fontFamily: _family);
   static const stop = IconData(0xe606, fontFamily: _family);
   static const close = IconData(0xe139, fontFamily: _family);
   static const edit = IconData(0xe21a, fontFamily: _family);

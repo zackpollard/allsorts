@@ -20,6 +20,7 @@ import 'play_queue.dart';
 import 'playback.dart';
 import 'playback_director.dart';
 import 'player.dart';
+import 'sleep_timer.dart';
 import 'still_watching.dart';
 import 'track_memory.dart';
 import 'video_extras.dart';
@@ -113,7 +114,7 @@ class QueuePlayer {
   final state = Observable(const QueuePlayerState());
   QueueState _reported = const QueueState();
 
-  /// What could be passed over right now, such as the intro. Taking it up is [acceptOffer].
+  /// What someone could say yes to right now, such as passing over the intro. That is [acceptOffer].
   final offer = Observable<Offer?>(null);
 
   /// What was on when playing last stopped.
@@ -122,6 +123,7 @@ class QueuePlayer {
   /// Of the version that plays.
   final chapters = Observable<List<Chapter>>(const []);
   late final _offers = OfferWatch(_person);
+  late final sleep = SleepTimer(now: _now);
   late final _stillWatching = StillWatching(limit: () => _person.stillWatching.value, now: _now);
 
   /// Every request to play takes a new number. Work that finds its number is old gives up.
@@ -198,7 +200,13 @@ class QueuePlayer {
     _onPlayback(playback.state.value);
   }
 
-  int ask() => ++asked.value;
+  int ask() {
+    _forgetEnd();
+    return ++asked.value;
+  }
+
+  /// "This episode" was the one that is not on any more.
+  void _forgetEnd() => sleep.isAfterThis ? sleep.cancel() : null;
 
   /// Plays an item, followed by whatever belongs after it, such as later episodes.
   Future<void> play(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
@@ -469,6 +477,9 @@ class QueuePlayer {
       case NextOffer():
         _isNextChosen = true;
         await playback.finish();
+      case SleepOffer():
+        sleep.extend();
+        offer.value = null;
       case null:
         break;
     }
@@ -476,7 +487,7 @@ class QueuePlayer {
 
   void dismissOffer() {
     if (offer.value case final Offer current) {
-      _offers.dismiss(current);
+      current is SleepOffer ? sleep.hideWarning() : _offers.dismiss(current);
       offer.value = null;
     }
   }
@@ -540,6 +551,7 @@ class QueuePlayer {
 
   Future<void> _end() async {
     lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
+    _forgetEnd();
     _attempt++;
     offer.value = null;
     chapters.value = const [];
@@ -630,6 +642,10 @@ class QueuePlayer {
   }
 
   Future<void> tick() async {
+    if (sleep.takeDue()) {
+      return stop();
+    }
+
     _count();
     await playback.tick();
     _followOffers();
@@ -852,9 +868,14 @@ class QueuePlayer {
   void _followOffers() {
     final playing = playback.state.value;
     final isMoving = playing.phase == PlaybackPhase.playing;
-    if (state.value.phase != QueuePhase.open ||
-        !(isMoving || playing.phase == PlaybackPhase.paused) ||
-        playing.isLive) {
+    final isOpen = state.value.phase == QueuePhase.open && (isMoving || playing.phase == PlaybackPhase.paused);
+    final secondsToSleep = sleep.secondsToWarn;
+    if (isOpen && secondsToSleep != null) {
+      offer.value = SleepOffer(secondsLeft: secondsToSleep);
+      return;
+    }
+
+    if (!isOpen || playing.isLive) {
       offer.value = null;
       return;
     }
@@ -884,7 +905,15 @@ class QueuePlayer {
   }
 
   /// Whether the next episode starts without being asked for.
-  bool get _isMovingOnAlone => director != null || (_profile.isAutoplayOn.value && !_stillWatching.isDue);
+  bool get _isMovingOnAlone =>
+      !_isStoppingAfterThis && (director != null || (_profile.isAutoplayOn.value && !_stillWatching.isDue));
+
+  /// A film goes on after its trailers, and with its second half after the first.
+  bool get _isStoppingAfterThis {
+    final QueueState(:current, :next) = queue.state.value;
+    final isPart = next != null && (_isIntro(current) || _wholeIds.contains(next.id));
+    return sleep.isAfterThis && !isPart;
+  }
 
   Future<void> _pass(Segment segment) {
     final isClosing = segment.isLastOf(playback.state.value.duration);
@@ -941,6 +970,10 @@ class QueuePlayer {
     final next = queue.state.value.next;
     final wasOffered = offer.value is NextOffer;
     offer.value = null;
+    if (_isStoppingAfterThis && !_isNextChosen) {
+      return unawaited(stop());
+    }
+
     if (director case final PlaybackDirector director) {
       return unawaited(director.onEnded());
     }

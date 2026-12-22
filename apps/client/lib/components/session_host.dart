@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../constants.dart';
+import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -47,6 +48,8 @@ class _SessionHostState extends State<SessionHost> {
   /// Whether nobody here needs the line to the server any longer.
   bool _isLeaving = false;
 
+  bool _isWarned = false;
+
   /// What happened on the server and is not on screen yet.
   LibraryChange? _pending;
 
@@ -56,6 +59,7 @@ class _SessionHostState extends State<SessionHost> {
     _stops = [
       _player.state.listen((_) => _follow()),
       _player.playback.state.listen((_) => _stayAwake()),
+      _player.offer.listen(_onOffer),
       _session.events.gaps.listen((_) => _refreshSoon(const LibraryChange.anything())),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
@@ -244,6 +248,18 @@ class _SessionHostState extends State<SessionHost> {
 
     final navigator = widget.navigator.currentState!;
     route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+  }
+
+  /// The screens for what plays ask about the sleep timer themselves. Anywhere else it is only said, once.
+  void _onOffer(Offer? offer) {
+    final isWarning = offer is SleepOffer;
+    if (isWarning && !_isWarned && !_isVideo && !(_listening?.isCurrent ?? false)) {
+      final time = formatClock(Duration(seconds: offer.secondsLeft));
+      ServicesScope.of(context).toasts.show(
+        Toast(t('sleep_ends', {'time': time}), title: t('sleep_timer'), icon: AppIcons.sleep, duration: offerTimeout),
+      );
+    }
+    _isWarned = isWarning;
   }
 
   void _onNotice(MusicNotice notice) {

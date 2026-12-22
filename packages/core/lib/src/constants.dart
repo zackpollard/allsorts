@@ -192,6 +192,13 @@ const subtitleLookahead = Duration(seconds: 1);
 /// Shown between two episodes.
 const upNextCountdown = Duration(seconds: 8);
 
+/// How long before a sleep timer stops the video or the music it asks, and how much more time there is to have.
+const sleepWarning = Duration(minutes: 1);
+const sleepExtension = Duration(minutes: 10);
+
+/// A sleep timer that is over for longer than this was not looked at when it should have stopped something.
+const sleepGrace = Duration(minutes: 1);
+
 /// Previous starts the same item again from here on.
 const restartLimit = Duration(seconds: 5);
 

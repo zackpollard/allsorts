@@ -108,6 +108,48 @@ void main() {
   Future<void> open(TestContext ctx, int button) =>
       ctx.press([up, down, for (var i = 0; i < button; i++) right, select]);
 
+  group('sleep timer', () {
+    testWidgets('is set in the menu, and says when it stops', (tester) async {
+      final ctx = await play(tester);
+      const toMore = 8;
+      await open(ctx, toMore);
+      await ctx.choose('Sleep timer');
+      await ctx.shoot('sleep');
+      expect(ctx.choices, ['Off', '30 minutes', '60 minutes', '90 minutes', 'At the end of this episode']);
+      await ctx.choose('30 minutes');
+      await open(ctx, toMore);
+
+      expect(find.text('Stops in 30m'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('asks in the last minute, and gives ten more', (tester) async {
+      final ctx = await play(tester);
+      await ctx.settle(const Duration(seconds: 6));
+      final sleep = ctx.session.player.sleep..stopIn(const Duration(seconds: 58));
+      await ctx.settle();
+      expect(find.text('Stops in 0:57'), findsOneWidget);
+      await ctx.shoot('sleep_offer');
+
+      await ctx.press([select]);
+
+      expect(find.textContaining('Stops in'), findsNothing);
+      expect(sleep.left!.inMinutes, 10);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('closes the video when the time is up', (tester) async {
+      final ctx = await play(tester);
+      ctx.session.player.sleep.stopIn(const Duration(seconds: 3));
+
+      await ctx.settle(const Duration(seconds: 6));
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+  });
+
   group('offers', () {
     testWidgets('to skip the intro have the remote while the controls are hidden', (tester) async {
       final ctx = await play(tester);

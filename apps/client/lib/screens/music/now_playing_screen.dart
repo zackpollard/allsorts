@@ -16,6 +16,7 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
+import '../player/offer_view.dart';
 import '../player/playing_choices.dart';
 import 'cover.dart';
 import 'lyrics_panel.dart';
@@ -58,7 +59,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   final _lyricsNode = FocusNode();
   final _timelineNode = FocusNode();
   final _buttonsNode = FocusNode();
+  final _offerNode = FocusNode();
   bool _hasQueue = false;
+
+  /// More time before the sleep timer stops the music.
+  Offer? _offer;
 
   /// Stays when the music is over, for as long as this screen takes to go away.
   late BaseItemDto _song = _music.song.value!;
@@ -91,6 +96,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _queue.state.listen((_) => _refresh()),
       _player.state.listen((_) => _refresh()),
       _player.chapters.listen((_) => _refresh()),
+      _player.offer.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
       _player.playback.notices.listen(_onNotice).cancel,
       ServicesScope.of(context).idle.protect(musicRestDelay),
@@ -102,18 +108,26 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     for (final stop in _stops) {
       stop();
     }
-    for (final node in [_queueNode, _lyricsNode, _timelineNode, _buttonsNode]) {
+    for (final node in [_queueNode, _lyricsNode, _timelineNode, _buttonsNode, _offerNode]) {
       node.dispose();
     }
     super.dispose();
   }
 
   void _refresh([BaseItemDto? song]) {
+    final isOfferNew = _offer == null && _player.offer.value != null;
+    _offer = _player.offer.value;
     setState(() => _song = song ?? _song);
     // What the remote was in may be gone, because the next song has no lyrics.
-    final isLost = [_queueNode, _lyricsNode].any((node) => node.hasFocus && node != _sideNode);
+    final isLost =
+        [_queueNode, _lyricsNode].any((node) => node.hasFocus && node != _sideNode) ||
+        (_offerNode.hasFocus && _offer == null);
     if (isLost) {
       _buttonsNode.requestFocus();
+    }
+    // Whoever is half asleep has one key to press.
+    if (isOfferNew && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      _offerNode.requestFocus();
     }
   }
 
@@ -152,6 +166,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     special: [
       if (_isSong) ItemAction(label: t('instant_mix'), icon: AppIcons.mix, onSelect: () => _music.playMix(_song)),
       ...wholeQueueActions(context),
+      ItemAction(
+        label: [t('sleep_timer'), ?describeSleep(context)].join('  ·  '),
+        icon: AppIcons.sleep,
+        onSelect: () => chooseSleep(context),
+      ),
       ItemAction(label: t('music_settings'), icon: AppIcons.volume, onSelect: () => openMusicSettings(context)),
       ItemAction(label: t(_isSong ? 'music_stop' : 'stop'), icon: AppIcons.stop, onSelect: _player.stop),
     ],
@@ -246,6 +265,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         _sideNode?.requestFocus();
       case RemoteKey.down when _timelineNode.hasFocus:
         _buttonsNode.requestFocus();
+      case RemoteKey.up || RemoteKey.down when _offerNode.hasFocus:
+        _buttonsNode.requestFocus();
       case RemoteKey.down when !_buttonsNode.hasFocus:
         _timelineNode.requestFocus();
       // Many remotes have no other keys for this.
@@ -291,6 +312,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               ],
             ),
           ),
+          if (_offer case final Offer offer)
+            Positioned(
+              top: 44,
+              right: Sizes.gutter,
+              child: OfferView(
+                offer: offer,
+                focusNode: _offerNode,
+                onAccept: () => unawaited(_player.acceptOffer()),
+                onDismiss: _player.dismissOffer,
+              ),
+            ),
         ],
       ),
     ),

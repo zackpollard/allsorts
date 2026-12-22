@@ -10,7 +10,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
 
-/// Offers to pass over the intro and the like, or to start the next episode.
+/// Offers to pass over the intro and the like, to start the next episode, or to stay awake.
 class OfferView extends StatelessWidget {
   const OfferView({
     super.key,
@@ -20,8 +20,9 @@ class OfferView extends StatelessWidget {
     required this.onDismiss,
   });
 
-  /// Room the next episode takes, which is far more than a button to skip.
+  /// Room a card takes, which is far more than a button to skip.
   static const cardHeight = 140.0;
+  static const _pictureWidth = 176.0;
 
   final Offer offer;
   final FocusNode focusNode;
@@ -35,12 +36,36 @@ class OfferView extends StatelessWidget {
       actions: [RowAction(label: _describe(segment.type), icon: AppIcons.next, onSelect: onAccept)],
       isOpenEnded: true,
     ),
-    NextOffer(:final item, :final secondsLeft) => _NextCard(
-      item: item,
-      secondsLeft: secondsLeft,
+    NextOffer(:final item, :final secondsLeft) => _Card(
+      picture: SizedBox(
+        width: _pictureWidth,
+        child: ArtworkImage(artwork: item.wide, width: _pictureWidth, icon: AppIcons.movie),
+      ),
+      line: secondsLeft == null
+          ? t('next_episode')
+          : t('up_next', {'time': formatClock(Duration(seconds: secondsLeft))}),
+      title: captionInSeries(item).title,
       focusNode: focusNode,
-      onAccept: onAccept,
-      onDismiss: onDismiss,
+      actions: [
+        RowAction(label: t('play_now'), icon: AppIcons.play, onSelect: onAccept),
+        RowAction(label: t('hide'), onSelect: onDismiss),
+      ],
+    ),
+    SleepOffer(:final secondsLeft) => _Card(
+      picture: const AspectRatio(
+        aspectRatio: 1,
+        child: ColoredBox(
+          color: Palette.surfaceRaised,
+          child: Icon(AppIcons.sleep, size: 44, color: Palette.accent),
+        ),
+      ),
+      line: t('sleep_timer'),
+      title: t('sleep_ends', {'time': formatClock(Duration(seconds: secondsLeft))}),
+      focusNode: focusNode,
+      actions: [
+        RowAction(label: t('sleep_more', {'count': sleepExtension.inMinutes}), onSelect: onAccept),
+        RowAction(label: t('hide'), onSelect: onDismiss),
+      ],
     ),
   };
 
@@ -54,65 +79,46 @@ class OfferView extends StatelessWidget {
   };
 }
 
-class _NextCard extends StatelessWidget {
-  const _NextCard({
-    required this.item,
-    required this.secondsLeft,
+class _Card extends StatelessWidget {
+  const _Card({
+    required this.picture,
+    required this.line,
+    required this.title,
+    required this.actions,
     required this.focusNode,
-    required this.onAccept,
-    required this.onDismiss,
   });
 
-  static const _picture = Size(176, 99);
-
-  final BaseItemDto item;
-  final int? secondsLeft;
+  final Widget picture;
+  final String line;
+  final String title;
+  final List<RowAction> actions;
   final FocusNode focusNode;
-  final VoidCallback onAccept;
-  final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) {
-    final caption = captionInSeries(item);
-    return Container(
-      width: 470,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-      child: Row(
-        spacing: 16,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Sizes.radius / 2),
-            child: SizedBox.fromSize(
-              size: _picture,
-              child: ArtworkImage(artwork: item.wide, width: _picture.width, icon: AppIcons.movie),
-            ),
+  Widget build(BuildContext context) => Container(
+    width: 470,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
+    child: Row(
+      spacing: 16,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(Sizes.radius / 2),
+          child: SizedBox(height: 99, child: picture),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 3,
+            children: [
+              Text(line, style: TextStyles.small),
+              Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 7),
+              ButtonRow(focusNode: focusNode, actions: actions),
+            ],
           ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
-              children: [
-                Text(
-                  secondsLeft == null
-                      ? t('next_episode')
-                      : t('up_next', {'time': formatClock(Duration(seconds: secondsLeft!))}),
-                  style: TextStyles.small,
-                ),
-                Text(caption.title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 7),
-                ButtonRow(
-                  focusNode: focusNode,
-                  actions: [
-                    RowAction(label: t('play_now'), icon: AppIcons.play, onSelect: onAccept),
-                    RowAction(label: t('hide'), onSelect: onDismiss),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 }

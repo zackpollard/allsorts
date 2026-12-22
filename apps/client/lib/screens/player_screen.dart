@@ -103,7 +103,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
   EdgeInsets get _subtitleInsets {
-    final bottom = _isOfferShown && _player.offer.value is NextOffer
+    final bottom = _isOfferShown && _player.offer.value is! SkipOffer
         ? _offerInset + OfferView.cardHeight
         : (_hasControls ? _controlsHeight : SubtitleView.margin);
     // Unlike this screen, menus follow the language.
@@ -213,6 +213,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onOffer(Offer? offer) {
     final isSame = switch ((_lastOffer, offer)) {
       (NextOffer(item: final old), NextOffer(:final item)) => old.id == item.id,
+      (SleepOffer(), SleepOffer()) => true,
       (final old, final offer) => old == offer,
     };
     _lastOffer = offer;
