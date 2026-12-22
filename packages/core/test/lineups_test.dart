@@ -110,6 +110,28 @@ void main() {
       expect(idsOf(await sut.of(collection)), ['e1', 'e2']);
     });
 
+    test('starts each series of a library with its first season, and leaves its specials for the end', () async {
+      Map<String, Object?> newEpisodeOf(String series, String id, {int season = 1}) => {
+        ...newEpisode(id),
+        'SeriesId': series,
+        'ParentIndexNumber': season,
+      };
+      final (sut, _) = newSut({
+        'GET /Items': newPage([
+          newEpisodeOf('s1', 'special1', season: 0),
+          newEpisodeOf('s1', 'special2', season: 0),
+          newEpisodeOf('s1', 'e1'),
+          newEpisodeOf('s2', 'only special', season: 0),
+          newEpisodeOf('s3', 'special3', season: 0),
+          newEpisodeOf('s3', 'e3'),
+        ]),
+      });
+
+      final lineup = await sut.of(const BaseItemDto({'Id': 'x', 'Type': 'CollectionFolder'}));
+
+      expect(idsOf(lineup), ['e1', 'special1', 'special2', 'only special', 'e3', 'special3']);
+    });
+
     for (final (type, name, sort) in [
       ('MusicArtist', 'artistIds', 'Album'),
       ('MusicGenre', 'genreIds', 'Album'),

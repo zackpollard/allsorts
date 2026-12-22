@@ -130,6 +130,21 @@ class Lineups {
       sortBy: isRandom ? [ItemSortBy.random] : order,
       limit: queueLimit,
     );
-    return Lineup(page.items);
+    return Lineup(isRandom ? page.items : _putSpecialsLast(page.items));
+  }
+
+  /// By name, the specials of a series come before its first season.
+  static List<BaseItemDto> _putSpecialsLast(List<BaseItemDto> items) {
+    final ordered = <BaseItemDto>[];
+    final specials = <BaseItemDto>[];
+    for (final item in items) {
+      if (specials.isNotEmpty && item.seriesId != specials.first.seriesId) {
+        ordered.addAll(specials);
+        specials.clear();
+      }
+      final isSpecial = item.type == BaseItemKind.episode && item.parentIndexNumber == specialsSeason;
+      (isSpecial ? specials : ordered).add(item);
+    }
+    return [...ordered, ...specials];
   }
 }
