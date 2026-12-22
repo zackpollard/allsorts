@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
 import 'components/tv_canvas.dart';
 import 'constants.dart';
@@ -93,6 +94,10 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   /// The Back key. Screens that want it for themselves use [PopScope].
   @override
   Future<bool> didPopRoute() async {
+    if (widget.services.idle.touch()) {
+      return true;
+    }
+
     if (!await _navigator.currentState!.maybePop()) {
       unawaited(widget.services.platform.exit());
     }
@@ -119,18 +124,21 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             child: Directionality(
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
               child: TvCanvas(
-                child: session == null
-                    ? _navigate(
-                        widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen(),
-                      )
-                    : SessionScope(
-                        session: session,
-                        child: SessionHost(
-                          key: ObjectKey(session),
-                          navigator: _navigator,
-                          child: _navigate(const HomeShell()),
+                child: ScreensaverHost(
+                  session: session,
+                  child: session == null
+                      ? _navigate(
+                          widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen(),
+                        )
+                      : SessionScope(
+                          session: session,
+                          child: SessionHost(
+                            key: ObjectKey(session),
+                            navigator: _navigator,
+                            child: _navigate(const HomeShell()),
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),

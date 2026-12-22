@@ -10,6 +10,10 @@ const scrollDuration = Duration(milliseconds: 220);
 const routeDuration = Duration(milliseconds: 180);
 const backdropDelay = Duration(milliseconds: 300);
 const backdropFade = Duration(milliseconds: 400);
+const screensaverFade = Duration(milliseconds: 1500);
+
+/// How long the screensaver waits before it asks an empty or silent server for pictures again.
+const screensaverRetry = Duration(minutes: 10);
 const spinnerDelay = Duration(milliseconds: 400);
 const refreshDelay = Duration(seconds: 2);
 const searchDelay = Duration(milliseconds: 400);

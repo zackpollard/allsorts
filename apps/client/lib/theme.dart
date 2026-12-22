@@ -12,6 +12,9 @@ abstract final class Palette {
   static const scrim = Color(0xD90A0D13);
   static const clear = Color(0x000A0D13);
 
+  /// Dark pixels rest on many TVs.
+  static const black = Color(0xFF000000);
+
   /// Behind the initials of people without a picture.
   static const people = [
     Color(0xFF3D7A8C),
@@ -38,6 +41,7 @@ abstract final class TextStyles {
   static final label = _base.copyWith(fontSize: 17, fontWeight: FontWeight.w600);
   static final small = _base.copyWith(fontSize: 15, fontWeight: FontWeight.w500, color: Palette.textMuted);
   static final code = _base.copyWith(fontSize: 76, fontWeight: FontWeight.w700, letterSpacing: 10, height: 1);
+  static final clock = _base.copyWith(fontSize: 110, fontWeight: FontWeight.w600, height: 1.05);
   static final subtitle = _base.copyWith(
     fontSize: 32,
     fontWeight: FontWeight.w600,
@@ -47,6 +51,7 @@ abstract final class TextStyles {
       Shadow(color: Color(0xFF000000), blurRadius: 10),
     ],
   );
+  static final overPicture = subtitle.copyWith(fontSize: 38);
 }
 
 abstract final class Sizes {

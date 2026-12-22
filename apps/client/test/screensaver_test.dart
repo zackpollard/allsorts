@@ -1,0 +1,290 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/screensaver.dart';
+import 'package:client/screens/settings/settings_view.dart';
+import 'package:core/core.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+const _playPause = LogicalKeyboardKey.mediaPlayPause;
+const _delay = Duration(minutes: 5);
+
+final _pixel = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
+
+/// Answers every picture with one pixel.
+class _PictureClient extends Fake implements HttpClient {
+  final addresses = <Uri>[];
+
+  @override
+  set autoUncompress(bool value) {}
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    addresses.add(url);
+    return _PictureRequest();
+  }
+}
+
+class _PictureRequest extends Fake implements HttpClientRequest {
+  @override
+  final HttpHeaders headers = _NoHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _PictureResponse();
+}
+
+class _NoHeaders extends Fake implements HttpHeaders {}
+
+class _PictureResponse extends Fake implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => _pixel.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream.value(_pixel).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+}
+
+Finder get _screensaver => find.byType(Screensaver);
+
+void main() {
+  testWidgets('starts when nobody touches the remote, and any key only ends it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([down]);
+
+    await ctx.settle(_delay - const Duration(seconds: 10));
+    expect(_screensaver, findsNothing);
+    await ctx.press([right]);
+    await ctx.settle(_delay - const Duration(seconds: 10));
+    expect(_screensaver, findsNothing);
+    await ctx.settle(const Duration(seconds: 20));
+    expect(_screensaver, findsOneWidget);
+    expect(find.text('Continue watching'), findsNothing);
+
+    await ctx.hold(select);
+    expect(_screensaver, findsNothing);
+    expect(find.text('Continue watching'), findsOneWidget);
+    expect(find.byType(DetailsScreen), findsNothing);
+    await ctx.press([select]);
+
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('Back ends it without going back', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([down, select]);
+    ctx.services.idle.rest();
+    await ctx.settle();
+    expect(_screensaver, findsOneWidget);
+
+    await ctx.back();
+
+    expect(_screensaver, findsNothing);
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('leaves a film alone, but not a paused one', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([down, select]);
+    await ctx.press([select]);
+    expect(ctx.platform.player.sessions.single.log, contains('play'));
+
+    await ctx.settle(_delay * 3);
+    expect(_screensaver, findsNothing);
+    await ctx.press([_playPause]);
+    await ctx.settle(_delay + const Duration(seconds: 1));
+    expect(_screensaver, findsOneWidget);
+
+    // This key says what it wants without a look at the screen.
+    await ctx.press([_playPause]);
+    expect(_screensaver, findsNothing);
+    expect(ctx.platform.player.sessions.last.log.last, 'play');
+    await ctx.finish();
+  });
+
+  testWidgets('waits while the app is out of sight', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+
+    hideApp(tester);
+    await ctx.settle(_delay * 2);
+    expect(ctx.services.idle.isIdle.value, isFalse);
+    showApp(tester);
+    await ctx.settle(_delay - const Duration(seconds: 10));
+    expect(_screensaver, findsNothing);
+    await ctx.settle(const Duration(seconds: 20));
+
+    expect(_screensaver, findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('does not cover the code someone is typing on their phone', (tester) async {
+    final ctx = TestContext(
+      tester,
+      const {
+        'GET /System/Info/Public': {'Id': 's1', 'Version': '12.4.0', 'StartupWizardCompleted': true},
+        'GET /QuickConnect/Enabled': true,
+        'POST /QuickConnect/Initiate': {'Code': '482913', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': {'Authenticated': false},
+      },
+      nearby: [const DiscoveredServer(id: 's1', name: 'Home', address: 'http://10.0.0.2:8096')],
+    );
+    await ctx.start(isSignedIn: false);
+
+    await ctx.press([select]);
+    await ctx.settle(_delay * 2);
+
+    expect(find.text('482913'), findsOneWidget);
+    expect(_screensaver, findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('is a clock that moves when nobody is signed in', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(isSignedIn: false);
+    await ctx.settle(_delay);
+    await ctx.settle(const Duration(seconds: 2));
+    final time = find.textContaining(RegExp(r'^\d\d:\d\d$'));
+
+    final first = tester.getTopLeft(time);
+    await ctx.settle(const Duration(minutes: 1));
+    await ctx.settle(const Duration(seconds: 2));
+
+    expect(tester.getTopLeft(time), isNot(first));
+    expect(ctx.server.to('/Items'), isEmpty);
+    await ctx.shoot('screensaver_clock');
+    await ctx.finish();
+  });
+
+  testWidgets('goes from picture to picture and lets go of the old ones', (tester) async {
+    final pictures = _PictureClient();
+    debugNetworkImageHttpClientProvider = () => pictures;
+    final ctx = TestContext(tester, {
+      'GET /Items': newPage([
+        for (var i = 1; i < 4; i++)
+          newFilm(
+            i,
+            extra: {
+              'OfficialRating': 'PG',
+              'BackdropImageTags': ['b$i'],
+            },
+          ),
+      ]),
+    });
+    await ctx.start();
+    Future<void> load() async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await ctx.settle(const Duration(seconds: 3));
+    }
+
+    ctx.services.idle.rest();
+    await ctx.settle();
+    await load();
+    expect(find.text('Film 3 · 2003'), findsOneWidget);
+    final corner = tester.getTopLeft(find.text('Film 3 · 2003'));
+
+    await ctx.settle(const Duration(seconds: 28));
+    await load();
+
+    expect(find.text('Film 3 · 2003'), findsNothing);
+    expect(find.text('Film 2 · 2002'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Film 2 · 2002')), isNot(corner));
+    expect(find.descendant(of: _screensaver, matching: find.byType(Image)), findsOneWidget);
+    final old = pictures.addresses.firstWhere((address) => '$address'.contains('b3') && '$address'.contains('1920'));
+    expect(PaintingBinding.instance.imageCache.containsKey(NetworkImage('$old')), isFalse);
+    await ctx.finish();
+    debugNetworkImageHttpClientProvider = null;
+  });
+
+  testWidgets('falls back to the clock without pictures, and does not keep asking', (tester) async {
+    final ctx = TestContext(tester, {'GET /Items': newPage(const [])});
+    await ctx.start();
+    final before = ctx.server.to('/Items').length;
+
+    ctx.services.idle.rest();
+    await ctx.settle(const Duration(minutes: 5));
+    await ctx.settle(const Duration(seconds: 2));
+
+    expect(find.descendant(of: _screensaver, matching: find.textContaining(':')), findsOneWidget);
+    expect(ctx.server.to('/Items').length - before, 3);
+    await ctx.finish();
+  });
+
+  testWidgets('can be shown at once, and the press that did it does not end it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([up, right, right, down, down, down, down, select]);
+    expect(find.text('Show it now'), findsOneWidget);
+    expect(find.text('5 minutes'), findsOneWidget);
+    expect(find.text('30 seconds'), findsOneWidget);
+    await ctx.shoot('screensaver_page');
+
+    await ctx.press([down, down, down, down]);
+    await ctx.hold(select);
+    expect(_screensaver, findsOneWidget);
+    await ctx.press([left]);
+
+    expect(_screensaver, findsNothing);
+    expect(find.text('Show it now'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('can be turned off, and its other settings with it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([up, right, right, down, down, down, down, select, select, down, down, select]);
+
+    expect(find.text('Nothing, leave it to the TV'), findsOneWidget);
+    expect(find.text('Starts after'), findsNothing);
+    await ctx.back();
+    expect(find.byType(SettingsView), findsOneWidget);
+    await ctx.settle(_delay * 10);
+
+    expect(_screensaver, findsNothing);
+    await ctx.finish();
+  });
+
+  test('stays away until the last reason is gone', () async {
+    final sut = IdleWatch(limit: () => const Duration(milliseconds: 20));
+    sut.rest();
+    final first = sut.stayAwake();
+    final second = sut.stayAwake();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(sut.isIdle.value, isFalse);
+
+    first();
+    first();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(sut.isIdle.value, isFalse);
+    second();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(sut.isIdle.value, isTrue);
+    expect(sut.touch(), isTrue);
+    expect(sut.touch(), isFalse);
+    sut.stop();
+  });
+}

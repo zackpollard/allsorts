@@ -17,6 +17,7 @@ class Services {
     this.now = DateTime.now,
   }) {
     preferences = DevicePreferences(platform.store);
+    idle = IdleWatch(limit: () => preferences.screensaverDelay);
     accounts = AccountStore(platform.store, isAskingWho: preferences.isAskingWho.value);
   }
 
@@ -30,6 +31,9 @@ class Services {
   final _checking = <String>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
+
+  /// Whether the TV stands there with nobody using it.
+  late final IdleWatch idle;
 
   /// How [account] wants to read. Null when nobody is signed in, which leaves it to the TV.
   ReadingPreferences? readingOf(Account? account) =>

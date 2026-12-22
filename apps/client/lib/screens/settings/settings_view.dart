@@ -10,6 +10,7 @@ import '../../icons.dart';
 import '../../scope.dart';
 import 'display_page.dart';
 import 'profile_page.dart';
+import 'screensaver_page.dart';
 import 'settings_page.dart';
 
 /// The settings, as pages about one subject each.
@@ -48,6 +49,12 @@ class SettingsView extends StatelessWidget {
               detail: () => t('playback_detail'),
               icon: AppIcons.play,
               onSelect: _openPlayback,
+            ),
+            SettingRow(
+              label: t('screensaver'),
+              detail: () => t('screensaver_detail'),
+              icon: AppIcons.screensaver,
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ScreensaverPage())),
             ),
             SettingRow(
               label: '${t('about')} $appName',

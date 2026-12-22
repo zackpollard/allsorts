@@ -70,6 +70,7 @@ abstract final class AppIcons {
   static const signOutAll = IconData(0xe4b1, fontFamily: _family);
   static const display = IconData(0xe687, fontFamily: _family);
   static const date = IconData(0xe66a, fontFamily: _family);
+  static const screensaver = IconData(0xe6ca, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }

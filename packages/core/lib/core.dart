@@ -36,3 +36,5 @@ export 'src/playback/queue_player.dart';
 export 'src/playback/reporter.dart';
 export 'src/playback/subtitles.dart';
 export 'src/realtime/server_events.dart';
+export 'src/screensaver/idle_watch.dart';
+export 'src/screensaver/picture_show.dart';

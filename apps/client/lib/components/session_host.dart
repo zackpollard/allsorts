@@ -24,16 +24,20 @@ class SessionHost extends StatefulWidget {
 class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   late final QueuePlayer _player = _session.player;
   late final Session _session = SessionScope.of(context);
-  late final void Function() _stop;
+  late final IdleWatch _idle = ServicesScope.of(context).idle;
+  late final List<void Function()> _stops;
   late final StreamSubscription<ServerEvent> _changes;
   Timer? _ticker;
   Timer? _refresh;
   Route<void>? _video;
 
+  /// Set while the picture moves, or is about to.
+  void Function()? _awake;
+
   @override
   void initState() {
     super.initState();
-    _stop = _player.state.listen((_) => _follow());
+    _stops = [_player.state.listen((_) => _follow()), _player.playback.state.listen((_) => _stayAwake())];
     _changes = _session.events.all.listen(_onEvent);
     _session.events.open();
     WidgetsBinding.instance.addObserver(this);
@@ -42,7 +46,10 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
+    _awake?.call();
     unawaited(_changes.cancel());
     unawaited(_session.events.close());
     _ticker?.cancel();
@@ -89,12 +96,30 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       _ticker ??= Timer.periodic(playbackTick, (_) => unawaited(_player.tick()));
     }
 
-    final needsScreen = !_player.isIdle && _player.state.value.item?.mediaType != MediaType.audio;
-    if (needsScreen && _video == null) {
+    if (_isVideo && _video == null) {
       _show();
-    } else if (!needsScreen && _video != null) {
+    } else if (!_isVideo && _video != null) {
       _hide();
     }
+    _stayAwake();
+  }
+
+  bool get _isVideo => !_player.isIdle && _player.state.value.item?.mediaType != MediaType.audio;
+
+  /// A paused film does not hold the screensaver back, because that is when a picture burns in.
+  void _stayAwake() {
+    final isMoving = switch ((_player.state.value.phase, _player.playback.state.value.phase)) {
+      (QueuePhase.loading, _) => true,
+      (QueuePhase.open, PlaybackPhase.loading || PlaybackPhase.playing) => true,
+      _ => false,
+    };
+    if (isMoving && _isVideo) {
+      _awake ??= _idle.stayAwake();
+      return;
+    }
+
+    _awake?.call();
+    _awake = null;
   }
 
   void _show() {

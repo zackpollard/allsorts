@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
 import '../components/spinner.dart';
+import '../components/stay_awake.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
@@ -133,7 +134,7 @@ class _SignInScreenState extends State<SignInScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_hasCode) ...[Expanded(flex: 6, child: _codePanel()), const SizedBox(width: 70)],
+                if (_hasCode) ...[Expanded(flex: 6, child: StayAwake(child: _codePanel())), const SizedBox(width: 70)],
                 // Keeps its focus when the code beside it goes away.
                 Expanded(key: const ValueKey('people'), flex: 5, child: _peoplePanel()),
               ],

@@ -32,17 +32,35 @@ class Setting<T> extends Observable<T> {
   }
 }
 
+enum ScreensaverKind { pictures, clock, off }
+
 /// Choices that belong to this device, whoever is using it.
 class DevicePreferences {
   DevicePreferences(KeyValueStore store)
     : maxBitrate = Setting.limit(store, 'max_bitrate'),
-      isAskingWho = Setting.flag(store, 'ask_who', initial: true);
+      isAskingWho = Setting.flag(store, 'ask_who', initial: true),
+      screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
+      screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
+      screensaverSeconds = Setting.number(store, 'screensaver_seconds', initial: 30),
+      isScreensaverForAllAges = Setting.flag(store, 'screensaver_all_ages', initial: true);
 
   /// Null plays the best the device can.
   final Setting<int?> maxBitrate;
 
   /// Whether several people are asked who is watching each time the app starts.
   final Setting<bool> isAskingWho;
+  final Setting<ScreensaverKind> screensaver;
+
+  /// How long nobody has to touch the remote before it starts.
+  final Setting<int> screensaverMinutes;
+
+  /// How long each picture stays.
+  final Setting<int> screensaverSeconds;
+  final Setting<bool> isScreensaverForAllAges;
+
+  /// Null when it never starts by itself.
+  Duration? get screensaverDelay =>
+      screensaver.value == ScreensaverKind.off ? null : Duration(minutes: screensaverMinutes.value);
 }
 
 /// Choices that belong to one person on this device.
