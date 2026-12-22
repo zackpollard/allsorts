@@ -95,6 +95,7 @@ class GroupFollower {
   _Timeline? _timeline;
   Duration _place = Duration.zero;
 
+  final _movingOn = Retry();
   int _job = 0;
   bool _isBusy = false;
   Completer<bool>? _settling;
@@ -258,7 +259,8 @@ class GroupFollower {
       return _stopHere();
     }
 
-    unawaited(_requests.send((api) => api.syncPlayNextItem(body: NextItemRequestDto.of(playlistItemId: entryId))));
+    final request = NextItemRequestDto.of(playlistItemId: entryId);
+    _movingOn.begin(() => _requests.send((api) => api.syncPlayNextItem(body: request)));
   }
 
   /// The next thing the group plays opens here, also after the viewer left the last one. Until then
@@ -421,6 +423,7 @@ class GroupFollower {
   }
 
   void _interrupt() {
+    _movingOn.cancel();
     _job++;
     _isBusy = false;
     _alarm?.cancel();

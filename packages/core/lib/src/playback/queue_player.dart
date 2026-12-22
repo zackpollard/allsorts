@@ -171,7 +171,11 @@ class QueuePlayer {
     queue.director = director;
     if (director != null) {
       unawaited(playback.setSpeed(1));
+      return;
     }
+
+    // What ended or broke in the meantime was theirs to deal with.
+    _onPlayback(playback.state.value);
   }
 
   int ask() => ++asked.value;

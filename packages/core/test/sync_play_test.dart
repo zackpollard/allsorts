@@ -905,6 +905,43 @@ void main() {
       expect(ctx.lastTo('NextItem'), {'PlaylistItemId': 'a1'});
     });
 
+    check('asks again when the first request is lost', (ctx) async {
+      await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
+      ctx.server.answers['POST /SyncPlay/NextItem'] = const Sequence([ServerUnreachable(''), 204]);
+      Iterable<String> asked() => ctx.asked.where((request) => request == 'NextItem');
+
+      ctx.device.current.end();
+      await ctx.time.pass(reconnectDelays.first);
+      expect(asked(), hasLength(2));
+
+      await ctx.time.pass(reconnectDelays[1]);
+      expect(asked(), hasLength(2));
+    });
+
+    check('stops asking once the group is further', (ctx) async {
+      await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
+      ctx.server.answers['POST /SyncPlay/NextItem'] = const ServerUnreachable('');
+
+      ctx.device.current.end();
+      await ctx.time.settle();
+      await ctx.queue(['a1', 'b1'], index: 1, reason: 'NextItem');
+      await ctx.time.pass(reconnectDelays.last);
+
+      expect(ctx.asked.where((request) => request == 'NextItem'), hasLength(1));
+    });
+
+    check('goes on alone when the group is lost before it took anyone along', (ctx) async {
+      await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
+      ctx.server.answers['POST /SyncPlay/NextItem'] = 403;
+
+      ctx.device.current.end();
+      await ctx.time.settle();
+
+      expect(ctx.sut.group.value, isNull);
+      expect(ctx.player.playback.state.value.item!.id, 'b');
+      expect(ctx.isPlaying, isTrue);
+    });
+
     check('but not for a video the group has left behind', (ctx) async {
       await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
       final session = ctx.device.current;
