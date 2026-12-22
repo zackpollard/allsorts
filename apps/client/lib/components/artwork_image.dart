@@ -30,7 +30,7 @@ class ArtworkImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final artwork = this.artwork;
     if (artwork == null) {
-      return _Fallback(name: name, icon: icon);
+      return _Fallback(width: width, name: name, icon: icon);
     }
 
     final image = Image(
@@ -38,7 +38,7 @@ class ArtworkImage extends StatelessWidget {
       fit: isWhole ? BoxFit.contain : BoxFit.cover,
       gaplessPlayback: true,
       excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => _Fallback(name: name, icon: icon),
+      errorBuilder: (_, _, _) => _Fallback(width: width, name: name, icon: icon),
     );
     return isWhole
         ? ColoredBox(
@@ -56,21 +56,31 @@ ImageProvider artworkProvider(BuildContext context, Artwork artwork, double widt
 }
 
 class _Fallback extends StatelessWidget {
-  const _Fallback({this.name, this.icon});
+  const _Fallback({required this.width, this.name, this.icon});
 
+  static const _smallest = 62.0;
+  static const _large = 300.0;
+
+  final double width;
   final String? name;
   final IconData? icon;
+
+  double get _iconSize => switch (width) {
+    < _smallest => width * 0.55,
+    < _large => 34,
+    _ => 96,
+  };
 
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.surfaceRaised,
     child: Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(width < _smallest ? 0 : 12),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 8,
         children: [
-          if (icon != null) Icon(icon, size: 34, color: Palette.textMuted),
+          if (icon != null) Icon(icon, size: _iconSize, color: Palette.textMuted),
           if (name != null)
             Text(
               name!,
