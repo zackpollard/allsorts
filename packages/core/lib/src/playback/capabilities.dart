@@ -55,6 +55,7 @@ class PlaybackCapabilities {
   /// For music, which has files of its own.
   final List<String> audioContainers;
 
-  /// Whether the player can move around in a video that is still being made. If not, it is opened again instead.
+  /// Whether the player can move around in a video that is still being made, counting from its first piece.
+  /// If not, it is opened again instead.
   final bool canSeekGrowing;
 }

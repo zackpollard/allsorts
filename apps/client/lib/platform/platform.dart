@@ -13,6 +13,9 @@ abstract interface class ClientPlatform {
 
   VideoPlayer get player;
 
+  /// Null where the player cannot be given lists of our own.
+  PlaylistRelay? get relay;
+
   ServerDiscovery get discovery;
 
   /// The moving picture, filling the space it is given.

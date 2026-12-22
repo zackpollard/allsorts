@@ -5,7 +5,9 @@ import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/shared/file_store.dart';
 import 'package:client/platform/shared/lan_discovery.dart';
+import 'package:client/platform/shared/playlist_relay.dart';
 import 'package:client/platform/tizen/tizen_player.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -30,6 +32,46 @@ void main() {
       File('${folder.path}/settings.json').writeAsStringSync('{"a": ');
 
       expect((await FileStore.open(folder)).read('a'), isNull);
+    });
+  });
+
+  group('LoopbackRelay', () {
+    late HttpServer server;
+    late Uri address;
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      address = Uri.http('${server.address.address}:${server.port}', '/live.m3u8');
+      server.listen((request) {
+        request.response
+          ..statusCode = request.uri.path == address.path ? HttpStatus.ok : HttpStatus.notFound
+          ..write('#EXTM3U');
+        request.response.close();
+      });
+    });
+    tearDown(() => server.close(force: true));
+
+    Future<HttpClientResponse> get(Uri uri) async => (await HttpClient().getUrl(uri)).close();
+
+    test('reads lists of the server', () async {
+      final sut = LoopbackRelay();
+
+      expect(await sut.read(address), '#EXTM3U');
+      await expectLater(sut.read(address.resolve('/other')), throwsA(isA<PlayerException>()));
+      await server.close(force: true);
+      await expectLater(sut.read(address), throwsA(isA<PlayerException>()));
+    });
+
+    test('answers with the newest list only, written anew each time', () async {
+      final sut = LoopbackRelay();
+      final old = await sut.offer(() async => 'old');
+      var reads = 0;
+
+      final uri = await sut.offer(() async => 'read ${++reads}');
+
+      expect(uri.host, '127.0.0.1');
+      expect(await utf8.decodeStream(await get(uri)), 'read 1');
+      expect(await utf8.decodeStream(await get(uri)), 'read 2');
+      expect((await get(old)).statusCode, HttpStatus.notFound);
     });
   });
 

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../platform.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
+import '../shared/playlist_relay.dart';
 import 'tizen_capabilities.dart';
 import 'tizen_player.dart';
 
@@ -37,6 +38,9 @@ class TizenPlatform implements ClientPlatform {
 
   @override
   final TizenVideoPlayer player = TizenVideoPlayer();
+
+  @override
+  final PlaylistRelay relay = LoopbackRelay();
 
   @override
   PlaybackCapabilities get capabilities => tizenCapabilities;

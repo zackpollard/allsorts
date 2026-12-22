@@ -45,6 +45,9 @@ const growingWaitLimit = Duration(seconds: 30);
 const growingStartPieces = 3;
 const growingHoldBack = Duration(seconds: 4);
 
+/// Players start this far from the end of such a video. Any closer, they wait for pieces that do not exist yet.
+const growingLiveDistance = Duration(seconds: 12);
+
 /// This close to its end, such a video may stand still. After its last piece, the server takes half a minute to say so.
 const growingEdge = Duration(seconds: 22);
 const growingStallLimit = Duration(seconds: 45);

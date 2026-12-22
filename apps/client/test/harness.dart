@@ -128,6 +128,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   );
 
   @override
+  PlaylistRelay? relay;
+
+  @override
   ServerDiscovery get discovery => this;
 
   @override

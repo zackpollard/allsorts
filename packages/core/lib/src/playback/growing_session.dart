@@ -89,9 +89,10 @@ class GrowingSession implements PlayerSession {
       return _openAt(from);
     }
 
+    // Such players start near the end of what there is, so the beginning has to be asked for as well.
     await _open(_uri, base: Duration.zero);
     await _waitFor(from);
-    await _inner!.seek(_origin + from);
+    await _inner!.seek(_keepOffEnd(from));
   }
 
   @override
@@ -109,7 +110,7 @@ class GrowingSession implements PlayerSession {
   @override
   Future<void> seek(Duration position) async {
     if (canPlayerSeek) {
-      return _requireInner().seek(_origin + position);
+      return _seekInPlayer(position);
     }
 
     try {
@@ -122,6 +123,30 @@ class GrowingSession implements PlayerSession {
       _emit(PlayerFailed(error.reason));
       rethrow;
     }
+  }
+
+  Future<void> _seekInPlayer(Duration position) async {
+    final isAhead = position > _position;
+    if (isAhead) {
+      await _readQuietly();
+    }
+    final target = _keepOffEnd(position);
+    // Already as close to the end as it gets.
+    if (isAhead && target <= _position) {
+      return;
+    }
+
+    await _requireInner().seek(target);
+  }
+
+  Duration _keepOffEnd(Duration position) {
+    final list = _list;
+    if (list == null || list.isComplete) {
+      return position;
+    }
+
+    final last = _longest(list.length - growingLiveDistance, Duration.zero);
+    return position < last ? position : last;
   }
 
   @override
@@ -214,7 +239,7 @@ class GrowingSession implements PlayerSession {
     if (_volume < 1) {
       await inner.setVolume(_volume);
     }
-    _origin = await inner.getPosition();
+    _origin = canPlayerSeek ? Duration.zero : await inner.getPosition();
     _base = _position = base;
   }
 

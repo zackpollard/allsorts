@@ -31,4 +31,5 @@ const tizenCapabilities = PlaybackCapabilities(
   segmentFormat: SegmentFormat.ts,
   segmentVideoCodecs: ['h264', 'hevc'],
   segmentAudioCodecs: ['aac', 'ac3', 'eac3', 'mp3'],
+  canSeekGrowing: true,
 );

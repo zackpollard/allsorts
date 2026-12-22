@@ -162,6 +162,46 @@ void main() {
       expect(ctx.player.current.log, ['prepare', 'seek 60']);
     });
 
+    for (final (name, position, target, expected) in [
+      ('keeps off the end, where the player would wait', 60, 119, ['prepare', 'seek 108']),
+      ('stays where it is when it is that close already', 110, 119, ['prepare']),
+      ('goes back from there', 110, 100, ['prepare', 'seek 100']),
+    ]) {
+      test(name, () async {
+        final ctx = _Context();
+        final sut = ctx.session(canPlayerSeek: true);
+        await sut.prepare();
+        ctx.player.current.position = at(position);
+        await sut.getPosition();
+
+        await sut.seek(at(target));
+
+        expect(ctx.player.current.log, expected);
+      });
+    }
+
+    test('goes to the end of what is complete', () async {
+      final ctx = _Context();
+      ctx.relay.isComplete = true;
+      final sut = ctx.session(canPlayerSeek: true);
+      await sut.prepare();
+
+      await sut.seek(at(119));
+
+      expect(ctx.player.current.log, ['prepare', 'seek 119']);
+    });
+
+    test('counts from the first piece, wherever the player starts', () async {
+      final ctx = _Context();
+      ctx.player.startsAt = at(111);
+      final sut = ctx.session(canPlayerSeek: true, from: at(30));
+
+      await sut.prepare();
+
+      expect(ctx.player.current.log, ['prepare', 'seek 30']);
+      expect(await sut.getPosition(), at(30));
+    });
+
     test('still makes sure to start at the beginning', () async {
       final ctx = _Context();
 

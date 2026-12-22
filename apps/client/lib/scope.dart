@@ -144,6 +144,7 @@ class Session {
         ),
         logger: _services.logger,
         turns: _services.playerTurns,
+        relay: _services.platform.relay,
         now: _services.now,
       ),
     );
