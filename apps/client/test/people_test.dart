@@ -573,6 +573,9 @@ void main() {
     await ctx.type('1234');
 
     expect(ctx.services.accounts.all.value.last.pin, isNull);
+    // The highlight is on them again, and not on the button to remove them.
+    await ctx.press([select]);
+    expect(ctx.services.accounts.active.value?.userName, 'Amy');
     await ctx.finish();
   });
 
