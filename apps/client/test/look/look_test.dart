@@ -137,6 +137,11 @@ void main() {
     Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
 
     await wait(2);
+    final seerr = tester.widget<SessionScope>(find.byType(SessionScope)).session.seerr;
+    // The older one cannot sign in anybody by itself.
+    if (seerr.address case final Uri url when seerr.state.value == SeerrState.off && environment['SEERR'] != null) {
+      await seerr.connect(url, password: password);
+    }
     for (final step in (environment['KEYS'] ?? 'shot:home').split(RegExp(r'\s+'))) {
       final [name, ...rest] = step.split(':');
       final [key, ...times] = name.split('*');
