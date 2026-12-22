@@ -82,8 +82,12 @@ class ServerEvents {
     } on Exception catch (error) {
       _logger.debug('Event line failed: $error');
     }
+    if (line != _line) {
+      return;
+    }
+
+    await _hangUp();
     if (line == _line) {
-      await _hangUp();
       _retry = Timer(reconnectDelays[_failures.clamp(0, reconnectDelays.length - 1)], () => unawaited(_connect()));
       _failures++;
     }

@@ -10,6 +10,7 @@ class _Socket implements ApiSocket {
   final incoming = StreamController<Object?>();
   final sent = <Object>[];
   bool isClosed = false;
+  Completer<void>? holdClose;
 
   @override
   Stream<Object?> get messages => incoming.stream;
@@ -21,6 +22,7 @@ class _Socket implements ApiSocket {
   Future<void> close() async {
     isClosed = true;
     unawaited(incoming.close());
+    await holdClose?.future;
   }
 }
 
@@ -96,6 +98,21 @@ void main() {
 
     expect(connector.sockets, hasLength(2));
     expect(states, [true, false, true]);
+  });
+
+  test('does not call again when it is closed while hanging up', () async {
+    final (sut, connector) = newSut();
+    sut.open();
+    await pumpEventQueue();
+    final holdClose = connector.sockets.single.holdClose = Completer();
+    await connector.sockets.single.incoming.close();
+    await pumpEventQueue();
+
+    unawaited(sut.close());
+    holdClose.complete();
+    await Future<void>.delayed(reconnectDelays.first + const Duration(milliseconds: 100));
+
+    expect(connector.attempts, hasLength(1));
   });
 
   test('does not open a line that was given up while connecting', () async {
