@@ -141,17 +141,23 @@ class _SectionColumnState extends State<SectionColumn> {
   /// Keeps the section in use where it is while others come and go above it.
   void _follow(List<Section> old) {
     final id = _idIn(old, _index);
-    final hadFocus = _nodes[id]!.hasFocus;
+    final hadRemote = _hasRemote(_nodes[id]!);
     final before = _topIn(old, _index);
     final index = _indexOf(id);
     _index = index < 0 ? _nearest(_index) : index;
-    if (_scroll.hasClients && (hadFocus || _scroll.offset > 0)) {
+    if (_scroll.hasClients && (hadRemote || _scroll.offset > 0)) {
       final offset = _scroll.offset + _topIn(widget.sections, _index) - before;
       _scroll.position.correctPixels(offset < 0 ? 0 : offset);
     }
-    if (index < 0 && hadFocus) {
+    if (index < 0 && hadRemote) {
       _node.requestFocus();
     }
+  }
+
+  /// Also when another screen is in front, and the remote comes back to that section after it.
+  static bool _hasRemote(FocusNode section) {
+    final last = section.enclosingScope?.focusedChild;
+    return last == section || (last?.ancestors.contains(section) ?? false);
   }
 
   /// The section at [index], or else the closest one above it or below it that the remote can go to.

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'home_view_test.dart' show highlighted, newSections;
 
 void main() {
   testWidgets('a page that finishes loading behind a message leaves the remote there', (tester) async {
@@ -45,6 +46,25 @@ void main() {
     await ctx.press([select]);
 
     expect(bar.hasFocus, isTrue);
+    await ctx.finish();
+  });
+
+  testWidgets('a row that empties behind a page leaves the remote on what takes its place', (tester) async {
+    final ctx = TestContext(tester, {
+      'GET /DisplayPreferences/usersettings': newSections(const ['smalllibrarytiles', 'resume', 'latestmedia']),
+      'POST /UserPlayedItems/m1': {'ItemId': 'm1', 'Key': 'm1', 'Played': true},
+      'GET /Items/Latest': [for (var i = 11; i <= 20; i++) newFilm(i)],
+    });
+    await ctx.start();
+    await ctx.press([down, select]);
+
+    ctx.server.answers['GET /UserItems/Resume'] = newPage(const []);
+    await ctx.session.library.setPlayed('m1', isPlayed: true);
+    await ctx.settle();
+    await ctx.back();
+
+    expect(highlighted(tester), 'Film 11');
+    expect(tester.getTopLeft(find.text('New in Films')).dy, inInclusiveRange(300, 400));
     await ctx.finish();
   });
 }
