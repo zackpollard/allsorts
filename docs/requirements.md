@@ -259,3 +259,48 @@ Some players cannot move around in a stream that is still growing. The platform 
 - In a language read from right to left the whole layout mirrors, and left and right on the remote follow what is on screen. A video and its time line stay as they are.
 
 **Check:** set the device to a language there are no texts for, and one that is only half translated. Set it to one read from right to left, and move through the home screen, a page of a title, the search and a video.
+
+## Several devices
+
+### DEV-1: being controlled from a phone
+
+- The client tells the server what it can do, and tells it again after every new connection. Without that, phones do not list it.
+- It does everything it says it can: play, add to the queue, pause, seek, next and previous, tracks, quality, volume, repeat, shuffle, the arrow keys, text into the field that is open, opening a page, going home, and messages.
+- The state it reports is right within a second of a change, so that the buttons on the phone are.
+- What someone else changes is shown to whoever is watching, such as the volume. What cannot be done is explained on the screen.
+- A page sent from a phone never opens in front of a video.
+- A message without a time stays until someone presses OK. One with a time goes by itself.
+
+**Check:** control the client from the official app on a phone. Use every button there. Send a film that the person signed in here may not watch. Browse on the phone while a film plays here. Turn the client off and on, and see that the phone finds it again.
+
+### DEV-2: playing on another device
+
+- Can be chosen from the menu of the person, from the menu of a title, and while something plays. Then everything someone plays goes to that device, until they choose this one again.
+- What plays here moves there, at the same place and with the same tracks. "Continue here" brings it back.
+- While a device is chosen there is a button at the top of the first screen, which leads to its controls.
+- The controls show what plays there, also when someone starts it on the device itself. They offer only what the device says it can do.
+- A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.
+- When the device goes away, the controls close, playing happens here again, and the client says so.
+- Something sent to this client from elsewhere always plays here.
+
+**Check:** play a series on another device. Pause there and here, move along the time line, change the subtitles, and let the next episode start. Turn the other device off halfway.
+
+### DEV-3: watching together
+
+- People can start a group, join one and leave it, as far as the server lets them. A group and who is in it are always visible while it plays, and so is the reason when it waits.
+- Pausing, seeking, the queue, repeat and shuffle go for everyone. The volume, the tracks and the quality are each person's own.
+- Everyone sees the same moment, to within half a second. The time comes from the clock of the server, not from the device.
+- A device that falls behind skips to the others. It does not play faster where the sound suffers from that.
+- When one device has to load, the others wait. Each device can choose not to be waited for.
+- Leaving the video does not end it for the others, and does not leave the group. There is a way back in.
+- After a lost connection the client joins again by itself, unless that takes too long.
+
+**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds. Let one with an age limit into the group, and choose something they may not watch.
+
+### DEV-4: what the server has to say
+
+- The client says when the server stops, restarts and is back. After that everything goes on without signing in again.
+- What changes on the server, such as a new film or a mark set on another device, shows up without going back to the first screen.
+- When an administrator signs the device out, it says so and asks who is watching.
+
+**Check:** restart the server while the client is on the first screen, and again during a film. Mark a film as watched on another device. Remove the device in the dashboard.
