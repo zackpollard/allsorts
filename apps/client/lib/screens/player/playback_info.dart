@@ -186,9 +186,8 @@ List<(String label, String value)> describePlayback(
 }
 
 String? _describeDelivery(PlayMethod? method, TranscodingInfo? conversion) => switch (method) {
-  null => null,
   PlayMethod.directPlay => t('info_original'),
-  _ when conversion == null => t('info_converted'),
+  _ when method == null || conversion == null => null,
   _ when conversion.isVideoDirect != true => t('info_picture_converted'),
   _ => conversion.isAudioDirect ?? false ? t('info_repackaged') : t('info_audio_converted'),
 };

@@ -109,6 +109,18 @@ void main() {
 
     Finder textIn(String text) => find.descendant(of: find.byType(LiveGraphs), matching: find.text(text));
 
+    testWidgets('does not guess how the channel was sent once the app was out of sight', (tester) async {
+      final ctx = await open(tester, relay: FakeRelay());
+
+      hideApp(tester);
+      await ctx.settle();
+      showApp(tester);
+      await ctx.settle();
+
+      expect(find.byType(PlaybackInfo), findsOneWidget);
+      expect(find.text('Converted by your server'), findsNothing);
+    });
+
     testWidgets('shows how a channel comes in, in numbers and graphs', (tester) async {
       final relay = FakeRelay();
       final ctx = await open(tester, relay: relay, position: const Duration(seconds: 110));
