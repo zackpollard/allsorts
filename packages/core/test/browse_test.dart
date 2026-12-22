@@ -10,6 +10,7 @@ void main() {
   const films = BaseItemDto({'Id': 'films', 'CollectionType': 'movies'});
   const series = BaseItemDto({'Id': 'series', 'CollectionType': 'tvshows'});
   const mixed = BaseItemDto({'Id': 'mixed'});
+  const playlists = BaseItemDto({'Id': 'playlists', 'CollectionType': 'playlists'});
 
   (Browse, FakeServer) newSut(Map<String, Object?> answers) {
     final server = FakeServer(answers);
@@ -174,6 +175,7 @@ void main() {
       (LibrarySection.mixed, mixed, [BaseItemKind.movie, BaseItemKind.series], true),
       (LibrarySection.folders, mixed, <BaseItemKind>[], false),
       (LibrarySection.collections, films, [BaseItemKind.boxSet], true),
+      (LibrarySection.favorites, playlists, [BaseItemKind.playlist], true),
     ]) {
       test('${section.name} of ${view.id} lists $kinds', () {
         final query = section.queryFor(view)!;

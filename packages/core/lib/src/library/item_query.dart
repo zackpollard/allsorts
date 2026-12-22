@@ -123,6 +123,7 @@ class ItemQuery {
       CollectionType.movies => BaseItemKind.movie,
       CollectionType.tvshows => BaseItemKind.series,
       CollectionType.boxsets => BaseItemKind.boxSet,
+      CollectionType.playlists => BaseItemKind.playlist,
       CollectionType.musicvideos => BaseItemKind.musicVideo,
       _ => null,
     };

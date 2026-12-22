@@ -38,6 +38,7 @@ enum LibrarySection {
       playlists,
     ],
     CollectionType.boxsets => const [collections, favorites, genres],
+    CollectionType.playlists => const [playlists, favorites],
     CollectionType.musicvideos => const [musicVideos, suggestions, folders, playlists],
     CollectionType.unknown || null => const [folders, suggestions, mixed, collections, playlists],
     _ => const [folders],
