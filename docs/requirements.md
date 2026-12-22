@@ -42,6 +42,71 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 Some players cannot move around in a stream that is still growing. The platform reports whether its player can. If not, the client opens the stream again at the wanted point. The viewer sees the same time line and the same buttons either way.
 
+## Playing videos
+
+### PLY-1: moving through a video
+
+- Left and right move a mark along the time line first, with its picture and time. The video goes there when the hand rests for a moment, or at once on OK. Back puts the mark back where the video is.
+- Holding the key goes faster and faster, so that any place in a long film is a few seconds away. A short video never rushes by.
+- The mark stops a little before the end, because the end itself starts the next video.
+- The length of one press is the setting the person has in every app (`skipBackLength` and `skipForwardLength`).
+- The picture comes from the preview images of the server, or from the chapter when it has none.
+
+**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts.
+
+### PLY-2: passing over intros, recaps, credits, previews and commercials
+
+- Each kind has a choice of its own: ask, skip or nothing. Asking shows a button while that part is on. Back takes it away for this part only.
+- A part that is skipped by itself is shown to someone who goes back into it.
+- Credits up to the end of a video end it, so that it counts as watched and the next one starts.
+- Nothing is skipped by itself while people watch together.
+
+**Check:** set intros to skip and credits to ask. Play an episode, go back into its intro, and watch it through.
+
+### PLY-3: the next episode
+
+- It is offered when the credits start. Without credits it is offered 30 to 40 seconds before the end of an episode of at least 10 minutes. Saying no holds until the end of that episode.
+- Whoever did not get an offer sees which episode is next for 8 seconds before it starts. The parts of one film, and songs, go on without that.
+- With "play the next episode by itself" off, it waits until someone asks for it.
+- After a few hours without a key press the client asks whether anyone is still watching, instead of starting another episode. How long that takes can be chosen, also never.
+
+**Check:** play the last minute of an episode with credits, of one without, and of one with playing on turned off. Set asking to the shortest time and touch nothing for that long.
+
+### PLY-4: what was chosen goes for the next episode
+
+- The next episode gets the same version, audio and subtitles, found by language and title. Their numbers mean nothing in another file.
+- Turning subtitles off is a choice as well. The server hears it as subtitle number -1. Leaving the number out makes it turn them on again.
+- Both follow the settings of the person on the server ("remember audio" and "remember subtitles").
+- When a file with subtitles is added or removed, the server renumbers all other tracks of that video. What is on stays on.
+
+**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again.
+
+### PLY-5: subtitles
+
+- The client draws text itself, so that size, colour, background, edge and height can be chosen, and the video need not be converted. Only subtitles that are pictures are drawn in by the server.
+- Subtitles in formats with a layout, such as ASS, are shown as readable text. Signs that belong at the top stay at the top.
+- A second language can be shown together with the first, smaller and above it.
+- The timing can be shifted while watching, for this video only.
+- While a menu is open the subtitles move beside it.
+- Whoever may manage subtitles on the server can search for them from the video and from the menu of a title. They turn on in the video as soon as the server has them.
+
+**Check:** play a video with subtitles as SRT, ASS and PGS, and turn on each. Shift the timing. Show two languages at once. Find new subtitles while watching.
+
+### PLY-6: before and after the film
+
+- What the server wants shown first, such as trailers, comes before a film or episode that starts from the beginning. It does not come when someone resumes, and "previous" does not bring it back. One that cannot be played is passed over.
+- A film in several files plays them one after another. Its first file knows how many there are.
+
+**Check:** with an intro set up on the server, play a film from the start, skip the intro, and press "previous". Resume it. Play a film in two files through the end of the first.
+
+### PLY-7: a connection that is not good enough
+
+- When the picture stands still for 15 seconds, the video goes on at a lower quality from the same place, and the client says so.
+- "Quality" is kept apart for at home and away.
+- A player that never comes back from a seek is opened again at the place that was asked for.
+
+**Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row.
+
 ## People
 
 ### PPL-1: switch between people
