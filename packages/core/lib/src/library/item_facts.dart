@@ -111,6 +111,8 @@ extension ItemFacts on BaseItemDto {
 extension VersionFacts on MediaSourceInfo {
   MediaStream? get videoStream => mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
 
+  List<MediaStream> get audioStreams => [...mediaStreams.where((stream) => stream.type == MediaStreamType.audio)];
+
   /// The width of the picture over its height, as it is meant to look, from what the server writes as "16:9" or
   /// "2.40:1". Null when it does not say, and for a picture that is turned, where it means the one before turning.
   double? get aspectRatio {

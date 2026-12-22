@@ -1303,6 +1303,35 @@ void main() {
       expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('EnableDirectPlay', false));
     });
 
+    test('has the server convert surround sound of the chosen track for a receiver', () async {
+      const capabilities = PlaybackCapabilities(
+        containers: ['mkv'],
+        video: [VideoSupport(codec: 'h264')],
+        audioCodecs: ['aac', 'ac3'],
+        segmentFormat: SegmentFormat.ts,
+        segmentVideoCodecs: ['h264'],
+        segmentAudioCodecs: ['aac', 'ac3'],
+        surroundCodec: 'ac3',
+      );
+      final ctx = TestContext(
+        isDirect: false,
+        capabilities: capabilities,
+        firstAudio: const {'Codec': 'dts', 'Channels': 2},
+        secondAudio: const {'Codec': 'dts', 'Channels': 6},
+      );
+
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.selectAudio(2);
+
+      final codecs = ctx
+          .bodies('/Items/item1/PlaybackInfo')
+          .map(
+            (body) =>
+                DeviceProfile(body['DeviceProfile']! as Map<String, Object?>).transcodingProfiles.first.audioCodec,
+          );
+      expect(codecs, ['aac,ac3', 'ac3,aac']);
+    });
+
     test('asks the server for another track when converting', () async {
       final ctx = TestContext(isDirect: false);
       await ctx.sut.start(ctx.item);

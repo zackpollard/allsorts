@@ -60,6 +60,9 @@ const _soundNames = {
 /// but the player refuses it.
 const _softwareSound = ['flac'];
 
+/// Every receiver and soundbar takes this one, over any cable.
+const _surroundCodec = 'ac3';
+
 /// What Samsung publishes for every TV since 2021, for TVs that do not answer.
 const _publishedSound = ['aac', 'ac3', 'eac3', 'mp3', 'mp2', 'opus', 'vorbis', 'pcm_s16le', 'pcm_s24le'];
 
@@ -111,6 +114,7 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
     segmentAudioCodecs: [
       ...const ['aac', 'ac3', 'eac3', 'mp3'].where(sound.contains),
     ],
+    surroundCodec: sound.contains(_surroundCodec) ? _surroundCodec : null,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
     pictureShapes: PictureShape.values,
     maxStreams: _isBefore(facts.platformVersion, _firstWithoutStreamLimit) ? _streamLimit : null,

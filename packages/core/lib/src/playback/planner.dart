@@ -98,6 +98,7 @@ class PlaybackPlanner {
           _capabilities,
           maxBitrate: request.maxBitrate,
           video: request.source.videoStream,
+          audio: request.source.audioStreams.where((stream) => stream.index == request.audioIndex).firstOrNull,
           isConverted: !isCopyAllowed,
           isLive: request.source.isInfiniteStream ?? false,
           choices: _choices,

@@ -349,6 +349,18 @@ Inter-|   Receive                                                |  Transmit
       expect(sound, ['aac', 'eac3', 'mp3', 'mp2', 'flac']);
     });
 
+    for (final (sound, codec) in [
+      (['AAC', 'AC3'], 'ac3'),
+      (['AAC'], null),
+    ]) {
+      test('has surround sound converted to $codec on a TV that plays ${sound.join(' and ')}', () {
+        final capabilities = answering({}, sound: sound);
+
+        expect(capabilities.surroundCodec, codec);
+        expect(capabilities.segmentAudioCodecs.first, 'aac');
+      });
+    }
+
     test('never takes Dolby Vision that has no other picture in it', () {
       final capabilities = tizenCapabilities(const TvFacts());
 

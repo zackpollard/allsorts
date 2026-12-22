@@ -60,6 +60,7 @@ class PlaybackCapabilities {
     required this.segmentFormat,
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
+    this.surroundCodec,
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.canSeekGrowing = false,
@@ -78,6 +79,10 @@ class PlaybackCapabilities {
   /// Preferred first: the server converts to the first and copies any of them.
   final List<String> segmentVideoCodecs;
   final List<String> segmentAudioCodecs;
+
+  /// What sound with more than two channels is converted to instead. From other codecs, soundbars and receivers often
+  /// get no more than two of them.
+  final String? surroundCodec;
   final int maxAudioChannels;
 
   /// For music, which has files of its own. Audiobooks come as M4B, which is M4A by another name.

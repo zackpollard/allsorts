@@ -12,6 +12,8 @@ const imageSubtitleCodecs = ['pgssub', 'dvdsub', 'dvbsub', 'xsub', 'hdmv_pgs_sub
 const styledSubtitleCodecs = ['ass', 'ssa'];
 const _plainSubtitleCodecs = ['subrip', 'srt', 'vtt', 'webvtt', 'mov_text', 'text', 'ttml'];
 
+const _stereo = 2;
+
 /// Files are rarely exact about how many pictures a second they have.
 const _rateMargin = 1;
 
@@ -90,6 +92,7 @@ DeviceProfile mapDeviceProfile(
   PlaybackCapabilities capabilities, {
   required int maxBitrate,
   MediaStream? video,
+  MediaStream? audio,
   bool isConverted = false,
   bool isLive = false,
   ConversionChoices choices = const ConversionChoices(),
@@ -105,6 +108,11 @@ DeviceProfile mapDeviceProfile(
   final maxStreams = capabilities.maxStreams;
   final maxWidth = choices.maxWidth;
   final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
+  final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > _stereo;
+  final soundToConvertTo = [
+    choices.audioCodec,
+    if (isSurround) capabilities.surroundCodec,
+  ].where(capabilities.segmentAudioCodecs.contains).firstOrNull;
   // Of all codecs the server may send it takes the lowest limit, whichever it then sends. So it hears only of
   // those that matter for this video.
   final codecsToLimit = {
@@ -134,7 +142,7 @@ DeviceProfile mapDeviceProfile(
         protocol: MediaStreamProtocol.hls,
         container: capabilities.segmentFormat.container,
         videoCodec: codecsToConvertTo.join(','),
-        audioCodec: preferring(choices.audioCodec, capabilities.segmentAudioCodecs).join(','),
+        audioCodec: preferring(soundToConvertTo, capabilities.segmentAudioCodecs).join(','),
         maxAudioChannels: '$maxAudioChannels',
         breakOnNonKeyFrames: false,
         // A broadcast comes in no faster than it is watched, so waiting for three pieces takes nine seconds.
@@ -147,7 +155,7 @@ DeviceProfile mapDeviceProfile(
         protocol: MediaStreamProtocol.hls,
         container: capabilities.segmentFormat.container,
         audioCodec: capabilities.segmentAudioCodecs.first,
-        maxAudioChannels: '2',
+        maxAudioChannels: '$_stereo',
       ),
     ],
     containerProfiles: [

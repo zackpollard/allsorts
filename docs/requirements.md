@@ -189,6 +189,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A device may say it plays a video and then show its HDR in pale colours. Where the device can say what it is showing, the client checks once a second of video was seen, and once more after another second, because a screen can take a moment to change. Then it has the video converted from the same place. After two such titles it no longer tries that kind of file, until the software of the device or the app changes.
 - A server that cannot convert such a video, or not fast enough, is not asked again for it: pale colours are better than a picture that stands still.
 - Only what does not fit is converted: the sound alone, or the packaging alone, where that is enough.
+- Sound with more than two channels is converted to Dolby Digital where the device plays that, because soundbars and receivers often get only stereo from AAC. Music and stereo become AAC. Whoever chose a kind of sound in the settings gets that.
 - The audio track someone picks is the one they hear, also in a file with tracks that the device cannot play.
 - Settings shows what the device said. The playback information shows what the video is and what is on the screen.
 
