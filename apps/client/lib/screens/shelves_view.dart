@@ -222,7 +222,7 @@ class _ShelfViewState extends State<_ShelfView> {
   /// A row that failed is worth another try when the remote gets there.
   void _onFocus() {
     if (widget.focusNode.hasFocus && widget.shelf.items.value == null && widget.shelf.failure.value != null) {
-      unawaited(widget.shelf.load());
+      unawaited(widget.shelf.retry());
     }
   }
 
@@ -235,7 +235,7 @@ class _ShelfViewState extends State<_ShelfView> {
         title: widget.title,
         items: items,
         failure: items == null && failure != null ? describeError(failure) : null,
-        onRetry: () => unawaited(widget.shelf.load()),
+        onRetry: () => unawaited(widget.shelf.retry()),
         shape: shapeOf(widget.shelf),
         focusNode: widget.focusNode,
         isAutofocused: widget.isAutofocused,

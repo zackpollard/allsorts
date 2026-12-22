@@ -47,6 +47,22 @@ void main() {
       expect(sut.items.value?.single.id, 'new');
     });
 
+    test('is not asked for again while that is on its way', () async {
+      final answers = [Completer<List<BaseItemDto>>(), Completer<List<BaseItemDto>>()];
+      var asked = 0;
+      final sut = newShelf('a', () => answers[asked++].future);
+      final first = sut.ensure();
+      answers[0].completeError(const ServerUnreachable(''));
+      await first;
+
+      final again = [sut.retry(), sut.retry()];
+      answers[1].complete([newItem('1')]);
+      await Future.wait(again);
+
+      expect(asked, 2);
+      expect(sut.items.value, hasLength(1));
+    });
+
     test('loads once, however often it comes into view', () async {
       var loads = 0;
       final sut = newShelf('a', () async => [newItem('${++loads}')]);

@@ -105,6 +105,7 @@ class Shelf {
   /// Why the last answer never came.
   final failure = Observable<Exception?>(null);
   Future<void>? _loading;
+  bool _isLoading = false;
   int _attempt = 0;
 
   /// Loads once.
@@ -112,11 +113,15 @@ class Shelf {
 
   Future<void> load() => _loading = _attemptLoad(++_attempt);
 
+  /// Loads again after a failure. Someone impatient does not make it start over.
+  Future<void> retry() => _isLoading ? _loading! : load();
+
   Future<void> _attemptLoad(int attempt) async {
     if (_load == null) {
       return;
     }
 
+    _isLoading = true;
     try {
       final loaded = await _load();
       if (attempt == _attempt) {
@@ -132,6 +137,10 @@ class Shelf {
       failure.value = error;
       if (!isLazy) {
         items.value ??= const [];
+      }
+    } finally {
+      if (attempt == _attempt) {
+        _isLoading = false;
       }
     }
   }
@@ -212,7 +221,7 @@ class Shelves {
   /// Loads what is missing or out of date because the server could not be reached.
   Future<void> retry() => Future.wait([
     for (final shelf in _all)
-      if (shelf.failure.value is ServerUnreachable) shelf.load(),
+      if (shelf.failure.value is ServerUnreachable) shelf.retry(),
   ]);
 
   /// Loads all rows of some kinds again, also those that are left out for being empty.
