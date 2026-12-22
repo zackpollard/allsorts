@@ -134,7 +134,7 @@ class Library {
       )).items;
       volumes.addAll(neighbours.where((other) => other.wholeName == item.wholeName));
       // In a folder of thousands the others need not be looked through, because what belongs together is in one place.
-      final hasAll = volumes.isNotEmpty && neighbours.last.wholeName != item.wholeName;
+      final hasAll = volumes.isNotEmpty && neighbours.lastOrNull?.wholeName != item.wholeName;
       if (hasAll || neighbours.length < queueLimit) {
         return volumes.any((volume) => volume.id == item.id) ? volumes : [item];
       }

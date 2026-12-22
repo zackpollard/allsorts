@@ -122,10 +122,10 @@ void main() {
       });
     }
 
-    test('finds a series in a folder of more comics than fit in one answer', () async {
+    (Library, FakeServer, List<Map<String, Object?>>) newFolder({required int comics}) {
       late FakeServer server;
       final all = [
-        for (var i = 0; i < 1000; i++)
+        for (var i = 0; i < comics; i++)
           {'Id': 'c$i', 'Type': 'Book', 'SeriesName': 'Series ${(i ~/ 10).toString().padLeft(2, '0')}'},
       ];
       late final Library sut;
@@ -139,6 +139,20 @@ void main() {
           };
         },
       });
+      return (sut, server, all);
+    }
+
+    test('finds the last series of a folder that ends where an answer does', () async {
+      final (sut, _, all) = newFolder(comics: queueLimit);
+
+      final volumes = await sut.getVolumes(BaseItemDto({...all.last, 'ParentId': 'f'}));
+
+      expect(volumes, hasLength(10));
+      expect(volumes.last.id, all.last['Id']);
+    });
+
+    test('finds a series in a folder of more comics than fit in one answer', () async {
+      final (sut, server, all) = newFolder(comics: 1000);
 
       final volumes = await sut.getVolumes(BaseItemDto({...all[598], 'ParentId': 'f'}));
 
