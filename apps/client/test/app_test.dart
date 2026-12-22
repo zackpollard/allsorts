@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/components/clock.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/format.dart';
 import 'package:client/screens/item_list_view.dart';
@@ -358,6 +359,28 @@ void main() {
     await ctx.settle();
 
     expect(ctx.socket.isOpen, isTrue);
+    await ctx.finish();
+  });
+
+  testWidgets('settings changed on another TV count here, at the start and when the app comes back', (tester) async {
+    Map<String, Object?> kept(String clock, int changed) => {
+      'CustomPrefs': {
+        'settings': jsonEncode({
+          'clock_shown': [clock, changed],
+        }),
+      },
+    };
+    final ctx = TestContext(tester, {'GET /DisplayPreferences/settings': kept('off', 1)});
+    await ctx.start();
+    expect(find.byType(Clock), findsNothing);
+
+    hideApp(tester);
+    await ctx.settle();
+    ctx.server.answers['GET /DisplayPreferences/settings'] = kept('on', 2);
+    showApp(tester);
+    await ctx.settle();
+
+    expect(find.byType(Clock), findsOneWidget);
     await ctx.finish();
   });
 

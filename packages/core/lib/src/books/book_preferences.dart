@@ -12,7 +12,7 @@ enum ComicView { page, spread, width }
 
 enum ReadingDirection { leftToRight, rightToLeft }
 
-/// How one person likes to read on this device.
+/// How one person likes to read.
 class BookPreferences {
   BookPreferences(this._store, this._accountId)
     : textSize = Setting.choice(_store, '$_accountId/text_size', TextSize.values, initial: TextSize.medium),

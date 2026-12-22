@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'accounts/following_settings.dart';
 import 'constants.dart';
 import 'language/language.dart';
 import 'library/item_filters.dart';
@@ -19,6 +20,9 @@ class Setting<T> extends Observable<T> {
   Setting._(KeyValueStore store, String key, this.initial, T? Function(String) read, String Function(T) write)
     : super(_read(store, key, read) ?? initial) {
     listen((value) => store.write(key, value == initial ? null : write(value)));
+    if (store is FollowingSettings) {
+      store.listen(key, () => value = _read(store, key, read) ?? initial);
+    }
   }
 
   static Setting<bool> flag(KeyValueStore store, String key, {required bool initial}) =>
@@ -156,7 +160,7 @@ enum SubtitleEdge { shadow, outline, raised, depressed, none }
 /// How large everything is drawn, for people who sit far away or see less well.
 enum DisplaySize { normal, larger, largest }
 
-/// Choices that belong to one person on this device.
+/// Choices that belong to one person. [FollowingSettings.followed] go with them to other devices.
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
     : _store = store,

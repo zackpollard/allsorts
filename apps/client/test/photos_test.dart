@@ -269,8 +269,9 @@ void main() {
       await ctx.press([down, select]);
 
       expect(find.text('Sort: Oldest first'), findsOneWidget);
-      expect(ctx.server.requests.last.uri.queryParametersAll['sortBy']?.first, 'IsFolder');
-      expect(ctx.server.requests.last.uri.queryParametersAll['sortBy'], contains('PremiereDate'));
+      final asked = ctx.server.to('/Items').last.uri.queryParametersAll['sortBy'];
+      expect(asked?.first, 'IsFolder');
+      expect(asked, contains('PremiereDate'));
       await ctx.finish();
     });
 

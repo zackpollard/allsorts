@@ -1,4 +1,5 @@
 export 'src/accounts/account.dart';
+export 'src/accounts/following_settings.dart';
 export 'src/accounts/moved_server.dart';
 export 'src/accounts/own_account.dart';
 export 'src/accounts/profile.dart';

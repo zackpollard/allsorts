@@ -134,13 +134,11 @@ class Services {
 class Session {
   Session({required this.account, required this.client, required Services services})
     : _services = services,
-      library = Library(client: client, logger: services.logger),
-      preferences = PersonPreferences(services.platform.store, account.id);
+      library = Library(client: client, logger: services.logger);
 
   final Account account;
   final JellyfinClient client;
   final Library library;
-  final PersonPreferences preferences;
   final Services _services;
 
   /// Whether someone else is watching by now, or nobody. The screens follow a moment later.
@@ -158,6 +156,16 @@ class Session {
 
   /// What this person may do, and their settings on the server.
   late final profile = Profile(client: client, logger: _services.logger);
+
+  /// Where the settings of this person are kept.
+  late final settings = FollowingSettings(
+    store: _services.platform.store,
+    client: client,
+    accountId: account.id,
+    now: _services.now,
+    logger: _services.logger,
+  );
+  late final preferences = PersonPreferences(settings, account.id);
 
   late final own = OwnAccount(client: client, userId: account.userId);
 
@@ -222,11 +230,7 @@ class Session {
     logger: _services.logger,
   );
 
-  late final photos = Photos(
-    client: client,
-    library: library,
-    preferences: PhotoPreferences(_services.platform.store, account.id),
-  );
+  late final photos = Photos(client: client, library: library, preferences: PhotoPreferences(settings, account.id));
 
   late final books = Books(
     client: client,
@@ -235,7 +239,7 @@ class Session {
     logger: _services.logger,
     isPlayerBusy: () => !player.isIdle,
     now: _services.now,
-    preferences: BookPreferences(_services.platform.store, account.id),
+    preferences: BookPreferences(settings, account.id),
   );
 
   /// What others do here from their phones.
@@ -313,7 +317,7 @@ class Session {
   );
 
   /// Loads the profile, again if the server could not be reached at first, and keeps the name and
-  /// picture shown for this person up to date.
+  /// picture shown for this person up to date. Their settings may have changed on another TV meanwhile.
   Future<void> loadProfile() async {
     profile.user.listen((user) {
       final known = _services.accounts.find(account.id);
@@ -326,10 +330,15 @@ class Session {
         );
       }
     });
-    events.isConnected.listen(
-      (isConnected) => isConnected && profile.user.value == null ? unawaited(profile.reload()) : null,
-    );
-    await profile.load();
+    events.isConnected.listen((isConnected) {
+      if (isConnected && profile.user.value == null) {
+        unawaited(profile.reload());
+      }
+      if (isConnected) {
+        unawaited(settings.sync());
+      }
+    });
+    await Future.wait([profile.load(), settings.sync()]);
   }
 
   /// Favourite channels can come first, so another favourite moves them. So does having watched one, which only

@@ -307,6 +307,16 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** sign in as someone with a limit and look for a title above it by name, by genre, by one of its actors and in a collection that holds it.
 
+### PPL-5: settings that follow the person
+
+- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, how large everything is, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
+- Not what belongs to the TV: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
+- The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
+- Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
+- The server keeps them in the display preferences of the person: ID `settings`, client `allsorts`, in one entry `settings` of `CustomPrefs`. Its text is JSON with `[value, milliseconds since 1970]` for each setting, with null for what the app starts with. Entries a client does not know stay as they are. The settings of the official apps are elsewhere and are not touched.
+
+**Check:** change the size of the subtitles and the clock on one TV, then start the app on another where the same person is signed in: both are there. Change one of them there, bring the app back into view on the first TV, and see it change. Take the second TV off the network, change something, connect it again: the first TV has it the next time the app comes into view. Remove the app, install it and sign in: everything is as it was.
+
 ## Getting around
 
 ### NAV-1: every library can be reached
