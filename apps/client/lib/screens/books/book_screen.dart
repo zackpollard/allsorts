@@ -16,6 +16,10 @@ import 'page_layout.dart';
 import 'page_look.dart';
 import 'text_reader.dart';
 
+/// Whether it is something to read, for someone who may. The server leaves it to the apps to ask.
+bool canReadItem(BuildContext context, BaseItemDto item) =>
+    item.type == BaseItemKind.book && SessionScope.of(context).profile.canPlayMedia;
+
 /// Opens a book where it was left.
 void openBook(BuildContext context, BaseItemDto item, {bool isFromStart = false}) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(BookScreen(itemId: item.id!, isFromStart: isFromStart))));

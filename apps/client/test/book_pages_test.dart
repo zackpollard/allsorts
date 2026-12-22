@@ -73,6 +73,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has no way to read for someone who may not', (tester) async {
+      final ctx = await openPage(tester, newBook('b1'), {
+        'GET /Users/Me': {
+          'Policy': {'EnableMediaPlayback': false},
+        },
+      });
+
+      expect(find.text('Read'), findsNothing);
+      expect(find.text('Finished'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('leads to other books of its genre', (tester) async {
       final book = newBook(
         'b1',

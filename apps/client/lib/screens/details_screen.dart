@@ -185,7 +185,7 @@ class _DetailsViewState extends State<_DetailsView> {
   List<RowAction> _actions() {
     final library = _session.library;
     return [
-      if (_item.type == BaseItemKind.book) ...[
+      if (canReadItem(context, _item)) ...[
         RowAction(
           label: t(_item.isStarted ? 'read_on' : 'read'),
           icon: AppIcons.book,

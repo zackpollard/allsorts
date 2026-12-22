@@ -58,7 +58,7 @@ List<ItemAction> itemActions(
 ];
 
 List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
-  if (item.type == BaseItemKind.book) {
+  if (canReadItem(context, item)) {
     return [
       ItemAction(
         label: t(item.isStarted ? 'read_on' : 'read'),

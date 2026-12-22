@@ -30,7 +30,7 @@ bool playWithKey(BuildContext context, BaseItemDto item) {
     return false;
   }
 
-  if (item.type == BaseItemKind.book) {
+  if (canReadItem(context, item)) {
     openBook(context, item);
     return true;
   }
