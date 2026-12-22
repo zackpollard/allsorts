@@ -10,6 +10,7 @@ class IdleWatch {
   final Duration? Function() _limit;
   final isIdle = Observable(false);
   int _reasonsToStay = 0;
+  final _protections = <Duration>[];
   Timer? _timer;
 
   /// Someone is there. Returns whether nobody was until now.
@@ -41,13 +42,25 @@ class IdleWatch {
     };
   }
 
+  /// Something bright stands still on screen, so it stays no longer than [limit] even for those who want no
+  /// screensaver. Goes on until the function returned is called.
+  void Function() protect(Duration limit) {
+    _protections.add(limit);
+    _wait();
+    return () {
+      if (_protections.remove(limit)) {
+        _wait();
+      }
+    };
+  }
+
   void stop() => _timer?.cancel();
 
   void _wait() {
     _timer?.cancel();
-    final limit = _limit();
-    if (limit != null && _reasonsToStay == 0) {
-      _timer = Timer(limit, rest);
+    final limits = [?_limit(), ..._protections]..sort();
+    if (limits.isNotEmpty && _reasonsToStay == 0) {
+      _timer = Timer(limits.first, rest);
     }
   }
 }
