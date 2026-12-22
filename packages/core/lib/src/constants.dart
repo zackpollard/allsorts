@@ -239,3 +239,6 @@ const textBookTicks = 10000000;
 
 /// How often a place in a book is saved while something else plays.
 const quietSaveInterval = Duration(seconds: 20);
+
+/// How many are asked for at once when only their IDs matter.
+const idPageSize = 500;

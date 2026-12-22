@@ -49,6 +49,8 @@ export 'src/music/music_facts.dart';
 export 'src/music/music_player.dart';
 export 'src/music/music_query.dart';
 export 'src/plain_text.dart';
+export 'src/photos/photo_reel.dart';
+export 'src/photos/photos.dart';
 export 'src/playback/capabilities.dart';
 export 'src/playback/chapters.dart';
 export 'src/playback/connection.dart';
