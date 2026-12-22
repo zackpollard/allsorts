@@ -231,8 +231,6 @@ class _ItemListViewState extends State<ItemListView> {
         _letterNode.requestFocus();
       case RemoteKey.left when _letterNode.hasFocus:
         _gridNode.requestFocus();
-      case RemoteKey.playPause || RemoteKey.play when _gridNode.hasFocus && _canPlay:
-        unawaited(_play(isShuffled: false));
       case _:
         return false;
     }

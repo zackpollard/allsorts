@@ -1,5 +1,7 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/letter_rail.dart';
+import 'package:client/scope.dart';
+import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -218,6 +220,18 @@ void main() {
       expect(ctx.server.to('/Items/m0/PlaybackInfo'), hasLength(1));
       await ctx.press([LogicalKeyboardKey.mediaTrackNext]);
       expect(ctx.server.to('/Items/m1/PlaybackInfo'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the play key to music that is already playing', (tester) async {
+      final song = newFilm(9, extra: const {'Type': 'Audio', 'MediaType': 'Audio'});
+      final ctx = await open(tester, {'GET /Items/m9': song});
+      await SessionScope.of(tester.element(find.byType(ItemListView))).player.playAll([BaseItemDto(song)]);
+      await ctx.settle();
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+      expect(ctx.platform.player.sessions, hasLength(1));
       await ctx.finish();
     });
 
