@@ -113,6 +113,7 @@ abstract final class AppIcons {
   static const brightness = IconData(0xe10f, fontFamily: _family);
   static const onItsWay = IconData(0xe095, fontFamily: _family);
   static const partlyThere = IconData(0xf04d8, fontFamily: _family);
+  static const requests = IconData(0xe05f, fontFamily: _family);
   static const ticked = IconData(0xe157, fontFamily: _family);
   static const unticked = IconData(0xe158, fontFamily: _family);
 
