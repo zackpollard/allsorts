@@ -296,13 +296,19 @@ void main() {
               },
             ],
           },
-          'GET /Items/r2': {'Id': 'r2', 'Type': 'Recording', 'Status': 'InProgress', 'TimerId': 't1'},
+          'GET /Items/r2': {
+            'Id': 'r2',
+            'Name': 'The Ferry (1961) - 1',
+            'Type': 'Recording',
+            'Status': 'InProgress',
+            'TimerId': 't1',
+          },
         },
       );
 
       final running = await ctx.liveTv.getRunningRecordings();
 
-      expect(running.map((recording) => recording.id), ['r2']);
+      expect(running.map((recording) => (recording.id, recording.name)), [('r2', 'The Ferry')]);
       expect(ctx.server.to('/Items').single.uri.queryParameters, containsPair('searchTerm', 'The Ferry'));
     });
 

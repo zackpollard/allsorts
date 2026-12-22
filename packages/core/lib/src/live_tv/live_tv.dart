@@ -337,7 +337,8 @@ class LiveTv {
 
         final version = await _client.library.getItem(itemId: id);
         if (version.timerId == timer.id) {
-          return version;
+          // The server names a second version after its file.
+          return BaseItemDto({...version.json, 'Name': ?timer.name});
         }
       }
     }
