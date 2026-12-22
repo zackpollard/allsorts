@@ -27,6 +27,7 @@ class ItemGrid extends StatefulWidget {
     this.isAutofocused = false,
     this.shape = CardShape.poster,
     this.hasTitles = true,
+    this.caption = captionAnywhere,
     this.emptyMessage,
     this.emptyAction,
     this.onHighlight,
@@ -42,6 +43,7 @@ class ItemGrid extends StatefulWidget {
   final bool isAutofocused;
   final CardShape shape;
   final bool hasTitles;
+  final Captioner caption;
 
   /// Shown when the list turns out to be empty.
   final String? emptyMessage;
@@ -318,6 +320,7 @@ class ItemGridState extends State<ItemGrid> {
                   shape: widget.shape,
                   isFocused: _hasFocus && index == _index,
                   hasTitle: widget.hasTitles,
+                  caption: widget.caption,
                 ),
               ),
       );

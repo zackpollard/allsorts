@@ -150,16 +150,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - The next episode gets the same version, audio and subtitles, found by language and title. Their numbers mean nothing in another file.
 - What someone chooses by hand in an episode, or on its page, also goes for the whole series on another day. It is kept for each person, as language, title and format, and wins over what the server would choose. What merely happened to be on is not kept, so an episode without the wished language changes nothing for the ones after it.
-- When an episode does not have the wished language and plays in another one, the next that has it goes back to it.
 - Turning subtitles off is a choice as well. The server hears it as subtitle number -1. Leaving the number out makes it turn them on again.
 - Both follow the settings of the person on the server ("remember audio" and "remember subtitles").
 - When a file with subtitles is added or removed, the server renumbers all other tracks of that video. What is on stays on.
-- Beside the wished language, which the server keeps for every app, someone can name up to three more for sound and three for subtitles. They are for videos that do not have the first, in that order, and they follow the person (PPL-5). They are offered once there is a first one, and not for "original language".
-- Sound in one of them goes before the track the file starts with, even where the person prefers that one. A commentary is only taken when nothing else is left.
-- Subtitles go by the same rule of the person as before ("always", "when the audio is in another language", "only forced", "as the file says"), with the whole list in place of one language. With "in another language" the sound that is really heard counts, and nobody gets subtitles in a language they want less than that one.
-- What someone picks, what they chose for the series, and what the server remembers of a video that was played before all come first. A channel keeps what the server opens it with.
 
-**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again. Close the client, open a later episode the next day from "Next up", and see that it starts in the same languages. Do the same with someone else, who chose nothing. Wish for German, then English, then French, and play a film in Japanese and English with subtitles in French. The page says before playing what it will be.
+**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again. Close the client, open a later episode the next day from "Next up", and see that it starts in the same languages. Do the same with someone else, who chose nothing.
 
 ### PLY-5: subtitles
 
@@ -337,7 +332,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-5: settings that follow the person
 
-- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
+- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, how large everything is, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
 - Not what belongs to the TV: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
 - The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
 - Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
@@ -486,6 +481,50 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected.
 
+### REQ-1: nothing without it
+
+- Without Seerr there is one row in the settings, and nothing else: no page, no row, no button, and no question to any address before someone opens that row.
+- It needs no plugin on the Jellyfin server and never a key of the administrator.
+- Someone can leave it for themselves or for everyone on the device. What was requested stays requested.
+
+**Check:** sign in on a server without Seerr and watch what the device asks for: nothing goes to port 5055. Connect, then disconnect for everyone, and start again.
+
+### REQ-2: connecting without typing
+
+- The client looks at port 5055 of the host of the Jellyfin server, over http and https, and offers what it finds. Only otherwise does someone type an address.
+- It signs in through Quick Connect and approves the code itself, with the sign-in of the person who is active. Nobody sees a code. When Quick Connect is off, or Seerr is older than 3.4, it asks for the Jellyfin password once and does not keep it.
+- Afterwards it checks that the account there belongs to this person on this server. A service that is not Seerr, one for another kind of server, and one for another Jellyfin server each get their own message.
+- The address belongs to the Jellyfin server on this device. When it no longer answers, the client looks once more on the host of the server, and an address can be entered without disconnecting first.
+
+**Check:** connect on a server with Seerr without typing anything. Turn Quick Connect off and connect as someone else. Enter the address of a Jellyfin server, and that of a Seerr that belongs to another one.
+
+### REQ-3: everyone is themselves
+
+- Session, rights, limits, requests and everything loaded belong to the person. After switching, nothing of the one before is on the screen.
+- When a session has ended, the client signs in again by itself, once, however many questions were waiting. Seerr says the same for an ended session and for a missing right, so the client asks who it is before it says anything.
+- Others on the device are signed in by themselves only when Seerr is on the host of the Jellyfin server, and not over http when that server is reached over https. Everywhere else each person agrees once, because whoever answers there could take over their account.
+- Signing out or removing a person ends their session there and deletes it here. A session is never sent to another address and never stands in a report.
+- What one person asked for is never reported to the next one, also when the answer comes after switching.
+
+**Check:** request something as one person, switch to another, and look at the page of that title and at "Your requests". End the session in Seerr and open Discover. Remove a person and look at what is stored.
+
+### REQ-4: people with an age limit do not get it
+
+- Seerr knows nothing of the limits of Jellyfin. Whoever has a highest rating, blocked or allowed tags, or blocked titles without a rating gets no page, no row and no button. The settings say why, and no other place does.
+- Until the limits of a person are known, nothing from outside the library is shown.
+- A limit that is set later counts at once: the page goes, and what is open from outside the library closes.
+
+**Check:** sign in as someone with a limit, search for a film the library does not have, and open the settings. Give someone who is connected a limit, and see the page go.
+
+### REQ-5: the library first
+
+- There is one search. What the library has comes first and no later than without Seerr, and one last row, "Not in your library", has the rest.
+- That row leaves out what the rows above show, what is there or partly there, and what is blocked. Titles are the same by kind and number, never by name.
+- From a library of films it has only films, from one of series only series, from others there is no such row.
+- When Seerr does not answer, one line says so, and OK tries again. When the server itself does not answer, that is what the page says, and nothing is called "not in your library".
+
+**Check:** search for a name of which the library has one film and the world has ten. Stop Seerr and search again: the library's rows come as fast as before. Search from the library of series.
+
 ### REQ-6: how it stands, in plain words
 
 - Card, page and list use the same words: Requested, On its way, Partly there. "On its way" is only said of something that is being downloaded, not of what was approved.
@@ -592,7 +631,6 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ENV-1: the screensaver
 
 - Starts after a few minutes without a key press, with pictures from the library or a clock. It can be turned off.
-- For dark rooms it can be dimmed to 60 or 30 %, and that goes for everything it shows, also for what music is playing. Or it is a black screen: nothing at all until a key is pressed, not even what is playing or a message.
 - Nothing stays in the same place for long, so that no part of the screen burns in.
 - Stays away while a video or a slideshow is running, and comes when the video is paused. A slideshow that stands still, because it has one photo only or the server is away, does not count as running.
 - Comes later over something that is read, however short a time was chosen: ten minutes after the last key in a book, a comic or a page of long text, five in lyrics. Not never, because people leave a book lying open.
@@ -600,7 +638,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
 - Does not keep the screensaver of the device itself away. Only a running video does.
 
-**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Dim it to 30 % and look at a picture and at music in the dark. Choose the black screen and start music: nothing shows, and the first key only brings the page back. Leave it on until the device's own takes over.
+**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Leave it on until the device's own takes over.
 
 ### ENV-2: theme songs and videos
 

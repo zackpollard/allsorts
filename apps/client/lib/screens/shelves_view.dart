@@ -23,6 +23,9 @@ import 'live_tv/live_tv_lists.dart';
 import 'live_tv/live_tv_texts.dart';
 import 'open_item.dart';
 import 'play_item.dart';
+import 'requests/outside_list.dart';
+import 'requests/request_texts.dart';
+import 'settings/requests_page.dart';
 
 /// Rows of cards that load by themselves. Holds the focus from the start, also while there are no rows yet.
 class ShelvesView extends StatefulWidget {
@@ -220,6 +223,8 @@ class _ShelfView extends StatefulWidget {
 }
 
 class _ShelfViewState extends State<_ShelfView> {
+  late final Requests _requests = SessionScope.of(context).requests;
+
   @override
   void initState() {
     super.initState();
@@ -250,34 +255,44 @@ class _ShelfViewState extends State<_ShelfView> {
     }
   }
 
+  void _onRetry() => switch (widget.shelf.failure.value) {
+    SeerrRefused(reason: Refusal.signedOut) => openRequestsPage(context),
+    _ => unawaited(widget.shelf.retry()),
+  };
+
   @override
   Widget build(BuildContext context) => Observe(
     widget.shelf.items,
     builder: (context, items) => Observe(
       widget.shelf.failure,
-      builder: (context, failure) => ShelfRow(
-        title: widget.title,
-        items: items,
-        failure: items == null && failure != null ? describeError(failure) : null,
-        onRetry: () => unawaited(widget.shelf.retry()),
-        shape: shapeOf(widget.shelf),
-        focusNode: widget.focusNode,
-        isAutofocused: widget.isAutofocused,
-        isCountingNew: widget.shelf.kind == ShelfKind.latest,
-        artwork: widget.artwork,
-        heirOf: (id) => SessionScope.of(context).player.lastPlayed.value?.heirOf(id),
-        onHighlight: widget.onHighlight,
-        onSelect: widget.onSelect,
-        onHold: (item) => unawaited(showItemMenu(context, item)),
-        onPlay: (item) => playWithKey(context, item),
-        showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
-        onShowAll: _showAll,
-        onHoldAll: switch (widget.shelf.subject) {
-          final BaseItemDto subject => () => unawaited(showItemMenu(context, subject)),
-          null => null,
-        },
-      ),
+      builder: (context, failure) => widget.shelf.whole == null
+          ? _row(items, failure)
+          : Observe(_requests.revision, builder: (_, _) => _row(items, failure)),
     ),
+  );
+
+  Widget _row(List<BaseItemDto>? items, Exception? failure) => ShelfRow(
+    title: widget.title,
+    items: items,
+    failure: items == null && failure != null ? describeError(failure) : null,
+    onRetry: _onRetry,
+    caption: (item) => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
+    shape: shapeOf(widget.shelf),
+    focusNode: widget.focusNode,
+    isAutofocused: widget.isAutofocused,
+    isCountingNew: widget.shelf.kind == ShelfKind.latest,
+    artwork: widget.artwork,
+    heirOf: (id) => SessionScope.of(context).player.lastPlayed.value?.heirOf(id),
+    onHighlight: widget.onHighlight,
+    onSelect: widget.onSelect,
+    onHold: (item) => unawaited(showItemMenu(context, item)),
+    onPlay: (item) => playWithKey(context, item),
+    showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
+    onShowAll: _showAll,
+    onHoldAll: switch (widget.shelf.subject) {
+      final BaseItemDto subject => () => unawaited(showItemMenu(context, subject)),
+      null => null,
+    },
   );
 
   /// Null where the row has everything already.
@@ -289,6 +304,7 @@ class _ShelfViewState extends State<_ShelfView> {
 
     final open = switch (shelf) {
       Shelf(:final ItemQuery all) => () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf)),
+      Shelf(:final whole?) => () => openOutsideList(context, title: widget.title, items: whole()),
       Shelf(:final ProgrammeShelf programmes) => () => openProgrammeList(context, programmes),
       Shelf(kind: ShelfKind.recorded) => () => openRecordingList(context),
       Shelf(:final BaseItemDto subject) => () => openItem(context, subject),

@@ -191,6 +191,24 @@ void main() {
       expect(sut.failure, isA<ServerUnreachable>());
     });
 
+    test('says it once when a lazy row could not be loaded either, and shows them all later', () async {
+      var isDown = true;
+      Future<List<BaseItemDto>> load() async => isDown ? throw const ServerUnreachable('') : [newItem('1')];
+      final lazy = newShelf('lazy', load, isLazy: true);
+      final sut = Shelves()..show([newShelf('a', load), lazy]);
+      await pumpEventQueue();
+      expect(shown(sut), ['lazy']);
+
+      await lazy.ensure();
+      expect(sut.visible.value, isEmpty);
+      expect(sut.failure, isA<ServerUnreachable>());
+
+      isDown = false;
+      await sut.load();
+      expect(shown(sut), ['a', 'lazy']);
+      expect(sut.failure, isNull);
+    });
+
     test('shows nothing rather than waiting when there are no rows', () {
       final sut = Shelves()..show(const []);
 

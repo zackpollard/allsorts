@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
@@ -6,12 +7,14 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../../theme.dart';
 import 'about_page.dart';
 import '../music/music_settings.dart';
 import 'display_page.dart';
 import 'home_settings.dart';
 import 'playback_settings.dart';
 import 'profile_page.dart';
+import 'requests_page.dart';
 import 'screensaver_page.dart';
 import 'server_page.dart';
 import 'settings_page.dart';
@@ -30,7 +33,7 @@ class SettingsView extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: Container(
         width: SettingsPage.width,
-        padding: const EdgeInsets.only(top: 120),
+        padding: const EdgeInsets.only(top: Sizes.topBar),
         // Whoever adds a page puts it where people would look: the person, what they see, what they
         // play, then the TV and the server.
         child: SettingList(
@@ -78,6 +81,7 @@ class SettingsView extends StatelessWidget {
               icon: AppIcons.screensaver,
               onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ScreensaverPage())),
             ),
+            _requestsRow(SessionScope.of(context)),
             SettingRow(
               label: t('server'),
               detail: () => SessionScope.of(context).account.serverName,
@@ -93,6 +97,22 @@ class SettingsView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  static SettingRow _requestsRow(Session session) {
+    final state = session.seerr.state;
+    return SettingRow(
+      label: t('requests'),
+      detail: () => switch (state.value) {
+        SeerrState.off => t('requests_detail'),
+        SeerrState.ageLimited => t('requests_age_limit'),
+        SeerrState.signedOut => t('sign_in_again'),
+        SeerrState.on => t('on_as', {'name': session.profile.user.value?.name ?? session.account.userName}),
+      },
+      icon: AppIcons.requests,
+      setting: state,
+      onSelect: openRequestsPage,
     );
   }
 }

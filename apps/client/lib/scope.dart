@@ -71,11 +71,7 @@ class Services {
   late final RefusedFiles refusedFiles;
   late final subtitleShifts = SubtitleShifts(platform.store);
   late final requestsStore = RequestsStore(platform.store);
-
-  /// A screen that was to be black does not light up for a message.
-  late final toasts = Toasts(
-    isQuiet: () => idle.isIdle.value && preferences.screensaver.value == ScreensaverKind.black,
-  );
+  final toasts = Toasts();
 
   /// Whether the TV stands there with nobody using it.
   late final IdleWatch idle;
@@ -271,8 +267,13 @@ class Session {
 
   late final arrangement = LibraryArrangement(client: client, profile: profile);
 
-  Search newSearch([BaseItemDto? library]) =>
-      Search(client: client, logger: _services.logger, now: _services.now, library: library);
+  Search newSearch([BaseItemDto? library]) => Search(
+    client: client,
+    logger: _services.logger,
+    now: _services.now,
+    library: library,
+    beyond: (term, above) => requests.newSearchShelf(term, above: above, library: library),
+  );
 
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();

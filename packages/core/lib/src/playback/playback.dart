@@ -104,9 +104,11 @@ class PlaybackState {
   /// Broadcast now, and without an end. A running recording starts at its beginning and does end.
   bool get isLive => isGrowing && item?.type != BaseItemKind.recording;
 
-  List<MediaStream> get audioStreams => source?.audioStreams ?? const [];
+  List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
 
-  List<MediaStream> get subtitleStreams => source?.subtitleStreams ?? const [];
+  List<MediaStream> get subtitleStreams => _streams(MediaStreamType.subtitle);
+
+  List<MediaStream> _streams(MediaStreamType type) => [...?source?.mediaStreams.where((stream) => stream.type == type)];
 }
 
 /// Plays one item from start to stop, including everything that goes wrong.
@@ -712,7 +714,7 @@ class Playback {
   MediaSourceInfo? findVersion(BaseItemDto item) => _planner.findVersion(item);
 
   /// See [PlaybackPlanner.findSound].
-  int? findSound(MediaSourceInfo version, {int? wished}) => _planner.findSound(version, wished: wished);
+  int? findSound(MediaSourceInfo version) => _planner.findSound(version);
 
   /// Whether this track is more work for the server: sound it has to convert, or subtitles it draws into the picture.
   bool isConverted(MediaStream track) =>

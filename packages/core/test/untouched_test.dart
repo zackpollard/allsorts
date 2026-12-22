@@ -17,12 +17,12 @@ MediaStream _sound(String codec, int? channels, {String? language = 'eng', Strin
 /// The server's choice is the first one.
 int? _findSound(List<MediaStream> tracks, {int maxChannels = 6}) => findUntouchedSound(
   MediaSourceInfo.of(
+    defaultAudioStreamIndex: 1,
     mediaStreams: [
       MediaStream.of(type: MediaStreamType.video, index: 0),
       for (final (index, track) in tracks.indexed) MediaStream({...track.json, 'Index': index + 1}),
     ],
   ),
-  givenIndex: 1,
   isPlayedAsIs: (audio) => _known.contains(audio.codec) && audio.channels! <= 6,
   maxChannels: maxChannels,
 );

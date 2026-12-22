@@ -18,9 +18,6 @@ const _short = {
 /// What files write when they do not know.
 const _unknown = {'', 'und', 'unk', 'mis', 'zxx'};
 
-/// The server's own name for the language a film was made in.
-const originalLanguage = 'OriginalLanguage';
-
 /// One and the same code for a language, however a file, a server or a TV writes it: `ger`, `deu` and `de-AT` are all
 /// `de`. Null for one that nobody knows.
 String? shortLanguage(String? code) {

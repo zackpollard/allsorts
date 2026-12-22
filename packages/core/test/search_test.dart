@@ -26,10 +26,11 @@ Map<String, Object?> _newShowing(String id, String name, {required int start, in
 ({Search sut, FakeServer server, MemoryLogger logger}) _newContext(
   Map<String, Object?> answers, {
   BaseItemDto? library,
+  Shelf? Function(String term, List<Shelf> above)? beyond,
 }) {
   final server = FakeServer(answers);
   final logger = MemoryLogger();
-  final sut = Search(client: server.client(), logger: logger, now: () => _now, library: library);
+  final sut = Search(client: server.client(), logger: logger, now: () => _now, library: library, beyond: beyond);
   return (sut: sut, server: server, logger: logger);
 }
 
@@ -98,6 +99,40 @@ void main() {
       expect(row.items.value!.map((programme) => programme.id), ['now', 'other']);
       expect(row.hasMore, isFalse);
     });
+  });
+
+  group('what the library does not have', () {
+    final films = _newPage([_newView('films', CollectionType.movies)]);
+
+    test('comes last, and knows what is above it', () async {
+      late List<Shelf> known;
+      final beyond = Shelf.of(const [], id: 'beyond', kind: ShelfKind.notInLibrary);
+      final ctx = _newContext(
+        {'GET /UserViews': films, 'GET /Items': _newPage(const [])},
+        beyond: (term, above) {
+          known = above;
+          return term == 'ha' ? beyond : null;
+        },
+      );
+
+      final rows = await ctx.sut.find('ha');
+      expect(rows.last, same(beyond));
+      expect(rows.take(rows.length - 1), known);
+      expect(await ctx.sut.find('x'), isNot(contains(beyond)));
+    });
+
+    for (final (beyond, expected) in [
+      (null, 'MediaSourceCount'),
+      ((String term, List<Shelf> above) => null, 'MediaSourceCount,ProviderIds'),
+    ]) {
+      test('takes the numbers of titles: $expected', () async {
+        final ctx = _newContext({'GET /UserViews': films, 'GET /Items': _newPage(const [])}, beyond: beyond);
+
+        await (await ctx.sut.find('ha')).first.load();
+
+        expect(ctx.server.to('/Items').single.uri.queryParametersAll['fields']!.join(','), expected);
+      });
+    }
   });
 
   group('getSuggestions', () {

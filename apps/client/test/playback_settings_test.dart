@@ -119,52 +119,6 @@ void main() {
     });
   });
 
-  group('other languages', () {
-    testWidgets('are asked for once there is a first one, and follow the person', (tester) async {
-      final ctx = await open(tester, 'Playback');
-      expect(find.text('Other audio languages'), findsNothing);
-
-      await ctx.choose('Preferred audio language');
-      await ctx.choose('Danish');
-      await ctx.choose('Other audio languages');
-      expect(find.textContaining('For videos without audio in Danish'), findsOneWidget);
-      await ctx.choose('Second language');
-      await ctx.choose('English');
-      await ctx.choose('Fourth language');
-      await ctx.choose('Afar');
-      await ctx.shoot('other_languages');
-      await ctx.back();
-
-      expect(find.text('English, Afar'), findsOneWidget);
-      expect(ctx.session.preferences.otherAudioLanguages.map((other) => other.value), ['eng', null, 'aar']);
-      expect(FollowingSettings.followed, containsAll(['audio_language_2', 'subtitle_language_4']));
-      await ctx.finish();
-    });
-
-    testWidgets('make no sense for the language a film was made in', (tester) async {
-      final ctx = await open(tester, 'Playback', configuration: {'AudioLanguagePreference': originalLanguage});
-
-      expect(find.text('Other audio languages'), findsNothing);
-      await ctx.finish();
-    });
-
-    testWidgets('are there for subtitles too, also for someone who may not change the first', (tester) async {
-      final ctx = await open(
-        tester,
-        'Subtitles',
-        canChange: false,
-        configuration: {'SubtitleLanguagePreference': 'dan'},
-      );
-
-      await ctx.choose('Other subtitle languages');
-      await ctx.choose('Second language');
-      await ctx.choose('English');
-
-      expect(ctx.session.preferences.otherSubtitleLanguages.first.value, 'eng');
-      await ctx.finish();
-    });
-  });
-
   group('subtitles', () {
     testWidgets('show at once what they will look like', (tester) async {
       final ctx = await open(tester, 'Subtitles');

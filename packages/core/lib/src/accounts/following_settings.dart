@@ -28,9 +28,6 @@ class FollowingSettings implements KeyValueStore {
 
   /// Everything else stays on the TV, such as what depends on its screen and how a list was left.
   static const followed = {
-    'audio_language_2',
-    'audio_language_3',
-    'audio_language_4',
     'backdrops',
     'cinema_mode',
     'clock',
@@ -62,9 +59,6 @@ class FollowingSettings implements KeyValueStore {
     'subtitle_color',
     'subtitle_edge',
     'subtitle_height',
-    'subtitle_language_2',
-    'subtitle_language_3',
-    'subtitle_language_4',
     'subtitle_size',
     'text_size',
     'theme_songs',

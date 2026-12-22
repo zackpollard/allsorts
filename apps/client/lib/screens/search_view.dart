@@ -67,7 +67,7 @@ class SearchView extends StatefulWidget {
 
 class _SearchViewState extends State<SearchView> {
   late final Session _session = SessionScope.of(context);
-  late final void Function() _stop;
+  late final List<void Function()> _stops;
   final _results = FocusNode();
   final _places = FocusNode();
   late Search _search;
@@ -84,17 +84,23 @@ class _SearchViewState extends State<SearchView> {
   @override
   void initState() {
     super.initState();
-    _stop = _session.library.revision.listen((_) {
-      unawaited(_offered.refresh(_session.library.change));
-      unawaited(_found.refresh(_session.library.change));
-    });
+    _stops = [
+      _session.library.revision.listen((_) {
+        unawaited(_offered.refresh(_session.library.change));
+        unawaited(_found.refresh(_session.library.change));
+      }),
+      // The row for what the library does not have comes or goes.
+      _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),
+    ];
     _lookIn(widget.library);
   }
 
   @override
   void dispose() {
     _wait?.cancel();
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     _offered.dispose();
     _found.dispose();
     _results.dispose();

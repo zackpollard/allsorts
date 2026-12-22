@@ -14,7 +14,6 @@ import '../ports.dart';
 import '../preferences.dart';
 import 'chapters.dart';
 import 'connection.dart';
-import 'language_wishes.dart';
 import 'last_played.dart';
 import 'offers.dart';
 import 'planner.dart';
@@ -462,21 +461,7 @@ class QueuePlayer {
   /// for this video before.
   int? findSound(BaseItemDto item, MediaSourceInfo source) {
     final isKept = _profile.isAudioRemembered.value && item.userData?.lastPlayedDate != null;
-    return isKept ? null : playback.findSound(source, wished: findWishedSound(source, wishes: _audioWishes));
-  }
-
-  /// The same for subtitles, which can depend on the audio that is [heard].
-  int? findSubtitles(BaseItemDto item, MediaSourceInfo source, {required int? heard}) {
-    final isKept = _profile.areSubtitlesRemembered.value && item.userData?.lastPlayedDate != null;
-    final hasOthers = _audioWishes.length > 1 || _subtitleWishes.length > 1;
-    return isKept || !hasOthers
-        ? null
-        : findWishedSubtitles(
-            source,
-            wishes: _subtitleWishes,
-            mode: SubtitleChoice.of(_profile.subtitleMode.value),
-            heard: heard ?? source.defaultAudioStreamIndex,
-          );
+    return isKept ? null : playback.findSound(source);
   }
 
   /// Holds from now on, wherever this device is now. Null plays the best that gets through.
@@ -801,13 +786,10 @@ class QueuePlayer {
 
     final recalled = recallTracks(item, source);
     final hasSubtitle = picked.subtitleIndex == null && recalled.subtitleIndex != null;
-    final audioIndex = picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source);
     return TrackChoice(
       sourceId: source.id,
-      audioIndex: audioIndex,
-      subtitleIndex: hasSubtitle
-          ? recalled.subtitleIndex
-          : other.subtitleIndex ?? findSubtitles(item, source, heard: audioIndex),
+      audioIndex: picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source),
+      subtitleIndex: hasSubtitle ? recalled.subtitleIndex : other.subtitleIndex,
       secondSubtitleIndex: hasSubtitle ? recalled.secondSubtitleIndex : other.secondSubtitleIndex,
     );
   }
@@ -817,33 +799,18 @@ class QueuePlayer {
       playback.findVersion(item) ??
       findOwnVersion(item);
 
-  /// What was chosen for the last video goes for this one too, as far as the person's settings say so. What was only
-  /// on because the language they want was missing does not.
+  /// What was chosen for the last video goes for this one too, as far as the person's settings say so.
   TrackChoice _carryTracks(PlaybackState previous, BaseItemDto item) {
     final next = findSameVersion(previous.source, item) ?? _findVersion(item);
-    final source = previous.source;
-    if (source == null || next == null) {
-      return const TrackChoice();
-    }
-
-    final isMissedNoMore =
-        isBetterServed(_audioWishes, before: source.audioStreams, after: next.audioStreams) ||
-        isBetterServed(_subtitleWishes, before: source.subtitleStreams, after: next.subtitleStreams);
-    return carryTracks(
-      previous: previous,
-      next: next,
-      isAudioKept: _profile.isAudioRemembered.value && !isMissedNoMore,
-      areSubtitlesKept: _profile.areSubtitlesRemembered.value && !isMissedNoMore,
-    );
+    return previous.source == null || next == null
+        ? const TrackChoice()
+        : carryTracks(
+            previous: previous,
+            next: next,
+            isAudioKept: _profile.isAudioRemembered.value,
+            areSubtitlesKept: _profile.areSubtitlesRemembered.value,
+          );
   }
-
-  List<String> get _audioWishes =>
-      listWishes(_profile.audioLanguage.value, others: _person.otherAudioLanguages.map((language) => language.value));
-
-  List<String> get _subtitleWishes => listWishes(
-    _profile.subtitleLanguage.value,
-    others: _person.otherSubtitleLanguages.map((language) => language.value),
-  );
 
   Future<List<BaseItemDto>>? _getIntros(BaseItemDto item) {
     final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted;

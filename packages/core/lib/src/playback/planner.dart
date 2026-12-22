@@ -100,15 +100,9 @@ class PlaybackPlanner {
   MediaSourceInfo? findVersion(BaseItemDto item) =>
       findUntouchedVersion(item, isShownAsIs: (version) => canPlayPicture(version, _capabilities, choices: _choices));
 
-  /// The same for the sound of a version. [wished] goes before the choice of the server.
-  int? findSound(MediaSourceInfo version, {int? wished}) =>
-      findUntouchedSound(
-        version,
-        givenIndex: wished ?? version.defaultAudioStreamIndex,
-        isPlayedAsIs: isPlayedAsIs,
-        maxChannels: findMaxChannels(_capabilities, _choices),
-      ) ??
-      wished;
+  /// The same for the sound of a version.
+  int? findSound(MediaSourceInfo version) =>
+      findUntouchedSound(version, isPlayedAsIs: isPlayedAsIs, maxChannels: findMaxChannels(_capabilities, _choices));
 
   /// Whether the device plays this kind of sound at all, with however many channels.
   bool knowsSound(MediaStream audio) => isKnownSound(audio, _capabilities);

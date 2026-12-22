@@ -35,13 +35,22 @@ const _suggested = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.musicA
 
 /// Finds things by name, in everything or in one [library].
 class Search {
-  Search({required JellyfinClient client, required Logger logger, required DateTime Function() now, this.library})
-    : _client = client,
-      _logger = logger,
-      _now = now,
-      _source = ItemSource(client);
+  Search({
+    required JellyfinClient client,
+    required Logger logger,
+    required DateTime Function() now,
+    this.library,
+    this.beyond,
+  }) : _client = client,
+       _logger = logger,
+       _now = now,
+       // Titles are told apart by their number elsewhere.
+       _source = ItemSource(client, fields: [...cardFields, if (beyond != null) ItemFields.providerIds]);
 
   final BaseItemDto? library;
+
+  /// The row for what the library does not have, below what it has.
+  final Shelf? Function(String term, List<Shelf> above)? beyond;
   final JellyfinClient _client;
   final Logger _logger;
   final DateTime Function() _now;
@@ -79,11 +88,12 @@ class Search {
   /// A row for each kind that a library here can hold.
   Future<List<Shelf>> find(String term) async {
     final kinds = await _getKinds();
-    return [
+    final rows = [
       for (final row in _rows)
         if ([...row.where(kinds.contains)] case final List<BaseItemKind> found when found.isNotEmpty)
           _row(term, ItemQuery(term: term, kinds: found, parentId: library?.id)),
     ];
+    return [...rows, ?beyond?.call(term, rows)];
   }
 
   Shelf _row(String term, ItemQuery query) {

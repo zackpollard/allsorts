@@ -244,7 +244,9 @@ class Shelves {
     final known = {for (final shelf in _all) shelf.id: shelf};
     dispose();
     _all = [for (final shelf in shelves) _keep(known[shelf.id], shelf)];
-    _stops = [for (final shelf in _all) shelf.items.listen((_) => _update())];
+    _stops = [
+      for (final shelf in _all) ...[shelf.items.listen((_) => _update()), shelf.failure.listen((_) => _update())],
+    ];
     unawaited(ensure());
     _update();
   }
@@ -295,7 +297,8 @@ class Shelves {
   /// A row waits for those above it, so that nothing on screen moves down.
   void _update() {
     final ready = _all.takeWhile((shelf) => shelf.isLazy || shelf.items.value != null).toList();
-    final filled = [...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];
+    // One message says more than the same one in every row that keeps its place.
+    final filled = [if (failure == null) ...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];
     final shown = visible.value;
     if (filled.isEmpty && ready.length < _all.length) {
       // What is about to come takes the place of nothing.

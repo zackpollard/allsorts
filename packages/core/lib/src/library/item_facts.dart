@@ -113,8 +113,6 @@ extension VersionFacts on MediaSourceInfo {
 
   List<MediaStream> get audioStreams => [...mediaStreams.where((stream) => stream.type == MediaStreamType.audio)];
 
-  List<MediaStream> get subtitleStreams => [...mediaStreams.where((stream) => stream.type == MediaStreamType.subtitle)];
-
   /// The width of the picture over its height, as it is meant to look, from what the server writes as "16:9" or
   /// "2.40:1". Null when it does not say, and for a picture that is turned, where it means the one before turning.
   double? get aspectRatio {
@@ -128,5 +126,7 @@ extension VersionFacts on MediaSourceInfo {
   }
 
   /// Subtitles in files beside the video.
-  List<MediaStream> get subtitleFiles => [...subtitleStreams.where((stream) => stream.isExternal ?? false)];
+  List<MediaStream> get subtitleFiles => [
+    ...mediaStreams.where((stream) => stream.type == MediaStreamType.subtitle && (stream.isExternal ?? false)),
+  ];
 }
