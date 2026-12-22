@@ -1,9 +1,8 @@
-import 'dart:ui';
-
 import 'package:client/screens/player/live_graphs.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -127,6 +126,28 @@ void main() {
       expect(textIn('Buffer'), findsOneWidget);
       expect(textIn('8.0 s'), findsOneWidget);
       expect(find.byType(LiveGraph), findsNWidgets(3));
+      await ctx.finish();
+    });
+
+    testWidgets('paints nothing else of the player anew every second', (tester) async {
+      final ctx = await open(tester, relay: FakeRelay());
+      await pass(ctx, bytes: 9000000, buffered: 9.9);
+      // By then the controls are gone.
+      for (var second = 0; second < 10; second++) {
+        await pass(ctx, bytes: 9000000, buffered: 9.9);
+      }
+
+      final painted = <RenderObject>[];
+      debugOnProfilePaint = painted.add;
+      await pass(ctx, bytes: 9000000, buffered: 10.1);
+      debugOnProfilePaint = null;
+
+      bool isIn(Type screen, RenderObject? object) =>
+          object != null && (object == tester.renderObject(find.byType(screen)) || isIn(screen, object.parent));
+      final ofPlayer = painted.where((object) => isIn(PlayerScreen, object));
+      expect(textIn('10.1 s'), findsOneWidget);
+      expect(ofPlayer, isNotEmpty);
+      expect(ofPlayer.where((object) => !isIn(LiveGraphs, object)), isEmpty);
       await ctx.finish();
     });
 

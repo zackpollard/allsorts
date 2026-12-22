@@ -59,7 +59,15 @@ class LiveGraphs extends StatelessWidget {
           width: labelWidth,
           child: Text(label, style: TextStyles.small),
         ),
-        SizedBox(width: 140, child: Text(value, style: _numbers)),
+        // In a box of a fixed size, a new number does not move anything, so that nothing outside is painted again.
+        SizedBox(
+          width: 140,
+          height: LiveGraph.height,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: _numbers),
+          ),
+        ),
         Expanded(child: LiveGraph(trace: trace)),
       ],
     ),
