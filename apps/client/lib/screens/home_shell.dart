@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/avatar.dart';
 import '../components/button_row.dart';
+import '../components/clock.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
@@ -178,38 +179,54 @@ class _TabsState extends State<_Tabs> {
           top: 24,
           left: Sizes.gutter - 20,
           right: Sizes.gutter - 20,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: ButtonRow(
-              focusNode: _navigation,
-              isQuiet: true,
-              onHighlight: _onHighlight,
-              onPress: (press) {
-                if (press.key == RemoteKey.down) {
-                  _open(_highlighted);
-                }
-                return press.key == RemoteKey.down;
-              },
-              actions: [
-                RowAction(
-                  label: t('switch_person'),
-                  picture: Observe(
-                    ServicesScope.of(context).accounts.all,
-                    builder: (context, accounts) => Avatar(account: _newest(accounts), size: 30),
+          child: Row(
+            children: [
+              // Long rows of libraries end at the clock instead of running under it.
+              Expanded(
+                child: ClipRect(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: ButtonRow(
+                      focusNode: _navigation,
+                      isQuiet: true,
+                      onHighlight: _onHighlight,
+                      onPress: (press) {
+                        if (press.key == RemoteKey.down) {
+                          _open(_highlighted);
+                        }
+                        return press.key == RemoteKey.down;
+                      },
+                      actions: [
+                        RowAction(
+                          label: t('switch_person'),
+                          picture: Observe(
+                            ServicesScope.of(context).accounts.all,
+                            builder: (context, accounts) => Avatar(account: _newest(accounts), size: 30),
+                          ),
+                          isIconOnly: true,
+                          onSelect: () => unawaited(_openPeople(context)),
+                        ),
+                        for (final (index, tab) in _tabs.indexed)
+                          RowAction(
+                            label: tab.label,
+                            icon: tab.icon,
+                            isIconOnly: tab.icon != null,
+                            isOn: index == _index,
+                            onSelect: () => _open(index),
+                          ),
+                      ],
+                    ),
                   ),
-                  isIconOnly: true,
-                  onSelect: () => unawaited(_openPeople(context)),
                 ),
-                for (final (index, tab) in _tabs.indexed)
-                  RowAction(
-                    label: tab.label,
-                    icon: tab.icon,
-                    isIconOnly: tab.icon != null,
-                    isOn: index == _index,
-                    onSelect: () => _open(index),
-                  ),
-              ],
-            ),
+              ),
+              Observe(
+                SessionScope.of(context).preferences.hasClock,
+                builder: (context, isShown) => isShown
+                    ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
+                    : const SizedBox.shrink(),
+              ),
+            ],
           ),
         ),
       ],
