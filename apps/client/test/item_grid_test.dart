@@ -72,4 +72,18 @@ void main() {
 
     expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 28');
   });
+
+  testWidgets('keeps the highlighted title on the screen when the cards change their shape', (tester) async {
+    final items = newList();
+    await show(tester, items);
+    await press(tester, [for (var i = 0; i < 21; i++) down, right, right]);
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
+
+    for (final shape in [CardShape.wide, CardShape.poster]) {
+      await show(tester, items, shape: shape);
+
+      expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
+      expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 720 - shape.size.height));
+    }
+  });
 }

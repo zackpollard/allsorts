@@ -92,6 +92,9 @@ class _ItemGridState extends State<ItemGrid> {
       _index = 0;
       _id = null;
       _listen();
+    } else if (old.shape != widget.shape || old.hasTitles != widget.hasTitles) {
+      // The rows have another height now, and other cards in them.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
     }
     _follow();
   }
