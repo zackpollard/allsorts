@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'player.dart';
+
 /// One piece of a video, as listed by the server.
 class VideoPiece {
   const VideoPiece({required this.start, required this.length, required this.uri});
@@ -11,13 +13,38 @@ class VideoPiece {
   Duration get end => start + length;
 }
 
+const _pieceMark = '#EXTINF:';
+
+Duration _readLength(String entry) {
+  final seconds = double.parse(entry.substring(_pieceMark.length).split(',').first);
+  return Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+}
+
+/// The address [of] a stream lists versions of the video, of which there is only one. Throws [PlayerException].
+Uri findPieceList(String text, {required Uri of}) {
+  final entry = text.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty && !line.startsWith('#'));
+  return entry.isEmpty ? throw const PlayerException('No video in the list') : of.resolve(entry.first);
+}
+
+/// Where the pieces in a list begin, for when nothing else about them matters.
+List<Duration> readPieceStarts(String text) {
+  final starts = <Duration>[];
+  var end = Duration.zero;
+  for (final line in text.split('\n')) {
+    if (line.startsWith(_pieceMark)) {
+      starts.add(end);
+      end += _readLength(line);
+    }
+  }
+  return starts;
+}
+
 /// The pieces the server has made so far of a video that is still being made.
 ///
 /// The server only adds to its list, so reading it again picks up what is new.
 class GrowingList {
   GrowingList(this.uri);
 
-  static const _pieceMark = '#EXTINF:';
   static const _endMark = '#EXT-X-ENDLIST';
   static final _longestMark = RegExp(r'#EXT-X-TARGETDURATION:(\d+)');
 
@@ -73,8 +100,7 @@ class GrowingList {
     for (final line in text.substring(known < 0 ? 0 : known + _lastName!.length).split('\n')) {
       final entry = line.trim();
       if (entry.startsWith(_pieceMark)) {
-        final seconds = double.parse(entry.substring(_pieceMark.length).split(',').first);
-        pieceLength = Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+        pieceLength = _readLength(entry);
       } else if (entry.isNotEmpty && !entry.startsWith('#')) {
         _pieces.add(VideoPiece(start: length, length: pieceLength, uri: uri.resolve(entry)));
         _longestSeconds = max(_longestSeconds, (pieceLength.inMilliseconds / Duration.millisecondsPerSecond).round());

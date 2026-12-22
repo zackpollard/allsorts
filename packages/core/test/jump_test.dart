@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'growing_session_test.dart' show FakeRelay;
 import 'playback_test.dart' show TestContext;
 
 const _minute = Duration(minutes: 1);
@@ -142,6 +143,121 @@ void main() {
           expect(ctx.notices, [PlaybackNotice.qualityLowered]);
         });
       }
+    });
+  });
+
+  group('a jump back in a video that comes in pieces of six seconds', () {
+    Future<(TestContext, FakeRelay)> play({Duration from = Duration.zero, bool isDown = false}) async {
+      final relay = FakeRelay()
+        ..seconds = List.filled(200, 6)
+        ..isComplete = true
+        ..isDown = isDown;
+      final ctx = TestContext(isDirect: false, relay: relay);
+      await ctx.sut.start(ctx.item, from: from);
+      await ctx.settle();
+      return (ctx, relay);
+    }
+
+    test('goes to the start of the piece, because players would begin with the next one', () async {
+      final (ctx, relay) = await play();
+      await ctx.advance(_minute);
+      expect(relay.reads, isEmpty);
+
+      await ctx.sut.seekTo(const Duration(seconds: 50));
+      expect(ctx.sut.position.value, const Duration(seconds: 48));
+      await ctx.sut.seekTo(const Duration(seconds: 40));
+
+      expect(ctx.player.current.log, containsAllInOrder(['seek 48', 'seek 36']));
+      expect(relay.reads, ['master.m3u8', 'live.m3u8']);
+    });
+
+    test('is left as it is when it goes ahead, or to the start', () async {
+      final (ctx, relay) = await play();
+      await ctx.advance(_minute);
+
+      await ctx.sut.seekTo(const Duration(seconds: 100));
+      await ctx.sut.seekTo(Duration.zero);
+
+      expect(ctx.player.current.log, containsAllInOrder(['seek 100', 'seek 0']));
+      expect(relay.reads, isEmpty);
+    });
+
+    test('goes where it was asked to when nobody knows the pieces', () async {
+      final (ctx, _) = await play(isDown: true);
+      await ctx.advance(_minute);
+
+      await ctx.sut.seekTo(const Duration(seconds: 50));
+
+      expect(ctx.player.current.log, contains('seek 50'));
+      expect(ctx.sut.position.value, const Duration(seconds: 50));
+    });
+
+    test('goes to the last of several places, however long the list takes', () async {
+      final (ctx, relay) = await play();
+      await ctx.advance(_minute);
+      relay.holdReads = Completer();
+      unawaited(ctx.sut.seekTo(const Duration(seconds: 50)));
+      await ctx.settle();
+      unawaited(ctx.sut.seekTo(const Duration(seconds: 40)));
+
+      relay.holdReads!.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 36']);
+      expect(ctx.sut.position.value, const Duration(seconds: 36));
+    });
+
+    test('misses nothing of a video that goes on where someone stopped', () async {
+      final (ctx, _) = await play(from: const Duration(seconds: 100));
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 96']);
+      expect(ctx.sut.position.value, const Duration(seconds: 96));
+    });
+  });
+
+  group('a jump back in a file whose picture can only start every ten seconds', () {
+    Future<TestContext> play({Duration from = Duration.zero}) async {
+      final ctx = TestContext()..player.startsEvery = const Duration(seconds: 10);
+      await ctx.sut.start(ctx.item, from: from);
+      return ctx;
+    }
+
+    Future<void> settle(TestContext ctx) async {
+      for (var tick = 0; tick < 12; tick++) {
+        await ctx.advance(const Duration(milliseconds: 250));
+      }
+    }
+
+    for (final (asked, landed) in [(32, 30), (31, 30), (39, 40), (12, 10), (4, 0)]) {
+      test('to $asked gets to $landed in the end', () async {
+        final ctx = await play();
+        await ctx.advance(const Duration(seconds: 42));
+
+        await ctx.sut.seekTo(Duration(seconds: asked));
+        await settle(ctx);
+
+        expect(ctx.player.current.landings.last.inSeconds, landed);
+        expect(ctx.player.sessions, hasLength(1));
+      });
+    }
+
+    test('misses nothing of a video that goes on where someone stopped', () async {
+      final ctx = await play(from: const Duration(seconds: 104));
+
+      await settle(ctx);
+
+      expect(ctx.player.current.landings.map((landing) => landing.inSeconds), [110, 100]);
+      expect(ctx.sut.position.value, greaterThan(const Duration(seconds: 100)));
+    });
+
+    test('is let be when it goes ahead', () async {
+      final ctx = await play();
+      await ctx.advance(const Duration(seconds: 42));
+
+      await ctx.sut.seekTo(const Duration(seconds: 52));
+      await settle(ctx);
+
+      expect(ctx.player.current.landings.map((landing) => landing.inSeconds), [60]);
     });
   });
 

@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'growing_list.dart';
 import 'growing_session.dart';
 import 'live_stats.dart';
 import 'open_streams.dart';
@@ -206,9 +207,15 @@ class Playback {
   /// Counts seeks, so that a position read before one is not taken for the one after.
   int _seeks = 0;
 
-  /// The last jump, until the picture moves there: when it was, how long the picture had moved before, and what had
-  /// come in by then.
-  ({DateTime at, Duration watched, Future<Arrival> arrival})? _jump;
+  /// The last jump, until the picture moves there: where to, when it was, how long the picture had moved before, and
+  /// what had come in by then.
+  ({Duration to, DateTime at, Duration watched, Future<Arrival> arrival})? _jump;
+
+  /// Where someone wanted to go back to. Null after a jump ahead, which may land a little later.
+  Duration? _backTo;
+
+  /// See [_findStart].
+  Future<List<Duration>>? _starts;
 
   /// The player says that it is far from where it should be. Only the second time in a row counts, because it may say
   /// so for a moment while it loads.
@@ -425,15 +432,18 @@ class Playback {
       return;
     }
 
+    _backTo = landing < position.value ? landing : null;
     position.value = landing;
     _moved = Duration.zero;
-    _seeks++;
     _showSubtitle();
-    if (!_isStarted) {
-      return;
+    if (_isStarted) {
+      await _jumpTo(landing);
     }
+  }
 
-    _seekTarget = landing;
+  Future<void> _jumpTo(Duration target) async {
+    _seeks++;
+    _seekTarget = target;
     _soughtAt = _now();
     if (isSeeking.value) {
       return;
@@ -446,14 +456,22 @@ class Playback {
       if (session is GrowingSession && !session.canPlayerSeek) {
         await _rest();
       }
-      final next = _seekTarget;
-      if (session != _session || next == null) {
+      final wanted = _seekTarget;
+      if (session != _session || wanted == null) {
         break;
       }
 
+      final next = _backTo == null ? wanted : await _findStart(wanted);
+      if (session != _session || _seekTarget != wanted) {
+        continue;
+      }
+
+      if (position.value == wanted) {
+        position.value = next;
+      }
       _seekTarget = null;
       _movedAt = _now();
-      _noteJump(session!);
+      _noteJump(session!, to: next);
       final hasArrived = await _command((session) => session.seek(next));
       _logger.debug('Seek to $next took ${_now().difference(_movedAt!).inMilliseconds} ms');
       if (!hasArrived && session == _session && _seekTarget == null) {
@@ -473,9 +491,9 @@ class Playback {
     _reportProgress();
   }
 
-  void _noteJump(PlayerSession session) {
+  void _noteJump(PlayerSession session, {required Duration to}) {
     _isAstray = false;
-    _jump = (at: _now(), watched: _watched, arrival: session.getArrival());
+    _jump = (to: to, at: _now(), watched: _watched, arrival: session.getArrival());
   }
 
   /// Whether the server could hand out the video another way, with the picture as it is.
@@ -492,10 +510,52 @@ class Playback {
 
   /// Whether the player is where nobody sent it. Where the server makes the video, a jump may end elsewhere.
   bool _isFarOff(Duration current) {
-    final played = _now().difference(_movedAt!) * _pace;
     final isBefore = current < position.value - strayLimit;
-    final isAfter = current > position.value + played + strayLimit;
+    final isAfter = current > position.value + _played + strayLimit;
     return _jump == null ? isBefore && !state.value.isGrowing : (isBefore || isAfter) && _canRepackage;
+  }
+
+  /// How far the picture should have come since it was last seen to move.
+  Duration get _played => _now().difference(_movedAt!) * _pace;
+
+  /// Whether a jump back ended at the next place where a picture can start, instead of the one before. In some videos
+  /// those are ten seconds apart, and going back by ten again and again would lead nowhere.
+  bool _isLate(Duration current) {
+    final backTo = _backTo;
+    final isNew = _jump != null && _jump!.to > Duration.zero;
+    return backTo != null && isNew && !state.value.isGrowing && current > backTo + _played + lateLimit;
+  }
+
+  /// Asks for a place further back by as much as the player went too far.
+  Future<void> _goFurtherBack(Duration current) {
+    final asked = _jump!.to;
+    final late = current - asked;
+    final next = asked - (late > furtherBack ? late : furtherBack);
+    return _jumpTo(next > Duration.zero ? next : Duration.zero);
+  }
+
+  /// Where to send a player that has to show [target]. A stream comes in pieces, and players begin with the next piece
+  /// instead of the one that [target] is in. Sound can begin anywhere.
+  Future<Duration> _findStart(Duration target) async {
+    final plan = _plan;
+    final relay = _relay;
+    final isFile = plan == null || plan.method == PlayMethod.directPlay;
+    final isSound = state.value.source?.videoStream == null;
+    if (relay == null || isFile || isSound || state.value.isGrowing || target == Duration.zero) {
+      return target;
+    }
+
+    final starts = await (_starts ??= _readStarts(relay, plan.uri)).timeout(pieceListLimit, onTimeout: () => const []);
+    return starts.lastWhere((start) => start <= target, orElse: () => target);
+  }
+
+  Future<List<Duration>> _readStarts(PlaylistRelay relay, Uri uri) async {
+    try {
+      return readPieceStarts(await relay.read(findPieceList(await relay.read(uri), of: uri)));
+    } on Exception catch (error) {
+      _logger.debug('Where the pieces begin is not known: $error');
+      return const [];
+    }
   }
 
   /// Whether a picture that stands still since a jump would move if it was up to the line.
@@ -769,8 +829,13 @@ class Playback {
     final isNews = current != null && seeks == _seeks;
     if (isNews) {
       final wasAstray = _isAstray;
-      _isAstray = _isFarOff(current);
+      final isFarOff = _isFarOff(current);
+      _isAstray = isFarOff || _isLate(current);
       if (_isAstray && wasAstray) {
+        if (!isFarOff) {
+          return unawaited(_goFurtherBack(current));
+        }
+
         final reason = 'is at $current instead of ${position.value}';
         return _jump == null ? _recover(reason) : _repackage(reason);
       }
@@ -785,7 +850,7 @@ class Playback {
       position.value = current;
       _watched += _now().difference(_movedAt!);
       _movedAt = _now();
-      if (_jump case (:final watched, at: _, arrival: _) when _watched - watched >= landedAfter) {
+      if (_jump case (:final watched, to: _, at: _, arrival: _) when _watched - watched >= landedAfter) {
         _jump = null;
       }
       _setStalled(false);
@@ -952,9 +1017,6 @@ class Playback {
         return await _open();
       }
 
-      if (position.value > Duration.zero) {
-        _noteJump(session);
-      }
       final beginning = _begin(session, isStale).then((_) => true);
       // A video that is still being made plays on from somewhere else in the end.
       final isPatient = isSecondTry && current.isGrowing;
@@ -1022,8 +1084,18 @@ class Playback {
 
   Future<void> _begin(PlayerSession session, bool Function() isStale) async {
     if (session is! GrowingSession) {
-      _openedAt = position.value;
+      final wanted = position.value;
+      _openedAt = await _findStart(wanted);
+      if (isStale()) {
+        return;
+      }
+
+      if (position.value == wanted) {
+        position.value = _openedAt;
+      }
       if (_openedAt > Duration.zero) {
+        _backTo = wanted;
+        _noteJump(session, to: _openedAt);
         await session.seek(_openedAt);
       }
     }
@@ -1197,6 +1269,8 @@ class Playback {
     _watched = _moved = Duration.zero;
     _seekTarget = null;
     _jump = null;
+    _backTo = null;
+    _starts = null;
     _isAstray = false;
     _isCatchingUp = false;
     isSeeking.value = isInHdr.value = false;

@@ -76,6 +76,14 @@ const convertedSeekLimit = Duration(seconds: 30);
 const strayLimit = Duration(seconds: 15);
 const landedAfter = Duration(seconds: 1);
 
+/// How much later than asked a jump back may end. After one that ended later still, the next try goes at least this
+/// much [furtherBack].
+const lateLimit = Duration(seconds: 2);
+const furtherBack = Duration(seconds: 5);
+
+/// How long a jump waits for the server to say where the pieces of a stream begin.
+const pieceListLimit = Duration(seconds: 3);
+
 /// How often to ask for a server that went away while something played, and for how long. Later than that, nobody
 /// expects a picture or a sound.
 const outageCheckInterval = Duration(seconds: 5);

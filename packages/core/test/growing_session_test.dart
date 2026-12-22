@@ -22,11 +22,13 @@ class FakeRelay implements PlaylistRelay {
   final sizes = <String, int>{};
   final weighed = <String>[];
   Completer<void>? holdSizes;
+  Completer<void>? holdReads;
   Future<String> Function()? offered;
 
   @override
   Future<String> read(Uri uri) async {
     reads.add(uri.pathSegments.last);
+    await holdReads?.future;
     if (isDown) {
       throw const PlayerException('down');
     }

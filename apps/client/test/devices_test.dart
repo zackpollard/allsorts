@@ -195,7 +195,7 @@ void main() {
   testWidgets('what plays here moves there, and back again', (tester) async {
     final ctx = await newContext(tester);
     await ctx.play(newFilm(3), from: const Duration(minutes: 5));
-    const place = Duration(minutes: 5, seconds: 10);
+    const place = Duration(minutes: 5, seconds: 2);
     ctx.platform.player.sessions.last.position = place;
     await ctx.settle();
 

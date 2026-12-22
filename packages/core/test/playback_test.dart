@@ -34,6 +34,9 @@ class FakeSession implements PlayerSession {
 
   /// Says yes to every jump and stays where it is.
   bool isIgnoringSeeks = false;
+
+  /// Where jumps really ended.
+  final landings = <Duration>[];
   bool isClosed = false;
 
   bool get isConverted => uri.path.endsWith('.m3u8');
@@ -72,7 +75,8 @@ class FakeSession implements PlayerSession {
       throw const PlayerException('No answer from the player');
     }
 
-    position = isIgnoringSeeks ? position : target;
+    position = isIgnoringSeeks ? position : _player._findLanding(target);
+    landings.add(position);
   }
 
   @override
@@ -129,6 +133,9 @@ class FakePlayer implements VideoPlayer {
   bool isIgnoringSeeks = false;
   Duration startsAt = Duration.zero;
 
+  /// How far apart the places are where the picture can start. A jump ends at the next one.
+  Duration? startsEvery;
+
   /// How many times opening fails before it works.
   int openFailures = 0;
   bool canSetSpeed = true;
@@ -138,6 +145,11 @@ class FakePlayer implements VideoPlayer {
   VideoRangeType? shownRange;
 
   FakeSession get current => sessions.last;
+
+  Duration _findLanding(Duration target) => switch (startsEvery) {
+    final Duration step => step * (target.inMicroseconds / step.inMicroseconds).ceil(),
+    null => target,
+  };
 
   @override
   void setPictureShape(PictureShape shape) => this.shape = shape;

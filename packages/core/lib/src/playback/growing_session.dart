@@ -422,7 +422,7 @@ class GrowingSession implements PlayerSession {
 
   Future<void> _readList() async {
     _triedAt = _now();
-    final list = _list ??= GrowingList(_findList(await _relay.read(_uri)));
+    final list = _list ??= GrowingList(findPieceList(await _relay.read(_uri), of: _uri));
     final before = list.length;
     final last = _readAt;
     await _readNew(list);
@@ -464,12 +464,6 @@ class GrowingSession implements PlayerSession {
     }
 
     return after != null && due.isBefore(after) ? after : due;
-  }
-
-  /// The address we were given lists versions of the video, of which there is only one.
-  Uri _findList(String text) {
-    final entry = text.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty && !line.startsWith('#'));
-    return entry.isEmpty ? throw const PlayerException('No video in the list') : _uri.resolve(entry.first);
   }
 
   PlayerSession _requireInner() => _inner ?? (throw const PlayerException('The player is not open'));
