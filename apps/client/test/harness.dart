@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui';
 
 import 'package:client/app.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/scope.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -212,6 +215,22 @@ class TestContext {
   static Future<void> _loadRealText() async {
     await loadStrings();
     await (FontLoader('Figtree')..addFont(rootBundle.load('assets/fonts/Figtree.ttf'))).load();
+    await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  }
+
+  /// Saves what is on screen, to look at while working: `SHOTS=<folder> flutter test`. Otherwise does nothing.
+  Future<void> shoot(String name) async {
+    final folder = Platform.environment['SHOTS'];
+    if (folder == null) {
+      return;
+    }
+
+    await tester.runAsync(() async {
+      final boundary = rootBoundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1.6);
+      final bytes = await image.toByteData(format: ImageByteFormat.png);
+      await File('$folder/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
+    });
   }
 
   /// Long enough for the delays in our own code, without waiting for endless spinners.

@@ -49,6 +49,7 @@ void main() {
   testWidgets('several people are asked, starting at the last one', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
     expect(find.byType(PeopleScreen), findsOneWidget);
+    await ctx.shoot('people');
 
     await ctx.press([left, select]);
 
@@ -149,6 +150,7 @@ void main() {
 
     await ctx.press([up, for (var i = 0; i < 14; i++) right]);
 
+    await ctx.shoot('top_bar');
     final last = tester.getRect(find.text('Library number 13'));
     expect(last.left, greaterThan(0));
     expect(last.right, lessThan(tester.view.physicalSize.width / tester.view.devicePixelRatio));
