@@ -10,7 +10,6 @@ import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
 import '../components/section_column.dart';
-import '../components/toasts.dart';
 import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
@@ -88,7 +87,6 @@ class _DetailsView extends StatefulWidget {
 
 class _DetailsViewState extends State<_DetailsView> {
   late final Session _session = SessionScope.of(context);
-  late final Services _services = ServicesScope.of(context);
   RelatedItems _related = const RelatedItems();
   int _request = 0;
   Timer? _retry;
@@ -216,20 +214,6 @@ class _DetailsViewState extends State<_DetailsView> {
 
   Future<void> _playTrailers() => playLineup(context, _session.details.getTrailers(_item.id!).then(Lineup.new));
 
-  /// Somewhere else to see a trailer that the server does not have.
-  VoidCallback? get _trailerElsewhere => switch ((_services.platform.otherApps, _item.youTubeTrailer)) {
-    (final OtherApps apps, final YouTubeVideo trailer) => () => unawaited(_openTrailer(apps, trailer)),
-    _ => null,
-  };
-
-  Future<void> _openTrailer(OtherApps apps, YouTubeVideo trailer) async {
-    final Services(:accounts, :toasts) = _services..accounts.sendAway();
-    if (!await apps.open(trailer.page)) {
-      accounts.keepHere();
-      toasts.show(Toast(t('trailer_failed', {'address': trailer.shortAddress}), subject: 'trailer'));
-    }
-  }
-
   /// What the play button starts, and where the server keeps how far it was watched.
   ({BaseItemDto item, Duration position})? get _target {
     if (!_canPlay) {
@@ -293,7 +277,7 @@ class _DetailsViewState extends State<_DetailsView> {
           summons: _playedOn == null ? null : _lastPlayed,
           onSelect: () => _goOn(item, position),
         ),
-      if (_item.hasTrailer ? () => unawaited(_playTrailers()) : _trailerElsewhere case final VoidCallback onSelect
+      if (_item.hasTrailer ? () => unawaited(_playTrailers()) : trailerElsewhere(context, _item) case final VoidCallback onSelect
           when _session.profile.canPlayMedia)
         RowAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: onSelect),
       if (_canPlay && _item.isHolder)

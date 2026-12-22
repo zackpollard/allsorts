@@ -79,3 +79,21 @@ Future<void> playLineup(BuildContext context, Future<Lineup> request) async {
         : await player.playAll(items, start: start, from: player.getResumePoint(items[start], from));
   });
 }
+
+/// Opens the trailer of an item on YouTube, for one that the server does not have. Null when there is none, or nothing
+/// to open it with.
+VoidCallback? trailerElsewhere(BuildContext context, BaseItemDto item) {
+  final services = ServicesScope.of(context);
+  return switch ((services.platform.otherApps, item.youTubeTrailer)) {
+    (final OtherApps apps, final YouTubeVideo trailer) => () => unawaited(_openTrailer(services, apps, trailer)),
+    _ => null,
+  };
+}
+
+Future<void> _openTrailer(Services services, OtherApps apps, YouTubeVideo trailer) async {
+  final Services(:accounts, :toasts) = services..accounts.sendAway();
+  if (!await apps.open(trailer.page)) {
+    accounts.keepHere();
+    toasts.show(Toast(t('trailer_failed', {'address': trailer.shortAddress}), subject: 'trailer'));
+  }
+}
