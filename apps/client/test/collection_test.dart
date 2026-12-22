@@ -65,6 +65,29 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('keeps the highlight in the grid when something changes, and when something goes', (tester) async {
+    final contents = [for (var i = 1; i <= 40; i++) newFilm(i)];
+    final ctx = await _open(
+      tester,
+      contents,
+      answers: {
+        'POST /UserPlayedItems/m17': const <String, Object?>{'Played': true},
+        'DELETE /Collections/box/Items': (ApiRequest _) => contents.removeAt(16),
+      },
+    );
+    await ctx.press([down, down, down, right, right]);
+    expect(_focused(tester), 'm17');
+
+    await ctx.hold(select);
+    await ctx.choose('Mark as watched');
+    expect(_focused(tester), 'm17');
+
+    await ctx.hold(select);
+    await ctx.choose('Remove from this collection');
+    expect(_focused(tester), 'm18');
+    await ctx.finish();
+  });
+
   testWidgets('lets go of something, and the highlight goes to what comes after', (tester) async {
     final contents = [newFilm(1), newFilm(2), _series];
     final ctx = await _open(

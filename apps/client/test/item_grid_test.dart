@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
+import 'package:client/constants.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -85,5 +86,30 @@ void main() {
       expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
       expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 720 - shape.size.height));
     }
+  });
+
+  testWidgets('starts at the top of another list', (tester) async {
+    await show(tester, newList());
+    await press(tester, [for (var i = 0; i < 8; i++) down]);
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 56');
+
+    await show(tester, newList());
+
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 0');
+    expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 40));
+    await tester.pump(spinnerDelay);
+  });
+
+  testWidgets('keeps its place in a new version of its list', (tester) async {
+    await show(tester, newList());
+    await press(tester, [for (var i = 0; i < 8; i++) down]);
+    final top = tester.getRect(highlighted()).top;
+
+    final newer = newList();
+    await newer.ensure(0);
+    await show(tester, newer);
+
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 56');
+    expect(tester.getRect(highlighted()).top, top);
   });
 }

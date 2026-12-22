@@ -62,8 +62,9 @@ class _ItemGridState extends State<ItemGrid> {
   /// Rows moved by at once with the channel keys, about what a screen shows.
   static const _pageRows = 2;
 
-  final _scroll = ScrollController();
+  final _scroll = ScrollController(keepScrollOffset: false);
   late void Function() _stop;
+  Key _listKey = UniqueKey();
   int _index = 0;
 
   /// The highlighted item, to find it again when the list changes around it.
@@ -89,8 +90,12 @@ class _ItemGridState extends State<ItemGrid> {
     super.didUpdateWidget(old);
     if (old.items != widget.items) {
       _stop();
-      _index = 0;
-      _id = null;
+      // One that has loaded is a new version of what was here. Any other starts at its top.
+      if (widget.items.total == null) {
+        _index = 0;
+        _id = null;
+        _listKey = UniqueKey();
+      }
       _listen();
     } else if (old.shape != widget.shape || old.hasTitles != widget.hasTitles) {
       // The rows have another height now, and other cards in them.
@@ -257,8 +262,7 @@ class _ItemGridState extends State<ItemGrid> {
   }
 
   Widget _grid() => GridView.builder(
-    // Another list starts at its top.
-    key: ObjectKey(widget.items),
+    key: _listKey,
     controller: _scroll,
     padding: const EdgeInsets.fromLTRB(Sizes.gutter, _topSpace, Sizes.gutter, 40),
     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
