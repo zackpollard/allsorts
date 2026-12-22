@@ -47,7 +47,7 @@ void main() {
         standingAt(Standing.there),
         "It has arrived. It'll be in your library in a few minutes.",
       ),
-      ('blocked', standingAt(Standing.blocked), "This can't be requested on your server"),
+      ('blocked', standingAt(Standing.blocked), "This can't be requested on your server."),
       ('loading, and nobody knows how far', standingAt(Standing.loading), "It's on its way."),
       (
         'loading a file of unknown size',

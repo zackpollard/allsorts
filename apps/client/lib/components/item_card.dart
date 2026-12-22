@@ -10,6 +10,7 @@ import '../theme.dart';
 import 'artwork_image.dart';
 import 'focus_frame.dart';
 import 'picture_card.dart';
+import 'request_mark.dart';
 
 enum CardShape {
   poster(Sizes.poster),
@@ -148,7 +149,10 @@ class ItemPicture extends StatelessWidget {
         icon: iconOf(item),
         isWhole: item.type == BaseItemKind.tvChannel,
       ),
-      if (_mark case final Widget mark) PositionedDirectional(top: 8, end: 8, child: mark),
+      if (item.isOutside)
+        Positioned.fill(child: RequestMark(item: item))
+      else if (_mark case final Widget mark)
+        PositionedDirectional(top: 8, end: 8, child: mark),
       if (item.isMissing)
         PositionedDirectional(
           top: 8,

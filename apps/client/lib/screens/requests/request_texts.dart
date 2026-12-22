@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/item_card.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 
@@ -67,7 +68,7 @@ String describeStanding(
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
     Standing.there || Standing.partlyThere => t(report.isNamed ? 'request_hidden_library' : 'request_arrived'),
-    Standing.blocked => t('request_blocked'),
+    Standing.blocked => _join([t('request_blocked')]),
     Standing.loading => _describeDownload(report.download),
     Standing.waiting when own != null && isSeries => t('request_seasons_wait', {
       'seasons': describeSeasons(own.seasons),
@@ -167,3 +168,14 @@ String? describeProgress(Standing standing) => switch (standing) {
   Standing.partlyThere => t('partly_there'),
   _ => null,
 };
+
+/// Below a card: how it stands with it, and the year.
+Caption captionOutside(Requests requests, BaseItemDto item) {
+  final name = item.name ?? '';
+  if (name.isEmpty) {
+    return (title: t('title_unknown'), detail: null);
+  }
+
+  final facts = [?describeProgress(requests.reportOf(item).standing), ?item.years];
+  return (title: name, detail: facts.isEmpty ? null : facts.join(' · '));
+}
