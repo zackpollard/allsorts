@@ -18,6 +18,8 @@ extension ItemArtwork on BaseItemDto {
   Artwork? get poster => switch (type) {
     BaseItemKind.episode => _artwork(seriesId, ImageType.primary, seriesPrimaryImageTag) ?? _own(ImageType.primary),
     BaseItemKind.season => _own(ImageType.primary) ?? _artwork(seriesId, ImageType.primary, seriesPrimaryImageTag),
+    // The songs of an album share a picture, so that they share one download.
+    BaseItemKind.audio => _artwork(albumId, ImageType.primary, albumPrimaryImageTag) ?? _own(ImageType.primary),
     _ => _own(ImageType.primary),
   };
 

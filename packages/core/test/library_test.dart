@@ -22,7 +22,7 @@ void main() {
       final (sut, _) = newSut({
         'GET /UserViews': newPage([
           {'Id': 'a', 'CollectionType': 'movies'},
-          {'Id': 'b', 'CollectionType': 'music'},
+          {'Id': 'b', 'CollectionType': 'trailers'},
           {'Id': 'c'},
         ]),
       });

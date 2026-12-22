@@ -59,6 +59,11 @@ const restartLimit = Duration(seconds: 5);
 const queueLimit = 300;
 const followingLimit = 100;
 
+/// Songs in one instant mix.
+const mixLimit = 200;
+const artistAlbumLimit = 100;
+const topSongLimit = 5;
+
 /// A stream that played this long was fine, so a failure is worth one more try as it was.
 const provenAfter = Duration(seconds: 20);
 
