@@ -512,6 +512,18 @@ void main() {
     expect(find.byType(PlayerScreen), findsNothing);
     await ctx.finish();
   });
+
+  testWidgets('holding the key for the next one goes a single episode further', (tester) async {
+    final ctx = await play(tester);
+    ctx.server.answers['GET /Items/e3'] = _newEpisode(3);
+    ctx.session.player.queue.add([BaseItemDto(_newEpisode(3))]);
+
+    await ctx.hold(LogicalKeyboardKey.mediaTrackNext);
+
+    expect(ctx.session.player.state.value.item?.id, 'e2');
+    await ctx.finish();
+  });
+
 }
 
 Map<String, Object?> _newSegment(String type, {required Duration from, required Duration to}) => {

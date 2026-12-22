@@ -355,9 +355,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
         unawaited(_player.pause());
       case RemoteKey.stop:
         Navigator.of(context).pop();
-      case RemoteKey.next:
+      case RemoteKey.next when !press.isRepeat:
         unawaited(_player.next());
-      case RemoteKey.previous:
+      case RemoteKey.previous when !press.isRepeat:
         unawaited(_player.previous());
       case _:
         break;
