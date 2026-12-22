@@ -236,7 +236,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
 
     final action = switch (press.key) {
       RemoteKey.playPause => _music.togglePause,
-      RemoteKey.play => _music.isPlaying ? null : _music.togglePause,
+      RemoteKey.play => _music.unpause,
       RemoteKey.pause => _player.pause,
       RemoteKey.stop => _player.stop,
       RemoteKey.next => _player.next,

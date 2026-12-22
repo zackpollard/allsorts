@@ -79,8 +79,6 @@ class MusicPlayer {
 
   PlaybackPhase get _phase => _player.playback.state.value.phase;
 
-  bool get isPlaying => _phase == PlaybackPhase.playing;
-
   /// Whether there is a sound, or will be in a moment.
   bool get isOn => song.value != null && _phase != PlaybackPhase.paused && !hasFailed;
 
@@ -208,6 +206,8 @@ class MusicPlayer {
 
   /// Also tries again after a failure, because that is what someone who presses Play wants.
   Future<void> togglePause() => hasFailed ? _player.retry() : _player.togglePause();
+
+  Future<void> unpause() => hasFailed ? _player.retry() : _player.unpause();
 
   /// Shows on [song] at once, and takes it back when the server says no.
   Future<void> toggleFavorite() async {

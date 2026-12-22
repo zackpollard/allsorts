@@ -402,6 +402,28 @@ void main() {
     });
   });
 
+  testWidgets('the key for play leaves a song on that is still opening, and tries a failed one again', (tester) async {
+    final ctx = await _listen(tester);
+    final answer = ctx.server.answers['POST /Items/s2/PlaybackInfo'];
+    final opening = ctx.server.answers['POST /Items/s2/PlaybackInfo'] = Completer<Object?>();
+    PlaybackPhase phase() => ctx.session.player.playback.state.value.phase;
+
+    await ctx.press([nextKey, LogicalKeyboardKey.mediaPlay]);
+    expect(phase(), PlaybackPhase.loading);
+    opening.complete(answer);
+    await ctx.settle();
+    expect(phase(), PlaybackPhase.playing);
+
+    ctx.server.answers['GET /Items/s3'] = const ServerUnreachable('');
+    await ctx.press([nextKey]);
+    expect(ctx.session.music.hasFailed, isTrue);
+    ctx.server.answers['GET /Items/s3'] = newSong(3);
+    await ctx.press([LogicalKeyboardKey.mediaPlay]);
+
+    expect(phase(), PlaybackPhase.playing);
+    await ctx.finish();
+  });
+
   group('songs on their way', () {
     Future<(TestContext, Completer<Object?>)> ask(WidgetTester tester) async {
       final ctx = TestContext(tester, MusicServer().all());

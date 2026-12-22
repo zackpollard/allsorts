@@ -443,10 +443,10 @@ void main() {
 
     ctx.server.answers['GET /Items/s1'] = ctx.songs.single.json;
     await ctx.sut.togglePause();
-    expect(ctx.sut.isPlaying, isTrue);
+    expect(ctx.sut.isOn, isTrue);
     await ctx.sut.togglePause();
 
-    expect(ctx.sut.isPlaying, isFalse);
+    expect(ctx.sut.isOn, isFalse);
   });
 
   test('isOn while there is a sound or will be in a moment', () async {
