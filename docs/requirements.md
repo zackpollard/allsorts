@@ -230,6 +230,69 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** sort a large library at random, go down fifty rows, open a title and go back. Sort by rating, leave the app and open it again. On the page of a studio, filter by year.
 
+## Photos and books
+
+### PHO-1: looking at photos
+
+- Opens at the chosen photo and goes through everything in that folder or list, videos included. On the way back the highlight is on the photo shown last.
+- An album of 5,000 photos opens as fast as one of ten. Only the photo on screen and the ones beside it are in memory, at the size of the screen.
+- While a key is held only the numbers run. Photos load again when it is let go.
+- Holding select comes closer. The arrows then look around, and Back shows all of the photo before it leaves.
+- The time a photo was taken is the time on the camera. It is not converted.
+
+**Check:** open the last photo of an album with thousands, hold left for ten seconds, let go, and go back. Come closer to a photo taken with the camera on its side.
+
+### PHO-2: the slideshow
+
+- The time for each photo is a choice. When the next one is slow to load, the one before it stays until it is there.
+- Videos play to their end, and the slideshow goes on after them. Leaving a video in the middle ends the slideshow.
+- Shuffled, every photo comes once before any comes again.
+- It waits while a menu is open and while the client is out of sight.
+
+**Check:** start a slideshow in an album with a video. Pause it, go back one photo, and carry on. Change the time while it runs.
+
+### BKS-1: reading on where someone stopped
+
+- The place goes to the server at every page, in the units of the official app, so that a book can be carried on there: for a text the share read so far times 10,000,000, for a comic the number of the page, counted from 0, times 10,000.
+- The share read is counted as the official app does, in steps of 1,024 characters that start anew in every file of the book.
+- Going on past the last page offers the next one of the series. A book is finished when someone reads up to its end, not when they only look at the last page. The server never marks it by itself.
+- While music plays, the place is saved without telling the server that something else is playing. Otherwise the music would disappear from the other devices.
+
+**Check:** read a few pages in this client, open the book in the web client, and the other way round. Pull the plug in the middle of a book. Finish a comic that has a next issue. Read while music plays, and look at the dashboard.
+
+### BKS-2: pages of text
+
+- Turn with left and right, and with the channel keys. In a book read from right to left, left goes on. Holding a key runs through the pages.
+- The size of the text, its colours and one or two columns are choices of the person. After a change the same words are still on the page.
+- No line is ever cut in half, and a heading is never the last thing on a page.
+- The contents open at the chapter on screen. A line above the buttons goes anywhere in the book, and says which chapter that is before it goes there.
+- A file inside the book that is broken is passed over.
+
+**Check:** change the size of the text in the middle of a long chapter, five times in each direction. Read a book in Arabic or Hebrew.
+
+### BKS-3: comics
+
+- One page, two pages, or as wide as the screen and gone down bit by bit. With two pages, the cover and pages that are already double stand alone.
+- The direction comes from the comic if it says so. A choice counts for the whole series, because few comics say so.
+- Long strips made for phones are shown narrower than the screen, and gone down bit by bit in every view.
+- Pages are sorted the way people number them, so that page 2 comes before page 10.
+- A page that is broken says so and can be turned past. When the server is away the page comes by itself once it is back.
+
+**Check:** read a comic with double pages in all three views. Set a series to right to left and open another issue. Open a strip.
+
+### BKS-4: books that cannot be opened
+
+- A book that is damaged, locked by a shop, too large or of a kind the client has no reader for says which of these it is. It never leaves an empty screen.
+
+**Check:** open a book from a shop with copy protection, a PDF, and an EPUB that was cut short.
+
+### BKS-5: audiobooks
+
+- The files of one audiobook follow each other by themselves, each with its own place to carry on from.
+- The page of an audiobook lists its other files and its chapters. Choosing a chapter plays from there.
+
+**Check:** play the second file of an audiobook to its end. Stop in the middle of a chapter, and carry on from the home screen.
+
 ## Around the titles
 
 ### ENV-1: the screensaver
