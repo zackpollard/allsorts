@@ -5,7 +5,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fake_line.dart';
-import 'fake_time.dart';
 import 'fakes.dart';
 import 'queue_player_test.dart' as queue;
 
@@ -112,20 +111,6 @@ void main() {
       final requests = ctx.server.to('/Sessions/Capabilities/Full').toList();
       expect(requests, hasLength(2));
       expect(requests.last.body, allOf(containsPair('SupportsMediaControl', true), contains('SupportedCommands')));
-    });
-
-    test('is repeated until a server that is starting takes it', () async {
-      final time = FakeTime();
-      await time.run(() async {
-        final ctx = _Context();
-        ctx.server.answers['POST /Sessions/Capabilities/Full'] = const Sequence([503, 503, 204]);
-        ctx.sut.start(ctx.screen);
-        ctx.line.open();
-
-        await time.pass(const Duration(seconds: 20));
-
-        expect(ctx.server.to('/Sessions/Capabilities/Full'), hasLength(3));
-      });
     });
   });
 

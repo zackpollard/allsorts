@@ -115,9 +115,6 @@ class RemoteCommands {
   RemoteScreen? _screen;
   List<void Function()> _stops = const [];
 
-  /// Each line to the server is told once what we can do. Older attempts give up.
-  int _line = 0;
-
   /// Counts what was asked for, so that a slow answer to an old wish does not replace a newer one.
   int _wishes = 0;
 
@@ -138,7 +135,6 @@ class RemoteCommands {
   }
 
   void stop() {
-    _line++;
     _screen = null;
     for (final stop in _stops) {
       stop();
@@ -157,23 +153,23 @@ class RemoteCommands {
     return () => unawaited(subscription.cancel());
   }
 
-  /// The server forgets this when it restarts, and answers the first requests after that with an error.
+  /// The server forgets this when it restarts.
   Future<void> _announce() async {
-    final line = ++_line;
-    while (line == _line && _events.isConnected.value) {
-      try {
-        return await _client.session.postFullCapabilities(
-          body: ClientCapabilitiesDto.of(
-            playableMediaTypes: [MediaType.video, MediaType.audio],
-            supportedCommands: supported,
-            supportsMediaControl: true,
-            supportsPersistentIdentifier: true,
-          ),
-        );
-      } on Exception catch (error) {
-        _logger.debug('Could not say what this device can do: $error');
-      }
-      await Future<void>.delayed(announceRetryInterval);
+    if (!_events.isConnected.value) {
+      return;
+    }
+
+    try {
+      await _client.session.postFullCapabilities(
+        body: ClientCapabilitiesDto.of(
+          playableMediaTypes: [MediaType.video, MediaType.audio],
+          supportedCommands: supported,
+          supportsMediaControl: true,
+          supportsPersistentIdentifier: true,
+        ),
+      );
+    } on Exception catch (error, stack) {
+      _logger.error('Could not say what this device can do', error, stack);
     }
   }
 

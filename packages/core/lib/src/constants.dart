@@ -16,7 +16,7 @@ const silenceLimit = Duration(seconds: 10);
 const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30)];
 
 /// A server that has just started refuses ordinary requests for some seconds.
-const announceRetryInterval = Duration(seconds: 2);
+const readyCheckInterval = Duration(seconds: 2);
 
 const ticksPerMillisecond = 10000;
 

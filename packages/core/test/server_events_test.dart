@@ -116,6 +116,27 @@ void main() {
     expect(connector.attempts, hasLength(1));
   });
 
+  test('counts as connected once a server that is starting takes requests', () async {
+    final time = FakeTime();
+    await time.run(() async {
+      final server = FakeServer({
+        'GET /Users/Me': const Sequence([503, ServerUnreachable(''), <String, Object?>{}]),
+      });
+      final sut = ServerEvents(client: server.client(), connector: _Connector(), logger: MemoryLogger());
+      addTearDown(sut.close);
+      final states = <bool>[];
+      sut.isConnected.listen(states.add);
+
+      sut.open();
+      await time.settle();
+      expect(states, isEmpty);
+
+      await time.pass(readyCheckInterval * 3);
+      expect(states, [true]);
+      expect(server.to('/Users/Me'), hasLength(3));
+    });
+  });
+
   test('does not open a line that was given up while connecting', () async {
     final (sut, connector) = newSut();
     connector.hold = Completer();

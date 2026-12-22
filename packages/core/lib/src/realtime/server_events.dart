@@ -28,12 +28,15 @@ class ServerEvents {
       _connector = connector,
       _logger = logger;
 
+  static const _firstServerError = 500;
+
   final JellyfinClient _client;
   final ApiSocketConnector _connector;
   final Logger _logger;
   final _events = StreamController<ServerEvent>.broadcast();
 
-  /// Becomes true on every new line, when the server has forgotten what it was told on the last one.
+  /// Becomes true on every new line, when the server has forgotten what it was told on the last one,
+  /// and only once it takes ordinary requests too.
   final isConnected = Observable(false);
 
   /// Each line has a number. Work that finds its number is old gives up.
@@ -77,11 +80,13 @@ class ServerEvents {
 
       _socket = socket;
       _signalEvery(keepAliveInterval);
-      isConnected.value = true;
+      unawaited(_waitUntilReady(line));
       await socket.messages.forEach((message) => line == _line ? _receive(message) : null);
     } on RequestRejected catch (error) {
       _logger.debug('Event line refused: $error');
-      await _checkSignIn();
+      // This looks the same for a sign-in that ended as for a server in trouble. An ordinary
+      // request tells which, and signs out when it is the first.
+      await _isReady();
     } on Exception catch (error) {
       _logger.debug('Event line failed: $error');
     }
@@ -123,13 +128,29 @@ class ServerEvents {
     });
   }
 
-  /// A refused line looks the same for a sign-in that ended as for a server in trouble. An ordinary
-  /// request tells which, and signs out when it is the first.
-  Future<void> _checkSignIn() async {
+  /// A server that has just started opens the line some seconds before it can do anything else.
+  Future<void> _waitUntilReady(int line) async {
+    while (line == _line) {
+      if (await _isReady()) {
+        if (line == _line) {
+          isConnected.value = true;
+        }
+        return;
+      }
+
+      await Future<void>.delayed(readyCheckInterval);
+    }
+  }
+
+  Future<bool> _isReady() async {
     try {
       await _client.user.getCurrentUser();
+      return true;
+    } on RequestRejected catch (error) {
+      return error.statusCode < _firstServerError;
     } on Exception catch (error) {
-      _logger.debug('Could not check the sign-in: $error');
+      _logger.debug('The server is not ready: $error');
+      return false;
     }
   }
 
