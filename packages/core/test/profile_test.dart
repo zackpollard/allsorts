@@ -152,6 +152,22 @@ void main() {
     });
   }
 
+  for (final (policy, canPlay, canManageCollections) in [
+    ({'EnableMediaPlayback': true, 'EnableCollectionManagement': true}, true, true),
+    ({'EnableMediaPlayback': false, 'EnableCollectionManagement': false}, false, false),
+    ({'EnableCollectionManagement': false, 'IsAdministrator': true}, true, true),
+  ]) {
+    test('$policy says who may play, and who may change collections', () async {
+      final (sut, server, _) = newSut();
+      server.answers['GET /Users/Me'] = {'Id': 'u1', 'Policy': policy};
+      expect((sut.canPlayMedia, sut.canManageCollections), (true, false));
+
+      await sut.load();
+
+      expect((sut.canPlayMedia, sut.canManageCollections), (canPlay, canManageCollections));
+    });
+  }
+
   test('loading completes when the server cannot be reached', () async {
     final (sut, server, logger) = newSut();
     server.answers['GET /Users/Me'] = const ServerUnreachable('');

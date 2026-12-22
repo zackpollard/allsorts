@@ -37,6 +37,11 @@ class Profile {
   /// The [custom] ones are always theirs.
   bool get canChange => isAdministrator || (policy?.enableUserPreferenceAccess ?? false);
 
+  bool get canManageCollections => isAdministrator || (policy?.enableCollectionManagement ?? false);
+
+  /// Whether the server lets this person play anything. Assumed until it has said so.
+  bool get canPlayMedia => policy?.enableMediaPlayback ?? true;
+
   /// Whether an episode under Continue watching and Next up has its own picture, which can give away
   /// what happens, or that of its series.
   Observable<bool> get showsEpisodePictures => customFlag('useEpisodeImagesInNextUpAndResume', initial: false);

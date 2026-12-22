@@ -97,8 +97,7 @@ class _ItemListViewState extends State<ItemListView> {
     return isLong && _query.term == null && _query.kinds.singleOrNull != BaseItemKind.episode;
   }
 
-  bool get _canPlay =>
-      _query.playable != null && (_items.total ?? 0) > 0 && (_session.profile.policy?.enableMediaPlayback ?? true);
+  bool get _canPlay => _query.playable != null && (_items.total ?? 0) > 0 && _session.profile.canPlayMedia;
 
   bool get _canReset => !_query.choices.isEmpty || _query.startsWith != null;
 

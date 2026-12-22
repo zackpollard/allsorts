@@ -26,6 +26,8 @@ export 'src/language/language.dart';
 export 'src/language/plural_form.dart';
 export 'src/library/artwork.dart';
 export 'src/library/filter_options.dart';
+export 'src/library/item_abilities.dart';
+export 'src/library/item_editor.dart';
 export 'src/library/item_facts.dart';
 export 'src/library/item_filters.dart';
 export 'src/library/item_query.dart';
