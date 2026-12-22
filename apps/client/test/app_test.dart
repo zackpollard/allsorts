@@ -170,21 +170,27 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('tells the server where the music stopped before it closes', (tester) async {
-      final song = newFilm(1, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
-      final ctx = TestContext(tester, {'GET /Items/m1': song});
-      await ctx.start();
-      await ctx.play(song);
-      while (find.text('Close Allsorts?').evaluate().isEmpty) {
-        await ctx.back();
-      }
+    for (final (name, canClose) in [
+      ('tells the server where the music stopped before it closes', true),
+      ('closes also when the player does not let go', false),
+    ]) {
+      testWidgets(name, (tester) async {
+        final song = newFilm(1, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
+        final ctx = TestContext(tester, {'GET /Items/m1': song});
+        await ctx.start();
+        await ctx.play(song);
+        ctx.platform.player.sessions.single.canClose = canClose;
+        while (find.text('Close Allsorts?').evaluate().isEmpty) {
+          await ctx.back();
+        }
 
-      await ctx.press([select]);
+        await ctx.press([select]);
 
-      expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
-      expect(ctx.platform.exits, 1);
-      await ctx.finish();
-    });
+        expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+        expect(ctx.platform.exits, 1);
+        await ctx.finish();
+      });
+    }
   });
 
   group('Back asks before closing', () {

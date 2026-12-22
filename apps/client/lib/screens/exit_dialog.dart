@@ -7,7 +7,7 @@ import '../scope.dart';
 
 /// Samsung asks TV apps to check before closing, and Back is easily pressed once too often.
 Future<void> confirmExit(BuildContext context) async {
-  final platform = ServicesScope.of(context).platform;
+  final Services(:platform, :logger) = ServicesScope.of(context);
   final session = SessionScope.maybeOf(context);
   final isLeaving = await askQuestion(
     context,
@@ -19,6 +19,10 @@ Future<void> confirmExit(BuildContext context) async {
   }
 
   // The line to the server goes with the app.
-  await session?.untilReported(session.player.stop());
+  try {
+    await session?.untilReported(session.player.stop());
+  } on Exception catch (error, stack) {
+    logger.error('Could not stop playing before closing', error, stack);
+  }
   await platform.exit();
 }
