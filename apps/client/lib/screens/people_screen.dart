@@ -7,6 +7,7 @@ import '../app.dart';
 import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/card_row.dart';
+import '../components/dialog.dart';
 import '../components/focus_frame.dart';
 import '../components/observe.dart';
 import '../i18n.dart';
@@ -91,7 +92,10 @@ class _PeopleScreenState extends State<PeopleScreen> {
   /// Whoever is gone can be added again without a password if they have none, so their PIN counts here
   /// too. Once the server has signed them out, someone who forgot it must still be able to go.
   Future<void> _remove(Account account) async {
-    if ((account.isSignedOut || await _isAllowed(account)) && mounted) {
+    final isSure = account.pin == null || account.isSignedOut
+        ? await confirm(context, question: t('remove_question', {'name': account.userName}), yes: t('remove'))
+        : await _isAllowed(account);
+    if (isSure && mounted) {
       _people.requestFocus();
       await ServicesScope.of(context).signOut(account);
     }

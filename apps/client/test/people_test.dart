@@ -178,7 +178,9 @@ void main() {
   testWidgets('removing someone signs them out on the server and keeps the others', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
 
-    await ctx.press([down, right, select]);
+    await ctx.press([down, right, select, right, select]);
+    expect(ctx.services.accounts.all.value, hasLength(2));
+    await ctx.press([select, select]);
 
     expect(ctx.services.accounts.all.value.single.userName, 'Zed');
     expect(ctx.server.to('/Sessions/Logout').single.headers['Authorization'], contains('token-u2'));
@@ -205,7 +207,7 @@ void main() {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy', pin: '1234')]);
     await ctx.services.accounts.expire('token-u2');
 
-    await ctx.press([down, right, right, select]);
+    await ctx.press([down, right, right, select, select]);
 
     expect(ctx.services.accounts.all.value.single.userName, 'Zed');
     await ctx.finish();
