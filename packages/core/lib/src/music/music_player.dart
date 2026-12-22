@@ -87,13 +87,23 @@ class MusicPlayer {
 
   /// Plays an album, artist, genre, playlist or song as a whole.
   Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
-    // What fits in the queue is mixed here, so that shuffling can be undone. The server mixes the rest.
-    final isMixedHere = item.type == BaseItemKind.musicAlbum || item.type == BaseItemKind.playlist;
-    final songs = await _fetch(() => _music.getSongs(item, isShuffled: isShuffled && !isMixedHere));
+    final songs = await _fetch(() => isShuffled ? _getShuffled(item) : _music.getSongs(item));
     if (songs != null) {
-      final start = isShuffled && isMixedHere ? _random.nextInt(songs.length) : 0;
+      final start = isShuffled ? _random.nextInt(songs.length) : 0;
       await _player.playAll(songs, start: start, isShuffled: isShuffled);
     }
+  }
+
+  /// What fits in the queue is mixed there, so that shuffling can be undone. From anything longer the server picks.
+  Future<List<BaseItemDto>> _getShuffled(BaseItemDto item) async {
+    if (item.type == BaseItemKind.musicAlbum || item.type == BaseItemKind.playlist) {
+      final songs = await _music.getSongs(item);
+      if (songs.length < queueLimit) {
+        return songs;
+      }
+    }
+
+    return _music.getSongs(item, isShuffled: true);
   }
 
   /// Plays songs that go with this one, or with this album, artist or genre.

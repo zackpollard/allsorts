@@ -112,6 +112,20 @@ void main() {
       expect(ctx.queue.state.value.order, PlaybackOrder.shuffle);
     });
 
+    test('leaves mixing a playlist to the server too when it does not fit in the queue', () async {
+      final ctx = _Context();
+      ctx.server.answers['GET /Playlists/pl1/Items'] = newPage([
+        for (var number = 1; number <= queueLimit; number++) newSong(number),
+      ]);
+
+      await ctx.sut.play(const BaseItemDto({'Id': 'pl1', 'Type': 'Playlist', 'MediaType': 'Audio'}), isShuffled: true);
+
+      final query = ctx.server.to('/Items').single.uri.queryParameters;
+      expect((query['parentId'], query['sortBy']), ('pl1', 'Random'));
+      expect(ctx.queued, hasLength(4), reason: 'what the server picked from all of it');
+      expect(ctx.queue.state.value.order, PlaybackOrder.shuffle);
+    });
+
     test('says so when there is nothing, and leaves the music on', () async {
       final ctx = _Context();
       await ctx.sut.playAll(ctx.songs);
