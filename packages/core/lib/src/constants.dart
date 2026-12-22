@@ -207,6 +207,18 @@ const subtitleTries = 12;
 /// How far the subtitles may run ahead of the last known position.
 const subtitleLookahead = Duration(seconds: 1);
 
+/// How much of subtitles that are pictures is read ahead, and kept to go back to. Some hold so much that this many bytes
+/// ahead have to do.
+const pgsAhead = Duration(seconds: 30);
+const pgsKept = Duration(seconds: 30);
+const pgsWaiting = 8 * 1024 * 1024;
+
+/// A jump this short is made by reading on. For a longer one it is quicker to look for the place.
+const pgsNear = Duration(minutes: 2);
+
+/// How often to try to read on, 5 seconds apart, before giving up on them.
+const pgsTries = 12;
+
 /// Shown between two episodes.
 const upNextCountdown = Duration(seconds: 8);
 

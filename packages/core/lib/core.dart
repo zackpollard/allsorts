@@ -85,6 +85,8 @@ export 'src/playback/last_played.dart';
 export 'src/playback/live_stats.dart';
 export 'src/playback/offers.dart';
 export 'src/playback/open_streams.dart';
+export 'src/playback/pgs_reader.dart';
+export 'src/playback/pgs_subtitles.dart';
 export 'src/playback/planner.dart';
 export 'src/playback/playback.dart';
 export 'src/playback/playback_director.dart';
