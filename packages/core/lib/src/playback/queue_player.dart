@@ -226,10 +226,11 @@ class QueuePlayer {
     }
   }
 
+  /// Without [from], an audiobook goes on where it was left.
   Future<void> playAll(
     List<BaseItemDto> items, {
     int start = 0,
-    Duration from = Duration.zero,
+    Duration? from,
     TrackChoice tracks = const TrackChoice(),
     bool isShuffled = false,
   }) async {
@@ -239,7 +240,7 @@ class QueuePlayer {
 
     ask();
     if (director case final PlaybackDirector director) {
-      return director.play(items, start: start, from: from, tracks: tracks, isShuffled: isShuffled);
+      return director.play(items, start: start, from: from ?? Duration.zero, tracks: tracks, isShuffled: isShuffled);
     }
 
     _stillWatching.touch();
@@ -574,7 +575,7 @@ class QueuePlayer {
       return;
     }
 
-    final intros = isFirst && from == Duration.zero ? _getIntros(entry.item) : null;
+    final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(entry.item) : null;
     final limits = _getLimit(isMusic: entry.item.isHeard);
     try {
       final found = await _library.getItem(entry.item.id!);

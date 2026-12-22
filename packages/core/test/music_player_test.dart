@@ -427,6 +427,38 @@ void main() {
       expect(ctx.notices, [MusicNotice.queued]);
     });
 
+    for (final (what, isLate) in [('before it was added', false), ('while it was being fetched', true)]) {
+      test('an audiobook goes on where it was left when the music ended $what', () async {
+        const place = Duration(minutes: 3);
+        final ctx = _Context(songs: 1);
+        final book = newSong(
+          8,
+          extra: {
+            'Type': 'AudioBook',
+            'Album': 'The Lighthouse',
+            'ParentId': 'folder',
+            'UserData': {'PlaybackPositionTicks': place.inTicks},
+          },
+        );
+        ctx.addSong(book);
+        final following = Completer<Object?>();
+        ctx.server.answers['GET /Items'] = following;
+        await ctx.sut.playAll([ctx.songs.first]);
+
+        if (!isLate) {
+          await ctx.finishSong();
+        }
+        final adding = ctx.sut.addToQueue(BaseItemDto(book));
+        if (isLate) {
+          await ctx.finishSong();
+        }
+        following.complete(newPage([book]));
+        await adding;
+
+        expect((ctx.playing, ctx.player.playback.position.value), ('s8', place));
+      });
+    }
+
     test('starts nothing when a video was started before the songs came', () async {
       final ctx = _Context()..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
       await ctx.sut.playAll([ctx.songs[1]]);
