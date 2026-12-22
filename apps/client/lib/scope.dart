@@ -292,10 +292,11 @@ class Session {
     await profile.load();
   }
 
-  /// Favourite channels can come first, so another favourite moves them.
+  /// Favourite channels can come first, so another favourite moves them. So does having watched one, but the
+  /// channel keys need the list to stay as it is until the server says so after the video.
   Guide _newGuide() {
     final guide = Guide(liveTv: liveTv, logger: _services.logger);
-    library.revision.listen((_) => guide.channels.value.refresh());
+    library.revision.listen((_) => library.change.isWatched ? null : guide.channels.value.refresh());
     return guide;
   }
 

@@ -68,6 +68,21 @@ void main() {
       });
     });
 
+    test('shows the next channel at once, also while the list is being loaded again', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await watching(timers);
+        await ctx.watch.step(1);
+        ctx.server.answers['GET /LiveTv/Channels'] = Completer<Object?>();
+        ctx.guide.channels.value.refresh();
+
+        unawaited(ctx.watch.step(1));
+        await pumpEventQueue();
+
+        expect(ctx.watch.channel.value!.id, 'c3');
+      });
+    });
+
     test('starts at the first channel when this one left the list', () async {
       final timers = HeldTimers();
       await timers.run(() async {

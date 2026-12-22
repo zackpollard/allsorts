@@ -40,6 +40,9 @@ class LibraryChange {
   /// Whether nothing at all is known.
   bool get isAnything => _marked == null && _libraries == null;
 
+  /// Whether all that is known is that something was watched here. See [LibraryChange.watched].
+  bool get isWatched => _marked == null && !isContent;
+
   bool get isContent => _libraries == null || _libraries.isNotEmpty;
 
   bool isIn(BaseItemDto library) => _libraries?.contains(library.id) ?? true;

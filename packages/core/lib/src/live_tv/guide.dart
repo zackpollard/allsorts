@@ -171,6 +171,17 @@ class Guide {
     return block?.cells ?? cutGap(_startOf(place.block), _startOf(place.block + 1), guideGapStep, isLoaded: false);
   }
 
+  /// Where a channel is in what is loaded of the list, also when that is not the newest.
+  int? knownIndexOf(String channelId) {
+    final list = channels.value;
+    for (var index = 0; index < (list.total ?? 0); index++) {
+      if (list[index]?.id == channelId) {
+        return index;
+      }
+    }
+    return null;
+  }
+
   /// Where a channel is in the list, or null when it is not there. May have to load the whole list.
   Future<int?> indexOf(String channelId) async {
     final list = channels.value;

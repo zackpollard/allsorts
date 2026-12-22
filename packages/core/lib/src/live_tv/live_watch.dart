@@ -69,7 +69,7 @@ class LiveWatch {
       while (_steps != 0 && channel.value != null) {
         final from = channel.value!;
         final list = _guide.channels.value;
-        final index = await _guide.indexOf(from.id!);
+        final index = _guide.knownIndexOf(from.id!) ?? await _guide.indexOf(from.id!);
         final total = list.total ?? 0;
         if (total == 0 || channel.value == null) {
           return;
@@ -77,7 +77,10 @@ class LiveWatch {
 
         final next = index == null ? 0 : (index + _steps) % total;
         _steps = 0;
-        await list.retry(next);
+        final loading = list.retry(next);
+        if (list[next] == null) {
+          await loading;
+        }
         // Someone may have picked a channel, or left, meanwhile.
         if (list[next] case final BaseItemDto found when channel.value == from) {
           channel.value = found;
