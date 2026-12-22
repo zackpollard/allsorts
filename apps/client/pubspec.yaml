@@ -11,7 +11,8 @@ dependencies:
     sdk: flutter
   jellyfin_api:
     path: ../../packages/jellyfin_api
-  video_player_videohole: 0.6.3
+  video_player_videohole:
+    path: ../../third_party/video_player_videohole
 dev_dependencies:
   flutter_test:
     sdk: flutter

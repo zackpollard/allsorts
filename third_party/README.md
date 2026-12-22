@@ -1,0 +1,5 @@
+# Code by others
+
+| Folder | From | Changed by us |
+| --- | --- | --- |
+| `video_player_videohole` | [flutter-tizen/plugins](https://github.com/flutter-tizen/plugins/tree/master/packages/video_player_videohole), version 0.6.3, without its example | The player option `prebufferMs` |

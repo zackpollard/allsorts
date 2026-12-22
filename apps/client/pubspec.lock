@@ -241,10 +241,9 @@ packages:
   video_player_videohole:
     dependency: "direct main"
     description:
-      name: video_player_videohole
-      sha256: b5659f93e511ac4973de1c55f61c9969b2abce7603fea3e6347cf7faf2bfbb1a
-      url: "https://pub.dev"
-    source: hosted
+      path: "../../third_party/video_player_videohole"
+      relative: true
+    source: path
     version: "0.6.3"
   vm_service:
     dependency: transitive
