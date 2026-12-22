@@ -19,6 +19,9 @@ const controlsTimeout = Duration(seconds: 4);
 const noticeDuration = Duration(seconds: 4);
 const pinLength = 4;
 
+/// How long select is down before it counts as held.
+const holdDelay = Duration(milliseconds: 500);
+
 /// Seek steps by how long the key has been held.
 const seekSteps = [Duration(seconds: 10), Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2)];
 const repeatsPerSeekStep = 6;

@@ -237,6 +237,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('works with remotes that do not repeat the key', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start();
+
+      await tester.sendKeyDownEvent(select);
+      await ctx.settle();
+      expect(find.text('Mark as watched'), findsOneWidget);
+      await tester.sendKeyUpEvent(select);
+      await ctx.settle();
+
+      expect(find.byType(DetailsScreen), findsNothing);
+      expect(ctx.server.requests.where((request) => request.method == 'POST'), isEmpty);
+      await ctx.finish();
+    });
+
     testWidgets('works on a card in a library', (tester) async {
       final ctx = TestContext(tester, const {});
       await ctx.start();

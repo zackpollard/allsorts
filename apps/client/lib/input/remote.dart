@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
 
 /// Every key our screens react to, whatever remote or keyboard it came from.
 /// Back is not here: it arrives as a request to leave the current screen.
@@ -71,8 +75,15 @@ class RemoteArea extends StatefulWidget {
 }
 
 class _RemoteAreaState extends State<RemoteArea> {
-  /// Select went down here and has not been let go or held yet.
-  bool _isSelecting = false;
+  /// Runs from when select goes down here until it is let go. Not every remote repeats a held key,
+  /// so the time is what counts.
+  Timer? _hold;
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Focus(
@@ -85,7 +96,7 @@ class _RemoteAreaState extends State<RemoteArea> {
   );
 
   void _onFocusChange(bool hasFocus) {
-    _isSelecting = false;
+    _hold?.cancel();
     widget.onFocusChange?.call(hasFocus);
   }
 
@@ -118,12 +129,12 @@ class _RemoteAreaState extends State<RemoteArea> {
   }
 
   bool _select(KeyEvent event) {
-    final wasSelecting = _isSelecting;
-    _isSelecting = event is KeyDownEvent;
-    if (event is KeyRepeatEvent && wasSelecting) {
-      widget.onHold!();
+    if (event is KeyDownEvent) {
+      _hold?.cancel();
+      _hold = Timer(holdDelay, () => widget.onHold!());
     }
-    if (event is KeyUpEvent && wasSelecting) {
+    if (event is KeyUpEvent && (_hold?.isActive ?? false)) {
+      _hold!.cancel();
       return widget.onPress(const RemotePress(RemoteKey.select, isRepeat: false));
     }
 
