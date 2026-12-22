@@ -246,7 +246,7 @@ Not yet checked: how surround sound is output; the number and media keys of the 
 
 The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
 
-Sideloading comes first. It needs Developer Mode on the TV, and the Frame accepts the free Tizen developer certificate with no Samsung account. Samsung's Tizen 10 emulator refuses it, so newer TVs may need a Samsung certificate. The author key must be backed up: with a different key the TV refuses updates, and reinstalling loses the app's data.
+Sideloading comes first. It needs Developer Mode on the TV, and the Frame accepts the free Tizen developer certificate with no Samsung account. Samsung's Tizen 10 emulator refuses it, so newer TVs may need a Samsung certificate. The author key must be backed up: with a different key the TV refuses updates, and reinstalling loses the app's data. The free certificates hang on an authority that ends on 1 January 2027. The TV took a distributor certificate that ended in 2022, so it does not seem to look at the date; try an update after that day before anyone relies on it.
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
