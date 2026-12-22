@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/components/tv_keyboard.dart';
+import 'package:client/scope.dart';
+import 'package:client/screens/search_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -111,6 +115,28 @@ void main() {
     await ctx.press([right, select]);
     expect(titles(tester), ['Suggestions']);
     expect(highlighted(tester), 'Film 80');
+    await ctx.finish();
+  });
+
+  testWidgets('leaves the remote where it went while an earlier search was on its way', (tester) async {
+    final ctx = TestContext(tester, answers());
+    await ctx.start();
+    final held = ctx.server.answers['GET /UserViews'] = Completer<Object?>();
+    await ctx.press([up, left, select]);
+    SessionScope.of(tester.element(find.byType(SearchView))).preferences.rememberSearch('a');
+    await ctx.settle();
+
+    await ctx.press([...toResults, select]);
+    await ctx.press([left]);
+    held.complete(
+      newPage([
+        {'Id': 'films', 'CollectionType': 'movies'},
+      ]),
+    );
+    await ctx.settle();
+
+    expect(titles(tester), ['Films', 'People']);
+    expect(highlighted(tester), isNull);
     await ctx.finish();
   });
 

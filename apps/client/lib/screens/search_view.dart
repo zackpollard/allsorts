@@ -151,7 +151,10 @@ class _SearchViewState extends State<SearchView> {
     _wait?.cancel();
     setState(() => _term = term);
     await _find(term);
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _results.requestFocus() : null);
+    // Unless the remote went elsewhere meanwhile.
+    if (mounted && _results.hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _results.requestFocus() : null);
+    }
   }
 
   void _remember() {
