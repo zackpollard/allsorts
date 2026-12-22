@@ -277,8 +277,8 @@ class _DetailsViewState extends State<_DetailsView> {
           summons: _playedOn == null ? null : _lastPlayed,
           onSelect: () => _goOn(item, position),
         ),
-      if (_item.hasTrailer ? () => unawaited(_playTrailers()) : trailerElsewhere(context, _item) case final VoidCallback onSelect
-          when _session.profile.canPlayMedia)
+      if (_item.hasTrailer ? () => unawaited(_playTrailers()) : trailerElsewhere(context, _item)
+          case final VoidCallback onSelect when _session.profile.canPlayMedia)
         RowAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: onSelect),
       if (_canPlay && _item.isHolder)
         RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, _item))),

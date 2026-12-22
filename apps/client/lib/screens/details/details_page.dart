@@ -19,12 +19,14 @@ class DetailsPage extends StatelessWidget {
     required this.heading,
     required this.canOpenHeading,
     required this.actions,
+    this.note,
     this.onPlay,
     this.choices = const [],
     this.sections = const [],
     this.theme,
   });
 
+  static const _noteHeight = 56.0;
   static const _buttonsHeight = 64.0;
   static const _choicesHeight = 54.0;
   static const _space = 18.0;
@@ -40,6 +42,9 @@ class DetailsPage extends StatelessWidget {
 
   /// Whether the heading has a story to open.
   final bool canOpenHeading;
+
+  /// How things stand, right above the buttons. Up to two lines.
+  final Widget? note;
   final List<RowAction> actions;
 
   /// For the play key anywhere above the rows. Returns whether it was used.
@@ -96,6 +101,16 @@ class DetailsPage extends StatelessWidget {
                 canFocus: canOpenHeading,
                 builder: (node, {required isAutofocused}) => heading(node),
               ),
+              if (note case final Widget note)
+                _top(
+                  id: 'note',
+                  height: _noteHeight,
+                  canFocus: false,
+                  builder: (_, {required isAutofocused}) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                    child: Align(alignment: AlignmentDirectional.topStart, child: note),
+                  ),
+                ),
               _top(
                 id: 'actions',
                 height: _buttonsHeight + (choices.isEmpty ? _space : 0),
