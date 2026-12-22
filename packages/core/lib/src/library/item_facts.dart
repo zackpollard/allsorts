@@ -109,6 +109,8 @@ extension ItemFacts on BaseItemDto {
 }
 
 extension VersionFacts on MediaSourceInfo {
+  MediaStream? get videoStream => mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
+
   /// Subtitles in files beside the video.
   List<MediaStream> get subtitleFiles => [
     ...mediaStreams.where((stream) => stream.type == MediaStreamType.subtitle && (stream.isExternal ?? false)),

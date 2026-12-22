@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../library/item_facts.dart';
 import '../ports.dart';
 import '../preferences.dart';
 
@@ -56,7 +57,7 @@ class ShownRanges {
 
   /// Null for a video without HDR.
   static String? _kindOf(MediaSourceInfo? source) {
-    final video = source?.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
+    final video = source?.videoStream;
     return video?.videoRange == VideoRange.hdr ? '${video!.codec} ${video.videoRangeType?.value}' : null;
   }
 

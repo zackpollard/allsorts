@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 import 'device_profile.dart';
@@ -96,7 +97,7 @@ class PlaybackPlanner {
         deviceProfile: mapDeviceProfile(
           _capabilities,
           maxBitrate: request.maxBitrate,
-          video: request.source.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull,
+          video: request.source.videoStream,
           isConverted: !isCopyAllowed,
           isLive: request.source.isInfiniteStream ?? false,
           choices: _choices,

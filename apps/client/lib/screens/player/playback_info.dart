@@ -131,7 +131,7 @@ List<(String label, String value)> describePlayback(
   int? measuredBitrate,
 }) {
   final source = state.source;
-  final video = source?.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
+  final video = source?.videoStream;
   final isPictureKept = conversion?.isVideoDirect ?? true;
   final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
   final rows = [
