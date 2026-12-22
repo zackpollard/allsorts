@@ -36,10 +36,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       await request.response.close();
     });
-    final sut = IoTransport(
-      responseTimeout: const Duration(milliseconds: 50),
-      openingTimeout: const Duration(seconds: 5),
-    );
+    final sut = IoTransport(responseTimeout: const Duration(milliseconds: 50));
     addTearDown(sut.close);
     return sut.send(
       ApiRequest(method: 'POST', uri: Uri.parse('http://127.0.0.1:${server.port}$path'), headers: const {}),

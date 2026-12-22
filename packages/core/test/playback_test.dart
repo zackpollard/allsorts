@@ -153,6 +153,8 @@ class TestContext {
     Duration length = _length,
     Object? playbackInfo,
     PlayerTurns? turns,
+    OpenStreams? streams,
+    String address = 'http://server',
     this.relay,
     Map<String, Object?> video = const {'Codec': 'h264'},
     Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
@@ -205,13 +207,15 @@ class TestContext {
         ],
       },
     });
+    final client = server.client(address: address);
     sut = Playback(
-      client: server.client(),
+      client: client,
       player: player,
-      planner: PlaybackPlanner(client: server.client(), capabilities: testCapabilities),
-      reporter: PlaybackReporter(client: server.client(), logger: logger, queue: queue, onStopped: () => stops++),
+      planner: PlaybackPlanner(client: client, capabilities: testCapabilities),
+      reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: () => stops++),
       logger: logger,
       turns: turns,
+      streams: streams,
       relay: relay,
       ranges: ranges,
       now: () => now,

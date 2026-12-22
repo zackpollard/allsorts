@@ -77,6 +77,7 @@ export 'src/playback/growing_session.dart';
 export 'src/playback/languages.dart';
 export 'src/playback/live_stats.dart';
 export 'src/playback/offers.dart';
+export 'src/playback/open_streams.dart';
 export 'src/playback/planner.dart';
 export 'src/playback/playback.dart';
 export 'src/playback/playback_director.dart';

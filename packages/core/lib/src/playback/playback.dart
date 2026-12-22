@@ -10,6 +10,7 @@ import '../observable.dart';
 import '../ports.dart';
 import 'growing_session.dart';
 import 'live_stats.dart';
+import 'open_streams.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
@@ -114,6 +115,7 @@ class Playback {
     required PlaybackReporter reporter,
     required Logger logger,
     PlayerTurns? turns,
+    OpenStreams? streams,
     PlaylistRelay? relay,
     ShownRanges? ranges,
     DateTime Function()? now,
@@ -125,6 +127,7 @@ class Playback {
        _reporter = reporter,
        _logger = logger,
        _turns = turns ?? PlayerTurns(),
+       _streams = streams ?? OpenStreams(),
        _now = now ?? DateTime.now;
 
   final JellyfinClient _client;
@@ -137,6 +140,7 @@ class Playback {
   final PlaybackReporter _reporter;
   final Logger _logger;
   final PlayerTurns _turns;
+  final OpenStreams _streams;
   final DateTime Function() _now;
 
   final state = Observable(const PlaybackState());
@@ -222,10 +226,6 @@ class Playback {
 
   String? _entryId;
   double _loudness = 1;
-
-  /// What may hold a tuner for a moment still: streams the server is getting ready, also for
-  /// videos that were left meanwhile, and channels it was told to end.
-  final _tunersInUse = <Future<void>>{};
 
   /// What the line can carry, as far as anyone knows.
   int? _measuredBitrate;
@@ -909,36 +909,52 @@ class Playback {
   }
 
   /// Asks the server for a stream. Returns null when that came too late, after giving the stream back.
-  Future<PlaybackPlan?> _prepare(PlaybackRequest request, bool Function() isStale) async {
-    final others = [..._tunersInUse];
-    final done = Completer<void>();
-    _tunersInUse.add(done.future);
-    try {
-      PlaybackPlan plan;
+  ///
+  /// Whoever watches waits only for so long. The request itself goes on, because nothing but its answer tells what to
+  /// give back.
+  Future<PlaybackPlan?> _prepare(PlaybackRequest request, bool Function() isStale) {
+    final others = _streams.awaitedOn(_client.baseUrl);
+    var isLate = false;
+    final answer = _ask(request, others: others, isStale: () => isLate || isStale());
+    final inTime = answer.timeout(
+      openingLimit,
+      onTimeout: () {
+        isLate = true;
+        throw const ServerUnreachable('Still opening');
+      },
+    );
+    _streams.add(_client, answer, awaited: inTime);
+    return inTime;
+  }
+
+  Future<PlaybackPlan?> _ask(
+    PlaybackRequest request, {
+    required Set<Future<void>> others,
+    required bool Function() isStale,
+  }) async {
+    for (final other in {...others}) {
+      unawaited(other.whenComplete(() => others.remove(other)));
+    }
+    while (true) {
       try {
-        plan = await _planner.plan(request);
+        final plan = await _planner.plan(request);
+        if (!isStale()) {
+          return plan;
+        }
+
+        await _reporter.abandon(PlaybackSnapshot.unused(itemId: request.itemId, plan: plan));
+        return null;
       } on RequestRejected {
-        // The last tuner may still be on its way back from a channel that was left or passed over.
+        // A tuner may still be on its way back from a channel that was left or passed over.
         if (others.isEmpty || isStale()) {
           rethrow;
         }
 
-        await Future.wait(others);
+        await Future.any(others);
         if (isStale()) {
           return null;
         }
-
-        plan = await _planner.plan(request);
       }
-      if (!isStale()) {
-        return plan;
-      }
-
-      await _reporter.abandon(PlaybackSnapshot.unused(itemId: request.itemId, plan: plan));
-      return null;
-    } finally {
-      done.complete();
-      _tunersInUse.remove(done.future);
     }
   }
 
@@ -1034,8 +1050,7 @@ class Playback {
     await _turns.take(() async => session?.close());
     // This report is what gives the tuner back, and the server may have no other for the next channel.
     if (plan?.source.liveStreamId != null) {
-      _tunersInUse.add(report!);
-      unawaited(report.whenComplete(() => _tunersInUse.remove(report)));
+      _streams.add(_client, report!);
       await report.timeout(tunerReturnLimit, onTimeout: () {});
     }
   }

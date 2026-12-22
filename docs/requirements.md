@@ -53,11 +53,12 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - What was chosen last is what plays. An answer that comes late changes nothing, and neither does one that comes after someone has left.
 - All of this works while a channel is still opening, and after one could not be opened.
 - A channel may take more than a minute to open. Its name and programme are on the screen meanwhile.
-- The server has the tuner back as soon as someone leaves a channel, also one that was still opening. Most servers have only a few. It can need several seconds for that, so a channel that is refused meanwhile is asked for once more when the last one is really over.
+- The server has the tuner back as soon as someone leaves a channel. Most servers have only a few. It can need several seconds for that, so a channel that is refused meanwhile is asked for again as soon as one is really over.
+- A channel that was still opening goes back as well, however long the server takes for it. After three minutes the client says that it does not work, but it never hangs up on that request, not even when someone leaves, changes the channel or the person, or signs out: only the answer says what to give back, and without it the channel stays open for hours. None of this keeps the next channel waiting.
 - After an hour of pause the tuner goes back as well. Carrying on opens the channel again.
 - Leaving a channel that is being recorded leaves the recording alone, also when someone leaves the whole app. The server counts a viewer twice who closes the web socket before it has dealt with the last report, which takes it about two seconds, and then takes the stream away from the recording. So the report goes first, and the socket is closed when it has been answered, or after 3 seconds. Closing the app waits for the same, so it can take that long.
 
-**Check:** with two tuners, go up five channels quickly, then back to the first. Leave a channel before its picture is there, and see on the server that no tuner is taken. Choose a channel that does not work, and go on from there with the channel keys. Leave the app on a channel that is being recorded, and see on the server that the recording keeps growing.
+**Check:** with two tuners, go up five channels quickly, then back to the first. Leave a channel before its picture is there, and see on the server that no tuner is taken. Do the same with a channel that the server examines for more than three minutes, once after it says that it does not work, and once by going to another person at once. Choose a channel that does not work, and go on from there with the channel keys. Leave the app on a channel that is being recorded, and see on the server that the recording keeps growing.
 
 ### LTV-5: the guide
 

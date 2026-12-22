@@ -123,6 +123,41 @@ void main() {
       expect(ctx.player.sessions, isEmpty);
     });
 
+    test('when the server is ready long after whoever watched was told', () async {
+      final timers = HeldTimers();
+      final tuning = Completer<Object?>();
+      final ctx = TestContext(playbackInfo: tuning);
+      unawaited(timers.run(() => ctx.sut.start(_channel)));
+      await timers.elapse(openingLimit);
+      expect((ctx.phase, ctx.sut.state.value.problem), (PlaybackPhase.failed, PlaybackProblem.serverUnreachable));
+
+      await ctx.sut.stop();
+      tuning.complete(_opened);
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, isReturned);
+      expect(ctx.player.sessions, isEmpty);
+    });
+
+    test('when someone leaves just as the server is ready', () async {
+      // Between the answer and the player there are some turns of the event queue, and any of them may bring a key.
+      for (var turns = 0; turns < 20; turns++) {
+        final tuning = Completer<Object?>();
+        final ctx = TestContext(playbackInfo: tuning);
+        unawaited(ctx.sut.start(_channel));
+        await ctx.settle();
+
+        tuning.complete(_opened);
+        for (var turn = 0; turn < turns; turn++) {
+          await Future<void>.value();
+        }
+        await ctx.sut.stop();
+        await ctx.settle();
+
+        expect(ctx.bodies('/Sessions/Playing/Stopped'), hasLength(1), reason: 'after $turns turns');
+      }
+    });
+
     test('when the player does not even open', () async {
       final ctx = _RefusingContext();
 
@@ -151,6 +186,25 @@ void main() {
     expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
   });
 
+  test('asks again as soon as one of several tuners is back', () async {
+    final slow = Completer<Object?>();
+    final quick = Completer<Object?>();
+    final ctx = TestContext(playbackInfo: Sequence([slow, quick, 500, _opened]));
+    for (var i = 0; i < 3; i++) {
+      unawaited(ctx.sut.start(_channel));
+      await ctx.settle();
+    }
+    expect(ctx.phase, PlaybackPhase.loading);
+
+    quick.complete(_opened);
+    await ctx.settle();
+
+    expect(ctx.phase, PlaybackPhase.playing);
+    slow.complete(_opened);
+    await ctx.settle();
+    expect(ctx.bodies('/Sessions/Playing/Stopped'), hasLength(2));
+  });
+
   test('asks again when the only tuner was still on its way back', () async {
     final tuning = Completer<Object?>();
     final ctx = TestContext(playbackInfo: Sequence([tuning, 500, _opened]));
@@ -165,6 +219,94 @@ void main() {
 
     expect(ctx.phase, PlaybackPhase.playing);
     expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+  });
+
+  group('while the server is still busy with a channel that was left', () {
+    late HeldTimers timers;
+    late TestContext ctx;
+    late Completer<Object?> tuning;
+
+    /// Leaves a channel after a while. The server refuses the next one.
+    Future<void> leave({required Duration after}) async {
+      timers = HeldTimers();
+      tuning = Completer();
+      ctx = TestContext(playbackInfo: Sequence([tuning, 500, _opened]));
+      unawaited(timers.run(() => ctx.sut.start(_channel)));
+      await timers.elapse(after);
+      unawaited(timers.run(() => ctx.sut.start(_channel)));
+      await ctx.settle();
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(greaterThan(1)));
+    }
+
+    test('waits for its tuner, but only until that takes too long', () async {
+      await leave(after: const Duration(minutes: 1));
+      expect(ctx.phase, PlaybackPhase.loading);
+
+      await timers.elapse(openingLimit - const Duration(minutes: 1));
+
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('does not wait for it once it has taken too long', () async {
+      await leave(after: openingLimit);
+
+      expect(ctx.phase, PlaybackPhase.failed);
+      expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+    });
+  });
+
+  group('someone else', () {
+    /// Goes to a channel while another person's is still opening. The server has one tuner.
+    Future<TestContext> takeOver({required String address}) async {
+      final streams = OpenStreams();
+      final tuning = Completer<Object?>();
+      final first = TestContext(playbackInfo: tuning, streams: streams);
+      final next = TestContext(playbackInfo: Sequence([500, _opened]), streams: streams, address: address);
+      unawaited(first.sut.start(_channel));
+      await first.settle();
+      await first.sut.stop();
+
+      unawaited(next.sut.start(_channel));
+      await next.settle();
+      tuning.complete(_opened);
+      await next.settle();
+      expect(first.bodies('/Sessions/Playing/Stopped'), hasLength(1));
+      return next;
+    }
+
+    test('gets the tuner that the last person left', () async {
+      final ctx = await takeOver(address: 'http://server');
+
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('does not wait for the tuner of another server', () async {
+      final ctx = await takeOver(address: 'http://elsewhere');
+
+      expect(ctx.phase, PlaybackPhase.failed);
+    });
+  });
+
+  group('OpenStreams', () {
+    test('knows when a sign-in has nothing left to give back, however long that takes', () async {
+      final server = FakeServer();
+      final opening = Completer<void>();
+      final sut = OpenStreams()
+        ..add(server.client(token: 'a'), opening.future, awaited: Future.value())
+        ..add(server.client(token: 'b'), Completer<void>().future);
+      await pumpEventQueue();
+      expect(sut.awaitedOn(server.client().baseUrl), hasLength(1));
+      var isReturned = false;
+      unawaited(sut.whenReturned('a').then((_) => isReturned = true));
+      await pumpEventQueue();
+      expect(isReturned, isFalse);
+
+      opening.completeError(const ServerUnreachable('gone'));
+      await pumpEventQueue();
+
+      expect(isReturned, isTrue);
+    });
   });
 
   test('does not ask a second time when nothing else was tuned in', () async {

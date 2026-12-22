@@ -22,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'live_tv_server.dart' show newChannel;
 
 Account _newAccount(String id, String name, {String? pin}) => Account(
   serverId: 's1',
@@ -333,6 +334,41 @@ void main() {
       expect(find.byType(PlayerScreen), findsOneWidget);
       await ctx.finish();
     });
+  });
+
+  group('a channel that is still opening is given back before the sign-in ends', () {
+    for (final (name, isThere) in [('of whoever is there', true), ('of someone who has left', false)]) {
+      testWidgets(name, (tester) async {
+        final (zed, amy) = (_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy'));
+        final ctx = await _start(tester, [amy, zed], isAskingWho: false);
+        final opening = Completer<Object?>();
+        ctx.server.answers.addAll({'POST /Items/c1/PlaybackInfo': opening, 'POST /Sessions/Playing/Stopped': 204});
+        await ctx.play(newChannel(1));
+
+        if (isThere) {
+          unawaited(ctx.session.signOut());
+        } else {
+          await ctx.services.accounts.activate(amy);
+          await ctx.settle();
+          unawaited(ctx.services.signOut(zed));
+        }
+        await ctx.settle();
+        expect(ctx.services.accounts.all.value.single.userName, 'Amy');
+        expect(ctx.server.to('/Sessions/Logout'), isEmpty);
+        opening.complete({
+          'MediaSources': [
+            {'Id': 'live1', 'LiveStreamId': 'tuner1', 'TranscodingUrl': '/videos/c1/live.m3u8'},
+          ],
+        });
+        await ctx.settle();
+
+        const last = ['/Sessions/Playing/Stopped', '/Sessions/Logout'];
+        final ends = ctx.server.requests.where((request) => last.contains(request.uri.path));
+        expect([for (final request in ends) request.uri.path], last);
+        expect([for (final request in ends) request.headers['Authorization']], everyElement(contains('token-u1')));
+        await ctx.finish();
+      });
+    }
   });
 
   group('switching from a page', () {

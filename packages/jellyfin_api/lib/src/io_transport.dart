@@ -11,30 +11,23 @@ const _backgroundDecodeBytes = 32 * 1024;
 const _connectTimeout = Duration(seconds: 8);
 const _responseTimeout = Duration(seconds: 30);
 
-/// The server may examine a channel for more than a minute before it answers. Whoever hangs up meanwhile never
-/// learns what to give back, and the tuner stays taken.
-const _openingTimeout = Duration(minutes: 3);
-
 class IoTransport implements ApiTransport {
-  IoTransport({
-    HttpClient? client,
-    Duration responseTimeout = _responseTimeout,
-    Duration openingTimeout = _openingTimeout,
-  }) : _client = client ?? HttpClient(),
-       _patience = responseTimeout,
-       _openingPatience = openingTimeout {
+  IoTransport({HttpClient? client, Duration responseTimeout = _responseTimeout})
+    : _client = client ?? HttpClient(),
+      _patience = responseTimeout {
     _client.connectionTimeout = _connectTimeout;
   }
 
   final HttpClient _client;
   final Duration _patience;
-  final Duration _openingPatience;
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
+    // The server may examine a channel for many minutes before it answers. Whoever hangs up meanwhile never learns what
+    // to give back, and the tuner stays taken.
     final isOpening = request.uri.path.endsWith('/PlaybackInfo');
     try {
-      return await _send(request).timeout(isOpening ? _openingPatience : _patience);
+      return await (isOpening ? _send(request) : _send(request).timeout(_patience));
     } on TimeoutException {
       throw const ServerUnreachable('No answer in time');
     } on IOException catch (error) {

@@ -35,6 +35,7 @@ class Services {
   final FileReader files;
   final DateTime Function() now;
   final playerTurns = PlayerTurns();
+  final openStreams = OpenStreams();
   final _checking = <String>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
@@ -58,14 +59,16 @@ class Services {
   ReadingPreferences? readingOf(Account? account) =>
       account == null ? null : ReadingPreferences(platform.store, account.id);
 
-  /// Ends a sign-in on the server too, but signs out here even when that fails.
+  /// Ends a sign-in on the server too, but signs out here even when that fails. The server hears of it once it has
+  /// back what it opened, which can take minutes for a channel that nobody waited for.
   Future<void> signOut(Account account) async {
     if (!account.isSignedOut) {
       final client = createClient(account.baseUrl, token: account.token);
       unawaited(
-        client.session.reportSessionEnded().onError<Exception>(
-          (error, _) => logger.debug('Server did not end the session: $error'),
-        ),
+        openStreams
+            .whenReturned(account.token)
+            .then((_) => client.session.reportSessionEnded())
+            .onError<Exception>((error, _) => logger.debug('Server did not end the session: $error')),
       );
     }
     await accounts.remove(account);
@@ -345,6 +348,7 @@ class Session {
         ),
         logger: _services.logger,
         turns: _services.playerTurns,
+        streams: _services.openStreams,
         relay: _services.platform.relay,
         ranges: _services.shownRanges,
         now: _services.now,
