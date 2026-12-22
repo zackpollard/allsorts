@@ -1313,6 +1313,23 @@ void main() {
       expect(ctx.notices.last, GroupNoticeKind.over);
     });
 
+    check('and a viewer who leaves stay out, even when the server lets them in before it answers', (ctx) async {
+      await ctx.watch();
+      final slow = ctx.server.answers['POST /SyncPlay/Join'] = Completer<Object?>();
+      ctx.line
+        ..drop()
+        ..open();
+      await ctx.time.settle();
+
+      await ctx.sut.leave();
+      await ctx.welcome();
+      slow.complete(null);
+      await ctx.time.settle();
+
+      expect(ctx.sut.group.value, isNull);
+      expect(ctx.player.director, isNull);
+    });
+
     check('at the end of a video does not cost the group, although the next one starts alone', (ctx) async {
       await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
       ctx.server.answers['POST /SyncPlay/NextItem'] = const ServerUnreachable('');

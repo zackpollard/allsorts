@@ -267,9 +267,7 @@ class SyncPlay implements PlaybackDirector {
     _measuring?.cancel();
     _measuring = Timer.periodic(clockInterval, (_) => unawaited(_measure()));
     unawaited(_ping());
-    if (_isWaitingToEnter) {
-      _answer!.complete(GroupNoticeKind.joined);
-    }
+    _answer!.complete(GroupNoticeKind.joined);
     _tell(loss == null ? GroupNoticeKind.joined : GroupNoticeKind.returned, group.value!.name);
   }
 
@@ -306,7 +304,7 @@ class SyncPlay implements PlaybackDirector {
     final fields = data is Map<String, Object?> ? data : const <String, Object?>{};
     final type = GroupUpdateType('${event.fields['Type']}');
     if (type == GroupUpdateType.groupJoined) {
-      return _answer == null ? null : _onJoined(GroupInfoDto(fields));
+      return _isWaitingToEnter ? _onJoined(GroupInfoDto(fields)) : null;
     }
 
     if (_isWaitingToEnter) {
