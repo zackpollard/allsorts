@@ -198,8 +198,9 @@ class Playback {
   String? _entryId;
   double _loudness = 1;
 
-  /// Streams the server is getting ready, also for videos that were left meanwhile.
-  final _preparing = <Future<void>>{};
+  /// What may hold a tuner for a moment still: streams the server is getting ready, also for
+  /// videos that were left meanwhile, and channels it was told to end.
+  final _tunersInUse = <Future<void>>{};
 
   /// What the line can carry, as far as anyone knows.
   int? _measuredBitrate;
@@ -835,15 +836,15 @@ class Playback {
 
   /// Asks the server for a stream. Returns null when that came too late, after giving the stream back.
   Future<PlaybackPlan?> _prepare(PlaybackRequest request, bool Function() isStale) async {
-    final others = [..._preparing];
+    final others = [..._tunersInUse];
     final done = Completer<void>();
-    _preparing.add(done.future);
+    _tunersInUse.add(done.future);
     try {
       PlaybackPlan plan;
       try {
         plan = await _planner.plan(request);
       } on RequestRejected {
-        // The last tuner may still be on its way back from a channel that was passed over.
+        // The last tuner may still be on its way back from a channel that was left or passed over.
         if (others.isEmpty || isStale()) {
           rethrow;
         }
@@ -863,7 +864,7 @@ class Playback {
       return null;
     } finally {
       done.complete();
-      _preparing.remove(done.future);
+      _tunersInUse.remove(done.future);
     }
   }
 
@@ -959,7 +960,9 @@ class Playback {
     await _turns.take(() async => session?.close());
     // This report is what gives the tuner back, and the server may have no other for the next channel.
     if (plan?.source.liveStreamId != null) {
-      await report!.timeout(tunerReturnLimit, onTimeout: () {});
+      _tunersInUse.add(report!);
+      unawaited(report.whenComplete(() => _tunersInUse.remove(report)));
+      await report.timeout(tunerReturnLimit, onTimeout: () {});
     }
   }
 

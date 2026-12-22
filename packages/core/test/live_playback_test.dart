@@ -133,6 +133,24 @@ void main() {
     });
   });
 
+  test('asks again when the server took long to end the last channel', () async {
+    final timers = HeldTimers();
+    final stopping = Completer<Object?>();
+    final ctx = TestContext(playbackInfo: Sequence([_opened, 500, _opened]));
+    ctx.server.answers['POST /Sessions/Playing/Stopped'] = stopping;
+    await timers.run(() => ctx.sut.start(_channel));
+
+    unawaited(timers.run(() => ctx.sut.start(_channel)));
+    await timers.elapse(tunerReturnLimit);
+    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(2));
+    expect(ctx.phase, PlaybackPhase.loading);
+    stopping.complete(null);
+    await ctx.settle();
+
+    expect(ctx.phase, PlaybackPhase.playing);
+    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+  });
+
   test('asks again when the only tuner was still on its way back', () async {
     final tuning = Completer<Object?>();
     final ctx = TestContext(playbackInfo: Sequence([tuning, 500, _opened]));
