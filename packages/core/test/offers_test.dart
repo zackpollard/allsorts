@@ -272,6 +272,18 @@ void main() {
         expect(ctx.sut.offer.value, isA<NextOffer>());
       });
 
+      test('asks nothing about an audiobook', () async {
+        final ctx = newContextWithChapters(const []);
+        final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+        ctx.server.answers['GET /Items/e1'] = {...item, 'MediaType': 'Audio'};
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        await ctx.wait(Duration.zero);
+
+        expect(ctx.sut.chapters.value, isNotEmpty);
+        expect(ctx.sut.offer.value, isNull);
+      });
+
       test('believes the server about the kinds it found', () async {
         final ctx = newContextWithChapters([intro]);
         await ctx.sut.play(BaseItemDto(newItem('e1')));

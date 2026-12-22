@@ -63,7 +63,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   bool _hasQueue = false;
 
   /// More time before the sleep timer stops the music.
-  Offer? _offer;
+  SleepOffer? _offer;
 
   /// Stays when the music is over, for as long as this screen takes to go away.
   late BaseItemDto _song = _music.song.value!;
@@ -115,8 +115,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   void _refresh([BaseItemDto? song]) {
-    final isOfferNew = _offer == null && _player.offer.value != null;
-    _offer = _player.offer.value;
+    final offer = _player.offer.value;
+    final isOfferNew = _offer == null && offer is SleepOffer;
+    _offer = offer is SleepOffer ? offer : null;
     setState(() => _song = song ?? _song);
     // What the remote was in may be gone, because the next song has no lyrics.
     final isLost =
@@ -261,11 +262,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     switch (press.key) {
       case RemoteKey.up when _buttonsNode.hasFocus:
         _timelineNode.requestFocus();
-      case RemoteKey.up when _timelineNode.hasFocus:
+      case RemoteKey.up when _timelineNode.hasFocus && _offer != null:
+        _offerNode.requestFocus();
+      case RemoteKey.up when _timelineNode.hasFocus || _offerNode.hasFocus:
         _sideNode?.requestFocus();
       case RemoteKey.down when _timelineNode.hasFocus:
-        _buttonsNode.requestFocus();
-      case RemoteKey.up || RemoteKey.down when _offerNode.hasFocus:
         _buttonsNode.requestFocus();
       case RemoteKey.down when !_buttonsNode.hasFocus:
         _timelineNode.requestFocus();
@@ -312,7 +313,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               ],
             ),
           ),
-          if (_offer case final Offer offer)
+          if (_offer case final SleepOffer offer)
             Positioned(
               top: 44,
               right: Sizes.gutter,

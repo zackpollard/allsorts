@@ -865,20 +865,20 @@ class QueuePlayer {
     if (!_hasExtras && playback.state.value.phase != PlaybackPhase.failed) {
       _hasExtras = true;
       final attempt = _attempt;
-      final PlaybackState(:item, :source, :duration) = playback.state.value;
+      final source = playback.state.value.source;
       final (segments, _) = await (_getSegments(source), _loadChapters()).wait;
-      if (attempt != _attempt || source?.id != playback.state.value.source?.id) {
-        return;
+      if (attempt == _attempt && source?.id == playback.state.value.source?.id) {
+        final known = {for (final segment in segments) segment.type};
+        _offers.begin([...segments, ..._getNamedParts().where((part) => !known.contains(part.type))]);
       }
-
-      final known = {for (final segment in segments) segment.type};
-      final named = findNamedParts(
-        chapters.value,
-        duration: duration,
-        isEpisode: item?.type == BaseItemKind.episode,
-      ).where((part) => !known.contains(part.type));
-      _offers.begin([...segments, ...named]);
     }
+  }
+
+  /// Audiobooks have an opening and an end as well, but nobody is asked about those.
+  List<Segment> _getNamedParts() {
+    final PlaybackState(:item, :duration) = playback.state.value;
+    final isEpisode = item?.type == BaseItemKind.episode;
+    return _isHeard ? const [] : findNamedParts(chapters.value, duration: duration, isEpisode: isEpisode);
   }
 
   Future<void> _loadChapters() async {

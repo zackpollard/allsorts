@@ -297,6 +297,23 @@ void main() {
     });
   });
 
+  test('the sleep timer asks over a channel as well, and gives its tuner back', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = await watching(timers);
+      ctx.queuePlayer.sleep.stopIn(const Duration(seconds: 50));
+      await play(ctx, const Duration(seconds: 3));
+      expect(ctx.queuePlayer.offer.value, const SleepOffer(secondsLeft: 50));
+
+      ctx.now = ctx.now.add(const Duration(seconds: 50));
+      await ctx.queuePlayer.tick();
+      await pumpEventQueue();
+
+      expect(ctx.watch.channel.value, isNull);
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('LiveStreamId', 'tuner1'));
+    });
+  });
+
   group('behind', () {
     test('is about the channel on screen, and not about the one before', () async {
       final timers = HeldTimers();

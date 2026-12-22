@@ -110,7 +110,9 @@ void main() {
     sleep.stopIn(const Duration(seconds: 58));
     await ctx.settle();
     await ctx.shoot('sleep_music');
-    await ctx.press([select]);
+    await ctx.press([down, down]);
+    expect(_button(tester), 'More');
+    await ctx.press([up, up, select]);
     expect(sleep.left!.inMinutes, 10);
     expect(_button(tester), 'More', reason: 'the remote is back where it was');
 
