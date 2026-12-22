@@ -79,6 +79,29 @@ void main() {
       });
     });
 
+    group('two detectors on the server', () {
+      Segment part(int start, int end, [MediaSegmentType type = MediaSegmentType.intro]) => Segment(
+        type: type,
+        start: Duration(seconds: start),
+        end: Duration(seconds: end),
+      );
+
+      test('that disagree about the intro ask once', () {
+        sut.begin([part(30, 60), part(31, 63)]);
+
+        sut.dismiss(follow(_at(0, 30)).offer!);
+
+        expect(follow(_at(0, 32)).offer, isNull);
+        expect(follow(_at(0, 61)).offer, isNull);
+      });
+
+      test('lead past all of what both found', () {
+        sut.begin([part(30, 60), part(58, 63), part(10, 40, MediaSegmentType.recap)]);
+
+        expect(follow(_at(0, 45)).offer, isA<SkipOffer>().having((offer) => offer.segment.end, 'end', _at(1, 3)));
+      });
+    });
+
     group('the next episode', () {
       test('is offered when the credits start, instead of skipping them', () {
         expect(follow(_at(42, 59), next: _next).offer, isNull);

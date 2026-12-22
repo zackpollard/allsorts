@@ -64,10 +64,26 @@ class OfferWatch {
 
   /// For a new video, or another version of it.
   void begin([List<Segment> segments = const []]) {
-    _segments = [...segments]..sort((a, b) => a.start.compareTo(b.start));
+    _segments = _join(segments);
     _current = null;
     _last = null;
     _isSkipHidden = _isNextHidden = _hasOfferedNext = false;
+  }
+
+  /// Two detectors on a server find the same intro, and hardly ever agree about the second it starts.
+  static List<Segment> _join(List<Segment> segments) {
+    final joined = <Segment>[];
+    for (final segment in [...segments]..sort((a, b) => a.start.compareTo(b.start))) {
+      final same = joined.lastIndexWhere((other) => other.type == segment.type);
+      if (same < 0 || joined[same].end < segment.start) {
+        joined.add(segment);
+        continue;
+      }
+
+      final Segment(:type, :start, :end) = joined[same];
+      joined[same] = Segment(type: type, start: start, end: end > segment.end ? end : segment.end);
+    }
+    return joined;
   }
 
   /// Puts away what is offered now. The next episode is then not offered again during this video.
