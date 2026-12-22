@@ -495,10 +495,11 @@ void main() {
   });
 
   test('isOwnEcho knows songs played here and their albums, but nothing else', () async {
-    final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'AlbumId': 'al1'}));
+    final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'AlbumId': 'al1', 'ParentId': 'disc1'}));
     await ctx.sut.playAll(ctx.songs);
 
     expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'al1': false})), isTrue);
+    expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'disc1': false})), isTrue, reason: 'the server names its folder');
     expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'm1': false})), isFalse);
     expect(ctx.sut.isOwnEcho(newMarks(const {})), isFalse);
     expect(ctx.sut.isOwnEcho(const ServerEvent(SessionMessageType.libraryChanged, null)), isFalse);

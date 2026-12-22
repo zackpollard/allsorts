@@ -74,7 +74,7 @@ class MusicPlayer {
   /// The song whose lyrics turned out not to be there.
   String? _wordlessId;
 
-  /// Songs played lately and the albums they are on.
+  /// Songs played lately, the albums they are on and the folders they are in. The server names a song with its folder.
   final _heard = <String>{};
 
   PlaybackPhase get _phase => _player.playback.state.value.phase;
@@ -316,7 +316,7 @@ class MusicPlayer {
   }
 
   void _remember(BaseItemDto song) {
-    for (final id in [?song.albumId, ?song.id]) {
+    for (final id in [?song.parentId, ?song.albumId, ?song.id]) {
       _heard
         ..remove(id)
         ..add(id);
