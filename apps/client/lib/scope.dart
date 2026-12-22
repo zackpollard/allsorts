@@ -111,6 +111,18 @@ class Session {
     now: _services.now,
   );
 
+  late final details = DetailsLoader(
+    client: client,
+    library: library,
+    collections: collections,
+    logger: _services.logger,
+  );
+  late final people = People(client: client);
+  late final lineups = Lineups(client: client, library: library);
+  late final playlists = Playlists(client: client, library: library, userId: account.userId);
+  late final collections = Collections(client: client, library: library);
+  late final editor = ItemEditor(client: client, library: library);
+
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 

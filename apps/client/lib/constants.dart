@@ -43,3 +43,6 @@ const subtitleStep = Duration(milliseconds: 100);
 const heldSubtitleStep = Duration(milliseconds: 500);
 const pinLength = 4;
 const quickConnectLength = 6;
+
+/// More artists of one song than this would only be in the way.
+const artistLinkLimit = 3;

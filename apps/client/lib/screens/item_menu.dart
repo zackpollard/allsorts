@@ -5,11 +5,16 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/option_menu.dart';
+import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
+import 'attempt.dart';
+import 'details/media_info_page.dart';
+import 'item_dialogs.dart';
 import 'open_item.dart';
 import 'photos/photo_info.dart';
+import 'play_item.dart';
 
 class ItemAction {
   const ItemAction({required this.label, required this.icon, required this.onSelect});
@@ -20,47 +25,164 @@ class ItemAction {
 }
 
 /// What can be done with an item wherever it is shown, for when select is held down on it.
-List<ItemAction> itemActions(BuildContext context, BaseItemDto item) {
-  final session = SessionScope.of(context);
-  final library = session.library;
-  final player = session.player;
-  return [
-    if (item.isPlayable) ...[
-      ItemAction(
-        label: item.resumePosition > Duration.zero ? t('resume_now') : t('play'),
-        icon: AppIcons.play,
-        onSelect: () => player.play(item, from: item.resumePosition),
-      ),
-      if (item.resumePosition > Duration.zero)
-        ItemAction(label: t('play_from_start'), icon: AppIcons.replay, onSelect: () => player.play(item)),
-    ],
+///
+/// [special] is what only the list it is in can do, such as moving it within a playlist. [pageId] is what
+/// the page around it is about: nothing leads there again, and its own menu leaves out what has a button there.
+List<ItemAction> itemActions(
+  BuildContext context,
+  BaseItemDto item, {
+  List<ItemAction> special = const [],
+  String? pageId,
+}) => [
+  if (item.id != pageId) ..._playActions(context, item),
+  ...special,
+  if (item.id != pageId) ...[
     ItemAction(
       label: t('open_details'),
       icon: AppIcons.info,
       onSelect: () => item.type == BaseItemKind.photo ? showPhotoInfo(context, item) : openItem(context, item),
     ),
-    if (item.type != BaseItemKind.photo && item.type != BaseItemKind.photoAlbum)
-      ItemAction(
-        label: t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
-        icon: AppIcons.check,
-        onSelect: () => library.setPlayed(item.id!, isPlayed: !item.isPlayed),
-      ),
+    if (item.canMarkPlayed) playedAction(context, item),
+    if (item.canFavorite) favoriteAction(context, item),
+  ],
+  ..._listActions(context, item),
+  ..._linkActions(context, item, pageId: pageId),
+  ..._fileActions(context, item, isOwnPage: item.id == pageId),
+];
+
+List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
+  if (!canPlayItem(context, item)) {
+    return const [];
+  }
+
+  final player = SessionScope.of(context).player;
+  final isResumable = !item.isHolder && item.resumePosition > Duration.zero;
+  return [
     ItemAction(
-      label: t(item.isFavorite ? 'favorite_remove' : 'favorite_add'),
-      icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-      onSelect: () => library.setFavorite(item.id!, isFavorite: !item.isFavorite),
+      label: isResumable ? t('resume_now') : t('play'),
+      icon: AppIcons.play,
+      onSelect: () => playItem(context, item),
     ),
+    if (isResumable) ItemAction(label: t('play_from_start'), icon: AppIcons.replay, onSelect: () => player.play(item)),
+    if (item.isHolder)
+      ItemAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => shuffleItem(context, item)),
   ];
 }
 
-Future<void> showItemMenu(BuildContext context, BaseItemDto item) async {
+ItemAction playedAction(BuildContext context, BaseItemDto item) {
+  final library = SessionScope.of(context).library;
+  return ItemAction(
+    label: t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
+    icon: item.isPlayed ? AppIcons.watched : AppIcons.check,
+    onSelect: () => attempt(context, () => library.setPlayed(item.id!, isPlayed: !item.isPlayed)),
+  );
+}
+
+ItemAction favoriteAction(BuildContext context, BaseItemDto item) {
+  final library = SessionScope.of(context).library;
+  return ItemAction(
+    label: t(item.isFavorite ? 'favorite_remove' : 'favorite_add'),
+    icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+    onSelect: () => attempt(context, () => library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
+  );
+}
+
+List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
+  final session = SessionScope.of(context);
+  return [
+    if (item.canPlay && !item.isHolder && item.isInProgress)
+      ItemAction(
+        label: t('remove_from_continue'),
+        icon: AppIcons.close,
+        onSelect: () => attempt(context, () => session.editor.forgetPosition(item.id!)),
+      ),
+    if (item.canJoinPlaylist)
+      ItemAction(label: t('add_to_playlist'), icon: AppIcons.playlistAdd, onSelect: () => addToPlaylist(context, item)),
+    if (item.canJoinCollection && session.profile.canManageCollections)
+      ItemAction(
+        label: t('add_to_collection'),
+        icon: AppIcons.collection,
+        onSelect: () => addToCollection(context, item),
+      ),
+  ];
+}
+
+/// The way to whatever the item is part of.
+List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required String? pageId}) {
+  ItemAction? link(String label, IconData icon, BaseItemKind kind, String? id, {String? name}) =>
+      id == null || id == pageId || kind == item.type
+      ? null
+      : ItemAction(
+          label: label,
+          icon: icon,
+          onSelect: () => openItem(context, BaseItemDto.of(id: id, type: kind, name: name)),
+        );
+
+  final artists = item.artistItems.isEmpty ? item.albumArtists : item.artistItems;
+  return [
+    ?link(t('go_to_series'), AppIcons.series, BaseItemKind.series, item.seriesId, name: item.seriesName),
+    ?link(t('go_to_season'), AppIcons.folder, BaseItemKind.season, item.seasonId, name: item.seasonName),
+    ?link(t('go_to_album'), AppIcons.album, BaseItemKind.musicAlbum, item.albumId, name: item.album),
+    for (final artist in artists.take(artistLinkLimit))
+      ?link(
+        t('go_to_artist', {'name': artist.name ?? ''}),
+        AppIcons.person,
+        BaseItemKind.musicArtist,
+        artist.id,
+        name: artist.name,
+      ),
+  ];
+}
+
+/// About the files on the server. The most dangerous comes last.
+List<ItemAction> _fileActions(BuildContext context, BaseItemDto item, {required bool isOwnPage}) {
+  final isAdmin = SessionScope.of(context).profile.isAdministrator;
+  return [
+    if (item.mediaSources.isNotEmpty)
+      ItemAction(label: t('media_info'), icon: AppIcons.info, onSelect: () => openMediaInfo(context, item)),
+    if (isAdmin && item.canRefresh)
+      ItemAction(label: t('refresh'), icon: AppIcons.refresh, onSelect: () => refreshItem(context, item)),
+    if (isAdmin && item.mediaSources.any((source) => source.type == MediaSourceType.grouping))
+      ItemAction(label: t('split_versions'), icon: AppIcons.versions, onSelect: () => splitVersions(context, item)),
+    if (item.canDelete ?? false)
+      ItemAction(
+        label: t('delete'),
+        icon: AppIcons.delete,
+        onSelect: () => isOwnPage ? _deleteAndLeave(context, item) : deleteItem(context, item),
+      ),
+  ];
+}
+
+Future<void> _deleteAndLeave(BuildContext context, BaseItemDto item) async {
+  final navigator = Navigator.of(context);
+  final page = ModalRoute.of(context);
+  // Deleting takes a while, so someone may have left the page or gone on from it.
+  if (await deleteItem(context, item) && page != null && page.isActive) {
+    page.isCurrent ? navigator.pop() : navigator.removeRoute(page);
+  }
+}
+
+/// Opens at once with what the card knows. Some of it, such as whether the item may be deleted, takes a request.
+Future<void> showItemMenu(
+  BuildContext context,
+  BaseItemDto item, {
+  List<ItemAction> special = const [],
+  String? pageId,
+}) async {
+  final library = SessionScope.of(context).library;
   final logger = ServicesScope.of(context).logger;
-  final choice = await showOptions(
+  List<Option<ItemAction>> list(BaseItemDto item) => [
+    for (final action in itemActions(context, item, special: special, pageId: pageId))
+      Option(value: action, label: action.label, icon: action.icon),
+  ];
+
+  final choice = await showOptions<ItemAction>(
     context,
     title: item.name ?? '',
-    options: [
-      for (final action in itemActions(context, item)) Option(value: action, label: action.label, icon: action.icon),
-    ],
+    options: list(item),
+    update: item.id == pageId
+        ? null
+        : library.getItem(item.id!).then((full) => context.mounted ? list(full) : const []),
   );
   try {
     await choice?.value.onSelect();

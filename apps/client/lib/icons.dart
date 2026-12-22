@@ -76,6 +76,15 @@ abstract final class AppIcons {
   static const look = IconData(0xe2ea, fontFamily: _family);
   static const volume = IconData(0xe6c5, fontFamily: _family);
   static const muted = IconData(0xe6c4, fontFamily: _family);
+  static const genre = IconData(0xe40f, fontFamily: _family);
+  static const studio = IconData(0xe11b, fontFamily: _family);
+  static const tag = IconData(0xe39c, fontFamily: _family);
+  static const versions = IconData(0xe36d, fontFamily: _family);
+  static const series = IconData(0xe687, fontFamily: _family);
+  static const move = IconData(0xe627, fontFamily: _family);
+  static const refresh = IconData(0xe514, fontFamily: _family);
+  static const playlist = IconData(0xe4d4, fontFamily: _family);
+  static const playlistRemove = IconData(0xf0551, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }
