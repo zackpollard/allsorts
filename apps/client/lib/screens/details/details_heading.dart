@@ -10,11 +10,12 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import 'about_page.dart';
 import 'story.dart';
 
 /// What an item is: its name, the facts worth knowing first, and the start of its story. Select shows the rest.
 class DetailsHeading extends StatefulWidget {
-  const DetailsHeading({super.key, required this.item, this.version, required this.onSelect, required this.focusNode});
+  const DetailsHeading({super.key, required this.item, this.version, required this.focusNode});
 
   static const height = 372.0;
 
@@ -22,7 +23,6 @@ class DetailsHeading extends StatefulWidget {
 
   /// The version whose length and picture quality count. The item itself, unless told otherwise.
   final BaseItemDto? version;
-  final VoidCallback onSelect;
   final FocusNode focusNode;
 
   @override
@@ -57,6 +57,8 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   Widget build(BuildContext context) {
     final lines = [
       if (_item.type == BaseItemKind.episode) Text(_item.name ?? '', style: TextStyles.heading, maxLines: 1),
+      if (_item.type == BaseItemKind.musicVideo && _item.artists.isNotEmpty)
+        Text(_item.artists.join(', '), style: TextStyles.heading, maxLines: 1),
       if (_item.taglines.firstOrNull case final String tagline when tagline.isNotEmpty)
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 1),
       _Facts(
@@ -79,12 +81,13 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                 _inInset(_title()),
                 for (final line in lines) _inInset(Padding(padding: const EdgeInsets.only(top: 8), child: line)),
                 const SizedBox(height: 6),
-                Story(
-                  text: _item.overview,
-                  lineCount: lines.length > 3 ? 2 : 3,
-                  focusNode: widget.focusNode,
-                  onSelect: widget.onSelect,
-                ),
+                if (hasAbout(_item))
+                  Story(
+                    text: _item.overview,
+                    lineCount: lines.length > 3 ? 2 : 3,
+                    focusNode: widget.focusNode,
+                    onSelect: () => openAbout(context, _item),
+                  ),
               ],
             ),
           ),

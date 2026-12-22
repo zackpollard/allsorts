@@ -435,8 +435,8 @@ class _DetailsViewState extends State<_DetailsView> {
   Widget build(BuildContext context) => DetailsPage(
     backdrop: _item.backdrop ?? _item.wide,
     theme: _item,
-    heading: (node) =>
-        DetailsHeading(item: _item, version: _version, focusNode: node, onSelect: () => openAbout(context, _item)),
+    heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
+    canOpenHeading: hasAbout(_item),
     actions: _actions(),
     choices: _choices(),
     sections: _sections(),

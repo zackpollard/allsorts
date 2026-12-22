@@ -172,6 +172,41 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has nothing to open when nothing more is known', (tester) async {
+      final ctx = await TestContext.onPageOf(tester, newFilm(1));
+
+      await ctx.press([up, select]);
+
+      expect(find.text('More about this'), findsNothing);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says who made it, and where else there is a trailer', (tester) async {
+      final ctx = await TestContext.onPageOf(
+        tester,
+        newFilm(
+          1,
+          extra: const {
+            'Overview': 'A boat comes in.',
+            'Studios': [
+              {'Id': 's', 'Name': 'North Pier'},
+            ],
+            'RemoteTrailers': [
+              {'Url': 'https://www.youtube.com/watch?v=abc'},
+            ],
+          },
+        ),
+      );
+
+      await ctx.press([up, select]);
+
+      expect(find.text('A boat comes in.'), findsOneWidget);
+      expect(find.text('North Pier'), findsOneWidget);
+      expect(find.textContaining('youtu.be/abc'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('has numbers on its other parts', (tester) async {
       final ctx = await TestContext.onPageOf(tester, newFilm(1, extra: const {'PartCount': 3}), {
         'GET /Videos/m1/AdditionalParts': newPage([newFilm(80), newFilm(81)]),

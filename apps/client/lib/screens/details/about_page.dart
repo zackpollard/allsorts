@@ -7,17 +7,22 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
 
+/// Whether there is more to say about an item than its page does.
+bool hasAbout(BaseItemDto item) => _tell(item).isNotEmpty;
+
 /// The whole story of an item, and everything else the server knows about it.
-void openAbout(BuildContext context, BaseItemDto item) => openReadingPage(
-  context,
-  title: item.name ?? '',
-  children: [
+void openAbout(BuildContext context, BaseItemDto item) =>
+    openReadingPage(context, title: item.name ?? '', children: _tell(item));
+
+List<Widget> _tell(BaseItemDto item) {
+  final facts = _describe(item);
+  return [
     if (item.taglines.firstOrNull case final String tagline when tagline.isNotEmpty)
       Text(tagline, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
     if (item.overview case final String overview when overview.isNotEmpty) Text(overview, style: TextStyles.body),
-    FactList(facts: _describe(item)),
-  ],
-);
+    if (facts.isNotEmpty) FactList(facts: facts),
+  ];
+}
 
 List<Fact> _describe(BaseItemDto item) {
   String? names(PersonKind kind) => item.namesOf(kind).join(', ');

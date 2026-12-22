@@ -16,11 +16,11 @@ class DetailsPage extends StatelessWidget {
     super.key,
     required this.backdrop,
     required this.heading,
+    required this.canOpenHeading,
     required this.actions,
     this.choices = const [],
     this.sections = const [],
     this.theme,
-    this.canOpenHeading = true,
   });
 
   static const _buttonsHeight = 64.0;
