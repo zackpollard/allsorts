@@ -9,6 +9,7 @@ import 'components/toasts.dart';
 import 'components/tv_canvas.dart';
 import 'constants.dart';
 import 'i18n.dart';
+import 'input/front_screen.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_shell.dart';
@@ -168,7 +169,10 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     );
   }
 
-  Widget _navigate(Widget first) => Navigator(key: _navigator, onGenerateRoute: (_) => screenRoute<void>(first));
+  Widget _navigate(Widget first) => FrontScreen(
+    navigator: _navigator,
+    child: Navigator(key: _navigator, onGenerateRoute: (_) => screenRoute<void>(first)),
+  );
 }
 
 /// Screens fade into each other. Sliding whole screens is too much for older TVs.
