@@ -3,6 +3,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../library/item_facts.dart';
 import '../ports.dart';
 import 'planner.dart';
+import 'play_queue.dart';
 
 class PlaybackSnapshot {
   const PlaybackSnapshot({
@@ -12,27 +13,44 @@ class PlaybackSnapshot {
     required this.isPaused,
     required this.audioIndex,
     required this.subtitleIndex,
+    this.entryId,
   });
 
   final String itemId;
+
+  /// Its place in the queue.
+  final String? entryId;
   final PlaybackPlan plan;
   final Duration position;
   final bool isPaused;
   final int? audioIndex;
   final int? subtitleIndex;
+
+  bool get canSeek => plan.source.isInfiniteStream != true;
 }
 
 /// Tells the server what is playing. Reports go out in order, and a failed one
 /// never disturbs playback. `stop` also ends the server's conversion.
 class PlaybackReporter {
-  PlaybackReporter({required JellyfinClient client, required Logger logger, void Function()? onStopped})
-    : _client = client,
-      _logger = logger,
-      _onStopped = onStopped;
+  PlaybackReporter({
+    required JellyfinClient client,
+    required Logger logger,
+    required PlayQueue queue,
+    void Function()? onStopped,
+  }) : _client = client,
+       _logger = logger,
+       _queue = queue,
+       _onStopped = onStopped;
+
+  static const _noSubtitle = -1;
 
   final JellyfinClient _client;
   final Logger _logger;
+  final PlayQueue _queue;
   final void Function()? _onStopped;
+
+  /// The queue can be long, so it is sent only when it has changed.
+  List<QueueEntry>? _sentEntries;
   Future<void> _last = Future.value();
 
   Future<void> start(PlaybackSnapshot snapshot) =>
@@ -42,43 +60,50 @@ class PlaybackReporter {
       _enqueue(() => _client.session.reportPlaybackProgress(body: _mapProgress(snapshot)));
 
   Future<void> stop(PlaybackSnapshot snapshot) => _enqueue(() async {
-    await _client.session.reportPlaybackStopped(
-      body: PlaybackStopInfo.of(
-        itemId: snapshot.itemId,
-        mediaSourceId: snapshot.plan.sourceId,
-        playSessionId: snapshot.plan.playSessionId,
-        positionTicks: snapshot.position.inTicks,
-      ),
-    );
+    await _client.session.reportPlaybackStopped(body: _mapStop(snapshot));
     _onStopped?.call();
   });
 
   /// Ends the conversion of a video that never started. Marked as failed, so the
   /// server leaves the watch history alone.
-  Future<void> abandon(PlaybackSnapshot snapshot) => _enqueue(
-    () => _client.session.reportPlaybackStopped(
-      body: PlaybackStopInfo.of(
-        itemId: snapshot.itemId,
-        mediaSourceId: snapshot.plan.sourceId,
-        playSessionId: snapshot.plan.playSessionId,
-        positionTicks: snapshot.position.inTicks,
-        failed: true,
-      ),
-    ),
+  Future<void> abandon(PlaybackSnapshot snapshot) =>
+      _enqueue(() => _client.session.reportPlaybackStopped(body: _mapStop(snapshot, hasFailed: true)));
+
+  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, {bool? hasFailed}) => PlaybackStopInfo.of(
+    itemId: snapshot.itemId,
+    playlistItemId: snapshot.entryId,
+    mediaSourceId: snapshot.plan.source.id,
+    liveStreamId: snapshot.plan.source.liveStreamId,
+    playSessionId: snapshot.plan.playSessionId,
+    positionTicks: snapshot.position.inTicks,
+    failed: hasFailed,
   );
 
   /// Start and progress reports carry the same facts.
-  PlaybackProgressInfo _mapProgress(PlaybackSnapshot snapshot) => PlaybackProgressInfo.of(
-    itemId: snapshot.itemId,
-    mediaSourceId: snapshot.plan.sourceId,
-    playSessionId: snapshot.plan.playSessionId,
-    playMethod: snapshot.plan.method,
-    positionTicks: snapshot.position.inTicks,
-    audioStreamIndex: snapshot.audioIndex,
-    subtitleStreamIndex: snapshot.subtitleIndex,
-    isPaused: snapshot.isPaused,
-    canSeek: true,
-  );
+  PlaybackProgressInfo _mapProgress(PlaybackSnapshot snapshot) {
+    final queue = _queue.state.value;
+    final isNewQueue = queue.entries != _sentEntries;
+    _sentEntries = queue.entries;
+    return PlaybackProgressInfo.of(
+      itemId: snapshot.itemId,
+      playlistItemId: snapshot.entryId,
+      mediaSourceId: snapshot.plan.source.id,
+      liveStreamId: snapshot.plan.source.liveStreamId,
+      playSessionId: snapshot.plan.playSessionId,
+      playMethod: snapshot.plan.method,
+      positionTicks: snapshot.position.inTicks,
+      audioStreamIndex: snapshot.audioIndex,
+      // The server remembers this for the next episode, but only when it is told.
+      subtitleStreamIndex: snapshot.subtitleIndex ?? _noSubtitle,
+      isPaused: snapshot.isPaused,
+      canSeek: snapshot.canSeek,
+      repeatMode: queue.repeat,
+      playbackOrder: queue.order,
+      nowPlayingQueue: isNewQueue
+          ? [for (final entry in queue.entries) QueueItem.of(id: entry.item.id, playlistItemId: entry.id)]
+          : null,
+    );
+  }
 
   Future<void> _enqueue(Future<void> Function() report) => _last = _last
       .then((_) => report())

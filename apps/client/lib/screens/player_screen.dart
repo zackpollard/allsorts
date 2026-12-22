@@ -19,165 +19,75 @@ import '../theme.dart';
 import 'player_controls.dart';
 import 'settings_view.dart';
 
-/// Plays an item and, for a series, what follows it.
+/// Shows whatever video the player has, and lets the remote control it.
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, required this.itemId, required this.from});
-
-  final String itemId;
-  final Duration from;
+  const PlayerScreen({super.key});
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+class _PlayerScreenState extends State<PlayerScreen> {
   static const _noSubtitles = -1;
 
-  late final Session _session = SessionScope.of(context);
   late final Services _services = ServicesScope.of(context);
-  late final Playback _playback = _session.newPlayback();
-  late final Timer _ticker;
-  late final void Function() _stopState;
-  late final StreamSubscription<PlaybackNotice> _notices;
+  late final QueuePlayer _player = SessionScope.of(context).player;
+  late final Playback _playback = _player.playback;
   final _screen = FocusNode();
   final _buttons = FocusNode();
-
-  late String _itemId = widget.itemId;
-  late Duration _from = widget.from;
-  BaseItemDto? _next;
-  Exception? _loadError;
-  bool _hasControls = true;
+  late final List<void Function()> _stops;
+  late final StreamSubscription<PlaybackNotice> _notices;
   Timer? _hide;
-  String? _notice;
   Timer? _noticeEnd;
-  int? _countdown;
-  Timer? _countdownTimer;
+  bool _hasControls = true;
   int _heldSeeks = 0;
+  String? _notice;
 
-  /// Completes when the app can be seen again. Null while it can.
-  Completer<void>? _hidden;
+  QueuePhase get _queuePhase => _player.state.value.phase;
 
   PlaybackPhase get _phase => _playback.state.value.phase;
+
+  BaseItemDto? get _next => _player.queue.state.value.after?.item;
 
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(playbackTick, (_) => unawaited(_playback.tick()));
-    _stopState = _playback.state.listen(_onState);
+    _stops = [
+      _playback.state.listen(_onPlayback),
+      _player.state.listen(_onQueue),
+      _player.queue.state.listen((_) => setState(() {})),
+    ];
     _notices = _playback.notices.listen(_onNotice);
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_open(widget.itemId, from: widget.from));
+    _hideSoon();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _ticker.cancel();
-    _stopState();
+    for (final stop in _stops) {
+      stop();
+    }
     unawaited(_notices.cancel());
     _hide?.cancel();
     _noticeEnd?.cancel();
-    _countdownTimer?.cancel();
-    unawaited(_playback.stop());
     _screen.dispose();
     _buttons.dispose();
     super.dispose();
   }
 
-  /// The TV takes the player away from hidden apps, so give it back in good order.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      _hidden ??= Completer();
-      unawaited(_playback.suspend());
-      _showControls();
-    }
-    if (state == AppLifecycleState.resumed) {
-      _hidden?.complete();
-      _hidden = null;
-    }
-  }
-
-  Future<void> _open(String itemId, {required Duration from}) async {
-    _itemId = itemId;
-    _from = from;
-    setState(() {
-      _loadError = null;
-      _next = null;
-      _countdown = null;
-    });
-    // The previous episode must not run on, or even end, while the next one loads.
-    final stopped = _playback.stop();
-    try {
-      final item = await _session.library.getItem(itemId);
-      await stopped;
-      await _hidden?.future;
-      if (!mounted) {
-        return;
-      }
-
-      unawaited(_playback.start(item, from: from, maxBitrate: _services.preferences.maxBitrate.value));
-      _showControls();
-      final next = await _session.library.getEpisodeAfter(item);
-      if (mounted && _playback.state.value.item?.id == item.id) {
-        setState(() => _next = next);
-      }
-    } on Exception catch (error, stack) {
-      _services.logger.error('Could not open the item', error, stack);
-      if (mounted && _playback.state.value.item?.id != itemId) {
-        setState(() => _loadError = error);
-      }
-    }
-  }
-
-  void _onState(PlaybackState state) {
+  void _onPlayback(PlaybackState state) {
     setState(() {});
-    if (state.phase == PlaybackPhase.ended && _countdown == null) {
-      _onEnded();
-    }
     if (state.phase == PlaybackPhase.playing) {
       _hideSoon();
     }
   }
 
-  void _onEnded() {
-    // Close a menu that is still open.
-    final route = ModalRoute.of(context);
-    Navigator.of(context).popUntil((other) => other == route);
-    if (_next == null) {
-      Navigator.of(context).pop();
-      return;
+  void _onQueue(QueuePlayerState state) {
+    if (state.phase == QueuePhase.upNext) {
+      // Close a menu that is still open.
+      final route = ModalRoute.of(context);
+      Navigator.of(context).popUntil((other) => other == route);
     }
-
-    if (!_session.preferences.isAutoplayOn.value) {
-      setState(() => _countdown = 0);
-      return;
-    }
-
-    setState(() => _countdown = upNextCountdown);
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_hidden != null) {
-        return;
-      }
-
-      if (_countdown! <= 1) {
-        _playNext();
-      } else {
-        setState(() => _countdown = _countdown! - 1);
-      }
-    });
-  }
-
-  void _retry() {
-    final isLoaded = _loadError == null && _playback.state.value.source != null;
-    unawaited(isLoaded ? _playback.retry() : _open(_itemId, from: _from));
-  }
-
-  void _playNext() {
-    _countdownTimer?.cancel();
-    if (_next case final BaseItemDto next) {
-      unawaited(_open(next.id!, from: Duration.zero));
-    }
+    setState(() => _hasControls = _hasControls || state.phase == QueuePhase.loading);
   }
 
   void _onNotice(PlaybackNotice notice) {
@@ -214,8 +124,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   bool _onPress(RemotePress press) {
-    final isBusy = _countdown != null || _phase == PlaybackPhase.failed || _loadError != null;
-    if (isBusy) {
+    if (_isCovered) {
       return false;
     }
 
@@ -237,8 +146,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         unawaited(_playback.pause());
       case RemoteKey.stop:
         Navigator.of(context).pop();
-      case RemoteKey.next when _next != null:
-        _playNext();
+      case RemoteKey.next:
+        unawaited(_player.next());
+      case RemoteKey.previous:
+        unawaited(_player.previous());
       case _:
         break;
     }
@@ -299,15 +210,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (state.subtitleStreams.isNotEmpty)
       RowAction(label: t('subtitles'), icon: AppIcons.subtitles, onSelect: () => unawaited(_chooseSubtitles())),
     RowAction(label: t('quality'), icon: AppIcons.quality, onSelect: () => unawaited(_chooseQuality())),
-    if (_next != null) RowAction(label: t('next_episode'), icon: AppIcons.next, onSelect: _playNext),
+    if (_next != null)
+      RowAction(label: t('next_episode'), icon: AppIcons.next, onSelect: () => unawaited(_player.next())),
   ];
 
   /// Back first puts the controls away, then leaves.
-  bool get _canLeave => !_hasControls || _phase != PlaybackPhase.playing || _countdown != null;
+  bool get _canLeave => !_hasControls || _phase != PlaybackPhase.playing || _isCovered;
+
+  /// Something is in front of the video that needs an answer first.
+  bool get _isCovered =>
+      _queuePhase == QueuePhase.upNext || _queuePhase == QueuePhase.failed || _phase == PlaybackPhase.failed;
 
   @override
   Widget build(BuildContext context) {
     final state = _playback.state.value;
+    final queue = _player.state.value;
     return PopScope(
       canPop: _canLeave,
       onPopInvokedWithResult: (didPop, _) => didPop ? null : _hideControls(),
@@ -325,17 +242,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               PlayerControls(playback: _playback, focusNode: _buttons, actions: _actions(state)),
             Observe(_playback.subtitle, builder: (context, text) => _SubtitleText(text, isRaised: _hasControls)),
             if (_notice case final String notice) _Notice(notice),
-            if (_loadError case final Exception error)
+            if (queue.failure case final Exception error)
               _Cover(
-                child: ErrorPanel(message: describeError(error), onRetry: _retry),
-              ),
-            if (state.phase == PlaybackPhase.failed)
+                child: ErrorPanel(message: describeError(error), onRetry: () => unawaited(_player.retry())),
+              )
+            else if (state.phase == PlaybackPhase.failed)
               _Cover(
-                child: ErrorPanel(message: _describe(state.problem), onRetry: _retry),
-              ),
-            if (_countdown case final int seconds when _next != null)
+                child: ErrorPanel(message: _describe(state.problem), onRetry: () => unawaited(_player.retry())),
+              )
+            else if (_next case final BaseItemDto next when queue.phase == QueuePhase.upNext)
               _Cover(
-                child: _UpNext(next: _next!, seconds: seconds, onPlay: _playNext),
+                child: _UpNext(next: next, seconds: queue.secondsLeft, onPlay: () => unawaited(_player.next())),
               ),
           ],
         ),
@@ -345,11 +262,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   bool _isWaiting(PlaybackState state) {
     final isLoading = state.phase == PlaybackPhase.loading || state.phase == PlaybackPhase.stopped;
-    return _loadError == null && _countdown == null && (isLoading || state.isStalled);
+    return !_isCovered && (isLoading || state.isStalled);
   }
 
-  bool _isOver(PlaybackState state) =>
-      state.item == null || state.phase == PlaybackPhase.failed || state.phase == PlaybackPhase.ended;
+  bool _isOver(PlaybackState state) => state.item == null || _isCovered || state.phase == PlaybackPhase.ended;
 
   String _describe(PlaybackProblem? problem) => switch (problem) {
     PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
@@ -427,7 +343,9 @@ class _UpNext extends StatelessWidget {
   const _UpNext({required this.next, required this.seconds, required this.onPlay});
 
   final BaseItemDto next;
-  final int seconds;
+
+  /// Null when it waits to be asked.
+  final int? seconds;
   final VoidCallback onPlay;
 
   @override
@@ -437,7 +355,7 @@ class _UpNext extends StatelessWidget {
       spacing: 14,
       children: [
         Text(
-          seconds > 0 ? t('up_next', {'seconds': seconds}) : t('next_episode'),
+          seconds == null ? t('next_episode') : t('up_next', {'seconds': seconds!}),
           style: TextStyles.heading.copyWith(color: Palette.textMuted),
         ),
         Text(next.name ?? '', style: TextStyles.display, textAlign: TextAlign.center),

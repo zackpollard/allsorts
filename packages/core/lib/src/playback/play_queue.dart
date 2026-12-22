@@ -1,0 +1,156 @@
+import 'dart:math';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../observable.dart';
+
+class QueueEntry {
+  const QueueEntry({required this.id, required this.item});
+
+  /// The same song can be in a queue twice, so entries have names of their own.
+  final String id;
+  final BaseItemDto item;
+}
+
+class QueueState {
+  const QueueState({
+    this.entries = const [],
+    this.index = 0,
+    this.repeat = RepeatMode.repeatNone,
+    this.order = PlaybackOrder.defaultValue,
+  });
+
+  final List<QueueEntry> entries;
+  final int index;
+  final RepeatMode repeat;
+  final PlaybackOrder order;
+
+  QueueEntry? get current => entries.elementAtOrNull(index);
+
+  /// What plays after this one ends, which with repeat may be the same again.
+  QueueEntry? get next => repeat == RepeatMode.repeatOne ? current : after;
+
+  /// What Next goes to when pressed.
+  QueueEntry? get after =>
+      entries.elementAtOrNull(index + 1) ?? (repeat == RepeatMode.repeatAll ? entries.firstOrNull : null);
+
+  QueueEntry? get before =>
+      index > 0 ? entries[index - 1] : (repeat == RepeatMode.repeatAll ? entries.lastOrNull : null);
+}
+
+/// What plays now and what comes after it. Knows nothing about playing.
+class PlayQueue {
+  PlayQueue({Random? random}) : _random = random ?? Random();
+
+  final Random _random;
+  final state = Observable(const QueueState());
+  int _names = 0;
+
+  /// The entries as they were added, to go back to when shuffling ends.
+  List<QueueEntry> _ordered = const [];
+
+  void replace(List<BaseItemDto> items, {int start = 0, bool isShuffled = false}) {
+    _ordered = _name(items);
+    _set(entries: _ordered, index: start, repeat: RepeatMode.repeatNone, order: PlaybackOrder.defaultValue);
+    if (isShuffled) {
+      setOrder(PlaybackOrder.shuffle);
+    }
+  }
+
+  /// Takes over a queue that has names already, such as that of a group watching together.
+  void adopt(List<QueueEntry> entries, {required int index, RepeatMode? repeat, PlaybackOrder? order}) {
+    _ordered = [...entries];
+    _set(entries: _ordered, index: index, repeat: repeat, order: order);
+  }
+
+  void add(List<BaseItemDto> items) {
+    final added = _name(items);
+    _ordered = [..._ordered, ...added];
+    _set(entries: [...state.value.entries, ...added]);
+  }
+
+  /// Plays right after the current one, also when shuffled.
+  void addNext(List<BaseItemDto> items) {
+    final current = state.value.current;
+    if (current == null) {
+      return add(items);
+    }
+
+    final added = _name(items);
+    _ordered = [..._ordered]..insertAll(_ordered.indexOf(current) + 1, added);
+    _set(entries: [...state.value.entries]..insertAll(state.value.index + 1, added));
+  }
+
+  /// The one playing stays. Skip it to be rid of it.
+  void remove(String id) {
+    final current = state.value.current;
+    if (current == null || current.id == id) {
+      return;
+    }
+
+    _ordered = [..._ordered.where((entry) => entry.id != id)];
+    _keep(current, [...state.value.entries.where((entry) => entry.id != id)]);
+  }
+
+  void move(String id, int to) {
+    final entries = [...state.value.entries];
+    final from = entries.indexWhere((entry) => entry.id == id);
+    final current = state.value.current;
+    if (from < 0 || current == null) {
+      return;
+    }
+
+    entries.insert(to.clamp(0, entries.length - 1), entries.removeAt(from));
+    if (state.value.order != PlaybackOrder.shuffle) {
+      _ordered = entries;
+    }
+    _keep(current, entries);
+  }
+
+  bool goTo(QueueEntry? entry) {
+    final index = state.value.entries.indexWhere((other) => other.id == entry?.id);
+    if (index < 0) {
+      return false;
+    }
+
+    _set(index: index);
+    return true;
+  }
+
+  void setRepeat(RepeatMode repeat) => _set(repeat: repeat);
+
+  /// When shuffled the one playing comes first, then the rest in a new order.
+  void setOrder(PlaybackOrder order) {
+    final current = state.value.current;
+    if (current == null || order == state.value.order) {
+      return;
+    }
+
+    final entries = order == PlaybackOrder.shuffle
+        ? [current, ..._ordered.where((entry) => entry.id != current.id).toList()..shuffle(_random)]
+        : _ordered;
+    _set(entries: entries, index: entries.indexWhere((entry) => entry.id == current.id), order: order);
+  }
+
+  void clear() {
+    _ordered = const [];
+    state.value = const QueueState();
+  }
+
+  void _keep(QueueEntry current, List<QueueEntry> entries) =>
+      _set(entries: entries, index: entries.indexWhere((entry) => entry.id == current.id));
+
+  List<QueueEntry> _name(List<BaseItemDto> items) => [
+    for (final item in items) QueueEntry(id: 'entry${_names++}', item: item),
+  ];
+
+  void _set({List<QueueEntry>? entries, int? index, RepeatMode? repeat, PlaybackOrder? order}) {
+    final old = state.value;
+    state.value = QueueState(
+      entries: List.unmodifiable(entries ?? old.entries),
+      index: index ?? old.index,
+      repeat: repeat ?? old.repeat,
+      order: order ?? old.order,
+    );
+  }
+}

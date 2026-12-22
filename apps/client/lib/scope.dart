@@ -8,7 +8,13 @@ import 'platform/platform.dart';
 
 /// What the whole app shares, whoever is signed in.
 class Services {
-  Services({required this.platform, required this.logger, required this.transport, required this.createClient}) {
+  Services({
+    required this.platform,
+    required this.logger,
+    required this.transport,
+    required this.createClient,
+    this.now = DateTime.now,
+  }) {
     preferences = DevicePreferences(platform.store);
     accounts = AccountStore(platform.store, isAskingWho: preferences.isAskingWho.value);
   }
@@ -17,6 +23,7 @@ class Services {
   final Logger logger;
   final ApiTransport transport;
   final ClientFactory createClient;
+  final DateTime Function() now;
   late final AccountStore accounts;
   late final DevicePreferences preferences;
 
@@ -53,6 +60,9 @@ class Session {
   final PersonPreferences preferences;
   final Services _services;
 
+  /// Everything this app plays goes through this one player.
+  late final QueuePlayer player = _newPlayer();
+
   /// Follows a new name or picture. Nothing depends on it, so it may fail quietly.
   Future<void> refreshAccount() async {
     try {
@@ -66,13 +76,30 @@ class Session {
     }
   }
 
-  Playback newPlayback() => Playback(
-    client: client,
-    player: _services.platform.player,
-    planner: PlaybackPlanner(client: client, capabilities: _services.platform.capabilities),
-    reporter: PlaybackReporter(client: client, logger: _services.logger, onStopped: library.markChanged),
-    logger: _services.logger,
-  );
+  QueuePlayer _newPlayer() {
+    final queue = PlayQueue();
+    return QueuePlayer(
+      queue: queue,
+      library: library,
+      device: _services.preferences,
+      person: preferences,
+      logger: _services.logger,
+      now: _services.now,
+      playback: Playback(
+        client: client,
+        player: _services.platform.player,
+        planner: PlaybackPlanner(client: client, capabilities: _services.platform.capabilities),
+        reporter: PlaybackReporter(
+          client: client,
+          logger: _services.logger,
+          queue: queue,
+          onStopped: library.markChanged,
+        ),
+        logger: _services.logger,
+        now: _services.now,
+      ),
+    );
+  }
 }
 
 class ServicesScope extends InheritedWidget {

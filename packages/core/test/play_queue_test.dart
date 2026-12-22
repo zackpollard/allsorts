@@ -1,0 +1,78 @@
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+List<BaseItemDto> _items(String ids) => [
+  for (final id in ids.split('')) BaseItemDto({'Id': id}),
+];
+
+String _ids(PlayQueue queue) => queue.state.value.entries.map((entry) => entry.item.id).join();
+
+String? _current(PlayQueue queue) => queue.state.value.current?.item.id;
+
+QueueEntry _entry(PlayQueue queue, String id) => queue.state.value.entries.firstWhere((entry) => entry.item.id == id);
+
+void main() {
+  PlayQueue newSut(String ids, {int start = 0}) => PlayQueue(random: Random(1))..replace(_items(ids), start: start);
+
+  test('ends after the last one, or starts over with repeat', () {
+    final sut = newSut('ab', start: 1);
+
+    expect(sut.state.value.after, isNull);
+    sut.setRepeat(RepeatMode.repeatAll);
+
+    expect(sut.state.value.after?.item.id, 'a');
+    expect(sut.state.value.before?.item.id, 'a');
+  });
+
+  test('repeats one by itself, but moves on when asked to', () {
+    final sut = newSut('ab')..setRepeat(RepeatMode.repeatOne);
+
+    expect(sut.state.value.next?.item.id, 'a');
+    expect(sut.state.value.after?.item.id, 'b');
+  });
+
+  test('shuffling keeps the one playing first, and undoing it restores the order and the place', () {
+    final sut = newSut('abcdef', start: 2)..setOrder(PlaybackOrder.shuffle);
+    expect(_ids(sut), startsWith('c'));
+    expect(_ids(sut).split('').toSet(), hasLength(6));
+
+    sut.setOrder(PlaybackOrder.defaultValue);
+
+    expect(_ids(sut), 'abcdef');
+    expect(_current(sut), 'c');
+  });
+
+  test('what is added next comes right after the current one, also in the original order', () {
+    final sut = newSut('abc')
+      ..setOrder(PlaybackOrder.shuffle)
+      ..addNext(_items('x'));
+    expect(_ids(sut).substring(0, 2), 'ax');
+
+    sut.setOrder(PlaybackOrder.defaultValue);
+
+    expect(_ids(sut), 'axbc');
+  });
+
+  test('removing and moving keep the place', () {
+    final sut = newSut('abcd', start: 2);
+
+    sut.remove(_entry(sut, 'a').id);
+    expect((_ids(sut), _current(sut)), ('bcd', 'c'));
+    sut.move(_entry(sut, 'd').id, 0);
+    expect((_ids(sut), _current(sut)), ('dbc', 'c'));
+    sut.remove(_entry(sut, 'c').id);
+
+    expect((_ids(sut), _current(sut)), ('dbc', 'c'));
+  });
+
+  test('the same item twice stays two entries', () {
+    final sut = newSut('aa');
+
+    sut.goTo(sut.state.value.after);
+
+    expect(sut.state.value.index, 1);
+  });
+}

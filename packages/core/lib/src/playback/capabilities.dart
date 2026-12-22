@@ -38,6 +38,7 @@ class PlaybackCapabilities {
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
     this.maxAudioChannels = 6,
+    this.audioContainers = const ['mp3', 'flac', 'm4a', 'aac'],
   });
 
   final List<String> containers;
@@ -49,4 +50,7 @@ class PlaybackCapabilities {
   final List<String> segmentVideoCodecs;
   final List<String> segmentAudioCodecs;
   final int maxAudioChannels;
+
+  /// For music, which has files of its own.
+  final List<String> audioContainers;
 }

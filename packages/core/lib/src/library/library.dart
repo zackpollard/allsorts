@@ -146,18 +146,19 @@ class Library {
     return (await _client.show.getEpisodes(seriesId: seriesId, limit: 1)).items.firstOrNull;
   }
 
-  Future<BaseItemDto?> getEpisodeAfter(BaseItemDto episode) async {
-    if (episode.type != BaseItemKind.episode || episode.seriesId == null) {
-      return null;
+  /// What plays after an item that was started by itself: for an episode, the later ones.
+  Future<List<BaseItemDto>> getFollowing(BaseItemDto item) async {
+    if (item.type != BaseItemKind.episode || item.seriesId == null) {
+      return const [];
     }
 
     final episodes = await _client.show.getEpisodes(
-      seriesId: episode.seriesId!,
-      startItemId: episode.id,
+      seriesId: item.seriesId!,
+      startItemId: item.id,
       isMissing: false,
-      limit: 2,
+      limit: followingLimit,
     );
-    return episodes.items.elementAtOrNull(1);
+    return [...episodes.items.where((episode) => episode.id != item.id)];
   }
 
   /// Episodes come last. There are so many that they would bury the film being looked for.

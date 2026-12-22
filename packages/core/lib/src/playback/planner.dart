@@ -20,9 +20,11 @@ class PlaybackRequest {
     required this.subtitleIndex,
     required this.maxBitrate,
     required this.delivery,
+    this.kind = MediaType.video,
   });
 
   final String itemId;
+  final MediaType kind;
   final MediaSourceInfo source;
   final int? audioIndex;
   final int? subtitleIndex;
@@ -31,12 +33,14 @@ class PlaybackRequest {
 }
 
 class PlaybackPlan {
-  const PlaybackPlan({required this.uri, required this.method, required this.playSessionId, required this.sourceId});
+  const PlaybackPlan({required this.uri, required this.method, required this.playSessionId, required this.source});
 
   final Uri uri;
   final PlayMethod method;
   final String? playSessionId;
-  final String? sourceId;
+
+  /// As the server prepared it. A live one is only complete once it has been opened.
+  final MediaSourceInfo source;
 }
 
 class NoPlayableStream implements Exception {
@@ -85,16 +89,18 @@ class PlaybackPlanner {
     }
 
     if (isOriginal && (source.supportsDirectPlay ?? false)) {
+      final folder = request.kind == MediaType.audio ? 'Audio' : 'Videos';
       return PlaybackPlan(
-        uri: _client.resolveWithToken('/Videos/${request.itemId}/stream.${_extension(source)}', {
+        uri: _client.resolveWithToken('/$folder/${request.itemId}/stream.${_extension(source)}', {
           'static': true,
           'mediaSourceId': source.id,
           'playSessionId': answer.playSessionId,
+          'liveStreamId': source.liveStreamId,
           'tag': source.eTag,
         }),
         method: PlayMethod.directPlay,
         playSessionId: answer.playSessionId,
-        sourceId: source.id,
+        source: source,
       );
     }
 
@@ -107,7 +113,7 @@ class PlaybackPlanner {
       uri: _client.resolveWithToken(transcodingUrl),
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
-      sourceId: source.id,
+      source: source,
     );
   }
 

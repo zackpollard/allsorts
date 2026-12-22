@@ -16,7 +16,6 @@ const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 const noticeDuration = Duration(seconds: 4);
-const upNextCountdown = 8;
 const pinLength = 4;
 
 /// Seek steps by how long the key has been held.

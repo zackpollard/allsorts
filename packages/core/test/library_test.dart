@@ -74,18 +74,19 @@ void main() {
     });
   });
 
-  group('getEpisodeAfter', () {
+  group('getFollowing', () {
     const episode = BaseItemDto({'Id': 'e1', 'Type': 'Episode', 'SeriesId': 's1'});
 
-    test('returns the following episode', () async {
+    test('returns the later episodes, without the one itself', () async {
       final (sut, _) = newSut({
         'GET /Shows/s1/Episodes': newPage([
           {'Id': 'e1'},
           {'Id': 'e2'},
+          {'Id': 'e3'},
         ]),
       });
 
-      expect((await sut.getEpisodeAfter(episode))?.id, 'e2');
+      expect((await sut.getFollowing(episode)).map((item) => item.id), ['e2', 'e3']);
     });
 
     test('returns nothing after the last episode or a film', () async {
@@ -95,8 +96,8 @@ void main() {
         ]),
       });
 
-      expect(await sut.getEpisodeAfter(episode), isNull);
-      expect(await sut.getEpisodeAfter(const BaseItemDto({'Id': 'm1', 'Type': 'Movie'})), isNull);
+      expect(await sut.getFollowing(episode), isEmpty);
+      expect(await sut.getFollowing(const BaseItemDto({'Id': 'm1', 'Type': 'Movie'})), isEmpty);
       expect(server.requests, hasLength(1));
     });
   });

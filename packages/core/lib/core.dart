@@ -14,6 +14,8 @@ export 'src/playback/capabilities.dart';
 export 'src/playback/device_profile.dart';
 export 'src/playback/planner.dart';
 export 'src/playback/playback.dart';
+export 'src/playback/play_queue.dart';
 export 'src/playback/player.dart';
+export 'src/playback/queue_player.dart';
 export 'src/playback/reporter.dart';
 export 'src/playback/subtitles.dart';

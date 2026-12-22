@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:core/core.dart';
@@ -43,6 +44,7 @@ class FakeServer implements ApiTransport {
       final int status => ApiResponse(status),
       final ApiResponse response => response,
       final Object? Function() answer => ApiResponse(200, answer()),
+      final Completer<Object?> held => ApiResponse(200, await held.future),
       null => const ApiResponse(404),
       _ => ApiResponse(200, answer),
     };

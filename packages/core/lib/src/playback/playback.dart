@@ -19,6 +19,17 @@ enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesFailed }
 
 enum PlaybackProblem { serverUnreachable, notAllowed, unplayable }
 
+/// The version and tracks someone picked before starting. Null leaves it to the server.
+class TrackChoice {
+  const TrackChoice({this.sourceId, this.audioIndex, this.subtitleIndex});
+
+  final String? sourceId;
+  final int? audioIndex;
+
+  /// Negative for no subtitles.
+  final int? subtitleIndex;
+}
+
 class PlaybackState {
   const PlaybackState({
     this.phase = PlaybackPhase.loading,
@@ -46,7 +57,10 @@ class PlaybackState {
   final PlayMethod? method;
   final PlaybackProblem? problem;
 
-  Duration get duration => (source?.runTimeTicks ?? item?.runTimeTicks ?? 0).ticks;
+  Duration get duration => isLive ? Duration.zero : (source?.runTimeTicks ?? item?.runTimeTicks ?? 0).ticks;
+
+  /// Broadcast now, so it has no length and cannot be moved through.
+  bool get isLive => source?.isInfiniteStream ?? false;
 
   List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
 
@@ -109,6 +123,11 @@ class Playback {
   Subtitles? _subtitles;
   String? _earlyFailure;
 
+  String? _entryId;
+
+  /// The device has one player, so opening and closing wait for each other.
+  Future<void> _device = Future.value();
+
   /// The limit we set ourselves because the connection could not keep up.
   int? _stallBitrate;
   bool _canLowerQuality = true;
@@ -117,8 +136,9 @@ class Playback {
   Future<void> start(
     BaseItemDto item, {
     Duration from = Duration.zero,
-    MediaSourceInfo? source,
+    TrackChoice tracks = const TrackChoice(),
     int? maxBitrate,
+    String? entryId,
   }) async {
     final attempt = ++_attempt;
     // Closed first, so that the last report still describes the previous item.
@@ -127,23 +147,28 @@ class Playback {
       return;
     }
 
-    final chosen = source ?? item.mediaSources.firstOrNull;
+    // The server lists the version watched last first, but the item's own position
+    // belongs to the version with the item's own ID.
+    final chosen =
+        item.mediaSources.where((source) => source.id == (tracks.sourceId ?? item.id)).firstOrNull ??
+        item.mediaSources.firstOrNull ??
+        (item.type == BaseItemKind.tvChannel ? MediaSourceInfo.of(isInfiniteStream: true) : null);
     _delivery = Delivery.original;
     _stallBitrate = null;
     _canLowerQuality = true;
     _isPauseWanted = false;
+    _entryId = entryId;
     position.value = from;
     if (chosen == null) {
       state.value = PlaybackState(phase: PlaybackPhase.failed, item: item, problem: PlaybackProblem.unplayable);
       return;
     }
 
-    final subtitleIndex = chosen.defaultSubtitleStreamIndex;
     state.value = PlaybackState(
       item: item,
       source: chosen,
-      audioIndex: chosen.defaultAudioStreamIndex,
-      subtitleIndex: subtitleIndex == null || subtitleIndex < 0 ? null : subtitleIndex,
+      audioIndex: tracks.audioIndex ?? chosen.defaultAudioStreamIndex,
+      subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? chosen.defaultSubtitleStreamIndex),
       maxBitrate: maxBitrate,
     );
     await _open();
@@ -182,6 +207,10 @@ class Playback {
 
   /// Moves at once on screen. Quick repeated seeks end at the last one.
   Future<void> seekTo(Duration target) async {
+    if (state.value.isLive) {
+      return;
+    }
+
     final last = state.value.duration;
     final clamped = target < Duration.zero ? Duration.zero : (last > Duration.zero && target > last ? last : target);
     position.value = clamped;
@@ -351,12 +380,17 @@ class Playback {
       return;
     }
 
+    if (state.value.isLive) {
+      position.value = Duration.zero;
+    }
+
     final current = state.value;
     try {
       final plan = await _planner.plan(
         PlaybackRequest(
           itemId: current.item!.id!,
           source: current.source!,
+          kind: current.item!.mediaType ?? MediaType.video,
           audioIndex: current.audioIndex,
           subtitleIndex: current.subtitleIndex,
           maxBitrate: _bitrateLimit,
@@ -368,11 +402,26 @@ class Playback {
       }
 
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}');
-      final session = await _player.open(plan.uri);
-      if (isStale()) {
-        return await session.close();
+      final session = await _inTurn(() async {
+        if (isStale()) {
+          return null;
+        }
+
+        final opened = await _player.open(plan.uri);
+        if (!isStale()) {
+          return opened;
+        }
+
+        await opened.close();
+        return null;
+      });
+      if (session == null) {
+        return;
       }
 
+      if (current.isLive) {
+        _showTracks(plan.source);
+      }
       _session = session;
       _plan = plan;
       _events = session.events.listen(_onEvent);
@@ -381,7 +430,7 @@ class Playback {
         return;
       }
 
-      final needsTrack = plan.method == PlayMethod.directPlay && current.audioStreams.length > 1;
+      final needsTrack = plan.method == PlayMethod.directPlay && state.value.audioStreams.length > 1;
       if (needsTrack && !await _pickAudioTrack(session) && !isStale()) {
         _delivery = Delivery.repackaged;
         return await _open();
@@ -441,7 +490,7 @@ class Playback {
     switch (event) {
       case PlayerFailed(:final reason):
         unawaited(_recover(reason));
-      case PlayerEnded() when _isCutShort:
+      case PlayerEnded() when _isCutShort || state.value.isLive:
         unawaited(_recover('Ended at ${position.value} of ${state.value.duration}'));
       case PlayerEnded():
         unawaited(_finish());
@@ -512,8 +561,27 @@ class Playback {
     if (plan != null) {
       unawaited(wasStarted ? _reporter.stop(_snapshot(plan)) : _reporter.abandon(_snapshot(plan)));
     }
-    await session?.close();
+    await _inTurn(() async => session?.close());
   }
+
+  Future<T> _inTurn<T>(Future<T> Function() run) {
+    final turn = _device.then((_) => run());
+    _device = turn.then<void>((_) {}, onError: (_) {});
+    return turn;
+  }
+
+  /// What a channel offers is only known once the server has tuned in.
+  void _showTracks(MediaSourceInfo source) {
+    final isNew = state.value.audioIndex == null;
+    _set(
+      source: source,
+      audioIndex: isNew ? source.defaultAudioStreamIndex : null,
+      subtitleIndex: isNew ? () => _mapSubtitle(source.defaultSubtitleStreamIndex) : null,
+    );
+  }
+
+  /// The server writes "no subtitles" as a negative index.
+  int? _mapSubtitle(int? index) => index == null || index < 0 ? null : index;
 
   Future<void> _checkForStall() async {
     final stoodStill = _now().difference(_movedAt ?? _now());
@@ -628,6 +696,7 @@ class Playback {
 
   PlaybackSnapshot _snapshot(PlaybackPlan plan) => PlaybackSnapshot(
     itemId: state.value.item!.id!,
+    entryId: _entryId,
     plan: plan,
     position: position.value,
     isPaused: _isPauseWanted,
@@ -642,6 +711,7 @@ class Playback {
   }
 
   void _set({
+    MediaSourceInfo? source,
     PlaybackPhase? phase,
     bool? isStalled,
     int? audioIndex,
@@ -655,7 +725,7 @@ class Playback {
       phase: phase ?? old.phase,
       isStalled: isStalled ?? old.isStalled,
       item: old.item,
-      source: old.source,
+      source: source ?? old.source,
       audioIndex: audioIndex ?? old.audioIndex,
       subtitleIndex: subtitleIndex == null ? old.subtitleIndex : subtitleIndex(),
       maxBitrate: maxBitrate == null ? old.maxBitrate : maxBitrate(),

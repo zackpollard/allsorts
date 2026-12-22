@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../app.dart';
 import '../components/backdrop.dart';
 import '../components/button_row.dart';
 import '../components/item_card.dart';
@@ -18,7 +17,6 @@ import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'home_shell.dart';
-import 'player_screen.dart';
 
 class _Details {
   const _Details({required this.item, required this.seasons, required this.similar, required this.nextUp});
@@ -90,8 +88,7 @@ class _DetailsViewState extends State<_DetailsView> {
     return (seasons.where((season) => season.id == wanted).firstOrNull ?? seasons.firstOrNull)?.id;
   }
 
-  void _play(BaseItemDto item, {required Duration from}) =>
-      unawaited(Navigator.of(context).push(screenRoute<void>(PlayerScreen(itemId: item.id!, from: from))));
+  void _play(BaseItemDto item, {required Duration from}) => unawaited(_session.player.play(item, from: from));
 
   /// The screen reloads by itself once the server has taken the change.
   Future<void> _mark(Future<void> change) async {

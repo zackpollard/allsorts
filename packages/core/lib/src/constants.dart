@@ -22,6 +22,16 @@ const stallLimit = Duration(seconds: 15);
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);
 
+/// Shown between two episodes.
+const upNextCountdown = Duration(seconds: 8);
+
+/// Previous starts the same item again from here on.
+const restartLimit = Duration(seconds: 5);
+
+/// Most items one press of Play puts in the queue.
+const queueLimit = 300;
+const followingLimit = 100;
+
 /// A stream that played this long was fine, so a failure is worth one more try as it was.
 const provenAfter = Duration(seconds: 20);
 

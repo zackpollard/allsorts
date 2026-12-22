@@ -147,6 +147,7 @@ class TestContext {
     platform: platform,
     logger: logger,
     transport: server,
+    now: tester.binding.clock.now,
     createClient: (baseUrl, {token}) => JellyfinClient(
       baseUrl: baseUrl,
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),

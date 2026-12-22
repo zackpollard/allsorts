@@ -28,6 +28,7 @@ class FakeSession implements PlayerSession {
   Duration position = Duration.zero;
   Completer<void>? holdSeek;
   Completer<Duration>? holdPosition;
+  Completer<void>? holdClose;
   bool canSeek = true;
   bool isClosed = false;
 
@@ -82,6 +83,7 @@ class FakeSession implements PlayerSession {
   @override
   Future<void> close() async {
     log.add('close');
+    await holdClose?.future;
     isClosed = true;
   }
 }
@@ -151,7 +153,7 @@ class TestContext {
       client: server.client(),
       player: player,
       planner: PlaybackPlanner(client: server.client(), capabilities: testCapabilities),
-      reporter: PlaybackReporter(client: server.client(), logger: logger, onStopped: () => stops++),
+      reporter: PlaybackReporter(client: server.client(), logger: logger, queue: queue, onStopped: () => stops++),
       logger: logger,
       now: () => now,
     );
@@ -163,6 +165,7 @@ class TestContext {
   late final FakeServer server;
   late final Playback sut;
   final player = FakePlayer();
+  final queue = PlayQueue();
   final logger = MemoryLogger();
   final notices = <PlaybackNotice>[];
   var now = DateTime(2026);
@@ -213,6 +216,41 @@ void main() {
           containsPair('SubtitleStreamIndex', -1),
         ),
       );
+    });
+
+    test('plays the version whose position it was given, not the one the server lists first', () async {
+      final ctx = TestContext();
+      final sources = ctx.item.json['MediaSources']! as List<Object?>;
+      final versions = BaseItemDto({
+        ...ctx.item.json,
+        'MediaSources': [
+          {...sources.single! as Map<String, Object?>, 'Id': 'other'},
+          {...sources.single! as Map<String, Object?>, 'Id': 'item1'},
+        ],
+      });
+
+      await ctx.sut.start(versions);
+      expect(ctx.sut.state.value.source?.id, 'item1');
+      await ctx.sut.start(versions, tracks: const TrackChoice(sourceId: 'other', audioIndex: 2, subtitleIndex: -1));
+
+      expect(ctx.sut.state.value.source?.id, 'other');
+      expect(ctx.sut.state.value.audioIndex, 2);
+    });
+
+    test('waits for the player to be free before opening the next video', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      final hold = ctx.player.current.holdClose = Completer();
+
+      final stopped = ctx.sut.stop();
+      final started = ctx.sut.start(ctx.item);
+      await ctx.settle();
+      expect(ctx.player.sessions, hasLength(1));
+      hold.complete();
+      await (stopped, started).wait;
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.phase, PlaybackPhase.playing);
     });
 
     test('moves to the resume point before the picture starts', () async {
@@ -703,6 +741,106 @@ void main() {
     });
   });
 
+  group('reports', () {
+    test('say that subtitles are off, which the server otherwise does not remember', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing').single, containsPair('SubtitleStreamIndex', -1));
+    });
+
+    test('list the queue once, until it changes', () async {
+      final ctx = TestContext()
+        ..queue.replace([
+          const BaseItemDto({'Id': 'item1'}),
+        ]);
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.pause();
+      await ctx.settle();
+      ctx.queue.add([
+        const BaseItemDto({'Id': 'item2'}),
+      ]);
+      await ctx.sut.play();
+      await ctx.settle();
+
+      final sent = [...ctx.bodies('/Sessions/Playing'), ...ctx.bodies('/Sessions/Playing/Progress')];
+      expect(sent.map((body) => (body['NowPlayingQueue'] as List<Object?>?)?.length), [1, null, 2]);
+    });
+  });
+
+  group('music', () {
+    test('plays from the address for music', () async {
+      final ctx = TestContext();
+
+      await ctx.sut.start(BaseItemDto({...ctx.item.json, 'MediaType': 'Audio'}));
+
+      expect(ctx.player.current.uri.path, '/Audio/item1/stream.mov');
+    });
+  });
+
+  group('a live channel', () {
+    const channel = BaseItemDto({'Id': 'item1', 'Type': 'TvChannel', 'MediaType': 'Video'});
+    const opened = {
+      'Id': 'live1',
+      'LiveStreamId': 'tuner1',
+      'IsInfiniteStream': true,
+      'Container': 'ts',
+      'SupportsDirectPlay': false,
+      'TranscodingUrl': '/videos/item1/live.m3u8?ApiKey=token',
+      'DefaultAudioStreamIndex': 1,
+      'DefaultSubtitleStreamIndex': -1,
+      'MediaStreams': [
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'ac3'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3'},
+      ],
+    };
+    const info = {
+      'PlaySessionId': 'session1',
+      'MediaSources': [opened],
+    };
+
+    test('shows the tracks found while tuning in, and gives the tuner back', () async {
+      final ctx = TestContext(playbackInfo: info);
+
+      await ctx.sut.start(channel);
+      expect(ctx.sut.state.value.audioIndex, 1);
+      expect(ctx.sut.state.value.audioStreams, hasLength(2));
+      expect(ctx.sut.state.value.isLive, isTrue);
+      await ctx.sut.stop();
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing').single, containsPair('CanSeek', false));
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('LiveStreamId', 'tuner1'));
+    });
+
+    test('cannot be moved through, and starts at now after the app was hidden', () async {
+      final ctx = TestContext(playbackInfo: info);
+      await ctx.sut.start(channel);
+      await ctx.advance(_minute);
+
+      await ctx.sut.seekBy(_minute);
+      await ctx.sut.suspend();
+      await ctx.sut.play();
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.sessions.expand((session) => session.log).where((entry) => entry.startsWith('seek')), isEmpty);
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('is opened again when the stream ends', () async {
+      final ctx = TestContext(playbackInfo: info);
+      await ctx.sut.start(channel);
+      await ctx.advance(_minute);
+
+      ctx.player.current.emit(const PlayerEnded());
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.sessions, hasLength(2));
+    });
+  });
+
   group('plainSubtitleText', () {
     for (final (raw, plain) in [
       ('<i>Hi</i> <font color="red">there</font>', 'Hi there'),
@@ -718,8 +856,8 @@ void main() {
     test('converts into the segments and limits the device can play', () {
       final profile = mapDeviceProfile(testCapabilities, maxBitrate: 8000000);
 
-      expect(profile.transcodingProfiles.single.container, 'ts');
-      expect(profile.directPlayProfiles.single.container, 'mkv,mp4');
+      expect(profile.transcodingProfiles.map((profile) => profile.container), ['ts', 'ts']);
+      expect(profile.directPlayProfiles.map((profile) => profile.container), ['mkv,mp4', 'mp3,flac,m4a,aac']);
       expect(profile.maxStreamingBitrate, 8000000);
       expect(
         profile.codecProfiles.first.conditions.map((condition) => '${condition.property!.value} ${condition.value}'),

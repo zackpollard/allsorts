@@ -24,6 +24,11 @@ DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int 
         videoCodec: capabilities.video.map((video) => video.codec).join(','),
         audioCodec: capabilities.audioCodecs.join(','),
       ),
+      DirectPlayProfile.of(
+        type: DlnaProfileType.audio,
+        container: capabilities.audioContainers.join(','),
+        audioCodec: capabilities.audioCodecs.join(','),
+      ),
     ],
     transcodingProfiles: [
       TranscodingProfile.of(
@@ -35,6 +40,14 @@ DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int 
         audioCodec: capabilities.segmentAudioCodecs.join(','),
         maxAudioChannels: '${capabilities.maxAudioChannels}',
         breakOnNonKeyFrames: false,
+      ),
+      TranscodingProfile.of(
+        type: DlnaProfileType.audio,
+        context: EncodingContext.streaming,
+        protocol: MediaStreamProtocol.hls,
+        container: capabilities.segmentFormat.container,
+        audioCodec: capabilities.segmentAudioCodecs.first,
+        maxAudioChannels: '2',
       ),
     ],
     codecProfiles: [
