@@ -147,11 +147,13 @@ class Playback {
       return;
     }
 
+    // A channel only has a stand-in until the server has tuned in. Naming that gets no stream at all.
+    final sources = item.mediaSources.where((source) => source.type != MediaSourceType.placeholder);
     // The server lists the version watched last first, but the item's own position
     // belongs to the version with the item's own ID.
     final chosen =
-        item.mediaSources.where((source) => source.id == (tracks.sourceId ?? item.id)).firstOrNull ??
-        item.mediaSources.firstOrNull ??
+        sources.where((source) => source.id == (tracks.sourceId ?? item.id)).firstOrNull ??
+        sources.firstOrNull ??
         (item.type == BaseItemKind.tvChannel ? MediaSourceInfo.of(isInfiniteStream: true) : null);
     _delivery = Delivery.original;
     _stallBitrate = null;
