@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 sealed class MarkupNode {
@@ -255,8 +254,6 @@ const _latinNames =
     'ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc '
     'uuml yacute thorn yuml';
 
-final _saysUtf8 = RegExp('(?:encoding|charset)\\s*=\\s*["\']?utf-?8', caseSensitive: false);
-
 /// Finds out how a text was written down and reads it.
 String decodeText(Uint8List bytes) {
   if (bytes.length > 1 && (bytes[0] == 0xFF && bytes[1] == 0xFE || bytes[0] == 0xFE && bytes[1] == 0xFF)) {
@@ -268,14 +265,20 @@ String decodeText(Uint8List bytes) {
   try {
     return utf8.decode(bytes);
   } on FormatException {
-    final start = latin1.decode(Uint8List.sublistView(bytes, 0, min(bytes.length, 1024)));
-    if (_saysUtf8.hasMatch(start)) {
-      return utf8.decode(bytes, allowMalformed: true);
+    // One broken letter leaves the others whole. In another encoding, hardly any makes sense.
+    final text = utf8.decode(bytes, allowMalformed: true);
+    final broken = text.codeUnits.where((unit) => unit == _brokenLetter).length;
+    final others = text.codeUnits.where((unit) => unit > 0x7f).length;
+    if (others > broken * 2) {
+      return text;
     }
   }
 
   return String.fromCharCodes(bytes.map((byte) => byte < 0x80 || byte > 0x9f ? byte : _windows[byte - 0x80]));
 }
+
+/// What stands for a letter that cannot be read.
+const _brokenLetter = 0xfffd;
 
 /// What Windows puts where other Western encodings have nothing.
 const _windows = [

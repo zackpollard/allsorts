@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -120,10 +121,16 @@ void main() {
       test('reads $name', () => expect(decodeText(Uint8List.fromList(bytes)), text));
     }
 
-    test('skips what is broken in a text that says it is utf-8', () {
-      final bytes = Uint8List.fromList([...'<?xml encoding="UTF-8"?>'.codeUnits, 0xc3, 0xa9, 0xff]);
+    test('skips what is broken in utf-8', () {
+      final bytes = Uint8List.fromList([...utf8.encode('Соль и дорога'), 0xd0]);
 
-      expect(decodeText(bytes), endsWith('é\uFFFD'));
+      expect(decodeText(bytes), 'Соль и дорога\uFFFD');
+    });
+
+    test('believes the letters rather than what a text says of itself', () {
+      final bytes = Uint8List.fromList([...'<?xml encoding="UTF-8"?>'.codeUnits, 0x63, 0xe9, 0x20, 0x93]);
+
+      expect(decodeText(bytes), endsWith('cé “'));
     });
   });
 
