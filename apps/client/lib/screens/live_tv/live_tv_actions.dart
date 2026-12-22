@@ -107,8 +107,6 @@ Future<void> watchFromStart(BuildContext context, Programme programme) {
 
 /// What can be done with a programme, wherever it is shown. A page about it leaves out the way to itself.
 List<ItemAction> programmeActions(BuildContext context, Programme programme, {bool isOwnPage = false}) {
-  final liveTv = SessionScope.of(context).liveTv;
-  final now = liveTv.now();
   final isOn = _isOnFor(context, programme);
   return [
     if (isOn)
@@ -123,8 +121,7 @@ List<ItemAction> programmeActions(BuildContext context, Programme programme, {bo
         icon: AppIcons.replay,
         onSelect: () => watchFromStart(context, programme),
       ),
-    for (final action in recordingActions(programme, now: now, canRecord: liveTv.canRecord))
-      _recordingAction(context, action, programme),
+    ...recordingItemActions(context, programme),
     if (!isOwnPage)
       ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openProgramme(context, programme.id)),
     if (programme.channelId.isNotEmpty)
@@ -133,6 +130,15 @@ List<ItemAction> programmeActions(BuildContext context, Programme programme, {bo
         icon: AppIcons.liveTv,
         onSelect: () => openChannel(context, programme.channelId),
       ),
+  ];
+}
+
+/// What can be done about the recording of a programme. Nothing, for those who may not.
+List<ItemAction> recordingItemActions(BuildContext context, Programme programme) {
+  final liveTv = SessionScope.of(context).liveTv;
+  return [
+    for (final action in recordingActions(programme, now: liveTv.now(), canRecord: liveTv.canRecord))
+      _recordingAction(context, action, programme),
   ];
 }
 
@@ -231,7 +237,7 @@ List<ItemAction> channelActions(BuildContext context, BaseItemDto channel, {bool
 }
 
 Future<void> showProgrammeMenu(BuildContext context, Programme programme) =>
-    _showMenu(context, title: programme.name, actions: programmeActions(context, programme));
+    showActionMenu(context, title: programme.name, actions: programmeActions(context, programme));
 
 /// For something on TV that is shown among other things. Returns whether [item] is that.
 bool showBroadcastMenu(BuildContext context, BaseItemDto item) {
@@ -260,9 +266,9 @@ Future<void> _showRecordingMenu(BuildContext context, String timerId) {
 }
 
 Future<void> showChannelMenu(BuildContext context, BaseItemDto channel) =>
-    _showMenu(context, title: channel.name ?? '', actions: channelActions(context, channel));
+    showActionMenu(context, title: channel.name ?? '', actions: channelActions(context, channel));
 
-Future<void> _showMenu(BuildContext context, {required String title, required List<ItemAction> actions}) async {
+Future<void> showActionMenu(BuildContext context, {required String title, required List<ItemAction> actions}) async {
   final choice = await showOptions(
     context,
     title: title,

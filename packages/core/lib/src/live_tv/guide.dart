@@ -156,8 +156,15 @@ class Guide {
   List<GuideCell> cells(String channelId, {required DateTime from, required DateTime to}) =>
       joinCells([for (final block in _blocksBetween(from, to)) _cellsOf((channelId: channelId, block: block))]);
 
-  GuideCell cellAt(String channelId, DateTime time) =>
-      cells(channelId, from: time, to: time).firstWhere((cell) => cell.contains(time));
+  /// What is on a channel at [time], and the first programme after it. Needs what [loadNext] loads.
+  ({GuideCell now, Programme? next}) lookAt(String channelId, DateTime time) {
+    final cells = this.cells(channelId, from: time, to: time.add(nextReach));
+    final index = cells.indexWhere((cell) => cell.contains(time));
+    return (now: cells[index], next: cells.skip(index + 1).map((cell) => cell.programme).nonNulls.firstOrNull);
+  }
+
+  Future<void> loadNext(Iterable<String> channelIds, DateTime time) =>
+      load(channelIds, from: time, to: time.add(nextReach));
 
   List<GuideCell> _cellsOf(_Place place) {
     final block = _blocks[place];

@@ -25,6 +25,9 @@ class PlayerControls extends StatelessWidget {
     required this.timelineNode,
     required this.buttonsNode,
     required this.isReady,
+    this.heading,
+    this.programme,
+    this.line,
   });
 
   /// Room they take at the bottom of the screen.
@@ -41,6 +44,15 @@ class PlayerControls extends StatelessWidget {
 
   /// Until then there is only a title to show.
   final bool isReady;
+
+  /// Stands where the title does otherwise.
+  final Widget? heading;
+
+  /// See [Timeline.programme].
+  final ProgrammeTimes? programme;
+
+  /// Stands where the timeline does while there is none.
+  final Widget? line;
 
   @override
   Widget build(BuildContext context) => Align(
@@ -67,8 +79,8 @@ class PlayerControls extends StatelessWidget {
           SizedBox(
             height: _timelineRoom,
             child: isReady && player.playback.canSeek
-                ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode)
-                : null,
+                ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode, programme: programme)
+                : line,
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -80,24 +92,24 @@ class PlayerControls extends StatelessWidget {
     ),
   );
 
-  Widget _buildTitle() {
+  Widget _buildTitle() => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    spacing: 24,
+    children: [
+      Expanded(child: heading ?? _buildName()),
+      if (isReady) _Clock(playback: player.playback),
+    ],
+  );
+
+  Widget _buildName() {
     final (:title, :detail) = captionAnywhere(item);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 24,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (item.episodeCode != null)
-                Text(detail!, style: TextStyles.body, maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-        if (isReady) _Clock(playback: player.playback),
+        Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (item.episodeCode != null)
+          Text(detail!, style: TextStyles.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 8),
       ],
     );
   }

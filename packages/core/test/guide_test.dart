@@ -29,9 +29,9 @@ void main() {
 
       final body = ctx.bodies('/LiveTv/Programs').single;
       expect(body['ChannelIds'], ['c1', 'c2']);
-      expect(ctx.guide.cellAt('c1', noon).programme!.id, 'film');
-      expect((ctx.guide.cellAt('c2', noon).programme, ctx.guide.cellAt('c2', noon).isLoaded), (null, true));
-      expect(ctx.guide.cellAt('c3', noon).isLoaded, isFalse);
+      expect(ctx.guide.lookAt('c1', noon).now.programme!.id, 'film');
+      expect((ctx.guide.lookAt('c2', noon).now.programme, ctx.guide.lookAt('c2', noon).now.isLoaded), (null, true));
+      expect(ctx.guide.lookAt('c3', noon).now.isLoaded, isFalse);
     });
 
     test('asks only for the channels that are missing', () async {
@@ -64,7 +64,7 @@ void main() {
       ctx.now = ctx.now.add(guideRetryDelay);
       await ctx.guide.load(['c1'], from: noon, to: noon);
 
-      expect(ctx.guide.cellAt('c1', noon).programme!.id, 'film');
+      expect(ctx.guide.lookAt('c1', noon).now.programme!.id, 'film');
       expect(ctx.logger.errors, hasLength(1));
     });
 
@@ -84,11 +84,11 @@ void main() {
 
       ctx.now = ctx.now.add(guideLifetime);
       final again = ctx.guide.load(['c1'], from: noon, to: noon);
-      expect(ctx.guide.cellAt('c1', noon).programme!.id, 'film');
+      expect(ctx.guide.lookAt('c1', noon).now.programme!.id, 'film');
       answer.complete({'Items': <Object>[]});
       await again;
 
-      expect(ctx.guide.cellAt('c1', noon).programme, isNull);
+      expect(ctx.guide.lookAt('c1', noon).now.programme, isNull);
     });
 
     test('asks again for an answer that was already old when it came', () async {
@@ -111,11 +111,11 @@ void main() {
         'Items': [film],
       });
       await first;
-      expect(ctx.guide.cellAt('c1', noon).programme!.timerId, isNull);
+      expect(ctx.guide.lookAt('c1', noon).now.programme!.timerId, isNull);
 
       await ctx.guide.load(['c1'], from: noon, to: noon);
 
-      expect(ctx.guide.cellAt('c1', noon).programme!.timerId, 't');
+      expect(ctx.guide.lookAt('c1', noon).now.programme!.timerId, 't');
     });
 
     test('forgets what was not used for longest', () async {
@@ -125,10 +125,29 @@ void main() {
       await ctx.guide.load(channels, from: noon, to: noon);
       await ctx.guide.load(['new'], from: noon, to: noon);
 
-      expect(ctx.guide.cellAt('x0', noon).isLoaded, isFalse);
-      expect(ctx.guide.cellAt('x1', noon).isLoaded, isTrue);
-      expect(ctx.guide.cellAt('new', noon).isLoaded, isTrue);
+      expect(ctx.guide.lookAt('x0', noon).now.isLoaded, isFalse);
+      expect(ctx.guide.lookAt('x1', noon).now.isLoaded, isTrue);
+      expect(ctx.guide.lookAt('new', noon).now.isLoaded, isTrue);
     });
+  });
+
+  test('knows what is on and what comes next, across gaps', () async {
+    DateTime at(int hour) => DateTime.utc(2026, 5, 1, hour);
+    final ctx = LiveTvContext(
+      answers: {
+        'POST /LiveTv/Programs': {
+          'Items': [film, newProgramme('news', start: at(15), end: at(16))],
+        },
+      },
+    );
+    await ctx.guide.loadNext(['c1'], at(13));
+
+    final (:now, :next) = ctx.guide.lookAt('c1', at(13));
+    expect((now.programme?.id, next?.id), ('film', 'news'));
+
+    final gap = ctx.guide.lookAt('c1', at(14));
+    expect((gap.now.programme, gap.next?.id), (null, 'news'));
+    expect(ctx.guide.lookAt('c1', at(16)).next, isNull);
   });
 
   group('channels', () {

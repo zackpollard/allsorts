@@ -63,12 +63,14 @@ class PlayerMenu {
 
   bool get _canSearch => _session.profile.canManageSubtitles && (_state.item?.canFindSubtitles ?? false);
 
-  List<RowAction> get actions {
+  /// [special] is what only this kind of video has. It comes right after the way back to live.
+  List<RowAction> actionsWith(List<RowAction> special) {
     final queue = _player.queue.state.value;
     final item = _state.item;
     return [
       if (_playback.isBehind)
         RowAction(label: t('go_to_live'), icon: AppIcons.liveTv, onSelect: () => unawaited(_player.catchUp())),
+      ...special,
       if (_state.audioStreams.length > 1)
         RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => open(_chooseAudio)),
       if (_state.subtitleStreams.isNotEmpty || _canSearch)

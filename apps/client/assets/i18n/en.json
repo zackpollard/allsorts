@@ -415,6 +415,7 @@
   "new_playlist": "New playlist",
   "news": "News",
   "next": "Next",
+  "next_at": "Next, {time}: {name}",
   "next_episode": "Next episode",
   "next_up": "Next up",
   "next_up_always": "However long ago I watched them",

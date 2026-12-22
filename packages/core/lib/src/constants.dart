@@ -168,6 +168,9 @@ const guideGapStep = Duration(hours: 2);
 const guideSpan = Duration(minutes: 150);
 const guideStep = Duration(minutes: 30);
 
+/// How far ahead to look for what comes next on a channel.
+const nextReach = Duration(hours: 3);
+
 /// How long the guide is taken to be right.
 const guideLifetime = Duration(minutes: 15);
 const guideRetryDelay = Duration(seconds: 10);

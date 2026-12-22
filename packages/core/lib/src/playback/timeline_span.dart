@@ -19,7 +19,8 @@ class TimelineSpan {
     }
 
     final times = programme ?? (state.isLive ? null : _timesOf(state.item));
-    if (times == null || !playback.isComingIn || reach == Duration.zero) {
+    // Of a channel that is still opening, it is known all the same how far the programme is.
+    if (times == null || !playback.isComingIn || (reach == Duration.zero && !state.isLive)) {
       return TimelineSpan(end: reach);
     }
 

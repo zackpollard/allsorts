@@ -1,47 +1,13 @@
 import 'package:client/components/item_card.dart';
-import 'package:client/components/row_list.dart';
 import 'package:client/components/setting_list.dart';
 import 'package:client/i18n.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
-
-Map<String, Object?> newTimer(LiveTvServer server, String programme, {Map<String, Object?> extra = const {}}) {
-  final [channel, hour] = programme.split('-').map(int.parse).toList();
-  final show = server.newShow(channel, hour);
-  return {
-    'Id': 't$programme',
-    'Status': 'New',
-    'ProgramId': programme,
-    for (final field in ['Name', 'ChannelId', 'ChannelName', 'StartDate', 'EndDate']) field: show[field],
-    'ProgramInfo': show,
-    ...extra,
-  };
-}
-
-/// What the server says about a recording that is still being made of `2-0`.
-Map<String, Object?> newRecording(LiveTvServer server) => {
-  ...server.newShow(2, 0),
-  'Id': 'r1',
-  'Type': 'Recording',
-  'MediaType': 'Video',
-  'ChannelId': null,
-  'TimerId': 't2-0',
-  'Status': 'InProgress',
-};
-
-/// The row that the remote is on, in a list of rows.
-String? highlighted(WidgetTester tester) => tester
-    .widgetList<Semantics>(find.descendant(of: find.byType(RowList), matching: find.byType(Semantics)))
-    .where((row) => row.properties.selected ?? false)
-    .map((row) => row.properties.label)
-    .nonNulls
-    .firstOrNull;
 
 Finder card(String name) => find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name);
 
@@ -162,23 +128,7 @@ void main() {
   });
 
   group('recordings', () {
-    LiveTvServer newServer(WidgetTester tester) {
-      final server = LiveTvServer(tester);
-      server.context.server.answers.addAll({
-        'GET /LiveTv/Recordings': (ApiRequest request) =>
-            newPage([newRecording(server), if (request.uri.queryParameters['isInProgress'] == 'false') newFilm(1)]),
-        'GET $timersPath/t2-0': newTimer(server, '2-0', extra: {'Status': 'InProgress'}),
-        'GET /Items/r1': newRecording(server),
-        'POST /Items/r1/PlaybackInfo': {
-          'PlaySessionId': 'p',
-          'MediaSources': [
-            {'Id': 'r1', 'IsInfiniteStream': true, 'TranscodingUrl': '/videos/r1/master.m3u8'},
-          ],
-        },
-        'DELETE $timersPath/t2-0': 204,
-      });
-      return server;
-    }
+    LiveTvServer newServer(WidgetTester tester) => LiveTvServer(tester)..record();
 
     testWidgets('show what runs apart from what is finished', (tester) async {
       final ctx = await newServer(tester).open(tab: LiveTvTab.recordings);
@@ -217,9 +167,7 @@ void main() {
     });
 
     testWidgets('the guide asks whether to start at the beginning', (tester) async {
-      final server = newServer(tester);
-      server.changed['2-0'] = {'TimerId': 't2-0', 'Status': 'InProgress'};
-      final ctx = await server.open();
+      final ctx = await newServer(tester).open();
 
       await ctx.press([down, select]);
       expect(find.text(t('recording_running')), findsOneWidget);

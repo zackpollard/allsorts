@@ -162,6 +162,8 @@ void main() {
 
         expect((ctx.watch.behind, ctx.watch.isBehind), (const Duration(minutes: 4, seconds: 57), true));
         expect(ctx.watch.shownAt, ctx.now.subtract(ctx.watch.behind));
+        expect(ctx.watch.timeOf(const Duration(seconds: 3)), ctx.watch.shownAt);
+        expect(ctx.watch.timeOf(const Duration(minutes: 5)), ctx.now);
       });
     });
 

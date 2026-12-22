@@ -88,6 +88,31 @@ void main() {
     expect((without.start, without.end), (Duration.zero, minute * 2));
   });
 
+  test('covers the programme on a channel that is still opening', () async {
+    final ctx = TestContext(
+      relay: FakeRelay(),
+      playbackInfo: {
+        'PlaySessionId': 'session1',
+        'MediaSources': [
+          {'Id': 'live1', 'IsInfiniteStream': true, 'TranscodingUrl': '/videos/item1/master.m3u8'},
+        ],
+      },
+    );
+    await ctx.sut.start(
+      BaseItemDto.of(
+        id: 'item1',
+        type: BaseItemKind.tvChannel,
+        mediaType: MediaType.video,
+        mediaSources: [MediaSourceInfo.of(id: 'item1', type: MediaSourceType.placeholder)],
+      ),
+    );
+    final times = (start: ctx.now.subtract(minute * 12), end: ctx.now.add(minute * 18));
+
+    final span = TimelineSpan.of(ctx.sut, now: ctx.now, programme: times);
+
+    expect((span.start, span.end), (-minute * 12, minute * 18));
+  });
+
   test('has no length before anything has come in', () {
     final span = TimelineSpan.of(TestContext().sut, now: DateTime(2026));
 

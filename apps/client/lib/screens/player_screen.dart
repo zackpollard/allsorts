@@ -15,6 +15,8 @@ import '../i18n.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'live_tv/live_controls.dart';
+import 'live_tv/live_remote.dart';
 import 'player/cover.dart';
 import 'player/offer_view.dart';
 import 'player/playback_info.dart';
@@ -47,6 +49,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     hasInfo: () => _hasInfo,
   );
 
+  late final LiveRemote _live = LiveRemote(
+    session: _session,
+    open: (menu) => unawaited(_openMenu(menu)),
+    showControls: () => _showControls(_isReady ? _firstStop : _screen),
+  );
+
   /// Has focus while there is nothing on the screen but the video.
   final _screen = FocusNode();
   final _timeline = FocusNode();
@@ -72,24 +80,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   BaseItemDto? get _next => _player.queue.state.value.after?.item;
 
-  /// Something is in front of the video that needs an answer first.
+  /// Something is in front of the video that needs an answer first. Going on to another channel is one.
   bool get _isCovered =>
-      _queuePhase == QueuePhase.upNext || _queuePhase == QueuePhase.failed || _phase == PlaybackPhase.failed;
+      !_live.isPassing &&
+      (_queuePhase == QueuePhase.upNext || _queuePhase == QueuePhase.failed || _phase == PlaybackPhase.failed);
 
   /// The video is known, so there is something to control.
   bool get _isReady =>
-      _queuePhase == QueuePhase.open && _playback.state.value.item != null && _phase != PlaybackPhase.ended;
+      _queuePhase == QueuePhase.open &&
+      _playback.state.value.item != null &&
+      _phase != PlaybackPhase.ended &&
+      !_live.isPassing;
 
   bool get _isOfferShown =>
       _isReady && !_isCovered && !_isScrubbing && _player.offer.value != null && (_hasControls || !_isOfferOld);
 
-  double get _offerInset => _hasControls ? PlayerControls.height : Sizes.gutter;
+  double get _controlsHeight => _live.isOn ? LiveControls.height : PlayerControls.height;
+
+  double get _offerInset => _hasControls ? _controlsHeight : Sizes.gutter;
 
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
   EdgeInsets get _subtitleInsets {
     final bottom = _isOfferShown && _player.offer.value is NextOffer
         ? _offerInset + OfferView.cardHeight
-        : (_hasControls ? PlayerControls.height : SubtitleView.margin);
+        : (_hasControls ? _controlsHeight : SubtitleView.margin);
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
@@ -119,6 +133,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _player.queue.state.listen((_) => _refresh()),
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen(_onOffer),
+      _session.watch.channel.listen((_) => _refresh()),
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
@@ -295,6 +310,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   bool _onPress(RemotePress press) {
+    final isAtTop = press.key == RemoteKey.up && _timeline.hasFocus;
+    if (_live.onPress(press, isBare: !_hasControls || !_isReady || _isCovered || isAtTop)) {
+      return true;
+    }
+
     if (_isCovered) {
       return false;
     }
@@ -361,6 +381,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         focusNode: _screen,
         isAutofocused: true,
         onPress: _onPress,
+        onNumber: _live.isOn ? _live.onNumber : null,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -372,15 +393,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
             else
               GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
             if (queue.item case final BaseItemDto item when _hasControls && !_isCovered)
-              PlayerControls(
-                item: item,
-                player: _player,
-                scrubber: _scrubber,
-                timelineNode: _timeline,
-                buttonsNode: _buttons,
-                actions: _isReady ? _menu.actions : const [],
-                isReady: _isReady,
-              ),
+              _live.isOn
+                  ? LiveControls(
+                      scrubber: _scrubber,
+                      timelineNode: _timeline,
+                      buttonsNode: _buttons,
+                      actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
+                      isReady: _isReady,
+                    )
+                  : PlayerControls(
+                      item: item,
+                      player: _player,
+                      scrubber: _scrubber,
+                      timelineNode: _timeline,
+                      buttonsNode: _buttons,
+                      actions: _isReady ? _menu.actionsWith(const []) : const [],
+                      isReady: _isReady,
+                    ),
             if (_isReady && !_isCovered && !_isScrubbing)
               Observe(
                 _playback.subtitle,
@@ -398,7 +427,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onDismiss: _player.dismissOffer,
                 ),
               ),
-            ?_buildCover(state, queue),
+            if (_isCovered) ?_buildCover(state, queue),
           ],
         ),
       ),

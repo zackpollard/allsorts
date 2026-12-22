@@ -42,9 +42,6 @@ class _ChannelListState extends State<ChannelList> {
   /// About what a screen shows.
   static const _page = 6;
 
-  /// How far ahead to look for what comes next.
-  static const _reach = Duration(hours: 2);
-
   late final Session _session = SessionScope.of(context);
   late final Guide _guide = _session.guide;
   late final GuideCursor _cursor = GuideCursor(guide: _guide, now: _session.liveTv.now);
@@ -103,8 +100,7 @@ class _ChannelListState extends State<ChannelList> {
       }
     }
     if (ids.isNotEmpty && !_guide.isBusy) {
-      final now = _session.liveTv.now();
-      unawaited(_guide.load(ids, from: now, to: now.add(_reach)));
+      unawaited(_guide.loadNext(ids, _session.liveTv.now()));
     }
   }
 
@@ -194,15 +190,13 @@ class _ChannelListState extends State<ChannelList> {
         }
 
         final now = _session.liveTv.now();
-        final cells = _guide.cells(channel.id!, from: now, to: now.add(_reach));
-        final on = cells.where((cell) => cell.contains(now)).firstOrNull;
-        final next = cells.where((cell) => cell.programme != null && cell.start.isAfter(now)).firstOrNull;
+        final (now: on, :next) = _guide.lookAt(channel.id!, now);
         return _ChannelRow(
           channel: channel,
           now: now,
-          on: on?.programme,
-          hasGuide: !(on?.isLoaded ?? false) || on?.programme != null,
-          next: next?.programme,
+          on: on.programme,
+          hasGuide: !on.isLoaded || on.programme != null,
+          next: next,
           isFocused: isFocused,
           isNarrow: widget.isNarrow,
           isPlaying: channel.id == _session.watch.channel.value?.id,
@@ -318,10 +312,11 @@ class _ChannelRow extends StatelessWidget {
             spacing: 10,
             children: [
               SizedBox(width: 120, child: ProgressLine(progress: on.progressAt(now), height: 4)),
-              Text(
-                t('until_time', {'time': formatTime(on.end.toLocal())}),
-                style: TextStyles.small.copyWith(fontSize: 13),
-              ),
+              if (!isNarrow)
+                Text(
+                  t('until_time', {'time': formatTime(on.end.toLocal())}),
+                  style: TextStyles.small.copyWith(fontSize: 13),
+                ),
             ],
           ),
       ],

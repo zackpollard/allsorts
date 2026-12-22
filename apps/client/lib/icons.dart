@@ -92,6 +92,7 @@ abstract final class AppIcons {
   static const number = IconData(0xe1ce, fontFamily: _family);
   static const now = IconData(0xe576, fontFamily: _family);
   static const recordSeries = IconData(0xe268, fontFamily: _family);
+  static const channels = IconData(0xe2b9, fontFamily: _family);
   static const lastChannel = IconData(0xe314, fontFamily: _family);
   static const quieter = IconData(0xe6c2, fontFamily: _family);
   static const rewind = IconData(0xe259, fontFamily: _family);

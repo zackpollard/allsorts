@@ -54,6 +54,9 @@ class LiveWatch {
   /// The time that belongs to the picture on screen.
   DateTime get shownAt => _now().subtract(behind);
 
+  /// The time that belongs to a place in the video.
+  DateTime timeOf(Duration position) => _now().subtract(_playback.reach.value - position);
+
   /// Goes up or down the list of channels, and around its ends. Several presses in a row tune in once.
   Future<void> step(int by) async {
     _steps += by;

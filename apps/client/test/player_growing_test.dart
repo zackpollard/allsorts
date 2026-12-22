@@ -101,7 +101,7 @@ void main() {
     final ctx = await play(tester, BaseItemKind.tvChannel);
 
     expect(find.byType(Timeline), findsNothing);
-    await ctx.press([right, select]);
+    await ctx.press([right, right, right, right, select]);
 
     expect(find.text('Playback information'), findsOneWidget);
     await ctx.finish();
