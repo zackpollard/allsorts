@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/load_view.dart';
 import 'package:client/components/reading_page.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
@@ -12,6 +14,7 @@ import 'package:client/screens/music/music_sign.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/play_item.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -383,6 +386,41 @@ void main() {
       await ctx.back();
       await ctx.press([down]);
       expect(tester.widgetList<ItemCard>(find.byType(ItemCard)).any((card) => card.isFocused), isTrue);
+      await ctx.finish();
+    });
+
+    /// Leaves the remote on the sign, over a page whose error has gone since.
+    Future<TestContext> waitOnSign(WidgetTester tester) async {
+      final ctx = await _listen(tester, answers: const {'GET /Items/al2': ServerUnreachable('')});
+      await ctx.back();
+      openItem(tester.element(find.byType(HomeShell)), BaseItemDto(newAlbum(2)));
+      await ctx.settle();
+      expect(find.text(t('error_server_unreachable')), findsOneWidget);
+      await ctx.press([up]);
+      ctx.server.answers['GET /Items/al2'] = newAlbum(2);
+      await ctx.settle(retryDelay * 2);
+      expect(find.byType(ErrorPanel), findsNothing);
+      return ctx;
+    }
+
+    bool isOnPage() => primaryFocus!.context!.findAncestorWidgetOfExactType<ButtonRow>() != null;
+
+    testWidgets('gives the remote to the page when what had it is gone', (tester) async {
+      final ctx = await waitOnSign(tester);
+
+      await ctx.press([down]);
+
+      expect(isOnPage(), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('gives the remote to the page when the music ends', (tester) async {
+      final ctx = await waitOnSign(tester);
+
+      await ctx.session.player.stop();
+      await ctx.settle();
+
+      expect(isOnPage(), isTrue);
       await ctx.finish();
     });
 

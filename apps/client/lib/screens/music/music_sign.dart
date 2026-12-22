@@ -52,6 +52,7 @@ class _MusicSignAreaState extends State<MusicSignArea> {
   late final MusicPlayer? _music = SessionScope.maybeOf(context)?.music;
   late final List<void Function()> _stops;
   final _node = FocusNode();
+  final _screenNode = FocusNode();
   bool _hasFocus = false;
 
   @override
@@ -66,11 +67,17 @@ class _MusicSignAreaState extends State<MusicSignArea> {
       stop();
     }
     _node.dispose();
+    _screenNode.dispose();
     super.dispose();
   }
 
-  /// A sign that goes away gives the remote back without saying so.
-  void _onSong(BaseItemDto? song) => setState(() => _hasFocus = _hasFocus && song != null);
+  void _onSong(BaseItemDto? song) {
+    if (song == null) {
+      _leave();
+    }
+    // A sign that goes away is not told that it lost the remote.
+    setState(() => _hasFocus = _hasFocus && song != null);
+  }
 
   bool _enter() {
     if (_music?.song.value == null) {
@@ -81,8 +88,19 @@ class _MusicSignAreaState extends State<MusicSignArea> {
     return true;
   }
 
-  /// Back to where the remote was.
-  void _leave() => _node.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+  /// Back to where the remote was. That may be gone, as an error is once the page has loaded after all.
+  void _leave() {
+    // Whatever else on the screen keeps Back to itself gets here too.
+    if (!_hasFocus) {
+      return;
+    }
+
+    final scope = _node.enclosingScope!;
+    _node.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+    if (scope.focusedChild == null) {
+      _screenNode.traversalDescendants.firstOrNull?.requestFocus();
+    }
+  }
 
   bool _onScreenPress(RemotePress press) =>
       // Whoever holds the key to get to the top of a list wants to stop there.
@@ -117,7 +135,7 @@ class _MusicSignAreaState extends State<MusicSignArea> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RemoteArea(canFocus: false, onPress: _onScreenPress, child: widget.child),
+          RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
           PositionedDirectional(
             top: 22,
             end: Sizes.gutter - 16,
