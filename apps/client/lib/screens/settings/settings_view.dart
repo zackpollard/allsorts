@@ -6,10 +6,12 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import 'about_page.dart';
 import 'display_page.dart';
 import 'playback_settings.dart';
 import 'profile_page.dart';
 import 'screensaver_page.dart';
+import 'server_page.dart';
 import 'settings_page.dart';
 import 'subtitle_settings.dart';
 
@@ -63,10 +65,16 @@ class SettingsView extends StatelessWidget {
               onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ScreensaverPage())),
             ),
             SettingRow(
+              label: t('server'),
+              detail: () => SessionScope.of(context).account.serverName,
+              icon: AppIcons.server,
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ServerPage())),
+            ),
+            SettingRow(
               label: '${t('about')} $appName',
               detail: () => t('about_version', {'version': appVersion, 'device': services.platform.deviceName}),
               icon: AppIcons.star,
-              onSelect: (_) {},
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const AboutPage())),
             ),
           ],
         ),

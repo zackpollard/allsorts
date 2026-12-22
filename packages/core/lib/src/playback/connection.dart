@@ -54,6 +54,13 @@ class Connection {
       return _measured;
     }
 
+    final speed = await measureSpeed();
+    _measuredAt = now;
+    return _measured = speed == null ? null : (speed * usableSpeed).round();
+  }
+
+  /// How many bits per second the server gets here right now. Null when it did not answer.
+  Future<int?> measureSpeed() async {
     int? speed;
     try {
       for (final (:size, :enough) in speedTests) {
@@ -65,8 +72,7 @@ class Connection {
     } on Exception catch (error) {
       _logger.debug('Speed test stopped: $error');
     }
-    _measuredAt = now;
-    return _measured = speed == null ? null : (speed * usableSpeed).round();
+    return speed;
   }
 
   /// A line too slow to finish in time is as fast as what it could at most have carried.

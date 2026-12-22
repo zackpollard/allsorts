@@ -6,11 +6,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/app.dart';
+import 'package:client/licences.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/scope.dart';
 import 'package:client/transport.dart';
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,6 +96,7 @@ void main() {
         token: signedIn.accessToken!,
       ),
     );
+    LicenseRegistry.addLicense(readOwnLicences);
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: services));
     Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));

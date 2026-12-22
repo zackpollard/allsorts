@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -9,6 +10,7 @@ import 'app.dart';
 import 'constants.dart';
 import 'dev/dev_bridge.dart';
 import 'i18n.dart';
+import 'licences.dart';
 import 'logger.dart';
 import 'platform/platform.dart';
 import 'platform/shared/http_file_reader.dart';
@@ -24,6 +26,7 @@ void main() {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     FlutterError.onError = (details) => logger.error('Interface error', details.exceptionAsString(), details.stack);
+    LicenseRegistry.addLicense(readOwnLicences);
     PaintingBinding.instance.imageCache.maximumSizeBytes = _imageCacheBytes;
     if (devBridgeUrl.isNotEmpty) {
       DevBridge(Uri.parse(devBridgeUrl), logger).start();

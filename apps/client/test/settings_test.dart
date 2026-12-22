@@ -1,9 +1,11 @@
 import 'package:client/components/artwork_image.dart';
+import 'package:client/licences.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/settings/profile_page.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -325,5 +327,83 @@ void main() {
 
     expect(tags(), contains('own'));
     await ctx.finish();
+  });
+
+  group('the server', () {
+    const info = {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
+    const answers = {
+      'GET /System/Info/Public': info,
+      'GET /System/Endpoint': {'IsInNetwork': true},
+    };
+
+    testWidgets('says what it is and how fast the way there is', (tester) async {
+      final ctx = await _open(tester, 'Server', {...answers, 'GET /Playback/BitrateTest': 204});
+      expect(find.text('Jellyfin 12.4.0 · On your home network'), findsOneWidget);
+      await ctx.shoot('server');
+
+      await _choose(ctx, 'Speed');
+
+      expect(find.textContaining('bps'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says so when it does not answer', (tester) async {
+      final ctx = await _open(tester, 'Server', {
+        'GET /System/Info/Public': const ServerUnreachable(''),
+        'GET /Playback/BitrateTest': const ServerUnreachable(''),
+      });
+
+      await _choose(ctx, 'Speed');
+
+      expect(find.text("Can't reach your server"), findsNWidgets(2));
+      await ctx.finish();
+    });
+
+    testWidgets('can be reached at another address from now on', (tester) async {
+      final ctx = await _open(tester, 'Server', answers);
+
+      await _choose(ctx, 'Server address');
+      await _enter(ctx, '2');
+
+      expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://server2');
+      expect(ctx.server.to('/UserViews').last.uri.host, 'server2');
+      await ctx.finish();
+    });
+  });
+
+  group('about', () {
+    setUp(() {
+      LicenseRegistry.reset();
+      LicenseRegistry.addLicense(
+        () => Stream.fromIterable([
+          LicenseEntryWithLineBreaks(['zeta'], List.filled(60, 'You may use zeta.').join('\n\n')),
+          const LicenseEntryWithLineBreaks(['Alpha', 'zeta'], 'You may use both.'),
+        ]),
+      );
+    });
+    tearDown(LicenseRegistry.reset);
+
+    testWidgets('shows the licences of what is inside, to the end', (tester) async {
+      final ctx = await _open(tester, 'About Allsorts', const {});
+      await ctx.shoot('about');
+      await _choose(ctx, 'Licences');
+      expect(tester.getTopLeft(find.text('Alpha')).dy, lessThan(tester.getTopLeft(find.text('zeta')).dy));
+
+      await _choose(ctx, 'zeta');
+      expect(find.text('You may use both.'), findsNothing);
+      await ctx.press([for (var i = 0; i < 12; i++) down]);
+      expect(find.text('You may use both.'), findsOneWidget);
+      await ctx.back();
+
+      expect(_isHighlighted(tester, 'zeta'), isTrue);
+      await ctx.finish();
+    });
+
+    test('has the licences of what we add ourselves', () async {
+      final own = await readOwnLicences().toList();
+
+      expect(own.expand((entry) => entry.packages), ['Figtree', 'Material Icons', 'flutter-tizen']);
+      expect(own.every((entry) => entry.paragraphs.length > 5), isTrue);
+    });
   });
 }

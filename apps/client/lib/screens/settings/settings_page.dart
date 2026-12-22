@@ -11,7 +11,7 @@ void openSettings(BuildContext context, {required String title, required List<Se
     unawaited(Navigator.of(context).push(screenRoute<void>(SettingsPage(title: title, rows: rows))));
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.title, required this.rows, this.detail, this.picture});
+  const SettingsPage({super.key, required this.title, required this.rows, this.detail, this.picture, this.text});
 
   static const width = 680.0;
 
@@ -20,6 +20,9 @@ class SettingsPage extends StatelessWidget {
 
   /// Stands before the title.
   final Widget? picture;
+
+  /// Something to read above the settings.
+  final String? text;
   final List<SettingRow> rows;
 
   @override
@@ -49,6 +52,11 @@ class SettingsPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
+            if (text case final String text)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+              ),
             Expanded(child: SettingList(rows: rows)),
           ],
         ),

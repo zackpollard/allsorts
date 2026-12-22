@@ -104,6 +104,13 @@ class Session {
 
   late final languages = Languages(client);
 
+  late final connection = Connection(
+    client: client,
+    device: _services.preferences,
+    logger: _services.logger,
+    now: _services.now,
+  );
+
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
@@ -170,12 +177,7 @@ class Session {
       library: library,
       extras: VideoExtras(client: client, logger: _services.logger),
       profile: profile,
-      connection: Connection(
-        client: client,
-        device: _services.preferences,
-        logger: _services.logger,
-        now: _services.now,
-      ),
+      connection: connection,
       device: _services.preferences,
       person: preferences,
       logger: _services.logger,
