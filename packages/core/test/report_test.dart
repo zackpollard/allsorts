@@ -31,6 +31,7 @@ void main() {
       'password: it is $secret',
       'the PIN: $secret',
       'pin=$secret',
+      'resetPin: $secret, userPw=$secret',
       'Secret=$secret',
       'http://provider/get.php?username=$secret&password=$secret&type=m3u',
       'http://provider:8080/live/$secret/$secret/1234.ts',

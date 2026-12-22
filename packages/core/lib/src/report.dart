@@ -39,7 +39,7 @@ String _writeTime(DateTime time) => time.toIso8601String().split('.').first;
 
 /// After these words comes a key to something: `ApiKey=…`, `Token="…"`, `"Pw":"…"`. Also written for a web address.
 final _keys = RegExp(
-  r'''((?:api[_-]?key|token|secret|passw(?:or)?d|user_?name|\b(?:new|current)?pw|\bpin)\\?["']?\s*(?:[:=]|%3[ad])\s*)'''
+  r'''((?:api[_-]?key|token|secret|passw(?:or)?d|user_?name|pw|pin)\\?["']?\s*(?:[:=]|%3[ad])\s*)'''
   r'''(?:\\?"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|[^\s"'\\][^&,;\n"'})\]]*)''',
   caseSensitive: false,
 );
