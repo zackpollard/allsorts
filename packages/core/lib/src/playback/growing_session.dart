@@ -48,6 +48,10 @@ class GrowingSession implements PlayerSession {
   Duration _origin = Duration.zero;
   Duration _position = Duration.zero;
 
+  /// Where to go once playing, also when that is the beginning. Left alone, such players start near the end of
+  /// what there is. And only told to play first and to jump then, they show a picture at once.
+  Duration? _start;
+
   GrowingList? _list;
   Future<void>? _reading;
   DateTime? _readAt;
@@ -81,24 +85,26 @@ class GrowingSession implements PlayerSession {
   @override
   Future<void> prepare() async {
     final from = _from;
-    if (from == null) {
-      return _open(_uri, base: Duration.zero);
-    }
-
-    if (!canPlayerSeek) {
+    if (from != null && !canPlayerSeek) {
       return _openAt(from);
     }
 
-    // Such players start near the end of what there is, so the beginning has to be asked for as well.
     await _open(_uri, base: Duration.zero);
-    await _waitFor(from);
-    await _inner!.seek(_keepOffEnd(from));
+    if (from != null) {
+      await _waitFor(from);
+    }
+    _start = canPlayerSeek ? from ?? Duration.zero : null;
   }
 
   @override
   Future<void> play() async {
     _isPlaying = true;
     await _inner?.play();
+    if (_start case final Duration start) {
+      _start = null;
+      // Where this fails, the player still shows something, and says itself what.
+      await _seekInPlayer(start).onError<PlayerException>((_, _) {});
+    }
   }
 
   @override
@@ -109,6 +115,11 @@ class GrowingSession implements PlayerSession {
 
   @override
   Future<void> seek(Duration position) async {
+    if (_start != null) {
+      _start = position;
+      return;
+    }
+
     if (canPlayerSeek) {
       return _seekInPlayer(position);
     }

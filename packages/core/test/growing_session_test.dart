@@ -151,31 +151,31 @@ void main() {
   });
 
   group('where the player can move around by itself', () {
-    test('leaves jumps to it', () async {
-      final ctx = _Context();
+    /// Has been playing for a while, and is at [position].
+    Future<GrowingSession> playing(_Context ctx, {int position = 0}) async {
       final sut = ctx.session(canPlayerSeek: true);
       await sut.prepare();
-
-      await sut.seek(at(60));
-
-      expect(ctx.player.sessions, hasLength(1));
-      expect(ctx.player.current.log, ['prepare', 'seek 60']);
-    });
+      await sut.play();
+      ctx.player.current
+        ..position = at(position)
+        ..log.clear();
+      await sut.getPosition();
+      return sut;
+    }
 
     for (final (name, position, target, expected) in [
-      ('keeps off the end, where the player would wait', 60, 119, ['prepare', 'seek 108']),
-      ('stays where it is when it is that close already', 110, 119, ['prepare']),
-      ('goes back from there', 110, 100, ['prepare', 'seek 100']),
+      ('leaves jumps to it', 0, 60, ['seek 60']),
+      ('keeps off the end, where the player would wait', 60, 119, ['seek 108']),
+      ('stays where it is when it is that close already', 110, 119, <String>[]),
+      ('goes back from there', 110, 100, ['seek 100']),
     ]) {
       test(name, () async {
         final ctx = _Context();
-        final sut = ctx.session(canPlayerSeek: true);
-        await sut.prepare();
-        ctx.player.current.position = at(position);
-        await sut.getPosition();
+        final sut = await playing(ctx, position: position);
 
         await sut.seek(at(target));
 
+        expect(ctx.player.sessions, hasLength(1));
         expect(ctx.player.current.log, expected);
       });
     }
@@ -183,12 +183,37 @@ void main() {
     test('goes to the end of what is complete', () async {
       final ctx = _Context();
       ctx.relay.isComplete = true;
-      final sut = ctx.session(canPlayerSeek: true);
-      await sut.prepare();
+      final sut = await playing(ctx);
 
       await sut.seek(at(119));
 
-      expect(ctx.player.current.log, ['prepare', 'seek 119']);
+      expect(ctx.player.current.log, ['seek 119']);
+    });
+
+    for (final (name, from) in [('a channel', null), ('a recording', Duration.zero)]) {
+      test('plays first and then jumps, also to the beginning of $name', () async {
+        final ctx = _Context();
+        final sut = ctx.session(canPlayerSeek: true, from: from);
+
+        await sut.prepare();
+        await sut.play();
+        await sut.pause();
+        await sut.play();
+
+        expect(ctx.player.current.uri.host, 'server');
+        expect(ctx.player.current.log, ['prepare', 'play', 'seek 0', 'pause', 'play']);
+      });
+    }
+
+    test('starts where someone jumped to while it was paused', () async {
+      final ctx = _Context();
+      final sut = ctx.session(canPlayerSeek: true, from: at(30));
+      await sut.prepare();
+
+      await sut.seek(at(50));
+      await sut.play();
+
+      expect(ctx.player.current.log, ['prepare', 'play', 'seek 50']);
     });
 
     test('counts from the first piece, wherever the player starts', () async {
@@ -197,18 +222,9 @@ void main() {
       final sut = ctx.session(canPlayerSeek: true, from: at(30));
 
       await sut.prepare();
+      await sut.play();
 
-      expect(ctx.player.current.log, ['prepare', 'seek 30']);
       expect(await sut.getPosition(), at(30));
-    });
-
-    test('still makes sure to start at the beginning', () async {
-      final ctx = _Context();
-
-      await ctx.session(canPlayerSeek: true, from: Duration.zero).prepare();
-
-      expect(ctx.player.current.uri.host, 'server');
-      expect(ctx.player.current.log, ['prepare', 'seek 0']);
     });
   });
 
