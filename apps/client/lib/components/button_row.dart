@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'highlight.dart';
 
 class RowAction {
   const RowAction({
@@ -81,11 +82,13 @@ class _ButtonRowState extends State<ButtonRow> {
     if (old.actions.length != widget.actions.length) {
       _keys = _newKeys();
     }
-    // The same button may have moved along.
-    final highlighted = old.actions.elementAtOrNull(_index)?.label;
-    final moved = widget.actions.indexWhere((action) => action.label == highlighted);
-    _index = !_hasFocus && widget.isQuiet ? _firstOn : (moved < 0 ? _index : moved);
-    _index = _index.clamp(0, widget.actions.isEmpty ? 0 : widget.actions.length - 1);
+    _index = !_hasFocus && widget.isQuiet
+        ? _firstOn
+        : followHighlight(
+            _index,
+            from: [for (final action in old.actions) action.label],
+            to: [for (final action in widget.actions) action.label],
+          );
   }
 
   bool _onPress(RemotePress press) {
