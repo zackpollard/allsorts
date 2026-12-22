@@ -453,7 +453,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A device that falls behind skips to the others. It does not play faster where the sound suffers from that.
 - When one device has to load, the others wait. Each device can choose not to be waited for.
 - Leaving the video does not end it for the others, and does not leave the group. There is a way back in.
-- After a lost connection the client joins again by itself, unless that takes too long. It keeps trying as long as the server has not said no.
+- After a lost connection the client joins again by itself, unless that takes too long. It keeps trying as long as the server has not said no. The time in standby counts too.
 
 **Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds, and twice in a row for a moment. Let one with an age limit into the group, and choose something they may not watch.
 

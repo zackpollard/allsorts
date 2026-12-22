@@ -187,7 +187,7 @@ class _Context {
       library: library,
       profile: profile,
       settings: settings,
-      steady: () => time.now().difference(DateTime.utc(2026)),
+      steady: () => time.now().difference(DateTime.utc(2026)) - slept,
       logger: logger,
     );
     sut.notices.listen((notice) => notices.add(notice.kind));
@@ -224,6 +224,9 @@ class _Context {
   late final SyncPlay sut;
   int _updates = 0;
   Timer? _ticker;
+
+  /// How long the clock that only counts up has stood still.
+  Duration slept = Duration.zero;
 
   /// The server's clock is an hour ahead of ours.
   DateTime get serverNow => time.now().add(const Duration(hours: 1));
@@ -1245,6 +1248,20 @@ void main() {
       expect(ctx.sut.group.value, isNull);
       expect(ctx.notices.last, GroupNoticeKind.over);
       expect(ctx.asked, hasLength(asked));
+    });
+
+    check('for the hours the device slept is the end of it too, although its own clock stood still', (ctx) async {
+      await ctx.watch();
+      ctx.line.drop();
+
+      await ctx.time.pass(const Duration(hours: 2));
+      ctx.slept = const Duration(hours: 2);
+      ctx.line.open();
+      await ctx.time.settle();
+
+      expect(ctx.asked.where((request) => request == 'Join'), hasLength(1));
+      expect(ctx.sut.group.value, isNull);
+      expect(ctx.notices.last, GroupNoticeKind.over);
     });
 
     check('at the end of a video does not cost the group, although the next one starts alone', (ctx) async {

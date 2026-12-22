@@ -81,7 +81,8 @@ class GroupNotice {
 class _Loss {
   const _Loss({required this.at, required this.entryId, required this.wasAside});
 
-  final Duration at;
+  /// On the server's clock. The one here may stand still while the device sleeps.
+  final DateTime at;
   final String? entryId;
   final bool wasAside;
 }
@@ -102,7 +103,6 @@ class SyncPlay implements PlaybackDirector {
        _events = events,
        _player = player,
        _profile = profile,
-       _steady = steady,
        _logger = logger,
        _clock = ServerClock(client: client, steady: steady) {
     _requests = GroupRequests(client: client, clock: _clock, logger: logger, onFailed: _onFailed);
@@ -120,7 +120,6 @@ class SyncPlay implements PlaybackDirector {
   final ServerEvents _events;
   final QueuePlayer _player;
   final Profile _profile;
-  final Duration Function() _steady;
   final Logger _logger;
   final ServerClock _clock;
   late final GroupRequests _requests;
@@ -147,7 +146,7 @@ class SyncPlay implements PlaybackDirector {
   _Loss? _loss;
   final _returning = Retry();
   int _returns = 0;
-  Duration _returnedAt = Duration.zero;
+  DateTime? _returnedAt;
 
   Stream<GroupNotice> get notices => _notices.stream;
 
@@ -227,6 +226,9 @@ class SyncPlay implements PlaybackDirector {
     try {
       // No order may arrive before the server's time is known.
       await _clock.start();
+      if (_loss case final _Loss loss when !_isRecent(loss.at)) {
+        _refuse(GroupNoticeKind.over);
+      }
       if (!answer.isCompleted && !await _requests.send(request)) {
         _refuse(GroupNoticeKind.failed);
       }
@@ -442,7 +444,7 @@ class SyncPlay implements PlaybackDirector {
     final wasAside = _follower.isAside.value;
     _detach();
     // Only now, because a video that is over makes way for the next one when nobody else decides.
-    _loss = _Loss(at: _steady(), entryId: _player.queue.state.value.current?.id, wasAside: wasAside);
+    _loss = _Loss(at: _clock.now, entryId: _player.queue.state.value.current?.id, wasAside: wasAside);
     group.value = current.copyWith(isLost: true);
     _tell(GroupNoticeKind.lost, current.name);
   }
@@ -455,13 +457,12 @@ class SyncPlay implements PlaybackDirector {
       return true;
     }
 
-    final now = _steady();
-    if (now - _returnedAt > groupReturnLimit) {
+    if (!_isRecent(_returnedAt)) {
       _returns = 0;
     }
     final isElsewhere = _player.queue.state.value.current?.id != loss.entryId;
     // Each return makes the others wait, so a line that keeps dropping is reason to stop.
-    if (isElsewhere || now - loss.at > groupReturnLimit || _returns == groupReturns) {
+    if (isElsewhere || !_isRecent(loss.at) || _returns == groupReturns) {
       _drop();
       return true;
     }
@@ -469,7 +470,7 @@ class SyncPlay implements PlaybackDirector {
     final outcome = await _enter((api) async {
       await _askToJoin(api, current.id);
       _returns++;
-      _returnedAt = now;
+      _returnedAt = _clock.now;
     });
     final isRefused = outcome != GroupNoticeKind.joined && outcome != GroupNoticeKind.failed;
     if (isRefused && identical(_loss, loss)) {
@@ -477,6 +478,8 @@ class SyncPlay implements PlaybackDirector {
     }
     return outcome != GroupNoticeKind.failed;
   }
+
+  bool _isRecent(DateTime? at) => at != null && _clock.now.difference(at) <= groupReturnLimit;
 
   Future<void> _measure() async {
     try {
