@@ -4,6 +4,9 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'components/toasts.dart';
+import 'i18n.dart';
+import 'icons.dart';
 import 'platform/platform.dart';
 
 /// What the whole app shares, whoever is signed in.
@@ -33,6 +36,7 @@ class Services {
   final _checking = <String>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
+  final toasts = Toasts();
 
   /// Whether the TV stands there with nobody using it.
   late final IdleWatch idle;
@@ -66,6 +70,7 @@ class Services {
       await createClient(account.baseUrl, token: token).user.getCurrentUser();
     } on RequestRejected catch (error) {
       if (error.isUnauthorized) {
+        toasts.show(Toast(t('signed_out_by_server', {'name': account.userName}), icon: AppIcons.signOut));
         await accounts.expire(token);
       }
     } on ServerUnreachable catch (error) {
@@ -118,6 +123,25 @@ class Session {
     library: library,
     preferences: PhotoPreferences(_services.platform.store, account.id),
   );
+
+  /// What others do here from their phones.
+  late final commands = RemoteCommands(
+    client: client,
+    events: events,
+    player: player,
+    library: library,
+    profile: profile,
+    logger: _services.logger,
+  );
+
+  late final notices = ServerNotices(
+    events: events,
+    profile: profile,
+    onDeleted: () => unawaited(_services.checkSignIn(account.token!)),
+  );
+
+  /// Parts of the first screen that someone asked for from elsewhere.
+  final places = StreamController<Place>.broadcast();
 
   /// Loads the profile, again if the server could not be reached at first, and keeps the name and
   /// picture shown for this person up to date.

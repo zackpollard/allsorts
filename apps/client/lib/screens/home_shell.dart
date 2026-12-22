@@ -120,6 +120,7 @@ class _TabsState extends State<_Tabs> {
   int _index = _homeIndex;
   int _highlighted = _homeIndex;
   Timer? _change;
+  late final StreamSubscription<Place> _places;
 
   late final _tabs = [
     _Tab(
@@ -140,7 +141,20 @@ class _TabsState extends State<_Tabs> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _places = SessionScope.of(context).places.stream.listen(
+      (place) => _open(switch (place) {
+        Place.search => 0,
+        Place.home => _homeIndex,
+        Place.settings => _tabs.length - 1,
+      }),
+    );
+  }
+
+  @override
   void dispose() {
+    unawaited(_places.cancel());
     _change?.cancel();
     _navigation.dispose();
     _content.dispose();

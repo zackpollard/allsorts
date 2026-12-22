@@ -1,0 +1,222 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/question.dart';
+import '../../components/toasts.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../scope.dart';
+import '../open_item.dart';
+
+/// Does on screen what others ask for from their phones, and shows what the server has to say.
+class RemoteHost extends StatefulWidget {
+  const RemoteHost({super.key, required this.navigator, required this.child});
+
+  final GlobalKey<NavigatorState> navigator;
+  final Widget child;
+
+  @override
+  State<RemoteHost> createState() => _RemoteHostState();
+}
+
+class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
+  /// More than anyone types into one of our fields.
+  static const _longestText = 200;
+
+  static const _keys = {
+    RemoteButton.up: (LogicalKeyboardKey.arrowUp, PhysicalKeyboardKey.arrowUp),
+    RemoteButton.down: (LogicalKeyboardKey.arrowDown, PhysicalKeyboardKey.arrowDown),
+    RemoteButton.left: (LogicalKeyboardKey.arrowLeft, PhysicalKeyboardKey.arrowLeft),
+    RemoteButton.right: (LogicalKeyboardKey.arrowRight, PhysicalKeyboardKey.arrowRight),
+    RemoteButton.select: (LogicalKeyboardKey.select, PhysicalKeyboardKey.select),
+    RemoteButton.channelUp: (LogicalKeyboardKey.channelUp, PhysicalKeyboardKey.channelUp),
+    RemoteButton.channelDown: (LogicalKeyboardKey.channelDown, PhysicalKeyboardKey.channelDown),
+  };
+
+  late final Session _session = SessionScope.of(context);
+  late final Services _services = ServicesScope.of(context);
+  late final Toasts _toasts = _services.toasts;
+  late final StreamSubscription<ServerNotice> _notices;
+  final _messages = <RemoteMessage>[];
+
+  /// The page opened last from afar. The next one takes its place, so that someone browsing on a
+  /// phone does not leave a pile of pages behind here.
+  Route<Object?>? _shown;
+  String? _shownId;
+
+  NavigatorState get _navigator => widget.navigator.currentState!;
+
+  Route<Object?>? get _top {
+    Route<Object?>? top;
+    _navigator.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _notices = _session.notices.all.listen(_onNotice);
+    _session.notices.start();
+    _session.commands.start(this);
+  }
+
+  @override
+  void dispose() {
+    _session.commands.stop();
+    _session.notices.stop();
+    unawaited(_notices.cancel());
+    super.dispose();
+  }
+
+  @override
+  bool press(RemoteButton button) {
+    // The first press only takes the screensaver away, as it does on the remote in the room.
+    if (_services.idle.touch()) {
+      return true;
+    }
+
+    if (_keys[button] case (final LogicalKeyboardKey logical, final PhysicalKeyboardKey physical)) {
+      final isUsed = _send(KeyDownEvent(physicalKey: physical, logicalKey: logical, timeStamp: Duration.zero));
+      return _send(KeyUpEvent(physicalKey: physical, logicalKey: logical, timeStamp: Duration.zero)) || isUsed;
+    }
+
+    unawaited(_navigator.maybePop());
+    return true;
+  }
+
+  @override
+  void type(String text) {
+    _services.idle.touch();
+    for (var i = 0; i < _longestText; i++) {
+      final isUsed = _send(
+        const KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey.backspace,
+          logicalKey: LogicalKeyboardKey.backspace,
+          timeStamp: Duration.zero,
+        ),
+      );
+      if (!isUsed) {
+        return;
+      }
+    }
+    for (final character in text.characters) {
+      _send(
+        KeyDownEvent(
+          physicalKey: PhysicalKeyboardKey(0),
+          logicalKey: LogicalKeyboardKey.unidentified,
+          character: character,
+          timeStamp: Duration.zero,
+        ),
+      );
+    }
+  }
+
+  /// Goes the way of a key on the remote: from what has focus outwards, until something uses it.
+  bool _send(KeyEvent event) {
+    for (var node = FocusManager.instance.primaryFocus; node != null; node = node.parent) {
+      if (node.onKeyEvent?.call(node, event) == KeyEventResult.handled) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
+  void open(Place place) {
+    _services.idle.touch();
+    _navigator.popUntil((route) => route.isFirst);
+    _session.places.add(place);
+  }
+
+  @override
+  void show(BaseItemDto item) {
+    _services.idle.touch();
+    final isOnTop = _shown != null && _shown == _top;
+    if (isOnTop && _shownId == item.id) {
+      return;
+    }
+
+    if (isOnTop) {
+      _navigator.pop();
+    }
+    openItem(_navigator.context, item);
+    _shown = _top;
+    _shownId = item.id;
+  }
+
+  @override
+  void tell(RemoteMessage message) {
+    if (message.duration case final Duration duration) {
+      return _toasts.show(Toast(message.text, title: message.title, duration: duration));
+    }
+
+    _services.idle.touch();
+    _messages.add(message);
+    if (_messages.length == 1) {
+      unawaited(_showMessages());
+    }
+  }
+
+  /// One after another. The message on screen stays in the list until it was read.
+  Future<void> _showMessages() async {
+    while (_messages.isNotEmpty && mounted) {
+      final message = _messages.first;
+      await askQuestion(
+        _navigator.context,
+        title: message.title ?? message.text,
+        detail: message.title == null ? null : message.text,
+        answers: [(t('ok'), true)],
+      );
+      _messages.removeAt(0);
+    }
+  }
+
+  @override
+  void showVolume(PlaybackVolume volume) => _toasts.show(
+    Toast(
+      volume.isMuted ? t('volume_muted') : t('volume_level', {'level': volume.level}),
+      icon: volume.isMuted ? AppIcons.muted : AppIcons.volume,
+      subject: 'volume',
+    ),
+  );
+
+  @override
+  void explain(RemoteProblem problem) => _toasts.show(
+    Toast(switch (problem) {
+      RemoteProblem.notAllowed => t('remote_error_not_allowed'),
+      RemoteProblem.noTrailer => t('remote_error_no_trailer'),
+      RemoteProblem.failed => t('remote_error_failed'),
+    }, icon: AppIcons.error),
+  );
+
+  void _onNotice(ServerNotice notice) {
+    final values = {'name': notice.name};
+    _toasts.show(
+      Toast(
+        switch (notice.kind) {
+          ServerNoticeKind.stopping => t('server_stopping'),
+          ServerNoticeKind.restarting => t('server_restarting'),
+          ServerNoticeKind.back => t('server_back'),
+          ServerNoticeKind.restartNeeded => t('server_restart_needed'),
+          ServerNoticeKind.pluginInstalling => t('plugin_installing', values),
+          ServerNoticeKind.pluginInstalled => t('plugin_installed', values),
+          ServerNoticeKind.pluginFailed => t('plugin_failed', values),
+          ServerNoticeKind.pluginCancelled => t('plugin_cancelled', values),
+          ServerNoticeKind.pluginRemoved => t('plugin_removed', values),
+        },
+        icon: AppIcons.server,
+        subject: 'server ${notice.name}',
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

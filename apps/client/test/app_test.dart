@@ -249,7 +249,8 @@ void main() {
       await ctx.settle();
 
       expect(find.byType(DetailsScreen), findsNothing);
-      expect(ctx.server.requests.where((request) => request.method == 'POST'), isEmpty);
+      final orders = ctx.server.requests.where((request) => request.method == 'POST');
+      expect(orders.map((request) => request.uri.path), ['/Sessions/Capabilities/Full']);
       await ctx.finish();
     });
 

@@ -401,7 +401,7 @@ class RemoteCommands {
 
   Future<void> _setQuality(int? bitrate) async {
     if (!_player.isIdle) {
-      await _playback.setMaxBitrate(bitrate == null || bitrate <= 0 ? null : bitrate);
+      await _player.setQuality(bitrate == null || bitrate <= 0 ? null : bitrate);
     }
   }
 

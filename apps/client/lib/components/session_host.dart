@@ -37,7 +37,11 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    _stops = [_player.state.listen((_) => _follow()), _player.playback.state.listen((_) => _stayAwake())];
+    _stops = [
+      _player.state.listen((_) => _follow()),
+      _player.playback.state.listen((_) => _stayAwake()),
+      _session.events.gaps.listen((_) => _refreshSoon()),
+    ];
     _changes = _session.events.all.listen(_onEvent);
     _session.events.open();
     WidgetsBinding.instance.addObserver(this);
@@ -82,12 +86,17 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     }
   }
 
-  /// Something was added, or watched on another device. These come in bursts, so wait for the end.
   void _onEvent(ServerEvent event) {
     if (event.type == SessionMessageType.libraryChanged || event.type == SessionMessageType.userDataChanged) {
-      _refresh?.cancel();
-      _refresh = Timer(refreshDelay, _session.library.markChanged);
+      _refreshSoon();
     }
+  }
+
+  /// Something was added, or watched on another device. These come in bursts, so wait for the end.
+  /// Behind a video nobody sees it, and stopping the video reloads anyway.
+  void _refreshSoon() {
+    _refresh?.cancel();
+    _refresh = Timer(refreshDelay, () => _video == null ? _session.library.markChanged() : null);
   }
 
   void _follow() {

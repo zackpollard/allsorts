@@ -77,6 +77,7 @@ export 'src/playback/track_memory.dart';
 export 'src/playback/video_extras.dart';
 export 'src/playback/viewing_settings.dart';
 export 'src/realtime/server_events.dart';
+export 'src/realtime/server_notices.dart';
 export 'src/remote/remote_commands.dart';
 export 'src/screensaver/idle_watch.dart';
 export 'src/screensaver/picture_show.dart';

@@ -39,6 +39,10 @@ class ServerEvents {
   /// and only once it takes ordinary requests too.
   final isConnected = Observable(false);
 
+  /// Counts the lines after the first. Whatever happened between two of them went unsaid.
+  final gaps = Observable(0);
+  bool _wasConnected = false;
+
   /// Each line has a number. Work that finds its number is old gives up.
   int _line = 0;
   bool _isWanted = false;
@@ -132,14 +136,19 @@ class ServerEvents {
   Future<void> _waitUntilReady(int line) async {
     while (line == _line) {
       if (await _isReady()) {
-        if (line == _line) {
-          isConnected.value = true;
-        }
-        return;
+        return line == _line ? _onReady() : null;
       }
 
       await Future<void>.delayed(readyCheckInterval);
     }
+  }
+
+  void _onReady() {
+    isConnected.value = true;
+    if (_wasConnected) {
+      gaps.value++;
+    }
+    _wasConnected = true;
   }
 
   Future<bool> _isReady() async {

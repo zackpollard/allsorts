@@ -184,6 +184,9 @@ class FakeSocket implements ApiSocketConnector, ApiSocket {
 
   void emit(SessionMessageType type, [Object? data]) => _incoming.add({'MessageType': type.value, 'Data': data});
 
+  /// Ends the line from the server's side.
+  void hangUp() => unawaited(_incoming.close());
+
   @override
   Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
     _incoming = StreamController();
