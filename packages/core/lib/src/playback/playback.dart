@@ -128,6 +128,9 @@ class Playback {
 
   String? _entryId;
 
+  /// Streams the server is getting ready, also for videos that were left meanwhile.
+  final _preparing = <Future<void>>{};
+
   /// The limit we set ourselves because the connection could not keep up.
   int? _stallBitrate;
   bool _canLowerQuality = true;
@@ -391,9 +394,8 @@ class Playback {
     }
 
     final current = state.value;
-    final entryId = _entryId;
     try {
-      final plan = await _planner.plan(
+      final plan = await _prepare(
         PlaybackRequest(
           itemId: current.item!.id!,
           source: current.source!,
@@ -403,13 +405,13 @@ class Playback {
           maxBitrate: _bitrateLimit,
           delivery: _delivery,
         ),
+        isStale,
       );
-      if (isStale()) {
-        // Nobody else knows about this one, and it may hold a tuner.
-        unawaited(_reporter.abandon(_snapshot(plan, of: current, entryId: entryId)));
+      if (plan == null) {
         return;
       }
 
+      // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}');
       final session = await _turns.take(() async {
@@ -488,6 +490,40 @@ class Playback {
       unawaited(seekTo(position.value));
     }
     await _loadSubtitles();
+  }
+
+  /// Asks the server for a stream. Returns null when that came too late, after giving the stream back.
+  Future<PlaybackPlan?> _prepare(PlaybackRequest request, bool Function() isStale) async {
+    final others = [..._preparing];
+    final done = Completer<void>();
+    _preparing.add(done.future);
+    try {
+      PlaybackPlan plan;
+      try {
+        plan = await _planner.plan(request);
+      } on RequestRejected {
+        // The last tuner may still be on its way back from a channel that was passed over.
+        if (others.isEmpty || isStale()) {
+          rethrow;
+        }
+
+        await Future.wait(others);
+        if (isStale()) {
+          return null;
+        }
+
+        plan = await _planner.plan(request);
+      }
+      if (!isStale()) {
+        return plan;
+      }
+
+      await _reporter.abandon(PlaybackSnapshot.unused(itemId: request.itemId, plan: plan));
+      return null;
+    } finally {
+      done.complete();
+      _preparing.remove(done.future);
+    }
   }
 
   void _onEvent(PlayerEvent event) {

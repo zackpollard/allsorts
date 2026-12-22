@@ -4,7 +4,8 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
-import 'playback_test.dart' show TestContext;
+import 'fakes.dart';
+import 'playback_test.dart' show FakePlayer, TestContext;
 
 const _channel = BaseItemDto({
   'Id': 'item1',
@@ -28,6 +29,20 @@ const _opened = {
     },
   ],
 };
+
+class _RefusingPlayer extends FakePlayer {
+  int refusals = 1;
+
+  @override
+  Future<PlayerSession> open(Uri uri) async => refusals-- > 0 ? throw const PlayerException('busy') : super.open(uri);
+}
+
+class _RefusingContext extends TestContext {
+  _RefusingContext() : super(playbackInfo: _opened);
+
+  @override
+  final player = _RefusingPlayer();
+}
 
 void main() {
   test('leaves it to the server which stream a channel has', () async {
@@ -88,5 +103,57 @@ void main() {
 
     final request = PlaybackInfoDto(ctx.bodies('/Items/item1/PlaybackInfo').last);
     expect((request.enableDirectPlay, request.allowVideoStreamCopy), (false, true));
+  });
+
+  group('gives the tuner back', () {
+    final isReturned = allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('Failed', true));
+
+    test('when the server tuned in too late', () async {
+      final tuning = Completer<Object?>();
+      final ctx = TestContext(playbackInfo: tuning);
+      unawaited(ctx.sut.start(_channel));
+      await ctx.settle();
+
+      await ctx.sut.stop();
+      tuning.complete(_opened);
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, isReturned);
+      expect(ctx.player.sessions, isEmpty);
+    });
+
+    test('when the player does not even open', () async {
+      final ctx = _RefusingContext();
+
+      await ctx.sut.start(_channel);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, isReturned);
+    });
+  });
+
+  test('asks again when the only tuner was still on its way back', () async {
+    final tuning = Completer<Object?>();
+    final ctx = TestContext(playbackInfo: Sequence([tuning, 500, _opened]));
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+    expect(ctx.phase, PlaybackPhase.loading);
+    tuning.complete(_opened);
+    await ctx.settle();
+
+    expect(ctx.phase, PlaybackPhase.playing);
+    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+  });
+
+  test('does not ask a second time when nothing else was tuned in', () async {
+    final ctx = TestContext(playbackInfo: 500);
+
+    await ctx.sut.start(_channel);
+
+    expect(ctx.phase, PlaybackPhase.failed);
+    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
   });
 }

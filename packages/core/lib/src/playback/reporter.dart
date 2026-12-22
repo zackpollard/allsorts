@@ -16,6 +16,14 @@ class PlaybackSnapshot {
     this.entryId,
   });
 
+  /// Of a stream that nobody watched.
+  const PlaybackSnapshot.unused({required this.itemId, required this.plan})
+    : entryId = null,
+      position = Duration.zero,
+      isPaused = false,
+      audioIndex = null,
+      subtitleIndex = null;
+
   final String itemId;
 
   /// Its place in the queue.
