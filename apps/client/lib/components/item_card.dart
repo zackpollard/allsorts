@@ -126,7 +126,13 @@ class ItemPicture extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      ArtworkImage(artwork: artwork, width: width, name: name, icon: iconOf(item)),
+      ArtworkImage(
+        artwork: artwork,
+        width: width,
+        name: name,
+        icon: iconOf(item),
+        isWhole: item.type == BaseItemKind.tvChannel,
+      ),
       if (_mark case final Widget mark) PositionedDirectional(top: 8, end: 8, child: mark),
       if (item.isMissing)
         PositionedDirectional(top: 8, start: 8, child: _Tag(t(item.isUnaired(_now(context)) ? 'unaired' : 'missing'))),
@@ -189,6 +195,7 @@ Caption captionAnywhere(BaseItemDto item) {
     BaseItemKind.musicAlbum ||
     BaseItemKind.audio ||
     BaseItemKind.musicVideo => (title: name, detail: item.albumArtist ?? item.artists.firstOrNull),
+    BaseItemKind.tvChannel => (title: name, detail: item.channelNumber),
     _ => (title: name, detail: _join([item.years, _versions(item)])),
   };
 }

@@ -9,12 +9,22 @@ const _widthStep = 80;
 
 /// A picture from the server at the size it is shown, or its name when there is none.
 class ArtworkImage extends StatelessWidget {
-  const ArtworkImage({super.key, required this.artwork, required this.width, this.name, this.icon});
+  const ArtworkImage({
+    super.key,
+    required this.artwork,
+    required this.width,
+    this.name,
+    this.icon,
+    this.isWhole = false,
+  });
 
   final Artwork? artwork;
   final double width;
   final String? name;
   final IconData? icon;
+
+  /// Fits all of it in, for a logo, rather than fill the space.
+  final bool isWhole;
 
   @override
   Widget build(BuildContext context) {
@@ -23,13 +33,19 @@ class ArtworkImage extends StatelessWidget {
       return _Fallback(name: name, icon: icon);
     }
 
-    return Image(
+    final image = Image(
       image: artworkProvider(context, artwork, width),
-      fit: BoxFit.cover,
+      fit: isWhole ? BoxFit.contain : BoxFit.cover,
       gaplessPlayback: true,
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => _Fallback(name: name, icon: icon),
     );
+    return isWhole
+        ? ColoredBox(
+            color: Palette.surfaceRaised,
+            child: Padding(padding: const EdgeInsets.all(12), child: image),
+          )
+        : image;
   }
 }
 

@@ -1,6 +1,7 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -35,6 +36,36 @@ void main() {
       detail: '2019',
     ));
     expect(captionAnywhere(const BaseItemDto({'Type': 'Movie', 'Name': 'Low Tide'})).detail, isNull);
+  });
+
+  test('a channel shows its number', () {
+    expect(captionAnywhere(const BaseItemDto({'Type': 'TvChannel', 'Name': 'Harbour Two', 'ChannelNumber': '2'})), (
+      title: 'Harbour Two',
+      detail: '2',
+    ));
+  });
+
+  testWidgets('the logo of a channel is not cut off, as the picture of a film is', (tester) async {
+    final ctx = TestContext(tester, {
+      'GET /Items': newPage([
+        for (final type in ['TvChannel', 'Movie'])
+          {
+            'Id': type,
+            'Type': type,
+            'ImageTags': {'Primary': 'a'},
+          },
+      ]),
+    });
+    await ctx.start();
+    await ctx.press([up, right, select]);
+
+    expect(
+      tester
+          .widgetList<Image>(find.descendant(of: find.byType(ItemCard), matching: find.byType(Image)))
+          .map((image) => image.fit),
+      [BoxFit.contain, BoxFit.cover],
+    );
+    await ctx.finish();
   });
 
   test('a film of which there are several versions says how many', () async {
