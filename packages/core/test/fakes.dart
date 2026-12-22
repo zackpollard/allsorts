@@ -64,6 +64,9 @@ class MemoryStore implements KeyValueStore {
   Future<void> write(String key, String? value) async {
     value == null ? values.remove(key) : values[key] = value;
   }
+
+  @override
+  Future<void> removeAll(String prefix) async => values.removeWhere((key, _) => key.startsWith(prefix));
 }
 
 class MemoryLogger implements Logger {

@@ -71,6 +71,15 @@ void main() {
       expect(reopened.read('b'), isNull);
     });
 
+    test('forgets everything that begins alike', () async {
+      final sut = await FileStore.open(folder);
+      await Future.wait([sut.write('a/1', '1'), sut.write('a/2', '2'), sut.write('ab', '3'), sut.removeAll('a/')]);
+
+      final reopened = await FileStore.open(folder);
+
+      expect([reopened.read('a/1'), reopened.read('a/2'), reopened.read('ab')], [null, null, '3']);
+    });
+
     test('starts empty when the file is damaged', () async {
       File('${folder.path}/settings.json').writeAsStringSync('{"a": ');
 

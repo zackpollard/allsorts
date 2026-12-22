@@ -192,7 +192,11 @@ class AccountStore {
     }
   }
 
-  Future<void> remove(Account account) => _setAll([...all.value.where((other) => other.id != account.id)]);
+  /// Also forgets what they chose and searched for on this device.
+  Future<void> remove(Account account) => Future.wait([
+    _setAll([...all.value.where((other) => other.id != account.id)]),
+    _store.removeAll('${account.id}/'),
+  ]);
 
   /// Whoever is watching starts over with another sign-in, and leaves without one.
   Future<void> _setAll(List<Account> accounts) {

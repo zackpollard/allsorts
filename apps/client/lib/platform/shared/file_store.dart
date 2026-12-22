@@ -27,7 +27,16 @@ class FileStore implements KeyValueStore {
     } else {
       _values[key] = value;
     }
+    return _save();
+  }
 
+  @override
+  Future<void> removeAll(String prefix) {
+    _values.removeWhere((key, _) => key.startsWith(prefix));
+    return _save();
+  }
+
+  Future<void> _save() {
     final content = jsonEncode(_values);
     // A failed write must not stop later ones.
     return _lastWrite = _lastWrite.onError((_, _) {}).then((_) async {

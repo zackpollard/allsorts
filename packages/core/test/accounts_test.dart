@@ -207,6 +207,22 @@ void main() {
       expect(sut.all.value.single.userId, 'u1');
     });
 
+    test('forgets the choices of whoever is removed, and nobody else', () async {
+      final store = MemoryStore();
+      final sut = AccountStore(store);
+      for (final id in ['u1', 'u10']) {
+        await sut.signIn(newAccount(userId: id));
+        PersonPreferences(store, 's1/$id').rememberSearch('gifts');
+      }
+
+      await sut.expire('t1');
+      expect(PersonPreferences(store, 's1/u1').searches.value, ['gifts'], reason: 'they may sign in again');
+      await sut.remove(sut.all.value.first);
+
+      expect(PersonPreferences(store, 's1/u1').searches.value, isEmpty);
+      expect(PersonPreferences(store, 's1/u10').searches.value, ['gifts']);
+    });
+
     test('starts empty when the stored data is damaged', () {
       expect(AccountStore(MemoryStore({'accounts': '[{"serverId":'})).all.value, isEmpty);
     });

@@ -206,6 +206,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Several people can be signed in on one device. Switching takes a few presses, from a place that is always visible.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
+- Removing someone also forgets what they chose and searched for on this device. Someone the server has signed out keeps that.
 - Whoever comes to the device later has to say who they are, as at the start. When the app was out of sight, someone with a PIN has to enter it after one minute, and several people are asked who is watching after ten. When the app stayed in view, only a PIN is asked for: at the first press after ten minutes in which nobody pressed anything and nothing played. Nothing of the person before shows or sounds until then. One person without a PIN is never asked anything.
 
 **Check:** start the app with one person, and with three. Switch with and without a PIN, and during a video. With a PIN, hide the app for two minutes, turn the device off and on again, and leave the app in view for a quarter of an hour. Do the same with one person without a PIN, and with a long film running.

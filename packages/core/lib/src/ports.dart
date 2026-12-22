@@ -7,6 +7,9 @@ abstract interface class KeyValueStore {
   String? read(String key);
 
   Future<void> write(String key, String? value);
+
+  /// Forgets every key that starts with [prefix].
+  Future<void> removeAll(String prefix);
 }
 
 abstract interface class Logger {
