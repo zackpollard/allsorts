@@ -4,11 +4,12 @@ import 'package:flutter/widgets.dart';
 import '../scope.dart';
 
 /// Keeps the screensaver away while [child] is on screen, because it is worth looking at without
-/// touching the remote.
+/// touching the remote. With [limit] no longer than that after the last key.
 class StayAwake extends StatefulWidget {
-  const StayAwake({super.key, this.isActive = true, required this.child});
+  const StayAwake({super.key, this.isActive = true, this.limit, required this.child});
 
   final bool isActive;
+  final Duration? limit;
   final Widget child;
 
   @override
@@ -33,7 +34,10 @@ class _StayAwakeState extends State<StayAwake> {
 
   void _apply() {
     if (widget.isActive) {
-      _stop ??= _idle.stayAwake();
+      _stop ??= switch (widget.limit) {
+        null => _idle.stayAwake(),
+        final limit => _idle.leaveTime(limit),
+      };
     } else {
       _end();
     }

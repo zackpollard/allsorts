@@ -1,9 +1,10 @@
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:client/components/zoom_box.dart';
-import 'package:client/screens/books/book_screen.dart';
 import 'package:client/components/spinner.dart';
+import 'package:client/components/zoom_box.dart';
+import 'package:client/constants.dart';
+import 'package:client/screens/books/book_screen.dart';
 import 'package:client/screens/books/comic_page.dart';
 import 'package:client/screens/books/comic_reader.dart';
 import 'package:client/screens/books/place_bar.dart';
@@ -95,6 +96,37 @@ List<int> savedPlaces(TestContext ctx, String path) => [
 ];
 
 void main() {
+  for (final (name, extension, file) in [
+    ('text', 'epub', newStory()),
+    (
+      'comic',
+      'cbz',
+      {
+        '1.png': const [1, 2, 3],
+      },
+    ),
+  ]) {
+    testWidgets('leaves time to read a page of a $name before the screensaver comes', (tester) async {
+      final ctx = await openBookOf(
+        tester,
+        item: newBook('b1', extension: extension),
+        file: file,
+      );
+      ctx.services.preferences.screensaverMinutes.value = 1;
+      await ctx.settle(readingLimit - const Duration(minutes: 1));
+      expect(ctx.services.idle.isIdle.value, isFalse);
+
+      await ctx.settle(const Duration(minutes: 2));
+      expect(ctx.services.idle.isIdle.value, isTrue);
+
+      await ctx.press([down]);
+      await ctx.back();
+      await ctx.settle(const Duration(minutes: 2));
+      expect(ctx.services.idle.isIdle.value, isTrue);
+      await ctx.finish();
+    });
+  }
+
   group('text', () {
     testWidgets('opens where it was left, and tells the server about every page', (tester) async {
       final ctx = await openBookOf(

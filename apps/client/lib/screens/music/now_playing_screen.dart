@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/load_view.dart';
+import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -334,12 +335,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Widget _buildLyrics() => switch (_music.lyrics.value) {
     null => const SizedBox.expand(),
-    final lyrics => LyricsPanel(
-      key: ObjectKey(lyrics),
-      lyrics: lyrics,
-      player: _player,
-      focusNode: _lyricsNode,
-      onLeave: _buttonsNode.requestFocus,
+    final lyrics => StayAwake(
+      limit: musicRestDelay,
+      child: LyricsPanel(
+        key: ObjectKey(lyrics),
+        lyrics: lyrics,
+        player: _player,
+        focusNode: _lyricsNode,
+        onLeave: _buttonsNode.requestFocus,
+      ),
     ),
   };
 

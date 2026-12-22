@@ -7,6 +7,81 @@ const _long = Duration(hours: 1);
 Future<void> _wait() => Future<void>.delayed(const Duration(milliseconds: 60));
 
 void main() {
+  group('leaveTime', () {
+    test('waits longer than usual, but not for ever', () async {
+      final sut = IdleWatch(limit: () => _short)
+        ..leaveTime(_short * 20)
+        ..touch();
+      await _wait();
+      expect(sut.isIdle.value, isFalse);
+
+      await Future<void>.delayed(_short * 20);
+
+      expect(sut.isIdle.value, isTrue);
+      sut.stop();
+    });
+
+    test('counts from the last key, whatever comes and goes meanwhile', () async {
+      final sut = IdleWatch(limit: () => _short)..touch();
+
+      for (var i = 0; i < 20; i++) {
+        final end = sut.leaveTime(_short * 10);
+        await Future<void>.delayed(_short);
+        end();
+      }
+
+      expect(sut.isIdle.value, isTrue);
+      sut.leaveTime(_long);
+      await _wait();
+      expect(sut.isIdle.value, isTrue);
+      sut.stop();
+    });
+
+    test('never makes the wait shorter', () async {
+      final sut = IdleWatch(limit: () => _long)
+        ..leaveTime(_short)
+        ..touch();
+
+      await _wait();
+
+      expect(sut.isIdle.value, isFalse);
+      sut.stop();
+    });
+
+    test('ends when it is over', () async {
+      final sut = IdleWatch(limit: () => _short);
+
+      sut.leaveTime(_long)();
+      sut.touch();
+      await _wait();
+
+      expect(sut.isIdle.value, isTrue);
+      sut.stop();
+    });
+
+    test('changes nothing for those who want no screensaver', () async {
+      final sut = IdleWatch(limit: () => null)
+        ..leaveTime(_short)
+        ..touch();
+
+      await _wait();
+
+      expect(sut.isIdle.value, isFalse);
+      sut.stop();
+    });
+
+    test('does not hold back what protects the screen', () async {
+      final sut = IdleWatch(limit: () => _short)
+        ..leaveTime(_long)
+        ..protect(_short);
+
+      await _wait();
+
+      expect(sut.isIdle.value, isTrue);
+      sut.stop();
+    });
+  });
+
   group('protect', () {
     for (final (name, limit) in [('nobody wants a screensaver', null), ('it would come late', _long)]) {
       test('rests also when $name', () async {

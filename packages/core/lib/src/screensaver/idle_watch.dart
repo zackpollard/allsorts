@@ -13,6 +13,7 @@ class IdleWatch {
   final void Function()? _onFree;
   final isIdle = Observable(false);
   int _reasonsToStay = 0;
+  final _readingTimes = <Duration>[];
   final _protections = <Duration>[];
   Timer? _timer;
 
@@ -48,6 +49,13 @@ class IdleWatch {
     };
   }
 
+  /// Something on screen takes a while to read, so [limit] has to pass since the last key. Not more than that,
+  /// because people leave a page lying open. Goes on until the function returned is called.
+  void Function() leaveTime(Duration limit) {
+    _readingTimes.add(limit);
+    return () => _readingTimes.remove(limit);
+  }
+
   /// Something bright stands still on screen, so it stays no longer than [limit] even for those who want no
   /// screensaver. Goes on until the function returned is called.
   void Function() protect(Duration limit) {
@@ -66,7 +74,18 @@ class IdleWatch {
     _timer?.cancel();
     final limits = [?_limit(), ..._protections]..sort();
     if (limits.isNotEmpty && _reasonsToStay == 0) {
-      _timer = Timer(limits.first, rest);
+      _timer = Timer(limits.first, () => _restUnlessReading(limits.first));
     }
+  }
+
+  /// Only once the usual time is up does it matter whether something is read.
+  void _restUnlessReading(Duration waited) {
+    final readingTime = _readingTimes.fold(Duration.zero, (longest, time) => time > longest ? time : longest);
+    final limit = _protections.fold(readingTime, (shortest, time) => time < shortest ? time : shortest);
+    if (limit <= waited) {
+      return rest();
+    }
+
+    _timer = Timer(limit - waited, rest);
   }
 }

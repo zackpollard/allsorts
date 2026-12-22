@@ -700,6 +700,24 @@ void main() {
     });
   });
 
+  testWidgets('leaves time for the lyrics before the screensaver comes', (tester) async {
+    final ctx = await _listen(tester, answers: _lyrics);
+    ctx.services.preferences.screensaverMinutes.value = 1;
+    await ctx.settle(musicRestDelay - const Duration(minutes: 1));
+    expect(find.byType(MusicRest), findsNothing);
+
+    // The next song has lyrics as well.
+    await ctx.session.player.next();
+    await ctx.settle(const Duration(minutes: 1, seconds: 1));
+    expect(find.byType(MusicRest), findsOneWidget);
+    await ctx.session.player.previous();
+    await ctx.settle();
+
+    expect(ctx.session.music.lyrics.value, isNotNull);
+    expect(find.byType(MusicRest), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('rests small on black when left alone, with the line being sung', (tester) async {
     final ctx = await _listen(tester, answers: _lyrics);
     await ctx.settle(musicRestDelay + const Duration(minutes: 1));

@@ -410,11 +410,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Starts after a few minutes without a key press, with pictures from the library or a clock. It can be turned off.
 - Nothing stays in the same place for long, so that no part of the screen burns in.
 - Stays away while a video or a slideshow is running, and comes when the video is paused. A slideshow that stands still, because it has one photo only or the server is away, does not count as running.
+- Comes later over something that is read, however short a time was chosen: ten minutes after the last key in a book or comic, five in lyrics. Not never, because people leave a book lying open.
 - Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
 - Does not keep the screensaver of the device itself away. Only a running video does.
 
-**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film and during music. End it with an arrow, and see that the highlight has not moved. Leave it on until the device's own takes over.
+**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Leave it on until the device's own takes over.
 
 ### ENV-2: theme songs and videos
 

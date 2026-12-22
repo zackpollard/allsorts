@@ -7,7 +7,9 @@ import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/question.dart';
+import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -207,7 +209,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
           isAutofocused: true,
           onPress: _onPagePress,
           onHold: widget.onHold,
-          child: widget.child,
+          child: StayAwake(limit: readingLimit, child: widget.child),
         ),
         if (_hasControls)
           RemoteArea(
