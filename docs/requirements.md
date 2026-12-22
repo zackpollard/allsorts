@@ -144,6 +144,17 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row.
 
+### PLY-8: what this device can play
+
+- The client asks the device itself which video, sizes, frame rates, sound and HDR it plays. There is no list per model. Where a device does not answer, the client goes by what every device of its kind plays, and asks the server for the rest.
+- What is known to be true of all devices of a platform, and cannot be asked for, stands in one place in that platform's code, with the reason.
+- A video in HDR plays untouched where the screen shows it as HDR, and is converted to ordinary colours where not. Dolby Vision plays as HDR10 or HLG where the file has one of them inside. Dolby Vision without either is converted.
+- A device may say it plays a video and then show its HDR in pale colours. Where the device can say what it is showing, the client checks a second after the picture moves, and has the video converted from the same place. After two such titles it no longer tries that kind of file, until the software of the device changes.
+- Only what does not fit is converted: the sound alone, or the packaging alone, where that is enough.
+- Settings shows what the device said. The playback information shows what the video is and what is on the screen.
+
+**Check:** open "What this TV can play" and compare it with the maker's specifications. Play one video each of HDR10, HDR10+, HLG and Dolby Vision 5, 7 and 8, in HEVC and AV1, and HDR10 in VP9, and compare "On screen" with the file. Play a film with DTS or TrueHD and see that only the sound is converted.
+
 ## Music
 
 ### MUS-1: music goes on while someone does something else

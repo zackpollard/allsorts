@@ -73,8 +73,8 @@ The interface is built on Flutter's base widgets, not Material. Flutter 3.50 is 
 
 This is where TV clients fail, so it gets the most structure.
 
-1. **Know the device.** Each TV generation has a capability table: codecs, resolutions, HDR, audio, containers. Seeded from Samsung's specifications, corrected by measurements from the probe app.
-2. **Ask the server.** The table becomes a Jellyfin device profile. The server answers with direct play, remux or transcode.
+1. **Know the device.** Nothing is listed per model. The app asks the device what it decodes and whether its screen shows HDR, each time it starts. See "What a Samsung TV says about itself".
+2. **Ask the server.** The answers become a Jellyfin device profile. The server answers with direct play, remux or transcode.
 3. **Play.** One state machine owns the player. Every command carries a generation number, so a late callback from the previous video can never affect the current one.
 4. **Recover.** If direct play fails, step down to remux, then to transcode, keeping the position. The user sees one short message, not an error page.
 5. **Report.** Start, progress, stop and transcode cleanup are part of the state machine, so they also happen on errors and when the TV suspends the app.
@@ -105,6 +105,37 @@ Measured on the Frame unless a source is named.
 
 **Fallback:** a converter inside the app can read a live HLS stream and hand the player one continuous stream over loopback. It works on the Frame. Native HLS works too, so this stays in reserve for older or newer models that behave differently.
 
+### What a Samsung TV says about itself
+
+All of this works with an ordinary certificate.
+
+| Question | Where the answer comes from |
+| --- | --- |
+| Codec, size, frame rate and bit depth | `ri_get_capable_video_category_id` in `libtv-resource-information.so.1`, the library behind Samsung's own Android layer. On the Frame it agreed with every one of 58 test files |
+| Sound | `ri_is_supported_audio_codec` in the same library |
+| Whether the screen shows HDR, and how wide it is | The system keys `com.samsung/featureconf/hdr_support` and `panel_resolution_width` |
+| What is on the screen right now | `avoc_get_hdr_type` in `libavoc.so`: SDR, HDR10, HLG or HDR10+, correct 20 ms after the picture moves |
+
+These libraries are not part of the public API, so nothing depends on them:
+
+- The answers count only when the library knows HEVC and AAC and refuses a codec that does not exist.
+- If the app does not survive asking twice, it stops asking until the TV's software changes.
+- Without answers the app goes by what Samsung publishes for all TVs since 2021, limited by the width of the screen, and assumes HDR. The check while playing then finds what was wrong.
+
+A few things cannot be asked for, or the TV answers them wrongly. They are fixed in `tizen_capabilities.dart`:
+
+| Finding on the Frame | Rule |
+| --- | --- |
+| FLAC plays although the library says no, and TrueHD is refused although it says yes | FLAC is played, TrueHD is converted |
+| Dolby Vision 5 is accepted and shown with wrong colours, in HEVC and AV1. Samsung TVs have no Dolby Vision | Always converted |
+| Dolby Vision 7, 8, 10.1 and 10.4 show their HDR10, HDR10+ or HLG part | Played as they are |
+| MP4 files labelled `dvh1` or `dvhe` are refused | The server repackages them and leaves the video alone |
+| HDR10 in VP9 plays in pale, ordinary colours | Found while playing and converted. This may be different on other models |
+| HEVC with full colour (4:4:4) is accepted and does not play | The app steps down as for any failure |
+| Containers | The list Samsung publishes |
+
+The server converts HDR to ordinary colours well only when tone mapping is turned on for its graphics chip. It is off by default there, and Dolby Vision 5 then comes out in green and purple. When the server converts Dolby Vision 5 it marks the picture as full range, which the TV overlooks: the contrast is slightly too strong.
+
 ### Subtitles
 
 Text subtitles (SRT, WebVTT) are drawn by the app. Image subtitles (PGS) and styled ones (ASS) start as server burn-in, then move into the app: burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain.
@@ -124,7 +155,7 @@ Jellyfin 12.x and 10.11. Jellyfin 12 turned off the old sign-in headers by defau
 
 ### Faster channels with Dispatcharr
 
-Measured with recordings of real channels, replayed at the speed they came in through Dispatcharr 0.34.1 and Jellyfin 12.4. Times are from choosing the channel until the server has the first piece of video.
+Measured with recordings of real channels, replayed at the speed they came in through Dispatcharr 0.34.1 and Jellyfin 12.4. Times are from choosing the channel until the server has the first piece of video. The server examined at most 5 MB of each stream, see above.
 
 | | HD, 9 Mbit/s | News, 2.3 Mbit/s | Film channel, 1.3 Mbit/s |
 | --- | --- | --- | --- |
@@ -186,7 +217,19 @@ The first real version was then checked on the same TV against a Jellyfin 12.4 t
 | Another app takes over during a video | The player is released and the position reported. Coming back carries on from there |
 | Opening and closing a film six times | Memory stays at 64 to 66 MB |
 
-Not yet checked: whether HDR and surround sound are output correctly, because the app cannot capture the video layer or the sound; Dolby Vision; image subtitles on the TV; the media keys of the real remote; standby and Art Mode; films longer than a few minutes; Jellyfin 10.11; large libraries.
+HDR and live TV were checked the same day, with the whole app and, for the kinds of HDR, the probe.
+
+| Check | Result |
+| --- | --- |
+| HDR10, HDR10+ and HLG in HEVC and AV1, Dolby Vision 7, 8, 10.1 and 10.4 | Played untouched, and the TV reports the right kind of HDR |
+| HDR10 in VP9 | Noticed as pale after a second and converted. The second time it is converted at once |
+| Dolby Vision 5 | Converted, in the right colours |
+| Dolby Vision 7 with TrueHD | Only the sound is converted |
+| Typing 3 and 10-2 over a channel, and 5 in the guide | Goes to channels 3, 10.2 and 5. The keys were sent by the PC |
+| A running recording | Starts at 0:00 within 2 seconds, also from the channel that is on. Jumps take 0.2 to 0.7 seconds, and "Go to live" ends 12 seconds before the end of what there is |
+| A channel | Pauses, goes back to the moment it was opened, and returns to live |
+
+Not yet checked: how surround sound is output; the number and media keys of the real remote; standby and Art Mode; films longer than a few minutes; large libraries; any other TV.
 
 ## Getting it on the TV
 
