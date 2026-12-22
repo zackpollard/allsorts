@@ -36,8 +36,14 @@ class _FakeSocket implements ApiSocket {
   @override
   Stream<Object?> get messages => _incoming.stream;
 
+  /// Answers signs of life, as the server does.
   @override
-  void send(Object message) => _sent.add(message);
+  void send(Object message) {
+    _sent.add(message);
+    if (message case {'MessageType': 'KeepAlive'}) {
+      scheduleMicrotask(() => _incoming.isClosed ? null : _incoming.add({'MessageType': 'KeepAlive'}));
+    }
+  }
 
   @override
   Future<void> close() async => unawaited(_incoming.close());

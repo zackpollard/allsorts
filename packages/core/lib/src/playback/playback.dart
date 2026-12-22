@@ -127,7 +127,13 @@ class Playback {
   /// How much earlier the subtitles come than their file says. Negative makes them later.
   final subtitleOffset = Observable(Duration.zero);
   final volume = Observable(const PlaybackVolume());
+
+  /// The player is on its way to where someone wanted to be.
+  final isSeeking = Observable(false);
   final _notices = StreamController<PlaybackNotice>.broadcast();
+
+  /// The device's player is in use. It is not while the app is out of sight, even though the video is only paused.
+  bool get isOpen => _isStarted;
 
   /// Things worth a short message while playback carries on.
   Stream<PlaybackNotice> get notices => _notices.stream;
@@ -145,7 +151,6 @@ class Playback {
   DateTime? _startedAt;
   Duration? _seekTarget;
   DateTime? _soughtAt;
-  bool _isSeeking = false;
 
   /// Counts seeks, so that a position read before one is not taken for the one after.
   int _seeks = 0;
@@ -287,12 +292,12 @@ class Playback {
 
     _seekTarget = clamped;
     _soughtAt = _now();
-    if (_isSeeking) {
+    if (isSeeking.value) {
       return;
     }
 
     final session = _session;
-    _isSeeking = true;
+    isSeeking.value = true;
     while (session == _session && _seekTarget != null) {
       if (session is GrowingSession && !session.canPlayerSeek) {
         await _rest();
@@ -307,14 +312,14 @@ class Playback {
       final hasArrived = await _command((session) => session.seek(next));
       _logger.debug('Seek to $next took ${_now().difference(_movedAt!).inMilliseconds} ms');
       if (!hasArrived && session == _session && _seekTarget == null) {
-        await _showRealPosition();
+        await locate();
       }
     }
     if (session != _session) {
       return;
     }
 
-    _isSeeking = false;
+    isSeeking.value = false;
     _showSubtitle();
     _reportProgress();
   }
@@ -326,8 +331,8 @@ class Playback {
     }
   }
 
-  /// After a seek that failed, unless the viewer has moved on by now.
-  Future<void> _showRealPosition() async {
+  /// Asks the player where it really is, unless the viewer has moved on by the time it answers.
+  Future<void> locate() async {
     final seeks = _seeks;
     await _command((session) async {
       final real = await session.getPosition();
@@ -501,7 +506,7 @@ class Playback {
     final seeks = _seeks;
     Duration? current;
     try {
-      current = _isSeeking ? null : await session.getPosition();
+      current = isSeeking.value ? null : await session.getPosition();
     } on PlayerException catch (error) {
       _logger.debug('Position unavailable: $error');
     } finally {
@@ -777,7 +782,7 @@ class Playback {
     _events = null;
     _isStarted = false;
     _seekTarget = null;
-    _isSeeking = false;
+    isSeeking.value = false;
     _sessionSpeed = 1;
     _earlyFailure = null;
     _clearSubtitles();
@@ -814,7 +819,7 @@ class Playback {
     }
 
     _setStalled(true);
-    if (_isSeeking && stoodStill >= seekLimit) {
+    if (isSeeking.value && stoodStill >= seekLimit) {
       _logger.debug('Seek got stuck, opening again');
       return _open();
     }
@@ -925,7 +930,7 @@ class Playback {
     );
 
     final changes = [_subtitles?.changeAfter(moment), _secondSubtitles?.changeAfter(moment)].nonNulls;
-    if (changes.isEmpty || state.value.phase != PlaybackPhase.playing || state.value.isStalled || _isSeeking) {
+    if (changes.isEmpty || state.value.phase != PlaybackPhase.playing || state.value.isStalled || isSeeking.value) {
       return;
     }
 

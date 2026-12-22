@@ -3,8 +3,15 @@ import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import '../observable.dart';
 import 'playback_director.dart';
+
+/// As much of a long list as fits a queue, with the one to start at in the middle where that is possible.
+(List<T> part, int index) takeAround<T>(List<T> all, int index) {
+  final first = min(max(0, index - queueLimit ~/ 2), max(0, all.length - queueLimit));
+  return ([...all.skip(first).take(queueLimit)], index - first);
+}
 
 class QueueEntry {
   const QueueEntry({required this.id, required this.item});

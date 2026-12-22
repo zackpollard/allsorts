@@ -251,3 +251,35 @@ const quietSaveInterval = Duration(seconds: 20);
 
 /// How many are asked for at once when only their IDs matter.
 const idPageSize = 500;
+
+/// Measurements of the server's clock before following a group, and how many of the latest are kept.
+const clockStartMeasurements = 3;
+const clockMeasurements = 8;
+const clockInterval = Duration(minutes: 1);
+
+/// How long a group may take to answer.
+const groupAnswerLimit = Duration(seconds: 5);
+
+/// A new queue that the group has not taken after this time was refused.
+const groupQueueLimit = Duration(seconds: 3);
+
+/// A group that was lost with the connection is joined again only for so long, and only so often.
+const groupReturnLimit = Duration(minutes: 10);
+const groupReturns = 3;
+
+/// The server accepts being this far from where a group should be.
+const groupTolerance = Duration(milliseconds: 500);
+
+/// Quick presses of a seek key reach the group as one.
+const groupSeekRest = Duration(milliseconds: 400);
+
+/// After this long without a picture, on top of the second it takes to notice, a group is asked to wait.
+const groupPatience = Duration(seconds: 2);
+
+/// Time to let playing settle before looking how far apart a group is.
+const catchUpDelay = Duration(milliseconds: 1500);
+const catchUpInterval = Duration(seconds: 5);
+
+/// Two skips that did not help are not worth a third for a while.
+const catchUpAttempts = 2;
+const catchUpBreak = Duration(minutes: 1);

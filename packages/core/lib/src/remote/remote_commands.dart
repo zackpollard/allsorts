@@ -7,6 +7,7 @@ import '../accounts/profile.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
+import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../playback/queue_player.dart';
@@ -191,10 +192,8 @@ class RemoteCommands {
   Future<void> _playNow(PlayRequest request) async {
     final wish = ++_wishes;
     final asked = request.itemIds;
-    final wanted = (request.startIndex ?? 0).clamp(0, asked.length - 1);
-    // Whole libraries can be sent. The server spelled them out, so take the part around the start.
-    final first = (wanted - queueLimit ~/ 2).clamp(0, max<int>(0, asked.length - queueLimit));
-    final ids = [...asked.skip(first).take(queueLimit)];
+    // Whole libraries can be sent, and the server spells them out.
+    final (ids, wanted) = takeAround(asked, (request.startIndex ?? 0).clamp(0, asked.length - 1));
     final items = await _library.getItems(ids);
     if (wish != _wishes) {
       return;
@@ -206,7 +205,7 @@ class RemoteCommands {
     }
 
     final found = {for (final item in items) item.id};
-    final before = ids.take(wanted - first).where(found.contains).length;
+    final before = ids.take(wanted).where(found.contains).length;
     await _player.playAll(
       items,
       start: min(before, items.length - 1),

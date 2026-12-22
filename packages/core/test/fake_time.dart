@@ -43,7 +43,7 @@ class FakeTime {
 
   /// Futures only. Timers wait for [pass].
   Future<void> settle() async {
-    for (var i = 0; i < 40; i++) {
+    for (var i = 0; i < 300; i++) {
       await Future<void>.microtask(() {});
     }
   }
