@@ -10,11 +10,12 @@ parser = argparse.ArgumentParser()
 parser.add_argument("data", type=pathlib.Path)
 parser.add_argument("--version", default="12.4")
 parser.add_argument("--port", type=int, default=18096)
+parser.add_argument("--name", help="name of the container, to run several side by side")
 parser.add_argument("--address", help="this PC's address on the network, so that TVs can find the server by themselves")
 options = parser.parse_args()
 data = options.data.resolve()
 media, config = data / "media", data / f"config-{options.version}"
-name = f"jellyfin-test-{options.version}"
+name = options.name or f"jellyfin-test-{options.version}"
 base = f"http://127.0.0.1:{options.port}"
 IDENTITY = 'MediaBrowser Client="test-server", Device="setup", DeviceId="setup", Version="1"'
 
