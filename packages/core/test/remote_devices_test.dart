@@ -441,6 +441,26 @@ void main() {
   });
 
   group('the queue there', () {
+    _check('is shuffled before it is sent, from the chosen one on', (ctx) async {
+      await ctx.choose();
+      final items = [for (var i = 0; i < 40; i++) BaseItemDto(_item('$i'))];
+
+      await ctx.player.playAll(items, start: 5, isShuffled: true);
+
+      final ids = ctx.sentItems!['itemIds']!;
+      expect(ids.first, '5');
+      expect(ids.toSet(), {for (final item in items) item.id});
+      expect(
+        ids.skip(1),
+        isNot([
+          for (var i = 0; i < 40; i++)
+            if (i != 5) '$i',
+        ]),
+      );
+      expect(ctx.sentItems!['startIndex'], ['0']);
+      expect(ctx.commands, isEmpty);
+    });
+
     _check('is what was sent, where the server does not tell', (ctx) async {
       await ctx.choose();
       await ctx.player.playAll([BaseItemDto(_item('a')), BaseItemDto(_item('b'))]);

@@ -6,7 +6,14 @@ import 'playback.dart';
 /// Takes what the viewer asks for in place of the player here, such as a group watching together
 /// or another device. None of these throw: whoever directs also tells what went wrong.
 abstract interface class PlaybackDirector {
-  Future<void> play(List<BaseItemDto> items, {required int start, required Duration from, required TrackChoice tracks});
+  /// When shuffled, the one to start with stays the first.
+  Future<void> play(
+    List<BaseItemDto> items, {
+    required int start,
+    required Duration from,
+    required TrackChoice tracks,
+    required bool isShuffled,
+  });
 
   Future<void> unpause();
 

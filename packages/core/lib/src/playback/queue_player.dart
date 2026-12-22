@@ -208,8 +208,7 @@ class QueuePlayer {
 
     _requests++;
     if (director case final PlaybackDirector director) {
-      await director.play(items, start: start, from: from, tracks: tracks);
-      return isShuffled ? director.setOrder(PlaybackOrder.shuffle) : null;
+      return director.play(items, start: start, from: from, tracks: tracks, isShuffled: isShuffled);
     }
 
     _stillWatching.begin();

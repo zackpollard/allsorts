@@ -14,7 +14,10 @@ class _Director implements PlaybackDirector {
     required int start,
     required Duration from,
     required TrackChoice tracks,
-  }) async => log.add('play ${items.map((item) => item.id).join(',')} at $start from ${from.inSeconds}');
+    required bool isShuffled,
+  }) async => log.add(
+    'play ${items.map((item) => item.id).join(',')} at $start from ${from.inSeconds}${isShuffled ? ' shuffled' : ''}',
+  );
 
   @override
   Future<void> unpause() async => log.add('unpause');

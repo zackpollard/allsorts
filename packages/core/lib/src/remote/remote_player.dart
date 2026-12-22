@@ -211,8 +211,18 @@ class RemotePlayer implements PlaybackDirector {
     required int start,
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
+    bool isShuffled = false,
   }) async {
-    final (part, index) = takeAround(items, start, limit: remoteQueueLimit);
+    // Shuffled here, because a request to shuffle can get there before the queue does.
+    final (part, index) = isShuffled
+        ? (
+            [
+              items[start],
+              ...([...items]..removeAt(start))..shuffle(),
+            ].take(remoteQueueLimit).toList(),
+            0,
+          )
+        : takeAround(items, start, limit: remoteQueueLimit);
     final isTaken = await _ask(
       (api, id) => api.play(
         sessionId: id,

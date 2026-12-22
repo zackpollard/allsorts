@@ -475,12 +475,16 @@ class SyncPlay implements PlaybackDirector {
     required int start,
     required Duration from,
     required TrackChoice tracks,
+    required bool isShuffled,
   }) async {
     _follower
       ..follow()
       ..choose(items[start].id!, tracks);
     final (part, index) = takeAround(items, start);
     await _setQueue([for (final item in part) item.id!], start: index, from: from);
+    if (isShuffled) {
+      await setOrder(PlaybackOrder.shuffle);
+    }
   }
 
   Future<void> _setQueue(List<String> ids, {required int start, required Duration from}) {
@@ -531,7 +535,7 @@ class SyncPlay implements PlaybackDirector {
   @override
   Future<void> add(List<BaseItemDto> items, {required bool isNext}) {
     if (_player.queue.state.value.entries.isEmpty) {
-      return play(items, start: 0, from: Duration.zero, tracks: const TrackChoice());
+      return play(items, start: 0, from: Duration.zero, tracks: const TrackChoice(), isShuffled: false);
     }
 
     _expectQueue();
