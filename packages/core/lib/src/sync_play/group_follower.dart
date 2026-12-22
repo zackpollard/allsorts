@@ -11,6 +11,7 @@ import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/queue_player.dart';
 import '../ports.dart';
+import '../retry.dart';
 import 'group_requests.dart';
 import 'group_settings.dart';
 import 'server_clock.dart';
@@ -88,6 +89,7 @@ class GroupFollower {
   bool _isStopping = false;
   bool _hasFailed = false;
   bool _isIgnored = false;
+  final _ignoring = Retry();
 
   /// Set while the group plays. Otherwise it is at [_place].
   _Timeline? _timeline;
@@ -146,6 +148,7 @@ class GroupFollower {
     _wantedId = null;
     _isShowing = false;
     _isIgnored = false;
+    _ignoring.cancel();
     _forgetVideo();
     _isComingAlong = false;
     isAside.value = false;
@@ -636,7 +639,7 @@ class GroupFollower {
     final isIgnored = isAside.value || _hasFailed || !_settings.isWaitedFor.value;
     if (isIgnored != _isIgnored) {
       _isIgnored = isIgnored;
-      unawaited(_requests.ignore(isIgnored: isIgnored));
+      _ignoring.begin(() => _requests.ignore(isIgnored: isIgnored));
     }
   }
 

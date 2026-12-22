@@ -817,6 +817,29 @@ void main() {
       expect(ctx.asked.sublist(ctx.asked.length - 2), ['SetIgnoreWait', 'Ready']);
     });
 
+    check('is not waited for, also when saying so fails at first', (ctx) async {
+      await ctx.watch();
+      ctx.server.answers['POST /SyncPlay/SetIgnoreWait'] = const Sequence([ServerUnreachable(''), 204]);
+
+      await ctx.player.stop();
+      await ctx.time.pass(reconnectDelays.first);
+
+      expect(ctx.asked.where((request) => request == 'SetIgnoreWait'), hasLength(2));
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
+    });
+
+    check('is waited for again when they came back before saying otherwise worked', (ctx) async {
+      await ctx.watch();
+      ctx.server.answers['POST /SyncPlay/SetIgnoreWait'] = const Sequence([ServerUnreachable(''), 204]);
+
+      await ctx.player.stop();
+      await ctx.time.settle();
+      ctx.sut.comeBack();
+      await ctx.time.pass(reconnectDelays[1]);
+
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+    });
+
     check('is back once the group takes what was put on from outside', (ctx) async {
       await ctx.watch();
       await ctx.player.stop();
