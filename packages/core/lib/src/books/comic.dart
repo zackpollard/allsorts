@@ -71,11 +71,11 @@ class Comic {
     }
   }
 
-  /// Leaves out the hidden files that Macs add.
+  /// Leaves out the hidden files that Macs add, which have the names of the pages.
   static bool _isPage(ZipEntry entry) {
-    final name = entry.name.split('/').last;
-    final dot = name.lastIndexOf('.');
-    return dot > 0 && !entry.name.startsWith('__MACOSX/') && _pictures.contains(name.substring(dot + 1).toLowerCase());
+    final path = entry.name.split('/');
+    final isHidden = path.last.startsWith('.') || path.contains('__MACOSX');
+    return !isHidden && _pictures.contains(path.last.split('.').last.toLowerCase());
   }
 
   static Future<bool> _readDirection(ZipArchive archive) async {

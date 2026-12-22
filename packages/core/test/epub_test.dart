@@ -240,6 +240,8 @@ void main() {
         'page 2.jpg': [2],
         'Page 1.JPG': [1],
         '__MACOSX/page 1.jpg': [0],
+        'extra/__MACOSX/page 1.jpg': [0],
+        '._page 2.jpg': [0],
         '.jpg': [0],
         'notes.txt': [0],
       });
