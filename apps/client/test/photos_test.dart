@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/icons.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/photos/photo_controls.dart';
 import 'package:client/screens/photos/photo_grid.dart';
 import 'package:client/screens/photos/photo_page.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart' show MusicSteps, songAnswers;
 
 const total = 200;
 const playPause = LogicalKeyboardKey.mediaPlayPause;
@@ -459,6 +461,50 @@ void main() {
       expect(find.byType(PhotoViewer), findsOneWidget);
       await ctx.back();
       expect(find.byType(PhotoViewer), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('while music plays', () {
+    Future<TestContext> look(WidgetTester tester) async {
+      final ctx = await openLibrary(tester, extra: songAnswers)
+        ..servePictures();
+      await ctx.press([right, right, select]);
+      await ctx.playSongs(1);
+      await ctx.back();
+      await ctx.settlePictures();
+      expect(shown(tester), 'Photo 1');
+      return ctx;
+    }
+
+    testWidgets('its keys are for the music, also close to a photo', (tester) async {
+      final ctx = await look(tester);
+
+      await ctx.press([playPause]);
+      expect(ctx.playing.log.last, 'pause');
+      await ctx.hold(select);
+      expect(tester.widget<PhotoPage>(find.byType(PhotoPage).last).zoom?.isClose, isTrue);
+      await ctx.press([playPause]);
+      expect(ctx.playing.log.last, 'play');
+      await ctx.back();
+      await ctx.press([LogicalKeyboardKey.mediaStop]);
+      expect(ctx.session.music.song.value, isNull);
+      await ctx.press([LogicalKeyboardKey.mediaTrackNext]);
+
+      expect(shown(tester), 'Photo 2');
+      await ctx.finish();
+    });
+
+    testWidgets('no sign of it lies on the photo, however that was opened', (tester) async {
+      final ctx = await look(tester);
+      expect(find.text('Song 1'), findsNothing);
+
+      await ctx.back();
+      expect(find.text('Song 1'), findsOneWidget);
+      openItem(tester.element(find.byType(PhotoGrid)), BaseItemDto(newPhoto(2)));
+      await ctx.settle();
+
+      expect(find.text('Song 1'), findsNothing);
       await ctx.finish();
     });
   });

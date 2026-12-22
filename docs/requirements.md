@@ -159,14 +159,14 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### MUS-1: music goes on while someone does something else
 
-- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, and can be reached with the arrow keys.
-- The keys for play, pause, stop, next and previous work on every screen while music plays. On a list they start what is highlighted only while nothing plays. The keys for forward and rewind go as far as PLY-1 says.
+- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, a photo or a book, and can be reached with the arrow keys.
+- The keys for play, pause, stop, next and previous work on every screen while music plays, also in photos and books, where they otherwise turn pages and run the slideshow. On a list they start what is highlighted only while nothing plays. The keys for forward and rewind go as far as PLY-1 says.
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why, on whatever screen someone is, and the sign shows it. While the server is only out of reach, it waits.
 - An audiobook plays on the same screen, from where it was left, without what only makes sense for songs: lyrics, shuffling, repeating and instant mixes. How far someone got shows in the lists as soon as it stops.
 - When the device hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that. Where PPL-1 asks who is there first, it does not go on.
 
-**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour.
+**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there, and once more on a photo and in a book. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour.
 
 ### MUS-2: what a selected song does
 

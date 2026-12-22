@@ -23,7 +23,13 @@ enum RemoteKey {
   next,
   previous,
   channelUp,
-  channelDown,
+  channelDown;
+
+  /// Belongs to what plays, on every screen.
+  bool get isMedia => switch (this) {
+    playPause || play || pause || stop || forward || rewind || next || previous => true,
+    _ => false,
+  };
 }
 
 class RemotePress {

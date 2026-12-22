@@ -21,8 +21,11 @@ bool canReadItem(BuildContext context, BaseItemDto item) =>
     item.type == BaseItemKind.book && SessionScope.of(context).profile.canPlayMedia;
 
 /// Opens a book where it was left.
-void openBook(BuildContext context, BaseItemDto item, {bool isFromStart = false}) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(BookScreen(itemId: item.id!, isFromStart: isFromStart))));
+void openBook(BuildContext context, BaseItemDto item, {bool isFromStart = false}) => unawaited(
+  Navigator.of(
+    context,
+  ).push(screenRoute<void>(BookScreen(itemId: item.id!, isFromStart: isFromStart), hasMusicSign: false)),
+);
 
 /// Fetches a book and shows it with the reader for its kind, or says why it cannot be read.
 class BookScreen extends StatelessWidget {

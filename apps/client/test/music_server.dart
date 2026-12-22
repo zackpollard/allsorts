@@ -114,6 +114,12 @@ class MusicServer {
   }
 }
 
+/// What a server without a music library needs for its first song to play.
+final songAnswers = <String, Object?>{
+  'GET /Items/s1': newSong(1),
+  'POST /Items/s1/PlaybackInfo': {'PlaySessionId': 'song', 'MediaSources': newSong(1)['MediaSources']},
+};
+
 Iterable<SongRow> songRows(WidgetTester tester) => tester.widgetList(find.byType(SongRow));
 
 /// The name of the song the remote is on, or null when it is elsewhere.

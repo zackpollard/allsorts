@@ -35,7 +35,7 @@ Future<void> openPhotos(
   ValueChanged<int>? onMove,
 }) => Navigator.of(
   context,
-).push(screenRoute(PhotoViewer(load: load, first: first, isRunning: isRunning, onMove: onMove)));
+).push(screenRoute(PhotoViewer(load: load, first: first, isRunning: isRunning, onMove: onMove), hasMusicSign: false));
 
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({super.key, required this.load, this.first, this.isRunning = false, this.onMove});
@@ -448,7 +448,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
   ];
 
   bool _onPress(RemotePress press) {
-    if (_failure != null && _item == null) {
+    final isForMusic = press.key.isMedia && _session.music.song.value != null;
+    if (isForMusic || (_failure != null && _item == null)) {
       return false;
     }
 

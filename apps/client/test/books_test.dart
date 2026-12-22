@@ -17,6 +17,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/archives.dart';
 import 'harness.dart';
+import 'music_server.dart' show MusicSteps, songAnswers;
 import 'photos_test.dart' show keepDown;
 
 Map<String, Object?> newBook(
@@ -136,6 +137,24 @@ void main() {
       expect(await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause), isFalse);
       await ctx.press([select]);
       expect(await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause), isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('has no sign of the music over it, and turns with no key of the music while that plays', (
+      tester,
+    ) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory(), extra: songAnswers);
+      await ctx.playSongs(1);
+      await ctx.back();
+      final first = firstLine(tester);
+      expect(find.text('Song 1'), findsNothing);
+
+      await ctx.press([LogicalKeyboardKey.mediaFastForward]);
+      expect(ctx.playing.log.last, startsWith('seek'));
+      expect(firstLine(tester), first);
+      await ctx.press([LogicalKeyboardKey.mediaStop, LogicalKeyboardKey.mediaFastForward]);
+
+      expect(firstLine(tester), isNot(first));
       await ctx.finish();
     });
 

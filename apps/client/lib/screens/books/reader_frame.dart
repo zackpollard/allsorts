@@ -92,6 +92,10 @@ class _ReaderFrameState extends State<ReaderFrame> {
   }
 
   bool _onPagePress(RemotePress press) {
+    if (press.key.isMedia && SessionScope.of(context).music.song.value != null) {
+      return false;
+    }
+
     if (widget.onPress?.call(press) ?? false) {
       return true;
     }
@@ -105,7 +109,6 @@ class _ReaderFrameState extends State<ReaderFrame> {
       case RemoteKey.select || RemoteKey.up || RemoteKey.down when !press.isRepeat:
         _show();
       case _:
-        // Music that plays meanwhile has keys of its own.
         return false;
     }
     return true;
@@ -183,7 +186,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
 
       final navigator = Navigator.of(context);
       if (answer.$1 case final BaseItemDto next) {
-        unawaited(navigator.pushReplacement(screenRoute<void>(BookScreen(itemId: next.id!))));
+        unawaited(navigator.pushReplacement(screenRoute<void>(BookScreen(itemId: next.id!), hasMusicSign: false)));
       } else {
         navigator.pop();
       }
