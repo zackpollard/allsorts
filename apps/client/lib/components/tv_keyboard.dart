@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'tv_canvas.dart';
 
 enum _KeyAction { type, shift, symbols, space, erase, done }
 
@@ -200,7 +201,8 @@ class _TvKeyboardState extends State<TvKeyboard> {
                       onTap: () => _use(key),
                       child: _KeyCap(
                         label: key.text,
-                        height: _keyHeight,
+                        // Seven rows of keys stand under a line of text in the search.
+                        height: _keyHeight - TvCanvas.missingHeight(context) / 14,
                         isFocused: _hasFocus && row == _row && column == _column,
                         isOn: _isShifted && key.action == _KeyAction.shift,
                       ),

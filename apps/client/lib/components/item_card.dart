@@ -12,20 +12,20 @@ import 'focus_frame.dart';
 import 'picture_card.dart';
 
 enum CardShape {
-  poster(Sizes.poster, columns: 7),
-  wide(Sizes.wide, columns: 4),
-  square(Sizes.square, columns: 6),
-  portrait(Sizes.portrait, columns: 8),
+  poster(Sizes.poster),
+  wide(Sizes.wide),
+  square(Sizes.square),
+  portrait(Sizes.portrait),
 
   /// For artists of music.
-  round(Sizes.square, columns: 6);
+  round(Sizes.square);
 
-  const CardShape(this.size, {required this.columns});
+  const CardShape(this.size);
 
   final Size size;
 
-  /// How many fit across the screen.
-  final int columns;
+  /// How many fit across a screen this wide.
+  int columnsIn(double width) => (width - 2 * Sizes.gutter + Sizes.cardGap) ~/ (size.width + Sizes.cardGap);
 
   double get heightWithLabel => size.height + PictureCard.labelHeight;
 

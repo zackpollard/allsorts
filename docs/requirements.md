@@ -518,6 +518,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** open the first screen, slow the way to the server down to 1 Mbps, and start the client again: the posters are there as soon as the titles. Change a poster on the server, and see the new one. Remove the only person on a server, and see that the folder is gone.
 
+### ENV-6: larger texts and pictures
+
+- Everything on the screen is drawn in one of three sizes: normal, larger and largest. The choice belongs to the person and works at once.
+- Nothing is cut off in the largest size. Fewer cards stand beside each other, and large pictures make way for the words beside them.
+- The highlight stays on what it was on when the size changes.
+- Subtitles grow with everything else and break at the same words. They have a size of their own on top of that.
+
+**Check:** choose the largest size. Go through the home screen, a library, a page of a title, a season, the search, the guide, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off. Change to another person and back.
+
 ## Several devices
 
 ### DEV-1: being controlled from a phone

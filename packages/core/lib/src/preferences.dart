@@ -153,6 +153,9 @@ enum SubtitleBackground { none, shaded, solid }
 /// What sets the letters apart from the picture.
 enum SubtitleEdge { shadow, outline, raised, depressed, none }
 
+/// How large everything is drawn, for people who sit far away or see less well.
+enum DisplaySize { normal, larger, largest }
+
 /// Choices that belong to one person on this device.
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
@@ -161,6 +164,7 @@ class PersonPreferences {
       isCinemaModeOn = Setting.flag(store, '$accountId/cinema_mode', initial: true),
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
+      displaySize = Setting.choice(store, '$accountId/display_size', DisplaySize.values, initial: DisplaySize.normal),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
       hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
@@ -245,6 +249,8 @@ class PersonPreferences {
 
   /// Whether songs that have lyrics show them.
   final Setting<bool> isShowingLyrics;
+
+  final Setting<DisplaySize> displaySize;
 
   /// Whether the time stands above the libraries.
   final Setting<bool> hasClock;

@@ -15,7 +15,9 @@ class SubtitleView extends StatelessWidget {
 
   /// Room between the words and the edge of the screen.
   static const margin = 46.0;
-  static const _sides = 200.0;
+
+  /// Of the width, so that lines break at the same words on a canvas of any size.
+  static const _sides = 0.156;
   static const _sidesBesideMenu = 40.0;
 
   final SubtitleText text;
@@ -38,7 +40,7 @@ class SubtitleView extends StatelessWidget {
       final style = subtitleStyle(preferences);
       final background = preferences.subtitleBackground.value;
       final hasColors = preferences.subtitleColor.value == SubtitleColor.original;
-      final sides = insets.horizontal == 0 ? _sides : _sidesBesideMenu;
+      final sides = insets.horizontal == 0 ? _sides * MediaQuery.sizeOf(context).width : _sidesBesideMenu;
       return Padding(
         padding: insets + EdgeInsets.fromLTRB(sides, margin, sides, 0),
         child: Stack(

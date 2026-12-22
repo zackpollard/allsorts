@@ -66,14 +66,13 @@ class _ItemGridState extends State<ItemGrid> {
   late void Function() _stop;
   Key _listKey = UniqueKey();
   int _index = 0;
+  int _columns = 1;
 
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
   bool _hasFocus = false;
 
   int get _total => widget.items.total ?? 0;
-
-  int get _columns => widget.shape.columns;
 
   double get _cardExtent => widget.hasTitles ? widget.shape.heightWithLabel : widget.shape.size.height;
 
@@ -86,8 +85,24 @@ class _ItemGridState extends State<ItemGrid> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _arrange();
+  }
+
+  /// The highlight stays on its card while the rows get other cards.
+  void _arrange() {
+    final columns = widget.shape.columnsIn(MediaQuery.sizeOf(context).width);
+    if (columns != _columns) {
+      _columns = columns;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+    }
+  }
+
+  @override
   void didUpdateWidget(ItemGrid old) {
     super.didUpdateWidget(old);
+    _arrange();
     if (old.items != widget.items) {
       _stop();
       // One that has loaded is a new version of what was here. Any other starts at its top.

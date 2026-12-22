@@ -29,6 +29,13 @@ void openDisplaySettings(BuildContext context) {
           describe: (language) => languageNames[language] ?? t('as_on_tv'),
         ),
       SettingRow.choice(
+        preferences.displaySize,
+        label: t('display_size'),
+        icon: AppIcons.textSize,
+        choices: DisplaySize.values,
+        describe: (size) => t('display_size_${size.name}'),
+      ),
+      SettingRow.choice(
         reading.clock,
         label: t('clock_format'),
         icon: AppIcons.timer,

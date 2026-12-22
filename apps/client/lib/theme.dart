@@ -58,6 +58,7 @@ abstract final class TextStyles {
 abstract final class Sizes {
   /// Every TV lays out on the same canvas, so they all look the same.
   static const canvasWidth = 1280.0;
+  static const canvasHeight = 720.0;
   static const gutter = 56.0;
 
   /// Room the navigation takes on the first screen.

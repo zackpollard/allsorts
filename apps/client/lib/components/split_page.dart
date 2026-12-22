@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'button_row.dart';
 import 'option_menu.dart';
 import 'theme_media.dart';
+import 'tv_canvas.dart';
 
 /// A long list with what it belongs to beside it. Left and right move between the two.
 class SplitPage extends StatelessWidget {
@@ -82,7 +83,7 @@ class SplitPage extends StatelessWidget {
             Container(
               width: Sizes.gutter + _sideWidth,
               padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - 16, top: Sizes.titleTop),
-              child: _side(),
+              child: _side(context),
             ),
             Expanded(
               child: Padding(
@@ -101,7 +102,7 @@ class SplitPage extends StatelessWidget {
     ],
   );
 
-  Widget _side() => Column(
+  Widget _side(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Padding(
@@ -111,7 +112,10 @@ class SplitPage extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(Sizes.radius),
-              child: SizedBox.fromSize(size: pictureSize, child: picture),
+              child: SizedBox.fromSize(
+                size: pictureSize * (1 - TvCanvas.missingHeight(context) / 2 / pictureSize.height),
+                child: picture,
+              ),
             ),
             const SizedBox(height: 16),
             if (kicker case final String kicker)

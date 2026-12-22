@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -10,6 +12,9 @@ import 'facts_line.dart';
 /// Title, facts and summary of one item.
 class ItemHeading extends StatelessWidget {
   const ItemHeading({super.key, required this.item});
+
+  static const _overviewLines = 2;
+  static const _overviewSpace = 10.0;
 
   final BaseItemDto item;
 
@@ -43,11 +48,21 @@ class ItemHeading extends StatelessWidget {
         ],
         const SizedBox(height: 12),
         if (facts.isNotEmpty) FactsLine(facts: facts),
-        if (item.overview case final String overview when overview.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Text(overview, style: TextStyles.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-        ],
+        if (item.overview case final String overview when overview.isNotEmpty)
+          Flexible(child: LayoutBuilder(builder: (context, constraints) => _overview(overview, constraints.maxHeight))),
       ],
     );
+  }
+
+  /// As much of it as there is room for.
+  Widget _overview(String overview, double height) {
+    final style = TextStyles.body;
+    final lines = min(_overviewLines, (height - _overviewSpace) ~/ (style.fontSize! * style.height!));
+    return lines < 1
+        ? const SizedBox()
+        : Padding(
+            padding: const EdgeInsets.only(top: _overviewSpace),
+            child: Text(overview, style: style, maxLines: lines, overflow: TextOverflow.ellipsis),
+          );
   }
 }

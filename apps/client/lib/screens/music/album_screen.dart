@@ -10,6 +10,7 @@ import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/section_column.dart';
 import '../../components/theme_media.dart';
+import '../../components/tv_canvas.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -172,7 +173,7 @@ class _AlbumViewState extends State<_AlbumView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Cover(item: _album, size: _coverSize),
+                  Cover(item: _album, size: _coverSize - TvCanvas.missingHeight(context) / 2),
                   const SizedBox(height: 22),
                   Text(_album.name ?? '', style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),

@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/load_view.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
+import '../../components/tv_canvas.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -297,6 +298,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Widget _buildStage() {
     final side = _side;
+    final missing = TvCanvas.missingHeight(context);
     final title = _Title(song: _song, line: _describeState(), isBig: side == _Side.none);
     if (side == _Side.none) {
       return Row(
@@ -304,7 +306,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 60,
         children: [
-          Cover(item: _song, size: 430),
+          Cover(item: _song, size: 430 - missing),
           SizedBox(width: 560, child: title),
         ],
       );
@@ -321,7 +323,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 20,
             children: [
-              Cover(item: _song, size: 350),
+              Cover(item: _song, size: 350 - missing),
               title,
             ],
           ),

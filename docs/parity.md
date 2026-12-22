@@ -74,6 +74,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Watching together | Yes |
 | Messages from the server | Yes |
 | Profile, password, playback, subtitle, home and display settings | Yes |
+| Texts and pictures in a larger size | Yes |
 | Adding a profile picture | No, a TV has no files to pick |
 | Screensaver | Yes |
 | Server administration | No, that stays in the web dashboard |

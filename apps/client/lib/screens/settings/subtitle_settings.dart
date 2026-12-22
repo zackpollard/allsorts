@@ -174,15 +174,13 @@ List<SettingRow> subtitleLookRows(PersonPreferences person, PlaybackCapabilities
 class _Example extends StatelessWidget {
   const _Example({required this.preferences});
 
-  static const _screen = Size(Sizes.canvasWidth, 720);
-
   final PersonPreferences preferences;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(Sizes.radius),
     child: AspectRatio(
-      aspectRatio: _screen.aspectRatio,
+      aspectRatio: MediaQuery.sizeOf(context).aspectRatio,
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -194,7 +192,7 @@ class _Example extends StatelessWidget {
         ),
         child: FittedBox(
           child: SizedBox.fromSize(
-            size: _screen,
+            size: MediaQuery.sizeOf(context),
             child: SubtitleView(
               text: SubtitleText(main: SubtitleWords.read(t('subtitle_example'))),
               preferences: preferences,

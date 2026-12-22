@@ -15,15 +15,23 @@ void main() {
   const total = 200;
   const perPage = 21;
 
-  Future<void> show(WidgetTester tester, PagedList<BaseItemDto> items, {CardShape shape = CardShape.poster}) async {
+  Future<void> show(
+    WidgetTester tester,
+    PagedList<BaseItemDto> items, {
+    CardShape shape = CardShape.poster,
+    Size screen = const Size(1280, 720),
+  }) async {
     tester.view
-      ..physicalSize = const Size(1280, 720)
+      ..physicalSize = screen
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: ItemGrid(items: items, isAutofocused: true, shape: shape, onSelect: (_) {}),
+        child: MediaQuery.fromView(
+          view: tester.view,
+          child: ItemGrid(items: items, isAutofocused: true, shape: shape, onSelect: (_) {}),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -86,6 +94,19 @@ void main() {
       expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
       expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 720 - shape.size.height));
     }
+  });
+
+  testWidgets('keeps the highlighted title on the screen when there is room for fewer cards', (tester) async {
+    final items = newList();
+    await show(tester, items);
+    await press(tester, [for (var i = 0; i < 21; i++) down, right, right]);
+
+    await show(tester, items, screen: const Size(1000, 562));
+
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
+    expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 562 - CardShape.poster.size.height));
+    await press(tester, [down]);
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 154');
   });
 
   testWidgets('starts at the top of another list', (tester) async {

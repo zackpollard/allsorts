@@ -52,6 +52,7 @@ class _PrintLogger implements Logger {
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
+/// CHOICES="display_size=largest" are settings of the person, by the names they are kept under.
 /// `hide` and `show` leave the app and come back to it.
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs. Of a channel it loads the pieces like
@@ -93,16 +94,19 @@ void main() {
         transport: SignedInTransport(transport, onRefused: () => unawaited(services.checkSignIn(token ?? ''))),
       ),
     );
-    await services.accounts.signIn(
-      Account(
-        serverId: signedIn.serverId!,
-        serverName: 'Test server',
-        baseUrl: baseUrl,
-        userId: signedIn.user!.id!,
-        userName: person,
-        token: signedIn.accessToken!,
-      ),
+    final account = Account(
+      serverId: signedIn.serverId!,
+      serverName: 'Test server',
+      baseUrl: baseUrl,
+      userId: signedIn.user!.id!,
+      userName: person,
+      token: signedIn.accessToken!,
     );
+    for (final choice in (environment['CHOICES'] ?? '').split(' ').where((choice) => choice.isNotEmpty)) {
+      final [name, value] = choice.split('=');
+      await services.platform.store.write('${account.id}/$name', value);
+    }
+    await services.accounts.signIn(account);
     LicenseRegistry.addLicense(readOwnLicences);
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: services));
