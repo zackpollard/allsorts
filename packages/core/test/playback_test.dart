@@ -768,6 +768,55 @@ void main() {
       expect(ctx.player.current.isConverted, isFalse);
     });
 
+    group('open the video again as it is', () {
+      /// Plays a video that the server does not convert, and lets the picture stand still for the first time.
+      Future<TestContext> stall() async {
+        const refusal = {'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'};
+        final direct = TestContext().server.answers['POST /Items/item1/PlaybackInfo'];
+        final ctx = TestContext(playbackInfo: Sequence([direct, refusal, direct]));
+        await ctx.sut.start(ctx.item);
+        await ctx.advance(_minute);
+        await ctx.advance(stallLimit, isMoving: false);
+        return ctx;
+      }
+
+      test('when there is no lower quality, each time after a longer wait', () async {
+        final ctx = await stall();
+        final before = ctx.player.sessions.length;
+
+        await ctx.advance(stallLimit, isMoving: false);
+        expect(ctx.player.sessions, hasLength(before + 1));
+        await ctx.advance(stallLimit, isMoving: false);
+        expect(ctx.player.sessions, hasLength(before + 1));
+        await ctx.advance(stallLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(before + 2));
+        expect(ctx.player.current.log, contains('seek 60'));
+        expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+      });
+
+      test('without a longer wait once it played well again', () async {
+        final ctx = await stall();
+        await ctx.advance(stallLimit, isMoving: false);
+        await ctx.advance(_minute);
+        final before = ctx.player.sessions.length;
+
+        await ctx.advance(stallLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(before + 1));
+      });
+
+      test('when it has the lowest quality already', () async {
+        final ctx = TestContext();
+        await ctx.sut.start(ctx.item, maxBitrate: qualitySteps.last);
+
+        await ctx.advance(stallLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.notices, isEmpty);
+      });
+    });
+
     test('does not count a pause as a stall', () async {
       final ctx = TestContext();
       await ctx.sut.start(ctx.item);

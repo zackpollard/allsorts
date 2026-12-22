@@ -204,6 +204,9 @@ class Playback {
   int? _stallBitrate;
   bool _canLowerQuality = true;
 
+  /// How long the picture may stand still, which grows with every try that changes nothing.
+  Duration _patience = stallLimit;
+
   /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one.
   Future<void> start(
     BaseItemDto item, {
@@ -230,6 +233,7 @@ class Playback {
     _measuredBitrate = measuredBitrate;
     _stallBitrate = null;
     _canLowerQuality = true;
+    _patience = stallLimit;
     _isPauseWanted = isPaused;
     _entryId = entryId;
     position.value = reach.value = from;
@@ -502,6 +506,7 @@ class Playback {
     _delivery = _firstDelivery(state.value.item, state.value.source);
     _stallBitrate = null;
     _canLowerQuality = true;
+    _patience = stallLimit;
     return _open();
   }
 
@@ -966,20 +971,25 @@ class Playback {
       return stoodStill >= growingStallLimit ? _open() : null;
     }
 
-    if (stoodStill < stallLimit || !_canLowerQuality) {
+    final patience = _watched >= provenAfter ? stallLimit : _patience;
+    if (stoodStill < patience) {
       return;
     }
 
-    final current = min(_bitrateLimit, state.value.source?.bitrate ?? _bitrateLimit);
-    final lower = qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull;
-    _movedAt = _now();
+    final lower = _findLowerQuality();
     if (lower == null) {
-      return;
+      // This helps a player that hangs. On a line that is too slow it only costs what has come so far.
+      _patience = patience * 2;
+    } else {
+      _stallBitrate = lower;
+      _notices.add(PlaybackNotice.qualityLowered);
     }
-
-    _stallBitrate = lower;
-    _notices.add(PlaybackNotice.qualityLowered);
     await _open();
+  }
+
+  int? _findLowerQuality() {
+    final current = min(_bitrateLimit, state.value.source?.bitrate ?? _bitrateLimit);
+    return _canLowerQuality ? qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull : null;
   }
 
   int get _bitrateLimit => _stallBitrate ?? state.value.maxBitrate ?? _measuredBitrate ?? qualitySteps.first;
