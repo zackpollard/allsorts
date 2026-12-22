@@ -6,6 +6,7 @@ import '../app.dart';
 import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'stay_awake.dart';
 
 void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(ReadingPage(title: title, children: children))));
@@ -61,16 +62,19 @@ class _ReadingPageState extends State<ReadingPage> {
     child: RemoteArea(
       isAutofocused: true,
       onPress: _onPress,
-      child: Center(
-        child: SizedBox(
-          width: _width,
-          child: ListView.separated(
-            controller: _scroll,
-            padding: const EdgeInsets.symmetric(vertical: 60),
-            itemCount: widget.children.length + 1,
-            separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
-            itemBuilder: (_, index) =>
-                index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
+      child: StayAwake(
+        limit: readingLimit,
+        child: Center(
+          child: SizedBox(
+            width: _width,
+            child: ListView.separated(
+              controller: _scroll,
+              padding: const EdgeInsets.symmetric(vertical: 60),
+              itemCount: widget.children.length + 1,
+              separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+              itemBuilder: (_, index) =>
+                  index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
+            ),
           ),
         ),
       ),

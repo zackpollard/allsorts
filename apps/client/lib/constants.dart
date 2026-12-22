@@ -72,7 +72,7 @@ const passingDelay = Duration(milliseconds: 200);
 /// How long the screen of what is playing may stand still before it protects the TV.
 const musicRestDelay = Duration(minutes: 5);
 
-/// How long someone may take over one page of a book.
+/// How long someone may take over one page of a book or another long text.
 const readingLimit = Duration(minutes: 10);
 
 /// How long the resting picture stays in one place.
