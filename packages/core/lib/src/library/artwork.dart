@@ -11,6 +11,14 @@ class Artwork {
   /// Which one, where an item has several of a kind, such as chapters.
   final int? index;
 
+  /// The tag alone does not say which picture it is: programmes of one guide share it.
+  @override
+  bool operator ==(Object other) =>
+      other is Artwork && (other.itemId, other.type, other.tag, other.index) == (itemId, type, tag, index);
+
+  @override
+  int get hashCode => Object.hash(itemId, type, tag, index);
+
   /// Asks for the size shown, so a TV never decodes a full-size poster. The server can also blur it.
   Uri uri(JellyfinClient client, {required int width, int? blur}) => switch (index) {
     null => client.image.getItemImageUri(

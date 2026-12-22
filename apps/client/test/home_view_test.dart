@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/artwork_image.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
@@ -200,7 +201,15 @@ void main() {
       'ChannelName': 'Harbour TV',
       'StartDate': now.add(Duration(minutes: start)).toIso8601String(),
       'EndDate': now.add(Duration(minutes: end)).toIso8601String(),
+      // The server gives programmes that it read at the same moment the same one.
+      'ImageTags': {'Primary': 'p1'},
     };
+    String? backdrop() => tester
+        .widgetList<ArtworkImage>(find.byType(ArtworkImage))
+        .where((image) => image.width > 900)
+        .single
+        .artwork
+        ?.itemId;
     final ctx = TestContext(tester, {
       _settings: newSections(const ['livetv']),
       'GET /Users/Me': {
@@ -210,6 +219,7 @@ void main() {
       'GET /LiveTv/Programs/Recommended': newPage([newProgramme('News', start: -15, end: 2)]),
     });
     await ctx.start();
+    expect(backdrop(), 'News');
     expect(titles(tester), ['On now']);
     expect(find.textContaining('Harbour TV'), findsWidgets);
 
@@ -217,6 +227,7 @@ void main() {
     await ctx.settle(const Duration(minutes: 3));
 
     expect(highlighted(tester), 'Weather');
+    expect(backdrop(), 'Weather');
     await ctx.finish();
   });
 

@@ -41,7 +41,7 @@ class _PictureState extends State<_Picture> {
   @override
   void didUpdateWidget(_Picture old) {
     super.didUpdateWidget(old);
-    if (widget.artwork?.tag == old.artwork?.tag) {
+    if (widget.artwork == old.artwork) {
       return;
     }
 
@@ -54,7 +54,7 @@ class _PictureState extends State<_Picture> {
     if (artwork != null) {
       await precacheImage(artworkProvider(context, artwork, _backdropWidth), context, onError: (_, _) {});
     }
-    if (mounted && artwork?.tag == widget.artwork?.tag) {
+    if (mounted && artwork == widget.artwork) {
       setState(() => _shown = artwork);
     }
   }
@@ -78,7 +78,7 @@ class _PictureState extends State<_Picture> {
           child: AnimatedSwitcher(
             duration: backdropFade,
             child: SizedBox.expand(
-              key: ValueKey(_shown?.tag),
+              key: ValueKey(_shown),
               child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _backdropWidth),
             ),
           ),

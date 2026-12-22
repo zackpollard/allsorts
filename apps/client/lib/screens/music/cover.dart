@@ -56,7 +56,7 @@ class _CoverGlowState extends State<CoverGlow> {
   @override
   void didUpdateWidget(CoverGlow old) {
     super.didUpdateWidget(old);
-    if (old.artwork?.tag != widget.artwork?.tag) {
+    if (old.artwork != widget.artwork) {
       unawaited(_show());
     }
   }
@@ -71,7 +71,7 @@ class _CoverGlowState extends State<CoverGlow> {
     if (artwork != null) {
       await precacheImage(_provider(artwork), context, onError: (_, _) {});
     }
-    if (mounted && artwork?.tag == widget.artwork?.tag) {
+    if (mounted && artwork == widget.artwork) {
       setState(() => _shown = artwork);
     }
   }
@@ -88,7 +88,7 @@ class _CoverGlowState extends State<CoverGlow> {
         child: AnimatedSwitcher(
           duration: backdropFade,
           child: SizedBox.expand(
-            key: ValueKey(shown?.tag),
+            key: ValueKey(shown),
             child: shown == null
                 ? null
                 : Image(
