@@ -297,6 +297,10 @@ void main() {
 
       await ctx.press([right, right, right, right, select]);
       expect((commandsTo(ctx).single! as Map<String, Object?>)['Name'], 'ChannelUp');
+
+      await ctx.press([LogicalKeyboardKey.channelUp]);
+      expect(commandsTo(ctx), hasLength(2));
+      expect((commandsTo(ctx).last! as Map<String, Object?>)['Name'], 'ChannelUp');
       await ctx.finish();
     });
 

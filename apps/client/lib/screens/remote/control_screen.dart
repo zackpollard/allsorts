@@ -167,6 +167,8 @@ class _ControlsState extends State<_Controls> {
       RemoteKey.stop => _remote.stop,
       RemoteKey.next => _remote.next,
       RemoteKey.previous => _remote.previous,
+      RemoteKey.channelUp when _remote.isChannel => _remote.next,
+      RemoteKey.channelDown when _remote.isChannel => _remote.previous,
       RemoteKey.forward => _skipForward,
       RemoteKey.rewind => _skipBack,
       _ => null,
