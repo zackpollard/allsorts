@@ -93,6 +93,9 @@ class _PlaylistViewState extends State<_PlaylistView> {
   static const _square = Size.square(64);
   static const _rowPadding = 34.0;
 
+  /// In a list longer than this, moving something to one of its ends by hand takes too many presses.
+  static const _short = 10;
+
   final _actionsNode = FocusNode();
   final _rowsNode = FocusNode();
   int _index = 0;
@@ -162,20 +165,27 @@ class _PlaylistViewState extends State<_PlaylistView> {
 
   void _lift(int index) => setState(() => _move ??= (from: index, to: index, isDropped: false));
 
+  Future<void> _send(int from, int to) => _move == null ? _place(from, to) : Future.value();
+
   void _cancelMove() => setState(() {
     _index = _move?.from ?? _index;
     _move = null;
   });
 
-  Future<void> _drop() async {
+  Future<void> _drop() {
     final (:from, :to, isDropped: _) = _move!;
-    if (from == to) {
-      return _cancelMove();
-    }
+    return from == to ? Future.sync(_cancelMove) : _place(from, to);
+  }
 
+  /// Puts an entry in another place, where the highlight goes with it.
+  Future<void> _place(int from, int to) async {
     final playlists = SessionScope.of(context).playlists;
     final itemId = widget.entries[from]!.id!;
-    setState(() => _move = (from: from, to: to, isDropped: true));
+    widget.onHighlight(to);
+    setState(() {
+      _index = to;
+      _move = (from: from, to: to, isDropped: true);
+    });
     final isDone = await attempt(context, () => playlists.move(_id, itemId: itemId, from: from, to: to));
     if (!isDone && mounted) {
       _cancelMove();
@@ -212,6 +222,10 @@ class _PlaylistViewState extends State<_PlaylistView> {
             ItemAction(label: t('play_from_here'), icon: AppIcons.playlist, onSelect: () => _playFrom(index)),
           if (widget.access.canEdit) ...[
             if (_total > 1) ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => _lift(index)),
+            if (_total > _short && index > 0)
+              ItemAction(label: t('move_to_top'), icon: AppIcons.moveToTop, onSelect: () => _send(index, 0)),
+            if (_total > _short && index < _total - 1)
+              ItemAction(label: t('move_to_end'), icon: AppIcons.moveToEnd, onSelect: () => _send(index, _total - 1)),
             ItemAction(
               label: t('remove_from_playlist'),
               icon: AppIcons.playlistRemove,

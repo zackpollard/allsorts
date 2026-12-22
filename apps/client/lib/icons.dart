@@ -82,6 +82,8 @@ abstract final class AppIcons {
   static const versions = IconData(0xe36d, fontFamily: _family);
   static const series = IconData(0xe687, fontFamily: _family);
   static const move = IconData(0xe627, fontFamily: _family);
+  static const moveToTop = IconData(0xe69d, fontFamily: _family);
+  static const moveToEnd = IconData(0xe69b, fontFamily: _family);
   static const refresh = IconData(0xe514, fontFamily: _family);
   static const playlist = IconData(0xe4d4, fontFamily: _family);
   static const playlistRemove = IconData(0xf0551, fontFamily: _family);

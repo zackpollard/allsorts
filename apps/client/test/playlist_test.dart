@@ -83,6 +83,29 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('sends an entry to either end of a long list', (tester) async {
+    final films = [for (var i = 1; i <= 40; i++) i];
+    final ctx = await _open(
+      tester,
+      films: films,
+      answers: {
+        'POST /Playlists/list/Items/m1/Move/39': (ApiRequest _) => films
+          ..remove(1)
+          ..add(1),
+      },
+    );
+
+    await ctx.hold(select);
+    expect(ctx.choices, isNot(contains('Move to the top')));
+    await ctx.choose('Move to the end');
+
+    expect(ctx.server.changes, ['POST /Playlists/list/Items/m1/Move/39']);
+    expect(_focused(tester), 'Film 1');
+    await ctx.press([up]);
+    expect(_focused(tester), 'Film 40');
+    await ctx.finish();
+  });
+
   testWidgets('puts an entry back with Back, or when the server refuses', (tester) async {
     final ctx = await _open(tester, answers: {'POST /Playlists/list/Items/m1/Move/1': 403});
     await ctx.hold(select);
