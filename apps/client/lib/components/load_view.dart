@@ -156,7 +156,7 @@ class ErrorPanel extends StatelessWidget {
           focusNode: focusNode,
           isAutofocused: true,
           actions: [
-            RowAction(label: t('try_again'), icon: AppIcons.replay, onSelect: onRetry),
+            RowAction(label: t('try_again'), onSelect: onRetry),
             ...otherActions,
           ],
         ),
