@@ -133,6 +133,9 @@ const musicReturnLimit = Duration(minutes: 10);
 /// More than this in one collection would take a TV too long to group.
 const collectionLimit = 500;
 
+/// The server says what someone may do with a playlist one at a time. This many are asked about at once.
+const playlistRequestLimit = 10;
+
 /// A film has a handful of versions at most.
 const versionLimit = 6;
 

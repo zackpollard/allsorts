@@ -39,14 +39,18 @@ class Playlists {
 
   /// The ones this person may add to. The server only says so one at a time.
   Future<List<BaseItemDto>> getEditable() async {
-    final all = await _client.library.getItems(
+    final all = (await _client.library.getItems(
       includeItemTypes: [BaseItemKind.playlist],
       recursive: true,
       sortBy: [ItemSortBy.sortName],
-    );
-    final rights = await Future.wait([for (final playlist in all.items) _canEdit(playlist.id!)]);
+    )).items;
+    final rights = <bool>[];
+    while (rights.length < all.length) {
+      final next = all.skip(rights.length).take(playlistRequestLimit);
+      rights.addAll(await Future.wait([for (final playlist in next) _canEdit(playlist.id!)]));
+    }
     return [
-      for (final (index, playlist) in all.items.indexed)
+      for (final (index, playlist) in all.indexed)
         if (rights[index]) playlist,
     ];
   }

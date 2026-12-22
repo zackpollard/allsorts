@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
@@ -29,6 +31,27 @@ void main() {
       });
 
       expect((await sut.getEditable()).map((playlist) => playlist.id), ['mine']);
+    });
+
+    test('asks about a few at a time, and keeps their order', () async {
+      final ids = [for (var i = 0; i < playlistRequestLimit + 5; i++) 'p$i'];
+      final first = Completer<Object?>();
+      final (sut, server, _) = newSut({
+        'GET /Items': {
+          'Items': [
+            for (final id in ids) {'Id': id},
+          ],
+        },
+        for (final id in ids) 'GET /Playlists/$id/Users/me': {'CanEdit': true},
+        'GET /Playlists/p0/Users/me': first,
+      });
+
+      final editable = sut.getEditable();
+      await pumpEventQueue();
+      expect(server.requests, hasLength(1 + playlistRequestLimit));
+      first.complete({'CanEdit': true});
+
+      expect((await editable).map((playlist) => playlist.id), ids);
     });
   });
 
