@@ -68,6 +68,9 @@ const stallLimit = Duration(seconds: 15);
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);
 
+/// The same for a video that the server makes while it is watched. For a place it has not got to yet, it starts anew.
+const convertedSeekLimit = Duration(seconds: 30);
+
 /// How often to ask for a server that went away while something played, and for how long. Later than that, nobody
 /// expects a picture or a sound.
 const outageCheckInterval = Duration(seconds: 5);

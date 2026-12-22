@@ -663,7 +663,7 @@ class Playback {
         unawaited(seekTo(reach.value));
       }
     }
-    if (isSeeking.value && _now().difference(_movedAt!) >= seekLimit) {
+    if (isSeeking.value && _now().difference(_movedAt!) >= _seekLimit) {
       _logger.debug('Seek got stuck, opening again');
       return _open();
     }
@@ -862,7 +862,7 @@ class Playback {
 
       final beginning = _begin(session, isStale).then((_) => true);
       // The second time only the player gives up, because some servers need long to get to a place.
-      final hasBegun = await (isSecondTry ? beginning : beginning.timeout(seekLimit, onTimeout: () => false));
+      final hasBegun = await (isSecondTry ? beginning : beginning.timeout(_seekLimit, onTimeout: () => false));
       if (isStale()) {
         return;
       }
@@ -912,6 +912,12 @@ class Playback {
     }
     // These can take minutes, and nothing else has to wait for them.
     unawaited(_loadSubtitles());
+  }
+
+  /// How long a jump may take. A video that is still being made is only moved around in what there is of it.
+  Duration get _seekLimit {
+    final isMadeOnTheWay = _plan?.method != PlayMethod.directPlay && !state.value.isGrowing;
+    return isMadeOnTheWay ? convertedSeekLimit : seekLimit;
   }
 
   Future<void> _begin(PlayerSession session, bool Function() isStale) async {
@@ -1128,6 +1134,11 @@ class Playback {
     }
 
     _setStalled(true);
+    // That has a limit of its own.
+    if (isSeeking.value) {
+      return;
+    }
+
     // Where the video ends for now, there is nothing to do but wait for more of it.
     if (state.value.isGrowing && reach.value - position.value <= growingEdge) {
       return stoodStill >= growingStallLimit ? _open() : null;

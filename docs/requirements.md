@@ -172,7 +172,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - When the picture stands still for 15 seconds, the video goes on at a lower quality from the same place, and the client says so.
 - "Quality" is kept apart for at home and away.
-- A player that never comes back from a seek is opened again at the place that was asked for.
+- A player that never comes back from a seek is opened again at the place that was asked for: after 10 seconds, or after 30 in a video that the server converts, because the server may have to start anew at that place.
 - When the server or the network goes away, a video or a song says so and waits. As soon as the server answers again it goes on by itself from the same place, in the quality it had before. When someone pressed pause meanwhile, it stays paused. Trying again by hand plays. After ten minutes it waits for a key press instead, because nobody expects a picture or a sound any more.
 
 **Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row. Press pause straight after a seek and see that the picture stands still. Take the network away for a minute during a film, and during a song, and touch nothing.

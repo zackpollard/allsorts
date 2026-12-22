@@ -910,6 +910,20 @@ void main() {
       expect(ctx.notices, isEmpty);
     });
 
+    test('wait longer for a seek in a video that the server has to make first', () async {
+      final ctx = TestContext(isDirect: false);
+      await ctx.sut.start(ctx.item);
+      ctx.player.current.holdSeek = Completer();
+      unawaited(ctx.sut.seekTo(_minute));
+
+      await ctx.advance(convertedSeekLimit - const Duration(seconds: 1), isMoving: false);
+      expect(ctx.player.sessions, hasLength(1));
+      await ctx.advance(const Duration(seconds: 1), isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.log, contains('seek 60'));
+    });
+
     test('open a paused video again when its seek gets stuck, and leave it paused', () async {
       final ctx = TestContext();
       await ctx.sut.start(ctx.item);
