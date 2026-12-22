@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 const _commands = [
   'SetVolume',
@@ -168,6 +169,25 @@ void main() {
     final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
     expect(sent['itemIds'], ['m1']);
     expect(sent['startPositionTicks'], ['${const Duration(minutes: 30).inTicks}']);
+    expect(find.byType(ControlScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('music moves there from its menu with the queue and its place', (tester) async {
+    final ctx = await newContext(tester);
+    ctx.server.answers.addAll(MusicServer().all());
+    await ctx.playSongs(3, start: 1);
+    await ctx.playUntil(const Duration(seconds: 70));
+
+    await ctx.press([right, right, right, right, select]);
+    await ctx.choose('Play on another device');
+    await ctx.press([down, select]);
+
+    final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
+    expect(sent['itemIds'], ['s1', 's2', 's3']);
+    expect(sent['startIndex'], ['1']);
+    expect(sent['startPositionTicks'], ['${const Duration(seconds: 70).inTicks}']);
+    expect(ctx.session.music.song.value, isNull);
     expect(find.byType(ControlScreen), findsOneWidget);
     await ctx.finish();
   });

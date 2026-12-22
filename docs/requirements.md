@@ -444,7 +444,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### DEV-2: playing on another device
 
 - Can be chosen from the menu of the person, from the menu of a title, and while something plays. Then everything someone plays goes to that device, until they choose this one again.
-- What plays here moves there, at the same place and with the same tracks. "Continue here" brings it back.
+- What plays here moves there with its queue, at the same place and with the same tracks. The menu of the song or book that plays does the same. "Continue here" brings it back.
 - While a device is chosen there is a button at the top of the first screen, which leads to its controls.
 - The controls show what plays there, also when someone starts it on the device itself. They offer only what the device says it can do.
 - A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.
