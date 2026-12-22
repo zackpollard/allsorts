@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/details_screen.dart';
@@ -258,6 +260,28 @@ void main() {
       await ctx.press([select]);
 
       expect(_lastStarted(ctx), 'e12');
+      await ctx.finish();
+    });
+
+    testWidgets('does not start once someone has gone elsewhere, or a second time', (tester) async {
+      final ctx = await TestContext.onPageOf(tester, _series, _seriesAnswers);
+      final answer = ctx.server.answers['GET /Shows/series/Episodes'];
+      final slow = Completer<Object?>();
+      ctx.server.answers['GET /Shows/series/Episodes'] = slow;
+      await ctx.press([right, select]);
+      await ctx.back();
+      slow.complete(newPage([_newEpisode(1, 1)]));
+      await ctx.settle();
+      expect(find.byType(PlayerScreen), findsNothing);
+
+      ctx.server.answers['GET /Shows/series/Episodes'] = answer;
+      await ctx.press([select]);
+      await ctx.press([right]);
+      await tester.sendKeyEvent(select);
+      await tester.sendKeyEvent(select);
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, hasLength(1));
       await ctx.finish();
     });
 

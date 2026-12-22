@@ -44,12 +44,17 @@ bool playWithKey(BuildContext context, BaseItemDto item) {
 Future<void> shuffleItem(BuildContext context, BaseItemDto item) =>
     playLineup(context, SessionScope.of(context).lineups.shuffled(item));
 
-/// Plays a lineup once the server has said what is in it.
+/// Plays a lineup once the server has said what is in it, unless someone went elsewhere meanwhile.
 Future<void> playLineup(BuildContext context, Future<Lineup> request) async {
   final player = SessionScope.of(context).player;
   final toasts = ServicesScope.of(context).toasts;
+  final page = ModalRoute.of(context);
   await attempt(context, () async {
     final lineup = await request;
+    if (!(page?.isCurrent ?? true)) {
+      return;
+    }
+
     return lineup.items.isEmpty
         ? toasts.show(Toast(t('nothing_to_play')))
         : await player.playAll(lineup.items, start: lineup.start, from: lineup.from);
