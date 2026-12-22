@@ -232,3 +232,7 @@ const wholeFileLimit = 96 * 1024 * 1024;
 const archiveEntryLimit = 20000;
 const archiveDirectoryLimit = 8 * 1024 * 1024;
 const unpackedLimit = 64 * 1024 * 1024;
+
+/// How the official apps count: a page of a comic, and the whole of a book of text.
+const ticksPerPage = 10000;
+const textBookTicks = 10000000;
