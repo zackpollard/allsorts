@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,48 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+
+/// A socket without a network fails like this: not when it is told to send, but a moment later, and for good.
+class _DatagramSocket extends Stream<RawSocketEvent> implements RawDatagramSocket {
+  _DatagramSocket({required this.answer});
+
+  /// Null when there is no network.
+  final String? answer;
+  final _events = StreamController<RawSocketEvent>();
+  bool isOpen = true;
+
+  @override
+  int send(List<int> buffer, InternetAddress address, int port) {
+    if (answer == null) {
+      _events.addError(const SocketException('Send failed'));
+      close();
+      return 0;
+    }
+
+    _events.add(RawSocketEvent.read);
+    return buffer.length;
+  }
+
+  @override
+  Datagram? receive() => Datagram(utf8.encode(answer!), InternetAddress('10.0.0.2'), 7359);
+
+  @override
+  void close() {
+    isOpen = false;
+    unawaited(_events.close());
+  }
+
+  @override
+  StreamSubscription<RawSocketEvent> listen(
+    void Function(RawSocketEvent event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => _events.stream.listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
+}
 
 void main() {
   group('FileStore', () {
@@ -87,6 +130,22 @@ void main() {
 
       expect(LanDiscovery.parseAnswer(answer)?.address, 'jelly.example.com');
     });
+
+    const answer = '{"Address":"http://10.0.0.2:8096","Id":"s1","Name":"Home"}';
+    for (final (name, answers, found) in [
+      ('finds a server once the network is there', [null, null, answer], ['s1']),
+      ('names a server once that answers every time', [answer, answer, answer], ['s1']),
+      ('finds nothing without a network', [null, null, null], const <String>[]),
+    ]) {
+      test(name, () async {
+        final sockets = [for (final answer in answers) _DatagramSocket(answer: answer)];
+        var next = 0;
+        final sut = LanDiscovery(interval: const Duration(milliseconds: 20), bind: () async => sockets[next++]);
+
+        expect(await sut.search().map((server) => server.id).toList(), found);
+        expect(sockets.where((socket) => socket.isOpen), isEmpty);
+      });
+    }
 
     test('ignores anything else', () {
       expect(LanDiscovery.parseAnswer([0xff, 0x00]), isNull);
