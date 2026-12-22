@@ -274,7 +274,7 @@ class _ItemGridState extends State<ItemGrid> {
       return Align(
         alignment: AlignmentDirectional.topStart,
         child: item == null
-            ? _EmptyCard(shape: widget.shape)
+            ? EmptyCard(shape: widget.shape)
             : GestureDetector(
                 onTap: () {
                   _highlight(index);
@@ -289,19 +289,5 @@ class _ItemGridState extends State<ItemGrid> {
               ),
       );
     },
-  );
-}
-
-/// Holds the place of a card whose page is still loading.
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({required this.shape});
-
-  final CardShape shape;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: shape.size.width,
-    height: shape.size.height,
-    decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
   );
 }

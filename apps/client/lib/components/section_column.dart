@@ -16,54 +16,134 @@ class Section {
 }
 
 /// Sections under each other. Up and down move between them and bring them into view.
+///
+/// Sections can come and go. The remote stays on the one it is on, or moves to the one that takes its place.
 class SectionColumn extends StatefulWidget {
-  const SectionColumn({super.key, required this.sections, this.firstNode, this.isAutofocused = true, this.peek = 0});
+  const SectionColumn({
+    super.key,
+    required this.sections,
+    this.firstNode,
+    this.isAutofocused = true,
+    this.peek = 0,
+    this.isLazy = false,
+  });
 
   final List<Section> sections;
 
-  /// Lets whatever is above send focus here.
+  /// Lets whatever is above send focus here. It goes to the section used last.
   final FocusNode? firstNode;
   final bool isAutofocused;
 
   /// How much of the section above stays visible.
   final double peek;
 
+  /// Builds only the sections near the screen, for when there can be many.
+  final bool isLazy;
+
   @override
   State<SectionColumn> createState() => _SectionColumnState();
 }
 
 class _SectionColumnState extends State<SectionColumn> {
+  /// Enough to have the next section ready before the remote gets there.
+  static const _readyAhead = ScrollCacheExtent.pixels(450);
+
   final _scroll = ScrollController();
-  final _ownNodes = <FocusNode>[];
+
+  /// Rows that were scrolled away remember their place here, for as long as this column is there.
+  final _places = PageStorageBucket();
+  final _nodes = <Object, FocusNode>{};
+  final _ownNode = FocusNode();
+  late FocusNode _node = widget.firstNode ?? _ownNode;
+  int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _matchNodes();
+    _node.addListener(_forward);
+    _addNodes();
   }
 
   @override
   void didUpdateWidget(SectionColumn old) {
     super.didUpdateWidget(old);
-    _matchNodes();
+    final newest = widget.firstNode ?? _ownNode;
+    if (newest != _node) {
+      _node.removeListener(_forward);
+      _node = newest..addListener(_forward);
+    }
+
+    _addNodes();
+    if (old.sections.isNotEmpty) {
+      _follow(old.sections);
+    }
+    _forward();
+    // After this frame, because what is on its way out still holds them.
+    final gone = _nodes.keys.toSet().difference({for (final (index, _) in widget.sections.indexed) _id(index)});
+    final nodes = [for (final id in gone) _nodes.remove(id)!];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final node in nodes) {
+        node.dispose();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _node.removeListener(_forward);
     _scroll.dispose();
-    for (final node in _ownNodes) {
+    _ownNode.dispose();
+    for (final node in _nodes.values) {
       node.dispose();
     }
     super.dispose();
   }
 
-  void _matchNodes() {
-    while (_ownNodes.length < widget.sections.length) {
-      _ownNodes.add(FocusNode());
+  static Object _idIn(List<Section> sections, int index) => sections[index].id ?? index;
+
+  Object _id(int index) => _idIn(widget.sections, index);
+
+  static double _topIn(List<Section> sections, int index) =>
+      sections.take(index).fold(0, (sum, section) => sum + section.height);
+
+  void _addNodes() {
+    for (final (index, _) in widget.sections.indexed) {
+      _nodes.putIfAbsent(_id(index), () => _newNode(_id(index)));
     }
   }
 
-  FocusNode _node(int index) => index == 0 ? widget.firstNode ?? _ownNodes[0] : _ownNodes[index];
+  FocusNode _newNode(Object id) {
+    final node = FocusNode();
+    return node..addListener(() {
+      final index = node.hasFocus ? _indexOf(id) : -1;
+      _index = index < 0 ? _index : index;
+    });
+  }
+
+  int _indexOf(Object id) => [for (final (index, _) in widget.sections.indexed) _id(index)].indexOf(id);
+
+  /// Keeps the section in use where it is while others come and go above it.
+  void _follow(List<Section> old) {
+    final id = _idIn(old, _index);
+    final hadFocus = _nodes[id]!.hasFocus;
+    final before = _topIn(old, _index);
+    final index = _indexOf(id);
+    _index = index < 0 ? _index.clamp(0, widget.sections.isEmpty ? 0 : widget.sections.length - 1) : index;
+    if (_scroll.hasClients && (hadFocus || _scroll.offset > 0)) {
+      final offset = _scroll.offset + _topIn(widget.sections, _index) - before;
+      _scroll.position.correctPixels(offset < 0 ? 0 : offset);
+    }
+    if (index < 0 && hadFocus) {
+      _node.requestFocus();
+    }
+  }
+
+  /// Focus sent to the column as a whole belongs to one of its sections. The column holds it while there are none.
+  void _forward() {
+    if (_node.hasPrimaryFocus && widget.sections.isNotEmpty) {
+      _nodes[_id(_index)]!.requestFocus();
+    }
+  }
 
   bool _onPress(RemotePress press) {
     final step = switch (press.key) {
@@ -71,51 +151,74 @@ class _SectionColumnState extends State<SectionColumn> {
       RemoteKey.down => 1,
       _ => 0,
     };
-    final current = [for (var i = 0; i < widget.sections.length; i++) i].where((i) => _node(i).hasFocus).firstOrNull;
-    if (step == 0 || current == null) {
-      return false;
-    }
-
-    final target = current + step;
-    if (target < 0) {
+    final target = _index + step;
+    if (step == 0 || widget.sections.isEmpty || target < 0) {
       return false;
     }
 
     if (target < widget.sections.length) {
-      _node(target).requestFocus();
       _reveal(target);
+      _nodes[_id(target)]!.requestFocus();
     }
     return true;
   }
 
   void _reveal(int index) {
-    final top = widget.sections.take(index).fold(0.0, (sum, section) => sum + section.height);
-    _scroll.animateTo(top > widget.peek ? top - widget.peek : 0, duration: scrollDuration, curve: Curves.easeOutCubic);
+    final top = _topIn(widget.sections, index);
+    final offset = top > widget.peek ? top - widget.peek : 0.0;
+    if (_nodes[_id(index)]!.parent == null) {
+      // The key is held down and has overtaken the scrolling. The section can only take focus once it is built.
+      _scroll.jumpTo(offset);
+      return;
+    }
+
+    _scroll.animateTo(offset, duration: scrollDuration, curve: Curves.easeOutCubic);
   }
 
   /// Lets the last section come up as far as the others.
   double _spaceBelow(double viewport) =>
       widget.sections.isEmpty ? 0 : (viewport - widget.peek - widget.sections.last.height).clamp(0, double.infinity);
 
+  Widget _section(int index) => SizedBox(
+    // Only sections that are built again have to remember anything.
+    key: widget.isLazy ? PageStorageKey(_id(index)) : ValueKey(_id(index)),
+    height: widget.sections[index].height,
+    child: widget.sections[index].builder(_nodes[_id(index)]!, isAutofocused: widget.isAutofocused && index == 0),
+  );
+
   @override
   Widget build(BuildContext context) => RemoteArea(
-    canFocus: false,
+    focusNode: _node,
+    isAutofocused: widget.isAutofocused,
     onPress: _onPress,
-    child: LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        controller: _scroll,
-        padding: EdgeInsets.only(bottom: _spaceBelow(constraints.maxHeight)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (index, section) in widget.sections.indexed)
-              SizedBox(
-                key: ValueKey(section.id ?? index),
-                height: section.height,
-                child: section.builder(_node(index), isAutofocused: widget.isAutofocused && index == 0),
-              ),
-          ],
-        ),
+    child: PageStorage(
+      bucket: _places,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final padding = EdgeInsets.only(bottom: _spaceBelow(constraints.maxHeight));
+          return widget.isLazy
+              ? ListView.builder(
+                  controller: _scroll,
+                  padding: padding,
+                  scrollCacheExtent: _readyAhead,
+                  itemCount: widget.sections.length,
+                  itemExtentBuilder: (index, _) =>
+                      index < widget.sections.length ? widget.sections[index].height : null,
+                  findChildIndexCallback: (key) {
+                    final index = _indexOf((key as PageStorageKey<Object>).value);
+                    return index < 0 ? null : index;
+                  },
+                  itemBuilder: (context, index) => _section(index),
+                )
+              : SingleChildScrollView(
+                  controller: _scroll,
+                  padding: padding,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [for (final (index, _) in widget.sections.indexed) _section(index)],
+                  ),
+                );
+        },
       ),
     ),
   );

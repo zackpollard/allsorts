@@ -20,9 +20,13 @@ class CardRow extends StatefulWidget {
     this.isAutofocused = false,
     this.initialIndex = 0,
     this.isCentred = false,
+    this.idOf,
   });
 
   final int count;
+
+  /// Lets the highlight stay on the same card when others come or go before it.
+  final Object? Function(int index)? idOf;
 
   /// Width of one card with the gap after it.
   final double extent;
@@ -46,17 +50,48 @@ class CardRow extends StatefulWidget {
 }
 
 class _CardRowState extends State<CardRow> {
-  late int _index = widget.initialIndex;
-  late final _scroll = ScrollController(initialScrollOffset: widget.initialIndex * widget.extent);
+  /// Where the remote was before the row scrolled out of sight, among rows that are built only when needed.
+  late final PageStorageBucket? _places = PageStorage.maybeOf(context);
+  late int _index = _clamp(switch (_places?.readState(context)) {
+    final int place => place,
+    _ => widget.initialIndex,
+  });
+  late final _scroll = ScrollController(initialScrollOffset: _index * widget.extent, keepScrollOffset: false);
+  late Object? _id = widget.idOf?.call(_index);
   bool _hasFocus = false;
+
+  /// Whether the remote was ever here. Until then the row stays at its start.
+  late bool _isUsed = _index != widget.initialIndex;
+
+  int _clamp(int index) => index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
 
   @override
   void didUpdateWidget(CardRow old) {
     super.didUpdateWidget(old);
-    // Things leave the row, such as a film once watched, so the highlighted one may be gone.
-    _index = _index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
+    _follow();
     if (_hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
+    }
+  }
+
+  /// Things leave the row, such as a film once watched, and others come before the highlighted one.
+  void _follow() {
+    final before = _index;
+    _index = _clamp(_index);
+    final idOf = widget.idOf;
+    if (idOf != null && _isUsed && _id != null && (widget.count == 0 || idOf(_index) != _id)) {
+      final moved = Iterable<int>.generate(widget.count).where((index) => idOf(index) == _id).firstOrNull;
+      _index = moved ?? _index;
+    }
+    _id = widget.count == 0 ? _id : idOf?.call(_index);
+    if (_index != before) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
+    }
+  }
+
+  void _jump() {
+    if (mounted && _scroll.hasClients) {
+      _scroll.jumpTo((_index * widget.extent).clamp(0, _scroll.position.maxScrollExtent));
     }
   }
 
@@ -86,6 +121,9 @@ class _CardRowState extends State<CardRow> {
 
   void _highlight(int index) {
     setState(() => _index = index);
+    _id = widget.idOf?.call(index);
+    _isUsed = true;
+    _places?.writeState(context, index);
     _scroll.animateTo(
       (index * widget.extent).clamp(0, _scroll.position.maxScrollExtent),
       duration: scrollDuration,
@@ -104,6 +142,7 @@ class _CardRowState extends State<CardRow> {
     setState(() => _hasFocus = hasFocus);
     widget.onFocusChange?.call(hasFocus);
     if (hasFocus) {
+      _isUsed = true;
       _announce();
     }
   }

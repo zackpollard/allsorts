@@ -127,6 +127,24 @@ class ItemCard extends StatelessWidget {
   );
 }
 
+/// Holds the place of a card that is still loading.
+class EmptyCard extends StatelessWidget {
+  const EmptyCard({super.key, required this.shape, this.isFocused = false});
+
+  final CardShape shape;
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) => FocusFrame(
+    isFocused: isFocused,
+    child: Container(
+      width: shape.size.width,
+      height: shape.size.height,
+      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
+    ),
+  );
+}
+
 IconData iconFor(BaseItemKind? kind) => switch (kind) {
   BaseItemKind.collectionFolder || BaseItemKind.userView || BaseItemKind.folder => AppIcons.folder,
   BaseItemKind.boxSet => AppIcons.collection,

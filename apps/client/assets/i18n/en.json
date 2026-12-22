@@ -193,6 +193,7 @@
   "server_address": "Server address",
   "settings": "Settings",
   "shift": "Shift",
+  "show_all": "Show all",
   "shuffle": "Shuffle",
   "sign_in_choose_person": "Or sign in with a password",
   "sign_in_code_help": "On your phone or computer, open Jellyfin, choose your profile, then Quick Connect, and enter this code.",
