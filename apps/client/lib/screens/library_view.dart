@@ -104,6 +104,9 @@ class _SectionView extends StatelessWidget {
     LibrarySection.episodes || LibrarySection.musicVideos || LibrarySection.studios => CardShape.wide,
     LibrarySection.folders ||
     LibrarySection.favorites when view.collectionType == CollectionType.musicvideos => CardShape.wide,
+    // The server makes square pictures for them.
+    LibrarySection.playlists => CardShape.square,
+    LibrarySection.folders when view.collectionType == CollectionType.playlists => CardShape.square,
     _ => CardShape.poster,
   };
 }

@@ -121,6 +121,20 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('playlists have square pictures', (tester) async {
+    final ctx = await open(tester, {
+      'GET /UserViews': newPage([
+        {'Id': 'lists', 'Name': 'Playlists', 'Type': 'UserView', 'CollectionType': 'playlists'},
+      ]),
+      'GET /Items': newPage([
+        {'Id': 'p1', 'Name': 'Rainy evening', 'Type': 'Playlist'},
+      ]),
+    });
+
+    expect(tester.widget<ItemCard>(find.byType(ItemCard)).shape, CardShape.square);
+    await ctx.finish();
+  });
+
   testWidgets('upcoming episodes stand under their day', (tester) async {
     final today = tester.binding.clock.now().toUtc();
     String date(int days) => DateTime.utc(today.year, today.month, today.day + days).toIso8601String();
