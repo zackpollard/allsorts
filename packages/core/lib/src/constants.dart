@@ -15,6 +15,9 @@ const silenceLimit = Duration(seconds: 10);
 /// How long to wait before each new attempt to reach the server. The last one repeats.
 const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30)];
 
+/// A server that has just started refuses ordinary requests for some seconds.
+const announceRetryInterval = Duration(seconds: 2);
+
 const ticksPerMillisecond = 10000;
 
 /// How the server writes that no subtitles are chosen.
@@ -25,6 +28,9 @@ const pageSize = 60;
 /// How much of a long list stays in memory. A screen shows about half a page.
 const keptPages = 20;
 const searchLimit = 40;
+
+/// Servers refuse addresses much longer than this many IDs make them.
+const idsPerRequest = 100;
 
 /// A resume point this close to the start is not worth asking about.
 const minimumResumePosition = Duration(seconds: 10);

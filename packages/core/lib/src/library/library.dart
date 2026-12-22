@@ -96,6 +96,23 @@ class Library {
   /// Everything about one item, including its media versions.
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);
 
+  /// In the order asked for, without those this person cannot see.
+  Future<List<BaseItemDto>> getItems(List<String> ids) async {
+    final pages = await Future.wait([
+      for (var start = 0; start < ids.length; start += idsPerRequest)
+        _client.library.getItems(
+          ids: [...ids.skip(start).take(idsPerRequest)],
+          enableImageTypes: _images,
+          imageTypeLimit: 1,
+        ),
+    ]);
+    final found = {
+      for (final page in pages)
+        for (final item in page.items) item.id: item,
+    };
+    return [for (final id in ids) ?found[id]];
+  }
+
   Future<List<BaseItemDto>> getSeasons(String seriesId) async =>
       (await _client.show.getSeasons(seriesId: seriesId, enableImageTypes: _images)).items;
 
