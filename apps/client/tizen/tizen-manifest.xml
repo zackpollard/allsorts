@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest package="org.example.everyshore" version="0.1.0" api-version="6.0" xmlns="http://tizen.org/ns/packages">
+<manifest package="io.github.zackpollard.allsorts" version="0.1.0" api-version="6.0" xmlns="http://tizen.org/ns/packages">
     <profile name="tv"/>
-    <ui-application appid="org.example.everyshore" exec="Runner.dll" type="dotnet" multiple="false" nodisplay="false" taskmanage="true">
+    <ui-application appid="io.github.zackpollard.allsorts" exec="Runner.dll" type="dotnet" multiple="false" nodisplay="false" taskmanage="true">
         <label>Allsorts</label>
         <icon>ic_launcher.png</icon>
         <metadata key="http://tizen.org/metadata/prefer_dotnet_aot" value="true"/>

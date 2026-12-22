@@ -177,11 +177,12 @@ Not yet checked: whether HDR and surround sound are output correctly, because th
 
 ## Getting it on the TV
 
+The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
+
 Sideloading comes first. It needs Developer Mode on the TV, and the Frame accepts the free Tizen developer certificate with no Samsung account. Samsung's Tizen 10 emulator refuses it, so newer TVs may need a Samsung certificate. The author key must be backed up: with a different key the TV refuses updates, and reinstalling loses the app's data.
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
 ## Open decisions
 
-1. **App ID.** It is permanent once installed, because changing it makes a different app. It follows from who owns the repository; `org.example.everyshore` is a placeholder.
-2. **Licence.** Nothing is copied from other clients, so any licence is possible.
+1. **Licence.** Nothing is copied from other clients, so any licence is possible.
