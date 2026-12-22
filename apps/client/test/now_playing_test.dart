@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/music/music_sign.dart';
@@ -381,6 +382,32 @@ void main() {
       expect(ctx.session.music.song.value, isNull);
       await ctx.finish();
     });
+  });
+
+  testWidgets('a failure behind another screen shows in the sign, and is told once', (tester) async {
+    final ctx = await _listen(tester, songs: 2, answers: const {'POST /Items/s2/PlaybackInfo': 500});
+    await ctx.back();
+    Finder sign(IconData icon) => find.descendant(of: find.byType(MusicSignArea), matching: find.byIcon(icon));
+    expect(sign(AppIcons.playing), findsOneWidget);
+    final reason = find.text(t('music_error_unplayable'));
+
+    await ctx.press([nextKey]);
+
+    expect(sign(AppIcons.playing), findsNothing);
+    expect(sign(AppIcons.error), findsOneWidget);
+    expect(reason, findsOneWidget);
+    await ctx.settle(noticeDuration);
+    expect(reason, findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a failure on the screen for music is not told twice', (tester) async {
+    final ctx = await _listen(tester, songs: 2, answers: const {'GET /Items/s2': ServerUnreachable('')});
+
+    await ctx.press([nextKey]);
+
+    expect(find.text(t('error_server_unreachable')), findsOneWidget);
+    await ctx.finish();
   });
 
   group('keys for music', () {

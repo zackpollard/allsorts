@@ -20,6 +20,16 @@ import 'music_settings.dart';
 import 'queue_panel.dart';
 import 'transport.dart';
 
+/// Why the music stopped.
+String describeMusicFailure(Session session) =>
+    switch ((session.player.state.value.failure, session.player.playback.state.value.problem)) {
+      (final PlaybackNotAllowed failure, _) => describeError(failure),
+      (final ServerUnreachable failure, _) => describeError(failure),
+      (null, PlaybackProblem.serverUnreachable) => t('error_server_unreachable'),
+      (null, PlaybackProblem.notAllowed) => t('player_error_not_allowed'),
+      _ => t('music_error_unplayable'),
+    };
+
 /// What stands next to the cover.
 enum _Side { none, lyrics, queue }
 
@@ -312,18 +322,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   /// What went wrong, else how it sounds.
   ({String text, bool isProblem}) _describeState() {
-    final playing = _player.playback.state.value;
     if (_music.hasFailed) {
-      final text = switch ((_player.state.value.failure, playing.problem)) {
-        (final PlaybackNotAllowed failure, _) => describeError(failure),
-        (final ServerUnreachable failure, _) => describeError(failure),
-        (null, PlaybackProblem.serverUnreachable) => t('error_server_unreachable'),
-        (null, PlaybackProblem.notAllowed) => t('player_error_not_allowed'),
-        _ => t('music_error_unplayable'),
-      };
-      return (text: text, isProblem: true);
+      return (text: describeMusicFailure(_session), isProblem: true);
     }
 
+    final playing = _player.playback.state.value;
     final audio = playing.audioStreams.firstOrNull;
     return (
       text: [

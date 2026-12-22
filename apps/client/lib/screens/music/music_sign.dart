@@ -196,9 +196,22 @@ class _State extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Observe(
-    SessionScope.of(context).player.playback.state,
-    builder: (context, state) =>
-        Icon(state.phase == PlaybackPhase.paused ? AppIcons.pause : AppIcons.playing, size: 20, color: color),
-  );
+  Widget build(BuildContext context) {
+    final Session(:player, :music) = SessionScope.of(context);
+    return Observe(
+      player.state,
+      builder: (context, _) => Observe(
+        player.playback.state,
+        builder: (context, state) => Icon(
+          music.hasFailed
+              ? AppIcons.error
+              : state.phase == PlaybackPhase.paused
+              ? AppIcons.pause
+              : AppIcons.playing,
+          size: 20,
+          color: color,
+        ),
+      ),
+    );
+  }
 }

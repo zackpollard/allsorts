@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../app.dart';
 import '../constants.dart';
 import '../i18n.dart';
+import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
@@ -218,14 +219,25 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
   }
 
-  void _onNotice(MusicNotice notice) => ServicesScope.of(context).toasts.show(
-    Toast(switch (notice) {
-      MusicNotice.queued => t('notice_queued'),
-      MusicNotice.playsNext => t('notice_plays_next'),
-      MusicNotice.nothingToPlay => t('nothing_to_play'),
-      MusicNotice.failed => t('error_unexpected'),
-    }),
-  );
+  void _onNotice(MusicNotice notice) {
+    final toast = switch (notice) {
+      MusicNotice.queued => Toast(t('notice_queued')),
+      MusicNotice.playsNext => Toast(t('notice_plays_next')),
+      MusicNotice.nothingToPlay => Toast(t('nothing_to_play')),
+      MusicNotice.failed => Toast(t('error_unexpected')),
+      // The screen for music says so by itself.
+      MusicNotice.stopped when _listening?.isCurrent ?? false => null,
+      MusicNotice.stopped => Toast(
+        describeMusicFailure(_session),
+        title: _music.song.value?.name,
+        icon: AppIcons.error,
+        subject: 'music',
+      ),
+    };
+    if (toast != null) {
+      ServicesScope.of(context).toasts.show(toast);
+    }
+  }
 
   /// The keys for music work wherever someone is. The video screen takes them before they get here.
   bool _onPress(RemotePress press) {

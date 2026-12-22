@@ -435,6 +435,24 @@ void main() {
     });
   });
 
+  test('says once that the music stopped by itself, and again when another try fails', () async {
+    final ctx = _Context(songs: 3);
+    ctx.server.answers['POST /Items/s1/PlaybackInfo'] = 500;
+    ctx.server.answers['POST /Items/s2/PlaybackInfo'] = 500;
+
+    await ctx.sut.playAll(ctx.songs.sublist(0, 2));
+    await pumpEventQueue();
+    expect(ctx.playing, 's2', reason: 'the first one was only passed over');
+    expect(ctx.notices, [MusicNotice.stopped]);
+
+    await ctx.sut.togglePause();
+    await pumpEventQueue();
+    expect(ctx.notices, [MusicNotice.stopped, MusicNotice.stopped]);
+
+    await ctx.player.stop();
+    expect(ctx.notices, hasLength(2));
+  });
+
   test('togglePause tries again after a failure', () async {
     final ctx = _Context(songs: 1);
     ctx.server.answers['GET /Items/s1'] = const ServerUnreachable('');

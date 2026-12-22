@@ -19,7 +19,7 @@ import 'music_facts.dart';
 import 'music_query.dart';
 
 /// Things worth a few words while the music goes on.
-enum MusicNotice { queued, playsNext, nothingToPlay, failed }
+enum MusicNotice { queued, playsNext, nothingToPlay, failed, stopped }
 
 /// What someone is listening to, and every way to start it. The playing itself is up to [QueuePlayer].
 class MusicPlayer {
@@ -36,6 +36,8 @@ class MusicPlayer {
        _logger = logger,
        _random = random ?? Random() {
     _player.state.listen(_onPlayer);
+    _player.state.listen((_) => _checkFailure());
+    _player.playback.state.listen((_) => _checkFailure());
     _player.asked.listen((_) => isFetching.value = false);
     events.where((event) => event.type == SessionMessageType.userDataChanged).listen(_onUserData);
   }
@@ -65,6 +67,7 @@ class MusicPlayer {
   /// Whether the songs that were asked for are still on their way.
   final isFetching = Observable(false);
 
+  bool _isStopped = false;
   int _marks = 0;
   BaseItemDto? _item;
   String? _entryId;
@@ -82,7 +85,12 @@ class MusicPlayer {
   /// Whether there is a sound, or will be in a moment.
   bool get isOn => song.value != null && _phase != PlaybackPhase.paused && !hasFailed;
 
-  bool get hasFailed => _player.state.value.phase == QueuePhase.failed || _phase == PlaybackPhase.failed;
+  /// While the next song loads, the player still says how the one before ended.
+  bool get hasFailed => switch (_player.state.value.phase) {
+    QueuePhase.failed => true,
+    QueuePhase.open => _phase == PlaybackPhase.failed,
+    _ => false,
+  };
 
   /// Plays an album, artist, genre, playlist or song as a whole.
   Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
@@ -313,6 +321,15 @@ class MusicPlayer {
       starts.value++;
     }
     unawaited(_loadLyrics());
+  }
+
+  /// A song that is only passed over is no failure.
+  void _checkFailure() {
+    final wasStopped = _isStopped;
+    _isStopped = song.value != null && hasFailed;
+    if (_isStopped && !wasStopped) {
+      _notices.add(MusicNotice.stopped);
+    }
   }
 
   void _remember(BaseItemDto song) {
