@@ -90,6 +90,7 @@
   "date_month_first": "{month} {day}, {year}",
   "date_time": "{date}, {time}",
   "date_year_first": "{year} {month} {day}",
+  "day_and_time": "{day} {time}",
   "day_day_first": "{weekday} {day} {month}",
   "day_month_first": "{weekday}, {month} {day}",
   "day_year_first": "{weekday} {month} {day}",
@@ -566,6 +567,8 @@
   "thousands_separator": ",",
   "time_am": "{time} am",
   "time_pm": "{time} pm",
+  "today": "Today",
+  "tomorrow": "Tomorrow",
   "trailer": "Trailer",
   "try_again": "Try again",
   "unaired": "Not aired yet",
@@ -591,6 +594,7 @@
   "years_old_one": "{count} year old",
   "years_old_other": "{count} years old",
   "yes": "Yes",
+  "yesterday": "Yesterday",
   "zoom": "Zoom",
   "zoom_hint": "Arrows to look around, OK to come closer, Back to see it all"
 }

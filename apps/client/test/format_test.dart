@@ -1,11 +1,59 @@
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
+import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
 
 void main() {
-  setUpAll(() async {
+  setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
-    await loadStrings();
+    return loadStrings(
+      ReadingPreferences(MemoryStore(), 'zed')
+        ..clock.value = ClockFormat.hours24
+        ..dates.value = DateOrder.dayFirst,
+    );
+  });
+
+  final noon = DateTime(2026, 6, 10, 12);
+
+  test('days next to today have a name', () {
+    expect(describeDay(DateTime(2026, 6, 9, 23), today: noon), 'Yesterday');
+    expect(describeDay(DateTime(2026, 6, 10), today: noon), 'Today');
+    expect(describeDay(DateTime(2026, 6, 11, 23), today: noon), 'Tomorrow');
+    expect(describeDay(DateTime(2026, 6, 13), today: noon), 'Saturday 13 June');
+  });
+
+  group('when a programme is on', () {
+    BaseItemDto newProgramme(DateTime start, DateTime? end) => BaseItemDto({
+      'Type': 'Program',
+      'StartDate': start.toUtc().toIso8601String(),
+      if (end != null) 'EndDate': end.toUtc().toIso8601String(),
+    });
+
+    test('is from when to when, for today', () {
+      final programme = newProgramme(DateTime(2026, 6, 10, 20, 15), DateTime(2026, 6, 10, 21));
+
+      expect(formatAiring(programme, now: noon), '20:15–21:00');
+    });
+
+    test('says the day when that is another one', () {
+      final programme = newProgramme(DateTime(2026, 6, 12, 20, 15), DateTime(2026, 6, 12, 21));
+
+      expect(formatAiring(programme, now: noon), 'Friday 20:15');
+    });
+
+    test('leaves the day out for one that began last night and is still on', () {
+      final programme = newProgramme(DateTime(2026, 6, 9, 23, 30), DateTime(2026, 6, 10, 0, 30));
+
+      expect(formatAiring(programme, now: DateTime(2026, 6, 10, 0, 10)), '23:30–00:30');
+    });
+
+    test('leaves out what nobody knows', () {
+      expect(formatAiring(newProgramme(DateTime(2026, 6, 10, 20, 15), null), now: noon), '20:15');
+      expect(formatAiring(const BaseItemDto({'Type': 'Program'}), now: noon), isNull);
+    });
   });
 
   for (final (bits, expected) in [

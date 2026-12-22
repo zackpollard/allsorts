@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../format.dart';
+import '../scope.dart';
 import '../theme.dart';
 
 /// Title, facts and summary of one item.
@@ -13,7 +14,14 @@ class ItemHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEpisode = item.type == BaseItemKind.episode;
-    final facts = formatFacts(item);
+    final episode = isEpisode ? item.name : item.episodeTitle;
+    final facts = [
+      if (item.type == BaseItemKind.program) ...[
+        ?formatAiring(item, now: ServicesScope.of(context).now()),
+        ?item.channelName,
+      ],
+      ...formatFacts(item),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -23,9 +31,9 @@ class ItemHeading extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        if (isEpisode && item.name != null) ...[
+        if (episode != null) ...[
           const SizedBox(height: 4),
-          Text(item.name!, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(episode, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
         const SizedBox(height: 12),
         if (facts.isNotEmpty) Text(facts.join('   '), style: TextStyles.small.copyWith(fontSize: 17)),

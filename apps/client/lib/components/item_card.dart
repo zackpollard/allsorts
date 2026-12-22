@@ -52,9 +52,16 @@ class ItemCard extends StatelessWidget {
   /// Picks another picture than the one that goes with [shape].
   final ArtworkPicker? artwork;
 
+  Caption _caption(BuildContext context) => item.type == BaseItemKind.program
+      ? (
+          title: item.name ?? '',
+          detail: _join([formatAiring(item, now: ServicesScope.of(context).now()), item.channelName]),
+        )
+      : caption(item);
+
   @override
   Widget build(BuildContext context) {
-    final (:title, :detail) = caption(item);
+    final (:title, :detail) = _caption(context);
     return PictureCard(
       size: shape.size,
       title: title,
@@ -113,13 +120,13 @@ class ItemPicture extends StatelessWidget {
   static DateTime _now(BuildContext context) => ServicesScope.of(context).now();
 
   double? _progress(BuildContext context) =>
-      item.type == BaseItemKind.liveTvProgram ? item.airingProgress(_now(context)) : item.progress;
+      item.type == BaseItemKind.program ? item.airingProgress(_now(context)) : item.progress;
 
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      ArtworkImage(artwork: artwork, width: width, name: name, icon: iconFor(item.type)),
+      ArtworkImage(artwork: artwork, width: width, name: name, icon: iconOf(item)),
       if (_mark case final Widget mark) PositionedDirectional(top: 8, end: 8, child: mark),
       if (item.isMissing)
         PositionedDirectional(top: 8, start: 8, child: _Tag(t(item.isUnaired(_now(context)) ? 'unaired' : 'missing'))),
@@ -147,17 +154,27 @@ class EmptyCard extends StatelessWidget {
   );
 }
 
-IconData iconFor(BaseItemKind? kind) => switch (kind) {
-  BaseItemKind.collectionFolder || BaseItemKind.userView || BaseItemKind.folder => AppIcons.folder,
-  BaseItemKind.boxSet => AppIcons.collection,
-  BaseItemKind.playlist => AppIcons.queue,
-  BaseItemKind.person || BaseItemKind.musicArtist => AppIcons.person,
-  BaseItemKind.musicAlbum => AppIcons.album,
-  BaseItemKind.audio => AppIcons.music,
-  BaseItemKind.book || BaseItemKind.audioBook => AppIcons.book,
-  BaseItemKind.photo || BaseItemKind.photoAlbum => AppIcons.photo,
-  BaseItemKind.liveTvChannel || BaseItemKind.liveTvProgram || BaseItemKind.tvChannel => AppIcons.liveTv,
-  _ => AppIcons.movie,
+/// Stands for an item without a picture.
+IconData iconOf(BaseItemDto item) => switch (item.collectionType) {
+  CollectionType.movies => AppIcons.movie,
+  CollectionType.tvshows || CollectionType.livetv => AppIcons.liveTv,
+  CollectionType.boxsets => AppIcons.collection,
+  CollectionType.playlists => AppIcons.queue,
+  CollectionType.music || CollectionType.musicvideos => AppIcons.music,
+  CollectionType.books => AppIcons.book,
+  CollectionType.homevideos || CollectionType.photos => AppIcons.photo,
+  _ => switch (item.type) {
+    BaseItemKind.collectionFolder || BaseItemKind.userView || BaseItemKind.folder => AppIcons.folder,
+    BaseItemKind.boxSet => AppIcons.collection,
+    BaseItemKind.playlist => AppIcons.queue,
+    BaseItemKind.person || BaseItemKind.musicArtist => AppIcons.person,
+    BaseItemKind.musicAlbum => AppIcons.album,
+    BaseItemKind.audio => AppIcons.music,
+    BaseItemKind.book || BaseItemKind.audioBook => AppIcons.book,
+    BaseItemKind.photo || BaseItemKind.photoAlbum => AppIcons.photo,
+    BaseItemKind.tvChannel || BaseItemKind.program || BaseItemKind.recording => AppIcons.liveTv,
+    _ => AppIcons.movie,
+  },
 };
 
 typedef Caption = ({String title, String? detail});
@@ -169,7 +186,6 @@ Caption captionAnywhere(BaseItemDto item) {
   final name = item.name ?? '';
   return switch (item.type) {
     BaseItemKind.episode => (title: item.seriesName ?? name, detail: _join([item.episodeCode, item.name])),
-    BaseItemKind.liveTvProgram => (title: name, detail: item.channelName),
     BaseItemKind.musicAlbum ||
     BaseItemKind.audio ||
     BaseItemKind.musicVideo => (title: name, detail: item.albumArtist ?? item.artists.firstOrNull),

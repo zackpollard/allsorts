@@ -50,6 +50,18 @@ String formatDay(DateTime date) => switch (reading.value.dates) {
   _ => t('day_day_first', _partsOf(date)),
 };
 
+/// `Yesterday`, or `Wednesday 23 December`.
+String describeDay(DateTime day, {required DateTime today}) => switch (_daysBetween(today, day)) {
+  -1 => t('yesterday'),
+  0 => t('today'),
+  1 => t('tomorrow'),
+  _ => formatDay(day),
+};
+
+/// Counts calendar days, whatever the time and also when the clocks change in between.
+int _daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 Map<String, Object> _partsOf(DateTime date) => {
   'year': date.year,
   'month': t('month_${date.month}'),
@@ -78,6 +90,22 @@ String formatDateTime(DateTime time) => t('date_time', {'date': formatDate(time)
 int yearsBetween(DateTime birth, DateTime day) {
   final hadBirthday = day.month > birth.month || (day.month == birth.month && day.day >= birth.day);
   return day.year - birth.year - (hadBirthday ? 0 : 1);
+}
+
+/// `20:15–21:00` for a programme that is on today, or `Wednesday 20:15`. Null when nobody knows when it is on.
+String? formatAiring(BaseItemDto programme, {required DateTime now}) {
+  final start = programme.startDate?.toLocal();
+  final end = programme.endDate?.toLocal();
+  if (start == null) {
+    return null;
+  }
+
+  // One that began before midnight can still be on.
+  if (_daysBetween(now, start) != 0 && programme.airingProgress(now) == null) {
+    return t('day_and_time', {'day': t('weekday_${start.weekday}'), 'time': formatTime(start)});
+  }
+
+  return [formatTime(start), if (end != null) formatTime(end)].join('–');
 }
 
 /// The short facts under a title, leaving out whatever is unknown.
