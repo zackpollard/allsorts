@@ -196,6 +196,7 @@ List<DetailsFact> describeFacts(BaseItemDto item, {required DateTime now, BaseIt
     if (video != null) ...[
       if (formatResolution(video) case final String resolution) DetailsFact(resolution),
       if (video.videoRange == VideoRange.hdr) const DetailsFact('HDR'),
+      if (file.video3DFormat != null) const DetailsFact('3D'),
     ],
     if (item.isMissing) DetailsFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
     if (runtime != null) DetailsFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
