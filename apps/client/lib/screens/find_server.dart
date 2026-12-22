@@ -118,7 +118,7 @@ Future<void> signInOnServerOf(BuildContext context, Account account, {Account? p
 }
 
 Future<void> openSignIn(BuildContext context, ServerInfo server, {Account? person}) =>
-    Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server, person: person)));
+    Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server, person: person), hasPerson: false));
 
 String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.invalidAddress => t('connect_error_invalid_address'),

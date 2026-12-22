@@ -178,6 +178,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     // Time runs from left to right in every language.
     final route = _video = screenRoute<void>(
       const Directionality(textDirection: TextDirection.ltr, child: PlayerScreen()),
+      hasCorner: false,
     );
     unawaited(
       widget.navigator.currentState!.push(route).then((_) {
@@ -214,7 +215,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       return navigator.popUntil((route) => route == open);
     }
 
-    final route = _listening = screenRoute<void>(const NowPlayingScreen(), hasMusicSign: false);
+    final route = _listening = screenRoute<void>(const NowPlayingScreen(), hasCorner: false);
     unawaited(navigator.push(route).then((_) => _listening = _listening == route ? null : _listening));
   }
 

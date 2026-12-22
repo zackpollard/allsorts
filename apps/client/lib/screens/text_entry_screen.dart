@@ -15,6 +15,7 @@ Future<String?> enterText(
 }) => Navigator.of(context).push(
   screenRoute(
     TextEntryScreen(title: title, detail: detail, initial: initial, isSecret: isSecret, shortcuts: shortcuts),
+    hasPerson: false,
   ),
 );
 

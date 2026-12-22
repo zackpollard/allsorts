@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../input/remote.dart';
-import '../screens/music/music_sign.dart';
+import '../screens/screen_corner.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'option_menu.dart';
@@ -89,7 +89,7 @@ class SplitPage extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.only(start: 30, end: Sizes.gutter),
                 child: Column(
                   children: [
-                    const MusicSignSpace.above(),
+                    const CornerSpace.above(),
                     Expanded(child: rows),
                   ],
                 ),

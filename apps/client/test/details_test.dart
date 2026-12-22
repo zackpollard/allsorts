@@ -280,7 +280,7 @@ void main() {
       await ctx.press([up, select]);
 
       expect(find.text('More about this'), findsNothing);
-      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(find.text('Manage people'), findsOneWidget);
       await ctx.finish();
     });
 

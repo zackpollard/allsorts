@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../scope.dart';
 import '../theme.dart';
+import 'observe.dart';
 import 'server_picture.dart';
 
 /// Someone's profile picture, or their initial on a colour of their own.
@@ -35,6 +36,23 @@ class Avatar extends StatelessWidget {
                 fallback: fallback,
               ),
       ),
+    );
+  }
+}
+
+/// Whoever is watching. Their name and picture may have changed since they signed in.
+class OwnAvatar extends StatelessWidget {
+  const OwnAvatar({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final account = SessionScope.of(context).account;
+    return Observe(
+      ServicesScope.of(context).accounts.all,
+      builder: (context, accounts) =>
+          Avatar(account: accounts.where((other) => other.id == account.id).firstOrNull ?? account, size: size),
     );
   }
 }

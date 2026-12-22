@@ -1,0 +1,219 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../components/avatar.dart';
+import '../components/observe.dart';
+import '../components/session_host.dart';
+import '../i18n.dart';
+import '../input/remote.dart';
+import '../scope.dart';
+import '../theme.dart';
+import 'music/music_sign.dart';
+import 'people_screen.dart';
+
+/// Room for the corner on a screen that has something else there. Takes none while the corner is empty.
+class CornerSpace extends StatelessWidget {
+  /// Beside a row at the top of the screen.
+  const CornerSpace.beside({super.key}) : _isBeside = true;
+
+  /// Above a list that starts at the top of the screen, which leaves some room of its own.
+  const CornerSpace.above({super.key}) : _isBeside = false;
+
+  final bool _isBeside;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.maybeOf(context);
+    if (session == null) {
+      return const SizedBox.shrink();
+    }
+
+    final hasPerson = context.findAncestorWidgetOfExactType<ScreenCorner>()?.hasPerson ?? false;
+    return Observe(
+      session.music.song,
+      builder: (context, song) {
+        final widths = [if (song != null) MusicSign.width, if (hasPerson) _Person.width];
+        return switch (widths) {
+          [] => const SizedBox.shrink(),
+          _ when _isBeside => SizedBox(width: widths.fold(0, (sum, width) => sum! + width + ScreenCorner._gap)),
+          _ => const SizedBox(height: 40),
+        };
+      },
+    );
+  }
+}
+
+/// A screen with what stays within reach everywhere in its corner: the music that plays, and the way to other people.
+/// Up from the top of the screen leads to it.
+class ScreenCorner extends StatefulWidget {
+  const ScreenCorner({super.key, required this.child, required this.hasPerson});
+
+  static const _gap = 12.0;
+
+  final Widget child;
+  final bool hasPerson;
+
+  /// Moves the remote to the corner. Returns whether there is anything.
+  static bool enter(BuildContext context) => context.findAncestorStateOfType<_ScreenCornerState>()?._enter() ?? false;
+
+  @override
+  State<ScreenCorner> createState() => _ScreenCornerState();
+}
+
+class _ScreenCornerState extends State<ScreenCorner> {
+  /// Null before someone has signed in.
+  late final MusicPlayer? _music = SessionScope.maybeOf(context)?.music;
+  late final List<void Function()> _stops;
+  final _node = FocusNode();
+  final _screenNode = FocusNode();
+  bool _hasFocus = false;
+  bool _isOnPerson = false;
+
+  bool get _hasSong => _music?.song.value != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _stops = [?_music?.song.listen(_onSong), ?_music?.isFetching.listen((_) => setState(() {}))];
+  }
+
+  @override
+  void dispose() {
+    for (final stop in _stops) {
+      stop();
+    }
+    _node.dispose();
+    _screenNode.dispose();
+    super.dispose();
+  }
+
+  void _onSong(BaseItemDto? song) {
+    final isSignGone = song == null && !_isOnPerson;
+    if (isSignGone) {
+      _leave();
+    }
+    // A sign that goes away is not told that it lost the remote.
+    setState(() => _hasFocus = _hasFocus && !isSignGone);
+  }
+
+  bool _enter() {
+    if (!_hasSong && !widget.hasPerson) {
+      return false;
+    }
+
+    _isOnPerson = !_hasSong;
+    _node.requestFocus();
+    return true;
+  }
+
+  /// Back to where the remote was. That may be gone, as an error is once the page has loaded after all.
+  void _leave() {
+    // Whatever else on the screen keeps Back to itself gets here too.
+    if (!_hasFocus) {
+      return;
+    }
+
+    final scope = _node.enclosingScope!;
+    _node.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+    if (scope.focusedChild == null) {
+      _screenNode.traversalDescendants.firstOrNull?.requestFocus();
+    }
+  }
+
+  bool _onScreenPress(RemotePress press) =>
+      // Whoever holds the key to get to the top of a list wants to stop there.
+      press.key == RemoteKey.up && !press.isRepeat && !_hasFocus && _enter();
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.left when _isOnPerson && _hasSong:
+        setState(() => _isOnPerson = false);
+      case RemoteKey.right when widget.hasPerson:
+        setState(() => _isOnPerson = true);
+      case RemoteKey.down || RemoteKey.left:
+        _leave();
+      case RemoteKey.select:
+        if (!press.isRepeat) {
+          _isOnPerson ? _openPeople() : SessionHost.showMusic(context);
+        }
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  void _openPeople() => unawaited(openPersonMenu(context));
+
+  @override
+  Widget build(BuildContext context) {
+    final music = _music;
+    if (music == null) {
+      return widget.child;
+    }
+
+    final song = music.song.value;
+    final isFetching = music.isFetching.value;
+    return PopScope(
+      canPop: !_hasFocus,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
+          PositionedDirectional(
+            top: 22,
+            end: Sizes.gutter - 16,
+            child: RemoteArea(
+              focusNode: _node,
+              canFocus: song != null || widget.hasPerson,
+              onPress: _onPress,
+              onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+              child: Row(
+                spacing: ScreenCorner._gap,
+                children: [
+                  if (song != null || isFetching)
+                    GestureDetector(
+                      onTap: song == null ? null : () => SessionHost.showMusic(context),
+                      child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
+                    ),
+                  if (widget.hasPerson)
+                    GestureDetector(
+                      onTap: _openPeople,
+                      child: _Person(isFocused: _hasFocus && _isOnPerson),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Person extends StatelessWidget {
+  const _Person({required this.isFocused});
+
+  static const width = 56.0;
+
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: t('switch_person'),
+    child: Container(
+      width: width,
+      height: Sizes.corner,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isFocused ? Palette.focus : Palette.clear,
+        borderRadius: BorderRadius.circular(Sizes.radius),
+      ),
+      child: const OwnAvatar(size: 30),
+    ),
+  );
+}

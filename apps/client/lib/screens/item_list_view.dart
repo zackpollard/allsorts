@@ -20,9 +20,9 @@ import '../scope.dart';
 import '../theme.dart';
 import 'filter_menu.dart';
 import 'item_menu.dart';
-import 'music/music_sign.dart';
 import 'open_item.dart';
 import 'play_item.dart';
+import 'screen_corner.dart';
 
 /// A long list of items as a grid, with its orders and filters above and the alphabet beside it.
 class ItemListView extends StatefulWidget {
@@ -393,7 +393,7 @@ class _ItemListViewState extends State<ItemListView> {
           ),
         ),
         Text(_status, style: TextStyles.small),
-        if (widget.title != null) const MusicSignSpace.beside(),
+        if (widget.title != null) const CornerSpace.beside(),
       ],
     );
   }

@@ -14,8 +14,8 @@ import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/exit_dialog.dart';
 import 'screens/home_shell.dart';
-import 'screens/music/music_sign.dart';
 import 'screens/people_screen.dart';
+import 'screens/screen_corner.dart';
 import 'screens/remote/remote_host.dart';
 import 'theme.dart';
 
@@ -173,16 +173,17 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,
-    child: Navigator(key: _navigator, onGenerateRoute: (_) => screenRoute<void>(first)),
+    child: Navigator(key: _navigator, onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false)),
   );
 }
 
 /// Screens fade into each other. Sliding whole screens is too much for older TVs.
 ///
-/// Every screen shows what music is playing, except those that fill the screen with something else.
-Route<T> screenRoute<T>(Widget screen, {bool hasMusicSign = true}) => PageRouteBuilder(
+/// Every screen has a corner with what music is playing and who is watching, except those that fill the screen with
+/// something else. The person is left out where they are elsewhere on the screen, or where someone is busy typing.
+Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = true}) => PageRouteBuilder(
   transitionDuration: routeDuration,
   reverseTransitionDuration: routeDuration,
   transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-  pageBuilder: (_, _, _) => hasMusicSign ? MusicSignArea(child: screen) : screen,
+  pageBuilder: (_, _, _) => hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen,
 );

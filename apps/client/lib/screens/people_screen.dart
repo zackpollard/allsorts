@@ -19,6 +19,31 @@ import '../theme.dart';
 import 'connect_screen.dart';
 import 'find_server.dart';
 import 'pin_screen.dart';
+import 'remote/device_panel.dart';
+import 'remote/group_panel.dart';
+
+/// The menu of whoever is watching, with what people do together.
+Future<void> openPersonMenu(BuildContext context) {
+  final Session(:syncPlay, :devices) = SessionScope.of(context);
+  return choosePerson(
+    context,
+    more: [
+      if (syncPlay.canJoin)
+        Option(
+          value: () => unawaited(openGroups(context)),
+          label: t('watch_together'),
+          detail: syncPlay.group.value?.name,
+          icon: AppIcons.group,
+        ),
+      Option(
+        value: () => unawaited(openDevices(context)),
+        label: t('play_on'),
+        detail: devices.current.value?.name,
+        icon: AppIcons.cast,
+      ),
+    ],
+  );
+}
 
 /// Lets someone change who is using the app. The other people come first, because that is what this menu is for.
 /// [onChoice] is called before anything takes the place of what is on the screen.
@@ -79,11 +104,12 @@ Future<void> switchTo(BuildContext context, Account account) async {
 Future<void> managePeople(BuildContext context) {
   final accounts = ServicesScope.of(context).accounts;
   return accounts.find(accounts.active.value?.id)?.pin == null
-      ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen()))
+      ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen(), hasPerson: false))
       : accounts.activate(null);
 }
 
-void addPerson(BuildContext context) => unawaited(Navigator.of(context).push(screenRoute<void>(const ConnectScreen())));
+void addPerson(BuildContext context) =>
+    unawaited(Navigator.of(context).push(screenRoute<void>(const ConnectScreen(), hasPerson: false)));
 
 /// Asks who is watching, and is the place to add, protect and remove people.
 class PeopleScreen extends StatefulWidget {

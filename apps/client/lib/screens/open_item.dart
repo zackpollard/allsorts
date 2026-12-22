@@ -46,7 +46,7 @@ void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}
 
 /// The page about an item, for someone who only wants to look at it. Never plays anything.
 Route<void> pageOf(BuildContext context, BaseItemDto item) =>
-    screenRoute(_screenFor(context, item), hasMusicSign: item.type != BaseItemKind.photo);
+    screenRoute(_screenFor(context, item), hasCorner: item.type != BaseItemKind.photo);
 
 /// Opens any list as a page of its own, such as everything with one tag.
 void openList(

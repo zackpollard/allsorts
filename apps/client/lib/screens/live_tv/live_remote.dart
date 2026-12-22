@@ -131,6 +131,8 @@ class LiveRemote {
           child: _WithFocus(builder: (node) => GuideView(focusNode: node)),
         ),
       ),
+      // The video goes on behind it, with a menu of its own.
+      hasCorner: false,
     ),
   );
 }

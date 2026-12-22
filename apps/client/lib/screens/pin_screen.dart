@@ -8,7 +8,7 @@ import '../theme.dart';
 
 /// Asks for a PIN until [accepts] agrees. Returns null when left with Back.
 Future<String?> enterPin(BuildContext context, {required String title, bool Function(String pin)? accepts}) =>
-    Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: accepts ?? (_) => true)));
+    Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: accepts ?? (_) => true), hasPerson: false));
 
 class PinScreen extends StatefulWidget {
   const PinScreen({super.key, required this.title, required this.accepts});

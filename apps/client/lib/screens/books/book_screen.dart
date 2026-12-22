@@ -24,7 +24,7 @@ bool canReadItem(BuildContext context, BaseItemDto item) =>
 void openBook(BuildContext context, BaseItemDto item, {bool isFromStart = false}) => unawaited(
   Navigator.of(
     context,
-  ).push(screenRoute<void>(BookScreen(itemId: item.id!, isFromStart: isFromStart), hasMusicSign: false)),
+  ).push(screenRoute<void>(BookScreen(itemId: item.id!, isFromStart: isFromStart), hasCorner: false)),
 );
 
 /// Fetches a book and shows it with the reader for its kind, or says why it cannot be read.

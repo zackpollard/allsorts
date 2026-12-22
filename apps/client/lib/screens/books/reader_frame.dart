@@ -188,7 +188,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
 
       final navigator = Navigator.of(context);
       if (answer.$1 case final BaseItemDto next) {
-        unawaited(navigator.pushReplacement(screenRoute<void>(BookScreen(itemId: next.id!), hasMusicSign: false)));
+        unawaited(navigator.pushReplacement(screenRoute<void>(BookScreen(itemId: next.id!), hasCorner: false)));
       } else {
         navigator.pop();
       }

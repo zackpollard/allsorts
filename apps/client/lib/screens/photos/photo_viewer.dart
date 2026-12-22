@@ -36,7 +36,7 @@ Future<void> openPhotos(
   ValueChanged<int>? onMove,
 }) => Navigator.of(
   context,
-).push(screenRoute(PhotoViewer(load: load, first: first, isRunning: isRunning, onMove: onMove), hasMusicSign: false));
+).push(screenRoute(PhotoViewer(load: load, first: first, isRunning: isRunning, onMove: onMove), hasCorner: false));
 
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({super.key, required this.load, this.first, this.isRunning = false, this.onMove});

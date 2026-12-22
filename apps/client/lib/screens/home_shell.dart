@@ -9,7 +9,6 @@ import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
-import '../components/option_menu.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -20,12 +19,11 @@ import 'exit_dialog.dart';
 import 'find_server.dart';
 import 'favorites_view.dart';
 import 'home_view.dart';
-import 'music/music_sign.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
 import 'remote/control_screen.dart';
-import 'remote/device_panel.dart';
 import 'remote/group_panel.dart';
+import 'screen_corner.dart';
 import 'search_view.dart';
 import 'settings/settings_view.dart';
 
@@ -54,7 +52,7 @@ class HomeShell extends StatelessWidget {
           RowAction(
             label: t('switch_person'),
             icon: AppIcons.switchPerson,
-            onSelect: () => unawaited(_openPeople(context)),
+            onSelect: () => unawaited(openPersonMenu(context)),
           ),
         ],
       ),
@@ -89,29 +87,6 @@ class _Tab {
   final String label;
   final IconData? icon;
   final Widget Function(FocusNode node) builder;
-}
-
-/// With what else people do together, because this is the menu of the person.
-Future<void> _openPeople(BuildContext context) {
-  final Session(:syncPlay, :devices) = SessionScope.of(context);
-  return choosePerson(
-    context,
-    more: [
-      if (syncPlay.canJoin)
-        Option(
-          value: () => unawaited(openGroups(context)),
-          label: t('watch_together'),
-          detail: syncPlay.group.value?.name,
-          icon: AppIcons.group,
-        ),
-      Option(
-        value: () => unawaited(openDevices(context)),
-        label: t('play_on'),
-        detail: devices.current.value?.name,
-        icon: AppIcons.cast,
-      ),
-    ],
-  );
 }
 
 class _Tabs extends StatefulWidget {
@@ -228,12 +203,9 @@ class _TabsState extends State<_Tabs> {
   List<RowAction> get _menus => [
     RowAction(
       label: t('switch_person'),
-      picture: Observe(
-        ServicesScope.of(context).accounts.all,
-        builder: (context, accounts) => Avatar(account: _newest(accounts), size: 30),
-      ),
+      picture: const OwnAvatar(size: 30),
       isIconOnly: true,
-      onSelect: () => unawaited(_openPeople(context)),
+      onSelect: () => unawaited(openPersonMenu(context)),
     ),
     if (_session.syncPlay.group.value != null)
       RowAction(
@@ -250,12 +222,6 @@ class _TabsState extends State<_Tabs> {
         onSelect: () => openControls(Navigator.of(context)),
       ),
   ];
-
-  /// The picture and name may have changed since signing in.
-  Account _newest(List<Account> accounts) {
-    final account = _session.account;
-    return accounts.where((other) => other.id == account.id).firstOrNull ?? account;
-  }
 
   void _open(int index) {
     _change?.cancel();
@@ -306,7 +272,7 @@ class _TabsState extends State<_Tabs> {
                 child: RemoteArea(
                   canFocus: false,
                   // Whoever holds the key to get to the end of the row wants to stop there.
-                  onPress: (press) => press.key == RemoteKey.right && !press.isRepeat && MusicSignArea.enter(context),
+                  onPress: (press) => press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
                   child: ButtonRow(
                     focusNode: _navigation,
                     isQuiet: true,
@@ -339,7 +305,7 @@ class _TabsState extends State<_Tabs> {
                     ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
                     : const SizedBox.shrink(),
               ),
-              const MusicSignSpace.beside(),
+              const CornerSpace.beside(),
             ],
           ),
         ),

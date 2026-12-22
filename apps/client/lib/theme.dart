@@ -63,6 +63,9 @@ abstract final class Sizes {
   /// Room the navigation takes on the first screen.
   static const topBar = 92.0;
 
+  /// Height of what is in the corner of every screen.
+  static const corner = 50.0;
+
   /// Room above the title of a screen of its own.
   static const titleTop = 40.0;
 

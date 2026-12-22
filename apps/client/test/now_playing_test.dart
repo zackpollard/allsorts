@@ -10,7 +10,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/music_rest.dart';
-import 'package:client/screens/music/music_sign.dart';
+import 'package:client/screens/screen_corner.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
@@ -93,7 +93,7 @@ void main() {
     await ctx.finishSong();
 
     expect(find.byType(NowPlayingScreen), findsNothing);
-    expect(find.byType(MusicSignArea), findsWidgets);
+    expect(find.byType(ScreenCorner), findsWidgets);
     await ctx.finish();
   });
 
@@ -558,10 +558,39 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the sign has the way to other people beside it', (tester) async {
+    final ctx = await _listen(tester);
+    await ctx.back();
+    openReadingPage(tester.element(find.byType(HomeShell)), title: 'Story', children: const [SizedBox(height: 90)]);
+    await ctx.settle();
+
+    await ctx.press([up, right, select]);
+    expect(find.text('Manage people'), findsOneWidget);
+    await ctx.back();
+    await ctx.press([left, select]);
+
+    expect(find.byType(NowPlayingScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('music that ends leaves the remote on the person', (tester) async {
+    final ctx = await _listen(tester);
+    await ctx.back();
+    openReadingPage(tester.element(find.byType(HomeShell)), title: 'Story', children: const [SizedBox(height: 90)]);
+    await ctx.settle();
+    await ctx.press([up, right]);
+
+    await ctx.press([LogicalKeyboardKey.mediaStop]);
+    await ctx.press([select]);
+
+    expect(find.text('Manage people'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('a failure behind another screen shows in the sign, and is told once', (tester) async {
     final ctx = await _listen(tester, songs: 2, answers: const {'POST /Items/s2/PlaybackInfo': 500});
     await ctx.back();
-    Finder sign(IconData icon) => find.descendant(of: find.byType(MusicSignArea), matching: find.byIcon(icon));
+    Finder sign(IconData icon) => find.descendant(of: find.byType(ScreenCorner), matching: find.byIcon(icon));
     expect(sign(AppIcons.playing), findsOneWidget);
     final reason = find.text(t('music_error_unplayable'));
 

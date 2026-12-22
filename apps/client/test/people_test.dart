@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/card_row.dart';
+import 'package:client/components/reading_page.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/screen_corner.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:client/theme.dart';
@@ -270,6 +272,52 @@ void main() {
 
       expect(find.byType(PeopleScreen), findsNothing);
       expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('switching from a page', () {
+    Future<TestContext> start(WidgetTester tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')], isAskingWho: false);
+      openReadingPage(tester.element(find.byType(HomeShell)), title: 'Story', children: const [SizedBox(height: 90)]);
+      await ctx.settle();
+      return ctx;
+    }
+
+    testWidgets('is one press up from its top', (tester) async {
+      final ctx = await start(tester);
+
+      await ctx.press([up, select]);
+      expect(find.text('Manage people'), findsOneWidget);
+      await ctx.choose('Zed');
+
+      expect(ctx.services.accounts.active.value?.userName, 'Zed');
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(find.byType(ReadingPage), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('gives the remote back with down and with back', (tester) async {
+      final ctx = await start(tester);
+
+      await ctx.press([up, down, select]);
+      expect(find.text('Manage people'), findsNothing);
+      await ctx.press([up]);
+      await ctx.back();
+      expect(find.byType(ReadingPage), findsOneWidget);
+      await ctx.back();
+
+      expect(find.byType(ReadingPage), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('is not offered while someone says who they are', (tester) async {
+      final ctx = await start(tester);
+      await ctx.press([up, select]);
+      await ctx.choose('Add someone');
+
+      expect(find.byType(ConnectScreen), findsOneWidget);
+      expect(tester.widget<ScreenCorner>(find.byType(ScreenCorner).last).hasPerson, isFalse);
       await ctx.finish();
     });
   });
