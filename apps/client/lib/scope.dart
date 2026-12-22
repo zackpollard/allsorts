@@ -14,6 +14,7 @@ class Services {
     required this.transport,
     required this.createClient,
     required this.socketConnector,
+    required this.files,
     this.now = DateTime.now,
   }) {
     preferences = DevicePreferences(platform.store);
@@ -26,6 +27,7 @@ class Services {
   final ApiTransport transport;
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
+  final FileReader files;
   final DateTime Function() now;
   final playerTurns = PlayerTurns();
   final _checking = <String>{};

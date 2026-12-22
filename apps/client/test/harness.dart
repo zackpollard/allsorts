@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:client/app.dart';
@@ -14,10 +15,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// Answers by `METHOD /path`. Anything else is not found.
-class FakeServer implements ApiTransport {
+class FakeServer implements ApiTransport, FileReader {
   FakeServer(this.answers);
 
   final Map<String, Object?> answers;
+
+  /// Files by their path. A file that is an [Exception] cannot be fetched.
+  final files = <String, Object>{};
   final requests = <ApiRequest>[];
 
   Iterable<ApiRequest> to(String path) => requests.where((request) => request.uri.path == path);
@@ -34,6 +38,18 @@ class FakeServer implements ApiTransport {
       final Object body => ApiResponse(200, body),
     };
   }
+
+  @override
+  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end}) async =>
+      switch (files[uri.path]) {
+        final Exception error => throw error,
+        final Uint8List bytes => FilePart(
+          bytes: Uint8List.sublistView(bytes, min(start, bytes.length), min(end, bytes.length)),
+          start: start,
+          total: bytes.length,
+        ),
+        _ => throw RequestRejected(404, uri.path),
+      };
 }
 
 class MemoryStore implements KeyValueStore {
@@ -202,6 +218,7 @@ class TestContext {
     logger: logger,
     transport: server,
     socketConnector: socket,
+    files: server,
     now: tester.binding.clock.now,
     createClient: (baseUrl, {token}) => JellyfinClient(
       baseUrl: baseUrl,

@@ -11,6 +11,7 @@ import 'dev/dev_bridge.dart';
 import 'i18n.dart';
 import 'logger.dart';
 import 'platform/platform.dart';
+import 'platform/shared/http_file_reader.dart';
 import 'platform/tizen/tizen_platform.dart';
 import 'scope.dart';
 import 'transport.dart';
@@ -49,6 +50,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
     logger: logger,
     transport: transport,
     socketConnector: const IoSocketConnector(),
+    files: HttpFileReader(),
     createClient: (baseUrl, {token}) => JellyfinClient(
       baseUrl: baseUrl,
       identity: identity,

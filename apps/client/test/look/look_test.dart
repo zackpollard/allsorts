@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/app.dart';
+import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/scope.dart';
 import 'package:core/core.dart';
@@ -72,6 +73,7 @@ void main() {
       logger: _PrintLogger(),
       transport: transport,
       socketConnector: IoSocketConnector(),
+      files: HttpFileReader(),
       createClient: newClient,
     );
     await services.accounts.signIn(

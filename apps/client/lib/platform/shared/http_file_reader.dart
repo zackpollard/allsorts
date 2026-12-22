@@ -1,0 +1,77 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+/// Fetches parts of files over HTTP.
+class HttpFileReader implements FileReader {
+  HttpFileReader({this.timeout = const Duration(seconds: 20)}) : _http = HttpClient()..connectionTimeout = timeout;
+
+  /// Longest wait for the next bytes to come in. A large file may take longer than this as a whole.
+  final Duration timeout;
+  final HttpClient _http;
+
+  @override
+  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end}) async {
+    try {
+      final request = await _http.getUrl(uri);
+      request.headers
+        ..set(HttpHeaders.authorizationHeader, authorization)
+        ..set(HttpHeaders.rangeHeader, 'bytes=$start-${end - 1}')
+        // A part of a packed file would be of no use.
+        ..set(HttpHeaders.acceptEncodingHeader, 'identity');
+      final response = await request.close().timeout(timeout);
+      switch (response.statusCode) {
+        case HttpStatus.partialContent:
+          final range = _readRange(response.headers.value(HttpHeaders.contentRangeHeader));
+          if (range == null) {
+            throw const ServerUnreachable('An answer in parts does not say which part it is');
+          }
+
+          return FilePart(
+            bytes: await _collect(response, limit: end - start),
+            start: range.start,
+            total: range.total,
+          );
+        case HttpStatus.ok when response.contentLength > wholeFileLimit:
+          await _drop(response);
+          throw const FileTooLarge();
+        case HttpStatus.ok:
+          final bytes = await _collect(response, limit: wholeFileLimit);
+          return FilePart(bytes: bytes, start: 0, total: bytes.length);
+        case HttpStatus.requestedRangeNotSatisfiable when start == 0:
+          // Even the first byte is past the end, so the file is empty.
+          await _drop(response);
+          return FilePart(bytes: Uint8List(0), start: 0, total: 0);
+        case final int status:
+          await _drop(response);
+          throw RequestRejected(status, uri.path);
+      }
+    } on IOException catch (error) {
+      throw ServerUnreachable('$error');
+    } on TimeoutException {
+      throw ServerUnreachable('No answer within $timeout');
+    }
+  }
+
+  Future<Uint8List> _collect(HttpClientResponse response, {required int limit}) async {
+    // Leaving the loop early also ends the connection.
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(timeout)) {
+      bytes.add(chunk);
+      if (bytes.length > limit) {
+        throw const FileTooLarge();
+      }
+    }
+    return bytes.takeBytes();
+  }
+
+  Future<void> _drop(HttpClientResponse response) => response.listen(null).cancel();
+
+  static ({int start, int total})? _readRange(String? header) {
+    final match = RegExp(r'^bytes (\d+)-\d+/(\d+)$').firstMatch(header ?? '');
+    return match == null ? null : (start: int.parse(match[1]!), total: int.parse(match[2]!));
+  }
+}
