@@ -5,9 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/facts_line.dart';
 import '../../format.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'about_page.dart';
@@ -61,7 +61,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
         Text(_item.artists.join(', '), style: TextStyles.heading, maxLines: 1),
       if (_item.taglines.firstOrNull case final String tagline when tagline.isNotEmpty)
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 1),
-      _Facts(
+      FactsLine(
         facts: describeFacts(_item, version: widget.version, now: _now()),
       ),
       if (_credits.isNotEmpty) Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 1),
@@ -135,71 +135,29 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   );
 }
 
-/// One line of facts. Stars are drawn, because the font has none.
-class _Facts extends StatelessWidget {
-  const _Facts({required this.facts});
-
-  static const _star = WidgetSpan(
-    alignment: PlaceholderAlignment.middle,
-    child: Padding(
-      padding: EdgeInsetsDirectional.only(end: 4),
-      child: Icon(AppIcons.star, size: 18, color: Palette.accent),
-    ),
-  );
-
-  final List<DetailsFact> facts;
-
-  @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        for (final (index, fact) in facts.indexed) ...[
-          if (index > 0) const TextSpan(text: '     '),
-          if (fact.isRating) _star,
-          TextSpan(text: fact.text),
-        ],
-      ],
-    ),
-    style: TextStyles.small.copyWith(fontSize: 17),
-    maxLines: 1,
-  );
-}
-
-class DetailsFact {
-  const DetailsFact(this.text, {this.isRating = false});
-
-  final String text;
-  final bool isRating;
-}
-
 const _lists = {BaseItemKind.boxSet, BaseItemKind.playlist};
 
 /// The facts under a title, leaving out whatever is unknown.
-List<DetailsFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItemDto? version}) {
+List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItemDto? version}) {
   final file = version ?? item;
   final video = item.isMissing
       ? null
       : file.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
   final runtime = item.isHolder || item.isMissing ? null : file.runtime;
-  final rating = item.communityRating ?? 0;
   final critics = item.criticRating ?? 0;
   return [
-    if (item.episodeCode case final String code) DetailsFact(code),
-    if (_describeAge(item) case final String age) DetailsFact(age),
+    if (item.episodeCode case final String code) ShortFact(code),
+    if (_describeAge(item) case final String age) ShortFact(age),
     if (item.type == BaseItemKind.series && item.childCount != null)
-      DetailsFact(plural('season_count', item.childCount!)),
-    if (_lists.contains(item.type) && item.childCount != null) DetailsFact(plural('items', item.childCount!)),
-    if (runtime != null) DetailsFact(formatRuntime(runtime)),
-    if (item.officialRating case final String age when age.isNotEmpty) DetailsFact(age),
-    if (rating > 0) DetailsFact(formatNumber(rating, decimals: 1), isRating: true),
-    if (critics > 0) DetailsFact(t('critics', {'percent': critics.round()})),
-    if (video != null) ...[
-      if (formatResolution(video) case final String resolution) DetailsFact(resolution),
-      if (video.videoRange == VideoRange.hdr) const DetailsFact('HDR'),
-      if (file.video3DFormat != null) const DetailsFact('3D'),
-    ],
-    if (item.isMissing) DetailsFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
-    if (runtime != null) DetailsFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
+      ShortFact(plural('season_count', item.childCount!)),
+    if (_lists.contains(item.type) && item.childCount != null) ShortFact(plural('items', item.childCount!)),
+    if (runtime != null) ShortFact(formatRuntime(runtime)),
+    if (item.officialRating case final String age when age.isNotEmpty) ShortFact(age),
+    ?ShortFact.ofRating(item.communityRating),
+    if (critics > 0) ShortFact(t('critics', {'percent': critics.round()})),
+    if (video != null) ...[...formatPicture(video), if (file.video3DFormat != null) const ShortFact('3D')],
+    if (item.isMissing) ShortFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
+    if (runtime != null) ShortFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
   ];
 }
 

@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
+import '../../components/facts_line.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -72,7 +73,7 @@ class UpNext extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        Text(formatFacts(next).join('   '), style: TextStyles.small),
+        FactsLine(facts: formatFacts(next), style: TextStyles.small),
         const SizedBox(height: 10),
         ButtonRow(
           isAutofocused: true,

@@ -108,18 +108,36 @@ String? formatAiring(BaseItemDto programme, {required DateTime now}) {
   return [formatTime(start), if (end != null) formatTime(end)].join('–');
 }
 
+/// One thing worth knowing about a title.
+class ShortFact {
+  const ShortFact(this.text, {this.isRating = false});
+
+  /// Out of ten. Null when nobody has rated it.
+  static ShortFact? ofRating(double? rating) =>
+      (rating ?? 0) > 0 ? ShortFact(formatNumber(rating!, decimals: 1), isRating: true) : null;
+
+  final String text;
+
+  /// Goes with a star.
+  final bool isRating;
+}
+
+/// How good the picture is.
+List<ShortFact> formatPicture(MediaStream video) => [
+  if (formatResolution(video) case final String resolution) ShortFact(resolution),
+  if (video.videoRange == VideoRange.hdr) const ShortFact('HDR'),
+];
+
 /// The short facts under a title, leaving out whatever is unknown.
-List<String> formatFacts(BaseItemDto item) {
+List<ShortFact> formatFacts(BaseItemDto item) {
   final video = item.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
-  final rating = item.communityRating;
   return [
-    ?item.episodeCode,
-    if (item.productionYear case final int year) '$year',
-    if (item.runtime case final Duration runtime when item.isPlayable) formatRuntime(runtime),
-    ?item.officialRating,
-    if (rating != null && rating > 0) '★ ${formatNumber(rating, decimals: 1)}',
-    if (video != null) ?formatResolution(video),
-    if (video != null && video.videoRange == VideoRange.hdr) 'HDR',
+    if (item.episodeCode case final String code) ShortFact(code),
+    if (item.productionYear case final int year) ShortFact('$year'),
+    if (item.runtime case final Duration runtime when item.isPlayable) ShortFact(formatRuntime(runtime)),
+    if (item.officialRating case final String age when age.isNotEmpty) ShortFact(age),
+    ?ShortFact.ofRating(item.communityRating),
+    if (video != null) ...formatPicture(video),
   ];
 }
 

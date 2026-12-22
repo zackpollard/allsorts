@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/screens/details/details_heading.dart';
 import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -86,6 +87,44 @@ String _focusedCard(WidgetTester tester) => tester
 String _openPage(WidgetTester tester) => tester.widget<DetailsScreen>(find.byType(DetailsScreen)).itemId;
 
 void main() {
+  group('the facts', () {
+    setUpAll(TestContext.loadRealText);
+    final now = DateTime(2026, 1, 1, 20);
+    final halfSeen = newFilm(
+      1,
+      extra: {
+        'OfficialRating': 'PG',
+        'CommunityRating': 7.25,
+        'CriticRating': 80,
+        'Video3DFormat': 'FullTopAndBottom',
+        'MediaStreams': const [
+          {'Type': 'Video', 'Width': 3840, 'Height': 2160, 'VideoRange': 'HDR'},
+        ],
+        'UserData': {'PlaybackPositionTicks': const Duration(minutes: 30).inTicks},
+      },
+    );
+    const series = <String, Object?>{
+      'Type': 'Series',
+      'ProductionYear': 2020,
+      'EndDate': '2023-01-01T00:00:00Z',
+      'Status': 'Ended',
+      'ChildCount': 3,
+      'RunTimeTicks': 1000,
+    };
+    final cases = [
+      (
+        'end a film half seen when the rest is over',
+        halfSeen,
+        ['2001', '1h 30m', 'PG', '7.3', '80% of critics', '4K', 'HDR', '3D', 'Ends at 9:00 pm'],
+      ),
+      ('count the seasons of a series', series, ['2020–2023', '3 seasons']),
+      ('say that an episode is not there', _unaired, ['S2 E3', 'March 5, 2099', 'Not aired yet']),
+    ];
+    for (final (name, item, facts) in cases) {
+      test(name, () => expect([for (final fact in describeFacts(BaseItemDto(item), now: now)) fact.text], facts));
+    }
+  });
+
   group('a film', () {
     testWidgets('plays with the audio and subtitles chosen first', (tester) async {
       final sources = [_newSource('m1', name: 'one')];

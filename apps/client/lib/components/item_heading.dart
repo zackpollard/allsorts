@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../format.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'facts_line.dart';
 
 /// Title, facts and summary of one item.
 class ItemHeading extends StatelessWidget {
@@ -17,8 +18,8 @@ class ItemHeading extends StatelessWidget {
     final episode = isEpisode ? item.name : item.episodeTitle;
     final facts = [
       if (item.type == BaseItemKind.program) ...[
-        ?formatAiring(item, now: ServicesScope.of(context).now()),
-        ?item.channelName,
+        if (formatAiring(item, now: ServicesScope.of(context).now()) case final String time) ShortFact(time),
+        if (item.channelName case final String channel) ShortFact(channel),
       ],
       ...formatFacts(item),
     ];
@@ -36,7 +37,7 @@ class ItemHeading extends StatelessWidget {
           Text(episode, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
         const SizedBox(height: 12),
-        if (facts.isNotEmpty) Text(facts.join('   '), style: TextStyles.small.copyWith(fontSize: 17)),
+        if (facts.isNotEmpty) FactsLine(facts: facts),
         if (item.overview case final String overview when overview.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(overview, style: TextStyles.body, maxLines: 2, overflow: TextOverflow.ellipsis),
