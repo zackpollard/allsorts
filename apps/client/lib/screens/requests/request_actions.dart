@@ -40,13 +40,17 @@ Future<OutsideFacts> loadOutside(BuildContext context, BaseItemDto item) async {
 Future<bool> _hold(BuildContext context, Future<void> Function() act, {String? done}) =>
     holdWhile(context, attempt(context, act, done: done), onBack: () => false);
 
+/// Opens the trailer of a title outside, for someone who may play anything.
+VoidCallback? outsideTrailer(BuildContext context, BaseItemDto item) =>
+    SessionScope.of(context).profile.canPlayMedia ? trailerElsewhere(context, item) : null;
+
 /// What someone can do about a title outside, on its page and in the menu of its card. Once it is in the library, that is
 /// up to our own page.
 List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
   final (:title, :me, allowance: _) = facts;
-  final Session(:requests, :profile) = SessionScope.of(context);
+  final requests = SessionScope.of(context).requests;
   final item = title.item;
-  final trailer = profile.canPlayMedia ? trailerElsewhere(context, item) : null;
+  final trailer = outsideTrailer(context, item);
   final watchTrailer = [
     if (trailer != null) ItemAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: trailer),
   ];

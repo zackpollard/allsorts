@@ -548,6 +548,24 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('someone who may not play anything has no trailer either', (tester) async {
+    final server = OutsideServer();
+    final ctx = TestContext(tester, {
+      ...server.answers,
+      ...newSeerrAnswers(policy: const {'EnableMediaPlayback': false}),
+    });
+    ctx.platform.otherApps = FakeApps();
+    await ctx.connectSeerr();
+    await ctx.start();
+    await ctx.openPage(newOutsideFilm());
+    expect(ctx.buttons, ['Request']);
+
+    await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+    expect(ctx.platform.otherApps!.opened, isEmpty);
+    await ctx.finish();
+  });
+
   testWidgets('what a title is asked for from elsewhere shows on its page', (tester) async {
     final server = OutsideServer();
     final ctx = await openOutside(tester, server);
