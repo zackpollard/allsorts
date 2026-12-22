@@ -139,11 +139,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       case RemoteKey.up:
         _screen.requestFocus();
       case RemoteKey.select || RemoteKey.playPause when !press.isRepeat:
-        unawaited(_playback.togglePause());
+        unawaited(_player.togglePause());
       case RemoteKey.play:
-        unawaited(_playback.play());
+        unawaited(_player.unpause());
       case RemoteKey.pause:
-        unawaited(_playback.pause());
+        unawaited(_player.pause());
       case RemoteKey.stop:
         Navigator.of(context).pop();
       case RemoteKey.next:
@@ -160,7 +160,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _seek(RemotePress press, int direction) {
     _heldSeeks = press.isRepeat ? _heldSeeks + 1 : 0;
     final step = seekSteps[(_heldSeeks ~/ repeatsPerSeekStep).clamp(0, seekSteps.length - 1)];
-    unawaited(_playback.seekBy(step * direction));
+    unawaited(_player.seekBy(step * direction));
   }
 
   Future<void> _chooseAudio() async {

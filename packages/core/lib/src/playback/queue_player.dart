@@ -110,6 +110,18 @@ class QueuePlayer {
     await _open(from: from);
   }
 
+  // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
+  // what the viewer asked for.
+  Future<void> unpause() => playback.play();
+
+  Future<void> pause() => playback.pause();
+
+  Future<void> togglePause() => playback.togglePause();
+
+  Future<void> seekTo(Duration position) => playback.seekTo(position);
+
+  Future<void> seekBy(Duration offset) => playback.seekBy(offset);
+
   Future<void> next() => goTo(queue.state.value.after);
 
   /// Goes back to the start first, like every music player.
