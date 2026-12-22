@@ -115,6 +115,9 @@ const growingStallLimit = Duration(seconds: 45);
 const liveStatsRefresh = Duration(seconds: 1);
 const liveStatsWindow = Duration(seconds: 60);
 
+/// After longer than this without a look, nobody was looking, and what came in meanwhile says nothing about now.
+const liveStatsGap = Duration(seconds: 3);
+
 /// How much of the newest video is weighed to say what it needs.
 const liveBitrateSpan = Duration(seconds: 30);
 

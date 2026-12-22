@@ -126,7 +126,8 @@ class LiveStats {
     }
   }
 
-  /// After a jump or with a new player, much comes in at once that says nothing about the time before.
+  /// After a jump or with a new player, much comes in at once that says nothing about the time before. And when nobody
+  /// looked for a while, nobody knows when it came.
   int? _getIncoming(LiveView view, int? bytes, DateTime at) {
     final last = _received;
     _received = bytes == null || view.jumps == null ? null : (view: view, bytes: bytes, at: at);
@@ -134,7 +135,8 @@ class LiveStats {
       return null;
     }
 
-    return _perSecond(bytes - last.bytes, at.difference(last.at));
+    final passed = at.difference(last.at);
+    return passed > liveStatsGap ? null : _perSecond(bytes - last.bytes, passed);
   }
 
   /// For players that do not say how much they have. After a jump they start over.

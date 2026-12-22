@@ -143,7 +143,7 @@ List<List<Offset>> traceGraph(List<GraphPoint> trace, {required double top, requ
     }
 
     // Nobody looked for a while, such as while the overlay was closed.
-    if (last == null || last - age > liveStatsRefresh * 3) {
+    if (last == null || last - age > liveStatsGap) {
       lines.add([]);
     }
     last = age;

@@ -95,7 +95,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - A channel lags when its list has grown by a whole piece less than the clock went on, over about the last 30 seconds. Then only what is in the list counts, so "Behind live" goes down to nothing together with the buffer. Some channels bring several pieces at once and then none for a while. They lag only when they lack more than that, or more than 10 seconds.
 - "Coming in" is an average over 12 seconds, because pieces come one at a time with nothing in between. A jump, another channel or a player that was opened again starts it afresh, without a leap.
 - The server only guesses the bitrate of a channel. The client learns the size of each new piece by asking for its first byte, and shows the real bitrate of the last half minute instead.
-- What is unknown for a while is a gap in the graph. What a device never says is left out.
+- What is unknown for a while is a gap in the graph. So is any time longer than 3 seconds in which the information was closed, and "Coming in" starts afresh after it. What a device never says is left out.
 - While the information is closed, nothing is measured and nothing more is asked of the server.
 
 **Check:** open the information on a channel, pause for 15 seconds, and carry on for a minute: "Behind live" stays the same to within a second. Slow the channel down to a quarter on its way to the server: "Behind live" and the buffer both shrink, down to nothing when the picture stops. Put that right, and slow down the device instead: only the buffer shrinks, until the picture stops. Jump back, and see a gap instead of a leap. Open the information on a film, and see no graphs.

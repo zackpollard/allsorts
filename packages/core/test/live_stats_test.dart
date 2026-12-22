@@ -220,6 +220,20 @@ void main() {
       expect(averages.skip(4).toSet(), {20000000});
     });
 
+    test('is not known for the time in which nobody looked', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(20, bytes: 2500000);
+      ctx.now = ctx.now.add(const Duration(seconds: 30));
+      ctx.arrival = (received: ctx.arrival.received! + 50000000, buffered: null);
+
+      await ctx.look(bytes: 0);
+      expect((ctx.last.incoming, ctx.last.averageIncoming), (null, null));
+      await ctx.lookFor(shortestIncomingSpan.inSeconds, bytes: 0);
+
+      expect((ctx.last.incoming, ctx.last.averageIncoming), (0, 0));
+    });
+
     test('on average falls to nothing once nothing comes', () async {
       final ctx = _Context();
       await ctx.start();
