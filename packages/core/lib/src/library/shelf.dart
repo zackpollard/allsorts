@@ -236,8 +236,10 @@ class Shelves {
   /// Null until there is something to show, or nothing to wait for.
   final visible = Observable<List<Shelf>?>(null);
 
-  /// Set when nothing at all could be loaded.
-  Exception? get failure => _all.every((shelf) => shelf.failure.value != null) ? _all.firstOrNull?.failure.value : null;
+  /// Set when nothing at all could be loaded. Rows that still have something from before are not nothing.
+  Exception? get failure => _all.every((shelf) => shelf.failure.value != null && (shelf.items.value?.isEmpty ?? true))
+      ? _all.firstOrNull?.failure.value
+      : null;
 
   /// Rows that were here before stay as they are, apart from items given with them.
   void show(List<Shelf> shelves) {

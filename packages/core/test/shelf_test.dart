@@ -209,6 +209,19 @@ void main() {
       expect(sut.failure, isNull);
     });
 
+    test('stay when loading all of them again fails', () async {
+      var isDown = false;
+      Future<List<BaseItemDto>> load() async => isDown ? throw const ServerUnreachable('') : [newItem('1')];
+      final sut = Shelves()..show([newShelf('a', load), newShelf('b', load)]);
+      await pumpEventQueue();
+
+      isDown = true;
+      await sut.load();
+
+      expect(shown(sut), ['a', 'b']);
+      expect(sut.failure, isNull);
+    });
+
     test('shows nothing rather than waiting when there are no rows', () {
       final sut = Shelves()..show(const []);
 
