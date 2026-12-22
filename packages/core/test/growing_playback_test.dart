@@ -1,0 +1,214 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'growing_session_test.dart' show FakeRelay;
+import 'live_tv_context.dart' show HeldTimers;
+import 'playback_test.dart' show TestContext;
+
+const _growing = {
+  'PlaySessionId': 'session1',
+  'MediaSources': [
+    {'Id': 'live1', 'IsInfiniteStream': true, 'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token'},
+  ],
+};
+
+/// Channels and running recordings come with a stand-in instead of a source.
+BaseItemDto _newItem(BaseItemKind type, {bool isPlayed = false}) => BaseItemDto({
+  'Id': 'item1',
+  'Type': type.value,
+  'MediaType': 'Video',
+  'UserData': {'Played': isPlayed},
+  'MediaSources': [
+    {'Id': 'item1', 'Type': 'Placeholder'},
+  ],
+});
+
+final _recording = _newItem(BaseItemKind.recording);
+final _channel = _newItem(BaseItemKind.tvChannel);
+
+void main() {
+  Duration at(int seconds) => Duration(seconds: seconds);
+
+  /// Has two minutes of video so far.
+  TestContext newContext({Object? playbackInfo = _growing}) =>
+      TestContext(playbackInfo: playbackInfo, relay: FakeRelay()..seconds = List.filled(40, 3));
+
+  /// Jumps, and waits until the player is there.
+  Future<void> jump(TestContext ctx, HeldTimers timers, Duration to, {Duration rest = growingSeekRest}) async {
+    unawaited(ctx.sut.seekTo(to));
+    ctx.now = ctx.now.add(rest);
+    await timers.elapse(rest);
+  }
+
+  test('starts a running recording at its beginning', () async {
+    final ctx = newContext();
+
+    await ctx.sut.start(_recording);
+    await ctx.advance(at(2));
+
+    expect((ctx.phase, ctx.sut.position.value, ctx.sut.reach.value), (PlaybackPhase.playing, at(2), at(122)));
+    expect(ctx.player.current.uri.host, '127.0.0.1');
+    expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.isLive), (true, false));
+  });
+
+  test('joins a channel as it is broadcast', () async {
+    final ctx = newContext();
+
+    await ctx.sut.start(_channel);
+
+    expect(ctx.player.current.uri.host, 'server');
+    expect(ctx.sut.state.value.isLive, isTrue);
+  });
+
+  test('jumps to where there is something, and no further', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext();
+      await ctx.sut.start(_channel);
+      await ctx.advance(at(1));
+      await ctx.advance(at(1));
+
+      await jump(ctx, timers, at(60));
+      await ctx.advance(at(1));
+      expect(ctx.sut.position.value, at(61));
+      unawaited(ctx.sut.seekTo(at(9999)));
+
+      expect(ctx.sut.position.value, ctx.sut.reach.value);
+    });
+  });
+
+  test('opens the player once for several quick jumps', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(1));
+
+      for (var i = 0; i < 5; i++) {
+        await jump(ctx, timers, ctx.sut.position.value + at(10), rest: growingSeekRest ~/ 2);
+      }
+      expect(ctx.player.sessions, hasLength(1));
+      ctx.now = ctx.now.add(growingSeekRest);
+      await timers.elapse(growingSeekRest);
+      await ctx.advance(Duration.zero);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.sut.position.value, at(51));
+    });
+  });
+
+  for (final (name, item, expected) in [
+    ('keeps its place in a recording', _recording, 60),
+    ('is live again on a channel', _channel, 0),
+  ]) {
+    test('$name after a change of quality', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = newContext();
+        await ctx.sut.start(item);
+        await ctx.advance(at(1));
+        await ctx.advance(at(1));
+        await jump(ctx, timers, at(60));
+
+        await ctx.sut.setMaxBitrate(4000000);
+        await ctx.advance(Duration.zero);
+
+        expect(ctx.sut.position.value, at(expected));
+      });
+    });
+  }
+
+  test('plays a recording that ended meanwhile like any video', () async {
+    final ctx = newContext(
+      playbackInfo: {
+        'MediaSources': [
+          {'Id': 'done', 'RunTimeTicks': at(300).inTicks, 'SupportsDirectPlay': true, 'Container': 'ts'},
+        ],
+      },
+    );
+
+    await ctx.sut.start(_recording, from: at(60));
+
+    expect(ctx.player.current.uri.path, '/Videos/item1/stream.ts');
+    expect(ctx.player.current.log, contains('seek 60'));
+    expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.duration), (false, at(300)));
+  });
+
+  group('where the video ends for now', () {
+    test('waits for more instead of lowering the quality', () async {
+      final ctx = newContext();
+      await ctx.sut.start(_channel);
+      await ctx.advance(at(111));
+
+      await ctx.advance(stallLimit, isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.notices, isEmpty);
+    });
+
+    test('opens it again when nothing comes', () async {
+      final ctx = newContext();
+      await ctx.sut.start(_channel);
+      await ctx.advance(at(120));
+
+      await ctx.advance(growingStallLimit, isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(2));
+    });
+  });
+
+  group('left early', () {
+    for (final (name, isPlayedBefore, isPlayedAfter, hasEnded, isUndone) in [
+      ('is not watched, whatever the server thinks', false, true, false, true),
+      ('needs nothing when the server knows better', false, false, false, false),
+      ('stays watched when it was before', true, true, false, false),
+      ('counts when it was seen to its end', false, true, true, false),
+    ]) {
+      test(name, () async {
+        final ctx = newContext();
+        ctx.server.answers.addAll({
+          'GET /Items/item1': _newItem(BaseItemKind.recording, isPlayed: isPlayedAfter).json,
+          'DELETE /UserPlayedItems/item1': <String, Object?>{},
+        });
+        await ctx.sut.start(_newItem(BaseItemKind.recording, isPlayed: isPlayedBefore));
+
+        if (hasEnded) {
+          (ctx.relay! as FakeRelay).isComplete = true;
+          ctx.player.current.emit(const PlayerEnded());
+          await ctx.settle();
+          expect(ctx.phase, PlaybackPhase.ended);
+        } else {
+          await ctx.sut.stop();
+        }
+        await ctx.settle();
+
+        expect(ctx.server.to('/UserPlayedItems/item1'), hasLength(isUndone ? 1 : 0));
+      });
+    }
+  });
+
+  group('on a device that cannot go back', () {
+    test('stays at what is broadcast', () async {
+      final ctx = TestContext(playbackInfo: _growing);
+      await ctx.sut.start(_channel);
+
+      await ctx.sut.seekTo(at(10));
+
+      expect((ctx.sut.canSeek, ctx.player.sessions.length), (false, 1));
+    });
+
+    test('knows from the clock how far behind it is', () async {
+      final ctx = TestContext(playbackInfo: _growing);
+      await ctx.sut.start(_channel);
+      await ctx.advance(at(10));
+
+      await ctx.sut.pause();
+      await ctx.advance(at(300), isMoving: false);
+
+      expect((ctx.sut.position.value, ctx.sut.reach.value), (at(10), at(310)));
+    });
+  });
+}

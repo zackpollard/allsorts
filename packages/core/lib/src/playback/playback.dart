@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'device_profile.dart';
+import 'growing_session.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
@@ -59,9 +60,11 @@ class PlaybackState {
 
   Duration get duration => isLive ? Duration.zero : (source?.runTimeTicks ?? item?.runTimeTicks ?? 0).ticks;
 
-  /// Broadcast now, so it has no length and cannot be moved through. The server says the same of a
-  /// recording it is still making, but that starts at its beginning and does end.
-  bool get isLive => (source?.isInfiniteStream ?? false) && item?.type != BaseItemKind.recording;
+  /// Still being made, so it has no length yet: a channel, or a recording that is running.
+  bool get isGrowing => source?.isInfiniteStream ?? false;
+
+  /// Broadcast now, and without an end. A running recording starts at its beginning and does end.
+  bool get isLive => isGrowing && item?.type != BaseItemKind.recording;
 
   List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
 
@@ -81,9 +84,11 @@ class Playback {
     required PlaybackReporter reporter,
     required Logger logger,
     PlayerTurns? turns,
+    PlaylistRelay? relay,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
+       _relay = relay,
        _planner = planner,
        _reporter = reporter,
        _logger = logger,
@@ -92,6 +97,9 @@ class Playback {
 
   final JellyfinClient _client;
   final VideoPlayer _player;
+
+  /// Null on devices that cannot move around in a video that is still being made.
+  final PlaylistRelay? _relay;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final Logger _logger;
@@ -100,6 +108,9 @@ class Playback {
 
   final state = Observable(const PlaybackState());
   final position = Observable(Duration.zero);
+
+  /// How much there is so far of a video that is still being made. What is broadcast now is at its end.
+  final reach = Observable(Duration.zero);
   final subtitle = Observable('');
   final _notices = StreamController<PlaybackNotice>.broadcast();
 
@@ -116,7 +127,9 @@ class Playback {
 
   Delivery _delivery = Delivery.original;
   Duration _openedAt = Duration.zero;
+  DateTime? _startedAt;
   Duration? _seekTarget;
+  DateTime? _soughtAt;
   bool _isSeeking = false;
 
   /// Counts seeks, so that a position read before one is not taken for the one after.
@@ -151,20 +164,20 @@ class Playback {
       return;
     }
 
-    // A channel only has a stand-in until the server has tuned in. Naming that gets no stream at all.
+    // What is being broadcast only has a stand-in until the server opens it. Naming that gets no stream at all.
     final sources = item.mediaSources.where((source) => source.type != MediaSourceType.placeholder);
     // The server lists the version watched last first, but the item's own position
     // belongs to the version with the item's own ID.
     final chosen =
         sources.where((source) => source.id == (tracks.sourceId ?? item.id)).firstOrNull ??
         sources.firstOrNull ??
-        (item.type == BaseItemKind.tvChannel ? MediaSourceInfo.of(isInfiniteStream: true) : null);
+        (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
     _delivery = _firstDelivery(item);
     _stallBitrate = null;
     _canLowerQuality = true;
     _isPauseWanted = false;
     _entryId = entryId;
-    position.value = from;
+    position.value = reach.value = from;
     if (chosen == null) {
       state.value = PlaybackState(phase: PlaybackPhase.failed, item: item, problem: PlaybackProblem.unplayable);
       return;
@@ -179,6 +192,8 @@ class Playback {
     );
     await _open();
   }
+
+  bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
 
   /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
   Delivery _firstDelivery(BaseItemDto? item) =>
@@ -215,13 +230,16 @@ class Playback {
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
 
+  /// False only for broadcasts on devices that cannot keep up with one.
+  bool get canSeek => !state.value.isGrowing || _relay != null;
+
   /// Moves at once on screen. Quick repeated seeks end at the last one.
   Future<void> seekTo(Duration target) async {
-    if (state.value.isLive) {
+    if (!canSeek) {
       return;
     }
 
-    final last = state.value.duration;
+    final last = state.value.isGrowing ? reach.value : state.value.duration;
     final clamped = target < Duration.zero ? Duration.zero : (last > Duration.zero && target > last ? last : target);
     position.value = clamped;
     _seeks++;
@@ -231,6 +249,7 @@ class Playback {
     }
 
     _seekTarget = clamped;
+    _soughtAt = _now();
     if (_isSeeking) {
       return;
     }
@@ -238,7 +257,14 @@ class Playback {
     final session = _session;
     _isSeeking = true;
     while (session == _session && _seekTarget != null) {
-      final next = _seekTarget!;
+      if (session is GrowingSession && !session.canPlayerSeek) {
+        await _rest();
+      }
+      final next = _seekTarget;
+      if (session != _session || next == null) {
+        break;
+      }
+
       _seekTarget = null;
       _movedAt = _now();
       final hasArrived = await _command((session) => session.seek(next));
@@ -253,6 +279,13 @@ class Playback {
 
     _isSeeking = false;
     _reportProgress();
+  }
+
+  /// Each jump opens the player again there, so only the last of several is worth it.
+  Future<void> _rest() async {
+    for (var left = growingSeekRest; left > Duration.zero; left = growingSeekRest - _now().difference(_soughtAt!)) {
+      await Future<void>.delayed(left);
+    }
   }
 
   /// After a seek that failed, unless the viewer has moved on by now.
@@ -344,6 +377,7 @@ class Playback {
       return;
     }
 
+    _updateReach();
     if (phase == PlaybackPhase.paused) {
       _reportProgressWhenDue();
       return;
@@ -391,7 +425,7 @@ class Playback {
     }
 
     if (state.value.isLive) {
-      position.value = Duration.zero;
+      position.value = reach.value = Duration.zero;
     }
 
     final current = state.value;
@@ -415,12 +449,15 @@ class Playback {
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}');
+      if (current.isGrowing) {
+        _showTracks(plan.source);
+      }
       final session = await _turns.take(() async {
         if (isStale()) {
           return null;
         }
 
-        final opened = await _player.open(plan.uri);
+        final opened = await _openPlayer(plan.uri);
         if (!isStale()) {
           return opened;
         }
@@ -432,9 +469,6 @@ class Playback {
         return;
       }
 
-      if (current.isLive) {
-        _showTracks(plan.source);
-      }
       _session = session;
       _events = session.events.listen(_onEvent);
       await session.prepare();
@@ -449,7 +483,7 @@ class Playback {
       }
 
       _openedAt = position.value;
-      if (_openedAt > Duration.zero) {
+      if (_openedAt > Duration.zero && session is! GrowingSession) {
         await session.seek(_openedAt);
       }
       // Play and pause may be pressed while the player is still busy with the last one.
@@ -482,15 +516,43 @@ class Playback {
     }
 
     _isStarted = true;
-    _movedAt = _now();
-    _reportedAt = _now();
+    _startedAt = _movedAt = _reportedAt = _now();
     _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
-    unawaited(_reporter.start(_snapshot(_plan!, of: state.value, entryId: _entryId)));
+    unawaited(_reporter.start(_snapshot(_plan!)));
     // A seek made while loading moved the position after it was used.
     if (position.value != _openedAt) {
       unawaited(seekTo(position.value));
     }
     await _loadSubtitles();
+  }
+
+  Future<PlayerSession> _openPlayer(Uri uri) async {
+    final relay = _relay;
+    if (relay == null || !state.value.isGrowing) {
+      return _player.open(uri);
+    }
+
+    return GrowingSession(
+      uri: uri,
+      player: _player,
+      relay: relay,
+      canPlayerSeek: _planner.canSeekGrowing,
+      now: _now,
+      // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
+      from: state.value.isLive ? null : position.value,
+    );
+  }
+
+  void _updateReach() {
+    if (!state.value.isGrowing) {
+      return;
+    }
+
+    final session = _session;
+    final known = session is GrowingSession ? session.reach : null;
+    // Until the server has said, the clock tells: what is broadcast goes on, also while paused.
+    final next = known ?? _openedAt + _now().difference(_startedAt!);
+    reach.value = next > position.value ? next : position.value;
   }
 
   /// Asks the server for a stream. Returns null when that came too late, after giving the stream back.
@@ -606,7 +668,7 @@ class Playback {
     unawaited(events?.cancel());
     Future<void>? report;
     if (plan != null) {
-      final snapshot = _snapshot(plan, of: state.value, entryId: _entryId);
+      final snapshot = _snapshot(plan);
       report = wasStarted ? _reporter.stop(snapshot) : _reporter.abandon(snapshot);
     }
     await _turns.take(() async => session?.close());
@@ -616,7 +678,7 @@ class Playback {
     }
   }
 
-  /// What a channel offers is only known once the server has tuned in.
+  /// What a channel offers is only known once the server has tuned in. A recording may have ended meanwhile.
   void _showTracks(MediaSourceInfo source) {
     final isNew = state.value.audioIndex == null;
     _set(
@@ -639,6 +701,11 @@ class Playback {
     if (_isSeeking && stoodStill >= seekLimit) {
       _logger.debug('Seek got stuck, opening again');
       return _open();
+    }
+
+    // Where the video ends for now, there is nothing to do but wait for more of it.
+    if (state.value.isGrowing && reach.value - position.value <= growingEdge) {
+      return stoodStill >= growingStallLimit ? _open() : null;
     }
 
     if (stoodStill < stallLimit || !_canLowerQuality) {
@@ -737,19 +804,26 @@ class Playback {
     }
 
     _reportedAt = _now();
-    unawaited(_reporter.progress(_snapshot(plan, of: state.value, entryId: _entryId)));
+    unawaited(_reporter.progress(_snapshot(plan)));
   }
 
-  PlaybackSnapshot _snapshot(PlaybackPlan plan, {required PlaybackState of, required String? entryId}) =>
-      PlaybackSnapshot(
-        itemId: of.item!.id!,
-        entryId: entryId,
-        plan: plan,
-        position: position.value,
-        isPaused: _isPauseWanted,
-        audioIndex: of.audioIndex,
-        subtitleIndex: of.subtitleIndex,
-      );
+  PlaybackSnapshot _snapshot(PlaybackPlan plan) => PlaybackSnapshot(
+    itemId: state.value.item!.id!,
+    entryId: _entryId,
+    plan: plan,
+    position: position.value,
+    isPaused: _isPauseWanted,
+    audioIndex: state.value.audioIndex,
+    subtitleIndex: state.value.subtitleIndex,
+    canSeek: canSeek,
+    isLeftEarly: _isLeftEarly,
+  );
+
+  /// Someone who had watched all of it before has still done so.
+  bool get _isLeftEarly {
+    final PlaybackState(:isGrowing, :isLive, :phase, :item) = state.value;
+    return isGrowing && !isLive && phase != PlaybackPhase.ended && !item!.isPlayed;
+  }
 
   void _setStalled(bool isStalled) {
     if (isStalled != state.value.isStalled) {

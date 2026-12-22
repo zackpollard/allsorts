@@ -1,0 +1,253 @@
+import 'dart:async';
+import 'dart:math';
+
+import '../constants.dart';
+import 'growing_list.dart';
+import 'player.dart';
+
+/// Plays a video that is still being made, and moves around in all there is of it: a channel since it was
+/// opened, or a recording that is running.
+///
+/// Not every player can move around in such a video. Where it cannot, each jump opens the player again, on a
+/// list of our own that starts at the wanted piece.
+class GrowingSession implements PlayerSession {
+  GrowingSession({
+    required Uri uri,
+    required VideoPlayer player,
+    required PlaylistRelay relay,
+    required DateTime Function() now,
+    this.canPlayerSeek = false,
+    Duration? from,
+  }) : _uri = uri,
+       _player = player,
+       _relay = relay,
+       _now = now,
+       _from = from;
+
+  final Uri _uri;
+  final VideoPlayer _player;
+  final PlaylistRelay _relay;
+  final DateTime Function() _now;
+
+  /// Whether a jump is quick. If not, it is worth waiting for the last of several.
+  final bool canPlayerSeek;
+
+  /// Null joins in as the first piece comes.
+  final Duration? _from;
+
+  final _events = StreamController<PlayerEvent>.broadcast();
+  PlayerSession? _inner;
+  StreamSubscription<PlayerEvent>? _innerEvents;
+  Future<void> _opening = Future.value();
+  bool _isPlaying = false;
+  bool _isClosed = false;
+
+  /// Where the player's list starts, and what the player says at its start. Broadcasts have clocks of their own.
+  Duration _base = Duration.zero;
+  Duration _origin = Duration.zero;
+  Duration _position = Duration.zero;
+
+  GrowingList? _list;
+  Future<void>? _reading;
+  DateTime? _readAt;
+  DateTime? _triedAt;
+  bool _isCatchingUp = true;
+  Duration _reach = Duration.zero;
+
+  @override
+  Stream<PlayerEvent> get events => _events.stream;
+
+  /// How much there is of the video so far. Null until the server has said.
+  Duration? get reach {
+    final list = _list;
+    if (list != null && list.isComplete) {
+      return list.length;
+    }
+
+    final sinceTry = _triedAt == null ? growingListLifetime : _now().difference(_triedAt!);
+    if (sinceTry >= (_isCatchingUp ? growingListQuickLifetime : growingListLifetime)) {
+      unawaited(_readQuietly());
+    }
+    if (list == null || list.count == 0) {
+      return null;
+    }
+
+    final sinceRead = _now().difference(_readAt!);
+    final grown = sinceRead < growingListLifetime ? sinceRead : growingListLifetime;
+    return _reach = _longest(_reach, list.length + grown);
+  }
+
+  @override
+  Future<void> prepare() async {
+    final from = _from;
+    if (from == null) {
+      return _open(_uri, base: Duration.zero);
+    }
+
+    if (!canPlayerSeek) {
+      return _openAt(from);
+    }
+
+    await _open(_uri, base: Duration.zero);
+    await _waitFor(from);
+    await _inner!.seek(_origin + from);
+  }
+
+  @override
+  Future<void> play() async {
+    _isPlaying = true;
+    await _inner?.play();
+  }
+
+  @override
+  Future<void> pause() async {
+    _isPlaying = false;
+    await _inner?.pause();
+  }
+
+  @override
+  Future<void> seek(Duration position) async {
+    if (canPlayerSeek) {
+      return _requireInner().seek(_origin + position);
+    }
+
+    try {
+      await _openAt(position);
+      if (_isPlaying) {
+        await _inner?.play();
+      }
+    } on PlayerException catch (error) {
+      // The player that was open before is gone, so this is more than a jump that did not work out.
+      _emit(PlayerFailed(error.reason));
+      rethrow;
+    }
+  }
+
+  @override
+  Future<bool> selectAudio(int ordinal) => _requireInner().selectAudio(ordinal);
+
+  @override
+  Future<Duration> getPosition() async {
+    final base = _base;
+    final reported = await _requireInner().getPosition() - _origin;
+    return _position = base + _longest(reported, Duration.zero);
+  }
+
+  @override
+  Future<void> close() async {
+    _isClosed = true;
+    await _inner?.close();
+    await _opening;
+    unawaited(_innerEvents?.cancel());
+    unawaited(_events.close());
+  }
+
+  Future<void> _openAt(Duration position) async {
+    await _waitFor(position);
+    final list = _list!;
+    // Starting on the very last piece, the picture would stop and wait at once.
+    final last = max(0, list.count - growingStartPieces);
+    var first = min(list.nearest(position), last);
+    // A jump ahead has to get somewhere, however long the pieces are.
+    if (position > _position && list.startOf(first) <= _position && first < last) {
+      first++;
+    }
+    DateTime? askedAt;
+    final uri = await _relay.offer(() async {
+      final since = askedAt ??= _now();
+      await _readQuietly();
+      // Players may start near the end of what they see at first, so they do not see all of it at first.
+      final isNew = _now().difference(since) < growingHoldBack;
+      return list.write(first: first, limit: isNew ? growingStartPieces : null);
+    });
+    await _open(uri, base: list.startOf(first));
+  }
+
+  /// After opening, the server needs a moment to get to where the video is by now.
+  Future<void> _waitFor(Duration position) async {
+    final deadline = _now().add(growingWaitLimit);
+    while (true) {
+      _requireOpen();
+      await _read();
+      _requireOpen();
+      final list = _list!;
+      if (list.count > 0 && (list.isComplete || list.length + growingListLifetime > position)) {
+        return;
+      }
+
+      if (_now().isAfter(deadline)) {
+        throw const PlayerException('The server did not get to that point');
+      }
+
+      await Future<void>.delayed(growingListQuickLifetime);
+    }
+  }
+
+  Future<void> _open(Uri uri, {required Duration base}) {
+    final opening = _replace(uri, base: base);
+    _opening = opening.onError<Exception>((_, _) {});
+    return opening;
+  }
+
+  Future<void> _replace(Uri uri, {required Duration base}) async {
+    final old = _inner;
+    _inner = null;
+    unawaited(_innerEvents?.cancel());
+    await old?.close();
+    _requireOpen();
+    final inner = await _player.open(uri);
+    if (_isClosed) {
+      await inner.close();
+      _requireOpen();
+    }
+
+    _inner = inner;
+    _innerEvents = inner.events.listen(_onEvent);
+    await inner.prepare();
+    _origin = await inner.getPosition();
+    _base = _position = base;
+  }
+
+  Future<void> _onEvent(PlayerEvent event) async {
+    if (event is! PlayerEnded) {
+      return _emit(event);
+    }
+
+    await _readQuietly();
+    _emit(_list?.isComplete ?? false ? event : const PlayerFailed('The video stopped before its end'));
+  }
+
+  void _emit(PlayerEvent event) {
+    if (!_isClosed) {
+      _events.add(event);
+    }
+  }
+
+  Future<void> _read() => _reading ??= _readList().whenComplete(() => _reading = null);
+
+  /// The player can carry on for a while with what is known.
+  Future<void> _readQuietly() => _read().onError<PlayerException>((_, _) {});
+
+  Future<void> _readList() async {
+    _triedAt = _now();
+    final list = _list ??= GrowingList(_findList(await _relay.read(_uri)));
+    final before = list.length;
+    final since = _readAt;
+    list.read(await _relay.read(list.uri));
+    _readAt = _now();
+    final expected = (since == null ? Duration.zero : _readAt!.difference(since)) + growingListQuickLifetime * 2;
+    _isCatchingUp = !list.isComplete && list.length - before > expected;
+  }
+
+  /// The address we were given lists versions of the video, of which there is only one.
+  Uri _findList(String text) {
+    final entry = text.split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty && !line.startsWith('#'));
+    return entry.isEmpty ? throw const PlayerException('No video in the list') : _uri.resolve(entry.first);
+  }
+
+  PlayerSession _requireInner() => _inner ?? (throw const PlayerException('The player is not open'));
+
+  void _requireOpen() => _isClosed ? throw const PlayerException('Closed') : null;
+
+  static Duration _longest(Duration a, Duration b) => a > b ? a : b;
+}

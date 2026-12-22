@@ -60,3 +60,12 @@ class PlayerTurns {
     return turn;
   }
 }
+
+/// Reads the server's lists of video pieces, and offers the player a list of our own.
+abstract interface class PlaylistRelay {
+  /// Throws [PlayerException].
+  Future<String> read(Uri uri);
+
+  /// An address on this device that answers with [list], until the next offer.
+  Future<Uri> offer(Future<String> Function() list);
+}

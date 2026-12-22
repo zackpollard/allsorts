@@ -39,6 +39,7 @@ class PlaybackCapabilities {
     required this.segmentAudioCodecs,
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'aac'],
+    this.canSeekGrowing = false,
   });
 
   final List<String> containers;
@@ -53,4 +54,7 @@ class PlaybackCapabilities {
 
   /// For music, which has files of its own.
   final List<String> audioContainers;
+
+  /// Whether the player can move around in a video that is still being made. If not, it is opened again instead.
+  final bool canSeekGrowing;
 }

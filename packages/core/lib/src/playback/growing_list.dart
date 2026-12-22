@@ -1,0 +1,89 @@
+/// One piece of a video, as listed by the server.
+class _Piece {
+  const _Piece({required this.start, required this.length, required this.uri});
+
+  final Duration start;
+  final Duration length;
+  final Uri uri;
+
+  Duration get end => start + length;
+}
+
+/// The pieces the server has made so far of a video that is still being made.
+///
+/// The server only adds to its list, so reading it again picks up what is new.
+class GrowingList {
+  GrowingList(this.uri);
+
+  static const _pieceMark = '#EXTINF:';
+  static const _endMark = '#EXT-X-ENDLIST';
+  static final _longest = RegExp(r'#EXT-X-TARGETDURATION:(\d+)');
+
+  /// Where the list itself is.
+  final Uri uri;
+  final _pieces = <_Piece>[];
+  String? _lastName;
+  int _longestSeconds = 1;
+
+  /// Nothing more will come.
+  bool get isComplete => _isComplete;
+  bool _isComplete = false;
+
+  int get count => _pieces.length;
+
+  Duration get length => _pieces.isEmpty ? Duration.zero : _pieces.last.end;
+
+  void read(String text) {
+    _isComplete = text.contains(_endMark);
+    _longestSeconds = int.parse(_longest.firstMatch(text)?[1] ?? '$_longestSeconds');
+    final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
+    var pieceLength = Duration.zero;
+    for (final line in text.substring(known < 0 ? 0 : known + _lastName!.length).split('\n')) {
+      final entry = line.trim();
+      if (entry.startsWith(_pieceMark)) {
+        final seconds = double.parse(entry.substring(_pieceMark.length).split(',').first);
+        pieceLength = Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+      } else if (entry.isNotEmpty && !entry.startsWith('#')) {
+        _pieces.add(_Piece(start: length, length: pieceLength, uri: uri.resolve(entry)));
+        _lastName = entry;
+      }
+    }
+  }
+
+  Duration startOf(int index) => _pieces.elementAtOrNull(index)?.start ?? length;
+
+  /// The piece that begins closest to a moment.
+  int nearest(Duration position) {
+    var low = 0;
+    var high = _pieces.length - 1;
+    while (low < high) {
+      final middle = (low + high) ~/ 2;
+      final border = _pieces[middle].start + _pieces[middle].length ~/ 2;
+      position < border ? high = middle : low = middle + 1;
+    }
+    return low;
+  }
+
+  /// The same video from piece [first] on, for a player. With [limit], the pieces after that are kept back.
+  String write({required int first, int? limit}) {
+    final pieces = _pieces.skip(first).take(limit ?? _pieces.length);
+    final isWhole = first + pieces.length == _pieces.length;
+    final text = StringBuffer()
+      ..writeln('#EXTM3U')
+      ..writeln('#EXT-X-VERSION:3')
+      ..writeln('#EXT-X-TARGETDURATION:$_longestSeconds')
+      ..writeln('#EXT-X-MEDIA-SEQUENCE:$first')
+      ..writeln('#EXT-X-PLAYLIST-TYPE:EVENT')
+      // Players may start near the end of a list that is still growing.
+      ..writeln('#EXT-X-START:TIME-OFFSET=0,PRECISE=YES');
+    for (final piece in pieces) {
+      text
+        ..writeln('$_pieceMark${(piece.length.inMicroseconds / Duration.microsecondsPerSecond).toStringAsFixed(6)},')
+        ..writeln(piece.uri);
+    }
+    if (_isComplete && isWhole) {
+      text.writeln(_endMark);
+    }
+    return '$text';
+  }
+}

@@ -1,0 +1,83 @@
+import 'package:core/core.dart';
+import 'package:test/test.dart';
+
+/// A list like the server's, with pieces of the given seconds.
+String newList(List<double> seconds, {bool isComplete = false}) => [
+  '#EXTM3U',
+  '#EXT-X-VERSION:3',
+  '#EXT-X-TARGETDURATION:${seconds.isEmpty ? 3 : seconds.reduce((a, b) => a > b ? a : b).ceil()}',
+  '#EXT-X-MEDIA-SEQUENCE:0',
+  '#EXT-X-PLAYLIST-TYPE:EVENT',
+  for (final (index, length) in seconds.indexed) ...['#EXTINF:${length.toStringAsFixed(6)},', 'hls/x/x$index.ts'],
+  if (isComplete) '#EXT-X-ENDLIST',
+  '',
+].join('\n');
+
+void main() {
+  GrowingList newSut(List<double> seconds, {bool isComplete = false}) =>
+      GrowingList(Uri.parse('http://server/videos/c1/live.m3u8?ApiKey=token'))
+        ..read(newList(seconds, isComplete: isComplete));
+
+  test('knows how much there is', () {
+    final sut = newSut([3, 3.5, 2]);
+
+    expect(sut.length, const Duration(milliseconds: 8500));
+    expect((sut.count, sut.isComplete), (3, false));
+    expect(sut.startOf(2), const Duration(milliseconds: 6500));
+  });
+
+  test('picks up what was added, and that nothing more comes', () {
+    final sut = newSut([3, 3])..read(newList([3, 3, 4, 1], isComplete: true));
+
+    expect(sut.length, const Duration(seconds: 11));
+    expect((sut.count, sut.isComplete), (4, true));
+  });
+
+  test('is not confused by names that begin alike', () {
+    final seconds = List.filled(12, 3.0);
+    final sut = newSut(seconds.sublist(0, 2))
+      ..read(newList(seconds.sublist(0, 11)))
+      ..read(newList(seconds));
+
+    expect(sut.count, 12);
+  });
+
+  test('has nothing before the first piece is made', () {
+    final sut = newSut(const []);
+
+    expect((sut.count, sut.length), (0, Duration.zero));
+    expect(sut.startOf(0), Duration.zero);
+  });
+
+  for (final (seconds, expected) in [(0, 0), (1, 0), (2, 1), (5, 2), (100, 2)]) {
+    test('finds the piece closest to $seconds seconds', () {
+      expect(newSut([3, 3, 3]).nearest(Duration(seconds: seconds)), expected);
+    });
+  }
+
+  test('writes a list that starts later, with whole addresses', () {
+    final text = newSut([3, 3.2, 4]).write(first: 1);
+
+    expect(text.split('\n'), [
+      '#EXTM3U',
+      '#EXT-X-VERSION:3',
+      '#EXT-X-TARGETDURATION:4',
+      '#EXT-X-MEDIA-SEQUENCE:1',
+      '#EXT-X-PLAYLIST-TYPE:EVENT',
+      '#EXT-X-START:TIME-OFFSET=0,PRECISE=YES',
+      '#EXTINF:3.200000,',
+      'http://server/videos/c1/hls/x/x1.ts',
+      '#EXTINF:4.000000,',
+      'http://server/videos/c1/hls/x/x2.ts',
+      '',
+    ]);
+  });
+
+  test('says that the video is over only when all of it is listed', () {
+    final sut = newSut([3, 3, 3], isComplete: true);
+
+    expect(sut.write(first: 0, limit: 2), isNot(contains('#EXT-X-ENDLIST')));
+    expect(sut.write(first: 0, limit: 2), isNot(contains('x2.ts')));
+    expect(sut.write(first: 1), contains('#EXT-X-ENDLIST'));
+  });
+}

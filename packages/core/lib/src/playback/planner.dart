@@ -62,6 +62,8 @@ class PlaybackPlanner {
   final JellyfinClient _client;
   final PlaybackCapabilities _capabilities;
 
+  bool get canSeekGrowing => _capabilities.canSeekGrowing;
+
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final isOriginal = request.delivery == Delivery.original;
     final isCopyAllowed = request.delivery != Delivery.converted;

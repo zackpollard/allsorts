@@ -14,6 +14,8 @@ class PlaybackSnapshot {
     required this.audioIndex,
     required this.subtitleIndex,
     this.entryId,
+    this.canSeek = true,
+    this.isLeftEarly = false,
   });
 
   /// Of a stream that nobody watched.
@@ -22,7 +24,9 @@ class PlaybackSnapshot {
       position = Duration.zero,
       isPaused = false,
       audioIndex = null,
-      subtitleIndex = null;
+      subtitleIndex = null,
+      canSeek = false,
+      isLeftEarly = false;
 
   final String itemId;
 
@@ -33,8 +37,10 @@ class PlaybackSnapshot {
   final bool isPaused;
   final int? audioIndex;
   final int? subtitleIndex;
+  final bool canSeek;
 
-  bool get canSeek => plan.source.isInfiniteStream != true;
+  /// Stopped before the end of a video whose length the server does not know yet.
+  final bool isLeftEarly;
 }
 
 /// Tells the server what is playing. Reports go out in order, and a failed one
@@ -69,8 +75,19 @@ class PlaybackReporter {
 
   Future<void> stop(PlaybackSnapshot snapshot) => _enqueue(() async {
     await _client.session.reportPlaybackStopped(body: _mapStop(snapshot));
+    if (snapshot.isLeftEarly) {
+      await _undoPlayed(snapshot.itemId);
+    }
     _onStopped?.call();
   });
+
+  /// The server takes any video without a length for watched as soon as it stops.
+  Future<void> _undoPlayed(String itemId) async {
+    final item = await _client.library.getItem(itemId: itemId);
+    if (item.isPlayed) {
+      await _client.userData.markUnplayedItem(itemId: itemId);
+    }
+  }
 
   /// Ends the conversion of a video that never started. Marked as failed, so the
   /// server leaves the watch history alone.

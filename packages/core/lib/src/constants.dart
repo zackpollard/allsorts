@@ -31,6 +31,24 @@ const seekLimit = Duration(seconds: 10);
 /// How long the next channel waits for the server to be done with the last one.
 const tunerReturnLimit = Duration(seconds: 3);
 
+/// How often to look how far the server is with a video that is still being made. More often while it catches up.
+const growingListLifetime = Duration(seconds: 10);
+const growingListQuickLifetime = Duration(seconds: 2);
+
+/// How long the server may take to get to a point in such a video.
+const growingWaitLimit = Duration(seconds: 30);
+
+/// With this many pieces a player starts without running dry. It sees no more of them for the first moment.
+const growingStartPieces = 3;
+const growingHoldBack = Duration(seconds: 4);
+
+/// This close to its end, such a video may stand still. After its last piece, the server takes half a minute to say so.
+const growingEdge = Duration(seconds: 22);
+const growingStallLimit = Duration(seconds: 45);
+
+/// How long someone has to rest before a jump that opens the player again.
+const growingSeekRest = Duration(milliseconds: 500);
+
 /// Shown between two episodes.
 const upNextCountdown = Duration(seconds: 8);
 

@@ -23,6 +23,8 @@ export 'src/live_tv/programme_query.dart';
 export 'src/live_tv/recording.dart';
 export 'src/playback/capabilities.dart';
 export 'src/playback/device_profile.dart';
+export 'src/playback/growing_list.dart';
+export 'src/playback/growing_session.dart';
 export 'src/playback/planner.dart';
 export 'src/playback/playback.dart';
 export 'src/playback/play_queue.dart';

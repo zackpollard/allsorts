@@ -1,0 +1,246 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:test/test.dart';
+
+import 'growing_list_test.dart' show newList;
+import 'playback_test.dart' show FakePlayer;
+
+/// Holds the server's list, and reads the one offered to the player.
+class FakeRelay implements PlaylistRelay {
+  var seconds = <double>[];
+  bool isComplete = false;
+  bool isDown = false;
+  final reads = <String>[];
+  Future<String> Function()? offered;
+
+  @override
+  Future<String> read(Uri uri) async {
+    reads.add(uri.pathSegments.last);
+    if (isDown) {
+      throw const PlayerException('down');
+    }
+
+    return uri.path.endsWith('master.m3u8')
+        ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
+        : newList(seconds, isComplete: isComplete);
+  }
+
+  @override
+  Future<Uri> offer(Future<String> Function() list) async {
+    offered = list;
+    return Uri.parse('http://127.0.0.1/list.m3u8');
+  }
+}
+
+class _Context {
+  final player = FakePlayer();
+  final relay = FakeRelay()..seconds = List.filled(40, 3);
+  var now = DateTime.utc(2026);
+
+  GrowingSession session({Duration? from, bool canPlayerSeek = false}) => GrowingSession(
+    uri: Uri.parse('http://server/videos/c1/master.m3u8'),
+    player: player,
+    relay: relay,
+    now: () => now,
+    from: from,
+    canPlayerSeek: canPlayerSeek,
+  );
+
+  /// The pieces the player sees now.
+  Future<List<int>> listed() async => [
+    for (final match in RegExp(r'x(\d+)\.ts').allMatches(await relay.offered!())) int.parse(match[1]!),
+  ];
+}
+
+void main() {
+  Duration at(int seconds) => Duration(seconds: seconds);
+
+  test('joins in with the address of the server itself', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+
+    await sut.prepare();
+
+    expect(ctx.player.current.uri.host, 'server');
+    expect(await sut.getPosition(), Duration.zero);
+  });
+
+  test('starts at the beginning on a list that does not show its end yet', () async {
+    final ctx = _Context();
+    final sut = ctx.session(from: Duration.zero);
+
+    await sut.prepare();
+
+    expect(ctx.player.current.uri.host, '127.0.0.1');
+    expect(await ctx.listed(), [0, 1, 2]);
+    ctx.now = ctx.now.add(growingHoldBack);
+    expect(await ctx.listed(), [for (var i = 0; i < 40; i++) i]);
+  });
+
+  test('goes to another point with a new player, and counts on from there', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    await sut.prepare();
+    await sut.play();
+    final first = ctx.player.current;
+
+    await sut.seek(at(60));
+    ctx.player.current.position = at(5);
+
+    expect(first.isClosed, isTrue);
+    expect(ctx.player.current.log, ['prepare', 'play']);
+    expect(await ctx.listed(), [20, 21, 22]);
+    expect(await sut.getPosition(), at(65));
+  });
+
+  test('stays paused after a jump', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    await sut.prepare();
+    await sut.play();
+    await sut.pause();
+
+    await sut.seek(at(60));
+
+    expect(ctx.player.current.log, ['prepare']);
+  });
+
+  test('goes no closer to the end than a player can start', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    await sut.prepare();
+
+    await sut.seek(at(125));
+
+    expect(await ctx.listed(), [37, 38, 39]);
+  });
+
+  test('gets ahead even when the pieces are longer than the jump', () async {
+    final ctx = _Context();
+    ctx.relay.seconds = List.filled(10, 30);
+    final sut = ctx.session();
+    await sut.prepare();
+    ctx.player.current.position = at(2);
+    await sut.getPosition();
+
+    await sut.seek(at(12));
+
+    expect((await ctx.listed()).first, 1);
+  });
+
+  test('does not count from what the clock of the broadcast says', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    ctx.player.startsAt = const Duration(hours: 9);
+    await sut.prepare();
+    ctx.player.current.position = const Duration(hours: 9, seconds: 4);
+
+    expect(await sut.getPosition(), at(4));
+  });
+
+  group('where the player can move around by itself', () {
+    test('leaves jumps to it', () async {
+      final ctx = _Context();
+      final sut = ctx.session(canPlayerSeek: true);
+      await sut.prepare();
+
+      await sut.seek(at(60));
+
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.player.current.log, ['prepare', 'seek 60']);
+    });
+
+    test('still makes sure to start at the beginning', () async {
+      final ctx = _Context();
+
+      await ctx.session(canPlayerSeek: true, from: Duration.zero).prepare();
+
+      expect(ctx.player.current.uri.host, 'server');
+      expect(ctx.player.current.log, ['prepare', 'seek 0']);
+    });
+  });
+
+  group('reach', () {
+    test('grows with the clock between two looks, but not without end', () async {
+      final ctx = _Context();
+      final sut = ctx.session();
+      await sut.prepare();
+      expect(sut.reach, isNull);
+      await pumpEventQueue();
+      expect(sut.reach, at(120));
+
+      ctx.now = ctx.now.add(at(4));
+      expect(sut.reach, at(124));
+      ctx.relay.isDown = true;
+      ctx.now = ctx.now.add(const Duration(minutes: 5));
+
+      expect(sut.reach, at(120) + growingListLifetime);
+    });
+
+    test('is exact once the video is complete, and not asked for again', () async {
+      final ctx = _Context();
+      ctx.relay.isComplete = true;
+      final sut = ctx.session(from: Duration.zero);
+      await sut.prepare();
+      final reads = ctx.relay.reads.length;
+
+      ctx.now = ctx.now.add(const Duration(minutes: 5));
+
+      expect(sut.reach, at(120));
+      expect(ctx.relay.reads, hasLength(reads));
+    });
+  });
+
+  group('at the end', () {
+    for (final (name, isComplete, matcher) in [
+      ('is over when the server says that this was all', true, isA<PlayerEnded>()),
+      ('has failed when the server is not done', false, isA<PlayerFailed>()),
+    ]) {
+      test(name, () async {
+        final ctx = _Context();
+        final sut = ctx.session();
+        final events = <PlayerEvent>[];
+        sut.events.listen(events.add);
+        await sut.prepare();
+
+        ctx.relay.isComplete = isComplete;
+        ctx.player.current.emit(const PlayerEnded());
+        await pumpEventQueue();
+
+        expect(events.single, matcher);
+      });
+    }
+  });
+
+  test('says that the picture is gone when a jump fails', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    final events = <PlayerEvent>[];
+    sut.events.listen(events.add);
+    await sut.prepare();
+    ctx.player.failures.add('broken');
+
+    await expectLater(sut.seek(at(60)), throwsA(isA<PlayerException>()));
+    await pumpEventQueue();
+
+    expect(events.single, isA<PlayerFailed>());
+  });
+
+  test('closes the player that was on its way', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    await sut.prepare();
+    final hold = ctx.player.holdPrepare = Completer();
+
+    final jump = sut.seek(at(60));
+    unawaited(jump.onError<PlayerException>((_, _) {}));
+    await pumpEventQueue();
+    final closed = sut.close();
+    hold.complete();
+    await closed;
+
+    expect(ctx.player.sessions, hasLength(2));
+    expect(ctx.player.sessions.every((session) => session.isClosed), isTrue);
+  });
+}

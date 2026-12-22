@@ -95,6 +95,7 @@ class FakePlayer implements VideoPlayer {
   Completer<void>? holdPrepare;
   Completer<void>? holdPlay;
   bool canSelectAudio = true;
+  Duration startsAt = Duration.zero;
 
   /// How many times opening fails before it works.
   int openFailures = 0;
@@ -108,14 +109,14 @@ class FakePlayer implements VideoPlayer {
       throw const PlayerException('No player');
     }
 
-    final session = FakeSession(uri, this);
+    final session = FakeSession(uri, this)..position = startsAt;
     sessions.add(session);
     return session;
   }
 }
 
 class TestContext {
-  TestContext({this.isDirect = true, int bitrate = 20000000, Object? playbackInfo, PlayerTurns? turns}) {
+  TestContext({this.isDirect = true, int bitrate = 20000000, Object? playbackInfo, PlayerTurns? turns, this.relay}) {
     final source = {
       'Id': 'source1',
       'Container': 'mov,mp4',
@@ -164,12 +165,14 @@ class TestContext {
       reporter: PlaybackReporter(client: server.client(), logger: logger, queue: queue, onStopped: () => stops++),
       logger: logger,
       turns: turns,
+      relay: relay,
       now: () => now,
     );
     sut.notices.listen(notices.add);
   }
 
   final bool isDirect;
+  final PlaylistRelay? relay;
   late final BaseItemDto item;
   late final FakeServer server;
   late final Playback sut;
