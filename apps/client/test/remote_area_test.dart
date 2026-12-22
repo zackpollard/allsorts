@@ -3,11 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> pumpArea(WidgetTester tester, List<String> typed) async {
+Future<void> pumpArea(WidgetTester tester, List<String> typed, {bool isText = false}) async {
   await tester.pumpWidget(
     Directionality(
       textDirection: TextDirection.ltr,
-      child: RemoteArea(isAutofocused: true, onPress: (_) => false, onNumber: typed.add, child: const SizedBox()),
+      child: RemoteArea(
+        isAutofocused: true,
+        onPress: (_) => false,
+        onNumber: isText ? null : typed.add,
+        onCharacter: isText ? typed.add : null,
+        child: const SizedBox(),
+      ),
     ),
   );
   await tester.pump();
@@ -40,5 +46,15 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.digit7);
 
     expect(typed, ['7']);
+  });
+
+  testWidgets('types with the digits of a remote that sends no characters', (tester) async {
+    final typed = <String>[];
+    await pumpArea(tester, typed, isText: true);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit7, character: '');
+    await tester.sendKeyEvent(LogicalKeyboardKey.numpad0, character: '');
+
+    expect(typed, ['7', '0']);
   });
 }

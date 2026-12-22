@@ -64,12 +64,16 @@ final _keys = {
   LogicalKeyboardKey.pageDown: RemoteKey.channelDown,
 };
 
-/// What channel numbers are typed with.
-final _numbers = {
+final _digits = {
   for (var digit = 0; digit <= 9; digit++) ...{
     LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + digit): '$digit',
     LogicalKeyboardKey(LogicalKeyboardKey.numpad0.keyId + digit): '$digit',
   },
+};
+
+/// What channel numbers are typed with.
+final _numbers = {
+  ..._digits,
   for (final key in [
     LogicalKeyboardKey.minus,
     LogicalKeyboardKey.period,
@@ -185,7 +189,8 @@ class _RemoteAreaState extends State<RemoteArea> {
       return true;
     }
 
-    final character = event.character;
+    // Not every remote says which character its digits are.
+    final character = _digits[event.logicalKey] ?? event.character;
     if (widget.onCharacter == null || character == null || character.isEmpty || character.codeUnitAt(0) < 0x20) {
       return false;
     }
