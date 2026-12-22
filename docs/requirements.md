@@ -72,7 +72,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - It stays quick with hundreds of channels: only what is on the screen, and a little around it, is asked for.
 - Channels without a guide can be watched like all others.
 - Someone who comes back from a channel finds the highlight on it.
-- Everything goes by the clock of the server, which it tells in `/LiveTv/GuideInfo`. The clock of a TV can be off by hours, and can be put right at any moment.
+- Everything goes by the clock of the server, see ENV-4.
 
 **Check:** with 200 channels, hold down for five seconds, and right until tomorrow. Go down from a short programme past a long one, and see that the time stays. Do it again on the days when the clocks change.
 
@@ -483,6 +483,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 - In a language read from right to left the whole layout mirrors, and left and right on the remote follow what is on screen. A video and its time line stay as they are.
 
 **Check:** set the device to a language there are no texts for, and one that is only half translated. Set it to one read from right to left, and move through the home screen, a page of a title, the search and a video.
+
+### ENV-4: the right time
+
+- The clock of a TV can be off by hours, and starts in 1970 on one that is kept off the internet. So the time comes from the server, out of the `Date` header of every answer, and counts for everything: the clock in the corner, "ends at", the guide, and when a book was last read. Until the first answer it is that of the device.
+- How long something took is measured with a clock that goes on evenly, also while the device sleeps, because the device can put its time of day right at any moment. Nobody is asked for a PIN or "Still watching?" only because of that, and no video starts over.
+- The server does not tell in which time zone anyone is, so that comes from the device. Only when the device says UTC, or its own clock is off by five minutes or more, there is a row for the time zone in the settings for the display. It offers places, and knows when summer time begins and ends there.
+- A certificate is not valid yet in 1970. When the device is in an earlier year than the client itself, the client says that the clock is wrong instead of blaming the server.
+
+**Check:** set the device to yesterday, or keep one without a clock of its own off the internet and pull its plug. Start the client: the time is right as soon as there is something from the server, and right for another place once that is chosen. With the right time on the device, there is no such row. Put the clock right during a film, on a page with someone who has a PIN, and see that nothing happens.
 
 ## Several devices
 

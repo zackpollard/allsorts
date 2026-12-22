@@ -115,7 +115,6 @@ class LiveTvServer {
         'Policy': {'EnableLiveTvAccess': true, 'EnableLiveTvManagement': canRecord, 'EnableMediaPlayback': true},
       },
       'GET /LiveTv/GuideInfo': (ApiRequest request) => {
-        'StartDate': tester.binding.clock.now().add(ahead).toUtc().toIso8601String(),
         'EndDate': start.add(const Duration(days: 7)).toUtc().toIso8601String(),
       },
       'GET /LiveTv/Channels': _getChannels,
@@ -155,6 +154,7 @@ class LiveTvServer {
       'DELETE /Videos/ActiveEncodings': 204,
       ...answers,
     });
+    context.services.clock.learn(start);
   }
 
   final DateTime start;

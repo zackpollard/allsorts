@@ -23,7 +23,7 @@ class ServerClock {
   /// How long a message takes to arrive.
   Duration get ping => _best.delay ~/ 2;
 
-  /// Several in a row, forgetting older ones. The device may have slept since, when its clock stood still.
+  /// Several in a row, forgetting older ones.
   Future<void> start() async {
     final measurements = [for (var i = 0; i < clockStartMeasurements; i++) await _ask()];
     _measurements

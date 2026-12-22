@@ -11,15 +11,27 @@ const _backgroundDecodeBytes = 32 * 1024;
 const _connectTimeout = Duration(seconds: 8);
 const _responseTimeout = Duration(seconds: 30);
 
+/// The year this was written in. A device that says it is earlier has never been told the time.
+const _firstYear = 2026;
+
 class IoTransport implements ApiTransport {
-  IoTransport({HttpClient? client, Duration responseTimeout = _responseTimeout})
-    : _client = client ?? HttpClient(),
-      _patience = responseTimeout {
+  IoTransport({
+    HttpClient? client,
+    Duration responseTimeout = _responseTimeout,
+    DateTime Function() now = DateTime.now,
+    this.onDate,
+  }) : _client = client ?? HttpClient(),
+       _patience = responseTimeout,
+       _now = now {
     _client.connectionTimeout = _connectTimeout;
   }
 
   final HttpClient _client;
   final Duration _patience;
+  final DateTime Function() _now;
+
+  /// Told with every answer what time it is on the server.
+  final void Function(DateTime date)? onDate;
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
@@ -33,7 +45,7 @@ class IoTransport implements ApiTransport {
     } on IOException catch (error) {
       // There is no type of its own for this. A server that does not encrypt fails the handshake too.
       throw '$error'.contains('CERTIFICATE_VERIFY_FAILED')
-          ? CertificateNotTrusted('$error')
+          ? CertificateNotTrusted('$error', isClockUnset: _now().year < _firstYear)
           : ServerUnreachable('$error');
     }
   }
@@ -51,6 +63,9 @@ class IoTransport implements ApiTransport {
     }
 
     final response = await outgoing.close();
+    if (response.headers.date case final DateTime date) {
+      onDate?.call(date);
+    }
     final builder = BytesBuilder(copy: false);
     await response.forEach(builder.add);
     final bytes = builder.takeBytes();

@@ -167,9 +167,7 @@ class AccountStore {
       Absence.idle when person.pin != null => hasPlayed ? playingVisitLimit : visitLimit,
       _ => null,
     };
-    // A clock that was set meanwhile says nothing about how long it was.
-    final away = _now().difference(since);
-    if (limit == null || (away < limit && !away.isNegative)) {
+    if (limit == null || _now().difference(since) < limit) {
       return false;
     }
 

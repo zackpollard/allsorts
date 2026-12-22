@@ -12,14 +12,14 @@ class ReadingReport {
     required Logger logger,
     required BaseItemDto item,
     required bool Function() isPlayerBusy,
+    required DateTime Function() now,
     void Function()? onClosed,
-    DateTime Function()? now,
   }) : _client = client,
        _logger = logger,
        _item = item,
        _isPlayerBusy = isPlayerBusy,
        _onClosed = onClosed,
-       _now = now ?? DateTime.now;
+       _now = now;
 
   final JellyfinClient _client;
   final Logger _logger;

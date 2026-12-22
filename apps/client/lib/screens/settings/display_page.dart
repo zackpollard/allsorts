@@ -42,6 +42,15 @@ void openDisplaySettings(BuildContext context) {
         choices: DateOrder.values,
         describe: (order) => order == DateOrder.automatic ? t('as_on_tv') : formatDate(services.now(), order: order),
       ),
+      // On any other TV this would only be a way to get the time wrong.
+      if (services.clock.isDeviceLost || services.preferences.timeZone.value.isNotEmpty)
+        SettingRow.choice(
+          services.preferences.timeZone,
+          label: t('time_zone'),
+          icon: AppIcons.world,
+          choices: ['', ...timeZones.keys],
+          describe: (name) => name.isEmpty ? t('as_on_tv') : t('zone_$name'),
+        ),
       SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
       SettingRow.flag(preferences.hasBackdrops, label: t('backdrops'), icon: AppIcons.photo),
       SettingRow.flag(preferences.hasThemeSongs, label: t('theme_songs'), icon: AppIcons.music),

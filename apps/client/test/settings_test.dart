@@ -230,6 +230,31 @@ void main() {
   });
 
   group('the display', () {
+    testWidgets('asks where a TV is that has lost the time', (tester) async {
+      final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
+      ctx.platform.clock.hasTimeZone = false;
+      await ctx.start();
+      await ctx.openSettings('Display');
+
+      await ctx.choose('Time zone');
+      await ctx.shoot('time_zones');
+      await ctx.press([down, select]);
+
+      expect(find.text('Honolulu'), findsOneWidget);
+      expect(ctx.platform.clock.timeZone, timeZones['honolulu']);
+      expect(ctx.services.preferences.timeZone.value, 'honolulu');
+      await ctx.shoot('time_zone');
+      await ctx.finish();
+    });
+
+    testWidgets('does not bother anyone else with it', (tester) async {
+      final ctx = await _open(tester, 'Display', const {});
+
+      expect(find.text('Dates'), findsOneWidget);
+      expect(find.text('Time zone'), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('keeps settings of the account from those who may not change it', (tester) async {
       final ctx = await _open(tester, 'Display', {'GET /Users/Me': _newPerson(canChange: false)});
 

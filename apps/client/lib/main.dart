@@ -52,8 +52,8 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
     device: platform.deviceName,
     deviceId: _readDeviceId(platform),
   );
-  final transport = IoTransport();
   late final Services services;
+  final transport = IoTransport(onDate: (date) => services.clock.learn(date));
   return services = Services(
     platform: platform,
     logger: logger,

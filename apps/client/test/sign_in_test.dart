@@ -292,6 +292,14 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a certificate that is refused because the TV is in 1970 is not blamed on the server', (tester) async {
+    final ctx = TestContext(tester, const {'GET /UserViews': CertificateNotTrusted('', isClockUnset: true)});
+    await ctx.start();
+
+    expect(find.text("This TV's clock is wrong. Set it in the TV's settings first"), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('someone outside their hours is told so', (tester) async {
     final ctx = TestContext(tester, {'GET /UserViews': 403});
     await ctx.start();

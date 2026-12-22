@@ -8,7 +8,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'observe.dart';
 
-/// Builds again at the start of every minute.
+/// Builds again at the start of every minute, and when it turns out to be another time.
 class EveryMinute extends StatefulWidget {
   const EveryMinute({super.key, required this.builder});
 
@@ -20,18 +20,26 @@ class EveryMinute extends StatefulWidget {
 
 class _EveryMinuteState extends State<EveryMinute> {
   late final Services _services = ServicesScope.of(context);
+  late final void Function() _stop;
   late Timer _next;
 
   @override
   void initState() {
     super.initState();
+    _stop = _services.clock.leaps.listen((_) => _start());
     _wait();
   }
 
   @override
   void dispose() {
+    _stop();
     _next.cancel();
     super.dispose();
+  }
+
+  void _start() {
+    _next.cancel();
+    setState(_wait);
   }
 
   void _wait() => _next = Timer(Duration(seconds: 60 - _services.now().second), () => setState(_wait));

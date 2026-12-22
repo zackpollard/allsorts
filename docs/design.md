@@ -50,6 +50,7 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | Input | Which key means Back, how text is typed |
 | Lifecycle | Sleep, wake, Art Mode |
 | Storage and device details | Where settings are kept, model and system version |
+| Clocks | How long the TV has been on, asleep or not. Its time of day is not to be relied on: owners of other Samsung TVs report 1970 or a random time without internet |
 
 Shared code never asks which platform it is on. It reads what the platform supplied, such as "supports fMP4 segments: no". A quirk that cannot be described that way belongs inside the platform's folder.
 

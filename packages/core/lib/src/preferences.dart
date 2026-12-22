@@ -12,6 +12,7 @@ import 'playback/player.dart';
 import 'playback/still_watching.dart';
 import 'playback/track_memory.dart';
 import 'ports.dart';
+import 'time_zones.dart';
 
 /// One choice that survives a restart. Unreadable values fall back to the initial one.
 class Setting<T> extends Observable<T> {
@@ -87,6 +88,7 @@ class DevicePreferences {
       ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
       isAskingWho = Setting.flag(store, 'ask_who', initial: true),
+      timeZone = Setting.text(store, 'time_zone'),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
       screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
       screensaverSeconds = Setting.number(store, 'screensaver_seconds', initial: 30),
@@ -118,6 +120,9 @@ class DevicePreferences {
 
   /// Whether several people are asked who is watching each time the app starts.
   final Setting<bool> isAskingWho;
+
+  /// One of [timeZones], for a device that does not know where it is. Empty for that of the device.
+  final Setting<String> timeZone;
   final Setting<ScreensaverKind> screensaver;
 
   /// How long nobody has to touch the remote before it starts.

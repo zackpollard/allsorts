@@ -217,8 +217,11 @@ const musicQualitySteps = [2000000, 1500000, 1000000, 320000, 256000, 192000, 12
 /// How long the server has to be quiet about recordings before they are looked at again.
 const timerQuiet = Duration(milliseconds: 500);
 
-/// A clock that is off by more than this is set by the server's.
-const clockTolerance = Duration(minutes: 1);
+/// How far the clock may be from what the server says before it is set again.
+const clockTolerance = Duration(seconds: 5);
+
+/// A device whose clock is off by this much has nobody to ask for the time.
+const lostClock = Duration(minutes: 5);
 
 /// The server lists a recording only once its library has seen it, some seconds after it began.
 const recordingArrivalInterval = Duration(seconds: 2);

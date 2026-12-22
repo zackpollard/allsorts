@@ -245,6 +245,7 @@ void main() {
             ..failure = failure,
           logger: MemoryLogger(),
           isPlayerBusy: () => false,
+          now: () => DateTime(2026),
           preferences: BookPreferences(MemoryStore(), 'me'),
         ),
         server,

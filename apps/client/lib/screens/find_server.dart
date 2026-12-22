@@ -130,6 +130,7 @@ String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.unreachable => t('connect_error_unreachable'),
   ConnectFailure.notJellyfin => t('connect_error_not_jellyfin'),
   ConnectFailure.notTrusted => t('connect_error_not_trusted'),
+  ConnectFailure.clockUnset => t('error_clock_unset'),
   ConnectFailure.notReady => t('connect_error_not_ready'),
   ConnectFailure.tooOld => t('connect_error_too_old'),
   ConnectFailure.notSetUp => t('connect_error_not_set_up'),

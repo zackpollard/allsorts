@@ -71,9 +71,6 @@ class LiveTvContext {
   final line = FakeLine();
   final player = FakePlayer();
   var now = DateTime.utc(2026, 5, 1, 12, 10);
-
-  /// How long the device has been on, whatever its clock says.
-  Duration elapsed = Duration.zero;
   late final _client = server.client();
   late final profile = Profile(client: _client, logger: logger);
   late final events = ServerEvents(client: _client, connector: line, logger: logger);
@@ -84,7 +81,6 @@ class LiveTvContext {
     events: events,
     logger: logger,
     now: () => now,
-    steady: () => elapsed,
   );
   late final _device = DevicePreferences(MemoryStore());
   late final guide = Guide(liveTv: liveTv, logger: logger);

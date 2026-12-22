@@ -354,11 +354,10 @@ void main() {
         },
       };
       ctx.server.answers.addAll({
-        'GET /LiveTv/GuideInfo': {'StartDate': now.toUtc().toIso8601String()},
         'GET /Items/c1': newChannel('News'),
         'GET /Sessions': [_newDevice(item: newChannel('News'))],
       });
-      await ctx.session.liveTv.getGuideEnd();
+      ctx.services.clock.learn(now);
       await choose(ctx);
       await say(ctx, _newDevice(item: newChannel('News')));
 

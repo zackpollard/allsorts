@@ -69,7 +69,10 @@ class ServerUnreachable extends ApiException {
 
 /// Something answered, but nobody we trust says that it is the server. Its certificate may also be out of date.
 class CertificateNotTrusted extends ServerUnreachable {
-  const CertificateNotTrusted(super.reason);
+  const CertificateNotTrusted(super.reason, {this.isClockUnset = false});
+
+  /// This device believes it is in the past, when no certificate of today was valid yet.
+  final bool isClockUnset;
 }
 
 class RequestRejected extends ApiException {

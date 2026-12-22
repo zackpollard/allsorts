@@ -65,7 +65,6 @@ void main() {
         profile: profile,
         events: ServerEvents(client: client, connector: FakeLine(), logger: logger),
         logger: logger,
-        steady: () => Duration.zero,
         now: () => now,
       ),
     );

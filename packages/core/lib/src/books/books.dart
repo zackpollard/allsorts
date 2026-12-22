@@ -36,12 +36,14 @@ class Books {
     required FileReader files,
     required Logger logger,
     required bool Function() isPlayerBusy,
+    required DateTime Function() now,
     required this.preferences,
   }) : _client = client,
        _library = library,
        _files = files,
        _logger = logger,
-       _isPlayerBusy = isPlayerBusy;
+       _isPlayerBusy = isPlayerBusy,
+       _now = now;
 
   static const _comics = {'cbz', 'cbr', 'cb7', 'cbt'};
 
@@ -50,6 +52,7 @@ class Books {
   final FileReader _files;
   final Logger _logger;
   final bool Function() _isPlayerBusy;
+  final DateTime Function() _now;
 
   /// How this person likes to read.
   final BookPreferences preferences;
@@ -78,6 +81,7 @@ class Books {
     logger: _logger,
     item: item,
     isPlayerBusy: _isPlayerBusy,
+    now: _now,
     onClosed: _library.markChanged,
   );
 

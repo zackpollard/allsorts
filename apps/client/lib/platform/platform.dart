@@ -12,6 +12,8 @@ abstract interface class ClientPlatform {
 
   KeyValueStore get store;
 
+  DeviceClock get clock;
+
   PlaybackCapabilities get capabilities;
 
   VideoPlayer get player;

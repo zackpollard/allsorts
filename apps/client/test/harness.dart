@@ -150,11 +150,37 @@ class FakePlayer implements VideoPlayer {
   }
 }
 
+class FakeDeviceClock implements DeviceClock {
+  FakeDeviceClock(this._now);
+
+  final DateTime Function() _now;
+  late final _start = _now();
+
+  /// How far the time of day is off.
+  Duration error = Duration.zero;
+  String? timeZone;
+
+  @override
+  bool hasTimeZone = true;
+
+  @override
+  DateTime now() => _now().add(error);
+
+  @override
+  Duration get uptime => _now().difference(_start);
+
+  @override
+  void setTimeZone(String? rule) => timeZone = rule;
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
-  FakePlatform({this.nearby = const []});
+  FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
   final List<DiscoveredServer> nearby;
   int exits = 0;
+
+  @override
+  final FakeDeviceClock clock;
 
   @override
   final FakePlayer player = FakePlayer();
@@ -313,7 +339,7 @@ class TestContext {
 
   TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
     : server = FakeServer({...defaultAnswers, ...answers}),
-      platform = FakePlatform(nearby: nearby);
+      platform = FakePlatform(nearby: nearby, now: tester.binding.clock.now);
 
   final WidgetTester tester;
   final FakeServer server;
@@ -326,7 +352,6 @@ class TestContext {
     transport: server,
     socketConnector: socket,
     files: server,
-    now: tester.binding.clock.now,
     createClient: (baseUrl, {token}) => JellyfinClient(
       baseUrl: baseUrl,
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),

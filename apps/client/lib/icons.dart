@@ -39,6 +39,7 @@ abstract final class AppIcons {
   static const liveTv = IconData(0xe387, fontFamily: _family);
   static const guide = IconData(0xf06bb, fontFamily: _family);
   static const schedule = IconData(0xe556, fontFamily: _family);
+  static const world = IconData(0xe4f0, fontFamily: _family);
   static const chapters = IconData(0xe0f1, fontFamily: _family);
   static const speed = IconData(0xe5e0, fontFamily: _family);
   static const aspectRatio = IconData(0xe0a3, fontFamily: _family);

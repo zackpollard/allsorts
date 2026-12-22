@@ -19,12 +19,14 @@ class Services {
     required this.createClient,
     required this.socketConnector,
     required this.files,
-    this.now = DateTime.now,
   }) {
-    preferences = DevicePreferences(platform.store);
+    preferences = DevicePreferences(platform.store)..timeZone.listen(_setTimeZone);
+    if (preferences.timeZone.value.isNotEmpty) {
+      _setTimeZone(preferences.timeZone.value);
+    }
     shownRanges = ShownRanges(platform.store, software: '${platform.software} $appVersion');
     idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
-    accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: now);
+    accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: clock.steadyNow);
   }
 
   final ClientPlatform platform;
@@ -33,7 +35,7 @@ class Services {
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
   final FileReader files;
-  final DateTime Function() now;
+  late final clock = AppClock(platform.clock);
   final playerTurns = PlayerTurns();
   final openStreams = OpenStreams();
   final _checking = <String>{};
@@ -44,6 +46,10 @@ class Services {
 
   /// Whether the TV stands there with nobody using it.
   late final IdleWatch idle;
+
+  DateTime now() => clock.now();
+
+  void _setTimeZone(String name) => clock.setTimeZone(timeZones[name]);
 
   /// Someone at the TV pressed something, while [session] was on screen. Returns whether that only told that they are
   /// there: it took the screensaver away, or they have to say who they are first.
@@ -146,7 +152,7 @@ class Session {
     client: client,
     device: _services.preferences,
     logger: _services.logger,
-    now: _services.now,
+    now: _services.clock.steadyNow,
   );
 
   late final details = DetailsLoader(
@@ -210,6 +216,7 @@ class Session {
     files: _services.files,
     logger: _services.logger,
     isPlayerBusy: () => !player.isIdle,
+    now: _services.now,
     preferences: BookPreferences(_services.platform.store, account.id),
   );
 
@@ -231,7 +238,7 @@ class Session {
     library: library,
     profile: profile,
     settings: GroupSettings(_services.platform.store),
-    steady: () => _sinceStart.elapsed,
+    steady: () => _services.clock.steady,
     logger: _services.logger,
   );
 
@@ -243,12 +250,9 @@ class Session {
     library: library,
     syncPlay: syncPlay,
     userId: account.userId,
-    steady: () => _sinceStart.elapsed,
+    steady: () => _services.clock.steady,
     logger: _services.logger,
   );
-
-  /// The TV corrects its time of day at odd moments, which this does not notice.
-  final _sinceStart = Stopwatch()..start();
 
   late final notices = ServerNotices(
     events: events,
@@ -268,7 +272,6 @@ class Session {
     profile: profile,
     events: events,
     logger: _services.logger,
-    steady: () => _sinceStart.elapsed,
     now: _services.now,
   );
 
@@ -330,7 +333,7 @@ class Session {
       device: _services.preferences,
       person: preferences,
       logger: _services.logger,
-      now: _services.now,
+      now: _services.clock.steadyNow,
       playback: Playback(
         client: client,
         player: _services.platform.player,
@@ -351,7 +354,7 @@ class Session {
         streams: _services.openStreams,
         relay: _services.platform.relay,
         ranges: _services.shownRanges,
-        now: _services.now,
+        now: _services.clock.steadyNow,
       ),
     );
   }

@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'time_zones.dart';
+
 /// Small settings that survive a restart. Reads are immediate, from memory.
 abstract interface class KeyValueStore {
   String? read(String key);
@@ -10,6 +12,21 @@ abstract interface class KeyValueStore {
 
   /// Forgets every key that starts with [prefix].
   Future<void> removeAll(String prefix);
+}
+
+/// The clocks of a device.
+abstract interface class DeviceClock {
+  /// The time of day, as far as the device knows it. It may be set at any moment.
+  DateTime now();
+
+  /// How long the device has been on, asleep or not.
+  Duration get uptime;
+
+  /// Whether it knows how far it is from UTC.
+  bool get hasTimeZone;
+
+  /// Has all local times follow [rule], one of [timeZones], or the device again.
+  void setTimeZone(String? rule);
 }
 
 abstract interface class Logger {

@@ -47,22 +47,27 @@ void main() {
     await expectLater(ask('/Items/i1'), throwsA(isA<ServerUnreachable>()));
   });
 
-  test('says when it is the certificate that keeps it from a server', () async {
-    final context = SecurityContext()
-      ..useCertificateChainBytes(utf8.encode(_certificate))
-      ..usePrivateKeyBytes(utf8.encode(_key));
-    final server = await HttpServer.bindSecure('localhost', 0, context);
-    addTearDown(() => server.close(force: true));
-    server.listen((request) => request.response.close(), onError: (_) {});
-    final sut = IoTransport();
-    addTearDown(sut.close);
+  for (final (year, isClockUnset) in [(1970, true), (2027, false)]) {
+    test('says when it is the certificate that keeps it from a server, in $year', () async {
+      final context = SecurityContext()
+        ..useCertificateChainBytes(utf8.encode(_certificate))
+        ..usePrivateKeyBytes(utf8.encode(_key));
+      final server = await HttpServer.bindSecure('localhost', 0, context);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) => request.response.close(), onError: (_) {});
+      final sut = IoTransport(now: () => DateTime(year));
+      addTearDown(sut.close);
 
-    final answer = sut.send(
-      ApiRequest(method: 'GET', uri: Uri.parse('https://localhost:${server.port}/'), headers: const {}),
-    );
+      final answer = sut.send(
+        ApiRequest(method: 'GET', uri: Uri.parse('https://localhost:${server.port}/'), headers: const {}),
+      );
 
-    await expectLater(answer, throwsA(isA<CertificateNotTrusted>()));
-  });
+      await expectLater(
+        answer,
+        throwsA(isA<CertificateNotTrusted>().having((error) => error.isClockUnset, 'isClockUnset', isClockUnset)),
+      );
+    });
+  }
 
   test('takes a server without encryption for one that does not answer', () async {
     final server = await HttpServer.bind('localhost', 0);
@@ -82,5 +87,22 @@ void main() {
     final answer = await ask('/Items/c1/PlaybackInfo');
 
     expect(answer.statusCode, 200);
+  });
+
+  test('passes on what time it is on the server', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final date = DateTime.utc(2026, 12, 22, 20, 15);
+    server.listen((request) {
+      request.response.headers.date = date;
+      unawaited(request.response.close());
+    });
+    final dates = <DateTime>[];
+    final sut = IoTransport(onDate: dates.add);
+    addTearDown(sut.close);
+
+    await sut.send(ApiRequest(method: 'GET', uri: Uri.parse('http://127.0.0.1:${server.port}/'), headers: const {}));
+
+    expect(dates, [date]);
   });
 }

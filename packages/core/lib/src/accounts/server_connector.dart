@@ -16,7 +16,7 @@ class ServerInfo {
 }
 
 /// Those that say more about the server come later.
-enum ConnectFailure { invalidAddress, unreachable, notJellyfin, notTrusted, notReady, tooOld, notSetUp }
+enum ConnectFailure { invalidAddress, unreachable, notJellyfin, notTrusted, clockUnset, notReady, tooOld, notSetUp }
 
 class ConnectException implements Exception {
   const ConnectException(this.failure);
@@ -66,7 +66,7 @@ class ServerConnector {
       return (null, ConnectFailure.notJellyfin);
     } on Exception catch (error) {
       _logger.debug('No answer from $uri: $error');
-      return (null, error is CertificateNotTrusted ? ConnectFailure.notTrusted : ConnectFailure.unreachable);
+      return (null, _describe(error));
     }
 
     final (status, body) = (response.statusCode, response.body);
@@ -104,6 +104,12 @@ class ServerConnector {
       null,
     );
   }
+
+  static ConnectFailure _describe(Exception error) => switch (error) {
+    CertificateNotTrusted(isClockUnset: true) => ConnectFailure.clockUnset,
+    CertificateNotTrusted() => ConnectFailure.notTrusted,
+    _ => ConnectFailure.unreachable,
+  };
 
   /// Follows a redirect for good, because sign-in is a POST and those are not redirected.
   Uri _landed(Uri baseUrl, ApiResponse response) {

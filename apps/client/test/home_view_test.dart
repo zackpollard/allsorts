@@ -240,11 +240,11 @@ void main() {
         'Id': 'u1',
         'Policy': {'EnableLiveTvAccess': true},
       },
-      'GET /LiveTv/GuideInfo': {'StartDate': at(0)},
       'GET /LiveTv/Programs/Recommended': newPage([
         {'Id': 'p', 'Name': 'News', 'Type': 'Program', 'StartDate': at(-15), 'EndDate': at(15)},
       ]),
     });
+    ctx.services.clock.learn(ahead);
     await ctx.start();
     await ctx.settle();
 

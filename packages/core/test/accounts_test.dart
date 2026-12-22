@@ -115,6 +115,13 @@ void main() {
       };
 
       await expectLater(connect(answers), failsWith(ConnectFailure.notTrusted));
+      await expectLater(
+        connect(const {
+          'GET https://jelly.example.com/System/Info/Public': CertificateNotTrusted('', isClockUnset: true),
+          'GET http://jelly.example.com:8096/System/Info/Public': ServerUnreachable(''),
+        }),
+        failsWith(ConnectFailure.clockUnset),
+      );
       final info = await connect({...answers, 'GET http://jelly.example.com:8096/System/Info/Public': _info});
       expect('${info.baseUrl}', 'http://jelly.example.com:8096');
     });
@@ -294,7 +301,6 @@ void main() {
         ('asks for a PIN after a while', 1, '1234', Absence.outOfSight, locked, true),
         ('goes on with someone with a PIN who sat there for a while', 1, '1234', Absence.idle, visit - moment, false),
         ('asks for a PIN also when the app stayed in view', 1, '1234', Absence.idle, visit, true),
-        ('asks for a PIN when the clock was turned back', 1, '1234', Absence.outOfSight, -moment, true),
       ]) {
         test(who, () async {
           var now = DateTime(2026, 12, 22, 20);
