@@ -68,6 +68,13 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** stop the server, start the client, then start the server and touch nothing. Give the server another address, start the client and choose "Find the server".
 
+### PPL-4: people with an age limit
+
+- Nothing above their limit shows up anywhere: not in lists, rows, search, genres, people, collections, similar titles or the screensaver.
+- The server does the filtering, and mostly knows the person from their sign-in. The request for suggestions (`/Items/Suggestions`) is an exception: without a `userId` it answers with everything. A client that uses it always sends one.
+
+**Check:** sign in as someone with a limit and look for a title above it by name, by genre, by one of its actors and in a collection that holds it.
+
 ## Getting around
 
 ### NAV-1: every library can be reached
@@ -75,3 +82,33 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The top bar scrolls when there are more libraries than fit. The chosen one is always fully visible.
 
 **Check:** with 14 libraries, move to the last one and back.
+
+## Around the titles
+
+### ENV-1: the screensaver
+
+- Starts after a few minutes without a key press, with pictures from the library or a clock. It can be turned off.
+- Nothing stays in the same place for long, so that no part of the screen burns in.
+- Stays away while a video or a slideshow is running, and comes when the video is paused.
+- Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
+- Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
+- Does not keep the screensaver of the device itself away. Only a running video does.
+
+**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film and during music. End it with an arrow, and see that the highlight has not moved. Leave it on until the device's own takes over.
+
+### ENV-2: theme songs and videos
+
+- Off until someone turns them on. Songs and videos are separate choices.
+- A theme starts softly a moment after someone stays on the page of a title. It plays once, and goes on while they move between pages of the same title.
+- It never plays over what someone chose to play, and makes way for it at once.
+
+**Check:** open a series with a theme, one of its seasons, and go back. Open another title. Start an episode while the theme plays, and a page with a theme while music plays.
+
+### ENV-3: language, dates and times
+
+- Follows the language and country of the device until someone chooses for themselves. The choice belongs to the person.
+- A text that has not been translated is shown in English, never as a key.
+- Numbers of things use the plural forms of the language. Dates, times and numbers are written its way.
+- In a language read from right to left the whole layout mirrors, and left and right on the remote follow what is on screen. A video and its time line stay as they are.
+
+**Check:** set the device to a language there are no texts for, and one that is only half translated. Set it to one read from right to left, and move through the home screen, a page of a title, the search and a video.
