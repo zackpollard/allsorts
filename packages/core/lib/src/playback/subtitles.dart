@@ -11,6 +11,8 @@ class SubtitleCue {
 
   /// As the file has it, with its styling codes.
   final String text;
+
+  bool get isAtTop => _placedAtTop.hasMatch(text);
 }
 
 /// What sets one voice apart from another. The colour is `0xRRGGBB`, or null when the file has none.
@@ -136,7 +138,7 @@ class SubtitleText {
 
 /// Subtitle text from the server, timed by us so it behaves the same everywhere.
 class Subtitles {
-  Subtitles(List<SubtitleCue> cues) : _cues = [...cues]..sort((a, b) => a.start.compareTo(b.start));
+  Subtitles(List<SubtitleCue> cues) : _cues = _cutTails([...cues]..sort((a, b) => a.start.compareTo(b.start)));
 
   static Future<Subtitles> load(
     JellyfinClient client, {
@@ -159,6 +161,29 @@ class Subtitles {
 
   final List<SubtitleCue> _cues;
 
+  /// A line that is still there for a moment when the next one comes would jump up and be gone. People who talk at the
+  /// same time overlap for longer.
+  static List<SubtitleCue> _cutTails(List<SubtitleCue> cues) => [
+    for (final (index, cue) in cues.indexed)
+      SubtitleCue(
+        start: cue.start,
+        end:
+            cues
+                .skip(index + 1)
+                .takeWhile((next) => next.start < cue.end)
+                .where((next) => _isTail(cue, next))
+                .firstOrNull
+                ?.start ??
+            cue.end,
+        text: cue.text,
+      ),
+  ];
+
+  static bool _isTail(SubtitleCue cue, SubtitleCue next) {
+    final tail = cue.end - next.start;
+    return tail < _longestTail && tail < next.start - cue.start && next.end > cue.end && next.isAtTop == cue.isAtTop;
+  }
+
   /// Overlapping lines are shown together, earliest first.
   ({SubtitleWords main, SubtitleWords top}) at(Duration position) {
     // Styled files repeat a line for its shadow or glow, so every text is taken once.
@@ -167,7 +192,7 @@ class Subtitles {
     for (final cue in _cues.takeWhile((cue) => cue.start <= position)) {
       if (position < cue.end) {
         final words = SubtitleWords.read(cue.text);
-        (_placedAtTop.hasMatch(cue.text) ? top : main).putIfAbsent(words.text, () => words);
+        (cue.isAtTop ? top : main).putIfAbsent(words.text, () => words);
       }
     }
     return (
@@ -194,6 +219,7 @@ class Subtitles {
 }
 
 const _mostSigns = 4;
+const _longestTail = Duration(seconds: 1);
 
 final _placedAtTop = RegExp(r'\{[^}]*\\(?:an[789]|a[567](?!\d)|pos|move)');
 

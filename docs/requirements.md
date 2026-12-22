@@ -155,6 +155,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The client draws text itself, so that size, colour, background, edge and height can be chosen, and the video need not be converted. Only subtitles that are pictures are drawn in by the server.
 - Subtitles in formats with a layout, such as ASS, are shown as readable text. Signs that belong at the top stay at the top.
 - Italics, bold letters and, in SRT, the colours of the file are kept, because they tell who speaks and from where. A colour too dark to read is made lighter. Whoever chooses a colour gets that one for everything.
+- A line that would stay for less than a second after the next one has come goes when that one comes. People who talk at the same time are shown together.
 - A second language can be shown together with the first, smaller and above it.
 - The timing can be shifted while watching. The shift belongs to this track of this file, and is there again the next time.
 - While a menu is open the subtitles move beside it.

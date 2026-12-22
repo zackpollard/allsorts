@@ -1834,6 +1834,30 @@ void main() {
       });
     }
 
+    // The older line is on from 10 s, and seen at the end of each time.
+    for (final (why, older, newer, end) in [
+      ('a short tail is cut', (10.0, 13.3, 'One'), (13.0, 16.0, 'Two'), 13.0),
+      ('two people talk', (10.0, 14.0, 'One'), (13.0, 16.0, 'Two'), 14.0),
+      ('the newer line is gone first', (10.0, 13.5, 'One'), (13.0, 13.4, 'Two'), 13.5),
+      ('a line would hardly be seen', (10.0, 10.8, 'One'), (10.2, 13.0, 'Two'), 10.8),
+      ('one of them is at the top', (10.0, 13.3, r'{\an8}One'), (13.0, 16.0, 'Two'), 13.3),
+      ('they only touch', (10.0, 13.0, 'One'), (13.0, 16.0, 'Two'), 13.0),
+    ]) {
+      test('show a line until $end s when $why', () {
+        SubtitleCue cue((double, double, String) times) => SubtitleCue(
+          start: Duration(milliseconds: (times.$1 * 1000).round()),
+          end: Duration(milliseconds: (times.$2 * 1000).round()),
+          text: times.$3,
+        );
+        final sut = Subtitles([cue(newer), cue(older)]);
+        bool isShown(Duration at) => '${sut.at(at).top}\n${sut.at(at).main}'.contains('One');
+
+        final last = Duration(milliseconds: (end * 1000).round());
+        expect(isShown(last - const Duration(milliseconds: 1)), isTrue);
+        expect(isShown(last), isFalse);
+      });
+    }
+
     for (final (second, next) in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 8), (8, 20), (31, null)]) {
       test('know what comes after $second s', () {
         expect(newSubtitles().changeAfter(Duration(seconds: second))?.inSeconds, next);
