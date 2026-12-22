@@ -94,10 +94,16 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     super.dispose();
   }
 
+  /// Someone did something here with their phone. Returns whether they have to say who they are first.
+  bool _isAsking() {
+    _services.noticePress(_session);
+    return _session.isOver;
+  }
+
   @override
   bool press(RemoteButton button) {
     // The first press only takes the screensaver away, as it does on the remote in the room.
-    if (_services.idle.touch()) {
+    if (_services.noticePress(_session)) {
       return true;
     }
 
@@ -112,7 +118,10 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   @override
   void type(String text) {
-    _services.idle.touch();
+    if (_isAsking()) {
+      return;
+    }
+
     for (var i = 0; i < _longestText; i++) {
       final isUsed = _offer(
         const KeyDownEvent(
@@ -152,7 +161,10 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   @override
   void open(Place place) {
-    _services.idle.touch();
+    if (_isAsking()) {
+      return;
+    }
+
     _navigator.popUntil((route) => route.isFirst);
     _session.places.add(place);
   }

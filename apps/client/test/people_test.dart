@@ -19,6 +19,7 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
@@ -72,6 +73,15 @@ void main() {
       await ctx.settle(away);
       showApp(tester);
       await tester.pump();
+    }
+
+    Future<void> pressOnPhone(TestContext ctx, String name, [Map<String, String> arguments = const {}]) async {
+      // This server never says anything, so the line to it is opened again and again.
+      while (!ctx.socket.isOpen) {
+        await ctx.settle();
+      }
+      ctx.socket.emit(SessionMessageType.generalCommand, {'Name': name, 'Arguments': arguments});
+      await ctx.settle();
     }
 
     testWidgets('finds the only person still there, without a question', (tester) async {
@@ -158,6 +168,41 @@ void main() {
       await ctx.press([select]);
 
       expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    for (final (name, arguments) in [
+      ('MoveDown', const <String, String>{}),
+      ('Back', const <String, String>{}),
+      ('GoToSettings', const <String, String>{}),
+      ('SendString', {'String': 'harbour'}),
+    ]) {
+      testWidgets('takes the PIN when it is $name from a phone', (tester) async {
+        final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+        await ctx.press([select]);
+        await ctx.type('1234');
+        await ctx.settle(const Duration(minutes: 30));
+
+        await pressOnPhone(ctx, name, arguments);
+
+        expect(find.byType(PeopleScreen), findsOneWidget);
+        expect(find.byType(HomeShell), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('takes no PIN from someone who was busy on a phone', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      for (var i = 0; i < 3; i++) {
+        await ctx.settle(const Duration(minutes: 4));
+        await pressOnPhone(ctx, 'MoveDown');
+      }
+
+      await ctx.press([down]);
+
+      expect(find.byType(HomeShell), findsOneWidget);
       await ctx.finish();
     });
 
