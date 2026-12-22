@@ -10,24 +10,44 @@ import '../shared/lan_discovery.dart';
 import '../shared/playlist_relay.dart';
 import 'tizen_capabilities.dart';
 import 'tizen_player.dart';
+import 'tv_facts.dart';
 
 class TizenPlatform implements ClientPlatform {
   TizenPlatform._({required this.deviceName, required this.store, required this.capabilities});
 
-  /// Answered by `tizen/App.cs`, because only the .NET side can ask the TV.
-  static const _device = MethodChannel('client/device');
+  static const _device = TvDevice();
 
-  static Future<TizenPlatform> load() async {
-    final facts = (await _device.invokeMapMethod<String, String>('describe')) ?? const {};
-    final directory = facts['dataDirectory'];
+  static Future<TizenPlatform> load(Logger logger) async {
+    final facts = await _device.describe();
+    final directory = facts['dataDirectory'] as String?;
     if (directory == null) {
       throw StateError('The TV did not name a data directory');
     }
 
+    final store = await FileStore.open(Directory(directory));
+    final software = facts['software'] as String? ?? '';
+    final model = facts['model'] as String? ?? '';
+    TvDecoders? decoders;
+    try {
+      decoders = await _device.askDecoders(
+        video: videoQuestions,
+        sound: soundQuestions,
+        store: store,
+        software: software,
+      );
+    } on Exception catch (error, stack) {
+      logger.error('The TV was not asked what it decodes', error, stack);
+    }
     return TizenPlatform._(
-      deviceName: 'Samsung TV ${facts['model'] ?? ''}'.trim(),
-      store: await FileStore.open(Directory(directory)),
-      capabilities: tizenCapabilities(facts['platformVersion'] ?? ''),
+      deviceName: 'Samsung TV $model'.trim(),
+      store: store,
+      capabilities: tizenCapabilities(
+        TvFacts(
+          platformVersion: facts['platformVersion'] as String? ?? '',
+          panelWidth: facts['panelWidth'] as int?,
+          decoders: decoders,
+        ),
+      ),
     );
   }
 

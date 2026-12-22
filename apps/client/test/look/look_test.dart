@@ -10,6 +10,7 @@ import 'package:client/licences.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/shared/playlist_relay.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
+import 'package:client/platform/tizen/tv_facts.dart';
 import 'package:client/scope.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
@@ -163,7 +164,7 @@ class LookPlatform extends FakePlatform {
   final player = _ClockPlayer();
 
   @override
-  PlaybackCapabilities get capabilities => tizenCapabilities('6.0');
+  PlaybackCapabilities get capabilities => tizenCapabilities(const TvFacts(platformVersion: '6.0'));
 }
 
 class _ClockPlayer extends FakePlayer {

@@ -32,7 +32,7 @@ void main() {
       DevBridge(Uri.parse(devBridgeUrl), logger).start();
     }
 
-    final platform = await TizenPlatform.load();
+    final platform = await TizenPlatform.load(logger);
     final services = _newServices(platform, logger);
     await loadStrings(services.readingOf(services.accounts.active.value));
     runApp(ClientApp(services: services));

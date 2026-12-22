@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using Tizen.Applications;
 using Tizen.Flutter.Embedding;
@@ -13,24 +14,46 @@ namespace Runner
 
             GeneratedPluginRegistrant.RegisterPlugins(this);
             NumberKeys.Grab(View);
-            new MethodChannel("client/device").SetMethodCallHandler(Describe);
+            new MethodChannel("client/device").SetMethodCallHandler(Answer);
         }
 
-        private static object Describe(MethodCall call)
+        private static object Answer(MethodCall call)
         {
-            if (call.Method != "describe")
+            switch (call.Method)
             {
-                throw new MissingPluginException();
+                case "describe":
+                    return Describe();
+                case "decoders":
+                    return Decoders.Ask((IDictionary)call.Arguments);
+                default:
+                    throw new MissingPluginException();
             }
+        }
 
-            Information.TryGetValue("http://tizen.org/system/model_name", out string model);
-            Information.TryGetValue("http://tizen.org/feature/platform.version", out string version);
-            return new Dictionary<string, string>
+        /// <summary>Leaves out what the TV does not say, which is not the same as no.</summary>
+        private static Dictionary<string, object> Describe()
+        {
+            var facts = new Dictionary<string, object>
             {
                 ["dataDirectory"] = Application.Current.DirectoryInfo.Data,
-                ["model"] = model ?? "",
-                ["platformVersion"] = version ?? "",
             };
+            if (Information.TryGetValue("http://tizen.org/system/model_name", out string model))
+            {
+                facts["model"] = model;
+            }
+            if (Information.TryGetValue("http://tizen.org/feature/platform.version", out string version))
+            {
+                facts["platformVersion"] = version;
+            }
+            if (Information.TryGetValue("http://tizen.org/system/build.string", out string software))
+            {
+                facts["software"] = software;
+            }
+            if (Information.TryGetValue("com.samsung/featureconf/panel_resolution_width", out int width))
+            {
+                facts["panelWidth"] = width;
+            }
+            return facts;
         }
 
         static void Main(string[] args)

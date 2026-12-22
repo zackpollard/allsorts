@@ -1,0 +1,89 @@
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+
+/// Whether the TV's chip decodes video like this.
+typedef VideoQuestion = ({String codec, int bits, int width, int height, int perSecond});
+
+/// Everything the TV said yes to, in its own names for codecs.
+class TvDecoders {
+  const TvDecoders({required this.video, required this.sound});
+
+  final Set<VideoQuestion> video;
+  final Set<String> sound;
+}
+
+/// What a TV says about itself. Null means that it did not say.
+class TvFacts {
+  const TvFacts({this.platformVersion = '', this.panelWidth, this.decoders});
+
+  final String platformVersion;
+  final int? panelWidth;
+  final TvDecoders? decoders;
+}
+
+/// The TV itself, reached through `tizen/App.cs`, because only the .NET side can ask it.
+class TvDevice {
+  const TvDevice();
+
+  static const _channel = MethodChannel('client/device');
+  static const _askingKey = 'asking_for_decoders';
+  static const _maxTries = 2;
+
+  /// Something every TV decodes, and something none does. A list that says otherwise means something else by it.
+  static const _known = (codec: 'HEVC', bits: 8, width: 1920, height: 1080, perSecond: 30);
+  static const _unknown = (codec: 'NONE', bits: 8, width: 1920, height: 1080, perSecond: 30);
+  static const _knownSound = 'AAC';
+
+  Future<Map<String, Object?>> describe() async =>
+      (await _channel.invokeMapMethod<String, Object?>('describe')) ?? const {};
+
+  /// Null when the TV has no list of its decoders, or one that cannot be read.
+  ///
+  /// How to read it is written down nowhere, so on some TV the question might end the app. After that has
+  /// happened, such a TV is not asked again until its [software] changes.
+  Future<TvDecoders?> askDecoders({
+    required List<VideoQuestion> video,
+    required List<String> sound,
+    required KeyValueStore store,
+    required String software,
+  }) async {
+    final last = store.read(_askingKey)?.split('|');
+    final tries = last?.first == software ? int.tryParse(last!.last) ?? 0 : 0;
+    if (tries >= _maxTries) {
+      return null;
+    }
+
+    await store.write(_askingKey, '$software|${tries + 1}');
+    final decoders = await _ask(video: video, sound: sound);
+    await store.write(_askingKey, null);
+    return decoders;
+  }
+
+  Future<TvDecoders?> _ask({required List<VideoQuestion> video, required List<String> sound}) async {
+    final allVideo = [_known, _unknown, ...video];
+    final allSound = [_knownSound, _unknown.codec, ...sound];
+    final answers = await _channel.invokeMapMethod<String, List<Object?>>('decoders', {
+      'video': [
+        for (final question in allVideo)
+          [question.codec, question.bits, question.width, question.height, question.perSecond],
+      ],
+      'sound': allSound,
+    });
+    if (answers == null) {
+      return null;
+    }
+
+    final decoders = TvDecoders(
+      video: _acceptedOf(allVideo, answers['video']),
+      sound: _acceptedOf(allSound, answers['sound']),
+    );
+    final knowsKnown = decoders.video.contains(_known) && decoders.sound.contains(_knownSound);
+    final knowsUnknown = decoders.video.contains(_unknown) || decoders.sound.contains(_unknown.codec);
+    return knowsKnown && !knowsUnknown ? decoders : null;
+  }
+
+  Set<T> _acceptedOf<T>(List<T> questions, List<Object?>? answers) => {
+    for (final (index, question) in questions.indexed)
+      if (answers?.elementAtOrNull(index) == true) question,
+  };
+}

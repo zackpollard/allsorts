@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/platform/tizen/tizen_player.dart';
+import 'package:client/platform/tizen/tv_facts.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
+
+import 'harness.dart';
 
 class _FakeTizen extends tizen.VideoPlayerPlatform {
   final log = <String>[];
@@ -137,8 +141,155 @@ void main() {
   group('tizenCapabilities', () {
     for (final (version, limit) in [('5.5', 32), ('6.0', 32), ('6.5', null), ('10.0', null), ('', 32)]) {
       test('allows ${limit ?? 'any number of'} tracks on version "$version"', () {
-        expect(tizenCapabilities(version).maxStreams, limit);
+        expect(tizenCapabilities(TvFacts(platformVersion: version)).maxStreams, limit);
       });
     }
+
+    /// What a TV says yes to: each codec up to a size, a depth, and so many pictures a second at each width.
+    PlaybackCapabilities answering(
+      Map<String, ({int width, int bits, Map<int, int> rates})> video, {
+      List<String> sound = const ['AAC'],
+    }) => tizenCapabilities(
+      TvFacts(
+        decoders: TvDecoders(
+          video: {
+            for (final question in videoQuestions)
+              if (video[question.codec] case final decoder?
+                  when question.width <= decoder.width &&
+                      question.bits <= decoder.bits &&
+                      question.perSecond <= decoder.rates[question.width]!)
+                question,
+          },
+          sound: {...sound},
+        ),
+      ),
+    );
+    VideoSupport? find(PlaybackCapabilities capabilities, String codec) =>
+        capabilities.video.where((video) => video.codec == codec).firstOrNull;
+
+    test('goes as far as the TV says for each codec', () {
+      final capabilities = answering({
+        'HEVC': (width: 4096, bits: 10, rates: {1920: 120, 3840: 120, 4096: 60}),
+        'H264': (width: 3840, bits: 8, rates: {1920: 60, 3840: 30}),
+      });
+
+      final (hevc, h264) = (find(capabilities, 'hevc')!, find(capabilities, 'h264')!);
+      expect((hevc.maxWidth, hevc.maxHeight, hevc.maxBitDepth), (4096, 2160, 10));
+      expect(hevc.rates, [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)]);
+      expect((h264.maxWidth, h264.maxHeight, h264.maxBitDepth), (3840, 2160, 8));
+      expect(h264.rates, [(above: 0, perSecond: 60), (above: 1920, perSecond: 30)]);
+      expect(capabilities.video, hasLength(2));
+    });
+
+    test('keeps to the levels of a TV without 4K', () {
+      final capabilities = answering({
+        'HEVC': (width: 1920, bits: 10, rates: {1920: 60}),
+        'H264': (width: 1920, bits: 8, rates: {1920: 60}),
+      });
+
+      final (hevc, h264) = (find(capabilities, 'hevc')!, find(capabilities, 'h264')!);
+      expect((hevc.maxWidth, hevc.maxHeight, hevc.maxLevel), (1920, 1080, 123));
+      expect((h264.maxWidth, h264.maxHeight, h264.maxLevel), (1920, 1080, 42));
+      expect(h264.rates, [(above: 0, perSecond: 60)]);
+    });
+
+    test('knows where the player and the chip differ about sound', () {
+      final sound = answering({}, sound: ['AAC', 'E-AC3', 'MPEG', 'TrueHD']).audioCodecs;
+
+      expect(sound, ['aac', 'eac3', 'mp3', 'mp2', 'flac']);
+    });
+
+    test('never takes Dolby Vision that has no other picture in it', () {
+      final capabilities = tizenCapabilities(const TvFacts());
+
+      final ranges = [for (final video in capabilities.video) ...video.ranges.followedBy(video.rangesInFiles)];
+      expect(ranges, contains(VideoRangeType.doviWithEL));
+      expect(ranges, isNot(contains(VideoRangeType.dovi)));
+    });
+
+    for (final (panel, width) in [(null, 3840), (3840, 3840), (7680, 3840), (1920, 1920), (1366, 1920)]) {
+      test('goes by what Samsung publishes when a TV with a panel of $panel does not answer', () {
+        final capabilities = tizenCapabilities(TvFacts(panelWidth: panel));
+
+        expect(find(capabilities, 'hevc')!.maxWidth, width);
+        expect(find(capabilities, 'mpeg2video')!.maxWidth, 1920);
+        expect(capabilities.audioCodecs, containsAll(['aac', 'eac3', 'flac', 'opus']));
+      });
+    }
+  });
+
+  group('askDecoders', () {
+    const hevc = (codec: 'HEVC', bits: 10, width: 3840, height: 2160, perSecond: 60);
+    const vp9 = (codec: 'VP9', bits: 10, width: 3840, height: 2160, perSecond: 60);
+    late MemoryStore store;
+    late List<Object?> asked;
+
+    void answer(Object? Function(List<Object?> video, List<Object?> sound) answers) {
+      asked = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('client/device'),
+        (call) async {
+          asked.add(call.method);
+          final questions = call.arguments as Map<Object?, Object?>;
+          return answers(questions['video']! as List<Object?>, questions['sound']! as List<Object?>);
+        },
+      );
+    }
+
+    Future<TvDecoders?> ask({String software = 'one'}) => const TvDevice().askDecoders(
+      video: const [hevc, vp9],
+      sound: const ['AC3', 'DTS'],
+      store: store,
+      software: software,
+    );
+    Map<String, List<bool>> honest(List<Object?> video, List<Object?> sound) => {
+      'video': [for (final question in video.cast<List<Object?>>()) question.first == 'HEVC'],
+      'sound': [for (final codec in sound) codec == 'AAC' || codec == 'AC3'],
+    };
+
+    setUp(() => store = MemoryStore());
+
+    test('returns what the TV said yes to', () async {
+      answer(honest);
+
+      final decoders = (await ask())!;
+
+      expect(decoders.video, contains(hevc));
+      expect(decoders.video, isNot(contains(vp9)));
+      expect(decoders.sound, contains('AC3'));
+      expect(decoders.sound, isNot(contains('DTS')));
+      expect(store.values, isEmpty);
+    });
+
+    for (final (name, isYes) in [('yes', true), ('no', false)]) {
+      test('takes a TV that says $name to everything for one that does not answer', () async {
+        answer(
+          (video, sound) => {
+            'video': [for (final _ in video) isYes],
+            'sound': [for (final _ in sound) isYes],
+          },
+        );
+
+        expect(await ask(), isNull);
+      });
+    }
+
+    test('returns nothing on a TV without a list', () async {
+      answer((_, _) => null);
+
+      expect(await ask(), isNull);
+    });
+
+    test('stops asking a TV where the app ended twice over it, until the TV has new software', () async {
+      answer((_, _) => throw PlatformException(code: 'ended'));
+      for (var start = 0; start < 3; start++) {
+        await ask().then<void>((_) {}, onError: (_) {});
+      }
+      expect(asked, hasLength(2));
+
+      answer(honest);
+      expect(await ask(), isNull);
+      expect(await ask(software: 'two'), isNotNull);
+    });
   });
 }
