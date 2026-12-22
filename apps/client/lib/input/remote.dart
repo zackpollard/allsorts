@@ -37,11 +37,12 @@ final _keys = {
 ///
 /// A whole shelf or grid is one area that moves its own highlight. That keeps
 /// focus predictable however long the list is and whatever has been scrolled away.
-class RemoteArea extends StatelessWidget {
+class RemoteArea extends StatefulWidget {
   const RemoteArea({
     super.key,
     required this.onPress,
     required this.child,
+    this.onHold,
     this.focusNode,
     this.isAutofocused = false,
     this.canFocus = true,
@@ -52,6 +53,9 @@ class RemoteArea extends StatelessWidget {
 
   /// Returns whether the press was used. Unused presses go to the area around this one.
   final bool Function(RemotePress press) onPress;
+
+  /// Called when select is held down. With this, select itself counts only once it is let go.
+  final VoidCallback? onHold;
   final Widget child;
   final FocusNode? focusNode;
   final bool isAutofocused;
@@ -63,35 +67,66 @@ class RemoteArea extends StatelessWidget {
   final VoidCallback? onErase;
 
   @override
+  State<RemoteArea> createState() => _RemoteAreaState();
+}
+
+class _RemoteAreaState extends State<RemoteArea> {
+  /// Select went down here and has not been let go or held yet.
+  bool _isSelecting = false;
+
+  @override
   Widget build(BuildContext context) => Focus(
-    focusNode: focusNode,
-    autofocus: isAutofocused,
-    canRequestFocus: canFocus,
-    onFocusChange: onFocusChange,
+    focusNode: widget.focusNode,
+    autofocus: widget.isAutofocused,
+    canRequestFocus: widget.canFocus,
+    onFocusChange: _onFocusChange,
     onKeyEvent: (_, event) => _handle(event) ? KeyEventResult.handled : KeyEventResult.ignored,
-    child: child,
+    child: widget.child,
   );
 
+  void _onFocusChange(bool hasFocus) {
+    _isSelecting = false;
+    widget.onFocusChange?.call(hasFocus);
+  }
+
   bool _handle(KeyEvent event) {
+    final key = _keys[event.logicalKey];
+    if (key == RemoteKey.select && widget.onHold != null) {
+      return _select(event);
+    }
+
     if (event is KeyUpEvent) {
       return false;
     }
 
-    if (_keys[event.logicalKey] case final RemoteKey key) {
-      return onPress(RemotePress(key, isRepeat: event is KeyRepeatEvent));
+    if (key != null) {
+      return widget.onPress(RemotePress(key, isRepeat: event is KeyRepeatEvent));
     }
 
-    if (event.logicalKey == LogicalKeyboardKey.backspace && onErase != null) {
-      onErase!();
+    if (event.logicalKey == LogicalKeyboardKey.backspace && widget.onErase != null) {
+      widget.onErase!();
       return true;
     }
 
     final character = event.character;
-    if (onCharacter == null || character == null || character.isEmpty || character.codeUnitAt(0) < 0x20) {
+    if (widget.onCharacter == null || character == null || character.isEmpty || character.codeUnitAt(0) < 0x20) {
       return false;
     }
 
-    onCharacter!(character);
+    widget.onCharacter!(character);
+    return true;
+  }
+
+  bool _select(KeyEvent event) {
+    final wasSelecting = _isSelecting;
+    _isSelecting = event is KeyDownEvent;
+    if (event is KeyRepeatEvent && wasSelecting) {
+      widget.onHold!();
+    }
+    if (event is KeyUpEvent && wasSelecting) {
+      return widget.onPress(const RemotePress(RemoteKey.select, isRepeat: false));
+    }
+
     return true;
   }
 }

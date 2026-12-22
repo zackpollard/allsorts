@@ -1,0 +1,145 @@
+import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
+import '../input/remote.dart';
+import '../theme.dart';
+
+/// Things side by side, as one stop for the remote. Keeps its place when you leave and come back.
+class CardRow extends StatefulWidget {
+  const CardRow({
+    super.key,
+    required this.count,
+    required this.extent,
+    required this.height,
+    required this.builder,
+    required this.onSelect,
+    this.onHold,
+    this.onHighlight,
+    this.onFocusChange,
+    this.focusNode,
+    this.isAutofocused = false,
+    this.initialIndex = 0,
+    this.isCentred = false,
+  });
+
+  final int count;
+
+  /// Width of one card with the gap after it.
+  final double extent;
+  final double height;
+  final Widget Function(BuildContext context, int index, {required bool isFocused}) builder;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onHold;
+
+  /// Called for the highlighted card whenever the row has focus.
+  final ValueChanged<int>? onHighlight;
+  final ValueChanged<bool>? onFocusChange;
+  final FocusNode? focusNode;
+  final bool isAutofocused;
+  final int initialIndex;
+
+  /// Puts a row that is shorter than the screen in the middle.
+  final bool isCentred;
+
+  @override
+  State<CardRow> createState() => _CardRowState();
+}
+
+class _CardRowState extends State<CardRow> {
+  late int _index = widget.initialIndex;
+  late final _scroll = ScrollController(initialScrollOffset: widget.initialIndex * widget.extent);
+  bool _hasFocus = false;
+
+  @override
+  void didUpdateWidget(CardRow old) {
+    super.didUpdateWidget(old);
+    // Things leave the row, such as a film once watched, so the highlighted one may be gone.
+    _index = _index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
+    if (_hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.left when _index > 0:
+        _highlight(_index - 1);
+      case RemoteKey.right when _index < widget.count - 1:
+        _highlight(_index + 1);
+      case RemoteKey.left || RemoteKey.right:
+        break;
+      case RemoteKey.select when widget.count > 0:
+        if (!press.isRepeat) {
+          widget.onSelect(_index);
+        }
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  void _highlight(int index) {
+    setState(() => _index = index);
+    _scroll.animateTo(
+      (index * widget.extent).clamp(0, _scroll.position.maxScrollExtent),
+      duration: scrollDuration,
+      curve: Curves.easeOutCubic,
+    );
+    _announce();
+  }
+
+  void _announce() {
+    if (mounted && widget.count > 0) {
+      widget.onHighlight?.call(_index);
+    }
+  }
+
+  void _onFocusChange(bool hasFocus) {
+    setState(() => _hasFocus = hasFocus);
+    widget.onFocusChange?.call(hasFocus);
+    if (hasFocus) {
+      _announce();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    focusNode: widget.focusNode,
+    isAutofocused: widget.isAutofocused,
+    onPress: _onPress,
+    onHold: widget.onHold == null ? null : () => widget.onHold!(_index),
+    onFocusChange: _onFocusChange,
+    child: SizedBox(
+      height: widget.height,
+      child: Align(
+        alignment: widget.isCentred ? Alignment.center : Alignment.centerLeft,
+        child: ListView.builder(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          shrinkWrap: widget.isCentred,
+          // Focused cards grow past the edge of the row.
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+          itemExtent: widget.extent,
+          itemCount: widget.count,
+          itemBuilder: (context, index) => Align(
+            alignment: Alignment.topLeft,
+            child: GestureDetector(
+              onTap: () {
+                _highlight(index);
+                widget.onSelect(index);
+              },
+              child: widget.builder(context, index, isFocused: _hasFocus && index == _index),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
