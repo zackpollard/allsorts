@@ -26,6 +26,7 @@ class _ReadingPageState extends State<ReadingPage> {
   static const _step = 260.0;
 
   final _scroll = ScrollController();
+  double _target = 0;
 
   @override
   void dispose() {
@@ -43,14 +44,9 @@ class _ReadingPageState extends State<ReadingPage> {
       return false;
     }
 
-    final target = _scroll.offset + direction * _step;
-    unawaited(
-      _scroll.animateTo(
-        target.clamp(0, _scroll.position.maxScrollExtent),
-        duration: scrollDuration,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    // Presses that come while it still moves count too.
+    _target = (_target + direction * _step).clamp(0, _scroll.position.maxScrollExtent);
+    unawaited(_scroll.animateTo(_target, duration: scrollDuration, curve: Curves.easeOutCubic));
     return true;
   }
 
