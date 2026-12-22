@@ -163,12 +163,16 @@ void main() {
   });
 
   group('a jump back in a video that comes in pieces of six seconds', () {
-    Future<(TestContext, FakeRelay)> play({Duration from = Duration.zero, bool isDown = false}) async {
+    (TestContext, FakeRelay) newContext() {
       final relay = FakeRelay()
         ..seconds = List.filled(200, 6)
-        ..isComplete = true
-        ..isDown = isDown;
-      final ctx = TestContext(isDirect: false, relay: relay);
+        ..isComplete = true;
+      return (TestContext(isDirect: false, relay: relay), relay);
+    }
+
+    Future<(TestContext, FakeRelay)> play({Duration from = Duration.zero, bool isDown = false}) async {
+      final (ctx, relay) = newContext();
+      relay.isDown = isDown;
       await ctx.sut.start(ctx.item, from: from);
       await ctx.settle();
       return (ctx, relay);
@@ -231,6 +235,35 @@ void main() {
 
       expect(ctx.player.current.log, contains('seek 50'));
       expect(relay.reads, isEmpty);
+    });
+
+    for (final (name, canEndLater, place) in [('', false, 84), (' for a group, which can wait there', true, 86)]) {
+      test('goes to $place when it is made while the video begins$name', () async {
+        final (ctx, _) = newContext();
+        ctx.player.stuckSeeks = 1;
+        unawaited(ctx.sut.start(ctx.item, from: const Duration(seconds: 96)));
+        await ctx.settle();
+
+        await ctx.sut.seekTo(const Duration(seconds: 86), canEndLater: canEndLater);
+        ctx.player.current.holdSeek!.complete();
+        await ctx.settle();
+
+        expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 96', 'seek $place']);
+        expect(ctx.sut.position.value, Duration(seconds: place));
+      });
+    }
+
+    test('goes to the start of a piece when it is made before the pieces are known', () async {
+      final (ctx, relay) = newContext();
+      relay.holdReads = Completer();
+      unawaited(ctx.sut.start(ctx.item, from: const Duration(seconds: 96)));
+      await ctx.settle();
+
+      await ctx.sut.seekTo(const Duration(seconds: 86));
+      relay.holdReads!.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.log.last, 'seek 84');
     });
 
     test('misses nothing of a video that goes on where someone stopped', () async {

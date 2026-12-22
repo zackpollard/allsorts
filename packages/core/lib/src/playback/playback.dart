@@ -1155,7 +1155,7 @@ class Playback {
     }
     // A seek made while loading moved the position after it was used.
     if (position.value != _openedAt) {
-      unawaited(seekTo(position.value));
+      unawaited(_jumpTo(position.value));
     }
     // These can take minutes, and nothing else has to wait for them.
     unawaited(_loadSubtitles());
@@ -1169,7 +1169,7 @@ class Playback {
 
   Future<void> _begin(PlayerSession session, bool Function() isStale) async {
     if (session is! GrowingSession) {
-      final wanted = position.value;
+      final wanted = _backTo = position.value;
       _openedAt = await _findStart(wanted);
       if (isStale()) {
         return;
@@ -1179,7 +1179,6 @@ class Playback {
         position.value = _openedAt;
       }
       if (_openedAt > Duration.zero) {
-        _backTo = wanted;
         _noteJump(session, to: _openedAt);
         await session.seek(_openedAt);
       }
