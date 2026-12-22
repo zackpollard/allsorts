@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/live_controls.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -53,6 +56,56 @@ void main() {
     // It began ten minutes ago, and the picture is at the first of the two minutes that have come in.
     expect(track.span.shareOf(track.position), closeTo(8 / 60, 0.01));
     await ctx.finish();
+  });
+
+  group('the server hears that nobody watches before the line to it goes away', () {
+    final leavings = <String, Future<void> Function(WidgetTester)>{
+      'when the app goes out of sight': (tester) async => hideApp(tester),
+      'when somebody else is next': (tester) => tester.pumpWidget(const SizedBox()),
+    };
+    for (final MapEntry(key: name, value: leave) in leavings.entries) {
+      testWidgets(name, (tester) async {
+        final ctx = await watch(LiveTvServer(tester));
+        final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
+
+        await leave(tester);
+        await tester.pump();
+        expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+        expect(ctx.socket.isOpen, isTrue);
+
+        last.complete(null);
+        await tester.pump();
+        expect(ctx.socket.isOpen, isFalse);
+        showApp(tester);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('unless somebody is back by then', (tester) async {
+      final ctx = await watch(LiveTvServer(tester));
+      final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
+
+      hideApp(tester);
+      await tester.pump();
+      showApp(tester);
+      last.complete(null);
+      await ctx.settle();
+
+      expect(ctx.socket.isOpen, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('and not for ever', (tester) async {
+      final ctx = await watch(LiveTvServer(tester));
+      ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
+
+      hideApp(tester);
+      await ctx.settle(lastReportLimit * 2);
+
+      expect(ctx.socket.isOpen, isFalse);
+      showApp(tester);
+      await ctx.finish();
+    });
   });
 
   testWidgets('goes on to the next programme by itself', (tester) async {

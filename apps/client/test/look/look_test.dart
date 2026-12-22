@@ -52,6 +52,7 @@ class _PrintLogger implements Logger {
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
+/// `hide` and `show` leave the app and come back to it.
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs.
 void main() {
@@ -124,6 +125,10 @@ void main() {
           await wait(2);
         case 'back':
           await binding.handlePopRoute();
+        case 'hide':
+          hideApp(tester);
+        case 'show':
+          showApp(tester);
         case 'hold':
           await tester.sendKeyDownEvent(_keys[rest.first]!);
           for (var i = 0; i < 10 * double.parse(rest.elementAtOrNull(1) ?? '1'); i++) {
@@ -152,7 +157,8 @@ void main() {
       await wait(0.4);
     }
     await tester.pumpWidget(const SizedBox());
-    await wait(0.5);
+    // The server ends the recording of a channel when the line goes away before it has dealt with the last report.
+    await wait(lastReportLimit.inSeconds.toDouble());
   });
 }
 

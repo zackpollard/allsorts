@@ -121,9 +121,13 @@ class Session {
 
   /// The server has to hear where they stopped while it still knows them.
   Future<void> signOut() async {
-    await player.close().then((_) => player.playback.reported).timeout(lastReportLimit, onTimeout: () {});
+    await untilReported(player.close());
     await _services.signOut(account);
   }
+
+  /// Completes when the server knows that the player has stopped, or takes too long to hear it.
+  Future<void> untilReported(Future<void> stop) =>
+      stop.then((_) => player.playback.reported).timeout(lastReportLimit, onTimeout: () {});
 
   /// What this person may do, and their settings on the server.
   late final profile = Profile(client: client, logger: _services.logger);

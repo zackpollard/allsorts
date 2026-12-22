@@ -43,6 +43,9 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   /// Set while the picture moves, or is about to.
   void Function()? _awake;
 
+  /// Whether nobody here needs the line to the server any longer.
+  bool _isLeaving = false;
+
   /// What happened on the server and is not on screen yet.
   LibraryChange? _pending;
 
@@ -70,10 +73,9 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       stop();
     }
     _awake?.call();
-    unawaited(_session.events.close());
     _ticker?.cancel();
     _refresh?.cancel();
-    unawaited(_player.close());
+    unawaited(_hangUp(_player.close()));
     unawaited(_session.theme.stop());
     super.dispose();
   }
@@ -91,13 +93,23 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      unawaited(_player.suspend());
+      unawaited(_hangUp(_player.suspend()));
       unawaited(_session.theme.stop());
-      unawaited(_session.events.close());
     }
     if (state == AppLifecycleState.resumed && !_session.isOver) {
+      _isLeaving = false;
       _player.resume();
       _session.events.open();
+    }
+  }
+
+  /// The server counts someone who hangs up before the last report as two viewers of a channel. With them it takes
+  /// away the stream that a recording needs.
+  Future<void> _hangUp(Future<void> stop) async {
+    _isLeaving = true;
+    await _session.untilReported(stop);
+    if (_isLeaving) {
+      await _session.events.close();
     }
   }
 
