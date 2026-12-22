@@ -53,7 +53,7 @@ class DevBridge {
         final body = await response.transform(utf8.decoder).join();
         if (response.statusCode == HttpStatus.ok) {
           final command = jsonDecode(body) as Map<String, Object?>;
-          final result = await _run(command['name']! as String, command['value'] as String? ?? '');
+          final result = await _try(command['name']! as String, command['value'] as String? ?? '');
           await _post('/done/${command['id']}', 'application/json', utf8.encode(jsonEncode(result)));
         }
       } on IOException {
@@ -62,17 +62,24 @@ class DevBridge {
     }
   }
 
+  /// A wrong command must not end the connection.
+  Future<Map<String, Object?>> _try(String name, String value) async {
+    try {
+      return await _run(name, value);
+    } on Object catch (error) {
+      return {'error': '$error'};
+    }
+  }
+
   Future<Map<String, Object?>> _run(String name, String value) async {
     switch (name) {
       case 'key' when value == 'back':
         _goBack();
-      case 'key' when !_keys.containsKey(value):
-        return {'error': 'There is no key $value'};
       case 'key':
-        _press(_keys[value]!);
+        _press(_find(value));
       case 'hold':
         final [key, count] = value.split(' ');
-        await _hold(_keys[key]!, int.parse(count));
+        await _hold(_find(key), int.parse(count));
       case 'type':
         for (final character in value.split('')) {
           _press(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
@@ -90,6 +97,8 @@ class DevBridge {
       'state': WidgetsBinding.instance.lifecycleState?.name,
     };
   }
+
+  LogicalKeyboardKey _find(String key) => _keys[key] ?? (throw ArgumentError.value(key, 'key', 'Not on the remote'));
 
   /// The same message the TV sends for its Back key.
   void _goBack() => ServicesBinding.instance.channelBuffers.push(
