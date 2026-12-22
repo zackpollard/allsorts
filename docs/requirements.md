@@ -15,14 +15,16 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Back cancels. An unknown number says so, and the channel stays.
 - Numbers with a part after the point, such as 10.1, can be reached. Leading zeros do not matter.
 - Over a video it changes the channel. In the guide and the list it moves to that channel.
+- Not every remote has digits. A button in the guide and over the video opens the same box with keys on the screen.
 
-**Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist. Cancel halfway.
+**Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist. Cancel halfway. Reach one of them with the arrows and OK alone.
 
 ### LTV-2: watch a recording while it is still being made
 
 - It starts at the **beginning** of the recording, not at live.
 - It can be opened from the recordings, from the programme in the guide, and from the channel that is showing it. A programme that is being recorded offers both "from the start" and "live".
-- The time line covers the whole programme and marks how much has been recorded, which keeps growing.
+- The time line covers the whole programme and marks how much has been recorded, which keeps growing. Right after opening, the server is still handing over what it recorded before, for up to half a minute. The line has its full length from the start all the same.
+- "Go to live" gets there during that half minute too. It goes as far as it can at once, and on to live when the rest is there.
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.
 - If the recording ends meanwhile, the video plays on to its end.
@@ -37,6 +39,41 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - The time line shows the programme that belongs to the picture, also after rewinding into the one before.
 
 **Check:** open a channel, wait two minutes, rewind to the start, scrub forward, then go to live. Pause for a minute and carry on.
+
+### LTV-4: from channel to channel
+
+- OK shows what is on and what comes next, with the buttons. It does not pause. A second OK on the time line does.
+- Up and down open the list of channels with what is on each of them, starting at this one.
+- The channel keys show the next channel at once, with its name and programme. Several presses in a row open only the last one.
+- One button leads back to the channel before, and then forth again.
+- The guide opens over the video, which plays on. It goes away when a channel is chosen in it.
+- All of this works while a channel is still opening, and after one could not be opened.
+- A channel may take more than a minute to open. Its name and programme are on the screen meanwhile.
+- The server has the tuner back as soon as someone leaves a channel, also one that was still opening. Most servers have only a few.
+- After an hour of pause the tuner goes back as well. Carrying on opens the channel again.
+
+**Check:** with two tuners, go up five channels quickly, then back to the first. Leave a channel before its picture is there, and see on the server that no tuner is taken. Choose a channel that does not work, and go on from there with the channel keys.
+
+### LTV-5: the guide
+
+- Going up and down stays at the same time, also past programmes of any length.
+- OK on something that is on watches it. On something that comes later it opens its page.
+- What is being recorded asks whether to start at the beginning or live.
+- It stays quick with hundreds of channels: only what is on the screen, and a little around it, is asked for.
+- Channels without a guide can be watched like all others.
+- Someone who comes back from a channel finds the highlight on it.
+
+**Check:** with 200 channels, hold down for five seconds, and right until tomorrow. Go down from a short programme past a long one, and see that the time stays. Do it again on the days when the clocks change.
+
+### LTV-6: recording
+
+- One press on the page of a programme, in its menu, in the guide's menu or over the video records it. A second press takes that back.
+- The series can be recorded too. Its rule says which episodes, on which channels, how many to keep, and how much to add before and after.
+- Stopping something that is being recorded asks first, and says that what is there is kept.
+- Everything on the screen follows at once, also when it was changed in another app.
+- Someone who may not record sees what is recorded, but no buttons for it.
+
+**Check:** record one programme and one series, and see both in the schedule. Take one back in the web app, and see it go from the guide on the TV. Do it all as someone without the right to record.
 
 ### How to rewind where the player cannot
 
