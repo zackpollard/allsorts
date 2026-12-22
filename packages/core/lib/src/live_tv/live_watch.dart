@@ -38,6 +38,9 @@ class LiveWatch {
   BaseItemDto? get previous => _previous;
   BaseItemDto? _previous;
 
+  /// What a group was asked for last, until it is there or has refused.
+  String? _askedId;
+
   Timer? _tune;
   int _steps = 0;
   bool _isStepping = false;
@@ -107,13 +110,19 @@ class LiveWatch {
     _tune?.cancel();
     final hasFailed =
         _player.state.value.phase == QueuePhase.failed || _playback.state.value.phase == PlaybackPhase.failed;
-    if (_player.state.value.item?.id == next.id && !hasFailed) {
+    // A group that is on its way elsewhere has to hear that someone wants to stay.
+    final isStaying = _player.director == null || _askedId == null;
+    if (_player.state.value.item?.id == next.id && !hasFailed && isStaying) {
       return;
     }
 
     if (_player.director != null) {
+      _askedId = next.id;
       // A group that does not take it says nothing. What is on then stays on.
-      _tune = Timer(groupQueueLimit, () => _onQueue(_player.state.value));
+      _tune = Timer(groupQueueLimit, () {
+        _askedId = null;
+        _onQueue(_player.state.value);
+      });
     }
     await _player.play(next);
   }
@@ -135,12 +144,14 @@ class LiveWatch {
     if (item?.type != BaseItemKind.tvChannel) {
       _tune?.cancel();
       _tune = null;
+      _askedId = null;
       channel.value = null;
       return;
     }
 
     if (item!.id != _tuned?.id) {
       _previous = _tuned;
+      _askedId = item.id == _askedId ? null : _askedId;
     }
     _tuned = item;
     if (channel.value == null || !(_tune?.isActive ?? false)) {

@@ -246,6 +246,41 @@ void main() {
       });
     });
 
+    group('going back to the channel that is on', () {
+      Future<List<String?>> goBack({required Future<void> Function(LiveTvContext ctx, HeldTimers timers) after}) async {
+        final timers = HeldTimers();
+        final director = _Director();
+        await timers.run(() async {
+          final ctx = await watching(timers);
+          ctx.queuePlayer.director = director;
+          await ctx.watch.goTo(BaseItemDto(newChannel(2)));
+          await after(ctx, timers);
+
+          await ctx.watch.goTo(ctx.queuePlayer.state.value.item!);
+        });
+        return director.played;
+      }
+
+      test('takes back what the group was asked for', () async {
+        expect(await goBack(after: (_, _) async {}), ['c2', 'c1']);
+      });
+
+      test('asks for nothing once the group has refused the other', () async {
+        expect(await goBack(after: (_, timers) => timers.elapse(groupQueueLimit)), ['c2']);
+      });
+
+      test('asks for nothing once the group is there', () async {
+        final played = await goBack(
+          after: (ctx, _) async {
+            ctx.queuePlayer.queue.replace([BaseItemDto(newChannel(2))]);
+            await ctx.queuePlayer.openPaused(from: Duration.zero);
+          },
+        );
+
+        expect(played, ['c2']);
+      });
+    });
+
     test('someone who goes on meanwhile stays there', () async {
       final timers = HeldTimers();
       await timers.run(() async {
