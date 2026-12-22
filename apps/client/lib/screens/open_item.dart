@@ -17,6 +17,7 @@ import 'item_list_view.dart';
 import 'photos/photo_list.dart';
 import 'photos/photo_viewer.dart';
 import 'photos/photos_view.dart';
+import 'library_view.dart';
 
 /// Opens an item the way its kind asks for. With [isReplacing], Back passes over the screen it was opened from.
 void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}) {
@@ -48,7 +49,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
 /// What a library shows under its tab.
 Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionType) {
   CollectionType.homevideos => PhotosView(view: view, focusNode: focusNode),
-  _ => ItemListView(query: ItemQuery.inside(view), focusNode: focusNode),
+  _ => LibraryView(view: view, focusNode: focusNode),
 };
 
 class _ListScreen extends StatelessWidget {

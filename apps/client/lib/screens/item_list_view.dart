@@ -21,6 +21,7 @@ import '../theme.dart';
 import 'filter_menu.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
+import 'play_item.dart';
 
 /// A long list of items as a grid, with its orders and filters above and the alphabet beside it.
 class ItemListView extends StatefulWidget {
@@ -238,6 +239,14 @@ class _ItemListViewState extends State<ItemListView> {
     return true;
   }
 
+  String? get _emptyMessage {
+    if (_canReset) {
+      return t('list_no_match');
+    }
+
+    return _query.filters.contains(ItemFilter.isFavorite) ? t('favorites_hint') : null;
+  }
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
@@ -261,11 +270,12 @@ class _ItemListViewState extends State<ItemListView> {
                   hasTitles: _hasTitles.value,
                   focusNode: _gridNode,
                   isAutofocused: true,
-                  emptyMessage: _canReset ? t('list_no_match') : null,
+                  emptyMessage: _emptyMessage,
                   emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
                   onHighlight: (item) => _highlighted.value = item,
                   onSelect: (item) => openItem(context, item),
                   onHold: (item) => unawaited(showItemMenu(context, item)),
+                  onPlay: (item) => playWithKey(context, item),
                 ),
               ),
               PositionedDirectional(
@@ -296,51 +306,58 @@ class _ItemListViewState extends State<ItemListView> {
     return Row(
       spacing: 26,
       children: [
-        if (widget.title case final String title)
-          Flexible(
-            child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ButtonRow(
-          focusNode: _barNode,
-          actions: [
-            if (_query.sorts.length > 1)
-              RowAction(
-                label: '${t('sort')}: ${t('sort_${keyOf(_query.sort)}')}',
-                icon: _query.sort == ItemSort.random
-                    ? AppIcons.sort
-                    : (_isAscending ? AppIcons.ascending : AppIcons.descending),
-                onSelect: () => unawaited(_chooseSort()),
+        Expanded(
+          child: Row(
+            spacing: 26,
+            children: [
+              if (widget.title case final String title)
+                Flexible(
+                  child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ButtonRow(
+                focusNode: _barNode,
+                actions: [
+                  if (_query.sorts.length > 1)
+                    RowAction(
+                      label: '${t('sort')}: ${t('sort_${keyOf(_query.sort)}')}',
+                      icon: _query.sort == ItemSort.random
+                          ? AppIcons.sort
+                          : (_isAscending ? AppIcons.ascending : AppIcons.descending),
+                      onSelect: () => unawaited(_chooseSort()),
+                    ),
+                  if (hasFilters)
+                    RowAction(
+                      label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
+                      icon: AppIcons.filter,
+                      isOn: filters > 0,
+                      onSelect: () => unawaited(_chooseFilters()),
+                    ),
+                  RowAction(
+                    label: t('view'),
+                    icon: AppIcons.look,
+                    isIconOnly: true,
+                    onSelect: () => unawaited(_chooseLook()),
+                  ),
+                  if (_canPlay) ...[
+                    RowAction(
+                      label: t('play_all'),
+                      icon: AppIcons.play,
+                      isIconOnly: true,
+                      onSelect: () => unawaited(_play(isShuffled: false)),
+                    ),
+                    RowAction(
+                      label: t('shuffle'),
+                      icon: AppIcons.shuffle,
+                      isIconOnly: true,
+                      onSelect: () => unawaited(_play(isShuffled: true)),
+                    ),
+                  ],
+                ],
               ),
-            if (hasFilters)
-              RowAction(
-                label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
-                icon: AppIcons.filter,
-                isOn: filters > 0,
-                onSelect: () => unawaited(_chooseFilters()),
-              ),
-            RowAction(
-              label: t('view'),
-              icon: AppIcons.look,
-              isIconOnly: true,
-              onSelect: () => unawaited(_chooseLook()),
-            ),
-            if (_canPlay) ...[
-              RowAction(
-                label: t('play_all'),
-                icon: AppIcons.play,
-                isIconOnly: true,
-                onSelect: () => unawaited(_play(isShuffled: false)),
-              ),
-              RowAction(
-                label: t('shuffle'),
-                icon: AppIcons.shuffle,
-                isIconOnly: true,
-                onSelect: () => unawaited(_play(isShuffled: true)),
-              ),
+              if (!_hasTitles.value) Expanded(child: _highlightedName()),
             ],
-          ],
+          ),
         ),
-        Expanded(child: _hasTitles.value ? const SizedBox() : _highlightedName()),
         Text(_status, style: TextStyles.small),
       ],
     );

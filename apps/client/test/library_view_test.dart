@@ -1,0 +1,182 @@
+import 'package:client/components/item_card.dart';
+import 'package:client/components/shelf_row.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+import 'home_view_test.dart' show highlighted, titles;
+
+void main() {
+  /// Opens the only library, with the remote on what it shows first.
+  Future<TestContext> open(WidgetTester tester, [Map<String, Object?> answers = const {}]) async {
+    final ctx = TestContext(tester, answers);
+    await ctx.start();
+    await ctx.press([up, right, select]);
+    return ctx;
+  }
+
+  /// From the list to the tabs above it.
+  const toTabs = [up, up];
+
+  testWidgets('starts on the tab chosen for it', (tester) async {
+    final ctx = await open(tester, {
+      'GET /DisplayPreferences/usersettings': {
+        'CustomPrefs': {'landing-films': 'studios'},
+      },
+      'GET /Studios': newPage([
+        {'Id': 's1', 'Name': 'Amber Pictures', 'Type': 'Studio'},
+      ]),
+    });
+
+    expect(highlighted(tester), 'Amber Pictures');
+    expect(ctx.server.to('/Studios').single.uri.queryParameters['includeItemTypes'], 'Movie');
+    await ctx.finish();
+  });
+
+  testWidgets('a studio opens as the list of what it made', (tester) async {
+    final ctx = await open(tester, {
+      'GET /DisplayPreferences/usersettings': {
+        'CustomPrefs': {'landing-films': 'studios'},
+      },
+      'GET /Studios': newPage([
+        {'Id': 's1', 'Name': 'Amber Pictures', 'Type': 'Studio'},
+      ]),
+    });
+
+    await ctx.press([select]);
+
+    expect(find.text('Amber Pictures'), findsOneWidget);
+    expect(ctx.server.to('/Items').last.uri.queryParameters['studioIds'], 's1');
+    await ctx.finish();
+  });
+
+  group('genres', () {
+    final genres = {
+      'GET /Genres': newPage([
+        for (var i = 0; i < 30; i++) {'Id': 'g$i', 'Name': 'Genre $i', 'Type': 'Genre'},
+      ]),
+    };
+
+    testWidgets('load as they come into view', (tester) async {
+      final ctx = await open(tester, genres);
+
+      await ctx.press([...toTabs, right, right, right, right, down]);
+
+      expect(titles(tester).first, 'Genre 0');
+      final before = ctx.server.requests.where((request) => request.uri.queryParameters.containsKey('genreIds'));
+      expect(before.length, lessThan(8));
+      await ctx.press([for (var i = 0; i < 12; i++) down]);
+      expect(ctx.server.requests.map((request) => request.uri.queryParameters['genreIds']), contains('g12'));
+      expect(
+        tester.widgetList<ShelfTitle>(find.byType(ShelfTitle)).singleWhere((row) => row.isActive).title,
+        'Genre 12',
+      );
+      await ctx.finish();
+    });
+
+    testWidgets('open as a whole from the first card', (tester) async {
+      final ctx = await open(tester, genres);
+      await ctx.press([...toTabs, right, right, right, right, down]);
+
+      await ctx.press([select]);
+
+      expect(find.text('Genre 0'), findsOneWidget);
+      expect(find.text('100 items'), findsOneWidget);
+      final query = ctx.server.to('/Items').last.uri.queryParameters;
+      expect((query['genreIds'], query['parentId'], query['includeItemTypes']), ('g0', 'films', 'Movie'));
+      await ctx.back();
+      await ctx.press([right]);
+      expect(highlighted(tester), 'Film 0');
+      await ctx.finish();
+    });
+
+    testWidgets('say when there are none, and keep the remote', (tester) async {
+      final ctx = await open(tester, {'GET /Genres': newPage(const [])});
+
+      await ctx.press([...toTabs, right, right, right, right, down]);
+
+      expect(find.text('Nothing here yet'), findsOneWidget);
+      await ctx.press([up, left, left, left, left, down]);
+      expect(highlighted(tester), 'Film 0');
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('a tab without favourites says how to get some', (tester) async {
+    final ctx = await open(tester, {
+      'GET /Items': (ApiRequest request) =>
+          newPage([if (request.uri.queryParameters['filters'] != 'IsFavorite') newFilm(1)]),
+    });
+
+    await ctx.press([...toTabs, right, right, down]);
+
+    expect(find.text('Hold OK on anything to add it to your favourites'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('upcoming episodes stand under their day', (tester) async {
+    final today = tester.binding.clock.now().toUtc();
+    String date(int days) => DateTime.utc(today.year, today.month, today.day + days).toIso8601String();
+    Map<String, Object?> newEpisode(String name, int days) => {
+      'Id': name,
+      'Name': name,
+      'Type': 'Episode',
+      'SeriesName': 'Harbour',
+      'LocationType': 'Virtual',
+      'PremiereDate': date(days),
+    };
+    final ctx = await open(tester, {
+      'GET /UserViews': newPage([
+        {'Id': 'shows', 'Name': 'Series', 'Type': 'CollectionFolder', 'CollectionType': 'tvshows'},
+      ]),
+      'GET /Shows/Upcoming': newPage([newEpisode('One', 1), newEpisode('Two', 1), newEpisode('Three', 9)]),
+    });
+
+    await ctx.press([...toTabs, right, right, down]);
+
+    expect(titles(tester), hasLength(2));
+    expect(titles(tester).first, 'Tomorrow');
+    expect(tester.widgetList<ItemCard>(find.byType(ItemCard)).map((card) => card.item.name), ['One', 'Two', 'Three']);
+    await ctx.finish();
+  });
+
+  testWidgets('suggestions can be tried again when they failed', (tester) async {
+    final ctx = await open(tester, {
+      'GET /UserItems/Resume': const ServerUnreachable(''),
+      'GET /Items/Latest': const ServerUnreachable(''),
+    });
+    await ctx.press([...toTabs, right, down]);
+    expect(find.text("Can't reach your server"), findsOneWidget);
+
+    ctx.server.answers['GET /Items/Latest'] = [newFilm(5)];
+    await ctx.press([select]);
+
+    expect(highlighted(tester), 'Film 5');
+    await ctx.finish();
+  });
+
+  testWidgets('plays the highlighted film with the play key', (tester) async {
+    final ctx = await open(tester);
+
+    await ctx.press([right, LogicalKeyboardKey.mediaPlayPause]);
+
+    expect(ctx.server.to('/Items/m1/PlaybackInfo'), hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('remembers the order of a list for the next time', (tester) async {
+    final ctx = await open(tester, {'POST /DisplayPreferences/usersettings': 204});
+
+    await ctx.press([up, select, down, select]);
+
+    final saved = ctx.server.requests.lastWhere((request) => request.method == 'POST').body! as Map<String, Object?>;
+    expect((saved['CustomPrefs']! as Map)['films-movies'], contains('DateCreated'));
+    await ctx.press([down]);
+    await ctx.back();
+    await ctx.press([left, select]);
+    await ctx.press([up, right, select]);
+    expect(find.text('Sort: Recently added'), findsOneWidget);
+    await ctx.finish();
+  });
+}
