@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/components/item_card.dart';
-import 'package:client/screens/browse_view.dart';
+import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
@@ -204,7 +204,7 @@ void main() {
       await tester.sendKeyEvent(down);
       await ctx.settle();
 
-      expect(find.byType(BrowseView), findsOneWidget);
+      expect(find.byType(ItemListView), findsOneWidget);
       await ctx.press([right]);
       expect(highlighted(tester), 'Film 1');
       await ctx.finish();
@@ -595,7 +595,7 @@ void main() {
     final used = {
       ...RegExp(r"\bt\(\s*'([a-z0-9_]+)'").allMatches(source).map((match) => match[1]!),
       ...RegExp(r"\? '([a-z0-9_]+)' : '([a-z0-9_]+)'").allMatches(source).expand((match) => [match[1]!, match[2]!]),
-      for (final sort in LibrarySort.values) 'sort_${sort.name}',
+      for (final sort in ItemSort.values) 'sort_${sort.name}',
     };
 
     expect(strings.difference(used), isEmpty, reason: 'unused texts');

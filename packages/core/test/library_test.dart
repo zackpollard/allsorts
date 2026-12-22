@@ -56,7 +56,7 @@ void main() {
     });
   });
 
-  group('browse', () {
+  group('list', () {
     test('asks for films wherever they are inside a film library', () async {
       final (sut, server) = newSut({
         'GET /Items': newPage([
@@ -64,13 +64,56 @@ void main() {
         ]),
       });
 
-      await sut.browse(films, sort: LibrarySort.added, isUnwatchedOnly: true).ensure(0);
+      await sut
+          .list(ItemQuery.inside(films).copyWith(sort: ItemSort.added, filters: {ItemFilter.isUnplayed}))
+          .ensure(0);
 
       final query = server.requests.single.uri.queryParametersAll;
       expect(query['includeItemTypes'], ['Movie']);
       expect(query['recursive'], ['true']);
       expect(query['sortBy'], ['DateCreated', 'SortName']);
-      expect(query['isPlayed'], ['false']);
+      expect(query['sortOrder'], ['Descending']);
+      expect(query['filters'], ['IsUnplayed']);
+      expect(query, isNot(contains('genreIds')));
+    });
+
+    test('shows a folder as it is, with its folders first', () async {
+      final (sut, server) = newSut({'GET /Items': newPage(const [])});
+
+      await sut.list(ItemQuery.inside(const BaseItemDto({'Id': 'f1', 'Type': 'Folder'}))).ensure(0);
+
+      final query = server.requests.single.uri.queryParametersAll;
+      expect(query['recursive'], ['false']);
+      expect(query, isNot(contains('includeItemTypes')));
+      expect(query['sortBy'], ['IsFolder', 'SortName']);
+      expect(query['sortOrder'], ['Ascending', 'Ascending']);
+    });
+
+    for (final (letter, starts, before) in [('M', 'M', null), ('#', null, 'A')]) {
+      test('finds names that start with $letter', () async {
+        final (sut, server) = newSut({'GET /Items': newPage(const [])});
+
+        await sut.list(ItemQuery.inside(films).copyWith(startsWith: () => letter)).ensure(0);
+
+        final query = server.requests.single.uri.queryParameters;
+        expect((query['nameStartsWith'], query['nameLessThan']), (starts, before));
+      });
+    }
+  });
+
+  group('ItemQuery.copyWith', () {
+    const sut = ItemQuery(sort: ItemSort.added, order: SortOrder.ascending, startsWith: 'M');
+
+    test('keeps what is not named', () {
+      final copy = sut.copyWith(filters: {ItemFilter.isFavorite});
+
+      expect((copy.sort, copy.order, copy.startsWith), (ItemSort.added, SortOrder.ascending, 'M'));
+    });
+
+    test('starts with the usual direction of another order, and can clear the letter', () {
+      final copy = sut.copyWith(sort: ItemSort.name, startsWith: () => null);
+
+      expect((copy.sort, copy.order, copy.startsWith), (ItemSort.name, null, null));
     });
   });
 

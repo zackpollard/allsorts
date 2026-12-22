@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/item_card.dart';
 import '../components/item_grid.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
@@ -16,11 +17,20 @@ import '../theme.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 
-/// Everything in one library or folder.
-class BrowseView extends StatefulWidget {
-  const BrowseView({super.key, required this.parent, this.focusNode, this.title});
+/// A long list of items as a grid, with its orders and filters above.
+class ItemListView extends StatefulWidget {
+  const ItemListView({
+    super.key,
+    required this.query,
+    this.shape = CardShape.poster,
+    this.focusNode,
+    this.title,
+    this.top = Sizes.topBar,
+  });
 
-  final BaseItemDto parent;
+  /// Where the list starts. The viewer can change its order and filters.
+  final ItemQuery query;
+  final CardShape shape;
 
   /// Where focus goes when coming from the navigation above.
   final FocusNode? focusNode;
@@ -28,16 +38,18 @@ class BrowseView extends StatefulWidget {
   /// Shown when this is a screen of its own.
   final String? title;
 
+  /// Room for whatever is above.
+  final double top;
+
   @override
-  State<BrowseView> createState() => _BrowseViewState();
+  State<ItemListView> createState() => _ItemListViewState();
 }
 
-class _BrowseViewState extends State<BrowseView> {
+class _ItemListViewState extends State<ItemListView> {
   late final Library _library = SessionScope.of(context).library;
   final _ownGridNode = FocusNode();
   final _filterNode = FocusNode();
-  LibrarySort _sort = LibrarySort.name;
-  bool _isUnwatchedOnly = false;
+  late ItemQuery _query = widget.query;
   late PagedList<BaseItemDto> _items;
   late void Function() _stopItems;
   late final void Function() _stopLibrary;
@@ -60,8 +72,10 @@ class _BrowseViewState extends State<BrowseView> {
     super.dispose();
   }
 
+  bool get _isUnwatchedOnly => _query.filters.contains(ItemFilter.isUnplayed);
+
   PagedList<BaseItemDto> _load() {
-    final items = _library.browse(widget.parent, sort: _sort, isUnwatchedOnly: _isUnwatchedOnly);
+    final items = _library.list(_query);
     _stopItems = items.revision.listen((_) => setState(() {}));
     unawaited(items.ensure(0));
     return items;
@@ -72,18 +86,20 @@ class _BrowseViewState extends State<BrowseView> {
     _items = _load();
   }
 
+  void _change(ItemQuery query) => setState(() {
+    _query = query;
+    _reload();
+  });
+
   Future<void> _chooseSort() async {
     final choice = await showOptions(
       context,
       title: t('sort'),
-      selected: _sort,
-      options: [for (final sort in LibrarySort.values) Option(value: sort, label: t('sort_${sort.name}'))],
+      selected: _query.sort,
+      options: [for (final sort in ItemSort.values) Option(value: sort, label: t('sort_${sort.name}'))],
     );
     if (choice != null && mounted) {
-      setState(() {
-        _sort = choice.value;
-        _reload();
-      });
+      _change(_query.copyWith(sort: choice.value));
     }
   }
 
@@ -106,7 +122,7 @@ class _BrowseViewState extends State<BrowseView> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: widget.title == null ? 92 : 40),
+        SizedBox(height: widget.top),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
           child: Row(
@@ -117,16 +133,14 @@ class _BrowseViewState extends State<BrowseView> {
                 focusNode: _filterNode,
                 actions: [
                   RowAction(
-                    label: '${t('sort')}: ${t('sort_${_sort.name}')}',
+                    label: '${t('sort')}: ${t('sort_${_query.sort.name}')}',
                     onSelect: () => unawaited(_chooseSort()),
                   ),
                   RowAction(
                     label: '${t('unwatched_only')}: ${t(_isUnwatchedOnly ? 'on' : 'off')}',
                     isOn: _isUnwatchedOnly,
-                    onSelect: () => setState(() {
-                      _isUnwatchedOnly = !_isUnwatchedOnly;
-                      _reload();
-                    }),
+                    onSelect: () =>
+                        _change(_query.copyWith(filters: _isUnwatchedOnly ? const {} : const {ItemFilter.isUnplayed})),
                   ),
                 ],
               ),
@@ -158,8 +172,9 @@ class _BrowseViewState extends State<BrowseView> {
     }
 
     return ItemGrid(
-      key: ValueKey((_sort, _isUnwatchedOnly)),
+      key: ValueKey(_query),
       items: _items,
+      shape: widget.shape,
       focusNode: _gridNode,
       isAutofocused: true,
       onSelect: (item) => openItem(context, item),

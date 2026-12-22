@@ -53,6 +53,12 @@ abstract final class Sizes {
   /// Every TV lays out on the same canvas, so they all look the same.
   static const canvasWidth = 1280.0;
   static const gutter = 56.0;
+
+  /// Room the navigation takes on the first screen.
+  static const topBar = 92.0;
+
+  /// Room above the title of a screen of its own.
+  static const titleTop = 40.0;
   static const radius = 10.0;
   static const cardGap = 18.0;
   static const poster = Size(146, 219);

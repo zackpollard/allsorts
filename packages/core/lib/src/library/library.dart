@@ -3,6 +3,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'item_query.dart';
 import 'paged_list.dart';
 
 enum ShelfKind { continueWatching, nextUp, latest }
@@ -17,22 +18,11 @@ class Shelf {
   final BaseItemDto? view;
 }
 
-enum LibrarySort {
-  name([ItemSortBy.sortName], SortOrder.ascending),
-  added([ItemSortBy.dateCreated, ItemSortBy.sortName], SortOrder.descending),
-  released([ItemSortBy.premiereDate, ItemSortBy.productionYear, ItemSortBy.sortName], SortOrder.descending),
-  rating([ItemSortBy.communityRating, ItemSortBy.sortName], SortOrder.descending);
-
-  const LibrarySort(this.fields, this.order);
-
-  final List<ItemSortBy> fields;
-  final SortOrder order;
-}
-
 class Library {
   Library({required JellyfinClient client, required Logger logger}) : _client = client, _logger = logger;
 
   static const _images = [ImageType.primary, ImageType.backdrop, ImageType.thumb, ImageType.logo];
+  static const _notALetter = '#';
   static const _titleKinds = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.boxSet];
 
   /// Libraries this version can show. Music, books, photos and live TV follow later.
@@ -87,37 +77,32 @@ class Library {
     return [...loaded.where((shelf) => shelf.items.isNotEmpty)];
   }
 
-  PagedList<BaseItemDto> browse(
-    BaseItemDto parent, {
-    LibrarySort sort = LibrarySort.name,
-    bool isUnwatchedOnly = false,
-  }) {
-    final kind = switch (parent.collectionType) {
-      CollectionType.movies => BaseItemKind.movie,
-      CollectionType.tvshows => BaseItemKind.series,
-      CollectionType.boxsets => BaseItemKind.boxSet,
-      CollectionType.musicvideos => BaseItemKind.musicVideo,
-      _ => null,
-    };
-    return PagedList(
-      pageSize: pageSize,
-      load: (start, limit) async {
-        final page = await _client.library.getItems(
-          parentId: parent.id,
-          recursive: kind != null,
-          includeItemTypes: kind == null ? null : [kind],
-          sortBy: [if (kind == null) ItemSortBy.isFolder, ...sort.fields],
-          sortOrder: [if (kind == null) SortOrder.ascending, sort.order],
-          isPlayed: isUnwatchedOnly ? false : null,
-          enableImageTypes: _images,
-          imageTypeLimit: 1,
-          startIndex: start,
-          limit: limit,
-        );
-        return (items: page.items, total: page.totalRecordCount ?? page.items.length);
-      },
-    );
-  }
+  PagedList<BaseItemDto> list(ItemQuery query) => PagedList(
+    pageSize: pageSize,
+    load: (start, limit) async {
+      final page = await _client.library.getItems(
+        parentId: query.parentId,
+        recursive: query.isRecursive,
+        includeItemTypes: _unlessEmpty(query.kinds),
+        // Folders come before what lies beside them.
+        sortBy: [if (!query.isRecursive) ItemSortBy.isFolder, ...query.sort.fields],
+        sortOrder: [if (!query.isRecursive) SortOrder.ascending, query.order ?? query.sort.order],
+        filters: _unlessEmpty(query.filters),
+        nameStartsWith: query.startsWith == _notALetter ? null : query.startsWith,
+        nameLessThan: query.startsWith == _notALetter ? 'A' : null,
+        genreIds: _unlessEmpty(query.genreIds),
+        studioIds: _unlessEmpty(query.studioIds),
+        personIds: _unlessEmpty(query.personIds),
+        artistIds: _unlessEmpty(query.artistIds),
+        albumArtistIds: _unlessEmpty(query.albumArtistIds),
+        enableImageTypes: _images,
+        imageTypeLimit: 1,
+        startIndex: start,
+        limit: limit,
+      );
+      return (items: page.items, total: page.totalRecordCount ?? page.items.length);
+    },
+  );
 
   /// Everything about one item, including its media versions.
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);
@@ -217,4 +202,6 @@ class Library {
     enableImageTypes: _images,
     imageTypeLimit: 1,
   );
+
+  List<T>? _unlessEmpty<T>(Iterable<T> values) => values.isEmpty ? null : [...values];
 }

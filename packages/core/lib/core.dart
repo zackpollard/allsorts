@@ -9,6 +9,7 @@ export 'src/ports.dart';
 export 'src/preferences.dart';
 export 'src/library/artwork.dart';
 export 'src/library/item_facts.dart';
+export 'src/library/item_query.dart';
 export 'src/library/library.dart';
 export 'src/library/paged_list.dart';
 export 'src/playback/capabilities.dart';
