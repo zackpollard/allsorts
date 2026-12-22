@@ -118,8 +118,7 @@ class RemoteCommands {
   RemoteScreen? _screen;
   List<void Function()> _stops = const [];
 
-  /// Count what was asked for, so that a slow answer to an old wish does not replace a newer one.
-  int _plays = 0;
+  /// Counts the pages asked for, so that a slow answer to an old wish does not replace a newer one.
   int _pages = 0;
   final _announcement = Retry();
 
@@ -196,12 +195,12 @@ class RemoteCommands {
   }
 
   Future<void> _playNow(PlayRequest request) async {
-    final play = ++_plays;
-    final asked = request.itemIds;
+    final asked = _player.ask();
+    final sent = request.itemIds;
     // Whole libraries can be sent, and the server spells them out.
-    final (ids, wanted) = takeAround(asked, (request.startIndex ?? 0).clamp(0, asked.length - 1));
+    final (ids, wanted) = takeAround(sent, (request.startIndex ?? 0).clamp(0, sent.length - 1));
     final items = await _library.getItems(ids);
-    if (play != _plays) {
+    if (asked != _player.asked.value) {
       return;
     }
 
@@ -225,6 +224,7 @@ class RemoteCommands {
   }
 
   Future<void> _add(List<String> ids, {required bool isNext}) async {
+    final asked = _player.asked.value;
     final items = await _library.getItems([...ids.take(queueLimit)]);
     if (items.isEmpty) {
       _screen?.explain(RemoteProblem.notAllowed);
@@ -232,7 +232,7 @@ class RemoteCommands {
     }
 
     if (_player.isIdle && _player.director == null) {
-      return _player.playAll(items);
+      return asked == _player.asked.value ? _player.playAll(items) : null;
     }
 
     isNext ? _player.queue.addNext(items) : _player.queue.add(items);
@@ -342,9 +342,9 @@ class RemoteCommands {
       return;
     }
 
-    final wish = (++_pages, _plays);
+    final wish = (++_pages, _player.asked.value);
     final item = await _library.getItem(itemId);
-    if (wish == (_pages, _plays) && !_isShowingVideo) {
+    if (wish == (_pages, _player.asked.value) && !_isShowingVideo) {
       _screen?.show(item);
     }
   }
@@ -366,9 +366,9 @@ class RemoteCommands {
   }
 
   Future<void> _playTrailers(String itemId) async {
-    final play = ++_plays;
+    final asked = _player.ask();
     final trailers = await _client.library.getLocalTrailers(itemId: itemId);
-    if (play != _plays) {
+    if (asked != _player.asked.value) {
       return;
     }
 

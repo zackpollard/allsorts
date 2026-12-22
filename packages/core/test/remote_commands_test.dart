@@ -209,6 +209,53 @@ void main() {
       expect(ctx.entries, ['e2']);
     });
 
+    for (final (what, request, ask) in [
+      (
+        'a film',
+        'GET /Items',
+        (_Context ctx) => ctx.play({
+          'ItemIds': ['e1'],
+        }),
+      ),
+      ('a trailer', 'GET /Items/e1/LocalTrailers', (_Context ctx) => ctx.obey('PlayTrailers', {'ItemId': 'e1'})),
+      (
+        'something to add',
+        'GET /Items',
+        (_Context ctx) => ctx.play({
+          'ItemIds': ['e1'],
+          'PlayCommand': 'PlayLast',
+        }),
+      ),
+    ]) {
+      Future<_Context> askSlowly({required Future<void> Function(QueuePlayer player) meanwhile}) async {
+        final ctx = await _newContext();
+        final slow = Completer<Object?>();
+        ctx.server.answers[request] = slow;
+        await ctx.player.play(BaseItemDto(queue.newItem('e3', type: 'Movie')));
+        await ask(ctx);
+        await meanwhile(ctx.player);
+
+        final found = [ctx.server.answers['GET /Items/e1']];
+        slow.complete(request == 'GET /Items' ? {'Items': found} : found);
+        await pumpEventQueue();
+        return ctx;
+      }
+
+      test('$what does not replace what was chosen at the TV since', () async {
+        final ctx = await askSlowly(
+          meanwhile: (player) => player.play(BaseItemDto(queue.newItem('e2', type: 'Movie'))),
+        );
+
+        expect(ctx.playing.playing, 'e2');
+      });
+
+      test('$what does not start after someone has stopped', () async {
+        final ctx = await askSlowly(meanwhile: (player) => player.stop());
+
+        expect(ctx.player.isIdle, isTrue);
+      });
+    }
+
     test('goes on when someone looks at another page meanwhile', () async {
       final ctx = await _newContext();
       final slow = Completer<Object?>();
@@ -238,6 +285,20 @@ void main() {
       await pumpEventQueue();
 
       expect(ctx.screen.log, isNot(contains('show e3')));
+    });
+
+    test('is not followed by a page asked for before something was chosen at the TV', () async {
+      final ctx = await _newContext(type: 'Audio');
+      final album = ctx.server.answers['GET /Items/e3'];
+      final slow = Completer<Object?>();
+      ctx.server.answers['GET /Items/e3'] = slow;
+
+      await ctx.obey('DisplayContent', {'ItemId': 'e3'});
+      ctx.player.ask();
+      slow.complete(album);
+      await pumpEventQueue();
+
+      expect(ctx.screen.log, isEmpty);
     });
 
     test('says so when the server cannot be asked', () async {
