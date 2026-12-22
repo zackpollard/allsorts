@@ -69,8 +69,13 @@ class _ControlScreenState extends State<ControlScreen> {
       return;
     }
 
-    // Also takes away a menu that is still open over this.
+    // Someone may be leaving already, while this fades away.
     final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) {
+      return;
+    }
+
+    // Also takes away a menu that is still open over this.
     Navigator.of(context)
       ..popUntil((other) => other == route)
       ..pop();

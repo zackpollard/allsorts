@@ -1,4 +1,6 @@
+import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:core/core.dart';
@@ -216,6 +218,20 @@ void main() {
       await ctx.press([right, right, right, select]);
       await ctx.press([right, right, select]);
       expect(ordersTo(ctx).skip(2), ['Unpause', 'PreviousTrack', 'Stop']);
+      await ctx.finish();
+    });
+
+    testWidgets('that are on their way out leave the first screen alone when the device goes away', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(routeDuration ~/ 2);
+      ctx.session.devices.release();
+      await ctx.settle();
+
+      expect(find.byType(ControlScreen), findsNothing);
+      expect(find.byType(HomeShell), findsOneWidget);
       await ctx.finish();
     });
 
