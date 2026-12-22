@@ -435,6 +435,14 @@ Map<String, Object?> newFilm(int number, {Map<String, Object?> extra = const {}}
 };
 
 final defaultAnswers = <String, Object?>{
+  'GET /DisplayPreferences/usersettings': {
+    'CustomPrefs': {
+      'homesection0': 'resume',
+      'homesection1': 'nextup',
+      'homesection2': 'latestmedia',
+      for (var i = 3; i < 10; i++) 'homesection$i': 'none',
+    },
+  },
   'GET /UserViews': newPage([
     {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
   ]),

@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import 'item_filters.dart';
 import 'item_query.dart';
 import 'paged_list.dart';
@@ -42,6 +43,18 @@ class ItemSource {
   Future<List<BaseItemDto>> getFirst(ItemQuery query, {required int limit}) async =>
       (await _getPage(query, start: 0, limit: limit, isCounted: false)).items;
 
+  /// A few picked at random. They stay the same ones when asked for again.
+  Future<List<BaseItemDto>> Function() sample(ItemQuery query, {required int limit}) {
+    List<String>? picked;
+    return () async {
+      final items = picked == null
+          ? await getFirst(query.copyWith(sort: ItemSort.random), limit: limit)
+          : await getInOrder(picked!);
+      picked = [for (final item in items) item.id!];
+      return items;
+    };
+  }
+
   /// The server shuffles again for every page. So this asks once for the whole order, and keeps it.
   PageLoader<BaseItemDto> _shuffled(ItemQuery query) {
     List<String>? order;
@@ -49,26 +62,36 @@ class ItemSource {
       final ids = order ??= [for (final item in (await _getItems(query, isBare: true)).items) item.id!];
       while (true) {
         final wanted = ids.skip(start).take(limit).toList();
-        final found = {for (final item in await _getByIds(wanted)) item.id: item};
+        final found = await getInOrder(wanted);
         if (found.length == wanted.length) {
-          return (items: [for (final id in wanted) found[id]!], total: ids.length);
+          return (items: found, total: ids.length);
         }
 
         // Some were deleted meanwhile. The rest moves up.
-        ids.removeWhere((id) => wanted.contains(id) && !found.containsKey(id));
+        final left = {for (final item in found) item.id};
+        ids.removeWhere((id) => wanted.contains(id) && !left.contains(id));
       }
     };
   }
 
-  Future<List<BaseItemDto>> _getByIds(List<String> ids) async => ids.isEmpty
-      ? const []
-      : (await _client.library.getItems(
-          ids: ids,
+  /// Leaves out those that are gone.
+  Future<List<BaseItemDto>> getInOrder(List<String> ids) async {
+    final answers = await Future.wait([
+      for (var start = 0; start < ids.length; start += idsPerRequest)
+        _client.library.getItems(
+          ids: [...ids.skip(start).take(idsPerRequest)],
           fields: cardFields,
           enableImageTypes: cardImages,
           imageTypeLimit: 1,
           enableTotalRecordCount: false,
-        )).items;
+        ),
+    ]);
+    final found = {
+      for (final answer in answers)
+        for (final item in answer.items) item.id: item,
+    };
+    return [for (final id in ids) ?found[id]];
+  }
 
   Future<({List<BaseItemDto> items, int total})> _getPage(
     ItemQuery query, {

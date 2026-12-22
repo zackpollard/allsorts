@@ -1,0 +1,232 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+
+const _settings = '/DisplayPreferences/usersettings';
+
+Map<String, Object?> newPage(List<Map<String, Object?>> items) => {'Items': items, 'TotalRecordCount': items.length};
+
+void main() {
+  const films = BaseItemDto({'Id': 'films', 'Name': 'Films', 'CollectionType': 'movies'});
+  const series = BaseItemDto({'Id': 'series', 'Name': 'Series', 'CollectionType': 'tvshows'});
+  const sets = BaseItemDto({'Id': 'sets', 'Name': 'Sets', 'CollectionType': 'boxsets'});
+  final now = DateTime.utc(2026, 12, 22, 20);
+
+  Map<String, Object?> newPerson({Map<String, Object?> configuration = const {}, bool canWatchTv = true}) => {
+    'Id': 'u1',
+    'Policy': {'EnableLiveTvAccess': canWatchTv},
+    'Configuration': configuration,
+  };
+
+  ({Home sut, FakeServer server, Library library, Profile profile, PersonPreferences preferences}) newContext({
+    Map<String, String> sections = const {},
+    Map<String, Object?> answers = const {},
+  }) {
+    final server = FakeServer({
+      'GET /Users/Me': newPerson(),
+      'GET $_settings': {
+        'CustomPrefs': {for (var i = 0; i < 10; i++) 'homesection$i': 'none', ...sections},
+      },
+      'GET /UserItems/Resume': newPage([
+        {'Id': 'half'},
+      ]),
+      'GET /Shows/NextUp': newPage([
+        {'Id': 'next'},
+      ]),
+      'GET /Items/Latest': [
+        {'Id': 'new'},
+      ],
+      'GET /LiveTv/Programs/Recommended': newPage([
+        {'Id': 'news', 'EndDate': '2026-12-22T20:30:00Z'},
+      ]),
+      'GET /LiveTv/Recordings': newPage([
+        {'Id': 'recording'},
+      ]),
+      ...answers,
+    });
+    final client = server.client();
+    final logger = MemoryLogger();
+    final library = Library(client: client, logger: logger);
+    final profile = Profile(client: client, logger: logger);
+    final preferences = PersonPreferences(MemoryStore(), 'u1');
+    final sut = Home(
+      client: client,
+      library: library,
+      profile: profile,
+      preferences: preferences,
+      logger: logger,
+      now: () => now,
+    );
+    return (sut: sut, server: server, library: library, profile: profile, preferences: preferences);
+  }
+
+  List<ShelfKind> kinds(Home sut) => [...?sut.shelves.visible.value?.map((shelf) => shelf.kind)];
+
+  test('shows the rows someone chose, from the top', () async {
+    final (:sut, :server, library: _, profile: _, preferences: _) = newContext(
+      sections: const {
+        'homesection0': 'activerecordings',
+        'homesection1': 'nextup',
+        'homesection2': 'librarybuttons',
+        'homesection3': 'resumeaudio',
+        // The same row twice helps nobody.
+        'homesection4': 'nextup',
+      },
+    );
+
+    await sut.show(const [films]);
+    await pumpEventQueue();
+
+    expect(kinds(sut), [ShelfKind.recordings, ShelfKind.nextUp, ShelfKind.libraryButtons, ShelfKind.continueListening]);
+    expect(server.to('/UserItems/Resume').single.uri.queryParameters['mediaTypes'], 'Audio');
+    expect(server.to('/LiveTv/Recordings').single.uri.queryParameters['isInProgress'], 'true');
+  });
+
+  test('starts with what someone was watching when they never chose', () async {
+    final context = newContext(
+      answers: const {
+        'GET $_settings': <String, Object?>{'CustomPrefs': <String, Object?>{}},
+      },
+    );
+
+    await context.sut.show(const [films]);
+    await pumpEventQueue();
+
+    expect(kinds(context.sut), [
+      ShelfKind.continueWatching,
+      ShelfKind.continueListening,
+      ShelfKind.continueReading,
+      ShelfKind.onNow,
+      ShelfKind.nextUp,
+      ShelfKind.latest,
+    ]);
+  });
+
+  test('has what is new in each library, apart from those that only collect and those left out', () async {
+    final context = newContext(
+      sections: const {'homesection0': 'latestmedia'},
+      answers: {
+        'GET /Users/Me': newPerson(
+          configuration: const {
+            'LatestItemsExcludes': ['ser-ies'],
+          },
+        ),
+      },
+    );
+
+    await context.sut.show(const [films, series, sets]);
+    await pumpEventQueue();
+
+    expect(context.server.to('/Items/Latest').map((request) => request.uri.queryParameters['parentId']), ['films']);
+  });
+
+  test('has no television for someone who may not watch it', () async {
+    final context = newContext(
+      sections: const {'homesection0': 'livetv', 'homesection1': 'nextup'},
+      answers: {'GET /Users/Me': newPerson(canWatchTv: false)},
+    );
+
+    await context.sut.show(const [films]);
+    await pumpEventQueue();
+
+    expect(kinds(context.sut), [ShelfKind.nextUp]);
+    expect(context.server.to('/LiveTv/Programs/Recommended'), isEmpty);
+  });
+
+  test('asks for next episodes as someone wants them, and again when that changes', () async {
+    final context = newContext(sections: const {'homesection0': 'nextup'});
+    await context.sut.show(const [films]);
+    await pumpEventQueue();
+
+    context.preferences.nextUpDays.value = 0;
+    context.preferences.isRewatching.value = true;
+    await pumpEventQueue();
+
+    final asked = context.server.to('/Shows/NextUp').map((request) => request.uri.queryParameters).toList();
+    expect(asked.first['nextUpDateCutoff'], startsWith('2025-12-22'));
+    expect(asked.first['enableRewatching'], 'false');
+    expect(asked.last, isNot(contains('nextUpDateCutoff')));
+    expect(asked.last['enableRewatching'], 'true');
+  });
+
+  test('loads only the rows that a change is about', () async {
+    final context = newContext(sections: const {'homesection0': 'nextup', 'homesection1': 'latestmedia'});
+    await context.sut.show(const [films, series]);
+    await pumpEventQueue();
+    context.server.requests.clear();
+
+    context.library.markChanged(const LibraryChange.content({'series'}));
+    await pumpEventQueue();
+
+    expect(context.server.to('/Items/Latest').map((request) => request.uri.queryParameters['parentId']), ['series']);
+    expect(context.sut.viewsRevision.value, 1);
+  });
+
+  test('marks do not ask for the libraries again', () async {
+    final context = newContext();
+
+    context.library.markChanged(const LibraryChange.watched());
+
+    expect(context.sut.viewsRevision.value, 0);
+  });
+
+  test('changes its rows when another one is chosen, and keeps the others', () async {
+    final context = newContext(
+      sections: const {'homesection0': 'nextup', 'homesection1': 'resume'},
+      answers: const {'POST $_settings': 204},
+    );
+    await context.sut.show(const [films]);
+    await pumpEventQueue();
+    final nextUp = context.sut.shelves.visible.value!.first;
+
+    context.sut.slots[1].value = HomeSection.latest.stored;
+    await pumpEventQueue();
+
+    expect(kinds(context.sut), [ShelfKind.nextUp, ShelfKind.latest]);
+    expect(context.sut.shelves.visible.value!.first, same(nextUp));
+    expect(context.server.to('/Shows/NextUp'), hasLength(1));
+  });
+
+  test('looks at the libraries again once the server knows about another order', () async {
+    final context = newContext(
+      sections: const {'homesection0': 'latestmedia'},
+      answers: {
+        'POST /Users/Configuration': 204,
+        'GET /Users/Me': newPerson(configuration: const {'HidePlayedInLatest': false}),
+      },
+    );
+    await context.sut.show(const [films]);
+    await pumpEventQueue();
+
+    context.profile.configured('HidePlayedInLatest', initial: true).value = true;
+    await pumpEventQueue();
+
+    expect(context.sut.viewsRevision.value, 1);
+    expect(context.server.to('/Items/Latest'), hasLength(2));
+  });
+
+  for (final (reason, end, isAsked) in [
+    ('when one is over', '2026-12-22T19:59:00Z', true),
+    ('not while all go on', '2026-12-22T20:30:00Z', false),
+  ]) {
+    test('asks what is on again $reason', () async {
+      final context = newContext(
+        sections: const {'homesection0': 'livetv'},
+        answers: {
+          'GET /LiveTv/Programs/Recommended': newPage([
+            {'Id': 'news', 'EndDate': end},
+          ]),
+        },
+      );
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      context.sut.renewProgrammes();
+      await pumpEventQueue();
+
+      expect(context.server.to('/LiveTv/Programs/Recommended'), hasLength(isAsked ? 2 : 1));
+    });
+  }
+}

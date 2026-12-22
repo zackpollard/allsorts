@@ -22,6 +22,7 @@ class ItemGrid extends StatefulWidget {
     required this.items,
     required this.onSelect,
     this.onHold,
+    this.onPlay,
     this.focusNode,
     this.isAutofocused = false,
     this.shape = CardShape.poster,
@@ -37,6 +38,9 @@ class ItemGrid extends StatefulWidget {
   final PagedList<BaseItemDto> items;
   final ValueChanged<BaseItemDto> onSelect;
   final ValueChanged<BaseItemDto>? onHold;
+
+  /// For the play key. Returns whether it was used.
+  final bool Function(BaseItemDto item)? onPlay;
   final FocusNode? focusNode;
   final bool isAutofocused;
   final CardShape shape;
@@ -198,6 +202,9 @@ class _ItemGridState extends State<ItemGrid> {
         if (item != null && !press.isRepeat) {
           widget.onSelect(item);
         }
+      case RemoteKey.play || RemoteKey.playPause when !press.isRepeat:
+        final item = widget.items[_index];
+        return item != null && (widget.onPlay?.call(item) ?? false);
       case _:
         return false;
     }

@@ -31,46 +31,6 @@ void main() {
     });
   });
 
-  group('getHome', () {
-    test('keeps working shelves in order when one fails and one is empty', () async {
-      final (sut, _) = newSut({
-        'GET /UserItems/Resume': 500,
-        'GET /Shows/NextUp': newPage([
-          {'Id': 'e1'},
-        ]),
-        'GET /Items/Latest': [
-          <String, Object?>{'Id': 'm1'},
-        ],
-      });
-
-      expect((await sut.getHome([films])).map((shelf) => shelf.kind), [ShelfKind.nextUp, ShelfKind.latest]);
-    });
-
-    test('has no shelf of what is new on television', () async {
-      final (sut, server) = newSut({
-        'GET /UserItems/Resume': newPage(const []),
-        'GET /Shows/NextUp': newPage(const []),
-        'GET /Items/Latest': <Object>[],
-      });
-
-      await sut.getHome(const [
-        films,
-        BaseItemDto({'Id': 'tv', 'CollectionType': 'livetv'}),
-      ]);
-
-      expect(server.to('/Items/Latest').map((request) => request.uri.queryParameters['parentId']), ['films']);
-    });
-
-    test('fails when nothing could be loaded', () {
-      final (sut, _) = newSut(const {
-        'GET /UserItems/Resume': ServerUnreachable(''),
-        'GET /Shows/NextUp': ServerUnreachable(''),
-      });
-
-      expect(sut.getHome(const []), throwsA(isA<ServerUnreachable>()));
-    });
-  });
-
   group('list', () {
     test('asks for films wherever they are inside a film library', () async {
       final (sut, server) = newSut({

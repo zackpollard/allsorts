@@ -3,39 +3,27 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'browse.dart';
 import 'filter_options.dart';
 import 'item_query.dart';
 import 'item_source.dart';
+import 'library_change.dart';
 import 'paged_list.dart';
-
-enum ShelfKind { continueWatching, nextUp, latest }
-
-class Shelf {
-  const Shelf({required this.kind, required this.items, this.view});
-
-  final ShelfKind kind;
-  final List<BaseItemDto> items;
-
-  /// The library a `latest` shelf belongs to.
-  final BaseItemDto? view;
-}
 
 class Library {
   Library({required JellyfinClient client, required Logger logger})
     : _client = client,
-      _logger = logger,
-      _source = ItemSource(client);
+      _source = ItemSource(client),
+      browse = Browse(client: client, logger: logger);
 
-  static const _images = [ImageType.primary, ImageType.backdrop, ImageType.thumb, ImageType.logo];
-  static const _titleKinds = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.boxSet];
-
-  /// Libraries this version can show. Music, books and photos follow later.
+  /// Libraries this version can show.
   static const _collections = {
     CollectionType.movies,
     CollectionType.tvshows,
     CollectionType.boxsets,
     CollectionType.homevideos,
     CollectionType.musicvideos,
+    CollectionType.playlists,
     CollectionType.folders,
     CollectionType.livetv,
     CollectionType.unknown,
@@ -43,47 +31,24 @@ class Library {
   };
 
   final JellyfinClient _client;
-  final Logger _logger;
   final ItemSource _source;
+  final Browse browse;
 
   /// Changes whenever something was watched or marked, so lists know to reload.
   final revision = Observable(0);
 
-  void markChanged() => revision.value++;
+  /// What the last change of [revision] was about.
+  LibraryChange get change => _change;
+  LibraryChange _change = const LibraryChange.anything();
+
+  void markChanged([LibraryChange change = const LibraryChange.anything()]) {
+    _change = change;
+    revision.value++;
+  }
 
   Future<List<BaseItemDto>> getViews() async {
     final views = await _client.userView.getUserViews();
     return [...views.items.where((view) => _collections.contains(view.collectionType))];
-  }
-
-  /// Leaves out shelves that are empty or fail. Fails only when every shelf does.
-  Future<List<Shelf>> getHome(List<BaseItemDto> views) async {
-    final requests = [
-      (kind: ShelfKind.continueWatching, view: null, load: _getResume),
-      (kind: ShelfKind.nextUp, view: null, load: _getNextUp),
-      for (final view in views)
-        // What is new on television is only new to the guide.
-        if (view.collectionType != CollectionType.livetv)
-          (kind: ShelfKind.latest, view: view, load: () => _getLatest(view)),
-    ];
-    Object? failure;
-    final shelves = await Future.wait([
-      for (final request in requests)
-        request
-            .load()
-            .then<Shelf?>((items) => Shelf(kind: request.kind, view: request.view, items: items))
-            .onError<Exception>((error, stack) {
-              _logger.error('Shelf ${request.kind.name} failed', error, stack);
-              failure = error;
-              return null;
-            }),
-    ]);
-    final loaded = shelves.nonNulls.toList();
-    if (loaded.isEmpty && failure != null) {
-      throw failure!;
-    }
-
-    return [...loaded.where((shelf) => shelf.items.isNotEmpty)];
   }
 
   PagedList<BaseItemDto> list(ItemQuery query) => PagedList(pageSize: pageSize, load: _source.pages(query));
@@ -97,31 +62,17 @@ class Library {
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);
 
   /// In the order asked for, without those this person cannot see.
-  Future<List<BaseItemDto>> getItems(List<String> ids) async {
-    final pages = await Future.wait([
-      for (var start = 0; start < ids.length; start += idsPerRequest)
-        _client.library.getItems(
-          ids: [...ids.skip(start).take(idsPerRequest)],
-          enableImageTypes: _images,
-          imageTypeLimit: 1,
-        ),
-    ]);
-    final found = {
-      for (final page in pages)
-        for (final item in page.items) item.id: item,
-    };
-    return [for (final id in ids) ?found[id]];
-  }
+  Future<List<BaseItemDto>> getItems(List<String> ids) => _source.getInOrder(ids);
 
   Future<List<BaseItemDto>> getSeasons(String seriesId) async =>
-      (await _client.show.getSeasons(seriesId: seriesId, enableImageTypes: _images)).items;
+      (await _client.show.getSeasons(seriesId: seriesId, enableImageTypes: cardImages)).items;
 
   Future<List<BaseItemDto>> getEpisodes({required String seriesId, required String seasonId}) async =>
       (await _client.show.getEpisodes(
         seriesId: seriesId,
         seasonId: seasonId,
         fields: [ItemFields.overview],
-        enableImageTypes: _images,
+        enableImageTypes: cardImages,
       )).items;
 
   Future<List<BaseItemDto>> getSimilar(String id) async =>
@@ -160,52 +111,28 @@ class Library {
 
     final found = await Future.wait([
       for (final kinds in const [
-        _titleKinds,
+        [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.boxSet],
         [BaseItemKind.episode],
       ])
-        _client.library.getItems(
-          searchTerm: term.trim(),
-          recursive: true,
-          includeItemTypes: kinds,
-          enableImageTypes: _images,
-          imageTypeLimit: 1,
+        _source.getFirst(
+          ItemQuery(term: term.trim(), kinds: kinds),
           limit: searchLimit,
         ),
     ]);
-    return [for (final result in found) ...result.items];
+    return [for (final result in found) ...result];
   }
 
   Future<UserItemDataDto> setPlayed(String id, {required bool isPlayed}) =>
-      _mark(isPlayed ? _client.userData.markPlayedItem(itemId: id) : _client.userData.markUnplayedItem(itemId: id));
+      _mark(id, isPlayed ? _client.userData.markPlayedItem(itemId: id) : _client.userData.markUnplayedItem(itemId: id));
 
   Future<UserItemDataDto> setFavorite(String id, {required bool isFavorite}) => _mark(
+    id,
     isFavorite ? _client.userData.markFavoriteItem(itemId: id) : _client.userData.unmarkFavoriteItem(itemId: id),
   );
 
-  Future<UserItemDataDto> _mark(Future<UserItemDataDto> request) async {
+  Future<UserItemDataDto> _mark(String id, Future<UserItemDataDto> request) async {
     final data = await request;
-    markChanged();
+    markChanged(LibraryChange.marked({id}));
     return data;
   }
-
-  Future<List<BaseItemDto>> _getResume() async => (await _client.library.getResumeItems(
-    mediaTypes: [MediaType.video],
-    limit: shelfLimit,
-    enableImageTypes: _images,
-    imageTypeLimit: 1,
-  )).items;
-
-  Future<List<BaseItemDto>> _getNextUp() async => (await _client.show.getNextUp(
-    limit: shelfLimit,
-    enableResumable: false,
-    enableImageTypes: _images,
-    imageTypeLimit: 1,
-  )).items;
-
-  Future<List<BaseItemDto>> _getLatest(BaseItemDto view) => _client.library.getLatestMedia(
-    parentId: view.id,
-    limit: shelfLimit,
-    enableImageTypes: _images,
-    imageTypeLimit: 1,
-  );
 }

@@ -34,13 +34,16 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   /// Set while the picture moves, or is about to.
   void Function()? _awake;
 
+  /// What happened on the server and is not on screen yet.
+  LibraryChange? _pending;
+
   @override
   void initState() {
     super.initState();
     _stops = [
       _player.state.listen((_) => _follow()),
       _player.playback.state.listen((_) => _stayAwake()),
-      _session.events.gaps.listen((_) => _refreshSoon()),
+      _session.events.gaps.listen((_) => _refreshSoon(const LibraryChange.anything())),
     ];
     _changes = _session.events.all.listen(_onEvent);
     _session.events.open();
@@ -86,17 +89,32 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     }
   }
 
-  void _onEvent(ServerEvent event) {
-    if (event.type == SessionMessageType.libraryChanged || event.type == SessionMessageType.userDataChanged) {
-      _refreshSoon();
-    }
+  /// Something was added, or watched on another device.
+  void _onEvent(ServerEvent event) => switch (event.type) {
+    SessionMessageType.libraryChanged => _refreshSoon(LibraryChange.fromContent(event.data)),
+    SessionMessageType.userDataChanged => _refreshSoon(LibraryChange.fromMarks(event.data)),
+    _ => null,
+  };
+
+  /// Changes come in bursts, so wait for the end.
+  void _refreshSoon(LibraryChange change) {
+    _pending = switch (_pending) {
+      final LibraryChange pending => pending + change,
+      null => change,
+    };
+    _refresh?.cancel();
+    _refresh = Timer(refreshDelay, _refreshNow);
   }
 
-  /// Something was added, or watched on another device. These come in bursts, so wait for the end.
-  /// Behind a video nobody sees it, and stopping the video reloads anyway.
-  void _refreshSoon() {
-    _refresh?.cancel();
-    _refresh = Timer(refreshDelay, () => _video == null ? _session.library.markChanged() : null);
+  /// Behind a video nobody sees it, so it waits until the video is over.
+  void _refreshNow() {
+    final change = _pending;
+    if (change == null || _video != null) {
+      return;
+    }
+
+    _pending = null;
+    _session.library.markChanged(change);
   }
 
   void _follow() {
@@ -144,6 +162,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
         if (_video == route) {
           _video = null;
           unawaited(_player.stop());
+          _refreshNow();
         }
       }),
     );
@@ -158,6 +177,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
         ..popUntil((other) => other == route)
         ..pop();
     }
+    _refreshNow();
   }
 
   @override

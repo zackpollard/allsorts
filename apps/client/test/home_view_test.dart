@@ -1,0 +1,235 @@
+import 'package:client/components/item_card.dart';
+import 'package:client/components/shelf_row.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+String? highlighted(WidgetTester tester) => tester
+    .widgetList<ItemCard>(find.byType(ItemCard))
+    .where((card) => card.isFocused)
+    .map((card) => card.item.name)
+    .firstOrNull;
+
+List<String> titles(WidgetTester tester) =>
+    tester.widgetList<ShelfTitle>(find.byType(ShelfTitle)).map((title) => title.title).toList();
+
+Map<String, Object?> newSections(List<String> sections) => {
+  'CustomPrefs': {
+    for (var i = 0; i < 10; i++) 'homesection$i': 'none',
+    for (final (index, section) in sections.indexed) 'homesection$index': section,
+  },
+};
+
+const _settings = 'GET /DisplayPreferences/usersettings';
+
+void main() {
+  testWidgets('shows the rows someone chose, libraries included', (tester) async {
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['smalllibrarytiles', 'librarybuttons', 'resume']),
+    });
+    await ctx.start();
+
+    expect(titles(tester), ['Libraries', 'Libraries', 'Continue watching']);
+    expect(highlighted(tester), 'Films');
+
+    await ctx.press([down, select]);
+    expect(find.text('100 items'), findsOneWidget);
+    await ctx.back();
+    await ctx.press([down]);
+    expect(highlighted(tester), 'Film 1');
+    await ctx.finish();
+  });
+
+  testWidgets('says so when there is nothing, and still lets the remote out', (tester) async {
+    final ctx = TestContext(tester, {_settings: newSections(const [])});
+    await ctx.start();
+    expect(find.text('Nothing here yet'), findsOneWidget);
+
+    await ctx.press([up, right, select]);
+
+    expect(find.text('100 items'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('plays the highlighted film with the play key', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+
+    await ctx.press([down, right, LogicalKeyboardKey.mediaPlayPause]);
+
+    expect(ctx.platform.player.sessions, hasLength(1));
+    expect(ctx.server.to('/Items/m2/PlaybackInfo'), hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('can try again when nothing could be loaded', (tester) async {
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['resume']),
+      'GET /UserItems/Resume': const ServerUnreachable(''),
+    });
+    await ctx.start();
+    expect(find.text("Can't reach your server"), findsOneWidget);
+
+    ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(1)]);
+    await ctx.press([select]);
+
+    expect(highlighted(tester), 'Film 1');
+    await ctx.finish();
+  });
+
+  testWidgets('moves to the next row when the last film of one was watched', (tester) async {
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['resume', 'latestmedia']),
+    });
+    await ctx.start();
+    expect(highlighted(tester), 'Film 1');
+
+    ctx.server.answers['GET /UserItems/Resume'] = newPage(const []);
+    ctx.socket.emit(SessionMessageType.userDataChanged, {
+      'UserDataList': [
+        {'ItemId': 'm1'},
+      ],
+    });
+    await ctx.settle(const Duration(seconds: 4));
+
+    expect(titles(tester), ['New in Films']);
+    expect(tester.widget<ShelfTitle>(find.byType(ShelfTitle)).isActive, isTrue);
+    await ctx.finish();
+  });
+
+  testWidgets('stays on the same film when another row comes above it', (tester) async {
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['resume', 'latestmedia']),
+      'GET /UserItems/Resume': newPage(const []),
+    });
+    await ctx.start();
+    await ctx.press([right, right]);
+    expect(highlighted(tester), 'Film 3');
+
+    ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(20)]);
+    ctx.socket.emit(SessionMessageType.userDataChanged, {'UserDataList': <Object>[]});
+    ctx.socket.emit(SessionMessageType.libraryChanged, {'CollectionFolders': <Object>[]});
+    await ctx.settle(const Duration(seconds: 4));
+
+    expect(titles(tester), ['Continue watching', 'New in Films']);
+    expect(highlighted(tester), 'Film 3');
+    await ctx.press([up]);
+    expect(highlighted(tester), 'Film 20');
+    await ctx.finish();
+  });
+
+  testWidgets('shows a new library at once, and leaves someone where they are', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([up, right, select]);
+    await ctx.press([right]);
+    expect(highlighted(tester), 'Film 1');
+
+    ctx.server.answers['GET /UserViews'] = newPage([
+      {'Id': 'first', 'Name': 'Another', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+    ]);
+    ctx.socket.emit(SessionMessageType.libraryChanged, {
+      'CollectionFolders': ['first'],
+    });
+    await ctx.settle(const Duration(seconds: 4));
+
+    expect(find.text('Another'), findsOneWidget);
+    expect(highlighted(tester), 'Film 1');
+    await ctx.finish();
+  });
+
+  testWidgets('goes home when the open library is gone', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([up, right, select]);
+
+    ctx.server.answers['GET /UserViews'] = newPage(const []);
+    ctx.socket.emit(SessionMessageType.libraryChanged, {'CollectionFolders': <Object>[]});
+    await ctx.settle(const Duration(seconds: 4));
+
+    expect(find.text('Continue watching'), findsOneWidget);
+    expect(highlighted(tester), 'Film 1');
+    await ctx.finish();
+  });
+
+  testWidgets('shows what is on now, how far it is, and what follows', (tester) async {
+    final now = tester.binding.clock.now().toUtc();
+    Map<String, Object?> newProgramme(String name, {required int start, required int end}) => {
+      'Id': name,
+      'Name': name,
+      'Type': 'Program',
+      'ChannelName': 'Harbour TV',
+      'StartDate': now.add(Duration(minutes: start)).toIso8601String(),
+      'EndDate': now.add(Duration(minutes: end)).toIso8601String(),
+    };
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['livetv']),
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Policy': {'EnableLiveTvAccess': true},
+      },
+      'GET /LiveTv/Programs/Recommended': newPage([newProgramme('News', start: -15, end: 2)]),
+    });
+    await ctx.start();
+    expect(titles(tester), ['On now']);
+    expect(find.textContaining('Harbour TV'), findsWidgets);
+
+    ctx.server.answers['GET /LiveTv/Programs/Recommended'] = newPage([newProgramme('Weather', start: 2, end: 30)]);
+    await ctx.settle(const Duration(minutes: 3));
+
+    expect(highlighted(tester), 'Weather');
+    await ctx.finish();
+  });
+
+  testWidgets('loads again once the line to the server is back', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(20)]);
+
+    await ctx.socket.close();
+    await ctx.settle(const Duration(seconds: 20));
+
+    expect(highlighted(tester), 'Film 20');
+    await ctx.finish();
+  });
+
+  testWidgets('tries again by itself while the server cannot be reached', (tester) async {
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['resume']),
+      'GET /UserItems/Resume': const ServerUnreachable(''),
+    });
+    await ctx.start();
+    await ctx.settle(const Duration(seconds: 12));
+
+    ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(1)]);
+    await ctx.settle(const Duration(seconds: 6));
+
+    expect(highlighted(tester), 'Film 1');
+    final asked = ctx.server.to('/UserItems/Resume').length;
+    await ctx.settle(const Duration(seconds: 20));
+    expect(ctx.server.to('/UserItems/Resume'), hasLength(asked));
+    await ctx.finish();
+  });
+
+  testWidgets('waits for the end of a video before it shows what changed meanwhile', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.press([select]);
+    await ctx.press([select]);
+    expect(ctx.platform.player.sessions, hasLength(1));
+    final asked = ctx.server.to('/Items/Latest').length;
+
+    ctx.socket.emit(SessionMessageType.libraryChanged, {
+      'CollectionFolders': ['films'],
+    });
+    await ctx.settle(const Duration(seconds: 4));
+    expect(ctx.server.to('/Items/Latest'), hasLength(asked));
+
+    await ctx.back();
+    expect(ctx.server.to('/Items/Latest').length, greaterThan(asked));
+    await ctx.finish();
+  });
+}

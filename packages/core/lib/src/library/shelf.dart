@@ -1,0 +1,208 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../observable.dart';
+import '../ports.dart';
+import 'item_query.dart';
+import 'library_change.dart';
+
+/// What a row is about, for its title and the shape of its cards.
+enum ShelfKind {
+  libraries,
+  libraryButtons,
+  continueWatching,
+  continueListening,
+  continueReading,
+  onNow,
+  nextUp,
+  latest,
+  recordings,
+  playedOften,
+  playedLast,
+  becauseWatched,
+  becauseLiked,
+  directedBy,
+  starring,
+  genre,
+  day,
+
+  /// All of one kind, such as films. [Shelf.all] says which.
+  itemKind,
+}
+
+/// A row of items that loads by itself.
+class Shelf {
+  Shelf({
+    required this.id,
+    required this.kind,
+    required Future<List<BaseItemDto>> Function() load,
+    required Logger logger,
+    this.name,
+    this.view,
+    this.all,
+    this.limit,
+    this.isLazy = false,
+  }) : _load = load,
+       _logger = logger,
+       _given = null,
+       day = null;
+
+  /// For items that came with something else.
+  Shelf.of(List<BaseItemDto> items, {required this.id, required this.kind, this.name, this.day})
+    : _load = null,
+      _logger = null,
+      _given = items,
+      view = null,
+      all = null,
+      limit = null,
+      isLazy = false;
+
+  final String id;
+  final ShelfKind kind;
+
+  /// A person, film or genre to name in the title.
+  final String? name;
+
+  /// The library it belongs to.
+  final BaseItemDto? view;
+
+  /// The whole list this row shows the start of.
+  final ItemQuery? all;
+
+  /// The most it shows of [all].
+  final int? limit;
+
+  /// The day everything in it is from, for one of [ShelfKind.day].
+  final DateTime? day;
+
+  /// Sure to have something in it, so it takes its place first and loads when someone gets there.
+  final bool isLazy;
+
+  final Future<List<BaseItemDto>> Function()? _load;
+  final Logger? _logger;
+  final List<BaseItemDto>? _given;
+
+  /// Null until the first answer. Stays as it is while loading again, and when that fails.
+  /// A lazy row that fails keeps its place, because the remote may be on it.
+  late final items = Observable<List<BaseItemDto>?>(_given);
+
+  /// Whether [all] may hold more than what is here.
+  bool get hasMore => all != null && limit != null && (items.value?.length ?? 0) >= limit!;
+
+  Exception? get failure => _failure;
+  Exception? _failure;
+  Future<void>? _loading;
+  int _attempt = 0;
+
+  /// Loads once.
+  Future<void> ensure() => _loading ??= load();
+
+  Future<void> load() => _loading = _attemptLoad(++_attempt);
+
+  Future<void> _attemptLoad(int attempt) async {
+    if (_load == null) {
+      return;
+    }
+
+    try {
+      final loaded = await _load();
+      if (attempt == _attempt) {
+        _failure = null;
+        items.value = loaded;
+      }
+    } on Exception catch (error, stack) {
+      if (attempt != _attempt) {
+        return;
+      }
+
+      _logger!.error('Shelf $id failed', error, stack);
+      _failure = error;
+      if (!isLazy) {
+        items.value ??= const [];
+      }
+    }
+  }
+
+  /// Loads again when the change could show here. A row nobody has got to yet has nothing to renew.
+  Future<void> refresh(LibraryChange change) async {
+    if (_loading != null && _isConcernedBy(change)) {
+      await load();
+    }
+  }
+
+  bool _isConcernedBy(LibraryChange change) {
+    final isShown = change.isAbout(items.value ?? const []);
+    return switch (kind) {
+      ShelfKind.libraries || ShelfKind.libraryButtons => false,
+      ShelfKind.onNow => change.isAnything,
+      ShelfKind.latest => isShown || change.isIn(view!),
+      ShelfKind.genre => isShown,
+      ShelfKind.itemKind when !all!.filters.contains(ItemFilter.isFavorite) => isShown || change.isContent,
+      ShelfKind.recordings || ShelfKind.day => isShown || change.isContent,
+      // Anything watched or marked could belong here now.
+      _ => true,
+    };
+  }
+}
+
+/// Rows under each other. Those that turn out empty are left out.
+class Shelves {
+  List<Shelf> _all = const [];
+  List<void Function()> _stops = const [];
+
+  /// Null until there is something to show, or nothing to wait for.
+  final visible = Observable<List<Shelf>?>(null);
+
+  /// Set when nothing at all could be loaded.
+  Exception? get failure => _all.isNotEmpty && _all.every((shelf) => shelf.failure != null) ? _all.first.failure : null;
+
+  /// Rows that were here before stay as they are, apart from items given with them.
+  void show(List<Shelf> shelves) {
+    final known = {for (final shelf in _all) shelf.id: shelf};
+    dispose();
+    _all = [for (final shelf in shelves) _keep(known[shelf.id], shelf)];
+    _stops = [for (final shelf in _all) shelf.items.listen((_) => _update())];
+    for (final shelf in _all) {
+      if (!shelf.isLazy) {
+        unawaited(shelf.ensure());
+      }
+    }
+    _update();
+  }
+
+  static Shelf _keep(Shelf? old, Shelf newer) {
+    if (old == null || newer._given == null) {
+      return old ?? newer;
+    }
+
+    return old..items.value = newer._given;
+  }
+
+  Future<void> load() => Future.wait([for (final shelf in _all) shelf.load()]);
+
+  Future<void> refresh(LibraryChange change) => Future.wait([for (final shelf in _all) shelf.refresh(change)]);
+
+  void dispose() {
+    for (final stop in _stops) {
+      stop();
+    }
+    _stops = const [];
+  }
+
+  /// A row waits for those above it, so that nothing on screen moves down.
+  void _update() {
+    final ready = _all.takeWhile((shelf) => shelf.isLazy || shelf.items.value != null).toList();
+    final filled = [...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];
+    final shown = visible.value;
+    if (filled.isEmpty && ready.length < _all.length) {
+      return;
+    }
+
+    final isSame =
+        shown != null && shown.length == filled.length && filled.indexed.every((at) => shown[at.$1] == at.$2);
+    if (!isSame || filled.isEmpty) {
+      visible.value = filled;
+    }
+  }
+}

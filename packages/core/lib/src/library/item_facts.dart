@@ -65,6 +65,19 @@ extension ItemFacts on BaseItemDto {
     return now.difference(start).inSeconds / end.difference(start).inSeconds;
   }
 
+  /// The day it first aired. Most servers know only the day, and write it as midnight in UTC, which is not
+  /// a time to convert.
+  DateTime? get premiereDay {
+    final date = premiereDate?.toUtc();
+    if (date == null) {
+      return null;
+    }
+
+    final isOnlyDay = date.hour == 0 && date.minute == 0 && date.second == 0;
+    final local = isOnlyDay ? date : date.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
+
   /// `2019`, or for a series `2019–2023`, and `2019–` while it goes on.
   String? get years {
     final first = productionYear;

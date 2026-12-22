@@ -1,0 +1,350 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../components/button_row.dart';
+import '../components/item_card.dart';
+import '../components/load_view.dart';
+import '../components/message_panel.dart';
+import '../components/observe.dart';
+import '../components/section_column.dart';
+import '../components/shelf_row.dart';
+import '../components/spinner.dart';
+import '../constants.dart';
+import '../format.dart';
+import '../i18n.dart';
+import '../icons.dart';
+import '../input/remote.dart';
+import '../scope.dart';
+import '../theme.dart';
+import 'item_menu.dart';
+import 'open_item.dart';
+import 'play_item.dart';
+
+/// Rows of cards that load by themselves. Holds the focus from the start, also while there are no rows yet.
+class ShelvesView extends StatefulWidget {
+  const ShelvesView({
+    super.key,
+    required this.shelves,
+    this.focusNode,
+    this.isAutofocused = true,
+    this.emptyMessage,
+    this.isLazy = false,
+    this.wideArtwork,
+    this.onHighlight,
+    this.onOpen,
+  });
+
+  final Shelves shelves;
+  final FocusNode? focusNode;
+  final bool isAutofocused;
+  final String? emptyMessage;
+
+  /// For when there can be more rows than fit in memory.
+  final bool isLazy;
+
+  /// Picks another picture for wide cards.
+  final ArtworkPicker? wideArtwork;
+  final ValueChanged<BaseItemDto>? onHighlight;
+
+  /// Called when something is opened from here.
+  final VoidCallback? onOpen;
+
+  @override
+  State<ShelvesView> createState() => _ShelvesViewState();
+}
+
+class _ShelvesViewState extends State<ShelvesView> {
+  late final void Function() _stop;
+  Timer? _retry;
+  bool _hasFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = widget.shelves.visible.listen((_) => _retrySoon());
+    _retrySoon();
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    _retry?.cancel();
+    super.dispose();
+  }
+
+  /// While the server cannot be reached, this tries again by itself.
+  void _retrySoon() {
+    _retry?.cancel();
+    if (widget.shelves.failure is ServerUnreachable) {
+      _retry = Timer(retryDelay, () => unawaited(_load()));
+    }
+  }
+
+  Future<void> _load() async {
+    await widget.shelves.load();
+    if (mounted) {
+      _retrySoon();
+    }
+  }
+
+  bool _onPress(RemotePress press) {
+    if (press.key != RemoteKey.select || widget.shelves.failure == null) {
+      return false;
+    }
+
+    if (!press.isRepeat) {
+      unawaited(_load());
+    }
+    return true;
+  }
+
+  void _open(BaseItemDto item) {
+    widget.onOpen?.call();
+    openItem(context, item);
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    child: Observe(
+      widget.shelves.visible,
+      builder: (context, visible) => Stack(
+        children: [
+          Positioned.fill(
+            child: SectionColumn(
+              firstNode: widget.focusNode,
+              isAutofocused: widget.isAutofocused,
+              isLazy: widget.isLazy,
+              sections: [for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+            ),
+          ),
+          if (visible == null || visible.isEmpty) Positioned.fill(child: _message(isLoading: visible == null)),
+        ],
+      ),
+    ),
+  );
+
+  Widget _message({required bool isLoading}) {
+    if (isLoading) {
+      return const Center(child: Spinner());
+    }
+
+    final failure = widget.shelves.failure;
+    return failure == null
+        ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'))
+        : MessagePanel(
+            icon: AppIcons.error,
+            message: describeError(failure),
+            action: t('try_again'),
+            isFocused: _hasFocus,
+          );
+  }
+
+  Section _section(Shelf shelf) => shelf.kind == ShelfKind.libraryButtons
+      ? Section(
+          id: shelf.id,
+          height: 116,
+          builder: (node, {required isAutofocused}) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ShelfTitle(describeShelf(shelf, today: _today), isActive: false),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                child: ButtonRow(
+                  focusNode: node,
+                  isAutofocused: isAutofocused,
+                  actions: [
+                    for (final view in shelf.items.value!)
+                      RowAction(label: view.name ?? '', icon: iconOf(view), onSelect: () => _open(view)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        )
+      : Section(
+          id: shelf.id,
+          height: ShelfRow.heightFor(shapeOf(shelf)),
+          builder: (node, {required isAutofocused}) => _ShelfView(
+            shelf: shelf,
+            title: describeShelf(shelf, today: _today),
+            focusNode: node,
+            isAutofocused: isAutofocused,
+            artwork: shapeOf(shelf) == CardShape.wide ? widget.wideArtwork : null,
+            onHighlight: widget.onHighlight,
+            onSelect: _open,
+          ),
+        );
+
+  DateTime get _today => ServicesScope.of(context).now();
+}
+
+class _ShelfView extends StatefulWidget {
+  const _ShelfView({
+    required this.shelf,
+    required this.title,
+    required this.focusNode,
+    required this.isAutofocused,
+    required this.artwork,
+    required this.onHighlight,
+    required this.onSelect,
+  });
+
+  final Shelf shelf;
+  final String title;
+  final FocusNode focusNode;
+  final bool isAutofocused;
+  final ArtworkPicker? artwork;
+  final ValueChanged<BaseItemDto>? onHighlight;
+  final ValueChanged<BaseItemDto> onSelect;
+
+  @override
+  State<_ShelfView> createState() => _ShelfViewState();
+}
+
+class _ShelfViewState extends State<_ShelfView> {
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_onFocus);
+    unawaited(widget.shelf.ensure());
+  }
+
+  @override
+  void didUpdateWidget(_ShelfView old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      old.focusNode.removeListener(_onFocus);
+      widget.focusNode.addListener(_onFocus);
+    }
+    unawaited(widget.shelf.ensure());
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  /// A row that failed is worth another try when the remote gets there.
+  void _onFocus() {
+    if (widget.focusNode.hasFocus && widget.shelf.items.value == null && widget.shelf.failure != null) {
+      unawaited(widget.shelf.load());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Observe(
+    widget.shelf.items,
+    builder: (context, items) => ShelfRow(
+      title: widget.title,
+      items: items,
+      shape: shapeOf(widget.shelf),
+      focusNode: widget.focusNode,
+      isAutofocused: widget.isAutofocused,
+      isCountingNew: widget.shelf.kind == ShelfKind.latest,
+      artwork: widget.artwork,
+      onHighlight: widget.onHighlight,
+      onSelect: widget.onSelect,
+      onHold: (item) => unawaited(showItemMenu(context, item)),
+      onPlay: (item) => playWithKey(context, item),
+      showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
+      onShowAll: _showAll,
+    ),
+  );
+
+  /// Null where the row has everything already.
+  VoidCallback? get _showAll {
+    final shelf = widget.shelf;
+    final all = shelf.all;
+    final isOffered = shelf.kind == ShelfKind.genre || shelf.hasMore;
+    return all == null || !isOffered
+        ? null
+        : () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf));
+  }
+}
+
+String describeShelf(Shelf shelf, {required DateTime today}) {
+  final name = {'name': shelf.name ?? ''};
+  return switch (shelf.kind) {
+    ShelfKind.libraries || ShelfKind.libraryButtons => t('libraries'),
+    ShelfKind.continueWatching => t('continue_watching'),
+    ShelfKind.continueListening => t('continue_listening'),
+    ShelfKind.continueReading => t('continue_reading'),
+    ShelfKind.onNow => t('on_now'),
+    ShelfKind.nextUp => t('next_up'),
+    ShelfKind.latest => t('latest_in', {'library': shelf.view?.name ?? ''}),
+    ShelfKind.recordings => t('recording_now'),
+    ShelfKind.playedOften => t('played_often'),
+    ShelfKind.playedLast => t('played_last'),
+    ShelfKind.becauseWatched => t('because_watched', name),
+    ShelfKind.becauseLiked => t('because_liked', name),
+    ShelfKind.directedBy => t('directed_by', {'names': shelf.name ?? ''}),
+    ShelfKind.starring => t('starring', name),
+    ShelfKind.genre => shelf.name ?? '',
+    ShelfKind.day => describeDay(shelf.day!, today: today),
+    ShelfKind.itemKind => describeKind(shelf.all!.kinds.first),
+  };
+}
+
+/// The name for many of a kind.
+String describeKind(BaseItemKind kind) => switch (kind) {
+  BaseItemKind.movie => t('films'),
+  BaseItemKind.series => t('series'),
+  BaseItemKind.season => t('seasons'),
+  BaseItemKind.episode => t('episodes'),
+  BaseItemKind.musicVideo => t('music_videos'),
+  BaseItemKind.boxSet => t('collections'),
+  BaseItemKind.playlist => t('playlists'),
+  BaseItemKind.studio => t('studios'),
+  BaseItemKind.person => t('people'),
+  BaseItemKind.musicArtist => t('artists'),
+  BaseItemKind.musicAlbum => t('albums'),
+  BaseItemKind.audio => t('songs'),
+  BaseItemKind.book => t('books'),
+  BaseItemKind.audioBook => t('audiobooks'),
+  BaseItemKind.liveTvChannel => t('channels'),
+  BaseItemKind.liveTvProgram => t('programmes'),
+  BaseItemKind.photoAlbum => t('photo_albums'),
+  BaseItemKind.photo => t('photos'),
+  _ => t('videos'),
+};
+
+/// The shape that fits most pictures in a row.
+CardShape shapeOf(Shelf shelf) => switch (shelf.kind) {
+  ShelfKind.continueListening => CardShape.square,
+  ShelfKind.continueReading ||
+  ShelfKind.becauseWatched ||
+  ShelfKind.becauseLiked ||
+  ShelfKind.directedBy ||
+  ShelfKind.starring ||
+  ShelfKind.genre => CardShape.poster,
+  ShelfKind.latest => switch (shelf.view?.collectionType) {
+    CollectionType.music || CollectionType.homevideos || CollectionType.photos => CardShape.square,
+    CollectionType.musicvideos => CardShape.wide,
+    _ => CardShape.poster,
+  },
+  ShelfKind.itemKind => _shapeOfKind(shelf.all!.kinds.first),
+  _ => CardShape.wide,
+};
+
+CardShape _shapeOfKind(BaseItemKind kind) => switch (kind) {
+  BaseItemKind.episode ||
+  BaseItemKind.video ||
+  BaseItemKind.musicVideo ||
+  BaseItemKind.studio ||
+  BaseItemKind.liveTvProgram => CardShape.wide,
+  BaseItemKind.playlist ||
+  BaseItemKind.musicArtist ||
+  BaseItemKind.musicAlbum ||
+  BaseItemKind.audio ||
+  BaseItemKind.liveTvChannel ||
+  BaseItemKind.photoAlbum ||
+  BaseItemKind.photo => CardShape.square,
+  _ => CardShape.poster,
+};

@@ -23,6 +23,13 @@ const ticksPerMillisecond = 10000;
 /// How the server writes that no subtitles are chosen.
 const noSubtitles = -1;
 const shelfLimit = 20;
+const musicShelfLimit = 30;
+const nextUpLimit = 24;
+const genreShelfLimit = 12;
+const upcomingEpisodeLimit = 100;
+
+/// How many rows of recommendations there are.
+const recommendationLimit = 6;
 const pageSize = 60;
 
 /// How much of a long list stays in memory. A screen shows about half a page.

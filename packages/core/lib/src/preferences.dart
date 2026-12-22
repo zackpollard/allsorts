@@ -177,6 +177,8 @@ class PersonPreferences {
         SubtitleEdge.values,
         initial: SubtitleEdge.shadow,
       ),
+      nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
+      isRewatching = Setting.flag(store, '$accountId/rewatching', initial: false),
       _segmentActions = {
         for (final type in segmentTypes)
           type: Setting.choice(
@@ -231,6 +233,12 @@ class PersonPreferences {
   final Map<MediaSegmentType, Setting<SegmentAction>> _segmentActions;
 
   Setting<SegmentAction> segmentAction(MediaSegmentType type) => _segmentActions[type]!;
+
+  /// How long ago a series may have been watched to still be offered. 0 for any time.
+  final Setting<int> nextUpDays;
+
+  /// Whether series watched to the end are offered again.
+  final Setting<bool> isRewatching;
 
   Setting<FilterChoices> listChoices(String list) => Setting.json(
     _store,

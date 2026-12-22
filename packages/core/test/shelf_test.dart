@@ -1,0 +1,214 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+
+BaseItemDto newItem(String id) => BaseItemDto({'Id': id});
+
+void main() {
+  Shelf newShelf(
+    String id,
+    Future<List<BaseItemDto>> Function() load, {
+    ShelfKind kind = ShelfKind.nextUp,
+    BaseItemDto? view,
+    bool isLazy = false,
+  }) => Shelf(id: id, kind: kind, view: view, isLazy: isLazy, load: load, logger: MemoryLogger());
+
+  Shelf filled(String id) => newShelf(id, () async => [newItem(id)]);
+
+  List<String>? shown(Shelves shelves) => shelves.visible.value?.map((shelf) => shelf.id).toList();
+
+  group('Shelf', () {
+    test('keeps what it has when loading again fails', () async {
+      var isDown = false;
+      final sut = newShelf('a', () async => isDown ? throw const ServerUnreachable('') : [newItem('1')]);
+      await sut.ensure();
+      isDown = true;
+
+      await sut.load();
+
+      expect(sut.items.value, hasLength(1));
+      expect(sut.failure, isA<ServerUnreachable>());
+    });
+
+    test('ignores an answer to an earlier question', () async {
+      final answers = [Completer<List<BaseItemDto>>(), Completer<List<BaseItemDto>>()];
+      var asked = 0;
+      final sut = newShelf('a', () => answers[asked++].future);
+      final loading = [sut.load(), sut.load()];
+
+      answers[1].complete([newItem('new')]);
+      answers[0].complete([newItem('old')]);
+      await Future.wait(loading);
+
+      expect(sut.items.value?.single.id, 'new');
+    });
+
+    test('loads once, however often it comes into view', () async {
+      var loads = 0;
+      final sut = newShelf('a', () async => [newItem('${++loads}')]);
+
+      await Future.wait([sut.ensure(), sut.ensure()]);
+      await sut.ensure();
+
+      expect(loads, 1);
+    });
+
+    const films = BaseItemDto({'Id': 'films'});
+    for (final (kind, change, isConcerned, reason) in [
+      (ShelfKind.nextUp, const LibraryChange.marked({'other'}), true, 'anything watched can bring a next episode'),
+      (ShelfKind.latest, const LibraryChange.marked({'other'}), false, 'nothing in it was marked'),
+      (ShelfKind.latest, const LibraryChange.marked({'1'}), true, 'something in it was marked'),
+      (ShelfKind.latest, const LibraryChange.content({'films'}), true, 'its library changed'),
+      (ShelfKind.latest, const LibraryChange.content({'series'}), false, 'another library changed'),
+      (ShelfKind.genre, const LibraryChange.content({'films'}), false, 'its films stay as they were picked'),
+      (ShelfKind.libraries, const LibraryChange.anything(), false, 'the libraries come from elsewhere'),
+      (ShelfKind.onNow, const LibraryChange.watched(), false, 'programmes go by the clock'),
+      (ShelfKind.onNow, const LibraryChange.anything(), true, 'nobody knows how long the line was down'),
+    ]) {
+      test('${kind.name} ${isConcerned ? 'loads' : 'stays'} because $reason', () async {
+        var loads = 0;
+        final sut = newShelf('a', kind: kind, view: films, () async {
+          loads++;
+          return [newItem('1')];
+        });
+        await sut.ensure();
+
+        await sut.refresh(change);
+
+        expect(loads, isConcerned ? 2 : 1);
+      });
+    }
+
+    test('has nothing to renew before anyone got there', () async {
+      var loads = 0;
+      final sut = newShelf('a', isLazy: true, () async {
+        loads++;
+        return const [];
+      });
+
+      await sut.refresh(const LibraryChange.anything());
+
+      expect(loads, 0);
+    });
+  });
+
+  group('Shelves', () {
+    test('leaves out rows that are empty or fail', () async {
+      final sut = Shelves()
+        ..show([
+          newShelf('empty', () async => const []),
+          filled('a'),
+          newShelf('broken', () async => throw const ServerUnreachable('')),
+          filled('b'),
+        ]);
+      expect(sut.visible.value, isNull);
+
+      await pumpEventQueue();
+
+      expect(shown(sut), ['a', 'b']);
+      expect(sut.failure, isNull);
+    });
+
+    test('shows a row only once those above it are there', () async {
+      final slow = Completer<List<BaseItemDto>>();
+      final sut = Shelves()..show([filled('a'), newShelf('slow', () => slow.future), filled('b')]);
+
+      await pumpEventQueue();
+      expect(shown(sut), ['a']);
+      slow.complete([newItem('1')]);
+      await pumpEventQueue();
+
+      expect(shown(sut), ['a', 'slow', 'b']);
+    });
+
+    test('says why when nothing could be loaded', () async {
+      final sut = Shelves()..show([newShelf('a', () async => throw const ServerUnreachable(''))]);
+
+      await pumpEventQueue();
+
+      expect(sut.visible.value, isEmpty);
+      expect(sut.failure, isA<ServerUnreachable>());
+    });
+
+    test('shows nothing rather than waiting when there are no rows', () {
+      final sut = Shelves()..show(const []);
+
+      expect(sut.visible.value, isEmpty);
+    });
+
+    test('keeps rows that were there already, and what they hold', () async {
+      final a = filled('a');
+      final sut = Shelves()..show([a, filled('b')]);
+      await pumpEventQueue();
+
+      sut.show([filled('c'), filled('a')]);
+      await pumpEventQueue();
+
+      expect(shown(sut), ['c', 'a']);
+      expect(sut.visible.value!.last, same(a));
+    });
+
+    test('a row comes back when it has something again', () async {
+      var items = <BaseItemDto>[];
+      final sut = Shelves()..show([newShelf('a', () async => items), filled('b')]);
+      await pumpEventQueue();
+      expect(shown(sut), ['b']);
+
+      items = [newItem('1')];
+      await sut.refresh(const LibraryChange.watched());
+
+      expect(shown(sut), ['a', 'b']);
+    });
+
+    test('lazy rows take their place without loading', () async {
+      var loads = 0;
+      final lazy = newShelf('a', isLazy: true, () async {
+        loads++;
+        return const [];
+      });
+
+      final sut = Shelves()..show([lazy]);
+      await pumpEventQueue();
+
+      expect(shown(sut), ['a']);
+      expect(loads, 0);
+    });
+  });
+
+  group('LibraryChange', () {
+    test('reads what the server says about marks', () {
+      final sut = LibraryChange.fromMarks(const {
+        'UserDataList': [
+          {'ItemId': '1111-22'},
+        ],
+      });
+
+      expect(sut.isAbout([newItem('111122')]), isTrue);
+      expect(sut.isAbout([newItem('3')]), isFalse);
+      expect(sut.isContent, isFalse);
+    });
+
+    test('reads which libraries changed, or takes it to be any', () {
+      const films = BaseItemDto({'Id': 'films'});
+      final named = LibraryChange.fromContent(const {
+        'CollectionFolders': ['series'],
+      });
+
+      expect((named.isIn(films), named.isContent, named.isAbout([films])), (false, true, false));
+      expect(LibraryChange.fromContent(const {'CollectionFolders': <Object>[]}).isIn(films), isTrue);
+    });
+
+    test('adds up', () {
+      final sut = const LibraryChange.marked({'1'}) + const LibraryChange.content({'films'});
+
+      expect(sut.isAbout([newItem('1')]), isTrue);
+      expect(sut.isAbout([newItem('2')]), isFalse);
+      expect(sut.isIn(const BaseItemDto({'Id': 'films'})), isTrue);
+      expect((sut + const LibraryChange.anything()).isAnything, isTrue);
+    });
+  });
+}

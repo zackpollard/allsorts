@@ -33,6 +33,7 @@ class HomeShell extends StatelessWidget {
     color: Palette.background,
     child: LoadView(
       load: SessionScope.of(context).library.getViews,
+      reloadOn: SessionScope.of(context).home.viewsRevision,
       builder: (context, views) => _Tabs(views: views),
       onFailure: (context, error, retry) => ErrorPanel(
         message: _describe(error),
@@ -67,8 +68,9 @@ class HomeShell extends StatelessWidget {
 }
 
 class _Tab {
-  const _Tab({required this.label, required this.builder, this.icon});
+  const _Tab({required this.id, required this.label, required this.builder, this.icon});
 
+  final String id;
   final String label;
   final IconData? icon;
   final Widget Function(FocusNode node) builder;
@@ -109,36 +111,59 @@ class _Tabs extends StatefulWidget {
 }
 
 class _TabsState extends State<_Tabs> {
-  /// Search comes first, but home is where you start.
-  static const _homeIndex = 1;
+  /// Where you start.
+  static const _homeId = 'home';
 
   /// The profile picture stands before the tabs and opens a menu instead of a page.
   static const _tabsStart = 1;
 
   final _navigation = FocusNode();
   final _content = FocusNode();
-  int _index = _homeIndex;
-  int _highlighted = _homeIndex;
+  late List<_Tab> _tabs = _newTabs();
+  late int _index = _homeIndex;
+  late int _highlighted = _index;
   Timer? _change;
   late final StreamSubscription<Place> _places;
 
-  late final _tabs = [
+  int get _homeIndex => _indexOf(_homeId);
+
+  int _indexOf(String id) => _tabs.indexWhere((tab) => tab.id == id);
+
+  List<_Tab> _newTabs() => [
     _Tab(
+      id: 'search',
       label: t('search'),
       icon: AppIcons.search,
       builder: (node) => SearchView(focusNode: node),
     ),
     _Tab(
+      id: _homeId,
       label: t('home'),
       builder: (node) => HomeView(views: widget.views, focusNode: node),
     ),
-    for (final view in widget.views) _Tab(label: view.name ?? '', builder: (node) => tabFor(view, node)),
+    for (final view in widget.views) _Tab(id: view.id!, label: view.name ?? '', builder: (node) => tabFor(view, node)),
     _Tab(
+      id: 'settings',
       label: t('settings'),
       icon: AppIcons.settings,
       builder: (node) => SettingsView(focusNode: node),
     ),
   ];
+
+  /// Libraries can appear, move and disappear. The open one stays open for as long as it is there.
+  @override
+  void didUpdateWidget(_Tabs old) {
+    super.didUpdateWidget(old);
+    final (open, highlighted) = (_tabs[_index].id, _tabs[_highlighted].id);
+    _tabs = _newTabs();
+    final hadFocus = _content.hasFocus;
+    final index = _indexOf(open);
+    _index = index < 0 ? _homeIndex : index;
+    _highlighted = _indexOf(highlighted) < 0 ? _index : _indexOf(highlighted);
+    if (index < 0 && hadFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _content.requestFocus());
+    }
+  }
 
   @override
   void initState() {
@@ -171,7 +196,7 @@ class _TabsState extends State<_Tabs> {
     }
 
     _highlighted = index;
-    _change = Timer(backdropDelay, () => setState(() => _index = index));
+    _change = Timer(backdropDelay, () => setState(() => _index = _highlighted));
   }
 
   /// The picture and name may have changed since signing in.
@@ -215,7 +240,7 @@ class _TabsState extends State<_Tabs> {
           child: RemoteArea(
             canFocus: false,
             onPress: _onContentPress,
-            child: KeyedSubtree(key: ValueKey(_index), child: _tabs[_index].builder(_content)),
+            child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
           ),
         ),
         Positioned(

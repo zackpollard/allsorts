@@ -123,6 +123,16 @@ class Session {
   late final collections = Collections(client: client, library: library);
   late final editor = ItemEditor(client: client, library: library);
 
+  /// The rows of the home screen. Kept here so that they are still there when someone comes back to them.
+  late final home = Home(
+    client: client,
+    library: library,
+    profile: profile,
+    preferences: preferences,
+    logger: _services.logger,
+    now: _services.now,
+  );
+
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
@@ -206,7 +216,7 @@ class Session {
           client: client,
           logger: _services.logger,
           queue: queue,
-          onStopped: library.markChanged,
+          onStopped: () => library.markChanged(const LibraryChange.watched()),
         ),
         logger: _services.logger,
         turns: _services.playerTurns,
