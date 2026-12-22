@@ -12,6 +12,7 @@ import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
 import 'tizen_capabilities.dart';
 import 'tizen_player.dart';
+import 'tv_apps.dart';
 import 'tv_facts.dart';
 
 class TizenPlatform implements ClientPlatform {
@@ -83,6 +84,9 @@ class TizenPlatform implements ClientPlatform {
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();
+
+  @override
+  OtherApps get otherApps => const TvApps();
 
   @override
   Widget buildVideo(BuildContext context) => TizenVideoView(player: player);

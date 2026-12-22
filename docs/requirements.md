@@ -290,7 +290,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
 - The number keys of a remote type the PIN, and digits wherever else there is a keyboard on screen.
 - Removing someone also forgets what they chose and searched for on this device. Someone the server has signed out keeps that.
-- Whoever comes to the device later has to say who they are, as at the start. When the app was out of sight, someone with a PIN has to enter it after one minute, and several people are asked who is watching after ten. When the app stayed in view, only a PIN is asked for: at the first press after ten minutes in which nobody pressed anything and nothing played, a slideshow included. While something plays, that is after four hours, because music and slideshows can go on all night. An episode that follows by itself does not start them again. Keys, words and places sent from a phone count as presses here. What someone plays or shows from their phone does not ask, because they have signed in there. Nothing of the person before shows or sounds until then. One person without a PIN is never asked anything.
+- Whoever comes to the device later has to say who they are, as at the start. When the app was out of sight, someone with a PIN has to enter it after one minute, and several people are asked who is watching after ten. A trailer that the client opened in another app does not count for its first 15 minutes (TTL-8). When the app stayed in view, only a PIN is asked for: at the first press after ten minutes in which nobody pressed anything and nothing played, a slideshow included. While something plays, that is after four hours, because music and slideshows can go on all night. An episode that follows by itself does not start them again. Keys, words and places sent from a phone count as presses here. What someone plays or shows from their phone does not ask, because they have signed in there. Nothing of the person before shows or sounds until then. One person without a PIN is never asked anything.
 
 **Check:** start the app with one person, and with three. Switch with and without a PIN, from the page of a season, and during a video. Enter the PIN with the number keys once. With a PIN, hide the app for two minutes, turn the device off and on again, and leave the app in view for a quarter of an hour, once with the first press on the remote and once with it on a phone. Do the same with one person without a PIN, and with a long film running.
 
@@ -424,6 +424,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Choices such as genres and years come from what is in the list. The server only knows the years and age ratings of one library at a time, so a list across libraries asks each of them.
 
 **Check:** sort a large library at random, go down fifty rows, open a title and go back. Sort by rating, leave the app and open it again. On the page of a studio, filter by year.
+
+### TTL-8: trailers
+
+- The page of a title has a button for its trailer. It plays the one on the server, if there is one.
+- Otherwise it opens the first one on YouTube, in the YouTube app of the device or else in its browser. Nothing goes there before someone presses the button. When nothing opens, the client shows a short address to type on a phone.
+- On a device where the client cannot open other apps there is no button, only the address in what the page has to say about the title.
+- Whoever comes back from such a trailer within 15 minutes is not asked for a PIN, or who is watching.
+
+**Check:** press the button of a film with a trailer on the server, and of one with a link only. Watch the second for two minutes as someone with a PIN, go back, and press a key. Press the button without the internet.
 
 ## Photos and books
 

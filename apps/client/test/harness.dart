@@ -198,6 +198,18 @@ class FakePictures implements PictureStore {
   Future<void> removeServer(String serverId) async => removed.add(serverId);
 }
 
+/// Opens nothing, but remembers what it was asked for.
+class FakeApps implements OtherApps {
+  final opened = <Uri>[];
+  bool canOpen = true;
+
+  @override
+  Future<bool> open(Uri page) async {
+    opened.add(page);
+    return canOpen;
+  }
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -241,6 +253,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   ServerDiscovery get discovery => this;
+
+  @override
+  FakeApps? otherApps;
 
   @override
   Stream<DiscoveredServer> search() async* {

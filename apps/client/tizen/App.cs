@@ -29,9 +29,30 @@ namespace Runner
                 case "shownRange":
                     // The TV can take almost half a second over this, and the app has to go on moving.
                     return await Task.Run(Screen.GetRange);
+                case "open":
+                    Open((IDictionary)call.Arguments);
+                    return null;
                 default:
                     throw new MissingPluginException();
             }
+        }
+
+        /// <summary>Shows a page in another app, or fails. Without one, the TV takes its browser.</summary>
+        private static void Open(IDictionary wish)
+        {
+            var page = (string)wish["page"];
+            var control = new AppControl { Operation = AppControlOperations.View };
+            if (wish["app"] is string app)
+            {
+                control.ApplicationId = app;
+                // YouTube reads the address from here. As the Uri it would open in the browser.
+                control.ExtraData.Add("http://tizen.org/appcontrol/data/url", page);
+            }
+            else
+            {
+                control.Uri = page;
+            }
+            AppControl.SendLaunchRequest(control);
         }
 
         /// <summary>Leaves out what the TV does not say, which is not the same as no.</summary>

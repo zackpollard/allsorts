@@ -338,6 +338,86 @@ void main() {
       await ctx.finish();
     });
 
+    group('with a trailer on YouTube', () {
+      const links = {
+        'RemoteTrailers': [
+          {'Url': 'https://www.youtube.com/watch?v=abc'},
+        ],
+      };
+
+      /// On a device that can open other apps, or not.
+      Future<TestContext> open(WidgetTester tester, FakeApps? apps, {Map<String, Object?> extra = const {}}) async {
+        final ctx = TestContext(tester, {
+          'GET /Items/Latest': [newFilm(1)],
+          'GET /Items/m1': newFilm(1, extra: {...links, ...extra}),
+          'GET /Items/m1/LocalTrailers': [
+            {...newFilm(70), 'Type': 'Trailer'},
+          ],
+        });
+        ctx.platform.otherApps = apps;
+        await ctx.start();
+        await ctx.press([down, select]);
+        return ctx;
+      }
+
+      testWidgets('opens it there', (tester) async {
+        final apps = FakeApps();
+        final ctx = await open(tester, apps);
+
+        await ctx.press([right]);
+        expect(ctx.isHighlighted('Trailer'), isTrue);
+        await ctx.press([select]);
+
+        expect(apps.opened.map((page) => '$page'), ['https://www.youtube.com/watch?v=abc']);
+        expect(ctx.platform.player.sessions, isEmpty);
+        expect(find.textContaining('youtu.be'), findsNothing);
+        await ctx.finish();
+      });
+
+      testWidgets('takes no PIN from someone who comes back from it', (tester) async {
+        final ctx = await open(tester, FakeApps());
+        final accounts = ctx.services.accounts;
+        await accounts.update(accounts.active.value!, (known) => known.copyWith(pin: () => '1234'));
+
+        await ctx.press([right, select]);
+        hideApp(tester);
+        await ctx.settle(const Duration(minutes: 11));
+        showApp(tester);
+        await ctx.press([left]);
+
+        expect(ctx.isHighlighted('Play'), isTrue);
+        await ctx.finish();
+      });
+
+      testWidgets('shows the address when it does not open', (tester) async {
+        final ctx = await open(tester, FakeApps()..canOpen = false);
+
+        await ctx.press([right, select]);
+
+        expect(find.textContaining('youtu.be/abc'), findsOneWidget);
+        await ctx.shoot('trailer-failed');
+        await ctx.finish();
+      });
+
+      testWidgets('plays the one on the server instead', (tester) async {
+        final apps = FakeApps();
+        final ctx = await open(tester, apps, extra: const {'LocalTrailerCount': 1});
+
+        await ctx.press([right, select]);
+
+        expect(_lastStarted(ctx), 'm70');
+        expect(apps.opened, isEmpty);
+        await ctx.finish();
+      });
+
+      testWidgets('has no button for it where nothing else can be opened', (tester) async {
+        final ctx = await open(tester, null);
+
+        expect(find.text('Trailer'), findsNothing);
+        await ctx.finish();
+      });
+    });
+
     testWidgets('has numbers on its other parts', (tester) async {
       final ctx = await TestContext.onPageOf(tester, newFilm(1, extra: const {'PartCount': 3}), {
         'GET /Videos/m1/AdditionalParts': newPage([newFilm(80), newFilm(81)]),

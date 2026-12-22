@@ -318,6 +318,48 @@ void main() {
         });
       }
 
+      const second = Duration(seconds: 1);
+      for (final (who, people, pin, start, away, isAsked) in [
+        ('goes on with someone with a PIN after a trailer', 1, '1234', Duration.zero, errandLimit - second, false),
+        ('goes on with one of several after a trailer', 2, null, Duration.zero, errandLimit - second, false),
+        ('asks for a PIN after longer than a trailer', 1, '1234', Duration.zero, errandLimit, true),
+        ('asks for a PIN after going elsewhere without a trailer', 1, '1234', errandStartLimit, locked, true),
+      ]) {
+        test(who, () async {
+          var now = DateTime(2026, 12, 22, 20);
+          final sut = AccountStore(MemoryStore(), isAskingWho: () => true, now: () => now);
+          for (var i = 1; i <= people; i++) {
+            await sut.signIn(newAccount(userId: 'u$i'));
+          }
+          await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => pin));
+
+          sut
+            ..leave(Absence.idle)
+            ..sendAway();
+          now = now.add(start);
+          sut.leave(Absence.outOfSight);
+          now = now.add(away);
+
+          expect(sut.comeBack(Absence.outOfSight), isAsked);
+          expect(sut.comeBack(Absence.idle), isFalse, reason: 'coming back is a sign of life');
+        });
+      }
+
+      test('does not take the next absence for another trailer', () async {
+        var now = DateTime(2026, 12, 22, 20);
+        final sut = AccountStore(MemoryStore(), now: () => now);
+        await sut.signIn(newAccount());
+        await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
+        sut
+          ..sendAway()
+          ..leave(Absence.outOfSight)
+          ..comeBack(Absence.outOfSight)
+          ..leave(Absence.outOfSight);
+        now = now.add(locked);
+
+        expect(sut.comeBack(Absence.outOfSight), isTrue);
+      });
+
       const hour = Duration(hours: 1);
       for (final (who, untouched, sincePlayed, isAsked) in [
         ('goes on right after a film', hour * 2, moment, false),

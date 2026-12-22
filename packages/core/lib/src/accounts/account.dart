@@ -106,6 +106,10 @@ class AccountStore {
   /// When something last stopped playing.
   DateTime? _playedUntil;
 
+  /// When this app last opened another one.
+  DateTime? _sentAway;
+  bool _isOnErrand = false;
+
   /// Whether who is watching is a question at all.
   bool get _isOneOfSeveral => _isAskingWho() && all.value.length > 1;
 
@@ -145,7 +149,17 @@ class AccountStore {
   }
 
   /// Nobody may be there from now on.
-  void leave(Absence absence) => _absences[absence] = _now();
+  void leave(Absence absence) {
+    final now = _now();
+    _absences[absence] = now;
+    if (absence == Absence.outOfSight) {
+      _isOnErrand = _isWithin(errandStartLimit, _sentAway, now);
+      _sentAway = null;
+    }
+  }
+
+  /// This app opens another one now, for whoever is watching. They come back from there.
+  void sendAway() => _sentAway = _now();
 
   /// Something has stopped playing. That says nothing about who is there, so it is no end of an [Absence].
   void notePlayed() => _playedUntil = _now();
@@ -159,21 +173,29 @@ class AccountStore {
       return false;
     }
 
-    final played = _playedUntil;
-    final hasPlayed = isPlaying || (played != null && _now().difference(played) < visitLimit);
+    final now = _now();
+    if (absence == Absence.outOfSight && _isOnErrand && _isWithin(errandLimit, since, now)) {
+      leave(Absence.idle);
+      return false;
+    }
+
+    final hasPlayed = isPlaying || _isWithin(visitLimit, _playedUntil, now);
     final limit = switch (absence) {
       Absence.outOfSight when person.pin != null => lockedReturnLimit,
       Absence.outOfSight when _isOneOfSeveral => visitLimit,
       Absence.idle when person.pin != null => hasPlayed ? playingVisitLimit : visitLimit,
       _ => null,
     };
-    if (limit == null || _now().difference(since) < limit) {
+    if (limit == null || _isWithin(limit, since, now)) {
       return false;
     }
 
     active.value = null;
     return true;
   }
+
+  static bool _isWithin(Duration limit, DateTime? since, DateTime now) =>
+      since != null && now.difference(since) < limit;
 
   /// Keeps new facts about someone signed in. Works on what is known now, not on the older [account].
   Future<void> update(Account account, Account Function(Account account) change) =>

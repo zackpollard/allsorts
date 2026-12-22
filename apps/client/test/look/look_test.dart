@@ -183,6 +183,18 @@ class LookPlatform extends FakePlatform {
 
   @override
   PlaybackCapabilities get capabilities => tizenCapabilities(const TvFacts(platformVersion: '6.0'));
+
+  @override
+  FakeApps? get otherApps => _LookApps();
+}
+
+/// APPS=no has nothing open.
+class _LookApps extends FakeApps {
+  @override
+  Future<bool> open(Uri page) async {
+    stdout.writeln('ANOTHER APP opens $page');
+    return Platform.environment['APPS'] != 'no';
+  }
 }
 
 class _ClockPlayer extends FakePlayer {

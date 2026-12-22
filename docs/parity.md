@@ -16,7 +16,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Subtitles made of pictures | Drawn in by the server |
 | Finding and deleting subtitles | Yes |
 | Intros before a film, films in several files, extras, trailers on the server | Yes |
-| Web trailers | No, they are web pages. The address is shown |
+| Trailers on YouTube | Yes, in the YouTube app of the TV |
 | Theme songs and theme videos | Yes |
 | Fonts and layout inside ASS subtitles | No, shown as readable text |
 

@@ -71,13 +71,10 @@ String? _describeAiring(BaseItemDto item) {
 /// Trailers elsewhere are pages of YouTube, which open in a browser and not in a player.
 String? _describeTrailer(BaseItemDto item) {
   final link = item.remoteTrailers.map((trailer) => trailer.url).nonNulls.firstOrNull;
-  if (link == null || (item.localTrailerCount ?? 0) > 0) {
+  if (link == null || item.hasTrailer) {
     return null;
   }
 
-  final address = Uri.tryParse(link);
-  final short = address?.queryParameters['v'] == null
-      ? link.replaceFirst(RegExp('^https?://(www.)?'), '')
-      : 'youtu.be/${address!.queryParameters['v']}';
-  return t('about_trailer_elsewhere', {'address': short});
+  final address = item.youTubeTrailer?.shortAddress ?? link.replaceFirst(RegExp(r'^https?://(www\.)?'), '');
+  return t('about_trailer_elsewhere', {'address': address});
 }

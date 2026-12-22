@@ -50,6 +50,13 @@ abstract interface class ServerDiscovery {
   Stream<DiscoveredServer> search();
 }
 
+/// The other apps of a device.
+abstract interface class OtherApps {
+  /// Shows a page of the internet in one of them, which takes the place of this app until someone leaves it. Returns
+  /// whether there was one that opened.
+  Future<bool> open(Uri page);
+}
+
 class FilePart {
   const FilePart({required this.bytes, required this.start, required this.total});
 

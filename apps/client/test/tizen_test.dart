@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/platform/tizen/tizen_player.dart';
+import 'package:client/platform/tizen/tv_apps.dart';
 import 'package:client/platform/tizen/tv_facts.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -405,6 +406,38 @@ Inter-|   Receive                                                |  Transmit
         expect(find(capabilities, 'hevc')!.maxWidth, width);
         expect(find(capabilities, 'mpeg2video')!.maxWidth, 1920);
         expect(capabilities.audioCodecs, containsAll(['aac', 'eac3', 'flac', 'opus']));
+      });
+    }
+  });
+
+  group('open', () {
+    final page = Uri.parse('https://www.youtube.com/watch?v=a1');
+
+    /// Which apps were asked for, on a TV that only has [app].
+    Future<(bool, List<Object?>)> open({required bool Function(Object? app) has}) async {
+      final asked = <Object?>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('client/device'),
+        (call) async {
+          final wish = call.arguments as Map<Object?, Object?>;
+          expect((call.method, wish['page']), ('open', '$page'));
+          asked.add(wish['app']);
+          return has(wish['app']) ? null : throw PlatformException(code: 'error', message: 'No such app');
+        },
+      );
+      return (await const TvApps().open(page), asked);
+    }
+
+    for (final (name, has, isOpen, count) in [
+      ('starts the YouTube app of the TV', (Object? app) => app == '111299001912', true, 1),
+      ('knows it by its other name', (Object? app) => app == '9Ur5IzDKqV.TizenYouTube', true, 2),
+      ('leaves it to the browser without one', (Object? app) => app == null, true, 3),
+      ('says when nothing opened', (Object? app) => false, false, 3),
+    ]) {
+      test(name, () async {
+        final (opened, asked) = await open(has: has);
+
+        expect((opened, asked.length), (isOpen, count));
       });
     }
   });

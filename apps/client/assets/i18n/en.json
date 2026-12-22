@@ -879,6 +879,7 @@
   "today": "Today",
   "tomorrow": "Tomorrow",
   "trailer": "Trailer",
+  "trailer_failed": "YouTube didn't open. On your phone, open {address}",
   "try_again": "Try again",
   "two_columns": "Two columns",
   "unaired": "Not aired yet",

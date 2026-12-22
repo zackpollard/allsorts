@@ -9,6 +9,11 @@ const connectAttemptTimeout = Duration(seconds: 6);
 const visitLimit = Duration(minutes: 10);
 const lockedReturnLimit = Duration(minutes: 1);
 
+/// Whoever this app sent to another one, such as to a trailer, is not away for this long. The other app takes some
+/// seconds to come up.
+const errandLimit = Duration(minutes: 15);
+const errandStartLimit = Duration(seconds: 30);
+
 /// Longer than nearly every film. Music and slideshows can go on all night, with nobody there any more.
 const playingVisitLimit = Duration(hours: 4);
 

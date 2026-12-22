@@ -42,6 +42,9 @@ abstract interface class ClientPlatform {
 
   ServerDiscovery get discovery;
 
+  /// Null where this app cannot open another.
+  OtherApps? get otherApps;
+
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);
 
