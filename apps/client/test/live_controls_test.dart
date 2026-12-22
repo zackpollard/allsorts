@@ -229,7 +229,9 @@ void main() {
 
     await ctx.press([channelUp]);
     await ctx.settle(const Duration(seconds: 5));
+    await ctx.shoot('live-failed');
     expect(find.text(t('try_again')), findsOneWidget);
+    expect(find.text('2   Channel 2'), findsOneWidget);
 
     await tester.sendKeyEvent(channelUp);
     await tester.pump();

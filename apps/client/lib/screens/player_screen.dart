@@ -394,14 +394,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
               PlaybackInfo(playback: _playback)
             else
               GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
-            if (queue.item case final BaseItemDto item when _hasControls && !_isCovered)
+            if (_isCovered) const ColoredBox(color: Palette.scrim),
+            // Whoever goes from channel to channel has to see which one it was that failed.
+            if (queue.item case final BaseItemDto item when _isCovered ? _live.isOn : _hasControls)
               _live.isOn
                   ? LiveControls(
                       scrubber: _scrubber,
                       timelineNode: _timeline,
                       buttonsNode: _buttons,
                       actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
-                      isReady: _isReady,
+                      isReady: _isReady && !_isCovered,
                     )
                   : PlayerControls(
                       item: item,
@@ -412,6 +414,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       actions: _isReady ? _menu.actionsWith(const []) : const [],
                       isReady: _isReady,
                     ),
+            if (_isCovered) ?_buildCover(state, queue),
             if (_isReady && !_isCovered && !_isScrubbing)
               Observe(
                 _playback.subtitle,
@@ -429,7 +432,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onDismiss: _player.dismissOffer,
                 ),
               ),
-            if (_isCovered) ?_buildCover(state, queue),
           ],
         ),
       ),
@@ -465,6 +467,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _describe(PlaybackProblem? problem) => switch (problem) {
     PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
     PlaybackProblem.notAllowed => t('player_error_not_allowed'),
-    _ => t('player_error_unplayable'),
+    _ => _live.isOn ? t('player_error_channel') : t('player_error_unplayable'),
   };
 }

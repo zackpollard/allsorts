@@ -36,10 +36,7 @@ class _CoverState extends State<Cover> {
   }
 
   @override
-  Widget build(BuildContext context) => FocusScope(
-    node: _scope,
-    child: ColoredBox(color: Palette.scrim, child: widget.child),
-  );
+  Widget build(BuildContext context) => FocusScope(node: _scope, child: widget.child);
 }
 
 /// Between two episodes: what comes next, and whether anyone is still there to see it.
