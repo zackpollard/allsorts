@@ -1,9 +1,31 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
+
+/// Made for this test and used nowhere else. Nobody vouches for it.
+const _certificate = '''
+-----BEGIN CERTIFICATE-----
+MIIBXjCCAQSgAwIBAgIUVQDKgj/uzEkBkzKgY/E6cFMnnqMwCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIyMjE3MzM0MloYDzIxMjYxMTI4
+MTczMzQyWjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO
+PQMBBwNCAASWa2TihCfu3l1RTl8F+dQoEq9Kq9Up103wrHlVpDm6fL2ZiUXIu3Jb
+hWBi/qpyKcJy7VWG08fZjRqj6cWz6agCozIwMDAdBgNVHQ4EFgQUqT5F814rmQq+
+bUm13HoZf1BJ4ykwDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiEA
+sA2g9Q/2wRh1pTjVFd/dSjdDqRlpxsCt5fWDQQA/wTwCIA6ulTQBfieFe5d3cyEk
+Q/VTsLAejVAKBfPfPs8FC6w7
+-----END CERTIFICATE-----
+''';
+const _key = '''
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg5insc0Thtc+KaN0N
+25ApNrXdr8uSQDoIvbRKPhzWDLahRANCAASWa2TihCfu3l1RTl8F+dQoEq9Kq9Up
+103wrHlVpDm6fL2ZiUXIu3JbhWBi/qpyKcJy7VWG08fZjRqj6cWz6agC
+-----END PRIVATE KEY-----
+''';
 
 void main() {
   /// Takes its time to answer.
@@ -26,6 +48,37 @@ void main() {
 
   test('gives up on a server that does not answer', () async {
     await expectLater(ask('/Items/i1'), throwsA(isA<ServerUnreachable>()));
+  });
+
+  test('says when it is the certificate that keeps it from a server', () async {
+    final context = SecurityContext()
+      ..useCertificateChainBytes(utf8.encode(_certificate))
+      ..usePrivateKeyBytes(utf8.encode(_key));
+    final server = await HttpServer.bindSecure('localhost', 0, context);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) => request.response.close(), onError: (_) {});
+    final sut = IoTransport();
+    addTearDown(sut.close);
+
+    final answer = sut.send(
+      ApiRequest(method: 'GET', uri: Uri.parse('https://localhost:${server.port}/'), headers: const {}),
+    );
+
+    await expectLater(answer, throwsA(isA<CertificateNotTrusted>()));
+  });
+
+  test('takes a server without encryption for one that does not answer', () async {
+    final server = await HttpServer.bind('localhost', 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) => request.response.close());
+    final sut = IoTransport();
+    addTearDown(sut.close);
+
+    final answer = sut.send(
+      ApiRequest(method: 'GET', uri: Uri.parse('https://localhost:${server.port}/'), headers: const {}),
+    );
+
+    await expectLater(answer, throwsA(allOf(isA<ServerUnreachable>(), isNot(isA<CertificateNotTrusted>()))));
   });
 
   test('waits for a channel that takes long to open, because the server keeps it open for us', () async {

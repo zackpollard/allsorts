@@ -16,7 +16,7 @@ class ServerInfo {
 }
 
 /// Those that say more about the server come later.
-enum ConnectFailure { invalidAddress, unreachable, notJellyfin, notReady, tooOld, notSetUp }
+enum ConnectFailure { invalidAddress, unreachable, notJellyfin, notTrusted, notReady, tooOld, notSetUp }
 
 class ConnectException implements Exception {
   const ConnectException(this.failure);
@@ -66,7 +66,7 @@ class ServerConnector {
       return (null, ConnectFailure.notJellyfin);
     } on Exception catch (error) {
       _logger.debug('No answer from $uri: $error');
-      return (null, ConnectFailure.unreachable);
+      return (null, error is CertificateNotTrusted ? ConnectFailure.notTrusted : ConnectFailure.unreachable);
     }
 
     final (status, body) = (response.statusCode, response.body);

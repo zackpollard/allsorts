@@ -102,6 +102,17 @@ void main() {
       );
     });
 
+    test('says when only the certificate is wrong, and still finds the server without one', () async {
+      const answers = {
+        'GET https://jelly.example.com/System/Info/Public': CertificateNotTrusted(''),
+        'GET http://jelly.example.com:8096/System/Info/Public': ServerUnreachable(''),
+      };
+
+      await expectLater(connect(answers), failsWith(ConnectFailure.notTrusted));
+      final info = await connect({...answers, 'GET http://jelly.example.com:8096/System/Info/Public': _info});
+      expect('${info.baseUrl}', 'http://jelly.example.com:8096');
+    });
+
     test('says what is wrong with the server rather than with the website next to it', () {
       final result = connect({
         'GET http://nas:8096/System/Info/Public': {..._info, 'Version': '10.10.7'},

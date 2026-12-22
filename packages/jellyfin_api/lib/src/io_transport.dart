@@ -38,7 +38,10 @@ class IoTransport implements ApiTransport {
     } on TimeoutException {
       throw const ServerUnreachable('No answer in time');
     } on IOException catch (error) {
-      throw ServerUnreachable('$error');
+      // There is no type of its own for this. A server that does not encrypt fails the handshake too.
+      throw '$error'.contains('CERTIFICATE_VERIFY_FAILED')
+          ? CertificateNotTrusted('$error')
+          : ServerUnreachable('$error');
     }
   }
 

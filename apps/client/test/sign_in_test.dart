@@ -200,6 +200,24 @@ void main() {
     });
   });
 
+  testWidgets('a certificate that ran out is not taken for a server that is off', (tester) async {
+    final ctx = TestContext(tester, const {
+      'GET /UserViews': CertificateNotTrusted(''),
+      'GET /System/Info/Public': CertificateNotTrusted(''),
+    });
+    await ctx.start();
+    expect(find.text("Your server's certificate isn't trusted or has expired"), findsOneWidget);
+
+    await ctx.press([right, right, select]);
+    await ctx.choose('Add someone');
+    await ctx.press([down, select]);
+    await ctx.enter('nas');
+
+    await ctx.shoot('certificate');
+    expect(find.text("Its certificate isn't trusted. At home, try http:// instead"), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('someone outside their hours is told so', (tester) async {
     final ctx = TestContext(tester, {'GET /UserViews': 403});
     await ctx.start();
