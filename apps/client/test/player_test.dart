@@ -530,6 +530,37 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the media keys work through a menu', (tester) async {
+    final ctx = await play(tester);
+    await open(ctx, 0);
+    final session = ctx.platform.player.sessions.single;
+
+    await ctx.press([LogicalKeyboardKey.mediaPause]);
+    expect(session.log.last, 'pause');
+    await ctx.press([LogicalKeyboardKey.mediaPlay]);
+    expect(session.log.last, 'play');
+    expect(find.text('French'), findsOneWidget);
+    await ctx.press([LogicalKeyboardKey.mediaStop]);
+
+    expect(find.text('French'), findsNothing);
+    expect(find.byType(PlayerScreen), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('the play key starts the episode that is announced', (tester) async {
+    final ctx = await play(tester, answers: {'GET /MediaSegments/e1': newPage([])});
+    ctx.session.preferences.isNextOffered.value = false;
+    await jump(ctx, _length);
+    ctx.platform.player.sessions.last.sink.add(const PlayerEnded());
+    await ctx.settle();
+    expect(find.text('Episode 2'), findsOneWidget);
+
+    await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+    expect(ctx.platform.player.sessions, hasLength(2));
+    await ctx.finish();
+  });
+
   testWidgets('holding the key for the next one goes a single episode further', (tester) async {
     final ctx = await play(tester);
     ctx.server.answers['GET /Items/e3'] = _newEpisode(3);

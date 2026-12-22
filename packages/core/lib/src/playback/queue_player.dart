@@ -170,6 +170,16 @@ class QueuePlayer {
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
 
+  /// Nothing is open any more to pause or to move around in.
+  bool get _isOver => state.value.phase == QueuePhase.upNext || hasFailed;
+
+  /// While the next one loads, the player still says how the one before ended.
+  bool get hasFailed => switch (state.value.phase) {
+    QueuePhase.failed => true,
+    QueuePhase.open => playback.state.value.phase == PlaybackPhase.failed,
+    _ => false,
+  };
+
   /// Who decides about playing while it is not the viewer alone. Null when it is.
   PlaybackDirector? get director => queue.director;
 
@@ -243,11 +253,31 @@ class QueuePlayer {
 
   // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
   // what the viewer asked for.
-  Future<void> unpause() => director?.unpause() ?? playback.play();
+  /// Goes on with whatever waits: a video that is paused, the next episode, or what failed.
+  Future<void> unpause() {
+    if (state.value.phase == QueuePhase.upNext) {
+      return next();
+    }
 
-  Future<void> pause() => director?.pause() ?? playback.pause();
+    return hasFailed ? retry() : director?.unpause() ?? playback.play();
+  }
+
+  /// The next episode then waits to be asked.
+  Future<void> pause() async {
+    if (state.value.phase == QueuePhase.upNext) {
+      final QueuePlayerState(:item, :isAskingToGoOn) = state.value;
+      state.value = QueuePlayerState(phase: QueuePhase.upNext, item: item, isAskingToGoOn: isAskingToGoOn);
+      return;
+    }
+
+    await (director?.pause() ?? playback.pause());
+  }
 
   Future<void> togglePause() {
+    if (_isOver) {
+      return unpause();
+    }
+
     if (director == null) {
       return playback.togglePause();
     }
@@ -287,12 +317,12 @@ class QueuePlayer {
 
   /// Goes back to the start first, like every music player.
   Future<void> previous() async {
-    final before = queue.state.value.before;
-    if (before == null || playback.position.value > restartLimit) {
-      return seekTo(Duration.zero);
+    final QueueState(:before, :current) = queue.state.value;
+    if (before != null && playback.position.value <= restartLimit) {
+      return goTo(before);
     }
 
-    await goTo(before);
+    await (_isOver ? goTo(current) : seekTo(Duration.zero));
   }
 
   Future<void> goTo(QueueEntry? entry) async {

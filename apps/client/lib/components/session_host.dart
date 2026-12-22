@@ -250,22 +250,23 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     }
   }
 
-  /// The keys for music work wherever someone is. The video screen takes them before they get here.
+  /// The keys for playing work wherever someone is. The video screen takes them before they get here, except while
+  /// something is in front of the video.
   bool _onPress(RemotePress press) {
     final canCallOff = _music.isFetching.value && press.key == RemoteKey.stop;
-    if (_music.song.value == null && !canCallOff) {
+    if (_player.isIdle && !canCallOff) {
       return false;
     }
 
     final action = switch (press.key) {
-      RemoteKey.playPause => _music.togglePause,
-      RemoteKey.play => _music.unpause,
+      RemoteKey.playPause => _player.togglePause,
+      RemoteKey.play => _player.unpause,
       RemoteKey.pause => _player.pause,
       RemoteKey.stop => _player.stop,
       RemoteKey.next => _player.next,
       RemoteKey.previous => _player.previous,
-      RemoteKey.forward => () => _player.seekBy(_session.profile.skipForwardLength),
-      RemoteKey.rewind => () => _player.seekBy(-_session.profile.skipBackLength),
+      RemoteKey.forward when !_isVideo => () => _player.seekBy(_session.profile.skipForwardLength),
+      RemoteKey.rewind when !_isVideo => () => _player.seekBy(-_session.profile.skipBackLength),
       _ => null,
     };
     if (action == null) {

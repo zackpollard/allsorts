@@ -85,12 +85,7 @@ class MusicPlayer {
   /// Whether there is a sound, or will be in a moment.
   bool get isOn => song.value != null && _phase != PlaybackPhase.paused && !hasFailed;
 
-  /// While the next song loads, the player still says how the one before ended.
-  bool get hasFailed => switch (_player.state.value.phase) {
-    QueuePhase.failed => true,
-    QueuePhase.open => _phase == PlaybackPhase.failed,
-    _ => false,
-  };
+  bool get hasFailed => _player.hasFailed;
 
   /// Plays an album, artist, genre, playlist or song as a whole.
   Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
@@ -212,10 +207,7 @@ class MusicPlayer {
     _notices.add(isNext ? MusicNotice.playsNext : MusicNotice.queued);
   }
 
-  /// Also tries again after a failure, because that is what someone who presses Play wants.
-  Future<void> togglePause() => hasFailed ? _player.retry() : _player.togglePause();
-
-  Future<void> unpause() => hasFailed ? _player.retry() : _player.unpause();
+  Future<void> togglePause() => _player.togglePause();
 
   /// For a song in the queue, or [song]. Shows at once, and is taken back when the server says no.
   Future<void> toggleFavorite([BaseItemDto? item]) async {

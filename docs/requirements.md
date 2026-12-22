@@ -92,8 +92,10 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The mark stops a little before the end, because the end itself starts the next video.
 - The length of one press is the setting the person has in every app (`skipBackLength` and `skipForwardLength`).
 - The picture comes from the preview images of the server, or from the chapter when it has none.
+- The keys for play, pause, stop, next and previous work whatever is in front of the video, such as a menu. Holding one down counts once.
+- Someone who comes back to the app sees that the video is paused, and where.
 
-**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts.
+**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts. Open a menu and press pause. Leave the app and come back.
 
 ### PLY-2: passing over intros, recaps, credits, previews and commercials
 
@@ -107,7 +109,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-3: the next episode
 
 - It is offered when the credits start. Without credits it is offered 30 to 40 seconds before the end of an episode of at least 10 minutes. Saying no holds until the end of that episode.
-- Whoever did not get an offer sees which episode is next for 8 seconds before it starts. The parts of one film, and songs, go on without that.
+- Whoever did not get an offer sees which episode is next for 8 seconds before it starts. The parts of one film, and songs, go on without that. The keys for play and next start it at once, pause makes it wait.
 - With "play the next episode by itself" off, it waits until someone asks for it.
 - After two and a half hours without a key press, on the remote or on a phone, the client asks whether anyone is still watching, instead of starting another episode. How long that takes can be chosen, also never.
 

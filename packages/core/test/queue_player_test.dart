@@ -368,6 +368,67 @@ void main() {
     });
   });
 
+  group('keys for playing', () {
+    Future<TestContext> newAnnounced() async {
+      final ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.finishItem();
+      expect(ctx.phase, QueuePhase.upNext);
+      return ctx;
+    }
+
+    Future<TestContext> newFailed() async {
+      final ctx = TestContext();
+      final answer = ctx.server.answers['GET /Items/e1'];
+      ctx.server.answers['GET /Items/e1'] = 500;
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      expect(ctx.sut.hasFailed, isTrue);
+      ctx.server.answers['GET /Items/e1'] = answer;
+      return ctx;
+    }
+
+    for (final (name, press) in <(String, Future<void> Function(QueuePlayer))>[
+      ('play', (sut) => sut.unpause()),
+      ('play and pause', (sut) => sut.togglePause()),
+    ]) {
+      test('$name starts the episode that is announced', () async {
+        final ctx = await newAnnounced();
+
+        await press(ctx.sut);
+
+        expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e2', PlaybackPhase.playing));
+      });
+
+      test('$name tries again what failed', () async {
+        final ctx = await newFailed();
+
+        await press(ctx.sut);
+
+        expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e1', PlaybackPhase.playing));
+      });
+    }
+
+    test('pause keeps the announced episode from starting by itself', () async {
+      final ctx = await newAnnounced();
+
+      await ctx.sut.pause();
+      await ctx.wait(upNextCountdown);
+      expect((ctx.phase, ctx.sut.state.value.secondsLeft), (QueuePhase.upNext, null));
+      await ctx.sut.unpause();
+
+      expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e2', PlaybackPhase.playing));
+    });
+
+    test('previous plays the episode that just ended once more', () async {
+      final ctx = await newAnnounced();
+
+      await ctx.sut.previous();
+
+      expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e1', PlaybackPhase.playing));
+      expect(ctx.sut.playback.position.value, Duration.zero);
+    });
+  });
+
   group('previous', () {
     test('goes further back than the episode someone started with, one at a time', () async {
       final ctx = TestContext();
