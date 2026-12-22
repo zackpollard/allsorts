@@ -22,6 +22,25 @@ void main() {
       });
     }
 
+    for (final (name, policy, expected) in [
+      ('nobody until the server says so', null, false),
+      ('those who are allowed to', {'EnableLiveTvManagement': true}, true),
+      ('no one else', {'EnableLiveTvManagement': false}, false),
+      ('administrators whatever else is said', {'EnableLiveTvManagement': false, 'IsAdministrator': true}, true),
+    ]) {
+      test('is for $name', () async {
+        final ctx = LiveTvContext(
+          answers: {
+            'GET /Users/Me': {'Id': 'u1', 'Policy': policy},
+          },
+        );
+
+        await ctx.profile.load();
+
+        expect(ctx.liveTv.canRecord, expected);
+      });
+    }
+
     test('looks again when the server refuses, because something was not as it seemed', () async {
       final ctx = LiveTvContext(answers: {'DELETE /LiveTv/Timers/t1': 404});
 

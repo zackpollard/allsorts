@@ -54,7 +54,9 @@ class LiveTv {
   /// How far this device's clock is behind the server's.
   Duration _behind = Duration.zero;
 
-  bool get canRecord => _profile.policy?.enableLiveTvManagement ?? false;
+  /// The server lets administrators do everything, whatever else it says about them.
+  bool get canRecord =>
+      (_profile.policy?.isAdministrator ?? false) || (_profile.policy?.enableLiveTvManagement ?? false);
 
   /// The time on the server, which is what the guide goes by.
   DateTime now() => _now().add(_behind);
