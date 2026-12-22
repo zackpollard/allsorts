@@ -49,11 +49,12 @@ class MusicContext {
   late final client = server.client();
   late final library = Library(client: client, logger: logger);
   late final queue = PlayQueue();
+  late final profile = Profile(client: client, logger: logger);
   late final player = QueuePlayer(
     queue: queue,
     library: library,
     extras: VideoExtras(client: client, logger: logger),
-    profile: Profile(client: client, logger: logger),
+    profile: profile,
     connection: Connection(client: client, device: preferences, logger: logger, now: () => now),
     device: preferences,
     person: person,
@@ -126,6 +127,17 @@ void main() {
     await pumpEventQueue();
 
     expect(ctx.player.playback.state.value.maxBitrate, 128000);
+  });
+
+  test('a quality chosen from a phone during a song is the one for music', () async {
+    final ctx = MusicContext();
+    await ctx.player.playAll(ctx.songs);
+
+    await ctx.player.setQuality(320000);
+    await pumpEventQueue();
+
+    expect((ctx.preferences.maxBitrate.value, ctx.preferences.maxMusicBitrate.value), (null, 320000));
+    expect(ctx.player.playback.state.value.maxBitrate, 320000);
   });
 
   group('a song that cannot be played', () {

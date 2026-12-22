@@ -307,6 +307,11 @@ class QueuePlayer {
 
   /// Holds from now on, wherever this device is now. Null plays the best that gets through.
   Future<void> setQuality(int? maxBitrate) async {
+    if (_isHeard) {
+      _device.maxMusicBitrate.value = maxBitrate;
+      return;
+    }
+
     final attempt = _attempt;
     (await _connection.getQuality()).value = maxBitrate;
     final limit = await _connection.getLimit();
