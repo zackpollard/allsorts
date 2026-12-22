@@ -1,0 +1,484 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../library/item_facts.dart';
+import '../library/library.dart';
+import '../observable.dart';
+import '../playback/play_queue.dart';
+import '../playback/playback.dart';
+import '../playback/playback_director.dart';
+import '../playback/player.dart';
+import '../ports.dart';
+import 'remote_commands.dart';
+
+enum RemotePlayerProblem {
+  /// The person signed in there may not play it, or may not be controlled from here.
+  notAllowed,
+
+  /// The device is no longer connected to the server.
+  gone,
+  failed,
+}
+
+/// What another device plays, as far as that is known.
+class RemoteQueue {
+  const RemoteQueue({this.items = const [], this.index = 0});
+
+  final List<BaseItemDto> items;
+  final int index;
+}
+
+/// Something asked for that the device has not confirmed yet.
+class _Wish {
+  const _Wish(this.value, this.until);
+
+  final Object value;
+  final Duration until;
+}
+
+/// The player of another device, controlled from here.
+///
+/// The server takes about a second to say what came of a request. Until then this shows what was asked for,
+/// so that a button does not seem to do nothing.
+class RemotePlayer implements PlaybackDirector {
+  RemotePlayer({
+    required JellyfinClient client,
+    required Library library,
+    required SessionInfoDto session,
+    required Duration Function() steady,
+    required Logger logger,
+    required void Function() onStarted,
+    required void Function(RemotePlayerProblem problem) onProblem,
+  }) : session = Observable(session),
+       _client = client,
+       _library = library,
+       _steady = steady,
+       _logger = logger,
+       _onStarted = onStarted,
+       _onProblem = onProblem {
+    receive(session);
+  }
+
+  static const _buttons = {
+    RemoteButton.up: GeneralCommandType.moveUp,
+    RemoteButton.down: GeneralCommandType.moveDown,
+    RemoteButton.left: GeneralCommandType.moveLeft,
+    RemoteButton.right: GeneralCommandType.moveRight,
+    RemoteButton.select: GeneralCommandType.select,
+    RemoteButton.back: GeneralCommandType.back,
+    RemoteButton.channelUp: GeneralCommandType.channelUp,
+    RemoteButton.channelDown: GeneralCommandType.channelDown,
+  };
+  static const _places = {
+    Place.home: GeneralCommandType.goHome,
+    Place.search: GeneralCommandType.goToSearch,
+    Place.settings: GeneralCommandType.goToSettings,
+  };
+
+  final JellyfinClient _client;
+  final Library _library;
+  final Duration Function() _steady;
+  final Logger _logger;
+  final void Function() _onStarted;
+  final void Function(RemotePlayerProblem problem) _onProblem;
+
+  /// What the server knows about the device, with the latest wishes filled in.
+  final Observable<SessionInfoDto> session;
+  final queue = Observable(const RemoteQueue());
+
+  final _wishes = <String, _Wish>{};
+
+  /// What was sent from here. Newer servers do not say what a device has in its queue.
+  List<BaseItemDto> _sent = const [];
+  final _known = <String?, BaseItemDto>{};
+  final _asked = <String>{};
+
+  Duration _place = Duration.zero;
+  Duration _placedAt = Duration.zero;
+
+  /// Set while the device may not have got to where it was sent.
+  Duration? _seekUntil;
+
+  /// What it was told to play, until it does or should have. Without an ID that is nothing.
+  ({String? id, Duration until})? _start;
+
+  /// What the server said last.
+  late SessionInfoDto _told = session.value;
+  Timer? _gap;
+
+  String get name => session.value.deviceName ?? '';
+
+  BaseItemDto? get item => session.value.nowPlayingItem;
+
+  PlayerStateInfo get playState => session.value.playState ?? const PlayerStateInfo({});
+
+  bool get isPlaying => item != null && !(playState.isPaused ?? false);
+
+  Duration get duration => item?.runtime ?? Duration.zero;
+
+  /// Moves by itself between two messages of the server.
+  Duration get position {
+    final place = isPlaying && _start == null ? _place + _steady() - _placedAt : _place;
+    return duration > Duration.zero && place > duration ? duration : place;
+  }
+
+  bool can(GeneralCommandType command) => session.value.supportedCommands.contains(command);
+
+  List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
+
+  List<MediaStream> get subtitleStreams => _streams(MediaStreamType.subtitle);
+
+  List<MediaStream> _streams(MediaStreamType type) => [...?item?.mediaStreams.where((stream) => stream.type == type)];
+
+  /// This device in a list of all of them. It gets another ID when its app starts anew.
+  SessionInfoDto? findIn(List<SessionInfoDto> sessions) {
+    final own = session.value;
+    bool isSame(SessionInfoDto other) =>
+        other.deviceId == own.deviceId && other.client == own.client && other.userId == own.userId;
+    final reachable = sessions.where((other) => other.supportsRemoteControl ?? false);
+    return reachable.where((other) => other.id == own.id).firstOrNull ?? reachable.where(isSame).firstOrNull;
+  }
+
+  /// Takes over what the server says.
+  void receive(SessionInfoDto fresh) {
+    _told = fresh;
+    if (_start case (:final id, :final until) when _steady() < until && fresh.nowPlayingItem?.id != id) {
+      return;
+    }
+
+    if (_start == null && item != null && fresh.nowPlayingItem == null) {
+      _gap ??= Timer(remoteGapLimit, () => _accept(_told));
+      return;
+    }
+
+    _accept(fresh);
+  }
+
+  /// Nobody watches this any more.
+  void close() => _gap?.cancel();
+
+  void _accept(SessionInfoDto fresh) {
+    final now = _steady();
+    _gap?.cancel();
+    _gap = null;
+    _start = null;
+    final play = fresh.playState?.json ?? const <String, Object?>{};
+    if (fresh.nowPlayingItem?.id != item?.id) {
+      _wishes.clear();
+      _seekUntil = null;
+    }
+    _wishes.removeWhere((field, wish) => wish.until <= now || play[field] == wish.value);
+
+    final place = (fresh.playState?.positionTicks ?? 0).ticks;
+    final isUnderway = _seekUntil != null && now < _seekUntil! && (place - position).abs() > remoteSeekTolerance;
+    if (!isUnderway) {
+      _put(place);
+      _seekUntil = null;
+    }
+    session.value = SessionInfoDto({
+      ...fresh.json,
+      'PlayState': {...play, for (final MapEntry(:key, :value) in _wishes.entries) key: value.value},
+    });
+    _followQueue();
+  }
+
+  void _put(Duration place) {
+    _place = place;
+    _placedAt = _steady();
+  }
+
+  /// Shows [fields] of the state of the player as if the device had done it already.
+  void _expect(Map<String, Object> fields) {
+    _put(position);
+    for (final MapEntry(:key, :value) in fields.entries) {
+      _wishes[key] = _Wish(value, _steady() + remoteAnswerLimit);
+    }
+    session.value = SessionInfoDto({
+      ...session.value.json,
+      'PlayState': {...playState.json, ...fields},
+    });
+  }
+
+  /// Returns whether the server passed it on, which is not to say that the device can play it.
+  @override
+  Future<bool> play(
+    List<BaseItemDto> items, {
+    required int start,
+    Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
+  }) async {
+    final (part, index) = takeAround(items, start, limit: remoteQueueLimit);
+    final isTaken = await _ask(
+      (api, id) => api.play(
+        sessionId: id,
+        playCommand: PlayCommand.playNow,
+        itemIds: [for (final item in part) item.id!],
+        startIndex: index,
+        startPositionTicks: from.inTicks,
+        mediaSourceId: tracks.sourceId,
+        audioStreamIndex: tracks.audioIndex,
+        subtitleStreamIndex: tracks.subtitleIndex,
+      ),
+    );
+    if (isTaken) {
+      _sent = part;
+      _showStart(part[index], from);
+      _onStarted();
+    }
+    return isTaken;
+  }
+
+  void _showStart(BaseItemDto? item, Duration from) {
+    _gap?.cancel();
+    _gap = null;
+    _wishes.clear();
+    _seekUntil = null;
+    _start = (id: item?.id, until: _steady() + remoteStartLimit);
+    _put(from);
+    session.value = SessionInfoDto({
+      ...session.value.json,
+      'NowPlayingItem': item?.json,
+      'NowPlayingQueue': const <Object>[],
+      'PlayState': {...playState.json, 'IsPaused': false, 'CanSeek': item?.runtime != null},
+    });
+    _followQueue();
+  }
+
+  /// Sending everything once more is the only way to get to another place in the queue.
+  Future<void> jumpTo(int index) => play(queue.value.items, start: index);
+
+  @override
+  Future<void> unpause() => _control(PlaystateCommand.unpause, expect: {'IsPaused': false});
+
+  @override
+  Future<void> pause() => _control(PlaystateCommand.pause, expect: {'IsPaused': true});
+
+  Future<void> togglePause() => isPlaying ? pause() : unpause();
+
+  Future<void> stop() {
+    final request = _control(PlaystateCommand.stop);
+    _showStart(null, Duration.zero);
+    return request;
+  }
+
+  Future<void> next() => _control(PlaystateCommand.nextTrack);
+
+  Future<void> previous() => _control(PlaystateCommand.previousTrack);
+
+  @override
+  Future<void> seekTo(Duration position) {
+    final last = duration > Duration.zero && position > duration ? duration : position;
+    _put(last.isNegative ? Duration.zero : last);
+    _seekUntil = _steady() + remoteAnswerLimit;
+    return _ask(
+      (api, id) =>
+          api.sendPlaystateCommand(sessionId: id, command: PlaystateCommand.seek, seekPositionTicks: _place.inTicks),
+    );
+  }
+
+  Future<void> seekBy(Duration offset) => seekTo(position + offset);
+
+  Future<void> selectAudio(int index) =>
+      _obey(GeneralCommandType.setAudioStreamIndex, arguments: {'Index': index}, expect: {'AudioStreamIndex': index});
+
+  /// Null for none.
+  Future<void> selectSubtitle(int? index) => _obey(
+    GeneralCommandType.setSubtitleStreamIndex,
+    arguments: {'Index': index ?? noSubtitles},
+    expect: {'SubtitleStreamIndex': index ?? noSubtitles},
+  );
+
+  Future<void> changeVolume(int step) {
+    final level = ((playState.volumeLevel ?? PlaybackVolume.highest) + step).clamp(0, PlaybackVolume.highest);
+    return _obey(
+      GeneralCommandType.setVolume,
+      arguments: {'Volume': level},
+      expect: {'VolumeLevel': level, 'IsMuted': false},
+    );
+  }
+
+  Future<void> toggleMute() {
+    final isMuted = !(playState.isMuted ?? false);
+    return _obey(isMuted ? GeneralCommandType.mute : GeneralCommandType.unmute, expect: {'IsMuted': isMuted});
+  }
+
+  @override
+  Future<void> setRepeat(RepeatMode repeat) => _obey(
+    GeneralCommandType.setRepeatMode,
+    arguments: {'RepeatMode': repeat.value},
+    expect: {'RepeatMode': repeat.value},
+  );
+
+  @override
+  Future<void> setOrder(PlaybackOrder order) {
+    final isShuffled = order == PlaybackOrder.shuffle;
+    // Whatever order that gives is known only to the device.
+    _sent = isShuffled ? const [] : _sent;
+    return _obey(
+      GeneralCommandType.setShuffleQueue,
+      arguments: {'ShuffleMode': isShuffled ? 'Shuffle' : 'Sorted'},
+      expect: {'PlaybackOrder': order.value},
+    );
+  }
+
+  Future<void> press(RemoteButton button) => _obey(_buttons[button]!);
+
+  Future<void> open(Place place) => _obey(_places[place]!);
+
+  /// Puts text into the field that is open there.
+  Future<void> type(String text) => _obey(GeneralCommandType.sendString, arguments: {'String': text});
+
+  /// Shows a message there until someone has read it.
+  Future<void> tell(String text, {required String title}) =>
+      _obey(GeneralCommandType.displayMessage, arguments: {'Header': title, 'Text': text});
+
+  @override
+  Future<void> add(List<BaseItemDto> items, {required bool isNext}) async {
+    if (item == null) {
+      await play(items, start: 0);
+      return;
+    }
+
+    final part = [...items.take(remoteQueueLimit)];
+    final isTaken = await _ask(
+      (api, id) => api.play(
+        sessionId: id,
+        playCommand: isNext ? PlayCommand.playNext : PlayCommand.playLast,
+        itemIds: [for (final item in part) item.id!],
+      ),
+    );
+    if (isTaken && _sent.isNotEmpty) {
+      _sent = [..._sent]..insertAll(isNext ? queue.value.index + 1 : _sent.length, part);
+      _followQueue();
+    }
+  }
+
+  // The rest is about the queue here, which is empty while another device plays.
+
+  @override
+  Future<void> goTo(QueueEntry entry) async {}
+
+  @override
+  Future<void> onEnded() async {}
+
+  @override
+  Future<void> remove(String entryId) async {}
+
+  @override
+  Future<void> keepCurrent() async {}
+
+  @override
+  Future<void> move(String entryId, int to) async {}
+
+  Future<void> _control(PlaystateCommand command, {Map<String, Object> expect = const {}}) {
+    _start = null;
+    _expect(expect);
+    return _ask((api, id) => api.sendPlaystateCommand(sessionId: id, command: command));
+  }
+
+  /// The server takes arguments only as texts.
+  Future<void> _obey(
+    GeneralCommandType command, {
+    Map<String, Object> arguments = const {},
+    Map<String, Object> expect = const {},
+  }) {
+    _expect(expect);
+    return _ask(
+      (api, id) => api.sendFullGeneralCommand(
+        sessionId: id,
+        body: GeneralCommand.of(
+          name: command,
+          arguments: {for (final MapEntry(:key, :value) in arguments.entries) key: '$value'},
+        ),
+      ),
+    );
+  }
+
+  Future<bool> _ask(Future<void> Function(SessionApi api, String id) request) async {
+    try {
+      await request(_client.session, session.value.id!);
+      return true;
+    } on Exception catch (error) {
+      _logger.debug('The other device was not told: $error');
+      _revert();
+      _onProblem(switch (error) {
+        RequestRejected(statusCode: 404) => RemotePlayerProblem.gone,
+        RequestRejected(statusCode: 400 || 401 || 403) => RemotePlayerProblem.notAllowed,
+        _ => RemotePlayerProblem.failed,
+      });
+      return false;
+    }
+  }
+
+  /// Shows again what the server said, without what was asked for.
+  void _revert() {
+    final place = position;
+    _wishes.clear();
+    _seekUntil = null;
+    _start = null;
+    _put(place);
+    session.value = _told;
+    _followQueue();
+  }
+
+  void _followQueue() {
+    final playing = item;
+    if (playing == null) {
+      queue.value = const RemoteQueue();
+      return;
+    }
+
+    final named = session.value.nowPlayingQueue;
+    if (named.isNotEmpty) {
+      final byEntry = named.indexWhere((entry) => entry.playlistItemId == session.value.playlistItemId);
+      final index = byEntry < 0 ? named.indexWhere((entry) => entry.id == playing.id) : byEntry;
+      _show([for (final entry in named) _known[entry.id] ??= BaseItemDto.of(id: entry.id)], index);
+      unawaited(_learnNames(named, index));
+      return;
+    }
+
+    bool isPlaying(BaseItemDto item) => item.id == playing.id;
+    // The same song can be in there twice, and the later one is more likely.
+    final later = _sent.indexWhere(isPlaying, queue.value.index);
+    final index = later < 0 ? _sent.indexWhere(isPlaying) : later;
+    index < 0 ? _show([playing], 0) : _show(_sent, index);
+  }
+
+  void _show(List<BaseItemDto> items, int index) {
+    final shown = queue.value;
+    final isSame =
+        shown.index == index &&
+        shown.items.length == items.length &&
+        items.indexed.every(
+          (entry) => entry.$2.id == shown.items[entry.$1].id && entry.$2.name == shown.items[entry.$1].name,
+        );
+    if (!isSame) {
+      queue.value = RemoteQueue(items: items, index: max(0, index));
+    }
+  }
+
+  /// The server sends only IDs. Asks for those around the current one.
+  Future<void> _learnNames(List<QueueItem> named, int index) async {
+    final (near, _) = takeAround(named, index);
+    final unknown = [
+      for (final entry in near)
+        if (_asked.add(entry.id!)) entry.id!,
+    ];
+    if (unknown.isEmpty) {
+      return;
+    }
+
+    try {
+      for (final item in await _library.getItems(unknown)) {
+        _known[item.id!] = item;
+      }
+      _followQueue();
+    } on Exception catch (error) {
+      _logger.debug('Could not look up the queue of the other device: $error');
+      _asked.removeAll(unknown);
+    }
+  }
+}

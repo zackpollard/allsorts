@@ -94,6 +94,8 @@ export 'src/playback/viewing_settings.dart';
 export 'src/realtime/server_events.dart';
 export 'src/realtime/server_notices.dart';
 export 'src/remote/remote_commands.dart';
+export 'src/remote/remote_devices.dart';
+export 'src/remote/remote_player.dart';
 export 'src/screensaver/idle_watch.dart';
 export 'src/screensaver/picture_show.dart';
 export 'src/sync_play/group_settings.dart';

@@ -11,6 +11,7 @@ import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../playback/queue_player.dart';
+import '../playback/viewing_settings.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 
@@ -248,15 +249,11 @@ class RemoteCommands {
       case PlaystateCommand.previousTrack:
         await _player.previous();
       case PlaystateCommand.rewind:
-        await _player.seekBy(-_readSkip('skipBackLength', initial: '10000'));
+        await _player.seekBy(-_profile.skipBackLength);
       case PlaystateCommand.fastForward:
-        await _player.seekBy(_readSkip('skipForwardLength', initial: '30000'));
+        await _player.seekBy(_profile.skipForwardLength);
     }
   }
-
-  /// The official apps keep these in milliseconds, for every app of this person.
-  Duration _readSkip(String key, {required String initial}) =>
-      Duration(milliseconds: int.tryParse(_profile.custom(key, initial: initial).value) ?? int.parse(initial));
 
   Future<void> _obey(GeneralCommand command) async {
     String read(String argument) => '${command.arguments?[argument] ?? ''}';

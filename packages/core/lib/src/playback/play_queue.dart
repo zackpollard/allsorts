@@ -8,9 +8,9 @@ import '../observable.dart';
 import 'playback_director.dart';
 
 /// As much of a long list as fits a queue, with the one to start at in the middle where that is possible.
-(List<T> part, int index) takeAround<T>(List<T> all, int index) {
-  final first = min(max(0, index - queueLimit ~/ 2), max(0, all.length - queueLimit));
-  return ([...all.skip(first).take(queueLimit)], index - first);
+(List<T> part, int index) takeAround<T>(List<T> all, int index, {int limit = queueLimit}) {
+  final first = min(max(0, index - limit ~/ 2), max(0, all.length - limit));
+  return ([...all.skip(first).take(limit)], index - first);
 }
 
 class QueueEntry {

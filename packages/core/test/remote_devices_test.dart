@@ -1,0 +1,492 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fake_line.dart';
+import 'fake_time.dart';
+import 'fakes.dart';
+import 'queue_player_test.dart' as queue;
+
+const _second = Duration(seconds: 1);
+
+Map<String, Object?> _item(String id, {int minutes = 40}) => {
+  'Id': id,
+  'Name': 'Film $id',
+  'Type': 'Movie',
+  'RunTimeTicks': Duration(minutes: minutes).inTicks,
+  'MediaStreams': [
+    {'Type': 'Audio', 'Index': 1},
+    {'Type': 'Audio', 'Index': 2},
+    {'Type': 'Subtitle', 'Index': 3},
+  ],
+};
+
+Map<String, Object?> _device({
+  String id = 's1',
+  String deviceId = 'bedroom',
+  String name = 'Bedroom',
+  String userId = 'u1',
+  bool isReachable = true,
+  Map<String, Object?>? item,
+  Map<String, Object?> play = const {},
+  List<Object> queue = const [],
+  String? entryId,
+}) => {
+  'Id': id,
+  'DeviceId': deviceId,
+  'DeviceName': name,
+  'Client': 'Jellyfin Web',
+  'UserId': userId,
+  'SupportsRemoteControl': isReachable,
+  'SupportedCommands': ['SetVolume', 'DisplayMessage'],
+  'NowPlayingItem': ?item,
+  'NowPlayingQueue': queue,
+  'PlaylistItemId': ?entryId,
+  'PlayState': {'PositionTicks': 0, 'IsPaused': false, 'VolumeLevel': 50, 'IsMuted': false, ...play},
+};
+
+/// Two devices: this one, whose player pretends, and another that is only what the server says of it.
+class _Context {
+  _Context(this.time) : playing = queue.TestContext(type: 'Movie') {
+    server.answers.addAll({
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Policy': {'SyncPlayAccess': 'CreateAndJoinGroups'},
+      },
+      'GET /Items': {
+        'Items': [_item('a'), _item('b')],
+      },
+      for (final command in ['Pause', 'Unpause', 'Stop', 'Seek', 'NextTrack', 'PreviousTrack'])
+        'POST /Sessions/s1/Playing/$command': 204,
+      'POST /Sessions/s1/Playing': 204,
+      'POST /Sessions/s1/Command': 204,
+    });
+    know([_device()]);
+    final client = server.client();
+    final events = line.events(client);
+    final library = Library(client: client, logger: playing.logger);
+    Duration steady() => time.now().difference(DateTime.utc(2026));
+    sut = RemoteDevices(
+      client: client,
+      events: events,
+      player: player,
+      library: library,
+      syncPlay: syncPlay = SyncPlay(
+        client: client,
+        events: events,
+        player: player,
+        library: library,
+        profile: Profile(client: client, logger: playing.logger),
+        settings: GroupSettings(MemoryStore()),
+        steady: steady,
+        logger: playing.logger,
+      ),
+      userId: 'u1',
+      steady: steady,
+      logger: playing.logger,
+    );
+    sut.notices.listen((notice) => notices.add(notice.problem));
+    sut.started.listen((_) => starts++);
+  }
+
+  final FakeTime time;
+  final queue.TestContext playing;
+  final line = FakeLine();
+  final notices = <RemotePlayerProblem>[];
+  int starts = 0;
+  late final RemoteDevices sut;
+  late final SyncPlay syncPlay;
+
+  FakeServer get server => playing.server;
+
+  QueuePlayer get player => playing.sut;
+
+  RemotePlayer get remote => sut.current.value!;
+
+  /// What the server answers when asked who is there.
+  void know(List<Object> devices) => server.answers['GET /Sessions'] = devices;
+
+  Future<void> say(List<Object> devices) async {
+    line.emit(SessionMessageType.sessions, devices);
+    await time.settle();
+  }
+
+  Future<void> choose([Map<String, Object?>? device]) async {
+    await sut.choose(SessionInfoDto(device ?? _device()));
+    await time.settle();
+  }
+
+  Map<String, List<String>>? get sentItems => server.to('/Sessions/s1/Playing').lastOrNull?.uri.queryParametersAll;
+
+  List<Object?> get commands => [for (final request in server.to('/Sessions/s1/Command')) request.body];
+
+  Iterable<Object?> get subscriptions => line.sent
+      .cast<Map<String, Object?>>()
+      .map((message) => message['MessageType'])
+      .where((type) => type != 'KeepAlive');
+}
+
+void _check(String description, Future<void> Function(_Context ctx) body) => test(description, () async {
+  final time = FakeTime();
+  await time.run(() async {
+    final ctx = _Context(time);
+    ctx.sut.start();
+    ctx.line.open();
+    await time.settle();
+    await body(ctx);
+    ctx.sut.stop();
+    ctx.line.drop();
+  });
+});
+
+void main() {
+  group('the list of devices', () {
+    _check('has those that can be reached now, without this one, and one\'s own first', (ctx) async {
+      ctx.know([
+        _device(deviceId: 'test', name: 'This one'),
+        _device(id: 's2', deviceId: 'attic', name: 'Attic', userId: 'u2'),
+        _device(id: 's3', deviceId: 'kitchen', name: 'Kitchen'),
+        _device(id: 's4', deviceId: 'old', name: 'Old', isReachable: false),
+        _device(),
+      ]);
+
+      final devices = await ctx.sut.getDevices();
+
+      expect([for (final device in devices) device.deviceName], ['Bedroom', 'Kitchen', 'Attic']);
+      expect(ctx.server.to('/Sessions').single.uri.query, 'controllableByUserId=u1');
+    });
+  });
+
+  group('choosing a device', () {
+    _check('sends what is played from then on there', (ctx) async {
+      await ctx.choose();
+
+      await ctx.player.playAll(
+        [BaseItemDto(_item('a')), BaseItemDto(_item('b'))],
+        start: 1,
+        from: const Duration(minutes: 5),
+        tracks: const TrackChoice(sourceId: 'v2', audioIndex: 2, subtitleIndex: -1),
+      );
+
+      expect(ctx.sentItems, {
+        'playCommand': ['PlayNow'],
+        'itemIds': ['a', 'b'],
+        'startIndex': ['1'],
+        'startPositionTicks': ['${const Duration(minutes: 5).inTicks}'],
+        'mediaSourceId': ['v2'],
+        'audioStreamIndex': ['2'],
+        'subtitleStreamIndex': ['-1'],
+      });
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.starts, 1);
+    });
+
+    _check('takes along what plays here', (ctx) async {
+      await ctx.player.play(BaseItemDto(ctx.server.answers['GET /Items/e1']! as Map<String, Object?>));
+      await ctx.time.settle();
+      expect(ctx.player.isIdle, isFalse);
+
+      await ctx.choose();
+
+      expect(ctx.sentItems!['itemIds']!.first, 'e1');
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.remote.item!.id, 'e1');
+      expect(ctx.starts, 1);
+    });
+
+    _check('leaves everything here when the server says no', (ctx) async {
+      ctx.server.answers['POST /Sessions/s1/Playing'] = 403;
+      await ctx.player.play(BaseItemDto(ctx.server.answers['GET /Items/e1']! as Map<String, Object?>));
+      await ctx.time.settle();
+
+      await ctx.choose();
+
+      expect(ctx.notices, [RemotePlayerProblem.notAllowed]);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.player.director, isNull);
+      expect(ctx.player.isIdle, isFalse);
+    });
+
+    _check('sends no more than fits in one request', (ctx) async {
+      await ctx.choose();
+
+      await ctx.player.playAll([for (var i = 0; i < 400; i++) BaseItemDto(_item('$i'))], start: 200);
+
+      expect(ctx.sentItems!['itemIds'], hasLength(remoteQueueLimit));
+      expect(ctx.sentItems!['itemIds']![int.parse(ctx.sentItems!['startIndex']!.single)], '200');
+    });
+
+    _check('ends when something is sent here, or never two devices would agree', (ctx) async {
+      await ctx.choose();
+
+      ctx.line.emit(SessionMessageType.play, {
+        'ItemIds': ['a'],
+      });
+      await ctx.time.settle();
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.player.director, isNull);
+    });
+  });
+
+  group('following the device', () {
+    _check('subscribes again on every new line, and stops at the end', (ctx) async {
+      await ctx.choose();
+      ctx.line
+        ..drop()
+        ..open();
+      await ctx.time.settle();
+      ctx.sut.release();
+
+      expect(ctx.subscriptions, ['SessionsStart', 'SessionsStart', 'SessionsStop']);
+    });
+
+    _check('moves the time on by itself between messages', (ctx) async {
+      await ctx.choose();
+      await ctx.say([
+        _device(item: _item('a'), play: {'PositionTicks': (_second * 60).inTicks}),
+      ]);
+
+      await ctx.time.pass(_second * 5);
+
+      expect(ctx.remote.position, _second * 65);
+      expect(ctx.server.to('/Sessions'), isEmpty);
+    });
+
+    _check('takes a moment without anything for the gap between two episodes', (ctx) async {
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteGapLimit - _second);
+      expect(ctx.remote.item!.id, 'a');
+      await ctx.say([_device(item: _item('b'))]);
+      await ctx.time.pass(remoteGapLimit);
+      expect(ctx.remote.item!.id, 'b');
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteGapLimit);
+      expect(ctx.remote.item, isNull);
+    });
+
+    _check('asks after a device that the server does not talk about', (ctx) async {
+      await ctx.choose();
+      await ctx.say([_device(id: 's9', deviceId: 'other')]);
+      ctx.know([_device(item: _item('a'))]);
+
+      await ctx.time.pass(remoteLookInterval);
+
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    _check('knows it again after its app started anew', (ctx) async {
+      await ctx.choose();
+
+      await ctx.say([_device(id: 's5', item: _item('b'))]);
+      await ctx.remote.pause();
+
+      expect(ctx.server.requests.last.uri.path, '/Sessions/s5/Playing/Pause');
+    });
+
+    _check('waits a little for one that is gone, then plays here again and says so', (ctx) async {
+      await ctx.choose();
+      ctx.know([_device(isReachable: false)]);
+
+      await ctx.time.pass(remoteAbsenceLimit - _second);
+      expect(ctx.sut.current.value, isNotNull);
+
+      await ctx.time.pass(_second * 4);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.player.director, isNull);
+      expect(ctx.notices, [RemotePlayerProblem.gone]);
+    });
+
+    _check('does not take a server that is silent for a device that is gone', (ctx) async {
+      await ctx.choose();
+      ctx.server.answers['GET /Sessions'] = const ServerUnreachable('');
+
+      await ctx.time.pass(remoteAbsenceLimit * 2);
+
+      expect(ctx.sut.current.value, isNotNull);
+    });
+  });
+
+  group('a wish', () {
+    _check('shows at once, and stays until the device has done it', (ctx) async {
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.remote.pause();
+      await ctx.say([_device(item: _item('a'))]);
+      expect(ctx.remote.isPlaying, isFalse);
+
+      await ctx.time.pass(remoteAnswerLimit);
+      await ctx.say([_device(item: _item('a'))]);
+      expect(ctx.remote.isPlaying, isTrue);
+    });
+
+    _check('to go elsewhere holds the time there meanwhile', (ctx) async {
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.remote.seekTo(const Duration(minutes: 10));
+      await ctx.say([
+        _device(item: _item('a'), play: {'PositionTicks': _second.inTicks}),
+      ]);
+      expect(ctx.remote.position, const Duration(minutes: 10));
+
+      await ctx.say([
+        _device(item: _item('a'), play: {'PositionTicks': const Duration(minutes: 10, seconds: 1).inTicks}),
+      ]);
+      expect(ctx.remote.position, const Duration(minutes: 10, seconds: 1));
+      expect(
+        ctx.server.to('/Sessions/s1/Playing/Seek').single.uri.query,
+        'seekPositionTicks=${const Duration(minutes: 10).inTicks}',
+      );
+    });
+
+    _check('is forgotten when the server says no', (ctx) async {
+      ctx.server.answers['POST /Sessions/s1/Playing/Pause'] = 500;
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.remote.pause();
+
+      expect(ctx.remote.isPlaying, isTrue);
+      expect(ctx.notices, [RemotePlayerProblem.failed]);
+    });
+
+    _check('to stop leaves nothing at once, whatever the server still says', (ctx) async {
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.remote.stop();
+      await ctx.say([_device(item: _item('a'))]);
+      expect(ctx.remote.item, isNull);
+
+      await ctx.say([_device()]);
+      await ctx.say([_device(item: _item('b'))]);
+      expect(ctx.remote.item!.id, 'b');
+    });
+
+    _check('becomes a command, with everything in it as text', (ctx) async {
+      await ctx.choose();
+      final remote = ctx.remote;
+
+      await remote.changeVolume(10);
+      await remote.toggleMute();
+      await remote.toggleMute();
+      await remote.selectAudio(2);
+      await remote.selectSubtitle(null);
+      await remote.setRepeat(RepeatMode.repeatAll);
+      await remote.setOrder(PlaybackOrder.shuffle);
+      await remote.press(RemoteButton.left);
+      await remote.open(Place.search);
+      await remote.type('abc');
+      await remote.tell('Dinner', title: 'From Zed');
+
+      expect(ctx.commands, [
+        {
+          'Name': 'SetVolume',
+          'Arguments': {'Volume': '60'},
+        },
+        {'Name': 'Mute', 'Arguments': <String, Object?>{}},
+        {'Name': 'Unmute', 'Arguments': <String, Object?>{}},
+        {
+          'Name': 'SetAudioStreamIndex',
+          'Arguments': {'Index': '2'},
+        },
+        {
+          'Name': 'SetSubtitleStreamIndex',
+          'Arguments': {'Index': '-1'},
+        },
+        {
+          'Name': 'SetRepeatMode',
+          'Arguments': {'RepeatMode': 'RepeatAll'},
+        },
+        {
+          'Name': 'SetShuffleQueue',
+          'Arguments': {'ShuffleMode': 'Shuffle'},
+        },
+        {'Name': 'MoveLeft', 'Arguments': <String, Object?>{}},
+        {'Name': 'GoToSearch', 'Arguments': <String, Object?>{}},
+        {
+          'Name': 'SendString',
+          'Arguments': {'String': 'abc'},
+        },
+        {
+          'Name': 'DisplayMessage',
+          'Arguments': {'Header': 'From Zed', 'Text': 'Dinner'},
+        },
+      ]);
+    });
+  });
+
+  group('the queue there', () {
+    _check('is what was sent, where the server does not tell', (ctx) async {
+      await ctx.choose();
+      await ctx.player.playAll([BaseItemDto(_item('a')), BaseItemDto(_item('b'))]);
+
+      await ctx.say([_device(item: _item('z'))]);
+      expect(ctx.remote.item!.id, 'a');
+      await ctx.say([_device(item: _item('a'))]);
+      await ctx.say([_device(item: _item('b'))]);
+      expect(ctx.remote.queue.value.items, hasLength(2));
+      expect(ctx.remote.queue.value.index, 1);
+
+      ctx.player.queue.addNext([BaseItemDto(_item('c'))]);
+      await ctx.time.settle();
+      expect(ctx.sentItems!['playCommand'], ['PlayNext']);
+
+      await ctx.remote.jumpTo(2);
+      expect(ctx.sentItems, containsPair('itemIds', ['a', 'b', 'c']));
+      expect(ctx.sentItems, containsPair('startIndex', ['2']));
+    });
+
+    _check('is just what plays when someone else chose it', (ctx) async {
+      await ctx.choose();
+      await ctx.player.playAll([BaseItemDto(_item('a')), BaseItemDto(_item('b'))]);
+      await ctx.time.pass(remoteStartLimit);
+
+      await ctx.say([_device(item: _item('z'))]);
+
+      expect([for (final item in ctx.remote.queue.value.items) item.id], ['z']);
+    });
+
+    _check('is what the server says, where it does, with names looked up once', (ctx) async {
+      final device = _device(
+        item: _item('b'),
+        entryId: 'e2',
+        queue: [
+          {'Id': 'a', 'PlaylistItemId': 'e1'},
+          {'Id': 'b', 'PlaylistItemId': 'e2'},
+        ],
+      );
+      await ctx.choose(device);
+
+      await ctx.say([device]);
+
+      expect([for (final item in ctx.remote.queue.value.items) item.name], ['Film a', 'Film b']);
+      expect(ctx.remote.queue.value.index, 1);
+      expect(ctx.server.to('/Items'), hasLength(1));
+    });
+  });
+
+  group('coming back', () {
+    _check('goes on here where it was there, and ends it there', (ctx) async {
+      await ctx.choose();
+      final film = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+      await ctx.say([
+        _device(item: film, play: {'PositionTicks': (_second * 90).inTicks}),
+      ]);
+
+      await ctx.sut.takeBack();
+      await ctx.time.settle();
+
+      expect(ctx.server.to('/Sessions/s1/Playing/Stop'), hasLength(1));
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.player.state.value.item!.id, 'e1');
+      expect(ctx.player.playback.position.value, _second * 90);
+    });
+  });
+}

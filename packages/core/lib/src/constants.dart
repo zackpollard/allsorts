@@ -308,3 +308,22 @@ const catchUpInterval = Duration(seconds: 5);
 /// Two skips that did not help are not worth a third for a while.
 const catchUpAttempts = 2;
 const catchUpBreak = Duration(minutes: 1);
+
+/// What fits into the address of a request, which is how a queue gets to another device.
+const remoteQueueLimit = 150;
+
+/// How long another device may take to do as it is told, and to start playing.
+const remoteAnswerLimit = Duration(seconds: 3);
+const remoteStartLimit = Duration(seconds: 6);
+
+/// How long another device may play nothing before that counts. Between two episodes it does for a moment.
+const remoteGapLimit = Duration(seconds: 3);
+
+/// Closer than this it has got to where it was sent.
+const remoteSeekTolerance = Duration(seconds: 3);
+
+/// How often to ask after another device that the server does not talk about by itself.
+const remoteLookInterval = Duration(seconds: 2);
+
+/// A device gone for this long will not be back in a moment.
+const remoteAbsenceLimit = Duration(seconds: 12);
