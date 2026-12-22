@@ -320,8 +320,9 @@ void main() {
       await ctx.press([down, select]);
 
       await ctx.press([right, right, right, right, right, select]);
-      expect(find.text('Subtitle timing'), findsOneWidget);
-      await ctx.press([down, down, down, select]);
+      await ctx.choose('Subtitle timing and style');
+      await ctx.shoot('subtitle_panel');
+      await ctx.choose('Subtitle timing');
       await ctx.press([left, left, left]);
       expect(find.text('0.3 s earlier'), findsOneWidget);
       await ctx.shoot('subtitle_timing');
@@ -340,9 +341,9 @@ void main() {
       final size = tester.widget<Text>(find.text('Goddag')).style!.fontSize!;
 
       await ctx.press([right, right, right, right, right, select]);
-      await ctx.press([down, down, down, down, select]);
-      await ctx.press([select]);
-      await ctx.press([down, select]);
+      await ctx.choose('Subtitle timing and style');
+      await ctx.choose('Size');
+      await ctx.choose('120 %');
 
       expect(tester.widget<Text>(find.text('Goddag')).style!.fontSize, greaterThan(size));
       await ctx.finish();

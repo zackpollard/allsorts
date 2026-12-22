@@ -838,7 +838,7 @@
   "subtitle_edge": "Letter edges",
   "subtitle_example": "This is what subtitles\nwill look like",
   "subtitle_language": "Preferred subtitle language",
-  "subtitle_look": "Subtitle style",
+  "subtitle_look": "Subtitle timing and style",
   "subtitle_mode": "Show subtitles",
   "subtitle_mode_always": "Always",
   "subtitle_mode_default": "As the file and language say",

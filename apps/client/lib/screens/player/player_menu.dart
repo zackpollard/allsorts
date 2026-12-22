@@ -180,7 +180,7 @@ class PlayerMenu {
     final state = _state;
     final versions = state.item?.mediaSources ?? const [];
     final device = ServicesScope.of(context).preferences;
-    final canShift = state.subtitleStream != null && _playback.canPair(state.subtitleStream!);
+    final shift = _playback.subtitleOffset.value;
     Option<_Menu> option(_Menu menu, String label, IconData icon, [String? detail]) =>
         Option(value: menu, label: label, icon: icon, detail: detail);
 
@@ -202,14 +202,12 @@ class PlayerMenu {
             AppIcons.aspectRatio,
             _describeShape(device.pictureShape.value),
           ),
-        if (canShift)
-          option(
-            _adjustTiming,
-            t('subtitle_timing'),
-            AppIcons.timer,
-            describeSubtitleOffset(_playback.subtitleOffset.value),
-          ),
-        option(_changeSubtitleLook, t('subtitle_look'), AppIcons.subtitles),
+        option(
+          _changeSubtitles,
+          t('subtitle_look'),
+          AppIcons.subtitles,
+          shift == Duration.zero ? null : describeSubtitleOffset(shift),
+        ),
         if (!state.isLive)
           option(_chooseRepeat, t('repeat'), AppIcons.repeat, _describeRepeat(_player.queue.state.value.repeat)),
         option(chooseSleep, t('sleep_timer'), AppIcons.sleep, describeSleep(context) ?? t('off')),
@@ -250,11 +248,6 @@ class PlayerMenu {
       }
     },
   );
-
-  Future<void> _adjustTiming(BuildContext context) {
-    onPanelGone();
-    return adjustSubtitleTiming(context, _playback);
-  }
 
   Future<void> _switchInfo(BuildContext context) async => toggleInfo();
 
@@ -308,11 +301,29 @@ class PlayerMenu {
     onSelect: _player.queue.setRepeat,
   );
 
-  Future<void> _changeSubtitleLook(BuildContext context) => showPanel<void>(
-    context,
-    title: t('subtitle_look'),
-    builder: (_) => SettingList(rows: subtitleLookRows(_session.preferences, _capabilities)),
-  );
+  Future<void> _changeSubtitles(BuildContext context) async {
+    final first = _state.subtitleStream;
+    final isTiming = await showPanel<bool>(
+      context,
+      title: t('subtitle_look'),
+      builder: (panel) => SettingList(
+        rows: [
+          if (first != null && _playback.canPair(first))
+            SettingRow(
+              label: t('subtitle_timing'),
+              icon: AppIcons.timer,
+              detail: () => describeSubtitleOffset(_playback.subtitleOffset.value),
+              onSelect: (_) => Navigator.of(panel).pop(true),
+            ),
+          ...subtitleLookRows(_session.preferences, _capabilities),
+        ],
+      ),
+    );
+    if (isTiming != null && context.mounted) {
+      onPanelGone();
+      await adjustSubtitleTiming(context, _playback);
+    }
+  }
 
   Future<void> _choose<T extends Object>(
     BuildContext context, {
