@@ -1,0 +1,111 @@
+import 'dart:async';
+
+import 'package:client/app.dart';
+import 'package:client/components/broken_view.dart';
+import 'package:client/constants.dart';
+import 'package:client/scope.dart';
+import 'package:client/start.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+void main() {
+  group('startApp', () {
+    Future<TestContext> start(WidgetTester tester, Future<Services> Function(Services services) load) async {
+      final ctx = TestContext(tester, {});
+      tester.view
+        ..physicalSize = const Size(1920, 1080)
+        ..devicePixelRatio = 1.6;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(TestContext.loadRealText);
+      unawaited(startApp(() => load(ctx.services), logger: ctx.logger));
+      await ctx.settle();
+      return ctx;
+    }
+
+    testWidgets('shows the app', (tester) async {
+      final ctx = await start(tester, (services) async => services);
+
+      expect(find.byType(ClientApp), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says what is in the way, and tries again', (tester) async {
+      var isBroken = true;
+      final ctx = await start(tester, (services) async => isBroken ? throw StateError('no directory') : services);
+
+      expect(find.textContaining('could not start'), findsOneWidget);
+      expect(find.textContaining('no directory'), findsOneWidget);
+      expect(find.textContaining(appVersion), findsOneWidget);
+      expect(ctx.logger.errors.single, contains('no directory'));
+      await ctx.shoot('start_failure');
+
+      await ctx.press([select]);
+      expect(find.textContaining('could not start'), findsOneWidget);
+
+      isBroken = false;
+      await ctx.press([select]);
+      expect(find.byType(ClientApp), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('gives up on a device that never answers', (tester) async {
+      final ctx = await start(tester, (_) => Completer<Services>().future);
+      expect(find.textContaining('could not start'), findsNothing);
+
+      await ctx.settle(startLimit);
+
+      expect(find.textContaining('could not start'), findsOneWidget);
+    });
+  });
+
+  group('BrokenView', () {
+    Widget breakHere(BuildContext context) => throw StateError('broken');
+
+    /// The test wants the usual one back at its end.
+    Future<void> withBrokenView(Future<void> Function() build) async {
+      final usual = ErrorWidget.builder;
+      ErrorWidget.builder = (_) => const BrokenView();
+      await build();
+      ErrorWidget.builder = usual;
+    }
+
+    testWidgets('takes the place of a page, which Back still leaves', (tester) async {
+      final ctx = TestContext(tester, {});
+      await ctx.start();
+      final navigator = Navigator.of(tester.element(find.text('Film 1').first));
+      await withBrokenView(() {
+        unawaited(navigator.push(screenRoute<void>(Builder(builder: breakHere))));
+        return ctx.settle();
+      });
+
+      expect(tester.takeException(), isStateError);
+      expect(find.textContaining('Something went wrong here'), findsOneWidget);
+      await ctx.shoot('broken_page');
+
+      await ctx.press([down, select]);
+      await ctx.back();
+      expect(find.byType(BrokenView), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('is only a sign where there is no room, or no end to it', (tester) async {
+      await withBrokenView(
+        () => tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [Builder(builder: breakHere)],
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNotNull);
+      expect(find.byType(Icon), findsOneWidget);
+      expect(find.byType(Text), findsNothing);
+    });
+  });
+}

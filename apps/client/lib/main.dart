@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import 'app.dart';
+import 'components/broken_view.dart';
 import 'constants.dart';
 import 'dev/dev_bridge.dart';
 import 'i18n.dart';
@@ -16,6 +16,7 @@ import 'platform/platform.dart';
 import 'platform/shared/http_file_reader.dart';
 import 'platform/tizen/tizen_platform.dart';
 import 'scope.dart';
+import 'start.dart';
 import 'transport.dart';
 
 /// Posters take little memory, and a TV has little to spare.
@@ -23,20 +24,25 @@ const _imageCacheBytes = 80 << 20;
 
 void main() {
   final logger = ClientLogger();
-  runZonedGuarded(() async {
+  runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
     FlutterError.onError = (details) => logger.error('Interface error', details.exceptionAsString(), details.stack);
+    ErrorWidget.builder = (_) => const BrokenView();
     LicenseRegistry.addLicense(readOwnLicences);
     PaintingBinding.instance.imageCache.maximumSizeBytes = _imageCacheBytes;
     if (devBridgeUrl.isNotEmpty) {
       DevBridge(Uri.parse(devBridgeUrl), logger).start();
     }
 
-    final platform = await TizenPlatform.load(logger);
-    final services = _newServices(platform, logger);
-    await loadStrings(services.readingOf(services.accounts.active.value));
-    runApp(ClientApp(services: services));
+    unawaited(startApp(() => _load(logger), logger: logger));
   }, (error, stack) => logger.error('Unhandled error', error, stack));
+}
+
+Future<Services> _load(ClientLogger logger) async {
+  final platform = await TizenPlatform.load(logger);
+  final services = _newServices(platform, logger);
+  await loadStrings(services.readingOf(services.accounts.active.value));
+  return services;
 }
 
 Services _newServices(ClientPlatform platform, ClientLogger logger) {

@@ -68,6 +68,7 @@
   "books": "Books",
   "born_in": "From {place}",
   "born_on": "Born {date}",
+  "broken_view": "Something went wrong here. Press Back to leave this page.",
   "cancel": "Cancel",
   "cast_and_crew": "Cast and crew",
   "channel": "Channel",

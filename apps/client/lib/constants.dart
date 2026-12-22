@@ -6,6 +6,9 @@ const sourceAddress = 'github.com/zackpollard/allsorts';
 /// which removes the bridge from the app.
 const devBridgeUrl = String.fromEnvironment('DEV_BRIDGE');
 
+/// How long a device may take to say what it is and to read its settings. After that something is wrong.
+const startLimit = Duration(seconds: 30);
+
 const focusDuration = Duration(milliseconds: 130);
 const scrollDuration = Duration(milliseconds: 220);
 const routeDuration = Duration(milliseconds: 180);

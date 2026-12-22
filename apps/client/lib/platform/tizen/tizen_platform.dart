@@ -21,7 +21,7 @@ class TizenPlatform implements ClientPlatform {
     final facts = await _device.describe();
     final directory = facts['dataDirectory'] as String?;
     if (directory == null) {
-      throw StateError('The TV did not name a data directory');
+      throw StateError('The TV did not name a data directory: $facts');
     }
 
     final store = await FileStore.open(Directory(directory));

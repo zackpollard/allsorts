@@ -507,3 +507,13 @@ Some players cannot move around in a stream that is still growing. The platform 
 - When an administrator signs the device out, it says so and asks who is watching.
 
 **Check:** restart the server while the client is on the first screen, and again during a film. Mark a film as watched on another device. Remove the device in the dashboard.
+
+## When something goes wrong
+
+### ERR-1: never an empty screen
+
+- When the client cannot start, it says so, with the reason, its version and what it knows about the device, so that a photo of the page tells enough. "Try again" starts over, and Back leaves the client. The page needs nothing that may be what failed: no texts from a file, no settings, no answers of the device.
+- A device that does not answer within 30 seconds counts as failed. A sign that it is still starting is there after half a second.
+- A page that cannot be shown says so, and Back leaves it. Anything smaller that cannot be shown leaves a sign in its place, and the rest of the page works.
+
+**Check:** make the device refuse to name its folder for settings in a test build, and see the page. Let it work again, and start with "Try again".
