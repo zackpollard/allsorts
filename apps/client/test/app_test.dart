@@ -232,7 +232,7 @@ void main() {
 
       await ctx.hold(select);
       expect(find.byType(DetailsScreen), findsNothing);
-      await ctx.press([down, down, down, select]);
+      await ctx.press([down, down, select]);
 
       expect(ctx.server.to('/UserPlayedItems/m1'), hasLength(1));
       await ctx.finish();

@@ -1,0 +1,101 @@
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/backdrop.dart';
+import '../../components/button_row.dart';
+import '../../components/section_column.dart';
+import '../../components/theme_media.dart';
+import '../../theme.dart';
+import 'details_heading.dart';
+
+/// A page about one thing: what it is, what to do with it, and rows of what belongs to it.
+/// The remote starts on the buttons.
+class DetailsPage extends StatelessWidget {
+  const DetailsPage({
+    super.key,
+    required this.backdrop,
+    required this.heading,
+    required this.actions,
+    this.choices = const [],
+    this.sections = const [],
+    this.theme,
+    this.canOpenHeading = true,
+  });
+
+  static const _buttonsHeight = 64.0;
+  static const _choicesHeight = 54.0;
+  static const _space = 18.0;
+  static const _peek = 60.0;
+
+  /// How much room a section has that fills the screen by itself.
+  static double heightLeft(BuildContext context) => MediaQuery.sizeOf(context).height - _peek;
+
+  final Artwork? backdrop;
+
+  /// As high as [DetailsHeading.height].
+  final Widget Function(FocusNode node) heading;
+
+  /// Whether the heading has a story to open.
+  final bool canOpenHeading;
+  final List<RowAction> actions;
+
+  /// What to settle before playing, in a second row.
+  final List<RowAction> choices;
+  final List<Section> sections;
+
+  /// Whose song or video goes with the page.
+  final BaseItemDto? theme;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: Stack(
+      children: [
+        Positioned.fill(child: Backdrop(artwork: backdrop)),
+        if (theme case final BaseItemDto theme) Positioned.fill(child: ThemeMedia(item: theme)),
+        Positioned.fill(
+          child: SectionColumn(
+            isLazy: true,
+            peek: _peek,
+            startId: 'actions',
+            sections: [
+              Section(
+                id: 'heading',
+                height: DetailsHeading.height,
+                canFocus: canOpenHeading,
+                builder: (node, {required isAutofocused}) => heading(node),
+              ),
+              Section(
+                id: 'actions',
+                isAttached: true,
+                height: _buttonsHeight + (choices.isEmpty ? _space : 0),
+                builder: (node, {required isAutofocused}) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                  child: Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: ButtonRow(focusNode: node, isAutofocused: isAutofocused, actions: actions),
+                  ),
+                ),
+              ),
+              if (choices.isNotEmpty)
+                Section(
+                  id: 'choices',
+                  isAttached: true,
+                  height: _choicesHeight + _space,
+                  builder: (node, {required isAutofocused}) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
+                    child: Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: ButtonRow(focusNode: node, isQuiet: true, actions: choices),
+                    ),
+                  ),
+                ),
+              ...sections,
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}

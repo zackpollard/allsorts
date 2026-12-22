@@ -4,262 +4,434 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../components/backdrop.dart';
 import '../components/button_row.dart';
 import '../components/item_card.dart';
-import '../components/item_heading.dart';
 import '../components/load_view.dart';
+import '../components/option_menu.dart';
 import '../components/section_column.dart';
-import '../components/shelf_row.dart';
-import '../components/theme_media.dart';
+import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'attempt.dart';
+import 'details/about_page.dart';
+import 'details/details_heading.dart';
+import 'details/details_page.dart';
+import 'details/related_sections.dart';
+import 'details/season_episodes.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
+import 'play_item.dart';
 
-class _Details {
-  const _Details({required this.item, required this.seasons, required this.similar, required this.nextUp});
-
-  final BaseItemDto item;
-  final List<BaseItemDto> seasons;
-  final List<BaseItemDto> similar;
-
-  /// For a series, the episode its play button starts.
-  final BaseItemDto? nextUp;
-}
-
-/// One film, episode or series, with what to do about it.
-class DetailsScreen extends StatelessWidget {
+/// One film, episode, series or anything else without a page of its own kind.
+class DetailsScreen extends StatefulWidget {
   const DetailsScreen({super.key, required this.itemId});
 
   final String itemId;
 
-  /// The page is useful without its extras, so only the item itself may fail it.
-  Future<_Details> _load(Session session, Logger logger) async {
-    final library = session.library;
-    Future<T> optional<T>(Future<T> request, T fallback) => request.onError<Exception>((error, stack) {
-      logger.error('Part of the page failed', error, stack);
-      return fallback;
-    });
+  @override
+  State<DetailsScreen> createState() => _DetailsScreenState();
+}
 
-    final similar = optional(library.getSimilar(itemId), const <BaseItemDto>[]);
-    final item = await library.getItem(itemId);
-    final seriesId = item.type == BaseItemKind.series ? item.id : item.seriesId;
-    final isSeries = item.type == BaseItemKind.series;
-    final seasons = seriesId == null ? null : optional(library.getSeasons(seriesId), const <BaseItemDto>[]);
-    final nextUp = isSeries ? optional(library.getSeriesNextUp(itemId), null) : null;
-    return _Details(item: item, seasons: await seasons ?? const [], similar: await similar, nextUp: await nextUp);
+class _DetailsScreenState extends State<DetailsScreen> {
+  late final Session _session = SessionScope.of(context);
+  late final void Function() _stop;
+  final _reload = Observable(0);
+
+  /// The version chosen here. Null leaves it to the server.
+  String? _versionId;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = _session.library.revision.listen((_) => _reload.value++);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final session = SessionScope.of(context);
-    final logger = ServicesScope.of(context).logger;
-    return ColoredBox(
-      color: Palette.background,
-      child: LoadView(
-        load: () => _load(session, logger),
-        reloadOn: session.library.revision,
-        builder: (context, details) => _DetailsView(details: details),
-      ),
-    );
+  void dispose() {
+    _stop();
+    super.dispose();
   }
+
+  void _choose(String versionId) {
+    _versionId = versionId;
+    _reload.value++;
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: LoadView(
+      load: () => _session.details.load(widget.itemId, versionId: _versionId),
+      reloadOn: _reload,
+      builder: (context, details) => _DetailsView(details: details, onVersion: _choose),
+    ),
+  );
 }
 
 class _DetailsView extends StatefulWidget {
-  const _DetailsView({required this.details});
+  const _DetailsView({required this.details, required this.onVersion});
 
-  final _Details details;
+  final ItemDetails details;
+  final ValueChanged<String> onVersion;
 
   @override
   State<_DetailsView> createState() => _DetailsViewState();
 }
 
 class _DetailsViewState extends State<_DetailsView> {
+  /// Stands for subtitles that are switched off.
+  static const _noTrack = -1;
+
   late final Session _session = SessionScope.of(context);
-  late String? _seasonId = _firstSeasonId;
+  RelatedItems _related = const RelatedItems();
+  int _request = 0;
+
+  /// Null leaves the choice to the server, which knows this person's languages.
+  int? _audioIndex;
+  int? _subtitleIndex;
+  String? _seasonId;
+  String? _highlightedSeasonId;
+  Timer? _seasonChange;
 
   BaseItemDto get _item => widget.details.item;
 
-  String? get _firstSeasonId {
-    final wanted = widget.details.nextUp?.seasonId ?? _item.seasonId ?? _item.id;
-    final seasons = widget.details.seasons;
-    return (seasons.where((season) => season.id == wanted).firstOrNull ?? seasons.firstOrNull)?.id;
+  BaseItemDto get _version => widget.details.version;
+
+  bool get _isSeries => _item.type == BaseItemKind.series;
+
+  bool get _canPlay => canPlayItem(context, _item);
+
+  bool get _hasVersions => _item.mediaSources.length > 1;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadRelated());
   }
 
-  void _play(BaseItemDto item, {required Duration from}) => unawaited(_session.player.play(item, from: from));
+  @override
+  void didUpdateWidget(_DetailsView old) {
+    super.didUpdateWidget(old);
+    if (old.details == widget.details) {
+      return;
+    }
 
-  /// The screen reloads by itself once the server has taken the change.
-  Future<void> _mark(Future<void> change) async {
-    try {
-      await change;
-    } on Exception catch (error, stack) {
-      if (mounted) {
-        ServicesScope.of(context).logger.error('Could not mark the item', error, stack);
-      }
+    // Another file has other tracks.
+    if (old.details.version.id != _version.id) {
+      _audioIndex = _subtitleIndex = null;
+    }
+    unawaited(_loadRelated());
+  }
+
+  @override
+  void dispose() {
+    _seasonChange?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadRelated() async {
+    final request = ++_request;
+    final hasLiveTv = _session.profile.policy?.enableLiveTvAccess ?? false;
+    final related = await _session.details.loadRelated(_item, hasLiveTv: hasLiveTv);
+    if (mounted && request == _request) {
+      setState(() => _related = related);
     }
   }
 
+  void _play(BaseItemDto target, {required Duration from}) => unawaited(
+    _session.player.play(
+      target,
+      from: from,
+      tracks: _isSeries
+          ? const TrackChoice()
+          : TrackChoice(
+              sourceId: _hasVersions ? _version.id : null,
+              audioIndex: _audioIndex,
+              subtitleIndex: _subtitleIndex,
+            ),
+    ),
+  );
+
+  Future<void> _playTrailers() => playLineup(context, _session.details.getTrailers(_item.id!).then(Lineup.new));
+
+  /// What the play button starts, and where the server keeps how far it was watched.
+  ({BaseItemDto item, Duration position})? get _target {
+    if (!_canPlay) {
+      return null;
+    }
+
+    if (_isSeries) {
+      final next = widget.details.nextUp;
+      return next == null ? null : (item: next, position: next.resumePosition);
+    }
+
+    return _item.isHolder ? null : (item: _item, position: _version.resumePosition);
+  }
+
   List<RowAction> _actions() {
-    final target = _item.type == BaseItemKind.series ? widget.details.nextUp : (_item.isPlayable ? _item : null);
     final library = _session.library;
     return [
-      if (target != null) ...[
+      if (_target case (:final item, :final position)) ...[
         RowAction(
-          label: _playLabel(target),
+          label: _playLabel(item, position),
           icon: AppIcons.play,
-          onSelect: () => _play(target, from: target.resumePosition),
+          onSelect: () => _play(item, from: position),
         ),
-        if (target.resumePosition > Duration.zero)
+        if (position > Duration.zero)
           RowAction(
             label: t('play_from_start'),
             icon: AppIcons.replay,
-            onSelect: () => _play(target, from: Duration.zero),
+            onSelect: () => _play(item, from: Duration.zero),
           ),
-      ],
+      ] else if (_canPlay && _item.isHolder && !_isSeries)
+        RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, _item))),
+      if (_session.profile.canPlayMedia && (_item.localTrailerCount ?? 0) > 0)
+        RowAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: () => unawaited(_playTrailers())),
+      if (_canPlay && _item.isHolder)
+        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, _item))),
+      if (_item.canMarkPlayed)
+        RowAction(
+          label: t('watched'),
+          icon: _version.isPlayed ? AppIcons.watched : AppIcons.check,
+          isOn: _version.isPlayed,
+          onSelect: () =>
+              unawaited(attempt(context, () => library.setPlayed(_version.id!, isPlayed: !_version.isPlayed))),
+        ),
+      if (_item.canFavorite)
+        RowAction(
+          label: t('favorite'),
+          icon: _version.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+          isOn: _version.isFavorite,
+          onSelect: () =>
+              unawaited(attempt(context, () => library.setFavorite(_version.id!, isFavorite: !_version.isFavorite))),
+        ),
       RowAction(
-        label: t('watched'),
-        icon: _item.isPlayed ? AppIcons.watched : AppIcons.check,
-        isOn: _item.isPlayed,
-        onSelect: () => unawaited(_mark(library.setPlayed(_item.id!, isPlayed: !_item.isPlayed))),
-      ),
-      RowAction(
-        label: t('favorite'),
-        icon: _item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-        isOn: _item.isFavorite,
-        onSelect: () => unawaited(_mark(library.setFavorite(_item.id!, isFavorite: !_item.isFavorite))),
+        label: t('more'),
+        icon: AppIcons.more,
+        onSelect: () => unawaited(showItemMenu(context, _version, pageId: _version.id)),
       ),
     ];
   }
 
-  String _playLabel(BaseItemDto target) {
-    final isResuming = target.resumePosition > Duration.zero;
+  String _playLabel(BaseItemDto target, Duration position) {
+    final isResuming = position > Duration.zero;
     final code = target.episodeCode;
-    if (_item.type == BaseItemKind.series && code != null) {
+    if (_isSeries && code != null) {
       return t(isResuming ? 'resume_episode' : 'play_episode', {'episode': code});
     }
 
-    return isResuming ? t('resume', {'position': formatClock(target.resumePosition)}) : t('play');
+    return isResuming ? t('resume', {'position': formatClock(position)}) : t('play');
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final seasons = widget.details.seasons;
-    return Stack(
-      children: [
-        Positioned.fill(child: Backdrop(artwork: _item.backdrop ?? _item.wide)),
-        Positioned.fill(child: ThemeMedia(item: _item)),
-        Positioned.fill(
-          child: SectionColumn(
-            peek: 60,
-            sections: [
-              Section(
-                id: 'heading',
-                height: 440,
-                builder: (node, {required isAutofocused}) => Padding(
-                  padding: const EdgeInsets.fromLTRB(Sizes.gutter, 90, Sizes.gutter, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 26,
-                    children: [
-                      SizedBox(width: 700, child: ItemHeading(item: _item, summaryLines: 3, hasLogo: true)),
-                      ButtonRow(focusNode: node, isAutofocused: isAutofocused, actions: _actions()),
-                    ],
-                  ),
-                ),
-              ),
-              if (seasons.length > 1)
-                Section(
-                  id: 'seasons',
-                  height: 66,
-                  builder: (node, {required isAutofocused}) => Padding(
-                    padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - 20),
-                    child: ButtonRow(
-                      focusNode: node,
-                      isQuiet: true,
-                      onHighlight: (index) => setState(() => _seasonId = seasons[index].id),
-                      actions: [
-                        for (final season in seasons)
-                          RowAction(
-                            label: season.name ?? '',
-                            isOn: season.id == _seasonId,
-                            onSelect: () => setState(() => _seasonId = season.id),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              if (_seasonId case final String seasonId)
-                Section(
-                  id: 'episodes',
-                  height: ShelfRow.heightFor(CardShape.wide),
-                  builder: (node, {required isAutofocused}) => _Episodes(
-                    key: ValueKey(seasonId),
-                    seriesId: _item.type == BaseItemKind.series ? _item.id! : _item.seriesId!,
-                    seasonId: seasonId,
-                    currentId: widget.details.nextUp?.id ?? _item.id,
-                    focusNode: node,
-                  ),
-                ),
-              if (widget.details.similar.isNotEmpty)
-                Section(
-                  id: 'similar',
-                  height: ShelfRow.heightFor(CardShape.poster),
-                  builder: (node, {required isAutofocused}) => ShelfRow(
-                    title: t('more_like_this'),
-                    items: widget.details.similar,
-                    shape: CardShape.poster,
-                    focusNode: node,
-                    onSelect: (item) => openItem(context, item),
-                    onHold: (item) => unawaited(showItemMenu(context, item)),
-                  ),
+  /// The version and the tracks, where there is something to choose.
+  List<RowAction> _choices() {
+    if (_target == null || _isSeries) {
+      return const [];
+    }
+
+    final audio = widget.details.tracks(MediaStreamType.audio);
+    final subtitles = widget.details.tracks(MediaStreamType.subtitle);
+    final audioIndex = _audioIndex ?? widget.details.source?.defaultAudioStreamIndex;
+    final subtitleIndex = _subtitleIndex ?? widget.details.source?.defaultSubtitleStreamIndex ?? _noTrack;
+    return [
+      if (_hasVersions)
+        _choice(
+          t('version'),
+          AppIcons.versions,
+          selected: _version.id!,
+          options: [for (final source in _item.mediaSources) Option(value: source.id!, label: source.name ?? '')],
+          onChoose: widget.onVersion,
+        ),
+      if (audio.length > 1)
+        _choice(
+          t('audio'),
+          AppIcons.audio,
+          selected: audioIndex ?? audio.first.index!,
+          options: _list(audio),
+          onChoose: (index) => setState(() => _audioIndex = index),
+        ),
+      if (subtitles.isNotEmpty)
+        _choice(
+          t('subtitles'),
+          AppIcons.subtitles,
+          selected: subtitleIndex,
+          options: [
+            Option(value: _noTrack, label: t('off')),
+            ..._list(subtitles),
+          ],
+          onChoose: (index) => setState(() => _subtitleIndex = index),
+        ),
+    ];
+  }
+
+  List<Option<int>> _list(List<MediaStream> streams) => [
+    for (final stream in streams) Option(value: stream.index!, label: stream.displayTitle ?? stream.language ?? ''),
+  ];
+
+  RowAction _choice<T>(
+    String label,
+    IconData icon, {
+    required T selected,
+    required List<Option<T>> options,
+    required ValueChanged<T> onChoose,
+  }) {
+    final current = options.where((option) => option.value == selected).firstOrNull ?? options.first;
+    return RowAction(
+      label: '$label: ${current.label}',
+      icon: icon,
+      onSelect: () async {
+        final choice = await showOptions(context, title: label, options: options, selected: selected);
+        if (choice != null && mounted) {
+          onChoose(choice.value);
+        }
+      },
+    );
+  }
+
+  String? get _shownSeasonId {
+    final wanted = _seasonId ?? widget.details.nextUp?.seasonId ?? _item.seasonId;
+    final seasons = _related.seasons;
+    return (seasons.where((season) => season.id == wanted).firstOrNull ?? seasons.firstOrNull)?.id;
+  }
+
+  /// Waits for the highlight to rest, so passing over a season does not load it.
+  void _onSeason(int index) {
+    _seasonChange?.cancel();
+    _highlightedSeasonId = _related.seasons[index].id;
+    _seasonChange = Timer(backdropDelay, _showSeason);
+  }
+
+  void _showSeason() {
+    _seasonChange?.cancel();
+    if (_highlightedSeasonId != null) {
+      setState(() => _seasonId = _highlightedSeasonId);
+    }
+  }
+
+  /// Going down leads to the episodes of the highlighted season, also when it has not been shown yet.
+  bool _onSeasonPress(RemotePress press) {
+    if (press.key == RemoteKey.down) {
+      _showSeason();
+    }
+    return false;
+  }
+
+  List<Section> _seasonSections() {
+    final seasonId = _shownSeasonId;
+    final seriesId = _isSeries ? _item.id : _item.seriesId;
+    if (seasonId == null || seriesId == null) {
+      return const [];
+    }
+
+    return [
+      Section(
+        id: 'seasons',
+        height: 66,
+        builder: (node, {required isAutofocused}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
+          child: ButtonRow(
+            focusNode: node,
+            isQuiet: true,
+            onHighlight: _onSeason,
+            onPress: _onSeasonPress,
+            actions: [
+              for (final season in _related.seasons)
+                RowAction(
+                  label: season.name ?? '',
+                  icon: season.isPlayed ? AppIcons.check : null,
+                  isOn: season.id == seasonId,
+                  onSelect: () => openItem(context, season),
                 ),
             ],
           ),
         ),
-      ],
+      ),
+      Section(
+        id: 'episodes',
+        height: SeasonEpisodes.height,
+        builder: (node, {required isAutofocused}) => SeasonEpisodes(
+          // Each season keeps a place of its own in the row.
+          key: PageStorageKey(seasonId),
+          seriesId: seriesId,
+          seasonId: seasonId,
+          currentId: widget.details.nextUp?.id ?? _item.id,
+          pageId: _item.id,
+          focusNode: node,
+          // From one episode to the next, Back still leads out of the series in one step.
+          onSelect: (episode) => openItem(context, episode, isReplacing: _item.type == BaseItemKind.episode),
+        ),
+      ),
+    ];
+  }
+
+  void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
+
+  List<Section> _sections() {
+    final castAndCrew = _item.castAndCrew;
+    final guests = _item.guestStars;
+    return [
+      if (_related.parts.isNotEmpty)
+        itemSection(
+          context,
+          id: 'parts',
+          title: t('parts'),
+          items: _related.parts,
+          shape: CardShape.wide,
+          onSelect: _playOne,
+        ),
+      ..._seasonSections(),
+      if (castAndCrew.isNotEmpty) creditSection(context, id: 'cast', title: t('cast_and_crew'), credits: castAndCrew),
+      if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
+      // The server makes these pictures only when it is told to.
+      if (_canPlay && _version.chapters.firstOrNull?.imageTag != null)
+        chapterSection(_version, onSelect: (start) => _play(_item, from: start)),
+      if (_related.extras.isNotEmpty)
+        itemSection(
+          context,
+          id: 'extras',
+          title: t('extras'),
+          items: _related.extras,
+          shape: CardShape.wide,
+          caption: (item) => (title: item.name ?? '', detail: describeExtra(item.extraType)),
+          onSelect: _playOne,
+        ),
+      if (_related.programs.isNotEmpty)
+        itemSection(
+          context,
+          id: 'programs',
+          title: t('on_tv'),
+          items: _related.programs,
+          shape: CardShape.wide,
+          caption: _captionProgram,
+        ),
+      if (_related.collections.isNotEmpty)
+        itemSection(context, id: 'collections', title: t('collections'), items: _related.collections),
+      if (_related.similar.isNotEmpty)
+        itemSection(context, id: 'similar', title: t('more_like_this'), items: _related.similar),
+      ?exploreSection(context, _item),
+    ];
+  }
+
+  Caption _captionProgram(BaseItemDto program) {
+    final start = program.startDate?.toLocal();
+    return (
+      title: program.episodeTitle ?? program.name ?? '',
+      detail: [if (start != null) '${formatDate(start)}, ${formatTime(start)}', ?program.channelName].join(' · '),
     );
   }
-}
-
-/// The episodes of one season, starting at the one to watch.
-class _Episodes extends StatelessWidget {
-  const _Episodes({
-    super.key,
-    required this.seriesId,
-    required this.seasonId,
-    required this.currentId,
-    required this.focusNode,
-  });
-
-  final String seriesId;
-  final String seasonId;
-  final String? currentId;
-  final FocusNode focusNode;
 
   @override
-  Widget build(BuildContext context) {
-    final library = SessionScope.of(context).library;
-    return LoadView(
-      load: () => library.getEpisodes(seriesId: seriesId, seasonId: seasonId),
-      reloadOn: library.revision,
-      focusNode: focusNode,
-      builder: (context, episodes) {
-        final current = episodes.indexWhere((episode) => episode.id == currentId);
-        return ShelfRow(
-          title: t('episodes'),
-          items: episodes,
-          shape: CardShape.wide,
-          caption: captionInSeries,
-          focusNode: focusNode,
-          initialIndex: current < 0 ? 0 : current,
-          onSelect: (item) => openItem(context, item),
-          onHold: (item) => unawaited(showItemMenu(context, item)),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => DetailsPage(
+    backdrop: _item.backdrop ?? _item.wide,
+    theme: _item,
+    heading: (node) =>
+        DetailsHeading(item: _item, version: _version, focusNode: node, onSelect: () => openAbout(context, _item)),
+    actions: _actions(),
+    choices: _choices(),
+    sections: _sections(),
+  );
 }

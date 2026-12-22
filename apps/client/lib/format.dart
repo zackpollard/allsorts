@@ -72,6 +72,12 @@ String _formatShort(double value) =>
 /// `14 July 2019, 15:42`.
 String formatDateTime(DateTime time) => t('date_time', {'date': formatDate(time), 'time': formatTime(time)});
 
+/// Whole years, the way ages are counted.
+int yearsBetween(DateTime birth, DateTime day) {
+  final hadBirthday = day.month > birth.month || (day.month == birth.month && day.day >= birth.day);
+  return day.year - birth.year - (hadBirthday ? 0 : 1);
+}
+
 /// The short facts under a title, leaving out whatever is unknown.
 List<String> formatFacts(BaseItemDto item) {
   final video = item.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;

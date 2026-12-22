@@ -1,0 +1,345 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/artwork_image.dart';
+import '../../components/button_row.dart';
+import '../../components/item_card.dart';
+import '../../components/load_view.dart';
+import '../../components/observe.dart';
+import '../../components/row_list.dart';
+import '../../components/split_page.dart';
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../input/remote.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+import '../attempt.dart';
+import '../item_menu.dart';
+import '../play_item.dart';
+import '../text_entry_screen.dart';
+import 'playlist_sharing.dart';
+
+/// Everything in a playlist, in its order. Select plays from there on.
+class PlaylistScreen extends StatefulWidget {
+  const PlaylistScreen({super.key, required this.playlistId});
+
+  final String playlistId;
+
+  @override
+  State<PlaylistScreen> createState() => _PlaylistScreenState();
+}
+
+typedef _Loaded = ({BaseItemDto playlist, PlaylistAccess access, PagedList<BaseItemDto> entries});
+
+class _PlaylistScreenState extends State<PlaylistScreen> {
+  /// The entries around this one are fetched first, so nothing goes blank when the playlist changes.
+  int _around = 0;
+
+  Future<_Loaded> _load() async {
+    final session = SessionScope.of(context);
+    final entries = session.playlists.entries(widget.playlistId);
+    final [playlist as BaseItemDto, access as PlaylistAccess, _] = await Future.wait<Object?>([
+      session.library.getItem(widget.playlistId),
+      session.playlists.getAccess(widget.playlistId),
+      entries.ensure(_around),
+    ]);
+    if (entries.failure case final Exception failure) {
+      throw failure;
+    }
+
+    return (playlist: playlist, access: access, entries: entries);
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: LoadView(
+      reloadOn: SessionScope.of(context).library.revision,
+      load: _load,
+      builder: (context, loaded) => Observe(
+        loaded.entries.revision,
+        builder: (context, _) => _PlaylistView(
+          playlist: loaded.playlist,
+          access: loaded.access,
+          entries: loaded.entries,
+          onHighlight: (index) => _around = index,
+        ),
+      ),
+    ),
+  );
+}
+
+class _PlaylistView extends StatefulWidget {
+  const _PlaylistView({required this.playlist, required this.access, required this.entries, required this.onHighlight});
+
+  final BaseItemDto playlist;
+  final PlaylistAccess access;
+  final PagedList<BaseItemDto> entries;
+  final ValueChanged<int> onHighlight;
+
+  @override
+  State<_PlaylistView> createState() => _PlaylistViewState();
+}
+
+/// An entry on its way to another place. It stays there while the server hears of it.
+typedef _Move = ({int from, int to, bool isDropped});
+
+class _PlaylistViewState extends State<_PlaylistView> {
+  static const _wide = Size(142, 80);
+  static const _square = Size.square(64);
+  static const _rowPadding = 34.0;
+
+  final _actionsNode = FocusNode();
+  final _rowsNode = FocusNode();
+  int _index = 0;
+  _Move? _move;
+
+  String get _id => widget.playlist.id!;
+
+  int get _total => widget.entries.total ?? 0;
+
+  bool get _isMoving => _move != null && !_move!.isDropped;
+
+  bool get _isMusic => widget.playlist.isHeard;
+
+  @override
+  void didUpdateWidget(_PlaylistView old) {
+    super.didUpdateWidget(old);
+    if (old.entries == widget.entries) {
+      return;
+    }
+
+    _index = _index.clamp(0, _total == 0 ? 0 : _total - 1);
+    // Someone else changed the playlist, so the entry may not be where it was taken from.
+    final isSame = _isMoving && old.entries[_move!.from]?.id == widget.entries[_move!.from]?.id;
+    if (!isSame) {
+      _move = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _actionsNode.dispose();
+    _rowsNode.dispose();
+    super.dispose();
+  }
+
+  /// Which entry is shown at a place, as one of them may be on its way.
+  int _sourceOf(int place) {
+    final move = _move;
+    if (move == null) {
+      return place;
+    }
+
+    final (:from, :to, isDropped: _) = move;
+    if (place == to) {
+      return from;
+    }
+
+    if (place >= from && place < to) {
+      return place + 1;
+    }
+
+    return place <= from && place > to ? place - 1 : place;
+  }
+
+  BaseItemDto? _entryAt(int place) => widget.entries[_sourceOf(place)];
+
+  void _highlight(int index) {
+    widget.onHighlight(index);
+    unawaited(widget.entries.retry(_sourceOf(index)));
+    setState(() {
+      _index = index;
+      if (_isMoving) {
+        _move = (from: _move!.from, to: index, isDropped: false);
+      }
+    });
+  }
+
+  void _lift(int index) => setState(() => _move ??= (from: index, to: index, isDropped: false));
+
+  void _cancelMove() => setState(() {
+    _index = _move?.from ?? _index;
+    _move = null;
+  });
+
+  Future<void> _drop() async {
+    final (:from, :to, isDropped: _) = _move!;
+    if (from == to) {
+      return _cancelMove();
+    }
+
+    final playlists = SessionScope.of(context).playlists;
+    final itemId = widget.entries[from]!.id!;
+    setState(() => _move = (from: from, to: to, isDropped: true));
+    final isDone = await attempt(context, () => playlists.move(_id, itemId: itemId, from: from, to: to));
+    if (!isDone && mounted) {
+      _cancelMove();
+    }
+  }
+
+  void _onSelect(int index) => _isMoving ? unawaited(_drop()) : _playFrom(index);
+
+  void _playFrom(int index) =>
+      unawaited(playLineup(context, SessionScope.of(context).lineups.inPlaylist(_id, index: index)));
+
+  bool _onPlayKey(int index) {
+    if (_isMoving || !SessionScope.of(context).player.isIdle) {
+      return false;
+    }
+
+    _playFrom(index);
+    return true;
+  }
+
+  void _onHold(int index) {
+    final entry = _entryAt(index);
+    if (entry == null) {
+      return;
+    }
+
+    final playlists = SessionScope.of(context).playlists;
+    unawaited(
+      showItemMenu(
+        context,
+        entry,
+        special: [
+          if (canPlayItem(context, entry))
+            ItemAction(label: t('play_from_here'), icon: AppIcons.playlist, onSelect: () => _playFrom(index)),
+          if (widget.access.canEdit) ...[
+            if (_total > 1) ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => _lift(index)),
+            ItemAction(
+              label: t('remove_from_playlist'),
+              icon: AppIcons.playlistRemove,
+              onSelect: () => attempt(context, () => playlists.remove(_id, itemId: entry.id!, index: index)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _rename() async {
+    final playlists = SessionScope.of(context).playlists;
+    final old = widget.playlist.name ?? '';
+    final name = (await enterText(context, title: t('playlist_name'), initial: old))?.trim();
+    if (name != null && name.isNotEmpty && name != old && mounted) {
+      await attempt(context, () => playlists.rename(_id, name));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_isMoving,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) {
+        _cancelMove();
+      }
+    },
+    child: SplitPage(
+      picture: ArtworkImage(artwork: widget.playlist.poster, width: Sizes.square.width, icon: AppIcons.playlist),
+      pictureSize: Sizes.square,
+      kicker: t('playlist'),
+      title: widget.playlist.name ?? '',
+      facts: [
+        plural('items', _total),
+        if (widget.playlist.runtime case final Duration runtime when runtime > Duration.zero) formatRuntime(runtime),
+      ].join(' · '),
+      actions: _actions(),
+      actionsNode: _actionsNode,
+      rowsNode: _rowsNode,
+      isAutofocused: _total == 0,
+      rows: _total == 0
+          ? Center(
+              child: Text(t('playlist_empty'), style: TextStyles.heading, textAlign: TextAlign.center),
+            )
+          : _rows(),
+    ),
+  );
+
+  List<RowAction> _actions() => [
+    if (_total > 0 && canPlayItem(context, widget.playlist)) ...[
+      RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => _playFrom(0)),
+      RowAction(
+        label: t('shuffle'),
+        icon: AppIcons.shuffle,
+        onSelect: () => unawaited(shuffleItem(context, widget.playlist)),
+      ),
+    ],
+    RowAction(
+      label: t('more'),
+      icon: AppIcons.more,
+      onSelect: () => unawaited(
+        showItemMenu(
+          context,
+          widget.playlist,
+          pageId: _id,
+          special: [
+            favoriteAction(context, widget.playlist),
+            if (widget.access.canEdit) ...[
+              ItemAction(label: t('rename'), icon: AppIcons.edit, onSelect: _rename),
+              ItemAction(
+                label: t('playlist_access'),
+                icon: AppIcons.group,
+                onSelect: () => openPlaylistSharing(context, widget.playlist),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  ];
+
+  /// While an entry is moved, the rest of the page is out of reach.
+  Widget _rows() => RemoteArea(
+    canFocus: false,
+    onPress: (_) => _isMoving,
+    child: RowList(
+      count: _total,
+      index: _index,
+      extent: (_isMusic ? _square : _wide).height + _rowPadding,
+      focusNode: _rowsNode,
+      isAutofocused: true,
+      onMove: _highlight,
+      onSelect: _onSelect,
+      onHold: _isMoving ? null : _onHold,
+      onPlay: _onPlayKey,
+      builder: (context, index, {required isFocused}) {
+        unawaited(widget.entries.ensure(_sourceOf(index)));
+        return _row(_entryAt(index), isFocused: isFocused, isLifted: _isMoving && index == _move!.to);
+      },
+    ),
+  );
+
+  Widget _row(BaseItemDto? entry, {required bool isFocused, required bool isLifted}) {
+    final size = _isMusic ? _square : _wide;
+    if (entry == null) {
+      return PictureRow(
+        picture: const ColoredBox(color: Palette.surface),
+        pictureSize: size,
+        title: '',
+        isFocused: isFocused,
+      );
+    }
+
+    final (:title, :detail) = entry.type == BaseItemKind.audio
+        ? (title: entry.name ?? '', detail: [...entry.artists.take(2), ?entry.album].join(' · '))
+        : captionAnywhere(entry);
+    return PictureRow(
+      picture: ItemPicture(item: entry, artwork: _isMusic ? entry.poster : entry.wide, width: size.width),
+      pictureSize: size,
+      title: title,
+      detail: isLifted ? t('move_help') : detail,
+      trailing: switch (entry.runtime) {
+        null => null,
+        final Duration runtime => _isMusic ? formatClock(runtime) : formatRuntime(runtime),
+      },
+      isFocused: isFocused,
+      isLifted: isLifted,
+    );
+  }
+}

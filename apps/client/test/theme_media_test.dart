@@ -61,7 +61,8 @@ void main() {
   testWidgets('another page on top brings its own, and the first one comes back', (tester) async {
     final ctx = await _openFilm(tester);
 
-    await ctx.press([down, select]);
+    // Past the choice of audio, to the first film like it.
+    await ctx.press([down, down, select]);
     await ctx.settle(_aWhile);
     expect(ctx.platform.player.sessions, hasLength(2));
     expect(ctx.platform.player.sessions.first.log.last, 'close');

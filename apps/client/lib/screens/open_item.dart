@@ -8,15 +8,22 @@ import '../app.dart';
 import '../components/item_card.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'details/collection_screen.dart';
+import 'details/person_screen.dart';
+import 'details/playlist_screen.dart';
+import 'details/season_screen.dart';
 import 'details_screen.dart';
 import 'item_list_view.dart';
 import 'photos/photo_list.dart';
 import 'photos/photo_viewer.dart';
 import 'photos/photos_view.dart';
 
-/// Opens an item the way its kind asks for.
-void openItem(BuildContext context, BaseItemDto item) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(_screenFor(context, item))));
+/// Opens an item the way its kind asks for. With [isReplacing], Back passes over the screen it was opened from.
+void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}) {
+  final navigator = Navigator.of(context);
+  final route = screenRoute<void>(_screenFor(context, item));
+  unawaited(isReplacing ? navigator.pushReplacement(route) : navigator.push(route));
+}
 
 /// Opens any list as a page of its own, such as everything with one tag.
 void openList(
@@ -27,6 +34,10 @@ void openList(
 }) => unawaited(Navigator.of(context).push(screenRoute<void>(_ListScreen(title: title, query: query, shape: shape))));
 
 Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) {
+  BaseItemKind.boxSet => CollectionScreen(collectionId: item.id!),
+  BaseItemKind.playlist => PlaylistScreen(playlistId: item.id!),
+  BaseItemKind.season => SeasonScreen(seasonId: item.id!),
+  BaseItemKind.person => PersonScreen(personId: item.id!),
   BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
   _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
   BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),

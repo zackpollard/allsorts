@@ -16,4 +16,8 @@ void main() {
   ]) {
     test('writes $expected', () => expect(formatBitrate(bits), expected));
   }
+
+  for (final (day, age) in [(DateTime(2025, 6, 1), 39), (DateTime(2025, 6, 2), 40), (DateTime(2025, 11, 1), 40)]) {
+    test('is $age on $day', () => expect(yearsBetween(DateTime(1985, 6, 2), day), age));
+  }
 }

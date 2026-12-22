@@ -10,6 +10,8 @@ import 'package:client/licences.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/scope.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/transport.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -47,7 +49,7 @@ class _PrintLogger implements Logger {
 
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
-/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 shot:films"
+/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 open:<item id> shot:films"
 /// `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs.
 void main() {
@@ -111,6 +113,13 @@ void main() {
           await saveScreen('${environment['SHOTS'] ?? '.'}/${rest.first}.png');
         case 'wait':
           await wait(double.parse(rest.first));
+        case 'open':
+          final item = await services
+              .createClient(baseUrl, token: signedIn.accessToken)
+              .library
+              .getItem(itemId: rest.first);
+          openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), item);
+          await wait(2);
         case 'back':
           await binding.handlePopRoute();
         case 'hold':
