@@ -1,4 +1,5 @@
 import 'language/language.dart';
+import 'music/loudness.dart';
 import 'observable.dart';
 import 'ports.dart';
 
@@ -38,6 +39,7 @@ enum ScreensaverKind { pictures, clock, off }
 class DevicePreferences {
   DevicePreferences(KeyValueStore store)
     : maxBitrate = Setting.limit(store, 'max_bitrate'),
+      maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
       isAskingWho = Setting.flag(store, 'ask_who', initial: true),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
       screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
@@ -46,6 +48,9 @@ class DevicePreferences {
 
   /// Null plays the best the device can.
   final Setting<int?> maxBitrate;
+
+  /// The same for music.
+  final Setting<int?> maxMusicBitrate;
 
   /// Whether several people are asked who is watching each time the app starts.
   final Setting<bool> isAskingWho;
@@ -67,6 +72,7 @@ class DevicePreferences {
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
     : isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
+      loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
       hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
@@ -74,6 +80,7 @@ class PersonPreferences {
       reading = ReadingPreferences(store, accountId);
 
   final Setting<bool> isAutoplayOn;
+  final Setting<Loudness> loudness;
 
   /// Whether the time stands above the libraries.
   final Setting<bool> hasClock;

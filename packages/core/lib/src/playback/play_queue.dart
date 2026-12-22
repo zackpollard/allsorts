@@ -92,6 +92,14 @@ class PlayQueue {
     _keep(current, [...state.value.entries.where((entry) => entry.id != id)]);
   }
 
+  /// Takes away everything but the one playing.
+  void keepCurrent() {
+    if (state.value.current case final QueueEntry current) {
+      _ordered = [current];
+      _keep(current, _ordered);
+    }
+  }
+
   void move(String id, int to) {
     final entries = [...state.value.entries];
     final from = entries.indexWhere((entry) => entry.id == id);

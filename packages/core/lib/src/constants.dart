@@ -67,8 +67,17 @@ const mixLimit = 200;
 const artistAlbumLimit = 100;
 const topSongLimit = 5;
 
+/// How many songs in a row may fail before the music stops trying.
+const brokenSongLimit = 3;
+
+/// Music that was cut off because the app went out of sight carries on by itself when it is
+/// back this soon. Later than that, nobody expects a sound.
+const musicReturnLimit = Duration(minutes: 10);
+
 /// A stream that played this long was fine, so a failure is worth one more try as it was.
 const provenAfter = Duration(seconds: 20);
+
+const musicQualitySteps = [2000000, 1500000, 1000000, 320000, 256000, 192000, 128000, 96000, 64000];
 
 const qualitySteps = [120000000, 60000000, 40000000, 25000000, 15000000, 8000000, 4000000, 2000000];
 

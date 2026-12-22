@@ -94,6 +94,17 @@ void main() {
     expect(await sut.getPosition(), at(65));
   });
 
+  test('is as loud after a jump as before', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    await sut.prepare();
+    await sut.setVolume(0.5);
+
+    await sut.seek(at(60));
+
+    expect(ctx.player.current.log, ['prepare', 'volume 0.50']);
+  });
+
   test('stays paused after a jump', () async {
     final ctx = _Context();
     final sut = ctx.session();

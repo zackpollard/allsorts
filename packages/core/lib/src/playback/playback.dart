@@ -141,6 +141,7 @@ class Playback {
   String? _earlyFailure;
 
   String? _entryId;
+  double _volume = 1;
 
   /// Streams the server is getting ready, also for videos that were left meanwhile.
   final _preparing = <Future<void>>{};
@@ -350,6 +351,14 @@ class Playback {
 
   Future<void> retry() => _open();
 
+  /// Holds for what plays now and for everything after it.
+  Future<void> setVolume(double volume) async {
+    if (volume != _volume) {
+      _volume = volume;
+      await _command((session) => session.setVolume(volume));
+    }
+  }
+
   /// Gives the player back to the device while the app is out of sight. [play] carries on from here.
   Future<void> suspend() async {
     final phase = state.value.phase;
@@ -476,6 +485,9 @@ class Playback {
         return;
       }
 
+      if (_volume < 1) {
+        await _command((session) => session.setVolume(_volume));
+      }
       final needsTrack = plan.method == PlayMethod.directPlay && state.value.audioStreams.length > 1;
       if (needsTrack && !await _pickAudioTrack(session) && !isStale()) {
         _delivery = Delivery.repackaged;

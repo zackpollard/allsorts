@@ -1,0 +1,229 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+import 'playback_test.dart' show FakePlayer, testCapabilities;
+
+const _length = Duration(minutes: 3);
+
+Map<String, Object?> newSong(int number, {Map<String, Object?> extra = const {}}) => {
+  'Id': 's$number',
+  'Name': 'Song $number',
+  'Type': 'Audio',
+  'MediaType': 'Audio',
+  'RunTimeTicks': _length.inTicks,
+  'MediaSources': [
+    {
+      'Id': 's$number',
+      'Container': 'flac',
+      'RunTimeTicks': _length.inTicks,
+      'SupportsDirectPlay': true,
+      'MediaStreams': <Object>[],
+    },
+  ],
+  ...extra,
+};
+
+/// The one player with music on it.
+class MusicContext {
+  MusicContext({int songs = 4}) {
+    for (var number = 1; number <= songs; number++) {
+      addSong(newSong(number));
+    }
+  }
+
+  final server = FakeServer({
+    'POST /Sessions/Playing': 204,
+    'POST /Sessions/Playing/Progress': 204,
+    'POST /Sessions/Playing/Stopped': 204,
+  });
+  final device = FakePlayer();
+  final logger = MemoryLogger();
+  final preferences = DevicePreferences(MemoryStore());
+  final person = PersonPreferences(MemoryStore(), 'p');
+  final songs = <BaseItemDto>[];
+  var now = DateTime(2026);
+  late final client = server.client();
+  late final library = Library(client: client, logger: logger);
+  late final queue = PlayQueue();
+  late final player = QueuePlayer(
+    queue: queue,
+    library: library,
+    device: preferences,
+    person: person,
+    logger: logger,
+    now: () => now,
+    playback: Playback(
+      client: client,
+      player: device,
+      planner: PlaybackPlanner(client: client, capabilities: testCapabilities),
+      reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
+      logger: logger,
+      now: () => now,
+    ),
+  );
+
+  void addSong(Map<String, Object?> song) {
+    final id = song['Id'];
+    server.answers['GET /Items/$id'] = song;
+    server.answers['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': song['MediaSources']};
+    songs.add(BaseItemDto(song));
+  }
+
+  String? get playing => player.state.value.item?.id;
+
+  List<String?> get queued => [for (final entry in queue.state.value.entries) entry.item.id];
+
+  Future<void> finishSong() async {
+    device.current.position = _length;
+    await player.tick();
+    device.current.emit(const PlayerEnded());
+    await pumpEventQueue();
+  }
+}
+
+void main() {
+  group('loudness', () {
+    test('is set before the first sound, and again for the next song', () async {
+      final ctx = MusicContext(songs: 0)
+        ..addSong(newSong(1, extra: {'NormalizationGain': -6}))
+        ..addSong(newSong(2));
+
+      await ctx.player.playAll(ctx.songs);
+      expect(ctx.device.current.log.sublist(0, 3), ['prepare', 'volume 0.50', 'play']);
+      await ctx.finishSong();
+
+      expect(ctx.device.current.log, isNot(contains(startsWith('volume'))));
+    });
+
+    test('changes at once with the setting', () async {
+      final ctx = MusicContext(songs: 0)..addSong(newSong(1, extra: {'NormalizationGain': -6}));
+      await ctx.player.playAll(ctx.songs);
+
+      ctx.person.loudness.value = Loudness.off;
+      await pumpEventQueue();
+
+      expect(ctx.device.current.log.last, 'volume 1.00');
+    });
+  });
+
+  test('music has a quality of its own', () async {
+    final ctx = MusicContext();
+    ctx.preferences
+      ..maxBitrate.value = 8000000
+      ..maxMusicBitrate.value = 320000;
+
+    await ctx.player.playAll(ctx.songs);
+
+    expect(ctx.player.playback.state.value.maxBitrate, 320000);
+  });
+
+  group('a song that cannot be played', () {
+    test('is passed over', () async {
+      final ctx = MusicContext();
+      ctx.server.answers['POST /Items/s1/PlaybackInfo'] = {'MediaSources': <Object>[], 'ErrorCode': 'NotAllowed'};
+
+      await ctx.player.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect(ctx.playing, 's2');
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('is passed over when it is gone from the server', () async {
+      final ctx = MusicContext();
+      ctx.server.answers['GET /Items/s1'] = 404;
+
+      await ctx.player.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect(ctx.playing, 's2');
+    });
+
+    test('ends the music when there are several in a row', () async {
+      final ctx = MusicContext(songs: 6);
+      for (var number = 1; number <= 6; number++) {
+        ctx.server.answers['GET /Items/s$number'] = 404;
+      }
+
+      await ctx.player.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.player.state.value.phase), ('s$brokenSongLimit', QueuePhase.failed));
+    });
+
+    test('is waited for when the server is only out of reach', () async {
+      final ctx = MusicContext();
+      ctx.server.answers['GET /Items/s1'] = const ServerUnreachable('');
+
+      await ctx.player.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.player.state.value.phase), ('s1', QueuePhase.failed));
+    });
+
+    test('is not passed over when it is a film', () async {
+      final ctx = MusicContext(songs: 0)
+        ..addSong(newSong(1, extra: {'Type': 'Movie', 'MediaType': 'Video'}))
+        ..addSong(newSong(2));
+      ctx.server.answers['GET /Items/s1'] = 404;
+
+      await ctx.player.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect(ctx.playing, 's1');
+    });
+  });
+
+  group('out of sight', () {
+    Future<MusicContext> hide(Duration away, {bool isPaused = false}) async {
+      final ctx = MusicContext();
+      await ctx.player.playAll(ctx.songs);
+      if (isPaused) {
+        await ctx.player.pause();
+      }
+      ctx.device.current.position = const Duration(minutes: 1);
+      await ctx.player.tick();
+
+      // The TV says so twice.
+      await ctx.player.suspend();
+      await ctx.player.suspend();
+      expect(ctx.device.sessions.single.isClosed, isTrue);
+      ctx.now = ctx.now.add(away);
+      ctx.player.resume();
+      await pumpEventQueue();
+      return ctx;
+    }
+
+    test('music carries on where it was when the app is back soon', () async {
+      final ctx = await hide(const Duration(minutes: 2));
+
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.playing);
+      expect(ctx.device.current.log, contains('seek 60'));
+    });
+
+    test('music stays silent when the app is back the next morning', () async {
+      final ctx = await hide(const Duration(hours: 9));
+
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+      expect(ctx.device.sessions, hasLength(1));
+    });
+
+    test('music that was paused stays paused', () async {
+      final ctx = await hide(const Duration(minutes: 2), isPaused: true);
+
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+    });
+  });
+
+  test('keepCurrent leaves only the song playing, also after shuffling ends', () async {
+    final ctx = MusicContext();
+    await ctx.player.playAll(ctx.songs, start: 2, isShuffled: true);
+
+    ctx.queue.keepCurrent();
+    ctx.queue.setOrder(PlaybackOrder.defaultValue);
+
+    expect(ctx.queued, ['s3']);
+  });
+}

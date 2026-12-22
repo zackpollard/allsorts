@@ -41,6 +41,7 @@ class GrowingSession implements PlayerSession {
   Future<void> _opening = Future.value();
   bool _isPlaying = false;
   bool _isClosed = false;
+  double _volume = 1;
 
   /// Where the player's list starts, and what the player says at its start. Broadcasts have clocks of their own.
   Duration _base = Duration.zero;
@@ -127,7 +128,10 @@ class GrowingSession implements PlayerSession {
   Future<bool> selectAudio(int ordinal) => _requireInner().selectAudio(ordinal);
 
   @override
-  Future<void> setVolume(double volume) => _requireInner().setVolume(volume);
+  Future<void> setVolume(double volume) async {
+    _volume = volume;
+    await _inner?.setVolume(volume);
+  }
 
   @override
   Future<Duration> getPosition() async {
@@ -207,6 +211,9 @@ class GrowingSession implements PlayerSession {
     _inner = inner;
     _innerEvents = inner.events.listen(_onEvent);
     await inner.prepare();
+    if (_volume < 1) {
+      await inner.setVolume(_volume);
+    }
     _origin = await inner.getPosition();
     _base = _position = base;
   }

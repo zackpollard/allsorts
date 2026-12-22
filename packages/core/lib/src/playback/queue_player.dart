@@ -4,6 +4,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/library.dart';
+import '../music/loudness.dart';
+import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
@@ -57,6 +59,7 @@ class QueuePlayer {
        _now = now ?? DateTime.now {
     playback.state.listen(_onPlayback);
     queue.state.listen((_) => _onQueue());
+    person.loudness.listen((_) => unawaited(_applyLoudness()));
   }
 
   final Playback playback;
@@ -81,6 +84,10 @@ class QueuePlayer {
 
   /// Set while the app is out of sight, where the device takes the player away.
   Completer<void>? _hidden;
+
+  /// When going out of sight cut the music off.
+  DateTime? _musicCutAt;
+  int _brokenSongs = 0;
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
 
@@ -158,7 +165,10 @@ class QueuePlayer {
 
   /// The TV takes the player away from hidden apps, so give it back in good order.
   Future<void> suspend() async {
-    _hidden ??= Completer();
+    if (_hidden == null) {
+      _hidden = Completer();
+      _musicCutAt = _isMusicOn ? _now() : null;
+    }
     await playback.suspend();
   }
 
@@ -167,6 +177,25 @@ class QueuePlayer {
     _countedAt = _now();
     _hidden?.complete();
     _hidden = null;
+    final cutAt = _musicCutAt;
+    _musicCutAt = null;
+    if (cutAt != null && _now().difference(cutAt) < musicReturnLimit) {
+      unawaited(playback.play());
+    }
+  }
+
+  bool get _isMusicOn {
+    final phase = playback.state.value.phase;
+    final isOn = phase == PlaybackPhase.playing || phase == PlaybackPhase.loading;
+    return isOn && state.value.phase == QueuePhase.open && _isHeard;
+  }
+
+  bool get _isHeard => state.value.item?.isHeard ?? false;
+
+  Future<void> _applyLoudness() async {
+    if (state.value.item case final BaseItemDto item) {
+      await playback.setVolume(volumeOf(item, _person.loudness.value));
+    }
   }
 
   Future<void> tick() async {
@@ -191,21 +220,48 @@ class QueuePlayer {
       }
 
       state.value = QueuePlayerState(phase: QueuePhase.open, item: item);
-      await playback.start(item, from: from, tracks: tracks, maxBitrate: _device.maxBitrate.value, entryId: entry.id);
+      await _applyLoudness();
+      final maxBitrate = item.isHeard ? _device.maxMusicBitrate.value : _device.maxBitrate.value;
+      await playback.start(item, from: from, tracks: tracks, maxBitrate: maxBitrate, entryId: entry.id);
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {
         return;
       }
 
       _logger.error('Could not open the item', error, stack);
+      if (error is RequestRejected && _passOver()) {
+        return;
+      }
+
       state.value = QueuePlayerState(phase: QueuePhase.failed, item: entry.item, failure: error);
     }
   }
 
   void _onPlayback(PlaybackState playing) {
-    if (playing.phase == PlaybackPhase.ended && state.value.phase == QueuePhase.open) {
-      _onEnded();
+    if (state.value.phase != QueuePhase.open) {
+      return;
     }
+
+    switch (playing.phase) {
+      case PlaybackPhase.ended:
+        _onEnded();
+      case PlaybackPhase.playing:
+        _brokenSongs = 0;
+      case PlaybackPhase.failed when playing.problem != PlaybackProblem.serverUnreachable:
+        _passOver();
+      case _:
+    }
+  }
+
+  /// One song that cannot be played does not end the music. Several in a row do.
+  bool _passOver() {
+    final after = queue.state.value.after;
+    if (!_isHeard || after == null || ++_brokenSongs >= brokenSongLimit) {
+      return false;
+    }
+
+    unawaited(goTo(after));
+    return true;
   }
 
   void _onEnded() {

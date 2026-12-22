@@ -24,6 +24,7 @@ export 'src/live_tv/live_watch.dart';
 export 'src/live_tv/programme.dart';
 export 'src/live_tv/programme_query.dart';
 export 'src/live_tv/recording.dart';
+export 'src/music/loudness.dart';
 export 'src/music/lyrics.dart';
 export 'src/music/music.dart';
 export 'src/music/music_facts.dart';
