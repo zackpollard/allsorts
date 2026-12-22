@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -180,6 +182,36 @@ void main() {
 
       expect(ctx.player.current.log, contains('seek 60'));
       expect(ctx.sut.offer.value, isNull);
+    });
+
+    test('come while the server is still looking for the subtitles', () async {
+      final ctx = newContext([intro]);
+      final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+      final source = (item['MediaSources']! as List<Object?>).single! as Map<String, Object?>;
+      ctx.server.answers['GET /Items/e1'] = {
+        ...item,
+        'Chapters': [
+          {'Name': 'Opening', 'StartPositionTicks': 0},
+        ],
+        'MediaSources': [
+          {
+            ...source,
+            'DefaultSubtitleStreamIndex': 2,
+            'MediaStreams': [
+              {'Type': 'Subtitle', 'Index': 2, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
+            ],
+          },
+        ],
+      };
+      ctx.server.answers['GET /Videos/e1/e1/Subtitles/2/0/Stream.js'] = Completer<Object?>();
+
+      unawaited(ctx.sut.play(BaseItemDto(newItem('e1'))));
+      await pumpEventQueue();
+      await ctx.wait(Duration.zero);
+
+      expect(ctx.server.to('/Videos/e1/e1/Subtitles/2/0/Stream.js'), hasLength(1));
+      expect(ctx.sut.offer.value, isA<SkipOffer>());
+      expect(ctx.sut.chapters.value, hasLength(1));
     });
 
     test('counts an episode as watched when the next one is chosen during its credits', () async {

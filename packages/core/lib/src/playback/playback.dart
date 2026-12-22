@@ -757,7 +757,8 @@ class Playback {
     if (position.value != _openedAt) {
       unawaited(seekTo(position.value));
     }
-    await _loadSubtitles();
+    // These can take minutes, and nothing else has to wait for them.
+    unawaited(_loadSubtitles());
   }
 
   Future<PlayerSession> _openPlayer(Uri uri) async {
