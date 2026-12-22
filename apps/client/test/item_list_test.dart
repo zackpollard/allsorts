@@ -165,16 +165,86 @@ void main() {
   group('letters', () {
     final toLastColumn = [for (var i = 0; i < 6; i++) right];
 
+    /// A hundred films, of which forty come before B and twenty start with it.
+    Object? newList(ApiRequest request) {
+      final asked = request.uri.queryParameters;
+      final start = int.parse(asked['startIndex'] ?? '0');
+      final total = switch (asked) {
+        {'nameLessThan': 'B'} => 40,
+        {'nameStartsWith': 'B'} => 20,
+        _ => 100,
+      };
+      return newPage([for (var i = start; i < start + 60 && i < total; i++) newFilm(i)], total: total);
+    }
+
+    Future<void> sortBy(TestContext ctx, String order) async {
+      await ctx.press([up, left, left, select]);
+      await ctx.choose(order);
+    }
+
     testWidgets('are reached from the right edge, and left the same way', (tester) async {
       final ctx = await open(tester);
       await ctx.press(toLastColumn);
       expect(highlighted(tester), 'Film 6');
 
-      await ctx.press([right, down, down, select]);
-      expect(lastList(ctx).queryParameters['nameStartsWith'], 'B');
+      await ctx.press([right]);
+      expect(highlighted(tester), isNull);
       await ctx.press([left]);
 
-      expect(highlighted(tester), 'Film 0');
+      expect(highlighted(tester), 'Film 6');
+      await ctx.finish();
+    });
+
+    testWidgets('go to a place in the whole list', (tester) async {
+      final ctx = await open(tester, {'GET /Items': newList});
+
+      await ctx.press([...toLastColumn, right, down, down, select]);
+      expect(find.text('100 items'), findsOneWidget);
+      await ctx.press([left]);
+      expect(highlighted(tester), 'Film 40');
+      await ctx.press([up]);
+      expect(highlighted(tester), 'Film 33');
+
+      expect(
+        ctx.server.to('/Items').where((request) => request.uri.queryParameters.containsKey('nameStartsWith')),
+        isEmpty,
+      );
+      await ctx.finish();
+    });
+
+    testWidgets('go to the first of its names from the top, also from Z to A', (tester) async {
+      final ctx = await open(tester, {'GET /Items': newList});
+      await ctx.press([up, select, select, down]);
+
+      await ctx.press([...toLastColumn, right, down, down, select, left]);
+
+      expect(highlighted(tester), 'Film 40');
+      expect(lastList(ctx).queryParameters['sortOrder'], 'Descending');
+      await ctx.finish();
+    });
+
+    testWidgets('leave the highlight alone when it moved on before the answer', (tester) async {
+      final ctx = await open(tester, {'GET /Items': newList});
+      final answer = ctx.server.answers['GET /Items'] = Completer<Object?>();
+      await ctx.press([...toLastColumn, right, down, down, select, left, left]);
+      expect(highlighted(tester), 'Film 5');
+
+      answer.complete(newPage(const [], total: 40));
+      await ctx.settle();
+
+      expect(highlighted(tester), 'Film 5');
+      await ctx.finish();
+    });
+
+    testWidgets('say so when the server does not answer', (tester) async {
+      final ctx = await open(tester);
+      ctx.server.answers['GET /Items'] = 500;
+
+      await ctx.press([...toLastColumn, right, down, select]);
+
+      expect(find.text('Something went wrong'), findsOneWidget);
+      await ctx.press([left]);
+      expect(highlighted(tester), 'Film 6');
       await ctx.finish();
     });
 
@@ -191,9 +261,10 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('go away again when chosen twice, with the focus still there', (tester) async {
+    testWidgets('cut down a list in another order, until chosen again', (tester) async {
       final ctx = await open(tester);
-      await ctx.press([...toLastColumn, right, select]);
+      await sortBy(ctx, 'Rating');
+      await ctx.press([down, ...toLastColumn, right, select]);
       expect(lastList(ctx).queryParameters['nameLessThan'], 'A');
 
       await ctx.press([select]);
@@ -201,6 +272,22 @@ void main() {
       await ctx.press([left]);
 
       expect(highlighted(tester), 'Film 0');
+      await ctx.finish();
+    });
+
+    testWidgets('no longer cut the list down once it is in the order of names', (tester) async {
+      final ctx = await open(tester);
+      await sortBy(ctx, 'Rating');
+      await ctx.press([down, ...toLastColumn, right, down, down, select]);
+      expect(lastList(ctx).queryParameters['nameStartsWith'], 'B');
+
+      await ctx.press([left]);
+      await sortBy(ctx, 'Recently added');
+      expect(lastList(ctx).queryParameters['nameStartsWith'], 'B');
+      await ctx.press([down]);
+      await sortBy(ctx, 'Name');
+
+      expect(lastList(ctx).queryParameters, isNot(contains('nameStartsWith')));
       await ctx.finish();
     });
 

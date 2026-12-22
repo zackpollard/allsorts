@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 
-/// Down the side of a long list: shows only names that start with one letter. Choosing it again shows all.
+/// The alphabet down the side of a long list. A letter that is [selected] cuts the list down to its names, until it is
+/// chosen again.
 class LetterRail extends StatefulWidget {
   const LetterRail({super.key, required this.selected, required this.onSelect, this.focusNode});
 
@@ -11,7 +12,7 @@ class LetterRail extends StatefulWidget {
 
   final String? selected;
 
-  /// Called with null to show everything.
+  /// Called with null for the one that is [selected].
   final ValueChanged<String?> onSelect;
   final FocusNode? focusNode;
 

@@ -51,10 +51,10 @@ class ItemGrid extends StatefulWidget {
   final ValueChanged<BaseItemDto>? onHighlight;
 
   @override
-  State<ItemGrid> createState() => _ItemGridState();
+  State<ItemGrid> createState() => ItemGridState();
 }
 
-class _ItemGridState extends State<ItemGrid> {
+class ItemGridState extends State<ItemGrid> {
   /// Focused cards grow past the edge of the first row.
   static const _topSpace = 10.0;
   static const _rowGap = 16.0;
@@ -71,6 +71,9 @@ class _ItemGridState extends State<ItemGrid> {
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
   bool _hasFocus = false;
+
+  /// Counts what moved the highlight, so that a place that was found too late is left alone.
+  int _moves = 0;
 
   int get _total => widget.items.total ?? 0;
 
@@ -104,6 +107,7 @@ class _ItemGridState extends State<ItemGrid> {
     super.didUpdateWidget(old);
     _arrange();
     if (old.items != widget.items) {
+      _moves++;
       _stop();
       // One that has loaded is a new version of what was here. Any other starts at its top.
       if (widget.items.total == null) {
@@ -224,11 +228,21 @@ class _ItemGridState extends State<ItemGrid> {
     return true;
   }
 
-  void _highlight(int index) {
+  /// Moves the highlight far away, to a place that is still being looked for.
+  Future<void> goTo(Future<int> place) async {
+    final moves = ++_moves;
+    final index = await place;
+    if (mounted && moves == _moves && _total > 0) {
+      _highlight(index.clamp(0, _total - 1), duration: Duration.zero);
+    }
+  }
+
+  void _highlight(int index, {Duration duration = scrollDuration}) {
+    _moves++;
     setState(() => _index = index);
     _id = widget.items[index]?.id;
     unawaited(widget.items.retry(index));
-    _reveal(scrollDuration);
+    _reveal(duration);
     _announce();
   }
 

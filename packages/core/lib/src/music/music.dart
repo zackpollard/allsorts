@@ -106,14 +106,26 @@ class Music {
     );
   }
 
-  Future<BaseItemDtoQueryResult> _getPage(MusicQuery query, {required int start, required int limit}) {
+  /// Where the names with a letter start in a list that is [MusicQuery.isInNameOrder].
+  Future<int> findLetter(MusicQuery query, String letter) => placeOfLetter(
+    letter,
+    isAscending: query.order == SortOrder.ascending,
+    count: (names) async => (await _getPage(query, start: 0, limit: 1, names: names)).totalRecordCount ?? 0,
+  );
+
+  Future<BaseItemDtoQueryResult> _getPage(
+    MusicQuery query, {
+    required int start,
+    required int limit,
+    NameRange? names,
+  }) {
     final choices = query.choices;
     final filters = choices.has(FilterChoice.liked) ? [ItemFilter.isFavorite] : null;
     final genres = _unlessEmpty(choices[FilterGroup.genres]);
     final years = _unlessEmpty(choices[FilterGroup.years].map(int.parse));
     final ratings = _unlessEmpty(choices[FilterGroup.ratings]);
     final tags = _unlessEmpty(choices[FilterGroup.tags]);
-    final names = namesWith(query.startsWith);
+    final (:first, :before) = names ?? namesWith(query.startsWith);
     switch (query.kind) {
       case MusicKind.artists || MusicKind.albumArtists:
         final get = query.kind == MusicKind.artists ? _client.artist.getArtists : _client.artist.getAlbumArtists;
@@ -124,8 +136,8 @@ class Music {
           years: years,
           officialRatings: ratings,
           tags: tags,
-          nameStartsWith: names.first,
-          nameLessThan: names.before,
+          nameStartsWith: first,
+          nameLessThan: before,
           sortBy: query.sort.fields,
           sortOrder: [query.order],
           enableImageTypes: _images,
@@ -154,8 +166,8 @@ class Music {
           years: years,
           officialRatings: ratings,
           tags: tags,
-          nameStartsWith: names.first,
-          nameLessThan: names.before,
+          nameStartsWith: first,
+          nameLessThan: before,
           sortBy: query.sort.fields,
           sortOrder: [query.order],
           enableImageTypes: _images,

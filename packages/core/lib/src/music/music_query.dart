@@ -117,6 +117,8 @@ class MusicQuery {
 
   SortOrder get order => isReversed == (sort.order == SortOrder.ascending) ? SortOrder.descending : SortOrder.ascending;
 
+  bool get isInNameOrder => sort == MusicSort.name;
+
   /// [startsWith] is a function so that null can clear it.
   MusicQuery copyWith({MusicSort? sort, bool? isReversed, FilterChoices? choices, String? Function()? startsWith}) =>
       MusicQuery(

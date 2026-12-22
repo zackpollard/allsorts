@@ -441,12 +441,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### TTL-7: long lists
 
 - A list of 10,000 titles opens as fast as one of a hundred, and holding a key moves through it without waiting for pictures.
-- The letters beside a list are reached with right from its last column. They follow the name without "The", as the server sorts it. Choosing the same letter again shows everything.
+- The letters beside a list are reached with right from its last column. They follow the name without "The", as the server sorts it. In the order of names, a letter goes to its first title, also from Z to A, and the whole list stays there to go on in both directions. In any other order, and where folders come first, it shows only the titles with that letter, and choosing it again shows everything.
 - A random order stays the same while scrolling and while going to a title and back. "Play all" plays the order on the screen.
 - The order and the filters of each library are remembered. The order is shared with the official apps. A filter that is on is always visible, and an empty list offers to clear it.
 - Choices such as genres and years come from what is in the list. The server only knows the years and age ratings of one library at a time, so a list across libraries asks each of them.
 
-**Check:** sort a large library at random, go down fifty rows, open a title and go back. Sort by rating, leave the app and open it again. On the page of a studio, filter by year.
+**Check:** choose M beside a large library, press left, and go up into the titles with L. Turn the order around and do it again. Sort by rating, choose M, and choose it again. Sort a large library at random, go down fifty rows, open a title and go back. Sort by rating, leave the app and open it again. On the page of a studio, filter by year.
 
 ### TTL-8: trailers
 

@@ -14,6 +14,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../attempt.dart';
 import '../filter_menu.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
@@ -74,6 +75,7 @@ class _MusicListViewState extends State<MusicListView> {
   final _ownListNode = FocusNode();
   final _toolsNode = FocusNode();
   final _letterNode = FocusNode();
+  final _grid = GlobalKey<ItemGridState>();
   late MusicQuery _query = _kind.sorts.isEmpty
       ? widget.query.copyWith(choices: _choices?.value)
       : widget.query.copyWith(sort: _sort.value, isReversed: _isReversed.value, choices: _choices?.value);
@@ -123,8 +125,18 @@ class _MusicListViewState extends State<MusicListView> {
     if (chosen != null && mounted) {
       _sort.value = chosen.sort;
       _isReversed.value = chosen.isReversed;
-      _show(chosen);
+      // In the order of names, letters are places in the whole list.
+      _show(chosen.isInNameOrder ? chosen.copyWith(startsWith: () => null) : chosen);
     }
+  }
+
+  /// Goes to where a letter starts, or shows nothing else in a list that is not in the order of names.
+  void _onLetter(String? letter) {
+    if (letter == null || !_query.isInNameOrder) {
+      return _show(_query.copyWith(startsWith: () => letter));
+    }
+
+    unawaited(attempt(context, () async => _grid.currentState?.goTo(_session.musicLibrary.findLetter(_query, letter))));
   }
 
   Future<void> _chooseFilters() => showFilterMenu(
@@ -262,11 +274,7 @@ class _MusicListViewState extends State<MusicListView> {
   }
 
   Widget _letters() => _hasLetters
-      ? LetterRail(
-          selected: _query.startsWith,
-          focusNode: _letterNode,
-          onSelect: (letter) => _show(_query.copyWith(startsWith: () => letter)),
-        )
+      ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
       : const SizedBox();
 
   Widget _content() {
@@ -287,6 +295,7 @@ class _MusicListViewState extends State<MusicListView> {
     }
 
     return ItemGrid(
+      key: _grid,
       items: _items,
       shape: switch (_kind) {
         MusicKind.artists || MusicKind.albumArtists => CardShape.round,

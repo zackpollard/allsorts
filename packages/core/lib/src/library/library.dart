@@ -59,6 +59,9 @@ class Library {
   /// The whole list, or the start of it when it is too long to play.
   Future<List<BaseItemDto>> getPlayable(ItemQuery query) => _source.getFirst(query, limit: queueLimit);
 
+  /// Where the names with a letter start in a list that is [ItemQuery.isInNameOrder].
+  Future<int> findLetter(ItemQuery query, String letter) => _source.findLetter(query, letter);
+
   FilterOptions filterOptions(ItemQuery query) => FilterOptions(client: _client, query: query);
 
   /// Everything about one item, including its media versions.

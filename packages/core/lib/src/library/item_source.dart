@@ -44,6 +44,14 @@ class ItemSource {
   Future<List<BaseItemDto>> getFirst(ItemQuery query, {required int limit}) async =>
       (await _getPage(query, start: 0, limit: limit, isCounted: false)).items;
 
+  /// Where a letter is in a list that is [ItemQuery.isInNameOrder].
+  Future<int> findLetter(ItemQuery query, String letter) => placeOfLetter(
+    letter,
+    isAscending: query.direction == SortOrder.ascending,
+    // Asked for no items at all, the server sends every person it has.
+    count: (names) async => (await _getPage(query, start: 0, limit: 1, names: names)).total,
+  );
+
   /// The last episode watched of each series, newest first.
   Future<List<BaseItemDto>> getLastEpisodes({String? libraryId}) async {
     final page = await _client.library.getItems(
@@ -126,17 +134,18 @@ class ItemSource {
     required int start,
     required int limit,
     bool isCounted = true,
+    NameRange? names,
   }) async {
     final isFavorite = query.filters.contains(ItemFilter.isFavorite) ? true : null;
-    final names = namesWith(query.startsWith);
+    final (:first, :before) = names ?? namesWith(query.startsWith);
     final result = await switch (query.listedApart) {
       BaseItemKind.genre => _client.genre.getGenres(
         searchTerm: query.term,
         parentId: query.parentId,
         includeItemTypes: _unlessEmpty(query.containing),
         isFavorite: isFavorite,
-        nameStartsWith: names.first,
-        nameLessThan: names.before,
+        nameStartsWith: first,
+        nameLessThan: before,
         startIndex: start,
         limit: limit,
       ),
@@ -145,8 +154,8 @@ class ItemSource {
         parentId: query.parentId,
         includeItemTypes: _unlessEmpty(query.containing),
         isFavorite: isFavorite,
-        nameStartsWith: names.first,
-        nameLessThan: names.before,
+        nameStartsWith: first,
+        nameLessThan: before,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
         startIndex: start,
@@ -157,8 +166,8 @@ class ItemSource {
         parentId: query.parentId,
         personTypes: _unlessEmpty(query.jobs.map((job) => job.value)),
         isFavorite: isFavorite,
-        nameStartsWith: names.first,
-        nameLessThan: names.before,
+        nameStartsWith: first,
+        nameLessThan: before,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
         startIndex: start,
@@ -168,14 +177,14 @@ class ItemSource {
         searchTerm: query.term,
         parentId: query.parentId,
         isFavorite: isFavorite,
-        nameStartsWith: names.first,
-        nameLessThan: names.before,
+        nameStartsWith: first,
+        nameLessThan: before,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
         startIndex: start,
         limit: limit,
       ),
-      _ => _getItems(query, start: start, limit: limit, isCounted: isCounted),
+      _ => _getItems(query, start: start, limit: limit, isCounted: isCounted, names: names),
     };
     return (items: result.items, total: result.totalRecordCount ?? result.items.length);
   }
@@ -187,9 +196,10 @@ class ItemSource {
     int? limit,
     bool isCounted = true,
     bool isBare = false,
+    NameRange? names,
   }) {
     final choices = query.choices;
-    final names = namesWith(query.startsWith);
+    final (:first, :before) = names ?? namesWith(query.startsWith);
     final availability = _availability(query);
     bool? chosen(FilterChoice choice) => choices.has(choice) ? true : null;
     List<T>? all<T>(Map<FilterChoice, T> values) => _unlessEmpty([
@@ -203,7 +213,7 @@ class ItemSource {
       includeItemTypes: _unlessEmpty(query.kinds),
       // Folders come before what lies beside them.
       sortBy: [if (!query.isRecursive) ItemSortBy.isFolder, ...query.sort.fieldsFor(query.kinds)],
-      sortOrder: [if (!query.isRecursive) SortOrder.ascending, query.order ?? query.sort.order],
+      sortOrder: [if (!query.isRecursive) SortOrder.ascending, query.direction],
       filters: _unlessEmpty({...query.filters, ...?all(_statusFilters)}),
       seriesStatus: all(_seriesStatuses),
       isMissing: availability.isMissing,
@@ -225,8 +235,8 @@ class ItemSource {
       tags: _unlessEmpty({...query.tags, ...choices[FilterGroup.tags]}),
       audioLanguages: _unlessEmpty(choices[FilterGroup.audio]),
       subtitleLanguages: _unlessEmpty(choices[FilterGroup.subtitles]),
-      nameStartsWith: names.first,
-      nameLessThan: names.before,
+      nameStartsWith: first,
+      nameLessThan: before,
       genreIds: _unlessEmpty(query.genreIds),
       studioIds: _unlessEmpty(query.studioIds),
       personIds: _unlessEmpty(query.personIds),

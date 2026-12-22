@@ -94,6 +94,17 @@ void main() {
       });
     }
 
+    test('finds where the names with a letter start', () async {
+      final (sut, server) = newSut({
+        'GET /Artists': {'Items': const <Object>[], 'TotalRecordCount': 24},
+      });
+
+      expect(await sut.findLetter(const MusicQuery(MusicKind.artists, parentId: 'v1'), 'B'), 24);
+
+      final query = server.requests.single.uri.queryParameters;
+      expect((query['parentId'], query['nameLessThan']), ('v1', 'B'));
+    });
+
     test('leaves out the playlists of films', () async {
       final (sut, server) = newSut({'GET /Items': newPage(const [])});
 

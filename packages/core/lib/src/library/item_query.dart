@@ -217,6 +217,11 @@ class ItemQuery {
   /// Whether this leaves out some of what lies in [parentId].
   bool get isNarrowed => isAboutSubject || !choices.isEmpty || startsWith != null;
 
+  SortOrder get direction => order ?? sort.order;
+
+  /// Whether each letter has one place in the list. Folders come before other things, so then it has two.
+  bool get isInNameOrder => sort == ItemSort.name && (isRecursive || listedApart != null);
+
   /// What Play all plays. Null where that makes no sense, such as for a list of collections.
   ItemQuery? get playable {
     if (kinds.isNotEmpty && kinds.every(_playable.contains)) {

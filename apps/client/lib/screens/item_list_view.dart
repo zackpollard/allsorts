@@ -18,6 +18,7 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'attempt.dart';
 import 'filter_menu.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
@@ -80,6 +81,7 @@ class _ItemListViewState extends State<ItemListView> {
   final _ownGridNode = FocusNode();
   final _barNode = FocusNode();
   final _letterNode = FocusNode();
+  final _grid = GlobalKey<ItemGridState>();
   late ItemQuery _query = _settings?.restore(widget.query) ?? widget.query;
   late PagedList<BaseItemDto> _items = _library.list(_query);
   late void Function() _stopItems;
@@ -96,7 +98,7 @@ class _ItemListViewState extends State<ItemListView> {
     return widget.shape == CardShape.wide ? CardShape.poster : widget.shape;
   }
 
-  bool get _isAscending => (_query.order ?? _query.sort.order) == SortOrder.ascending;
+  bool get _isAscending => _query.direction == SortOrder.ascending;
 
   /// Names of episodes start with their number, so letters would find nothing.
   bool get _hasLetters {
@@ -191,12 +193,21 @@ class _ItemListViewState extends State<ItemListView> {
       return;
     }
 
-    _show(
-      choice.value == _query.sort
-          ? _query.copyWith(order: _isAscending ? SortOrder.descending : SortOrder.ascending)
-          : _query.copyWith(sort: choice.value),
-    );
+    final query = choice.value == _query.sort
+        ? _query.copyWith(order: _isAscending ? SortOrder.descending : SortOrder.ascending)
+        : _query.copyWith(sort: choice.value);
+    // In the order of names, letters are places in the whole list.
+    _show(query.isInNameOrder ? query.copyWith(startsWith: () => null) : query);
     _settings?.saveOrder(_query);
+  }
+
+  /// Goes to where a letter starts, or shows nothing else in a list that is not in the order of names.
+  void _onLetter(String? letter) {
+    if (letter == null || !_query.isInNameOrder) {
+      return _show(_query.copyWith(startsWith: () => letter));
+    }
+
+    unawaited(attempt(context, () async => _grid.currentState?.goTo(_library.findLetter(_query, letter))));
   }
 
   Future<void> _chooseFilters() => showFilterMenu(
@@ -297,6 +308,7 @@ class _ItemListViewState extends State<ItemListView> {
             children: [
               Positioned.fill(
                 child: ItemGrid(
+                  key: _grid,
                   items: _items,
                   shape: _shape,
                   hasTitles: _hasTitles.value,
@@ -317,11 +329,7 @@ class _ItemListViewState extends State<ItemListView> {
                 child: Observe(
                   _items.revision,
                   builder: (_, _) => _hasLetters
-                      ? LetterRail(
-                          selected: _query.startsWith,
-                          focusNode: _letterNode,
-                          onSelect: (letter) => _show(_query.copyWith(startsWith: () => letter)),
-                        )
+                      ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
                       : const SizedBox(),
                 ),
               ),

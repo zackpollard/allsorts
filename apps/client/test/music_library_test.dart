@@ -170,7 +170,9 @@ void main() {
 
       await ctx.press([right, right, right, right, right, right, right, right, down, down, select]);
 
-      expect(_lastList(ctx, 'MusicAlbum')['nameStartsWith'], 'B');
+      // The server is asked for the place of the letter, and the list stays whole.
+      expect(_lastList(ctx, 'MusicAlbum')['nameLessThan'], 'B');
+      expect(find.text('60 items'), findsOneWidget);
       await ctx.finish();
     });
 
