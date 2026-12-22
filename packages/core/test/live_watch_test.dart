@@ -216,6 +216,20 @@ void main() {
       expect(ctx.watch.channel.value, isNull);
     });
 
+    test('a channel is on as soon as the group takes it', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = LiveTvContext();
+        ctx.queuePlayer.director = _Director();
+        await ctx.watch.goTo(BaseItemDto(newChannel(3)));
+
+        ctx.queuePlayer.queue.replace([BaseItemDto(newChannel(3))]);
+        await ctx.queuePlayer.openPaused(from: Duration.zero);
+
+        expect(ctx.watch.channel.value?.id, 'c3');
+      });
+    });
+
     test('a channel that the group does not take is not on either', () async {
       final timers = HeldTimers();
       await timers.run(() async {

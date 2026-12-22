@@ -143,7 +143,7 @@ class LiveWatch {
       _previous = _tuned;
     }
     _tuned = item;
-    if (!(_tune?.isActive ?? false)) {
+    if (channel.value == null || !(_tune?.isActive ?? false)) {
       channel.value = item;
     }
   }
