@@ -386,6 +386,20 @@ void main() {
     });
   });
 
+  testWidgets('a digit of a PIN that is held down counts once', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+    await ctx.press([select]);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.digit1, character: '1');
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.digit1, character: '1');
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.digit1, character: '1');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.digit1);
+    await ctx.type('234');
+
+    expect(find.byType(HomeShell), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('a PIN is set by entering it twice, and removed by entering it once', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
 

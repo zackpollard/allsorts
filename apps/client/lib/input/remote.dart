@@ -190,7 +190,10 @@ class _RemoteAreaState extends State<RemoteArea> {
       return false;
     }
 
-    widget.onCharacter!(character);
+    // Remotes repeat a key that is pressed a little too long, and a PIN would not show why it is wrong.
+    if (event is KeyDownEvent) {
+      widget.onCharacter!(character);
+    }
     return true;
   }
 
