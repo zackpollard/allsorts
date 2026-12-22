@@ -339,7 +339,7 @@ class Home {
     final [started, nextUp, watched] = await Future.wait([
       _getResume(MediaType.video),
       _getNextUp(),
-      _library.getLastEpisodes(),
+      _source.getLastEpisodes(),
     ]);
     return keepWatching(started: started, nextUp: nextUp, watched: watched);
   }

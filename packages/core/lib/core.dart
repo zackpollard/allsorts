@@ -55,6 +55,7 @@ export 'src/library/people.dart';
 export 'src/library/playlists.dart';
 export 'src/library/search.dart';
 export 'src/library/shelf.dart';
+export 'src/library/suggestions.dart';
 export 'src/live_tv/channel_dial.dart';
 export 'src/live_tv/guide.dart';
 export 'src/live_tv/guide_cells.dart';

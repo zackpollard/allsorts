@@ -45,6 +45,23 @@ class ItemSource {
   Future<List<BaseItemDto>> getFirst(ItemQuery query, {required int limit}) async =>
       (await _getPage(query, start: 0, limit: limit, isCounted: false)).items;
 
+  /// The last episode watched of each series, newest first.
+  Future<List<BaseItemDto>> getLastEpisodes({String? libraryId}) async {
+    final page = await _client.library.getItems(
+      parentId: libraryId,
+      recursive: true,
+      includeItemTypes: const [BaseItemKind.episode],
+      filters: const [ItemFilter.isPlayed],
+      sortBy: const [ItemSortBy.datePlayed],
+      sortOrder: const [SortOrder.descending],
+      limit: watchedEpisodeLimit,
+      enableImages: false,
+      enableTotalRecordCount: false,
+    );
+    final seen = <String?>{null};
+    return [...page.items.where((episode) => seen.add(episode.seriesId))];
+  }
+
   /// For what [pick] picks at random, or came with something else. The items stay the same ones when asked for again.
   Future<List<BaseItemDto>> Function() keep(Future<List<BaseItemDto>> Function() pick) {
     List<String>? picked;

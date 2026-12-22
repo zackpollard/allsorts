@@ -6,6 +6,7 @@ import 'item_facts.dart';
 import 'item_query.dart';
 import 'item_source.dart';
 import 'shelf.dart';
+import 'suggestions.dart';
 
 /// The kinds people can mark as favourites, in the order they are shown in.
 const _favoriteKinds = [
@@ -33,11 +34,13 @@ class Browse {
   Browse({required JellyfinClient client, required Logger logger})
     : _client = client,
       _logger = logger,
-      _source = ItemSource(client);
+      _source = ItemSource(client),
+      _suggestions = Suggestions(client);
 
   final JellyfinClient _client;
   final Logger _logger;
   final ItemSource _source;
+  final Suggestions _suggestions;
 
   List<Shelf> getFavorites() => [
     for (final kind in _favoriteKinds)
@@ -53,7 +56,7 @@ class Browse {
     CollectionType.movies => [
       _resume(view, const [BaseItemKind.movie]),
       _latest(view, const [BaseItemKind.movie]),
-      ...await _getRecommendations(view),
+      ...await _suggest(_suggestions.getFilms(view.id!)),
     ],
     CollectionType.tvshows => [
       _resume(view, const [BaseItemKind.episode]),
@@ -174,32 +177,15 @@ class Browse {
   }
 
   /// The other rows are of use without these, so failing is not fatal.
-  Future<List<Shelf>> _getRecommendations(BaseItemDto view) async {
+  Future<List<Shelf>> _suggest(Future<List<Suggestion>> suggestions) async {
     try {
-      final recommendations = await _client.movie.getMovieRecommendations(
-        parentId: view.id,
-        fields: cardFields,
-        categoryLimit: recommendationLimit,
-        itemLimit: shelfLimit,
-      );
       return [
-        for (final (index, recommendation) in recommendations.indexed)
-          _shelf(
-            switch (recommendation.recommendationType) {
-              RecommendationType.similarToLikedItem => ShelfKind.becauseLiked,
-              RecommendationType.hasDirectorFromRecentlyPlayed ||
-              RecommendationType.hasLikedDirector => ShelfKind.directedBy,
-              RecommendationType.hasActorFromRecentlyPlayed || RecommendationType.hasLikedActor => ShelfKind.starring,
-              _ => ShelfKind.becauseWatched,
-            },
-            // Two can be about the same film.
-            id: 'recommendation $index',
-            name: recommendation.baselineItemName,
-            load: _source.keep(() async => recommendation.items),
-          ),
+        for (final (index, Suggestion(:kind, :name, :items)) in (await suggestions).indexed)
+          // Two can be about the same film.
+          _shelf(kind, id: 'suggestion $index', name: name, load: _source.keep(() async => items)),
       ];
     } on Exception catch (error, stack) {
-      _logger.error('Could not get recommendations', error, stack);
+      _logger.error('Could not get suggestions', error, stack);
       return const [];
     }
   }
