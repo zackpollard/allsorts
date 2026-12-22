@@ -594,7 +594,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final item = _item;
     final isClose = _zoom?.isClose ?? false;
     return StayAwake(
-      isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1 && (ModalRoute.isCurrentOf(context) ?? false),
+      isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1,
       child: PopScope(
         canPop: _overlay != _Overlay.buttons && !isClose,
         onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),

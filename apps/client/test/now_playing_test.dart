@@ -10,6 +10,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/music_rest.dart';
+import 'package:client/screens/music/music_settings.dart';
 import 'package:client/screens/screen_corner.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/music/queue_panel.dart';
@@ -743,6 +744,24 @@ void main() {
     await ctx.settle();
 
     expect(ctx.session.music.lyrics.value, isNotNull);
+    expect(find.byType(MusicRest), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('leaves no time for lyrics that are behind another page', (tester) async {
+    final ctx = await _listen(tester, answers: _lyrics);
+    ctx.services.preferences.screensaverMinutes.value = 1;
+    openMusicSettings(tester.element(find.byType(NowPlayingScreen)));
+    await ctx.press([down]);
+
+    await ctx.settle(const Duration(minutes: 1, seconds: 1));
+    expect(find.byType(MusicRest), findsOneWidget);
+
+    await ctx.press([down]);
+    await ctx.back();
+    await ctx.settle(musicRestDelay - const Duration(minutes: 1));
+    expect(find.byType(MusicRest), findsNothing);
+    await ctx.settle(const Duration(minutes: 1, seconds: 1));
     expect(find.byType(MusicRest), findsOneWidget);
     await ctx.finish();
   });
