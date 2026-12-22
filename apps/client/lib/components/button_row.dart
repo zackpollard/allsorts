@@ -65,15 +65,18 @@ class ButtonRow extends StatefulWidget {
 }
 
 class _ButtonRowState extends State<ButtonRow> {
-  late int _index = _firstOn;
+  late int _index = _start;
   late List<GlobalKey> _keys = _newKeys();
   bool _hasFocus = false;
+  bool _wasReached = false;
 
   List<GlobalKey> _newKeys() => [for (final _ in widget.actions) GlobalKey()];
 
-  int get _firstOn {
-    final on = widget.actions.indexWhere((action) => action.isOn);
-    return widget.isQuiet && on > 0 ? on : 0;
+  int get _start => _startOf(widget);
+
+  static int _startOf(ButtonRow row) {
+    final on = row.actions.indexWhere((action) => action.isOn);
+    return row.isQuiet && on > 0 ? on : 0;
   }
 
   @override
@@ -82,8 +85,12 @@ class _ButtonRowState extends State<ButtonRow> {
     if (old.actions.length != widget.actions.length) {
       _keys = _newKeys();
     }
-    _index = !_hasFocus && widget.isQuiet
-        ? _firstOn
+
+    final oldStart = old.actions.elementAtOrNull(_startOf(old))?.label;
+    final hasNewStart = oldStart != widget.actions.elementAtOrNull(_start)?.label;
+    // Someone who is elsewhere, or has not been here yet, comes in at the start.
+    _index = !_hasFocus && (!_wasReached || (widget.isQuiet && hasNewStart))
+        ? _start
         : followHighlight(
             _index,
             from: [for (final action in old.actions) action.label],
@@ -134,7 +141,10 @@ class _ButtonRowState extends State<ButtonRow> {
     focusNode: widget.focusNode,
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
-    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    onFocusChange: (hasFocus) => setState(() {
+      _hasFocus = hasFocus;
+      _wasReached = _wasReached || hasFocus;
+    }),
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,

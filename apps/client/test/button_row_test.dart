@@ -77,4 +77,22 @@ void main() {
     await show(tester, newRow(['Play']));
     expect(highlighted(tester), 'Play');
   });
+
+  testWidgets('a row nobody has been to yet begins with its first button', (tester) async {
+    final other = FocusNode();
+    addTearDown(other.dispose);
+    Widget newRow(List<String> labels) => Column(
+      children: [
+        Focus(focusNode: other, autofocus: true, child: const SizedBox()),
+        ButtonRow(actions: [for (final label in labels) newAction(label)]),
+      ],
+    );
+    await show(tester, newRow(['More']));
+
+    await show(tester, newRow(['Audio', 'More']));
+    other.nextFocus();
+    await tester.pumpAndSettle();
+
+    expect(highlighted(tester), 'Audio');
+  });
 }
