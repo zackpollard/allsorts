@@ -368,6 +368,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
         unawaited(_player.next());
       case RemoteKey.previous when !press.isRepeat:
         unawaited(_player.previous());
+      case RemoteKey.channelUp when !press.isRepeat:
+        _scrubToChapter(1);
+      case RemoteKey.channelDown when !press.isRepeat:
+        _scrubToChapter(-1);
       case _:
         break;
     }
@@ -391,6 +395,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
     _showControls(_firstStop);
     _scrubber.move(direction, isRepeat: press.isRepeat);
+  }
+
+  void _scrubToChapter(int direction) {
+    if (_isReady && _player.chapters.value.length > 1) {
+      _showControls(_firstStop);
+      _scrubber.moveToChapter(direction);
+    }
   }
 
   @override

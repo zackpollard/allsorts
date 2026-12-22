@@ -42,6 +42,51 @@ void main() {
     expect(sut.target.value, isNull);
   });
 
+  group('with chapters', () {
+    // The video is at 10:00, in the second chapter.
+    setUp(
+      () => ctx.sut.chapters.value = [
+        for (final minute in [0, 5, 12, 20])
+          Chapter(
+            name: '$minute',
+            start: Duration(minutes: minute),
+          ),
+      ],
+    );
+
+    for (final (what, directions, place) in [
+      ('to the next one', [1], 12),
+      ('past several with quick presses', [1, 1], 20),
+      ('no further than to the last one', [1, 1, 1], 20),
+      ('back to the start of this one', [-1], 5),
+      ('from there to the one before', [-1, -1], 0),
+      ('no further back than the start', [-1, -1, -1], 0),
+      ('there and back', [1, -1], 5),
+    ]) {
+      test('goes $what, in one jump', () async {
+        timers.run(() => directions.forEach(sut.moveToChapter));
+        timers.fire();
+        await pumpEventQueue();
+
+        expect(ctx.player.current.log, ['seek ${place * 60}']);
+      });
+    }
+
+    test('goes to the one before when this one has only just begun', () {
+      ctx.sut.playback.position.value = const Duration(minutes: 5, seconds: 3);
+
+      timers.run(() => sut.moveToChapter(-1));
+
+      expect(seconds(), 0);
+    });
+  });
+
+  test('has nowhere to go without chapters', () {
+    timers.run(() => sut.moveToChapter(1));
+
+    expect(seconds(), isNull);
+  });
+
   test('goes at once when told to, and only once', () async {
     timers.run(() => sut.move(1));
     sut.confirm();

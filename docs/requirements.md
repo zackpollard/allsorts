@@ -113,12 +113,13 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The mark stops a little before the end, because the end itself starts the next video.
 - Pause and play count at any time, also while the video is still on its way to another place. Players that refuse them then are told once they have got there.
 - A jump back never ends later than the place it was made for by more than two seconds, so pressing it again and again always gets further back. Some videos can only start every ten seconds, and there it goes a little further back. The same goes for a video that is resumed: a few seconds are seen again, and none are missed.
+- The channel keys go to the next chapter and back to the start of this one, then to the one before. The mark shows the name of the chapter, and quick presses together are one jump.
 - The length of one press is the setting the person has in every app (`skipBackLength` and `skipForwardLength`).
 - The picture comes from the preview images of the server, or from the chapter when it has none.
 - The keys for play, pause, stop, next and previous work whatever is in front of the video, such as a menu. Holding one down counts once.
 - Someone who comes back to the app sees that the video is paused, and where.
 
-**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts. Open a menu and press pause. Leave the app and come back. In a film whose sound is converted, press back five times, waiting for the picture each time, and see that each press gets further back.
+**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts. Press channel up three times quickly in a film with chapters. Open a menu and press pause. Leave the app and come back. In a film whose sound is converted, press back five times, waiting for the picture each time, and see that each press gets further back.
 
 ### PLY-2: passing over intros, recaps, credits, previews and commercials
 

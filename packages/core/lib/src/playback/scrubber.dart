@@ -27,7 +27,7 @@ class Scrubber {
   /// Goes one way, 1 or -1. Holding the key covers ground faster and faster.
   void move(int direction, {bool isRepeat = false}) {
     final playback = _player.playback;
-    final PlaybackState(:duration, :isGrowing, :item) = playback.state.value;
+    final PlaybackState(:duration, :isGrowing) = playback.state.value;
     final skip = direction > 0 ? _profile.skipForwardLength : _profile.skipBackLength;
     if (!_player.canSeek) {
       return;
@@ -39,15 +39,38 @@ class Scrubber {
     }
 
     _repeats = isRepeat ? _repeats + 1 : 0;
-    _itemId = item?.id;
     final length = isGrowing ? playback.reach.value : duration;
     final last = playback.isComingIn ? length : length - scrubMargin;
     final from = target.value ?? playback.position.value;
     final place = from + (isRepeat ? _speedUp(skip, length) : skip) * direction;
     _isAtLive = playback.isComingIn && direction > 0 && last - place <= liveLag;
-    target.value = playback.landingFor(_isAtLive ? last : _clamp(place, last));
+    _mark(_isAtLive ? last : _clamp(place, last), delay: isRepeat ? heldScrubDelay : scrubDelay);
+  }
+
+  /// Goes to where the next chapter starts, or with -1 this one, and then the one before.
+  void moveToChapter(int direction) {
+    final from = target.value ?? _player.playback.position.value;
+    final chapters = _player.chapters.value;
+    if (!_player.canSeek || chapters.length < 2) {
+      return;
+    }
+
+    final margin = target.value == null ? restartLimit : Duration.zero;
+    final place = direction > 0
+        ? chapters.where((chapter) => chapter.start > from).firstOrNull?.start
+        : chapters.where((chapter) => chapter.start < from - margin).lastOrNull?.start ?? Duration.zero;
+    if (place != null) {
+      _isAtLive = false;
+      _mark(place, delay: scrubDelay);
+    }
+  }
+
+  void _mark(Duration place, {required Duration delay}) {
+    final playback = _player.playback;
+    _itemId = playback.state.value.item?.id;
+    target.value = playback.landingFor(place);
     _settling?.cancel();
-    _settling = Timer(isRepeat ? heldScrubDelay : scrubDelay, confirm);
+    _settling = Timer(delay, confirm);
   }
 
   /// Goes to the mark without waiting for the hand to rest.

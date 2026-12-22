@@ -108,6 +108,18 @@ void main() {
   Future<void> open(TestContext ctx, int button) =>
       ctx.press([up, down, for (var i = 0; i < button; i++) right, select]);
 
+  testWidgets('the channel keys show the name of the next chapter, and go there', (tester) async {
+    final ctx = await play(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.channelUp);
+    await tester.pump();
+    expect(find.text('10:00   The harbour'), findsOneWidget);
+    await ctx.settle();
+
+    expect(ctx.platform.player.sessions.single.log.last, 'seek 600');
+    await ctx.finish();
+  });
+
   group('sleep timer', () {
     testWidgets('is set in the menu, and says when it stops', (tester) async {
       final ctx = await play(tester);
