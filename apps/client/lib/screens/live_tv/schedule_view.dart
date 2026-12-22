@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/quiet_panel.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -11,7 +12,6 @@ import '../../theme.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
 import 'programme_rows.dart';
-import 'quiet_panel.dart';
 import 'recording_options.dart';
 
 /// What is being recorded and what will be, day by day.

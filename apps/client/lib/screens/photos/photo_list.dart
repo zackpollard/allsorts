@@ -8,7 +8,7 @@ import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
-import '../../components/spinner.dart';
+import '../../components/quiet_panel.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -260,20 +260,12 @@ class _PhotoListState extends State<PhotoList> {
     final items = _items;
     if (items == null) {
       return _failure == null
-          ? const Center(child: Spinner())
+          ? LoadingPanel(focusNode: _gridNode)
           : ErrorPanel(message: describeError(_failure!), focusNode: _gridNode, onRetry: _startOver);
     }
 
     if (items.total == 0) {
-      // Holds the remote, so that the buttons above can be reached from here.
-      return RemoteArea(
-        focusNode: _gridNode,
-        isAutofocused: true,
-        onPress: (_) => false,
-        child: Center(
-          child: Text(t(_isFavoritesOnly ? 'favorites_empty' : 'library_empty'), style: TextStyles.heading),
-        ),
-      );
+      return QuietPanel(message: t(_isFavoritesOnly ? 'favorites_empty' : 'library_empty'), focusNode: _gridNode);
     }
 
     return PhotoGrid(

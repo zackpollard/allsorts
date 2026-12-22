@@ -107,6 +107,23 @@ class _OtherDevice extends Fake implements PlaybackDirector {}
 
 void main() {
   group('library', () {
+    testWidgets('leaves the remote alone once it went back up from what was loading', (tester) async {
+      final server = PhotoServer();
+      final ctx = await openLibrary(tester, server: server);
+      await ctx.press([up, right, right, right]);
+
+      final answer = ctx.server.answers['GET /Items'] = Completer<Object?>();
+      await ctx.press([select, down, up]);
+      answer.complete(newPage([newPhoto(1)]));
+      await ctx.settle();
+
+      expect(find.byType(PhotoTile), findsOneWidget);
+      expect(highlighted(tester), isNull);
+      await ctx.press([down]);
+      expect(highlighted(tester), 'Photo 1');
+      await ctx.finish();
+    });
+
     testWidgets('shows folders first and opens them', (tester) async {
       final ctx = await openLibrary(tester);
       expect(highlighted(tester), 'Folder 1');

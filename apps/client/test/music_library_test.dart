@@ -8,6 +8,8 @@ import 'package:client/screens/music/artist_screen.dart';
 import 'package:client/screens/music/music_list_view.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/open_item.dart';
+import 'package:client/theme.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -57,6 +59,26 @@ void main() {
       await ctx.press([up, right, down]);
 
       expect(_focusedCard(tester), 'Harbour');
+      await ctx.finish();
+    });
+
+    testWidgets('holds the remote where there is nothing to suggest', (tester) async {
+      final ctx = await _start(
+        tester,
+        MusicServer(
+          answers: {
+            'GET /Items/Latest': const <Object?>[],
+            for (final path in ['/Items', '/Artists', '/Artists/AlbumArtists']) 'GET $path': newPage(const []),
+          },
+        ),
+      );
+      await ctx.openLibrary();
+      Color? shade() => tester.widget<Text>(find.text('Nothing here yet')).style?.color;
+      expect(shade(), Palette.text);
+
+      await ctx.press([up]);
+
+      expect(shade(), Palette.textMuted);
       await ctx.finish();
     });
 

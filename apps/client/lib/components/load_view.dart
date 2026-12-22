@@ -10,7 +10,7 @@ import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'button_row.dart';
-import 'spinner.dart';
+import 'quiet_panel.dart';
 
 /// Loads something, shows it, and loads it again whenever [reloadOn] changes.
 /// What is on screen stays there until the new version arrives. While the server cannot be reached,
@@ -34,7 +34,7 @@ class LoadView<T> extends StatefulWidget {
   /// How often to load it again, for things the server does not tell about.
   final Duration? interval;
 
-  /// Where focus goes when loading fails.
+  /// What the content takes. Until then the spinner has it, or the button to try again.
   final FocusNode? focusNode;
 
   /// Shown until there is something, instead of a spinner.
@@ -118,7 +118,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
           ErrorPanel(message: describeError(error), focusNode: widget.focusNode, onRetry: _retry);
     }
 
-    return widget.placeholder ?? const Center(child: Spinner());
+    return widget.placeholder ?? LoadingPanel(focusNode: widget.focusNode);
   }
 }
 

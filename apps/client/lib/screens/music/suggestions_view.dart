@@ -5,11 +5,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
-import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
@@ -29,7 +29,7 @@ class SuggestionsView extends StatelessWidget {
       reloadOn: session.library.revision,
       load: () => session.musicLibrary.getSuggestions(viewId),
       builder: (context, shelves) => shelves.isEmpty
-          ? Center(child: Text(t('library_empty'), style: TextStyles.heading))
+          ? QuietPanel(message: t('library_empty'), focusNode: focusNode)
           : SectionColumn(
               firstNode: focusNode,
               sections: [

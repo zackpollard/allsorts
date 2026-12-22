@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/theme.dart';
@@ -105,6 +107,67 @@ void main() {
       expect(shade(), Palette.text);
       await ctx.press([up, left, left, left, left, down]);
       expect(highlighted(tester), 'Film 0');
+      await ctx.finish();
+    });
+  });
+
+  group('a tab that is still loading', () {
+    const toGenres = [...toTabs, right, right, right, right, down];
+    final genres = newPage([
+      {'Id': 'g1', 'Name': 'Comedy', 'Type': 'Genre'},
+    ]);
+
+    /// Whether the remote is in the row of the only genre.
+    bool isInRow(WidgetTester tester) => tester.widget<ShelfTitle>(find.byType(ShelfTitle)).isActive;
+
+    testWidgets('holds the remote until its rows are there', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await open(tester, {'GET /Genres': answer});
+      await ctx.press(toGenres);
+
+      answer.complete(genres);
+      await ctx.settle();
+
+      expect(isInRow(tester), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the remote alone once it went back up', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await open(tester, {'GET /Genres': answer});
+      await ctx.press([...toGenres, up]);
+
+      answer.complete(genres);
+      await ctx.settle();
+
+      expect(isInRow(tester), isFalse);
+      await ctx.press([down]);
+      expect(isInRow(tester), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the remote while it tries again', (tester) async {
+      final ctx = await open(tester, {'GET /Genres': 500});
+      await ctx.press(toGenres);
+      expect(ctx.isHighlighted('Try again'), isTrue);
+
+      final answer = ctx.server.answers['GET /Genres'] = Completer<Object?>();
+      await ctx.press([select]);
+      answer.complete(genres);
+      await ctx.settle();
+
+      expect(isInRow(tester), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('comes by itself once the server is back, with the remote in it', (tester) async {
+      final ctx = await open(tester, {'GET /Genres': const ServerUnreachable('')});
+      await ctx.press(toGenres);
+
+      ctx.server.answers['GET /Genres'] = genres;
+      await ctx.settle(const Duration(seconds: 6));
+
+      expect(isInRow(tester), isTrue);
       await ctx.finish();
     });
   });

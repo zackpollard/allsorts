@@ -8,8 +8,8 @@ import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/row_list.dart';
-import '../../components/spinner.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -19,7 +19,6 @@ import '../../theme.dart';
 import 'channel_dial.dart';
 import 'live_tv_actions.dart';
 import 'programme_rows.dart';
-import 'quiet_panel.dart';
 
 /// All channels under each other, each with what is on it now.
 class ChannelList extends StatefulWidget {
@@ -147,12 +146,7 @@ class _ChannelListState extends State<ChannelList> {
     final total = _channels.total;
     if (total == null) {
       return _channels.failure == null
-          ? RemoteArea(
-              focusNode: widget.focusNode,
-              isAutofocused: true,
-              onPress: (_) => false,
-              child: const Center(child: Spinner()),
-            )
+          ? LoadingPanel(focusNode: widget.focusNode)
           : ErrorPanel(
               message: describeError(_channels.failure!),
               focusNode: widget.focusNode,

@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/option_menu.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -14,7 +15,6 @@ import '../../scope.dart';
 import '../../theme.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
-import 'quiet_panel.dart';
 
 /// `Only new episodes   Channel 4   About 20:15`.
 String describeSeriesRule(SeriesTimerInfoDto rule) => [
