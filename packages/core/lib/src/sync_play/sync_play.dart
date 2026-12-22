@@ -63,6 +63,9 @@ enum GroupNoticeKind {
   refused,
   failed,
   lost,
+
+  /// Back in after [lost].
+  returned,
 }
 
 class GroupNotice {
@@ -165,6 +168,9 @@ class SyncPlay implements PlaybackDirector {
     for (final stop in _stops) {
       stop();
     }
+    if (_isWaitingToEnter) {
+      _answer!.complete(false);
+    }
     _forget();
   }
 
@@ -214,7 +220,14 @@ class SyncPlay implements PlaybackDirector {
     try {
       // No order may arrive before the server's time is known.
       await _clock.start();
+      if (answer.isCompleted) {
+        return false;
+      }
+
       if (!await _requests.send(request)) {
+        if (!answer.isCompleted) {
+          _refuse(GroupNoticeKind.failed);
+        }
         return false;
       }
 
@@ -253,9 +266,7 @@ class SyncPlay implements PlaybackDirector {
     if (_isWaitingToEnter) {
       _answer!.complete(true);
     }
-    if (loss == null) {
-      _tell(GroupNoticeKind.joined, group.value!.name);
-    }
+    _tell(loss == null ? GroupNoticeKind.joined : GroupNoticeKind.returned, group.value!.name);
   }
 
   Future<void> _share() async {

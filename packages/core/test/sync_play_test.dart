@@ -422,12 +422,31 @@ void main() {
       expect(ctx.notices, [GroupNoticeKind.failed]);
     });
 
+    check('is over when someone else takes over the TV halfway', (ctx) async {
+      final entering = ctx.sut.join('g1');
+      ctx.sut.stop();
+      await entering;
+
+      expect(ctx.asked, isEmpty);
+      expect(ctx.notices, isEmpty);
+      expect(ctx.sut.isEntering.value, isFalse);
+    });
+
     check('is refused to those who may not', (ctx) async {
       ctx.server.answers['POST /SyncPlay/Join'] = 403;
 
       await ctx.sut.join('g1');
 
       expect(ctx.notices, [GroupNoticeKind.notAllowed]);
+      expect(ctx.sut.isEntering.value, isFalse);
+    });
+
+    check('says so when the server is in trouble', (ctx) async {
+      ctx.server.answers['POST /SyncPlay/Join'] = 500;
+
+      await ctx.sut.join('g1');
+
+      expect(ctx.notices, [GroupNoticeKind.failed]);
       expect(ctx.sut.isEntering.value, isFalse);
     });
 
@@ -982,7 +1001,7 @@ void main() {
       expect(ctx.sut.group.value!.isLost, isFalse);
       expect(ctx.device.sessions, hasLength(1));
       expect(ctx.position, const Duration(seconds: 9));
-      expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost]);
+      expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost, GroupNoticeKind.returned]);
     });
 
     check('for too long is the end of it', (ctx) async {
