@@ -319,6 +319,25 @@ void main() {
       expect(phases, [PlaybackPhase.paused, PlaybackPhase.playing, PlaybackPhase.paused, PlaybackPhase.playing]);
     });
 
+    for (final command in ['Unpause', 'PlayPause']) {
+      test('$command tries what has failed again', () async {
+        const request = 'POST /Items/e2/PlaybackInfo';
+        final ctx = await _newContext();
+        final answer = ctx.server.answers[request];
+        ctx.server.answers[request] = 404;
+        await ctx.play({
+          'ItemIds': ['e1', 'e2', 'e3'],
+          'StartIndex': 1,
+        });
+        expect(ctx.player.hasFailed, isTrue);
+
+        ctx.server.answers[request] = answer;
+        await ctx.control(command);
+
+        expect((ctx.playing.playing, ctx.state.phase), ('e2', PlaybackPhase.playing));
+      });
+    }
+
     for (final (command, seconds) in [('Seek', 90), ('Rewind', 290), ('FastForward', 330)]) {
       test('$command moves to $seconds s', () async {
         final ctx = await newPlaying();
