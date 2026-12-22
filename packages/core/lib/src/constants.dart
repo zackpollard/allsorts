@@ -220,3 +220,15 @@ const scrubMargin = Duration(seconds: 2);
 /// The server looks for a new file by itself, a while after it was saved.
 const subtitleArrivalInterval = Duration(seconds: 1);
 const subtitleArrivalTries = 15;
+
+/// Files on the server are read in pieces of this size, and this many are remembered.
+const fileBlockBytes = 128 * 1024;
+const fileBlocksKept = 32;
+
+/// Most a TV can hold of a file from a server that only offers it whole.
+const wholeFileLimit = 96 * 1024 * 1024;
+
+/// Archives beyond these are broken or made to do harm.
+const archiveEntryLimit = 20000;
+const archiveDirectoryLimit = 8 * 1024 * 1024;
+const unpackedLimit = 64 * 1024 * 1024;

@@ -1,0 +1,119 @@
+import 'dart:collection';
+import 'dart:math';
+import 'dart:typed_data';
+
+import '../constants.dart';
+import '../ports.dart';
+import 'book_exception.dart';
+
+/// A file that can be read in parts.
+abstract interface class ByteSource {
+  int get length;
+
+  /// The bytes from [start] up to [end]. Throws [BookException] when they are not all there.
+  Future<Uint8List> read(int start, int end);
+}
+
+/// A file on the server, fetched only where it is needed. Remembers what it read last, because
+/// books are read in many small steps close together.
+class RemoteFile implements ByteSource {
+  RemoteFile._(this._reader, this._uri, this._authorization);
+
+  final FileReader _reader;
+  final Uri _uri;
+  final String _authorization;
+  final _blocks = LinkedHashMap<int, Uint8List>();
+  Uint8List? _whole;
+
+  @override
+  late final int length;
+
+  static Future<RemoteFile> open(FileReader reader, Uri uri, {required String authorization}) async {
+    final file = RemoteFile._(reader, uri, authorization);
+    final first = await reader.read(uri, authorization: authorization, start: 0, end: fileBlockBytes);
+    file.length = first.total;
+    if (!file._keepWhole(first)) {
+      file._split(first, 0, min(first.total, first.bytes.length)).forEach(file._remember);
+    }
+    return file;
+  }
+
+  @override
+  Future<Uint8List> read(int start, int end) async {
+    if (start < 0 || end < start || end > length) {
+      throw BookException(BookProblem.damaged, 'Asked for $start to $end of $length');
+    }
+
+    if (start == end) {
+      return Uint8List(0);
+    }
+
+    if (_whole case final Uint8List whole) {
+      return Uint8List.sublistView(whole, start, end);
+    }
+
+    // Large pieces are read once. Keeping them would push out everything else.
+    if (end - start > fileBlockBytes * 2) {
+      return _slice(await _fetch(start, end), start, end);
+    }
+
+    final first = start ~/ fileBlockBytes;
+    final last = max(first, (end - 1) ~/ fileBlockBytes);
+    // Held here too, because another read may make room for itself while this one waits.
+    final blocks = {for (var block = first; block <= last; block++) block: _blocks.remove(block)};
+    final missing = blocks.keys.where((block) => blocks[block] == null).toList();
+    if (missing.isNotEmpty) {
+      final missingStart = missing.first * fileBlockBytes;
+      final missingEnd = min(length, (missing.last + 1) * fileBlockBytes);
+      final part = await _fetch(missingStart, missingEnd);
+      if (_whole != null) {
+        return read(start, end);
+      }
+
+      blocks.addAll(_split(part, missingStart, missingEnd));
+    }
+    final result = BytesBuilder(copy: false);
+    for (final MapEntry(key: block, value: bytes) in blocks.entries) {
+      final offset = block * fileBlockBytes;
+      result.add(Uint8List.sublistView(bytes!, max(0, start - offset), min(bytes.length, end - offset)));
+      _remember(block, bytes);
+    }
+    return result.takeBytes();
+  }
+
+  Future<FilePart> _fetch(int start, int end) async {
+    final part = await _reader.read(_uri, authorization: _authorization, start: start, end: end);
+    if (part.start > start || part.start + part.bytes.length < end) {
+      throw BookException(BookProblem.damaged, 'Got ${part.bytes.length} bytes for $start to $end');
+    }
+
+    _keepWhole(part);
+    return part;
+  }
+
+  Uint8List _slice(FilePart part, int start, int end) =>
+      Uint8List.sublistView(part.bytes, start - part.start, end - part.start);
+
+  bool _keepWhole(FilePart part) {
+    if (part.start > 0 || part.bytes.length < length) {
+      return false;
+    }
+
+    _whole = part.bytes;
+    _blocks.clear();
+    return true;
+  }
+
+  Map<int, Uint8List> _split(FilePart part, int start, int end) => {
+    for (var block = start; block < end; block += fileBlockBytes)
+      block ~/ fileBlockBytes: _slice(part, block, min(end, block + fileBlockBytes)),
+  };
+
+  void _remember(int block, Uint8List bytes) {
+    _blocks.remove(block);
+    _blocks[block] = bytes;
+    if (_blocks.length > fileBlocksKept) {
+      _blocks.remove(_blocks.keys.first);
+    }
+  }
+}

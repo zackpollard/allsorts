@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// Small settings that survive a restart. Reads are immediate, from memory.
@@ -26,6 +28,30 @@ class DiscoveredServer {
 /// Finds servers on the local network.
 abstract interface class ServerDiscovery {
   Stream<DiscoveredServer> search();
+}
+
+class FilePart {
+  const FilePart({required this.bytes, required this.start, required this.total});
+
+  final Uint8List bytes;
+
+  /// Where in the file [bytes] begin.
+  final int start;
+
+  /// Length of the whole file.
+  final int total;
+}
+
+/// Reads files from the server in parts.
+abstract interface class FileReader {
+  /// The bytes from [start] up to [end], or the whole file when the server does not do parts.
+  /// Throws [ServerUnreachable], [RequestRejected] or [FileTooLarge].
+  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end});
+}
+
+/// The server only offers a file whole, and it is more than a TV can hold.
+class FileTooLarge implements Exception {
+  const FileTooLarge();
 }
 
 typedef ClientFactory = JellyfinClient Function(Uri baseUrl, {String? token});
