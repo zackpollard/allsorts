@@ -27,6 +27,8 @@ const refreshDelay = Duration(seconds: 2);
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 
+/// How long a picture for the whole screen may take to come. After that the connection is taken for lost.
+const pictureLimit = Duration(seconds: 30);
 const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);

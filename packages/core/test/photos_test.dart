@@ -53,6 +53,7 @@ void main() {
 
     test('loads the pages around the picture shown', () async {
       final sut = await newSut(start: 49);
+      await sut.ensureBeside();
 
       expect((sut.at(48)?.id, sut.at(49)?.id, sut.at(50)?.id), ('p48', 'p49', 'p50'));
       expect(sut.at(70), isNull);
@@ -97,6 +98,55 @@ void main() {
       expect(second.toSet(), hasLength(20));
       expect(second, isNot(first));
       expect(second.first, isNot(first.last));
+    });
+
+    test('asks again for what failed when someone gets there', () async {
+      var isAway = true;
+      final list = newList(100);
+      final sut = PhotoReel(
+        PagedList(
+          pageSize: 10,
+          load: (start, limit) async {
+            if (start == 10 && isAway) {
+              throw const ServerUnreachable('');
+            }
+            await list.ensure(start);
+            return (items: [for (var i = start; i < start + limit; i++) list[i]!], total: 100);
+          },
+        ),
+        start: 9,
+      );
+      await sut.ensure();
+      await sut.ensureBeside();
+      expect(await sut.getNext(), isNull);
+
+      isAway = false;
+      expect((await sut.getNext())?.id, 'p10');
+      isAway = true;
+      sut
+        ..items.refresh()
+        ..move(1);
+      await sut.ensure();
+      isAway = false;
+      await sut.ensure();
+
+      expect(sut.current?.id, 'p10');
+      expect(sut.items.failure, isNull);
+    });
+
+    test('knows what comes next, also after the last picture', () async {
+      final sut = await newSut(total: 20, start: 18);
+      expect((await sut.getNext())?.id, 'p19');
+      sut.advance();
+      expect((await sut.getNext())?.id, 'p0');
+
+      sut.shuffle();
+      for (var i = 0; i < 45; i++) {
+        final next = await sut.getNext();
+        sut.advance();
+        await sut.ensure();
+        expect(sut.current?.id, next!.id);
+      }
     });
 
     test('steps back when the last pictures were deleted, but keeps its place while the server is away', () async {

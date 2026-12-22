@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/page_turner.dart';
+import '../../components/picture_keeper.dart';
 import '../../components/spinner.dart';
 import '../../components/stay_awake.dart';
 import '../../components/zoom_hint.dart';
@@ -77,6 +78,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
   bool _isFinding = false;
   Exception? _failure;
 
+  /// Why the picture on screen could not be loaded.
+  PictureProblem? _problem;
+
   int _direction = 1;
   PictureZoom? _zoom;
   _Overlay _overlay = _Overlay.caption;
@@ -90,6 +94,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   int _held = 0;
   Timer? _hide;
   Timer? _next;
+  Timer? _again;
   Timer? _rest;
 
   /// Every change of picture takes a new number. Work that finds its number is old gives up.
@@ -122,6 +127,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     _stopPlayer();
     _hide?.cancel();
     _next?.cancel();
+    _again?.cancel();
     _rest?.cancel();
     _screen.dispose();
     _buttons.dispose();
@@ -138,7 +144,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
     _isFinding = true;
     if (widget.first case final BaseItemDto first) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? unawaited(_loader.load(context, first)) : null);
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? unawaited(_loadFirst(first)) : null);
     }
     try {
       final reel = await widget.load();
@@ -146,10 +152,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
         return;
       }
 
-      setState(() {
-        _reel = reel;
-        _failure = null;
-      });
+      setState(() => _reel = reel);
       _firstIndex = reel.index;
       await _arrive();
     } on Exception catch (error, stack) {
@@ -162,35 +165,54 @@ class _PhotoViewerState extends State<PhotoViewer> {
     }
   }
 
+  Future<void> _loadFirst(BaseItemDto first) async {
+    final problem = await _loader.load(context, first);
+    if (mounted && _reel == null) {
+      setState(() => _problem = problem);
+    }
+  }
+
   /// Loads the picture at the new place, then the ones beside it.
   Future<void> _arrive() async {
     final attempt = ++_attempt;
     final reel = _reel!;
     _next?.cancel();
+    _again?.cancel();
     await reel.ensure();
     if (attempt != _attempt) {
       return;
     }
 
     final item = reel.current;
-    setState(() => _failure = null);
     if (item == null) {
       _fail(reel.items.failure);
       return;
     }
 
+    _endFailure();
     widget.onMove?.call(reel.index - _firstIndex);
     if (_isRunning && _isShownVideo) {
       _play(isPartOfShow: true);
       return;
     }
 
-    final isLoaded = await _loader.load(context, item);
+    final problem = await _loader.load(context, item);
     if (attempt != _attempt || !mounted) {
       return;
     }
 
-    _advanceSoon(isBroken: !isLoaded);
+    setState(() => _problem = problem);
+    if (problem == PictureProblem.serverAway) {
+      _tryLater();
+      return;
+    }
+
+    _advanceSoon(isBroken: problem != null);
+    await reel.ensureBeside();
+    if (attempt != _attempt || !mounted) {
+      return;
+    }
+
     final beside = [?reel.at(reel.position.value + 1), ?reel.at(reel.position.value - 1)];
     _loader.keepOnly([item, ...beside]);
     for (final other in beside) {
@@ -200,10 +222,29 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   /// Without a picture to look at, the remote goes to the button that tries again.
   void _fail(Exception? failure) {
-    setState(() => _failure = failure);
-    if (failure != null && _item == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _tryAgain.requestFocus());
+    if (failure == null) {
+      return _endFailure();
     }
+
+    setState(() => _failure = failure);
+    if (_item == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _tryAgain.requestFocus() : null);
+    }
+    if (failure is ServerUnreachable) {
+      _tryLater();
+    }
+  }
+
+  void _endFailure() {
+    if (_tryAgain.hasFocus) {
+      _screen.requestFocus();
+    }
+    setState(() => _failure = null);
+  }
+
+  void _tryLater() {
+    _again?.cancel();
+    _again = Timer(retryDelay, () => unawaited(_reel == null ? _find() : _arrive()));
   }
 
   void _advanceSoon({bool isBroken = false}) {
@@ -222,10 +263,15 @@ class _PhotoViewerState extends State<PhotoViewer> {
     }
 
     final attempt = _attempt;
-    if (reel.at(reel.position.value + 1) case final BaseItemDto next) {
-      await _loader.load(context, next);
-    }
+    final next = await reel.getNext();
+    final problem = next == null || !mounted ? null : await _loader.load(context, next);
     if (attempt != _attempt || !mounted || !_isRunning) {
+      return;
+    }
+
+    final isServerAway = next == null ? reel.items.failure is ServerUnreachable : problem == PictureProblem.serverAway;
+    if (isServerAway) {
+      _next = Timer(retryDelay, () => unawaited(_advance()));
       return;
     }
 
@@ -261,6 +307,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
       _direction = direction;
       _isRushing = false;
       _zoom = null;
+      _problem = null;
     });
     unawaited(_arrive());
   }
@@ -269,9 +316,11 @@ class _PhotoViewerState extends State<PhotoViewer> {
   void _rush() {
     _attempt++;
     _next?.cancel();
+    _again?.cancel();
     setState(() {
       _isRushing = true;
       _zoom = null;
+      _problem = null;
     });
     _showCaption();
     _rest?.cancel();
@@ -531,6 +580,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                       item: item,
                       loader: _loader,
                       zoom: _zoom,
+                      problem: _problem,
                       isRushing: _isRushing,
                     ),
                   ),
@@ -560,13 +610,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   }
 
   void _retry() {
-    setState(() => _failure = null);
-    _screen.requestFocus();
-    if (_reel == null) {
-      unawaited(_find());
-      return;
-    }
-
-    unawaited(_reel!.retry().then((_) => mounted ? _arrive() : null));
+    _endFailure();
+    unawaited(_reel == null ? _find() : _arrive());
   }
 }

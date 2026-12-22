@@ -51,10 +51,8 @@ class _ComicReaderState extends State<ComicReader> {
   final _keeper = PictureKeeper();
 
   /// Why pages could not be loaded.
-  final _problems = <int, String>{};
+  final _problems = <int, PictureProblem>{};
 
-  /// The server may be back soon.
-  bool _isServerAway = false;
   int _direction = 1;
   bool _isAnimated = false;
 
@@ -110,15 +108,8 @@ class _ComicReaderState extends State<ComicReader> {
     unawaited(_load());
   }
 
-  BookPicture _pictureOf(int page, PictureBox box) => BookPicture(
-    book: _reading.comic,
-    name: page,
-    read: () => _reading.comic.getPage(page).onError<ServerUnreachable>((error, stack) {
-      _isServerAway = true;
-      Error.throwWithStackTrace(error, stack);
-    }),
-    box: box,
-  );
+  BookPicture _pictureOf(int page, PictureBox box) =>
+      BookPicture(book: _reading.comic, name: page, read: () => _reading.comic.getPage(page), box: box);
 
   BookPicture _pageOf(int page) => _pictureOf(page, _isLong ? _widthBox : _wholeBox);
 
@@ -126,14 +117,13 @@ class _ComicReaderState extends State<ComicReader> {
   Future<void> _load() async {
     final attempt = ++_attempt;
     _retry?.cancel();
-    _isServerAway = false;
     final pages = _place.pages;
-    await Future.wait([for (final page in pages) _loadPage(page)]);
+    final problems = await Future.wait([for (final page in pages) _loadPage(page)]);
     if (attempt != _attempt) {
       return;
     }
 
-    if (_isServerAway && pages.any(_problems.containsKey)) {
+    if (problems.contains(PictureProblem.serverAway)) {
       // From the start, because it is not known yet how large the page is.
       _retry = Timer(retryDelay, () => unawaited(_reading.open(_place.page)));
     }
@@ -150,22 +140,18 @@ class _ComicReaderState extends State<ComicReader> {
     }
   }
 
-  Future<void> _loadPage(int page) async {
+  /// Returns what went wrong, or null when it is there.
+  Future<PictureProblem?> _loadPage(int page) async {
     final picture = _pageOf(page);
     if (_keeper.getSize(picture) != null) {
-      return;
+      return null;
     }
 
-    final isLoaded = await _keeper.load(context, picture);
+    final problem = await _keeper.load(context, picture);
     if (mounted) {
-      setState(() {
-        if (isLoaded) {
-          _problems.remove(page);
-        } else {
-          _problems[page] = t(_isServerAway ? 'error_server_unreachable' : 'comic_page_broken');
-        }
-      });
+      setState(() => problem == null ? _problems.remove(page) : _problems[page] = problem);
     }
+    return problem;
   }
 
   Future<bool> _turn(int direction, {required bool isRepeat}) async {
@@ -293,7 +279,11 @@ class _ComicReaderState extends State<ComicReader> {
       picture: picture,
       closer: isClose ? closer : null,
       size: _keeper.getSize(picture),
-      problem: _problems[page],
+      problem: switch (_problems[page]) {
+        null => null,
+        PictureProblem.broken => t('comic_page_broken'),
+        PictureProblem.serverAway => t('error_server_unreachable'),
+      },
     );
   }
 

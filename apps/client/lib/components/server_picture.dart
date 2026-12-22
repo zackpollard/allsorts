@@ -3,8 +3,15 @@ import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../scope.dart';
+
+/// Whether a picture may come later. Anything else would only fail in the same way again.
+bool isOutage(Object error) => switch (error) {
+  NetworkImageLoadException(:final statusCode) => statusCode >= HttpStatus.badGateway,
+  _ => error is IOException || error is ServerUnreachable,
+};
 
 /// A picture from the server, or [fallback] while there is none. One that failed because the server could not be
 /// reached is asked for again once it can be.
@@ -49,12 +56,6 @@ class _ServerPictureState extends State<ServerPicture> {
     super.dispose();
   }
 
-  /// Anything else would only fail in the same way again.
-  static bool _isOutage(Object error) => switch (error) {
-    NetworkImageLoadException(:final statusCode) => statusCode >= HttpStatus.badGateway,
-    _ => error is IOException,
-  };
-
   void _tryLater() => _again ??= Timer(retryDelay, _tryAgain);
 
   void _tryAgain() {
@@ -75,7 +76,7 @@ class _ServerPictureState extends State<ServerPicture> {
     excludeFromSemantics: widget.label == null,
     frameBuilder: (_, picture, frame, _) => frame == null && _attempt > 0 ? widget.fallback : picture,
     errorBuilder: (_, error, _) {
-      if (_isOutage(error)) {
+      if (isOutage(error)) {
         _tryLater();
       }
       return widget.fallback;

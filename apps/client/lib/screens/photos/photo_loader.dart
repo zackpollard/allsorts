@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/picture_keeper.dart';
+import '../../constants.dart';
 
 /// Gets pictures at the size of the screen. A few stay ready around the one shown.
 class PhotoLoader {
@@ -35,10 +36,10 @@ class PhotoLoader {
     final picture => _keeper.getSize(picture),
   };
 
-  /// Returns whether there is a picture to show.
-  Future<bool> load(BuildContext context, BaseItemDto item) async => switch (getPicture(item)) {
-    null => false,
-    final picture => await _keeper.load(context, picture),
+  /// Returns what went wrong, or null when there is a picture to show.
+  Future<PictureProblem?> load(BuildContext context, BaseItemDto item) async => switch (getPicture(item)) {
+    null => PictureProblem.broken,
+    final picture => await _keeper.load(context, picture, limit: pictureLimit),
   };
 
   /// Gives back every picture but those of [items].

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/picture_keeper.dart';
 import '../../components/spinner.dart';
 import '../../components/zoom_box.dart';
 import '../../i18n.dart';
@@ -16,11 +17,21 @@ const photoBackground = Color(0xFF000000);
 
 /// One picture over the whole screen. A video shows its picture with a play mark.
 class PhotoPage extends StatelessWidget {
-  const PhotoPage({super.key, required this.item, required this.loader, this.zoom, this.isRushing = false});
+  const PhotoPage({
+    super.key,
+    required this.item,
+    required this.loader,
+    this.zoom,
+    this.problem,
+    this.isRushing = false,
+  });
 
   final BaseItemDto item;
   final PhotoLoader loader;
   final PictureZoom? zoom;
+
+  /// Why it could not be loaded.
+  final PictureProblem? problem;
 
   /// Shows only what is there already.
   final bool isRushing;
@@ -28,6 +39,7 @@ class PhotoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final picture = loader.getPicture(item);
+    final problem = picture == null ? PictureProblem.broken : this.problem;
     final small = _smallPicture(context);
     final closer = (zoom?.isClose ?? false) ? loader.getCloser(item) : null;
     return Stack(
@@ -39,15 +51,15 @@ class PhotoPage extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               if (small != null) _whole(small),
-              if (picture == null)
-                const _Broken()
+              if (problem != null)
+                _Missing(problem)
               else if (!isRushing)
                 Image(
-                  image: picture,
+                  image: picture!,
                   fit: BoxFit.contain,
                   semanticLabel: item.name,
                   gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const _Broken(),
+                  errorBuilder: _hideError,
                   frameBuilder: (_, child, frame, _) =>
                       frame == null && small == null ? const Center(child: Spinner(size: 64)) : child,
                 ),
@@ -65,8 +77,11 @@ class PhotoPage extends StatelessWidget {
     fit: BoxFit.contain,
     excludeFromSemantics: true,
     gaplessPlayback: true,
-    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+    errorBuilder: _hideError,
   );
+
+  /// Whoever loads the pictures says what went wrong.
+  static Widget _hideError(BuildContext context, Object error, StackTrace? stack) => const SizedBox.shrink();
 
   /// The picture from the grid stands in while the large one loads, if it is still at hand.
   ImageProvider? _smallPicture(BuildContext context) {
@@ -76,8 +91,10 @@ class PhotoPage extends StatelessWidget {
   }
 }
 
-class _Broken extends StatelessWidget {
-  const _Broken();
+class _Missing extends StatelessWidget {
+  const _Missing(this.problem);
+
+  final PictureProblem problem;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -88,7 +105,10 @@ class _Broken extends StatelessWidget {
         spacing: 16,
         children: [
           const Icon(AppIcons.photo, size: 64, color: Palette.textMuted),
-          Text(t('photo_broken'), style: TextStyles.body),
+          Text(
+            t(problem == PictureProblem.broken ? 'photo_broken' : 'error_server_unreachable'),
+            style: TextStyles.body,
+          ),
         ],
       ),
     ),

@@ -18,6 +18,9 @@ class PhotoReel {
   /// Places in the list in the order they are shown. Null for the order of the list itself.
   List<int>? _order;
 
+  /// The round after this one, once it is known.
+  List<int>? _nextOrder;
+
   bool get isShuffled => _order != null;
 
   int get total => _order?.length ?? items.total ?? 0;
@@ -36,20 +39,32 @@ class PhotoReel {
     return items[_indexAt(position)];
   }
 
-  /// Loads what the picture shown and the ones beside it are.
+  /// Loads what the picture shown is, also when that did not work before.
   Future<void> ensure() async {
-    await Future.wait([
-      for (final position in [position.value, position.value + 1, position.value - 1])
-        if (position >= 0 && (position < total || total == 0)) items.ensure(_indexAt(position)),
-    ]);
-    // Some may have been deleted since the list was made.
-    if (total > 0) {
+    await items.retry(index);
+    if (position.value >= total && total > 0) {
+      // Some were deleted since the list was made.
       move(0);
+      await items.retry(index);
     }
   }
 
-  /// Tries again what could not be loaded.
-  Future<void> retry() => items.retry(index);
+  /// Loads what the pictures before and after it are.
+  Future<void> ensureBeside() => Future.wait([
+    for (final position in [position.value + 1, position.value - 1])
+      if (position >= 0 && position < total) items.retry(_indexAt(position)),
+  ]);
+
+  /// The picture [advance] goes to, for getting it ready in time. Null when it cannot be loaded.
+  Future<BaseItemDto?> getNext() async {
+    final next = switch (position.value + 1) {
+      final next when next < total => _indexAt(next),
+      _ when isShuffled => (_nextOrder ??= _shuffle(first: null)).first,
+      _ => 0,
+    };
+    await items.retry(next);
+    return items[next];
+  }
 
   /// Stops at either end.
   void move(int by) => position.value = (position.value + by).clamp(0, max(0, total - 1));
@@ -66,7 +81,8 @@ class PhotoReel {
     }
 
     if (isShuffled) {
-      _order = _shuffle(first: null);
+      _order = _nextOrder ?? _shuffle(first: null);
+      _nextOrder = null;
     }
     position.value = 0;
   }
@@ -74,6 +90,7 @@ class PhotoReel {
   /// The picture shown stays, and every other one comes once after it.
   void shuffle() {
     _order = _shuffle(first: index);
+    _nextOrder = null;
     position.value = 0;
   }
 
