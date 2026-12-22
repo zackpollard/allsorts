@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../components/dialog.dart';
 import '../../components/option_menu.dart';
 import '../../components/question.dart';
+import '../../components/toasts.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -83,25 +84,33 @@ Future<void> watchProgramme(BuildContext context, Programme programme) async {
   }
 }
 
-Future<void> _watchChannelOf(BuildContext context, Programme programme) {
-  final session = SessionScope.of(context);
-  return attempt(
-    context,
-    () async => unawaited(session.watch.goTo(await session.liveTv.getChannel(programme.channelId))),
-  );
-}
+Future<void> _watchChannelOf(BuildContext context, Programme programme) =>
+    SessionScope.of(context).watch.goToProgramme(programme);
 
-/// Opens the recording that is being made of [programme].
+/// Opens the recording that is being made of [programme], unless someone goes elsewhere before the server has found it.
 Future<void> watchFromStart(BuildContext context, Programme programme) {
-  final session = SessionScope.of(context);
+  final Session(:watch, :player, :liveTv) = SessionScope.of(context);
+  final toasts = ServicesScope.of(context).toasts;
+  final page = ModalRoute.of(context);
+  (String?, int) look() => (watch.channel.value?.id, watch.picks.value);
+  final before = look();
+  bool isWanted() => context.mounted && (page?.isCurrent ?? true) && look() == before;
+  void say(String text) => toasts.show(Toast(text, subject: 'recording'));
+
   return attempt(context, () async {
-    final recording = await session.liveTv.findRunningRecording(programme);
-    // It has just ended, and is not in the library yet. The channel is all there is.
-    unawaited(
-      recording == null
-          ? session.watch.goTo(await session.liveTv.getChannel(programme.channelId))
-          : session.player.play(recording),
-    );
+    var recording = await liveTv.findRunningRecording(programme);
+    if (recording == null && isWanted()) {
+      say(t('recording_starting'));
+      recording = await liveTv.waitForRecording(programme, isWanted: isWanted);
+    }
+    if (!isWanted()) {
+      return;
+    }
+
+    if (recording == null) {
+      say(t('recording_no_start'));
+    }
+    unawaited(recording == null ? watch.goToProgramme(programme) : player.play(recording));
   });
 }
 

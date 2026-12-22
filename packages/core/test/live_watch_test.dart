@@ -180,6 +180,31 @@ void main() {
     });
   });
 
+  group('goToProgramme', () {
+    Programme on(String channelId) => Programme(
+      id: 'p',
+      channelId: channelId,
+      channelName: 'Elsewhere',
+      name: 'News',
+      start: DateTime.utc(2026),
+      end: DateTime.utc(2027),
+    );
+
+    for (final (name, id, title) in [
+      ('with what the guide knows about it', 'c3', 'Channel 3'),
+      ('with its name when the guide has never seen it', 'c9', 'Elsewhere'),
+    ]) {
+      test('tunes in to its channel at once, $name', () async {
+        final ctx = LiveTvContext();
+        await ctx.guide.channels.value.ensure(0);
+
+        unawaited(ctx.watch.goToProgramme(on(id)));
+
+        expect((ctx.watch.channel.value!.id, ctx.watch.channel.value!.name), (id, title));
+      });
+    }
+  });
+
   group('with a director', () {
     test('a channel that plays on another device is not on here', () async {
       final ctx = LiveTvContext();

@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:client/i18n.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
@@ -52,6 +57,97 @@ void main() {
       expect(find.text(t('recording_stop')), findsOneWidget);
       await ctx.finish();
     });
+  });
+
+  group('from the start', () {
+    /// In the guide, with the question of where to start answered. The server answers with [recordings].
+    Future<TestContext> choose(LiveTvServer server, Object? recordings) async {
+      final ctx = await server.open();
+      ctx.server.answers['GET /LiveTv/Recordings'] = recordings;
+      await ctx.press([down, select]);
+      await ctx.press([right, select]);
+      return ctx;
+    }
+
+    testWidgets('waits for a recording that the server does not list yet', (tester) async {
+      final server = newServer(tester);
+      var asked = 0;
+      final ctx = await choose(server, (ApiRequest _) => newPage([if (++asked > 1) newRecording(server)]));
+      expect(find.text(t('recording_starting')), findsOneWidget);
+      await ctx.settle(recordingArrivalInterval);
+
+      expect(ctx.server.to('/Items/r1/PlaybackInfo'), hasLength(1));
+      expect(ctx.server.to('/Items/c2/PlaybackInfo'), isEmpty);
+      await ctx.settle(const Duration(seconds: 6));
+      await ctx.finish();
+    });
+
+    testWidgets('says so when there is no way to the beginning', (tester) async {
+      final ctx = await choose(newServer(tester), newPage(const []));
+      await ctx.settle(recordingArrivalInterval * recordingArrivalTries);
+
+      expect(find.text(t('recording_no_start')), findsOneWidget);
+      expect(ctx.server.to('/Items/c2/PlaybackInfo'), hasLength(1));
+      await ctx.settle(const Duration(seconds: 6));
+      await ctx.finish();
+    });
+
+    testWidgets('does not come up over what someone went to meanwhile', (tester) async {
+      final server = newServer(tester);
+      final held = Completer<Object?>();
+      final ctx = await choose(server, held);
+
+      await ctx.press([down, select]);
+      expect(ctx.server.to('/Items/c3/PlaybackInfo'), hasLength(1));
+      held.complete(newPage([newRecording(server)]));
+      await ctx.settle();
+
+      expect(ctx.server.to('/Items/r1/PlaybackInfo'), isEmpty);
+      expect(ctx.session.watch.channel.value!.id, 'c3');
+      await ctx.finish();
+    });
+
+    testWidgets('does not come up after someone has left', (tester) async {
+      final server = newServer(tester);
+      final held = Completer<Object?>();
+      final ctx = await choose(server, held);
+
+      // To the home screen.
+      await ctx.press([up, up, up, up, left]);
+      held.complete(newPage([newRecording(server)]));
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('is forgotten once the channel keys are used', (tester) async {
+      final server = newServer(tester);
+      final ctx = await server.open();
+      await ctx.press([down, select]);
+      await ctx.press([select]);
+      final held = ctx.server.answers['GET /LiveTv/Recordings'] = Completer<Object?>();
+      await ctx.press([select]);
+      await ctx.press([right, right, select]);
+
+      await ctx.press([LogicalKeyboardKey.channelUp]);
+      held.complete(newPage([newRecording(server)]));
+      await ctx.settle();
+
+      expect(ctx.server.to('/Items/r1/PlaybackInfo'), isEmpty);
+      expect(ctx.session.watch.channel.value!.id, 'c3');
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('a programme shows its channel without asking for it first', (tester) async {
+    final server = LiveTvServer(tester, answers: {'GET /LiveTv/Channels/c2': Completer<Object?>()});
+    final ctx = await server.open();
+
+    await ctx.press([down, select]);
+
+    expect(ctx.server.to('/Items/c2/PlaybackInfo'), hasLength(1));
+    await ctx.finish();
   });
 
   group('not recording something', () {

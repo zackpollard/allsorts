@@ -182,6 +182,17 @@ class Guide {
     return null;
   }
 
+  /// The channel a programme is on, as far as it is known without asking for it.
+  BaseItemDto channelOf(Programme programme) => switch (knownIndexOf(programme.channelId)) {
+    final int index => channels.value[index]!,
+    null => BaseItemDto.of(
+      id: programme.channelId,
+      name: programme.channelName,
+      type: BaseItemKind.tvChannel,
+      mediaType: MediaType.video,
+    ),
+  };
+
   /// Where a channel is in the list, or null when it is not there. May have to load the whole list.
   Future<int?> indexOf(String channelId) async {
     final list = channels.value;

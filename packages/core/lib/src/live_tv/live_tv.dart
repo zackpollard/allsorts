@@ -283,9 +283,20 @@ class LiveTv {
     enableTotalRecordCount: false,
   )).items;
 
-  /// The recording that is being made of [programme]. Null when there is none, or not any more.
+  /// The recording that is being made of [programme]. Null when there is none, not yet or not any more, or when it is
+  /// not for this person to see.
   Future<BaseItemDto?> findRunningRecording(Programme programme) async =>
       (await getRunningRecordings()).where((recording) => recording.timerId == programme.timerId).firstOrNull;
+
+  /// The same for one that may have only just begun. Gives up after a while, or when it is not [isWanted] any more.
+  Future<BaseItemDto?> waitForRecording(Programme programme, {required bool Function() isWanted}) async {
+    BaseItemDto? found;
+    for (var tries = 0; found == null && tries < recordingArrivalTries && isWanted(); tries++) {
+      await Future<void>.delayed(recordingArrivalInterval);
+      found = await findRunningRecording(programme);
+    }
+    return found;
+  }
 
   /// Finished ones, newest first.
   PagedList<BaseItemDto> listRecordings() => PagedList(

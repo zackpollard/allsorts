@@ -168,6 +168,10 @@ const timerQuiet = Duration(milliseconds: 500);
 /// A clock that is off by more than this is set by the server's.
 const clockTolerance = Duration(minutes: 1);
 
+/// The server lists a recording only once its library has seen it, some seconds after it began.
+const recordingArrivalInterval = Duration(seconds: 2);
+const recordingArrivalTries = 5;
+
 /// How far ahead a shelf of programmes looks. Without a limit the server searches the whole guide for seconds.
 const shelfReach = Duration(hours: 24);
 const programmeListReach = Duration(days: 7);

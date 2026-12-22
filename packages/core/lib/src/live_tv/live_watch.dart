@@ -7,6 +7,7 @@ import '../observable.dart';
 import '../playback/playback.dart';
 import '../playback/queue_player.dart';
 import 'guide.dart';
+import 'programme.dart';
 
 /// Watching television: the channel on screen, how far behind the broadcast it is, and the way to other channels.
 class LiveWatch {
@@ -112,6 +113,9 @@ class LiveWatch {
     }
     await _player.play(next);
   }
+
+  /// Goes to the channel a programme is on.
+  Future<void> goToProgramme(Programme programme) => goTo(_guide.channelOf(programme));
 
   Future<void> goBack() async {
     if (_previous case final BaseItemDto previous) {
