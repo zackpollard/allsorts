@@ -558,6 +558,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('loads nothing again on the way down a page', (tester) async {
+      final cache = PaintingBinding.instance.imageCache;
+      final room = cache.maximumSizeBytes;
+      addTearDown(() => cache.maximumSizeBytes = room);
+      // As large as strips are on a TV: only two of them fit.
+      const pageBytes = 30 * 120 * 4;
+      cache.maximumSizeBytes = pageBytes * 2;
+      final ctx = await openPages(tester, count: 3, page: 1, isStrip: true);
+      await ctx.settlePictures();
+      expect((cache.pendingImageCount, cache.currentSizeBytes), (0, pageBytes * 2));
+
+      await ctx.press([down]);
+
+      expect(tester.widget<ComicStrip>(find.byType(ComicStrip)).top, greaterThan(0));
+      expect(cache.pendingImageCount, 0);
+      await ctx.finish();
+    });
+
     testWidgets('loads a page by itself once the server is back', (tester) async {
       final ctx = await openPages(tester);
       final file = ctx.server.files['/Items/c1/File']!;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -67,6 +68,9 @@ class _ComicReaderState extends State<ComicReader> {
   Timer? _retry;
   int _attempt = 0;
 
+  /// What the last attempt was for.
+  List<BookPicture> _wanted = const [];
+
   ComicReading get _reading => widget.reading;
 
   ComicPlace get _place => _reading.place.value!;
@@ -105,7 +109,12 @@ class _ComicReaderState extends State<ComicReader> {
   void _onPlace() {
     _report.moveTo(pageTicks(_place.page));
     setState(() => _zoom = null);
-    unawaited(_load());
+    final pages = _pagesOnScreen;
+    final isHere = pages.every((page) => _keeper.getSize(page) != null);
+    // Large pages do not all fit in memory together, so on the way down one of them the others would be loaded again.
+    if (!isHere || !listEquals(pages, _wanted)) {
+      unawaited(_load());
+    }
   }
 
   BookPicture _pictureOf(int page, PictureBox box) =>
@@ -113,10 +122,13 @@ class _ComicReaderState extends State<ComicReader> {
 
   BookPicture _pageOf(int page) => _pictureOf(page, _isLong ? _widthBox : _wholeBox);
 
+  List<BookPicture> get _pagesOnScreen => [for (final page in _place.pages) _pageOf(page)];
+
   /// Loads the pages on screen, then the ones someone may turn to next.
   Future<void> _load() async {
     final attempt = ++_attempt;
     _retry?.cancel();
+    _wanted = _pagesOnScreen;
     final pages = _place.pages;
     final problems = await Future.wait([for (final page in pages) _loadPage(page)]);
     if (attempt != _attempt) {
