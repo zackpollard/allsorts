@@ -150,11 +150,13 @@ class _ButtonRowState extends State<ButtonRow> {
 
   /// Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
   void _reveal({Duration duration = scrollDuration}) {
-    if (_index < widget.pinned) {
+    // Whoever has gone on from a button that stays in place still wants to see what is open.
+    final index = _index < widget.pinned && !_hasFocus ? _start : _index;
+    if (index < widget.pinned) {
       return;
     }
 
-    if (_keys.elementAtOrNull(_index)?.currentContext case final BuildContext button) {
+    if (_keys.elementAtOrNull(index)?.currentContext case final BuildContext button) {
       unawaited(
         Scrollable.of(button).position.ensureVisible(
           button.findRenderObject()!,

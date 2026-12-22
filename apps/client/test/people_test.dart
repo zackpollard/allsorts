@@ -7,6 +7,7 @@ import 'package:client/components/reading_page.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/library_view.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -578,6 +579,23 @@ void main() {
 
       await ctx.shoot('top_bar');
       expectInView(tester, find.text('Library number 13'));
+      await ctx.finish();
+    });
+
+    testWidgets('shows what is open once someone goes on from the picture of the person', (tester) async {
+      final ctx = await start(tester);
+      await ctx.press([up, for (var i = 0; i < 14; i++) right]);
+      await tester.sendKeyDownEvent(left);
+      for (var i = 0; i < 20; i++) {
+        await tester.sendKeyRepeatEvent(left);
+      }
+      await tester.sendKeyUpEvent(left);
+      await ctx.settle();
+
+      await ctx.press([down]);
+
+      expect(tester.widget<LibraryView>(find.byType(LibraryView)).view.id, 'v13');
+      expectInView(tester, find.descendant(of: find.byType(ButtonRow), matching: find.text('Library number 13')));
       await ctx.finish();
     });
 
