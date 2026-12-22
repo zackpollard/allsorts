@@ -370,7 +370,7 @@ class QueuePlayer {
     _ => false,
   };
 
-  /// Tells that someone is there. Call it for every key they press.
+  /// Tells that someone is there. Call it for every key they press, here or on a phone.
   void noteActivity() => _stillWatching.touch();
 
   Future<void> retry() async {

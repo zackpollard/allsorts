@@ -149,6 +149,7 @@ class RemoteCommands {
 
   void Function() _listen(SessionMessageType type, Future<void> Function(ServerEvent) handle) {
     final subscription = _events.on(type).listen((event) async {
+      _player.noteActivity();
       try {
         await handle(event);
       } on Exception catch (error, stack) {

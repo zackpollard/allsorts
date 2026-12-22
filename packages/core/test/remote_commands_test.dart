@@ -339,6 +339,20 @@ void main() {
       expect(ctx.playing.playing, 'e2');
     });
 
+    test('counts as someone who is still watching', () async {
+      final ctx = await _newContext(type: 'Episode');
+      ctx.playing.person.stillWatching.value = StillWatchingLimit.short;
+      await ctx.play({
+        'ItemIds': ['e1', 'e2'],
+      });
+      await ctx.playing.wait(const Duration(minutes: 61));
+
+      await ctx.obey('SetVolume', {'Volume': '40'});
+      await ctx.playing.finishItem();
+
+      expect(ctx.player.state.value.isAskingToGoOn, isFalse);
+    });
+
     test('stops', () async {
       final ctx = await newPlaying();
 
