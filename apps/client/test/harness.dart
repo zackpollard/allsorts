@@ -9,6 +9,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/scope.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -392,6 +393,26 @@ class TestContext {
     await settle();
   }
 
+  /// Goes to a row in the list that has the remote, and presses it.
+  Future<void> choose(String label) async {
+    for (final key in [down, up]) {
+      for (var i = 0; i < 15 && !isHighlighted(label); i++) {
+        await press([key]);
+      }
+    }
+    expect(isHighlighted(label), isTrue, reason: '$label is out of reach');
+    await press([select]);
+  }
+
+  /// Opens a page of the settings, which are behind the last button in the bar.
+  Future<void> openSettings(String page) async {
+    await press([up, for (var i = 0; i < 12; i++) right, down]);
+    await choose(page);
+  }
+
+  bool isHighlighted(String label) =>
+      tester.widgetList<Text>(find.text(label)).any((text) => text.style?.color == Palette.onFocus);
+
   Future<void> hold(LogicalKeyboardKey key) async {
     await tester.sendKeyDownEvent(key);
     await tester.sendKeyRepeatEvent(key);
@@ -420,14 +441,6 @@ class TestContext {
 
   /// Pages can have a list of their own below it.
   OptionList<Object?> get _menu => tester.widget(find.byWidgetPredicate((widget) => widget is OptionList).last);
-
-  /// Goes to a choice in the open menu, and takes it.
-  Future<void> choose(String label) async {
-    final start = _menu.options.indexWhere((option) => option.value == _menu.selected);
-    final steps = choices.indexOf(label) - max(0, start);
-    expect(choices, contains(label));
-    await press([for (var i = 0; i < steps.abs(); i++) steps < 0 ? up : down, select]);
-  }
 
   Future<void> back() async {
     await tester.binding.handlePopRoute();

@@ -1,0 +1,134 @@
+import 'package:client/screens/player/subtitle_view.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+void main() {
+  Future<TestContext> open(
+    WidgetTester tester,
+    String page, {
+    bool canChange = true,
+    bool canConvert = true,
+    Map<String, Object?> configuration = const {},
+  }) async {
+    final ctx = TestContext(tester, {
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Name': 'Zed',
+        'Policy': {'EnableUserPreferenceAccess': canChange, 'EnableVideoPlaybackTranscoding': canConvert},
+        'Configuration': {'EnableNextEpisodeAutoPlay': true, ...configuration},
+      },
+      'GET /DisplayPreferences/usersettings': {
+        'Id': 'usersettings',
+        'CustomPrefs': {'skipForwardLength': '30000'},
+      },
+      'POST /DisplayPreferences/usersettings': 204,
+      'POST /Users/Configuration': 204,
+      'GET /Localization/Cultures': [
+        for (final (name, two, three) in [('Afar', 'aa', 'aar'), ('Danish', 'da', 'dan'), ('English', 'en', 'eng')])
+          {'DisplayName': name, 'TwoLetterISOLanguageName': two, 'ThreeLetterISOLanguageName': three},
+      ],
+    });
+    await ctx.start();
+    await ctx.openSettings(page);
+    return ctx;
+  }
+
+  Map<String, Object?> lastSaved(TestContext ctx, String path) =>
+      ctx.server.to(path).where((request) => request.method == 'POST').last.body! as Map<String, Object?>;
+
+  group('playback', () {
+    testWidgets('keeps for the person what the server keeps for them', (tester) async {
+      final ctx = await open(tester, 'Playback');
+      await ctx.shoot('playback');
+
+      await ctx.choose('Play the next episode by itself');
+      expect(lastSaved(ctx, '/Users/Configuration')['EnableNextEpisodeAutoPlay'], isFalse);
+
+      await ctx.choose('Skip forward');
+      await ctx.choose('15 seconds');
+      final preferences = lastSaved(ctx, '/DisplayPreferences/usersettings');
+      expect((preferences['CustomPrefs']! as Map)['skipForwardLength'], '15000');
+      expect(ctx.session.profile.skipForwardLength, const Duration(seconds: 15));
+      await ctx.finish();
+    });
+
+    testWidgets('leaves out what someone may not change, and what the server will not do for them', (tester) async {
+      final ctx = await open(tester, 'Playback', canChange: false, canConvert: false);
+
+      for (final row in [
+        'Play the next episode by itself',
+        'Preferred audio language',
+        'Skip back',
+        'Quality at home',
+      ]) {
+        expect(find.text(row), findsNothing);
+      }
+      await ctx.choose('Offer the next episode before the end');
+
+      expect(ctx.session.preferences.isNextOffered.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('says for each part of a video whether to skip it', (tester) async {
+      final ctx = await open(tester, 'Playback');
+
+      await ctx.choose('Skipping parts of a video');
+      await ctx.shoot('skipping');
+      await ctx.choose('Intros');
+      await ctx.choose('Skip');
+
+      expect(ctx.session.preferences.segmentAction(MediaSegmentType.intro).value, SegmentAction.skip);
+      expect(ctx.session.preferences.segmentAction(MediaSegmentType.outro).value, SegmentAction.ask);
+      await ctx.finish();
+    });
+
+    testWidgets('limits what the server converts to', (tester) async {
+      final ctx = await open(tester, 'Playback');
+
+      await ctx.choose('Converting videos');
+      await ctx.shoot('converting');
+      await ctx.choose('Largest picture');
+      await ctx.choose('1080p');
+
+      expect(ctx.services.preferences.maxConvertedWidth.value, 1920);
+      await ctx.finish();
+    });
+  });
+
+  group('subtitles', () {
+    testWidgets('show at once what they will look like', (tester) async {
+      final ctx = await open(tester, 'Subtitles');
+      TextStyle style() => tester
+          .widgetList<Text>(find.descendant(of: find.byType(SubtitleView), matching: find.byType(Text)))
+          .single
+          .style!;
+      final before = style();
+
+      await ctx.choose('Size');
+      await ctx.choose('200 %');
+      await ctx.choose('Colour');
+      await ctx.choose('Yellow');
+      await ctx.shoot('subtitles');
+
+      expect(style().fontSize, before.fontSize! * 2);
+      expect(style().color, subtitleColors[SubtitleColor.yellow]);
+      await ctx.finish();
+    });
+
+    testWidgets('offer the likely languages first', (tester) async {
+      final ctx = await open(tester, 'Subtitles', configuration: {'AudioLanguagePreference': 'dan'});
+
+      await ctx.choose('Preferred subtitle language');
+      await ctx.shoot('language');
+      await ctx.press([down, select]);
+
+      expect(lastSaved(ctx, '/Users/Configuration')['SubtitleLanguagePreference'], 'dan');
+      expect(find.text('Danish'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+}

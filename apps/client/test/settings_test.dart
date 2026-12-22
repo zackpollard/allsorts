@@ -3,10 +3,8 @@ import 'package:client/licences.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/settings/profile_page.dart';
-import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -24,23 +22,9 @@ Map<String, Object?> _newPerson({bool canChange = true, bool isAdministrator = f
 Future<TestContext> _open(WidgetTester tester, String page, Map<String, Object?> answers) async {
   final ctx = TestContext(tester, {'GET /Users/Me': _newPerson(), ...answers});
   await ctx.start();
-  await ctx.press([up, right, right, right, down]);
-  expect(find.byType(SettingsView), findsOneWidget);
-  await _choose(ctx, page);
+  await ctx.openSettings(page);
   return ctx;
 }
-
-/// Goes down to a row and presses it.
-Future<void> _choose(TestContext ctx, String label) async {
-  for (var i = 0; i < 12 && !_isHighlighted(ctx.tester, label); i++) {
-    await ctx.press([down]);
-  }
-  expect(_isHighlighted(ctx.tester, label), isTrue, reason: '$label is out of reach');
-  await ctx.press([select]);
-}
-
-bool _isHighlighted(WidgetTester tester, String label) =>
-    tester.widgetList<Text>(find.text(label)).any((text) => text.style?.color == const Color(0xFF0A0D13));
 
 void main() {
   group('the profile', () {
@@ -62,7 +46,7 @@ void main() {
       });
       expect(find.text('Remove password'), findsNothing);
 
-      await _choose(ctx, 'Change password');
+      await ctx.choose('Change password');
       await ctx.enter('old');
       await ctx.enter('');
 
@@ -74,7 +58,7 @@ void main() {
     testWidgets('changes a password, and asks again for what was mistyped', (tester) async {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 403});
 
-      await _choose(ctx, 'Change password');
+      await ctx.choose('Change password');
       await ctx.enter('odl');
       await ctx.enter('new');
       await ctx.enter('nwe');
@@ -89,14 +73,14 @@ void main() {
       expect(ctx.server.to('/Users/Password').last.body, {'CurrentPw': 'old', 'NewPw': 'new'});
       await ctx.press([select]);
       expect(find.byType(ProfilePage), findsOneWidget);
-      expect(_isHighlighted(tester, 'Change password'), isTrue);
+      expect(ctx.isHighlighted('Change password'), isTrue);
       await ctx.finish();
     });
 
     testWidgets('stops anywhere with Back', (tester) async {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 204});
 
-      await _choose(ctx, 'Change password');
+      await ctx.choose('Change password');
       await ctx.enter('old');
       await ctx.enter('new');
       await ctx.back();
@@ -109,7 +93,7 @@ void main() {
     testWidgets('signs out other devices with the password it already has', (tester) async {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 204});
 
-      await _choose(ctx, 'Sign out on other devices');
+      await ctx.choose('Sign out on other devices');
       await ctx.enter('same');
 
       expect(ctx.server.to('/Users/Password').single.body, {'CurrentPw': 'same', 'NewPw': 'same'});
@@ -120,7 +104,7 @@ void main() {
     testWidgets('says so when the server is out of reach', (tester) async {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': const ServerUnreachable('')});
 
-      await _choose(ctx, 'Sign out on other devices');
+      await ctx.choose('Sign out on other devices');
       await ctx.enter('same');
 
       expect(find.text("Can't reach your server"), findsOneWidget);
@@ -132,7 +116,7 @@ void main() {
     testWidgets('removes a picture only after asking, and the row with it', (tester) async {
       final ctx = await _open(tester, 'Profile', {'GET /Users/Me': _newPerson(picture: 'x'), 'DELETE /UserImage': 204});
 
-      await _choose(ctx, 'Remove picture');
+      await ctx.choose('Remove picture');
       await ctx.press([select]);
       expect(ctx.server.to('/UserImage').where((request) => request.method == 'DELETE'), isEmpty);
       ctx.server.answers['GET /Users/Me'] = _newPerson();
@@ -149,7 +133,7 @@ void main() {
     testWidgets('signs out after asking', (tester) async {
       final ctx = await _open(tester, 'Profile', {'POST /Sessions/Logout': 204});
 
-      await _choose(ctx, 'Sign out');
+      await ctx.choose('Sign out');
       await ctx.back();
       expect(ctx.services.accounts.active.value, isNotNull);
       await ctx.press([select, select]);
@@ -161,7 +145,7 @@ void main() {
     testWidgets('leads to the people on this TV', (tester) async {
       final ctx = await _open(tester, 'Profile', const {});
 
-      await _choose(ctx, 'Manage people');
+      await ctx.choose('Manage people');
 
       expect(find.byType(PeopleScreen), findsOneWidget);
       await ctx.finish();
@@ -174,7 +158,7 @@ void main() {
         'GET /QuickConnect/Enabled': true,
         'POST /QuickConnect/Authorize': 404,
       });
-      await _choose(ctx, 'Sign in another device');
+      await ctx.choose('Sign in another device');
 
       await ctx.type('12x3456');
       expect(find.text("That code doesn't work. A new one may be shown by now"), findsOneWidget);
@@ -201,7 +185,7 @@ void main() {
           {'Id': 'u1', 'Name': 'Zed'},
         ],
       });
-      await _choose(ctx, 'Sign in another device');
+      await ctx.choose('Sign in another device');
 
       await ctx.press([down, down, down, down, select, up, select]);
       expect(find.text('For Amy'), findsOneWidget);
@@ -215,7 +199,7 @@ void main() {
     testWidgets('explains a server without Quick Connect', (tester) async {
       final ctx = await _open(tester, 'Profile', {'GET /QuickConnect/Enabled': (ApiRequest _) => false});
 
-      await _choose(ctx, 'Sign in another device');
+      await ctx.choose('Sign in another device');
 
       expect(find.text('Quick Connect is turned off'), findsOneWidget);
       expect(find.byType(ApproveDeviceScreen), findsNothing);
@@ -235,7 +219,7 @@ void main() {
     testWidgets('sends the missing episodes to the server', (tester) async {
       final ctx = await _open(tester, 'Display', {'POST /Users/Configuration': 204});
 
-      await _choose(ctx, "Show episodes you don't have");
+      await ctx.choose("Show episodes you don't have");
 
       expect(ctx.server.to('/Users/Configuration').single.body, {'DisplayMissingEpisodes': true});
       await ctx.finish();
@@ -244,7 +228,7 @@ void main() {
     testWidgets('shows times and dates the way they will look', (tester) async {
       final ctx = await _open(tester, 'Display', const {});
 
-      await _choose(ctx, 'Time');
+      await ctx.choose('Time');
       expect(find.text('18:30'), findsOneWidget);
       await ctx.press([down, down, select]);
 
@@ -270,8 +254,8 @@ void main() {
       expect(hasBackdrop(), isTrue);
 
       await ctx.press([up, right, right, right, down]);
-      await _choose(ctx, 'Display');
-      await _choose(ctx, 'Pictures behind the pages');
+      await ctx.choose('Display');
+      await ctx.choose('Pictures behind the pages');
       await ctx.back();
       await ctx.back();
       await ctx.press([left, left, left, down]);
@@ -327,7 +311,7 @@ void main() {
       expect(find.text('Jellyfin 12.4.0 · On your home network'), findsOneWidget);
       await ctx.shoot('server');
 
-      await _choose(ctx, 'Speed');
+      await ctx.choose('Speed');
 
       expect(find.textContaining('bps'), findsOneWidget);
       await ctx.finish();
@@ -339,7 +323,7 @@ void main() {
         'GET /Playback/BitrateTest': const ServerUnreachable(''),
       });
 
-      await _choose(ctx, 'Speed');
+      await ctx.choose('Speed');
 
       expect(find.text("Can't reach your server"), findsNWidgets(2));
       await ctx.finish();
@@ -348,7 +332,7 @@ void main() {
     testWidgets('can be reached at another address from now on', (tester) async {
       final ctx = await _open(tester, 'Server', answers);
 
-      await _choose(ctx, 'Server address');
+      await ctx.choose('Server address');
       await ctx.enter('2');
 
       expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://server2');
@@ -372,16 +356,16 @@ void main() {
     testWidgets('shows the licences of what is inside, to the end', (tester) async {
       final ctx = await _open(tester, 'About Allsorts', const {});
       await ctx.shoot('about');
-      await _choose(ctx, 'Licences');
+      await ctx.choose('Licences');
       expect(tester.getTopLeft(find.text('Alpha')).dy, lessThan(tester.getTopLeft(find.text('zeta')).dy));
 
-      await _choose(ctx, 'zeta');
+      await ctx.choose('zeta');
       expect(find.text('You may use both.'), findsNothing);
       await ctx.press([for (var i = 0; i < 12; i++) down]);
       expect(find.text('You may use both.'), findsOneWidget);
       await ctx.back();
 
-      expect(_isHighlighted(tester, 'zeta'), isTrue);
+      expect(ctx.isHighlighted('zeta'), isTrue);
       await ctx.finish();
     });
 
