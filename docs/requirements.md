@@ -83,6 +83,30 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** with 14 libraries, move to the last one and back.
 
+### NAV-2: the home screen someone chose
+
+- Shows the rows they chose, in their order. The choice is kept on the server, so it is the same in every client and in the official apps. Libraries they left out of the rows stay out, and hidden ones are gone from everywhere but the settings and the search.
+- Rows with nothing in them are not shown. A row that could not load leaves the others alone.
+- When something changes, only the rows it belongs in load again. Every row and the page stay where they were, with the highlight on the same title.
+- Nothing on a page reloads while a video plays over it. It catches up afterwards.
+
+**Check:** change the rows in the web client and open the app. Stand on the tenth title of the third row, mark a film as watched in the web client, and see that the highlight does not move. Finish an episode, and see the next one in "Next up".
+
+### NAV-3: the highlight is always somewhere
+
+- There is always something highlighted, also while a page loads, when it is empty, and when loading failed. Coming back to a page puts it on what was opened from there.
+- Whatever failed to load says why, and OK tries again. Rows try again by themselves while the server cannot be reached.
+
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back.
+
+### NAV-4: the search
+
+- Looks for everything at once, in a row for each kind. Of a programme on TV only the next showing is listed.
+- From a library it first looks in that library, and "Everywhere" is one step away with the same words.
+- Before anything is typed it offers earlier searches, which stay on the device and belong to the person, and some titles.
+
+**Check:** search for part of a title from a library that does not have it, then everywhere. Switch to someone else and see that the earlier searches are theirs.
+
 ## Titles and lists
 
 ### TTL-1: choose before playing
@@ -130,6 +154,16 @@ Some players cannot move around in a stream that is still growing. The platform 
 - What is in a collection is shown and played in the order of the collection. When there are several kinds of titles, each has a row of its own.
 
 **Check:** give a collection an order of its own in the web client, with films and a series. Look at it and play it.
+
+### TTL-7: long lists
+
+- A list of 10,000 titles opens as fast as one of a hundred, and holding a key moves through it without waiting for pictures.
+- The letters beside a list are reached with right from its last column. They follow the name without "The", as the server sorts it. Choosing the same letter again shows everything.
+- A random order stays the same while scrolling and while going to a title and back. "Play all" plays the order on the screen.
+- The order and the filters of each library are remembered. The order is shared with the official apps. A filter that is on is always visible, and an empty list offers to clear it.
+- Choices such as genres and years come from what is in the list. The server only knows the years and age ratings of one library at a time, so a list across libraries asks each of them.
+
+**Check:** sort a large library at random, go down fifty rows, open a title and go back. Sort by rating, leave the app and open it again. On the page of a studio, filter by year.
 
 ## Around the titles
 
