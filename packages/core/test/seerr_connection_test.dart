@@ -721,6 +721,15 @@ void main() {
       expect(await sut.run((service) => service.countWaiting()), 3);
     });
 
+    test('keeps them from being known there', () async {
+      final (:server, :sut, store: _, kept: _, profile: _) = newContext();
+      limit(server);
+
+      await expectLater(sut.connect(beside), refuses(Refusal.notAllowed));
+
+      expect(server.asked, isEmpty);
+    });
+
     test('that comes while signing in keeps nothing', () async {
       final (:server, :sut, store: _, :kept, :profile) = newContext();
       sut.start();

@@ -371,6 +371,11 @@ class SeerrConnection {
 
   /// Keeps nothing until it is certain whose account it is.
   Future<void> _signIn(Uri url, {String? password}) async {
+    // It makes an account for whoever signs in, which would stay there.
+    if (_profile.hasAgeLimit ?? true) {
+      throw const SeerrRefused(Refusal.notAllowed);
+    }
+
     final turn = _turn;
     final guest = SeerrClient(transport: _transport, baseUrl: url);
     if (password != null) {
