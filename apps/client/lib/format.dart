@@ -66,7 +66,8 @@ String formatSize(int bytes) =>
     bytes >= 1000000000 ? '${_formatShort(bytes / 1000000000)} GB' : '${(bytes / 1000000).ceil()} MB';
 
 /// One decimal, but only where it says something.
-String _formatShort(double value) => formatNumber(value, decimals: value.toStringAsFixed(1).endsWith('0') ? 0 : 1);
+String _formatShort(double value) =>
+    formatNumber(value, decimals: value >= 100 || value.toStringAsFixed(1).endsWith('0') ? 0 : 1);
 
 /// `14 July 2019, 15:42`.
 String formatDateTime(DateTime time) => t('date_time', {'date': formatDate(time), 'time': formatTime(time)});
