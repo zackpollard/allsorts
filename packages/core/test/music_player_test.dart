@@ -1,0 +1,349 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+import 'library_test.dart' show newPage;
+import 'music_playback_test.dart' show MusicContext, newSong;
+
+const _album = BaseItemDto({'Id': 'al1', 'Type': 'MusicAlbum'});
+const _artist = BaseItemDto({'Id': 'a1', 'Type': 'MusicArtist'});
+
+class _Context extends MusicContext {
+  _Context({super.songs}) {
+    server.answers['GET /Items'] = newPage([for (final song in songs) song.json]);
+  }
+
+  final events = StreamController<ServerEvent>.broadcast(sync: true);
+  late final sut = MusicPlayer(
+    player: player,
+    library: library,
+    music: Music(client: client, library: library, logger: logger, store: MemoryStore(), accountId: 'p'),
+    events: events.stream,
+    logger: logger,
+    random: Random(1),
+  );
+
+  void tellMarks(Map<String, bool> favorites) => events.add(newMarks(favorites));
+}
+
+ServerEvent newMarks(Map<String, bool> favorites) => ServerEvent(SessionMessageType.userDataChanged, {
+  'UserDataList': [
+    for (final MapEntry(key: id, value: isFavorite) in favorites.entries) {'ItemId': id, 'IsFavorite': isFavorite},
+  ],
+});
+
+/// A list on a server with [total] songs, `s1` first.
+PagedList<BaseItemDto> _newList(int total) => PagedList(
+  pageSize: pageSize,
+  load: (start, limit) async =>
+      (items: [for (var i = start; i < min(start + limit, total); i++) BaseItemDto(newSong(i + 1))], total: total),
+);
+
+void main() {
+  group('song', () {
+    test('is what plays, and nothing once it is over', () async {
+      final ctx = _Context(songs: 2);
+      final seen = <String?>[];
+      ctx.sut.song.listen((song) => seen.add(song?.id));
+
+      await ctx.sut.playAll(ctx.songs);
+      await ctx.finishSong();
+      await ctx.finishSong();
+
+      expect(seen.toSet().toList(), ['s1', 's2', null]);
+      expect(ctx.sut.starts.value, 1);
+    });
+
+    test('is nothing during a video', () async {
+      final ctx = _Context(songs: 1)..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+
+      await ctx.sut.playAll([ctx.songs.first]);
+      await ctx.player.play(ctx.songs.last);
+
+      expect(ctx.sut.song.value, isNull);
+    });
+
+    test('starts afresh with another album, also while one plays', () async {
+      final ctx = _Context();
+      await ctx.sut.playAll([ctx.songs[0], ctx.songs[1]]);
+
+      await ctx.player.next();
+      expect(ctx.sut.starts.value, 1);
+      await ctx.sut.playAll([ctx.songs[1], ctx.songs[2]]);
+
+      expect(ctx.sut.starts.value, 2);
+    });
+  });
+
+  group('play', () {
+    test('takes the songs of an album in order', () async {
+      final ctx = _Context();
+
+      await ctx.sut.play(_album);
+
+      expect(ctx.queued, ['s1', 's2', 's3', 's4']);
+      expect(ctx.playing, 's1');
+    });
+
+    test('mixes an album itself, so that its order comes back', () async {
+      final ctx = _Context();
+
+      await ctx.sut.play(_album, isShuffled: true);
+      expect(ctx.queue.state.value.order, PlaybackOrder.shuffle);
+      expect(ctx.server.to('/Items').single.uri.queryParameters['sortBy'], isNot('Random'));
+      ctx.queue.setOrder(PlaybackOrder.defaultValue);
+
+      expect(ctx.queued, ['s1', 's2', 's3', 's4']);
+    });
+
+    test('leaves mixing an artist to the server, who may have thousands of songs', () async {
+      final ctx = _Context();
+
+      await ctx.sut.play(_artist, isShuffled: true);
+
+      expect(ctx.server.to('/Items').single.uri.queryParameters['sortBy'], 'Random');
+      expect(ctx.queue.state.value.order, PlaybackOrder.shuffle);
+    });
+
+    test('says so when there is nothing, and leaves the music on', () async {
+      final ctx = _Context();
+      await ctx.sut.playAll(ctx.songs);
+      ctx.server.answers['GET /Items'] = newPage(const []);
+
+      await ctx.sut.play(_album);
+
+      expect(ctx.sut.notice.value, MusicNotice.nothingToPlay);
+      expect(ctx.playing, 's1');
+      expect(ctx.sut.isFetching.value, isFalse);
+    });
+
+    test('says so when the server cannot be reached', () async {
+      final ctx = _Context();
+      ctx.server.answers['GET /Items'] = const ServerUnreachable('');
+
+      await ctx.sut.play(_album);
+
+      expect(ctx.sut.notice.value, MusicNotice.failed);
+      expect(ctx.player.isIdle, isTrue);
+    });
+
+    test('drops songs that arrive after something else was chosen', () async {
+      final ctx = _Context();
+      final late = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = late;
+
+      final first = ctx.sut.play(_album);
+      expect(ctx.sut.isFetching.value, isTrue);
+      await ctx.sut.playAll([ctx.songs.last]);
+      late.complete(newPage([ctx.songs.first.json]));
+      await first;
+
+      expect(ctx.queued, ['s4']);
+      expect(ctx.sut.isFetching.value, isFalse);
+    });
+  });
+
+  test('playMix plays what the server mixed', () async {
+    final ctx = _Context();
+    ctx.server.answers['GET /Items/s2/InstantMix'] = newPage([ctx.songs[1].json, ctx.songs[3].json]);
+
+    await ctx.sut.playMix(ctx.songs[1]);
+
+    expect(ctx.queued, ['s2', 's4']);
+  });
+
+  group('playFrom', () {
+    test('starts at once and fills the queue with what comes after', () async {
+      final ctx = _Context(songs: 0)..addSong(newSong(130));
+      final list = _newList(20000);
+      await list.ensure(129);
+
+      await ctx.sut.playFrom(list, 129);
+
+      final entries = ctx.queue.state.value.entries;
+      expect(ctx.playing, 's130');
+      expect(entries.first.item.id, 's121', reason: 'songs before it that are here');
+      expect(entries, hasLength(queueLimit));
+      expect(entries.last.item.id, 's${120 + queueLimit}');
+    });
+
+    test('ends where the list ends', () async {
+      final ctx = _Context();
+      final list = _newList(4);
+      await list.ensure(0);
+
+      await ctx.sut.playFrom(list, 2);
+
+      expect(ctx.queued, ['s1', 's2', 's3', 's4']);
+      expect(ctx.playing, 's3');
+    });
+
+    test('adds nothing to a queue that was started meanwhile', () async {
+      final ctx = _Context();
+      final list = _newList(20000);
+      await list.ensure(0);
+
+      final first = ctx.sut.playFrom(list, 0);
+      await ctx.sut.playAll([ctx.songs[1]]);
+      await first;
+
+      expect(ctx.queued, ['s2']);
+    });
+  });
+
+  test('playShuffled keeps to what the list is narrowed down to', () async {
+    final ctx = _Context();
+
+    await ctx.sut.playShuffled(
+      const MusicQuery(
+        MusicKind.songs,
+        parentId: 'v1',
+        filter: MusicFilter(genre: 'Rock'),
+      ),
+    );
+
+    final query = ctx.server.to('/Items').single.uri.queryParameters;
+    expect((query['sortBy'], query['genres'], query['parentId']), ('Random', 'Rock', 'v1'));
+    expect(ctx.queue.state.value.order, PlaybackOrder.shuffle);
+  });
+
+  group('addToQueue', () {
+    for (final (isNext, expected, notice) in [
+      (true, ['s1', 's9', 's2'], MusicNotice.playsNext),
+      (false, ['s1', 's2', 's9'], MusicNotice.queued),
+    ]) {
+      test(isNext ? 'puts songs right after this one' : 'puts songs at the end', () async {
+        final ctx = _Context(songs: 2);
+        await ctx.sut.playAll(ctx.songs);
+
+        await ctx.sut.addToQueue(BaseItemDto(newSong(9)), isNext: isNext);
+
+        expect(ctx.queued, expected);
+        expect(ctx.sut.notice.value, notice);
+        ctx.sut.dismissNotice();
+        expect(ctx.sut.notice.value, isNull);
+      });
+    }
+
+    test('plays when nothing does', () async {
+      final ctx = _Context();
+
+      await ctx.sut.addToQueue(ctx.songs[2]);
+
+      expect(ctx.playing, 's3');
+      expect(ctx.sut.notice.value, isNull);
+    });
+  });
+
+  test('togglePause tries again after a failure', () async {
+    final ctx = _Context(songs: 1);
+    ctx.server.answers['GET /Items/s1'] = const ServerUnreachable('');
+    await ctx.sut.playAll(ctx.songs);
+    expect(ctx.sut.hasFailed, isTrue);
+
+    ctx.server.answers['GET /Items/s1'] = ctx.songs.single.json;
+    await ctx.sut.togglePause();
+    expect(ctx.sut.isPlaying, isTrue);
+    await ctx.sut.togglePause();
+
+    expect(ctx.sut.isPlaying, isFalse);
+  });
+
+  group('favourite', () {
+    test('shows at once', () async {
+      final ctx = _Context(songs: 1);
+      ctx.server.answers['POST /UserFavoriteItems/s1'] = {'IsFavorite': true};
+      await ctx.sut.playAll(ctx.songs);
+
+      final marking = ctx.sut.toggleFavorite();
+      expect(ctx.sut.song.value!.isFavorite, isTrue);
+      await marking;
+
+      expect(ctx.sut.song.value!.isFavorite, isTrue);
+    });
+
+    test('is taken back when the server says no', () async {
+      final ctx = _Context(songs: 1);
+      ctx.server.answers['POST /UserFavoriteItems/s1'] = 500;
+      await ctx.sut.playAll(ctx.songs);
+
+      await ctx.sut.toggleFavorite();
+
+      expect(ctx.sut.song.value!.isFavorite, isFalse);
+      expect(ctx.sut.notice.value, MusicNotice.failed);
+    });
+
+    test('follows other devices', () async {
+      final ctx = _Context(songs: 1);
+      await ctx.sut.playAll(ctx.songs);
+
+      ctx.tellMarks({'s9': false, 's1': true});
+
+      expect(ctx.sut.song.value!.isFavorite, isTrue);
+    });
+  });
+
+  test('isOwnEcho knows songs played here and their albums, but nothing else', () async {
+    final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'AlbumId': 'al1'}));
+    await ctx.sut.playAll(ctx.songs);
+
+    expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'al1': false})), isTrue);
+    expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'm1': false})), isFalse);
+    expect(ctx.sut.isOwnEcho(newMarks(const {})), isFalse);
+    expect(ctx.sut.isOwnEcho(const ServerEvent(SessionMessageType.libraryChanged, null)), isFalse);
+  });
+
+  group('lyrics', () {
+    Map<String, Object?> newWords(String text) => {
+      'Lyrics': [
+        {'Text': text},
+      ],
+    };
+
+    test('come with the song and go with it', () async {
+      final ctx = _Context(songs: 0)
+        ..addSong(newSong(1, extra: {'HasLyrics': true}))
+        ..addSong(newSong(2));
+      ctx.server.answers['GET /Audio/s1/Lyrics'] = newWords('la');
+
+      await ctx.sut.playAll(ctx.songs);
+      await pumpEventQueue();
+      expect(ctx.sut.lyrics.value!.verses.single.text, 'la');
+      expect(ctx.server.to('/Audio/s1/Lyrics'), hasLength(1));
+      await ctx.player.next();
+
+      expect(ctx.sut.lyrics.value, isNull);
+      expect(ctx.server.to('/Audio/s2/Lyrics'), isEmpty);
+    });
+
+    test('that arrive late are not shown under the next song', () async {
+      final ctx = _Context(songs: 0)
+        ..addSong(newSong(1, extra: {'HasLyrics': true}))
+        ..addSong(newSong(2));
+      final late = Completer<Object?>();
+      ctx.server.answers['GET /Audio/s1/Lyrics'] = late;
+      await ctx.sut.playAll(ctx.songs);
+
+      await ctx.player.next();
+      late.complete(newWords('la'));
+      await pumpEventQueue();
+
+      expect(ctx.sut.lyrics.value, isNull);
+    });
+
+    test('that fail are only noted', () async {
+      final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'HasLyrics': true}));
+      ctx.server.answers['GET /Audio/s1/Lyrics'] = 500;
+
+      await ctx.sut.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect(ctx.sut.lyrics.value, isNull);
+      expect(ctx.logger.errors.single, startsWith('Lyrics failed'));
+    });
+  });
+}

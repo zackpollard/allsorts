@@ -18,7 +18,7 @@ class PagedList<T> {
 
   /// Answers from before the last [refresh] do not count as fresh.
   int _version = 0;
-  final _loading = <int>{};
+  final _loading = <int, Future<void>>{};
   final _failed = <int>{};
 
   /// Changes whenever a page arrives.
@@ -46,11 +46,14 @@ class PagedList<T> {
   Future<void> ensure(int index) async {
     final page = index ~/ _pageSize;
     final isPastEnd = _total != null && index >= _total!;
-    final isKnown = _fresh.contains(page) || _failed.contains(page);
-    if (index < 0 || isPastEnd || isKnown || !_loading.add(page)) {
+    if (index < 0 || isPastEnd || _fresh.contains(page) || _failed.contains(page)) {
       return;
     }
 
+    await (_loading[page] ??= _loadPage(page));
+  }
+
+  Future<void> _loadPage(int page) async {
     final version = _version;
     try {
       final result = await _load(page * _pageSize, _pageSize);
@@ -66,9 +69,8 @@ class PagedList<T> {
     } on Exception catch (error) {
       _failure = error;
       _failed.add(page);
-    } finally {
-      _loading.remove(page);
     }
+    unawaited(_loading.remove(page));
     revision.value++;
   }
 

@@ -28,6 +28,7 @@ export 'src/music/loudness.dart';
 export 'src/music/lyrics.dart';
 export 'src/music/music.dart';
 export 'src/music/music_facts.dart';
+export 'src/music/music_player.dart';
 export 'src/music/music_query.dart';
 export 'src/playback/capabilities.dart';
 export 'src/playback/device_profile.dart';

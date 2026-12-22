@@ -1,0 +1,319 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../library/item_facts.dart';
+import '../library/library.dart';
+import '../library/paged_list.dart';
+import '../observable.dart';
+import '../playback/playback.dart';
+import '../playback/queue_player.dart';
+import '../ports.dart';
+import '../realtime/server_events.dart';
+import 'lyrics.dart';
+import 'music.dart';
+import 'music_facts.dart';
+import 'music_query.dart';
+
+/// Things worth a few words while the music goes on.
+enum MusicNotice { queued, playsNext, nothingToPlay, failed }
+
+/// What someone is listening to, and every way to start it. The playing itself is up to [QueuePlayer].
+class MusicPlayer {
+  MusicPlayer({
+    required QueuePlayer player,
+    required Music music,
+    required Library library,
+    required Stream<ServerEvent> events,
+    required Logger logger,
+    Random? random,
+  }) : _player = player,
+       _music = music,
+       _library = library,
+       _logger = logger,
+       _random = random ?? Random() {
+    _player.state.listen(_onPlayer);
+    events.where((event) => event.type == SessionMessageType.userDataChanged).listen(_onUserData);
+  }
+
+  /// Songs before the chosen one that go into the queue with it, to go back to.
+  static const _songsBefore = 50;
+  static const _rememberedSongs = 100;
+
+  final QueuePlayer _player;
+  final Music _music;
+  final Library _library;
+  final Logger _logger;
+  final Random _random;
+
+  /// The song that is playing, paused or about to start. Null in silence and during videos.
+  final song = Observable<BaseItemDto?>(null);
+
+  /// The words of [song]. Null when it has none, and until they are here.
+  final lyrics = Observable<Lyrics?>(null);
+
+  /// Goes up when music starts afresh, rather than moving on to the next song.
+  final starts = Observable(0);
+
+  /// Shown for a moment. Whoever shows it takes it away again with [dismissNotice].
+  final notice = Observable<MusicNotice?>(null);
+
+  /// Whether the songs that were asked for are still on their way.
+  final isFetching = Observable(false);
+
+  /// Every request to play takes a new number. Late songs for an older one are dropped.
+  int _request = 0;
+  int _marks = 0;
+  BaseItemDto? _item;
+  String? _entryId;
+  String? _lyricsId;
+
+  /// Songs played lately and the albums they are on.
+  final _heard = <String>{};
+
+  bool get isPlaying => _player.playback.state.value.phase == PlaybackPhase.playing;
+
+  bool get hasFailed =>
+      _player.state.value.phase == QueuePhase.failed || _player.playback.state.value.phase == PlaybackPhase.failed;
+
+  void dismissNotice() => notice.value = null;
+
+  /// Plays an album, artist, genre, playlist or song as a whole.
+  Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
+    // What fits in the queue is mixed here, so that shuffling can be undone. The server mixes the rest.
+    final isMixedHere = item.type == BaseItemKind.musicAlbum || item.type == BaseItemKind.playlist;
+    final songs = await _fetch(() => _music.getSongs(item, isShuffled: isShuffled && !isMixedHere));
+    if (songs != null) {
+      final start = isShuffled && isMixedHere ? _random.nextInt(songs.length) : 0;
+      await _player.playAll(songs, start: start, isShuffled: isShuffled);
+    }
+  }
+
+  /// Plays songs that go with this one, or with this album, artist or genre.
+  Future<void> playMix(BaseItemDto item) async {
+    final songs = await _fetch(() => _music.getMix(item));
+    if (songs != null) {
+      await _player.playAll(songs);
+    }
+  }
+
+  /// Plays a list that is all here, such as the tracks of an album.
+  Future<void> playAll(List<BaseItemDto> songs, {int start = 0}) {
+    _begin();
+    return _player.playAll(songs, start: start);
+  }
+
+  /// Plays a long list from one song on. That song starts at once, the rest of the queue follows.
+  Future<void> playFrom(PagedList<BaseItemDto> list, int index) async {
+    final request = _begin();
+    var first = index;
+    while (index - first < _songsBefore && list[first - 1] != null) {
+      first--;
+    }
+    final songs = _collect(list, from: first, limit: queueLimit);
+    if (songs.length <= index - first) {
+      return;
+    }
+
+    final started = _player.playAll(songs, start: index - first);
+    final entry = _player.queue.state.value.current;
+    var next = first + songs.length;
+    while (next - first < queueLimit) {
+      await list.ensure(next);
+      final more = _collect(list, from: next, limit: queueLimit - (next - first));
+      if (more.isEmpty || request != _request || !_player.queue.state.value.entries.contains(entry)) {
+        break;
+      }
+
+      _player.queue.add(more);
+      next += more.length;
+    }
+    await started;
+  }
+
+  /// The songs of a list in a random order, narrowed down as the list is.
+  Future<void> playShuffled(MusicQuery query) async {
+    final list = _music.list(query.copyWith(sort: MusicSort.random));
+    final songs = await _fetch(() async {
+      await list.ensure(0);
+      return list.failure == null ? _collect(list, from: 0, limit: queueLimit) : throw list.failure!;
+    });
+    if (songs != null) {
+      await _player.playAll(songs, isShuffled: true);
+    }
+  }
+
+  /// Adds to the end of the queue, or right after this song. Starts to play when nothing is.
+  Future<void> addToQueue(BaseItemDto item, {bool isNext = false}) async {
+    if (song.value == null) {
+      return play(item);
+    }
+
+    final songs = await _get(() => _music.getSongs(item));
+    if (songs == null) {
+      return;
+    }
+
+    if (song.value == null) {
+      return _player.playAll(songs);
+    }
+
+    isNext ? _player.queue.addNext(songs) : _player.queue.add(songs);
+    notice.value = isNext ? MusicNotice.playsNext : MusicNotice.queued;
+  }
+
+  /// Also tries again after a failure, because that is what someone who presses Play wants.
+  Future<void> togglePause() => hasFailed ? _player.retry() : _player.togglePause();
+
+  /// Shows on [song] at once, and takes it back when the server says no.
+  Future<void> toggleFavorite() async {
+    final marked = song.value;
+    if (marked == null) {
+      return;
+    }
+
+    final mark = ++_marks;
+    final isFavorite = !marked.isFavorite;
+    _setUserData(marked.id, {'IsFavorite': isFavorite});
+    try {
+      await _library.setFavorite(marked.id!, isFavorite: isFavorite);
+    } on Exception catch (error, stack) {
+      _logger.error('Could not mark the song', error, stack);
+      if (mark == _marks) {
+        _setUserData(marked.id, {'IsFavorite': !isFavorite});
+      }
+      notice.value = MusicNotice.failed;
+    }
+  }
+
+  /// Whether the server only says that the songs heard here were played. That happens with every
+  /// song, and no list has to be loaded again for it.
+  bool isOwnEcho(ServerEvent event) {
+    if (event.type != SessionMessageType.userDataChanged) {
+      return false;
+    }
+
+    final changed = UserDataChangeInfo(event.fields).userDataList;
+    return changed.isNotEmpty && changed.every((data) => _heard.contains(data.itemId));
+  }
+
+  int _begin() {
+    isFetching.value = false;
+    return ++_request;
+  }
+
+  Future<List<BaseItemDto>?> _fetch(Future<List<BaseItemDto>> Function() load) async {
+    final request = _begin();
+    isFetching.value = true;
+    final songs = await _get(load);
+    if (request != _request) {
+      return null;
+    }
+
+    isFetching.value = false;
+    return songs;
+  }
+
+  /// Says so when there is nothing. Null then.
+  Future<List<BaseItemDto>?> _get(Future<List<BaseItemDto>> Function() load) async {
+    try {
+      final songs = await load();
+      if (songs.isNotEmpty) {
+        return songs;
+      }
+
+      notice.value = MusicNotice.nothingToPlay;
+    } on Exception catch (error, stack) {
+      _logger.error('Could not get the songs', error, stack);
+      notice.value = MusicNotice.failed;
+    }
+    return null;
+  }
+
+  /// The songs that are here, up to the first gap.
+  List<BaseItemDto> _collect(PagedList<BaseItemDto> list, {required int from, required int limit}) {
+    final songs = <BaseItemDto>[];
+    while (songs.length < limit) {
+      final song = list[from + songs.length];
+      if (song == null) {
+        break;
+      }
+
+      songs.add(song);
+    }
+    return songs;
+  }
+
+  void _onPlayer(QueuePlayerState state) {
+    final heard = (state.item?.isHeard ?? false) ? state.item : null;
+    final queue = _player.queue.state.value;
+    final entryId = heard == null ? null : queue.current?.id;
+    // What was marked since is only on [song], so take the item over only when it is a new one.
+    if (entryId == _entryId && identical(heard, _item)) {
+      return;
+    }
+
+    final isFresh = heard != null && !queue.entries.any((entry) => entry.id == _entryId);
+    _item = heard;
+    _entryId = entryId;
+    if (heard != null) {
+      _remember(heard);
+    }
+    song.value = heard;
+    if (isFresh) {
+      starts.value++;
+    }
+    unawaited(_loadLyrics());
+  }
+
+  void _remember(BaseItemDto song) {
+    for (final id in [?song.albumId, ?song.id]) {
+      _heard
+        ..remove(id)
+        ..add(id);
+    }
+    while (_heard.length > _rememberedSongs) {
+      _heard.remove(_heard.first);
+    }
+  }
+
+  Future<void> _loadLyrics() async {
+    final id = song.value?.id;
+    if (id != _lyricsId) {
+      _lyricsId = null;
+      lyrics.value = null;
+    }
+    // Some lists do not say whether there are any, so a song is looked at again once it is known in full.
+    if (id == null || id == _lyricsId || !(song.value?.hasLyrics ?? false)) {
+      return;
+    }
+
+    _lyricsId = id;
+    try {
+      final loaded = await _music.getLyrics(id);
+      if (id == _lyricsId) {
+        lyrics.value = loaded;
+      }
+    } on Exception catch (error, stack) {
+      _logger.error('Lyrics failed', error, stack);
+    }
+  }
+
+  /// Marked on another device, or as an answer to what was marked here.
+  void _onUserData(ServerEvent event) {
+    for (final data in UserDataChangeInfo(event.fields).userDataList) {
+      _setUserData(data.itemId, data.json);
+    }
+  }
+
+  void _setUserData(String? id, Map<String, Object?> fields) {
+    if (song.value case final BaseItemDto current when current.id == id) {
+      song.value = BaseItemDto({
+        ...current.json,
+        'UserData': {...?current.userData?.json, ...fields},
+      });
+    }
+  }
+}
