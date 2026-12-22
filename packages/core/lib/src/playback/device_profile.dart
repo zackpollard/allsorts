@@ -7,8 +7,11 @@ import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 
-/// Pictures the server has to draw into the video. Text is drawn by the app.
-const imageSubtitleCodecs = ['pgssub', 'dvdsub', 'dvbsub', 'xsub', 'hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle'];
+/// Pictures the server has to draw into the video.
+const imageSubtitleCodecs = ['dvdsub', 'dvbsub', 'xsub', 'dvd_subtitle', 'dvb_subtitle'];
+
+/// The pictures of Blu-ray discs. The app draws them by itself, as it does with text.
+const pgsCodecs = ['pgssub', 'hdmv_pgs_subtitle'];
 
 /// Text that comes with positions, colours and movement, which only the server draws faithfully.
 const styledSubtitleCodecs = ['ass', 'ssa'];
@@ -49,14 +52,16 @@ class ConversionChoices {
   final String? videoCodec;
   final String? audioCodec;
   final DrawnInSubtitles drawnIn;
-
-  /// Formats the server draws into the picture. The rest is drawn by the app.
-  List<String> get drawnInCodecs => [
-    ...imageSubtitleCodecs,
-    if (drawnIn != DrawnInSubtitles.pictures) ...styledSubtitleCodecs,
-    if (drawnIn == DrawnInSubtitles.all) ..._plainSubtitleCodecs,
-  ];
 }
+
+/// Formats the server draws into the picture. The rest is drawn by the app.
+List<String> listDrawnInCodecs(DrawnInSubtitles drawnIn) => [
+  ...imageSubtitleCodecs,
+  if (drawnIn != DrawnInSubtitles.pictures) ...styledSubtitleCodecs,
+  if (drawnIn == DrawnInSubtitles.all) ...[...pgsCodecs, ..._plainSubtitleCodecs],
+];
+
+bool isPgs(MediaStream subtitle) => pgsCodecs.contains(subtitle.codec?.toLowerCase());
 
 /// Whether the device plays a track of a file without help, by the same rules as in the profile below.
 bool canPlaySound(
@@ -117,6 +122,7 @@ DeviceProfile mapDeviceProfile(
   MediaStream? audio,
   bool isConverted = false,
   bool isLive = false,
+  bool areSubtitlesDrawnIn = false,
   ConversionChoices choices = const ConversionChoices(),
 }) {
   ProfileCondition condition(ProfileConditionType type, ProfileConditionValue property, String value) =>
@@ -131,6 +137,7 @@ DeviceProfile mapDeviceProfile(
   final maxAudioChannels = findMaxChannels(capabilities, choices);
   final maxStreams = capabilities.maxStreams;
   final maxWidth = choices.maxWidth;
+  final drawnIn = areSubtitlesDrawnIn ? DrawnInSubtitles.all : choices.drawnIn;
   final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
   final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > stereoChannels;
   final soundToConvertTo = [
@@ -248,9 +255,10 @@ DeviceProfile mapDeviceProfile(
       ),
     ],
     subtitleProfiles: [
-      if (choices.drawnIn != DrawnInSubtitles.all)
-        SubtitleProfile.of(format: 'vtt', method: SubtitleDeliveryMethod.external),
-      for (final codec in choices.drawnInCodecs)
+      if (drawnIn != DrawnInSubtitles.all)
+        for (final codec in ['vtt', ...pgsCodecs])
+          SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.external),
+      for (final codec in listDrawnInCodecs(drawnIn))
         SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.encode),
     ],
   );

@@ -157,16 +157,20 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PLY-5: subtitles
 
-- The client draws text itself, so that size, colour, background, edge and height can be chosen, and the video need not be converted. Only subtitles that are pictures are drawn in by the server.
+- The client draws text itself, so that size, colour, background, edge and height can be chosen, and the video need not be converted.
+- It also draws the pictures of Blu-ray discs (PGS) itself, so that the film is not converted for them and HDR stays. They are where the film puts them, in the colours of the disc and as large as the film is shown, and they fade when the disc has them fade. Pictures from DVDs and from broadcasts are drawn in by the server.
+- When controls, a menu or the edge of a zoomed film would cover such a picture, it moves out of the way. A line that is too long for the room beside a menu gets smaller.
+- The film starts at once, and the pictures follow when the server has got them out of the file, which takes minutes for a large one. After 20 seconds the client says so. As long as they are not there, or when they cannot be had, the menu of subtitles offers to have the server draw them in, for this video. It does not for someone whose videos the server may not convert.
+- A file with pictures is read a piece at a time, near the place that is watched. One that is damaged costs the pictures that are broken, never the video.
 - Subtitles in formats with a layout, such as ASS, are shown as readable text. Signs that belong at the top stay at the top.
 - Italics, bold letters and, in SRT, the colours of the file are kept, because they tell who speaks and from where. A colour too dark to read is made lighter. Whoever chooses a colour gets that one for everything.
 - A line that would stay for less than a second after the next one has come goes when that one comes. People who talk at the same time are shown together.
 - A second language can be shown together with the first, smaller and above it.
-- The timing can be shifted while watching. The shift belongs to this track of this file, and is there again the next time.
+- The timing can be shifted while watching. The shift belongs to this track of this file, and is there again the next time. Pictures can be shifted as well, as long as the client draws them. A second language goes with text only.
 - While a menu is open the subtitles move beside it.
 - Whoever may manage subtitles on the server can search for them from the video and from the menu of a title. They turn on in the video as soon as the server has them.
 
-**Check:** play a video with subtitles as SRT, ASS and PGS, and turn on each. Shift the timing, stop, and resume. Show two languages at once. Find new subtitles while watching. Play an SRT file with italics and two colours, then choose yellow.
+**Check:** play a video with subtitles as SRT, ASS and PGS, and turn on each. Shift the timing, stop, and resume. Show two languages at once. Find new subtitles while watching. Play an SRT file with italics and two colours, then choose yellow. With PGS in a film in HDR the TV keeps showing HDR, and the server does not convert. Jump half an hour ahead, open the controls and a menu, zoom in, and switch from one PGS track to another. Play a film of 30 GB or more that nobody has played with subtitles yet: the notice comes, and so do the subtitles. Play another one and let the server draw them in.
 
 ### PLY-6: before and after the film
 

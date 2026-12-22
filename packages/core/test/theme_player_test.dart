@@ -94,6 +94,7 @@ class TestContext {
       player: player,
       planner: PlaybackPlanner(client: server.client(), capabilities: testCapabilities),
       reporter: PlaybackReporter(client: server.client(), logger: logger, queue: PlayQueue()),
+      files: FakeFiles(const {}),
       logger: logger,
       turns: turns,
     ),

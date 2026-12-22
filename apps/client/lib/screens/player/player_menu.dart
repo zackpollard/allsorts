@@ -26,7 +26,7 @@ import 'subtitle_timing.dart';
 typedef _Menu = Future<void> Function(BuildContext context);
 
 /// Further steps in the menu of subtitles, between the subtitles themselves.
-enum _SubtitleStep { second, search }
+enum _SubtitleStep { second, search, drawIn }
 
 /// Everything someone can choose about the video that plays. Leaves out what the device, the video or
 /// the server does not have to offer.
@@ -63,6 +63,9 @@ class PlayerMenu {
   PlaybackState get _state => _playback.state.value;
 
   UserPolicy? get _policy => _session.profile.policy;
+
+  /// The way out when subtitles that are pictures take long to come, or do not come at all.
+  bool get canDrawInSubtitles => _playback.canDrawInSubtitles && _policy?.enableVideoPlaybackTranscoding != false;
 
   bool get _canSearch => _session.profile.canManageSubtitles && (_state.item?.canFindSubtitles ?? false);
 
@@ -138,6 +141,13 @@ class PlayerMenu {
                 t('off'),
             icon: AppIcons.language,
           ),
+        if (canDrawInSubtitles)
+          Option(
+            value: _SubtitleStep.drawIn,
+            label: t('draw_in_subtitles'),
+            detail: t('draw_in_subtitles_detail'),
+            icon: AppIcons.server,
+          ),
         if (_canSearch) Option(value: _SubtitleStep.search, label: t('search_subtitles'), icon: AppIcons.search),
       ],
     );
@@ -148,6 +158,8 @@ class PlayerMenu {
         await _chooseSecondSubtitles(context);
       case _SubtitleStep.search when context.mounted:
         await findSubtitles(context, _state.item!, _state.source!);
+      case _SubtitleStep.drawIn:
+        await _playback.drawInSubtitles();
       case _:
         break;
     }
@@ -180,7 +192,7 @@ class PlayerMenu {
     final state = _state;
     final versions = state.item?.mediaSources ?? const [];
     final device = ServicesScope.of(context).preferences;
-    final shift = _playback.subtitleOffset.value;
+    final shift = _playback.canShiftSubtitles ? _playback.subtitleOffset.value : Duration.zero;
     Option<_Menu> option(_Menu menu, String label, IconData icon, [String? detail]) =>
         Option(value: menu, label: label, icon: icon, detail: detail);
 
@@ -335,13 +347,12 @@ class PlayerMenu {
   );
 
   Future<void> _changeSubtitles(BuildContext context) async {
-    final first = _state.subtitleStream;
     final isTiming = await showPanel<bool>(
       context,
       title: t('subtitle_look'),
       builder: (panel) => SettingList(
         rows: [
-          if (first != null && _playback.canPair(first))
+          if (_playback.canShiftSubtitles)
             SettingRow(
               label: t('subtitle_timing'),
               icon: AppIcons.timer,

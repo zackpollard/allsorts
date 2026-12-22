@@ -26,6 +26,7 @@ class PlaybackRequest {
     required this.delivery,
     this.isForced = false,
     this.kind = MediaType.video,
+    this.areSubtitlesDrawnIn = false,
   });
 
   final String itemId;
@@ -38,6 +39,9 @@ class PlaybackRequest {
 
   /// Whether the original file is played even when the server knows better.
   final bool isForced;
+
+  /// Whether the server draws in subtitles of every kind, also those the app could draw.
+  final bool areSubtitlesDrawnIn;
 }
 
 class PlaybackPlan {
@@ -86,7 +90,8 @@ class PlaybackPlanner {
 
   /// Whether the server draws these subtitles into the picture.
   bool isDrawnIn(MediaStream subtitle) =>
-      subtitle.isTextSubtitleStream == false || _choices.drawnInCodecs.contains(subtitle.codec?.toLowerCase());
+      (subtitle.isTextSubtitleStream == false && !isPgs(subtitle)) ||
+      listDrawnInCodecs(_choices.drawnIn).contains(subtitle.codec?.toLowerCase());
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 
@@ -114,6 +119,7 @@ class PlaybackPlanner {
           audio: request.source.audioStreams.where((stream) => stream.index == request.audioIndex).firstOrNull,
           isConverted: !isCopyAllowed,
           isLive: request.source.isInfiniteStream ?? false,
+          areSubtitlesDrawnIn: request.areSubtitlesDrawnIn,
           choices: _choices,
         ),
         maxStreamingBitrate: request.maxBitrate,

@@ -392,6 +392,7 @@ class Session {
           // Songs change nothing worth loading every list again for, and there are many of them.
           onStopped: () => music.song.value?.isSong ?? false ? null : changes.add(const LibraryChange.watched()),
         ),
+        files: _services.files,
         logger: _services.logger,
         turns: _services.playerTurns,
         streams: _services.openStreams,

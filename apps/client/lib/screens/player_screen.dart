@@ -20,6 +20,7 @@ import 'live_tv/live_controls.dart';
 import 'live_tv/live_remote.dart';
 import 'player/cover.dart';
 import 'player/offer_view.dart';
+import 'player/pgs_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
 import 'player/subtitle_view.dart';
@@ -102,11 +103,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   double get _offerInset => _hasControls ? _controlsHeight : Sizes.gutter;
 
-  /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
-  EdgeInsets get _subtitleInsets {
+  /// Above whatever else is at the bottom, or else [margin], and beside a menu. A button to skip fits beside the
+  /// subtitles.
+  EdgeInsets _subtitleInsets({double margin = 0}) {
     final bottom = _isOfferShown && _player.offer.value is! SkipOffer
         ? _offerInset + OfferView.cardHeight
-        : (_hasControls ? _controlsHeight : SubtitleView.margin);
+        : (_hasControls ? _controlsHeight : margin);
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
@@ -251,11 +253,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onNotice(PlaybackNotice notice) => _say(switch (notice) {
     PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
     PlaybackNotice.qualityLowered => t('player_notice_quality'),
-    PlaybackNotice.subtitlesSlow => t('player_notice_subtitles_slow'),
-    PlaybackNotice.subtitlesFailed => t('player_notice_subtitles'),
+    PlaybackNotice.subtitlesSlow => _withWayOut(t('player_notice_subtitles_slow')),
+    PlaybackNotice.subtitlesFailed => _withWayOut(t('player_notice_subtitles')),
     PlaybackNotice.speedRefused => t('player_notice_speed'),
     PlaybackNotice.startMissed => t('player_notice_start'),
   });
+
+  String _withWayOut(String notice) =>
+      _menu.canDrawInSubtitles ? '$notice. ${t('player_notice_draw_in_subtitles')}' : notice;
 
   void _say(String text) => _services.toasts.show(Toast(text, subject: 'player'));
 
@@ -448,12 +453,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       isReady: _isReady,
                     ),
             if (_isCovered) ?_buildCover(state, queue),
-            if (_isReady && !_isCovered && !_isScrubbing)
+            if (_isReady && !_isCovered && !_isScrubbing) ...[
               Observe(
                 _playback.subtitle,
-                builder: (context, text) =>
-                    SubtitleView(text: text, preferences: _session.preferences, insets: _subtitleInsets),
+                builder: (context, text) => SubtitleView(
+                  text: text,
+                  preferences: _session.preferences,
+                  insets: _subtitleInsets(margin: SubtitleView.margin),
+                ),
               ),
+              ObserveAll(
+                [_playback.subtitlePictures, _services.preferences.pictureShape],
+                builder: (context) => PgsView(
+                  cue: _playback.subtitlePictures.value,
+                  source: state.source,
+                  shape: _services.preferences.pictureShape.value,
+                  insets: _subtitleInsets(),
+                ),
+              ),
+            ],
             if (_isOfferShown)
               Positioned(
                 right: Sizes.gutter,

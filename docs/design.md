@@ -141,7 +141,15 @@ The server converts HDR to ordinary colours well only when tone mapping is turne
 
 ### Subtitles
 
-Text subtitles (SRT, WebVTT) are drawn by the app. Image subtitles (PGS) and styled ones (ASS) start as server burn-in, then move into the app: burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain.
+Text subtitles are drawn by the app, and so are the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
+
+PGS comes from `/Videos/{id}/{source}/Subtitles/{index}/Stream.pgssub` as the disc has it, which can be tens of megabytes for one film. Asked for as a file, it leaves direct play alone in 10.11 and in 12.4.
+
+- The server digs all subtitles of a file out at once, before the first byte comes, and goes on when nobody waits for it any more. Asking again gets there.
+- 12.4 answers with the part that was asked for. 10.11 always sends the whole file, which the app then keeps, up to 96 MB.
+- The app reads on in pieces of 128 KB, 30 seconds ahead. A far jump looks for the place by halving the file, which took 9 requests and 1.3 MB in a file of 57 MB.
+- Decoding a line takes a quarter of a millisecond on a PC and a full screen 5 to 8, so it stays on the main thread. On the TV this has not been measured yet.
+- The segments that say which windows of the screen are in use are passed over. Other players do so too, and nothing in the files we have lies outside of them.
 
 ## Server support
 

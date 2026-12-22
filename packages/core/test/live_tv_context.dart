@@ -104,6 +104,7 @@ class LiveTvContext {
         player: player,
         planner: PlaybackPlanner(client: _client, capabilities: testCapabilities),
         reporter: PlaybackReporter(client: _client, logger: logger, queue: queue),
+        files: FakeFiles(const {}),
         logger: logger,
         relay: relay,
         now: () => now,

@@ -209,8 +209,9 @@ class TestContext {
         {'Type': 'Audio', 'Index': 1, ...firstAudio},
         {'Type': 'Audio', 'Index': 2, ...secondAudio},
         {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
-        {'Type': 'Subtitle', 'Index': 4, 'Codec': 'pgssub', 'IsTextSubtitleStream': false},
+        {'Type': 'Subtitle', 'Index': 4, 'Codec': 'dvdsub', 'IsTextSubtitleStream': false},
         {'Type': 'Subtitle', 'Index': 5, 'Codec': 'ass', 'IsTextSubtitleStream': true, 'Language': 'dan'},
+        {'Type': 'Subtitle', 'Index': 6, 'Codec': 'PGSSUB', 'IsTextSubtitleStream': false},
       ],
     };
     item = BaseItemDto({
@@ -248,6 +249,7 @@ class TestContext {
       player: player,
       planner: PlaybackPlanner(client: client, capabilities: capabilities),
       reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: () => stops++),
+      files: files,
       logger: logger,
       turns: turns,
       streams: streams,
@@ -265,6 +267,7 @@ class TestContext {
   late final FakeServer server;
   late final Playback sut;
   final player = FakePlayer();
+  final files = FakeFiles({});
   final queue = PlayQueue();
   final logger = MemoryLogger();
   final notices = <PlaybackNotice>[];
@@ -1418,7 +1421,7 @@ void main() {
 
       expect(ctx.sut.state.value.subtitleIndex, 4);
       expect(ctx.sut.state.value.audioIndex, 2);
-      expect(ctx.sut.state.value.subtitleStreams, hasLength(4));
+      expect(ctx.sut.state.value.subtitleStreams, hasLength(5));
       expect(ctx.player.sessions, hasLength(1));
     });
   });
@@ -2285,10 +2288,10 @@ void main() {
       expect(profile.codecProfiles.first.conditions.map(describe), contains('Width 1280'));
     });
 
-    for (final (drawnIn, text, isDrawn) in [
-      (DrawnInSubtitles.pictures, 'vtt', ['pgssub']),
-      (DrawnInSubtitles.styled, 'vtt', ['pgssub', 'ass']),
-      (DrawnInSubtitles.all, null, ['pgssub', 'ass', 'subrip']),
+    for (final (drawnIn, delivered, isDrawn) in [
+      (DrawnInSubtitles.pictures, ['vtt', 'pgssub', 'hdmv_pgs_subtitle'], ['dvdsub']),
+      (DrawnInSubtitles.styled, ['vtt', 'pgssub', 'hdmv_pgs_subtitle'], ['dvdsub', 'ass']),
+      (DrawnInSubtitles.all, isEmpty, ['dvdsub', 'pgssub', 'ass', 'subrip']),
     ]) {
       test('has the server draw ${drawnIn.name} subtitles', () {
         final subtitles = mapDeviceProfile(
@@ -2299,7 +2302,7 @@ void main() {
 
         final outside = subtitles.where((subtitle) => subtitle.method == SubtitleDeliveryMethod.external);
         final inside = subtitles.where((subtitle) => subtitle.method == SubtitleDeliveryMethod.encode);
-        expect(outside.firstOrNull?.format, text);
+        expect(outside.map((subtitle) => subtitle.format), delivered);
         expect(inside.map((subtitle) => subtitle.format), containsAll(isDrawn));
         expect(inside.map((subtitle) => subtitle.format).contains('ass'), drawnIn != DrawnInSubtitles.pictures);
       });

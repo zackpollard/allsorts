@@ -9,10 +9,13 @@ import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../report.dart';
+import 'device_profile.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'live_stats.dart';
 import 'open_streams.dart';
+import 'pgs_reader.dart';
+import 'pgs_subtitles.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
@@ -116,6 +119,7 @@ class Playback {
     required VideoPlayer player,
     required PlaybackPlanner planner,
     required PlaybackReporter reporter,
+    required FileReader files,
     required Logger logger,
     PlayerTurns? turns,
     OpenStreams? streams,
@@ -130,6 +134,7 @@ class Playback {
        _shifts = shifts,
        _planner = planner,
        _reporter = reporter,
+       _files = files,
        _logger = logger,
        _turns = turns ?? PlayerTurns(),
        _streams = streams ?? OpenStreams(),
@@ -144,6 +149,7 @@ class Playback {
   final SubtitleShifts? _shifts;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
+  final FileReader _files;
   final Logger _logger;
   final PlayerTurns _turns;
   final OpenStreams _streams;
@@ -155,6 +161,9 @@ class Playback {
   /// How much there is so far of a video that is still being made. What is broadcast now is at its end.
   final reach = Observable(Duration.zero);
   final subtitle = Observable(const SubtitleText());
+
+  /// Takes the place of [subtitle] for subtitles that are pictures.
+  final subtitlePictures = Observable<PgsCue?>(null);
 
   /// How much earlier the subtitles come than their file says. Negative makes them later.
   final subtitleOffset = Observable(Duration.zero);
@@ -235,6 +244,10 @@ class Playback {
   DateTime? _reportedAt;
   Subtitles? _subtitles;
   Subtitles? _secondSubtitles;
+  PgsSubtitles? _pgs;
+
+  /// Whether the server draws in the subtitles that are on although the app could. See [drawInSubtitles].
+  bool _areSubtitlesDrawnIn = false;
   Timer? _subtitleTurn;
 
   /// The position whose subtitles are on screen.
@@ -291,6 +304,7 @@ class Playback {
     _entryId = entryId;
     position.value = reach.value = from;
     subtitleOffset.value = Duration.zero;
+    _areSubtitlesDrawnIn = false;
     final speed = _getSpeedFor(item);
     if (chosen == null) {
       state.value = PlaybackState(
@@ -637,8 +651,9 @@ class Playback {
     }
 
     final wasDrawnIn = _isDrawnIn(state.value.subtitleIndex);
-    final canKeepSecond = index != null && index != state.value.secondSubtitleIndex && !_isDrawnIn(index);
     _keepShift();
+    _areSubtitlesDrawnIn = false;
+    final canKeepSecond = index != state.value.secondSubtitleIndex && _isText(index);
     _set(subtitleIndex: () => index, secondSubtitleIndex: canKeepSecond ? null : () => null);
     _recallShift();
     if (wasDrawnIn || _isDrawnIn(index)) {
@@ -649,9 +664,10 @@ class Playback {
     await _loadSubtitles();
   }
 
-  /// Only subtitles that the app draws can be shown together.
+  /// Only subtitles that the app writes can be shown together.
   Future<void> selectSecondSubtitle(int? index) async {
-    if (index == state.value.secondSubtitleIndex || _isDrawnIn(index)) {
+    final isPair = _isText(state.value.subtitleIndex) && _isText(index);
+    if (index == state.value.secondSubtitleIndex || (index != null && !isPair)) {
       return;
     }
 
@@ -660,7 +676,19 @@ class Playback {
   }
 
   /// Whether a second subtitle can be shown with this one.
-  bool canPair(MediaStream subtitle) => !_planner.isDrawnIn(subtitle);
+  bool canPair(MediaStream subtitle) => !isPgs(subtitle) && !_planner.isDrawnIn(subtitle);
+
+  bool get canShiftSubtitles => state.value.subtitleStream != null && !_isDrawnIn(state.value.subtitleIndex);
+
+  /// Whether someone waits for pictures that the server is still getting out of the file, or cannot get at all.
+  bool get canDrawInSubtitles => _pgs == null && canShiftSubtitles && isPgs(state.value.subtitleStream!);
+
+  /// Has the server draw the subtitles that are on into the picture, which it can do at once. It converts the video for
+  /// that. This holds until other ones are chosen.
+  Future<void> drawInSubtitles() {
+    _areSubtitlesDrawnIn = true;
+    return _open();
+  }
 
   /// See [PlaybackPlanner.findVersion].
   MediaSourceInfo? findVersion(BaseItemDto item) => _planner.findVersion(item);
@@ -736,6 +764,8 @@ class Playback {
   /// always.
   Future<void> selectDelivery(Delivery? delivery) {
     _wanted = delivery;
+    // Nothing can be drawn into the original.
+    _areSubtitlesDrawnIn = _areSubtitlesDrawnIn && delivery != Delivery.original;
     // Whoever chooses for themselves gets the colours that come with it.
     _look = delivery == null ? _HdrLook.unknown : _HdrLook.accepted;
     _beginAtBest(state.value.item, state.value.source);
@@ -999,9 +1029,10 @@ class Playback {
           kind: current.item!.mediaType ?? MediaType.video,
           audioIndex: current.audioIndex,
           subtitleIndex: current.subtitleIndex,
+          areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
           maxBitrate: _bitrateLimit,
           delivery: _delivery,
-          isForced: chosenDelivery == Delivery.original,
+          isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
         ),
         isStale,
       );
@@ -1409,29 +1440,47 @@ class Playback {
     });
   }
 
-  bool _isDrawnIn(int? index) =>
-      index != null && state.value.subtitleStreams.any((stream) => stream.index == index && _planner.isDrawnIn(stream));
+  bool _isDrawnIn(int? index) => index != null && (_areSubtitlesDrawnIn || _isSubtitle(index, _planner.isDrawnIn));
+
+  bool _isText(int? index) => _isSubtitle(index, canPair);
+
+  bool _isSubtitle(int? index, bool Function(MediaStream stream) test) =>
+      state.value.subtitleStreams.any((stream) => stream.index == index && test(stream));
 
   void _clearSubtitles() {
     _subtitleTurn?.cancel();
     _subtitles = null;
     _secondSubtitles = null;
+    _pgs = null;
     subtitle.value = const SubtitleText();
+    subtitlePictures.value = null;
   }
 
   Future<void> _loadSubtitles() async {
     _clearSubtitles();
     final attempt = _attempt;
-    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
+    final PlaybackState(:item, :source, subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     bool isWanted() =>
         attempt == _attempt && first == state.value.subtitleIndex && second == state.value.secondSubtitleIndex;
+    Future<void> load<T>(Future<T> Function() ask, void Function(T loaded) keep) async {
+      final loaded = await _untilReady(ask, isWanted: isWanted);
+      if (isWanted()) {
+        keep(loaded);
+      }
+    }
+
+    Future<Subtitles> readText(int index) =>
+        Subtitles.load(_client, itemId: item!.id!, sourceId: source!.id!, index: index);
+    Future<PgsSubtitles> readPgs(int index) =>
+        PgsSubtitles.load(_client, _files, itemId: item!.id!, sourceId: source!.id!, index: index, now: _now);
 
     try {
       await Future.wait([
         if (first != null && !_isDrawnIn(first))
-          _fetchSubtitles(first, isWanted: isWanted).then((loaded) => isWanted() ? _subtitles = loaded : null),
-        if (second != null)
-          _fetchSubtitles(second, isWanted: isWanted).then((loaded) => isWanted() ? _secondSubtitles = loaded : null),
+          _isSubtitle(first, isPgs)
+              ? load(() => readPgs(first), (loaded) => _pgs = loaded)
+              : load(() => readText(first), (loaded) => _subtitles = loaded),
+        if (second != null) load(() => readText(second), (loaded) => _secondSubtitles = loaded),
       ]);
     } on Exception catch (error, stack) {
       _logger.error('Subtitles failed', error, stack);
@@ -1446,13 +1495,11 @@ class Playback {
 
   /// The server takes minutes to find the subtitles in a large file. It carries on when we stop
   /// waiting for the answer, so asking again gets there.
-  Future<Subtitles> _fetchSubtitles(int index, {required bool Function() isWanted}) async {
-    final itemId = state.value.item!.id!;
-    final sourceId = state.value.source!.id!;
+  Future<T> _untilReady<T>(Future<T> Function() load, {required bool Function() isWanted}) async {
     for (var tries = 1; ; tries++) {
       final askedAt = _now();
       try {
-        return await Subtitles.load(_client, itemId: itemId, sourceId: sourceId, index: index);
+        return await load();
       } on ServerUnreachable {
         final isBusy = _now().difference(askedAt) >= busyServerDelay;
         if (!isBusy || !isWanted() || tries >= subtitleTries) {
@@ -1481,7 +1528,16 @@ class Playback {
       second: SubtitleWords.join([?second?.top, ?second?.main]),
     );
 
-    final changes = [_subtitles?.changeAfter(moment), _secondSubtitles?.changeAfter(moment)].nonNulls;
+    if (_pgs case final PgsSubtitles pgs) {
+      subtitlePictures.value = pgs.at(moment);
+      unawaited(_readPgs(pgs));
+    }
+
+    final changes = [
+      _subtitles?.changeAfter(moment),
+      _secondSubtitles?.changeAfter(moment),
+      _pgs?.changeAfter(moment),
+    ].nonNulls;
     if (changes.isEmpty || state.value.phase != PlaybackPhase.playing || state.value.isStalled || isSeeking.value) {
       return;
     }
@@ -1489,6 +1545,25 @@ class Playback {
     final next = changes.reduce((a, b) => a < b ? a : b) - offset;
     if (next - position.value < subtitleLookahead) {
       _subtitleTurn = Timer((next - _shownAt) * (1 / _pace), () => _showSubtitle(next));
+    }
+  }
+
+  /// Has the pictures ready for what comes next.
+  Future<void> _readPgs(PgsSubtitles pgs) async {
+    Duration moment() => _shownAt + subtitleOffset.value;
+    try {
+      while (await pgs.follow(moment()) && pgs == _pgs) {
+        // While nothing changes on screen, the next change stays planned as it is.
+        if (pgs.at(moment()) != subtitlePictures.value) {
+          _showSubtitle(_shownAt);
+        }
+      }
+    } on Exception catch (error, stack) {
+      _logger.error('Subtitles lost', error, stack);
+      if (pgs == _pgs) {
+        _clearSubtitles();
+        _notices.add(PlaybackNotice.subtitlesFailed);
+      }
     }
   }
 
