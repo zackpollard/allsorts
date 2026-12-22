@@ -28,6 +28,9 @@ const stallLimit = Duration(seconds: 15);
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);
 
+/// How long the next channel waits for the server to be done with the last one.
+const tunerReturnLimit = Duration(seconds: 3);
+
 /// Shown between two episodes.
 const upNextCountdown = Duration(seconds: 8);
 

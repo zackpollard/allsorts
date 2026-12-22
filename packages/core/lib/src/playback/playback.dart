@@ -563,11 +563,16 @@ class Playback {
     _subtitles = null;
     subtitle.value = '';
     unawaited(events?.cancel());
+    Future<void>? report;
     if (plan != null) {
       final snapshot = _snapshot(plan, of: state.value, entryId: _entryId);
-      unawaited(wasStarted ? _reporter.stop(snapshot) : _reporter.abandon(snapshot));
+      report = wasStarted ? _reporter.stop(snapshot) : _reporter.abandon(snapshot);
     }
     await _turns.take(() async => session?.close());
+    // This report is what gives the tuner back, and the server may have no other for the next channel.
+    if (plan?.source.liveStreamId != null) {
+      await report!.timeout(tunerReturnLimit, onTimeout: () {});
+    }
   }
 
   /// What a channel offers is only known once the server has tuned in.
