@@ -160,6 +160,15 @@ void main() {
     });
   });
 
+  test('measures a photo with a lot written in front of it', () async {
+    // The facts of a picture come in pieces of at most 64 KB.
+    final note = [0xff, 0xe2, 0xff, 0xff, ...Uint8List(0xfffd)];
+    final photo = [0xff, 0xd8, ...note, ...note, 0xff, 0xc0, 0, 17, 8, 0x01, 0x90, 0x02, 0x58, 3, 0, 0, 0, 0];
+    final sut = await openEpub(newNovel(extra: {'OEBPS/photo.jpg': photo}));
+
+    expect(await sut.getPictureSize('OEBPS/photo.jpg'), (width: 600, height: 400));
+  });
+
   group('places', () {
     test('are counted as the official app does', () async {
       // It counts steps of 1024 characters, starting anew in each file: 3, 1 and 2 here.

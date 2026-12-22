@@ -5,17 +5,27 @@ import 'zip_archive.dart';
 
 typedef PictureSize = ({int width, int height});
 
-/// Enough of a picture's file to find its size.
-const _start = 48 * 1024;
+/// How much of a picture's file to look through for its size. The first is enough for nearly all, but a photo
+/// can have another photo and a description of its colours in front.
+const _starts = [48 * 1024, 1024 * 1024];
 
 /// Finds out how large a picture in a book is without reading all of it. Null when it is broken or does not say.
 Future<PictureSize?> measurePicture(ZipArchive archive, ZipEntry entry) async {
   try {
-    return readPictureSize(await archive.readStart(entry, _start));
+    for (final length in _starts) {
+      final start = await archive.readStart(entry, length);
+      final size = readPictureSize(start);
+      if (size != null || !_isJpeg(start) || start.length < length) {
+        return size;
+      }
+    }
   } on BookException {
-    return null;
+    // Whoever turns to it is told.
   }
+  return null;
 }
+
+bool _isJpeg(Uint8List bytes) => bytes.length > 1 && bytes[0] == 0xff && bytes[1] == 0xd8;
 
 /// Finds out how large a picture is from the first bytes of its file. Null when they do not say.
 PictureSize? readPictureSize(Uint8List bytes) {
@@ -44,7 +54,7 @@ PictureSize? readPictureSize(Uint8List bytes) {
     return _readWebp(bytes, data);
   }
 
-  return starts(const [0xff, 0xd8]) ? _readJpeg(bytes, data) : null;
+  return _isJpeg(bytes) ? _readJpeg(bytes, data) : null;
 }
 
 PictureSize? _readWebp(Uint8List bytes, ByteData data) => switch (bytes[15]) {
