@@ -8,14 +8,19 @@ const _connectTimeout = Duration(seconds: 10);
 
 /// Opens the server's event socket.
 class IoSocketConnector implements ApiSocketConnector {
-  const IoSocketConnector();
+  const IoSocketConnector({Duration timeout = _connectTimeout}) : _timeout = timeout;
+
+  final Duration _timeout;
 
   @override
   Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+    final address = uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws');
+    final opening = WebSocket.connect('$address', headers: headers);
     try {
-      final address = uri.replace(scheme: uri.scheme == 'https' ? 'wss' : 'ws');
-      return _IoSocket(await WebSocket.connect('$address', headers: headers).timeout(_connectTimeout));
+      return _IoSocket(await opening.timeout(_timeout));
     } on TimeoutException {
+      // It may still open later, when nobody is waiting for it any more.
+      unawaited(opening.then<void>((socket) => socket.close(), onError: (_) {}));
       throw const ServerUnreachable('No answer in time');
     } on IOException catch (error) {
       throw ServerUnreachable('$error');
