@@ -1,0 +1,125 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+class _FakeTransport implements ApiTransport {
+  _FakeTransport(this.response);
+
+  final ApiResponse response;
+  final requests = <ApiRequest>[];
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async {
+    requests.add(request);
+    return response;
+  }
+}
+
+const _identity = ClientIdentity(client: 'Client', version: '1.0', device: 'Zoë\'s "TV"', deviceId: 'abc');
+
+JellyfinClient newClient({String baseUrl = 'http://server:8096', ApiTransport? transport, String? token}) =>
+    JellyfinClient(
+      baseUrl: Uri.parse(baseUrl),
+      identity: _identity,
+      transport: transport ?? _FakeTransport(const ApiResponse(204)),
+      token: token,
+    );
+
+void main() {
+  group('authorization', () {
+    test('leaves the token out before sign-in', () {
+      expect(newClient().authorization, isNot(contains('Token')));
+    });
+
+    test('escapes quotes and non-ASCII device names', () {
+      expect(newClient(token: 't').authorization, contains('Device="Zo%C3%AB\'s%20%22TV%22"'));
+    });
+  });
+
+  group('resolve', () {
+    for (final baseUrl in ['http://server/jellyfin', 'http://server/jellyfin/']) {
+      test('keeps the path of $baseUrl', () {
+        expect('${newClient(baseUrl: baseUrl).resolve('/Items')}', 'http://server/jellyfin/Items');
+      });
+    }
+
+    test('repeats list parameters and drops null and empty ones', () {
+      final uri = newClient().resolve('/Items', {
+        'ids': ['a', 'b'],
+        'none': null,
+        'empty': <String>[],
+      });
+
+      expect('$uri', 'http://server:8096/Items?ids=a&ids=b');
+    });
+
+    test('keeps a query already in the path', () {
+      expect(
+        '${newClient().resolve('/videos/1/master.m3u8?a=1', {'b': 2})}',
+        'http://server:8096/videos/1/master.m3u8?a=1&b=2',
+      );
+    });
+
+    test('keeps escaped path segments escaped', () {
+      expect(
+        '${newClient().resolve('/Genres/${Uri.encodeComponent('Rock/Pop')}')}',
+        'http://server:8096/Genres/Rock%2FPop',
+      );
+    });
+  });
+
+  group('resolveWithToken', () {
+    test('adds the token as ApiKey', () {
+      expect('${newClient(token: 't').resolveWithToken('/a')}', 'http://server:8096/a?ApiKey=t');
+    });
+
+    test('keeps the ApiKey the server already put there', () {
+      expect('${newClient(token: 't').resolveWithToken('/a?ApiKey=other')}', 'http://server:8096/a?ApiKey=other');
+    });
+  });
+
+  group('operations', () {
+    test('sends only the parameters given', () async {
+      final transport = _FakeTransport(const ApiResponse(200, {'Items': [], 'TotalRecordCount': 0}));
+
+      await newClient(
+        transport: transport,
+      ).library.getItems(includeItemTypes: [BaseItemKind.movie, BaseItemKind.series], limit: 5);
+
+      expect(transport.requests.single.method, 'GET');
+      expect(transport.requests.single.uri.queryParametersAll, {
+        'includeItemTypes': ['Movie', 'Series'],
+        'limit': ['5'],
+      });
+    });
+
+    test('throws RequestRejected on an error status', () {
+      final client = newClient(transport: _FakeTransport(const ApiResponse(401)));
+
+      expect(
+        client.library.getItems(),
+        throwsA(isA<RequestRejected>().having((e) => e.isUnauthorized, 'isUnauthorized', isTrue)),
+      );
+    });
+
+    test('throws FormatException when the body is missing', () {
+      final client = newClient(transport: _FakeTransport(const ApiResponse(200)));
+
+      expect(client.library.getItems(), throwsFormatException);
+    });
+  });
+
+  group('models', () {
+    test('read unknown enum values and missing fields without failing', () {
+      const item = BaseItemDto({'Type': 'Hologram', 'People': null, 'RunTimeTicks': 10.0});
+
+      expect(item.type?.value, 'Hologram');
+      expect(item.people, isEmpty);
+      expect(item.runTimeTicks, 10);
+      expect(item.name, isNull);
+    });
+
+    test('write only the fields given', () {
+      expect(AuthenticateUserByName.of(username: 'zed').json, {'Username': 'zed'});
+    });
+  });
+}
