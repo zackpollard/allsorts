@@ -1,5 +1,6 @@
 const appName = 'Allsorts';
 const appVersion = devBridgeUrl == '' ? '0.1.0' : '0.1.0 (development)';
+const sourceAddress = 'github.com/zackpollard/allsorts';
 
 /// Address of `tool/device/bridge.py` on the developer's PC. Empty in real builds,
 /// which removes the bridge from the app.

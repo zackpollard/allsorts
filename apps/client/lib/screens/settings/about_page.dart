@@ -20,7 +20,7 @@ class AboutPage extends StatelessWidget {
   Widget build(BuildContext context) => SettingsPage(
     title: appName,
     detail: t('about_version', {'version': appVersion, 'device': ServicesScope.of(context).platform.deviceName}),
-    text: t('about_text', {'app': appName}),
+    text: t('about_text', {'app': appName, 'address': sourceAddress}),
     rows: [
       SettingRow(
         label: t('licences'),

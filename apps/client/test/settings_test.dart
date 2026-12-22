@@ -369,6 +369,13 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says where the code is', (tester) async {
+      final ctx = await _open(tester, 'About Allsorts', const {});
+
+      expect(find.textContaining('github.com/zackpollard/allsorts'), findsOneWidget);
+      await ctx.finish();
+    });
+
     test('has the licences of what we add ourselves', () async {
       final own = await readOwnLicences().toList();
 

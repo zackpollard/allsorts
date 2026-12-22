@@ -11,7 +11,7 @@
   "about_released": "Released",
   "about_studios": "Studios",
   "about_tags": "Tags",
-  "about_text": "{app} is an app for Jellyfin, the free media server. It isn't made by the people behind Jellyfin.",
+  "about_text": "{app} is an app for Jellyfin, the free media server. It isn't made by the people behind Jellyfin. The code is open to everyone, under the Mozilla Public License 2.0: {address}",
   "about_trailer": "Trailer",
   "about_trailer_elsewhere": "Only on YouTube, which this app can't play. On your phone, open {address}",
   "about_version": "Version {version}, on {device}",
