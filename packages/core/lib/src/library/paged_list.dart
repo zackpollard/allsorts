@@ -29,7 +29,7 @@ class PagedList<T> {
   final _loading = <int, Future<void>>{};
   final _failed = <int>{};
 
-  /// Answers from before the last [refresh] come too late.
+  /// Answers from before the last [refresh] come too late. Whoever waits for one gets the new version.
   int _version = 0;
 
   /// Changes whenever a page arrives.
@@ -74,13 +74,13 @@ class PagedList<T> {
     try {
       final result = await _load(page * _pageSize, _pageSize);
       if (version != _version) {
-        return;
+        return await ensure(page * _pageSize);
       }
 
       _receive(page, result.items, total: result.total);
     } on Exception catch (error) {
       if (version != _version) {
-        return;
+        return ensure(page * _pageSize);
       }
 
       _failure = error;

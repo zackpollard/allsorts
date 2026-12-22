@@ -43,9 +43,8 @@ void main() {
     sut.refresh();
     holds.first.complete();
     await first;
-    await sut.ensure(0);
 
-    expect(sut[0], 1);
+    expect(sut[0], 1, reason: 'whoever waited for the page has it');
   });
 
   test('holds only what is near in a list of thousands, and loads the rest again', () async {
