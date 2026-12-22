@@ -33,6 +33,7 @@ export 'src/library/item_facts.dart';
 export 'src/library/item_filters.dart';
 export 'src/library/item_query.dart';
 export 'src/library/library.dart';
+export 'src/library/lineups.dart';
 export 'src/library/list_settings.dart';
 export 'src/library/paged_list.dart';
 export 'src/library/playlists.dart';
