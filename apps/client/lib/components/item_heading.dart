@@ -23,7 +23,7 @@ class ItemHeading extends StatelessWidget {
         : item.episodeTitle;
     final facts = [
       if (item.type == BaseItemKind.program) ...[
-        if (formatAiring(item, now: ServicesScope.of(context).now()) case final String time) ShortFact(time),
+        if (formatAiring(item, now: SessionScope.of(context).liveTv.now()) case final String time) ShortFact(time),
         if (item.channelName case final String channel) ShortFact(channel),
       ],
       ...formatFacts(item),

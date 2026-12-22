@@ -147,7 +147,9 @@ class _ClockState extends State<_Clock> {
     builder: (context, position) {
       final state = widget.playback.state.value;
       final now = ServicesScope.of(context).now();
-      final left = state.isLive ? Duration.zero : TimelineSpan.of(widget.playback, now: now).end - position;
+      final left = state.isLive
+          ? Duration.zero
+          : TimelineSpan.of(widget.playback, now: SessionScope.of(context).liveTv.now()).end - position;
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(

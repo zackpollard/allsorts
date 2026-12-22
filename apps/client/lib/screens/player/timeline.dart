@@ -50,7 +50,7 @@ class _TimelineState extends State<Timeline> {
       child: ObserveAll(
         [_playback.position, _playback.reach, widget.scrubber.target, widget.player.chapters],
         builder: (context) {
-          final now = ServicesScope.of(context).now();
+          final now = SessionScope.of(context).liveTv.now();
           final target = widget.scrubber.target.value;
           final programme = widget.programme;
           final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);

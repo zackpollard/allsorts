@@ -60,6 +60,22 @@ Map<String, Object?> newRecording(LiveTvServer server) => {
   'Status': 'InProgress',
 };
 
+/// Two minutes have come in so far.
+class FakeRelay implements PlaylistRelay {
+  @override
+  Future<String> read(Uri uri) async => uri.path.endsWith('master.m3u8')
+      ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
+      : [
+          '#EXTM3U',
+          '#EXT-X-TARGETDURATION:3',
+          for (var i = 0; i < 40; i++) ...['#EXTINF:3.0, nodesc', 'x$i.ts?x=1'],
+          '',
+        ].join('\n');
+
+  @override
+  Future<Uri> offer(Future<String> Function() list) async => Uri.parse('http://127.0.0.1/list.m3u8');
+}
+
 /// A server with channels 1 to [channels]. On each, a programme of an hour starts every full hour. The one on
 /// channel 2 that starts in the third hour has the id `2-3`.
 class LiveTvServer {
@@ -67,8 +83,11 @@ class LiveTvServer {
     WidgetTester tester, {
     this.channels = 12,
     bool canRecord = true,
+
+    /// How far the clock of this device is behind.
+    Duration ahead = Duration.zero,
     Map<String, Object?> answers = const {},
-  }) : start = tester.binding.clock.now() {
+  }) : start = tester.binding.clock.now().add(ahead) {
     context = TestContext(tester, {
       'GET /UserViews': newPage([
         {'Id': 'tv', 'Name': 'Live TV', 'Type': 'UserView', 'CollectionType': 'livetv'},
@@ -80,8 +99,8 @@ class LiveTvServer {
         'Name': 'Zed',
         'Policy': {'EnableLiveTvAccess': true, 'EnableLiveTvManagement': canRecord, 'EnableMediaPlayback': true},
       },
-      'GET /LiveTv/GuideInfo': {
-        'StartDate': start.toUtc().toIso8601String(),
+      'GET /LiveTv/GuideInfo': (ApiRequest request) => {
+        'StartDate': tester.binding.clock.now().add(ahead).toUtc().toIso8601String(),
         'EndDate': start.add(const Duration(days: 7)).toUtc().toIso8601String(),
       },
       'GET /LiveTv/Channels': _getChannels,

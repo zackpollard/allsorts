@@ -1,5 +1,6 @@
 import 'package:client/components/message_panel.dart';
 import 'package:client/constants.dart';
+import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,17 +23,21 @@ void main() {
 
   testWidgets('asks again how far the guide goes when that failed', (tester) async {
     final server = LiveTvServer(tester);
-    final info = server.context.server.answers['GET /LiveTv/GuideInfo'];
-    server.context.server.answers['GET /LiveTv/GuideInfo'] = 500;
+    final answers = server.context.server.answers;
+    final info = answers['GET /LiveTv/GuideInfo'];
+    answers['GET /LiveTv/GuideInfo'] = 500;
     final ctx = await server.open();
-    final asked = ctx.server.to('/LiveTv/GuideInfo').length;
-    server.context.server.answers['GET /LiveTv/GuideInfo'] = info;
+    answers['GET /LiveTv/GuideInfo'] = info;
+    final lastDay = describeDay(server.start.add(const Duration(days: 6)), today: server.start);
 
+    await ctx.press([up, select]);
+    expect(find.text(t('tomorrow')), findsOneWidget);
+    expect(find.text(lastDay), findsNothing);
+    await ctx.back();
     await ctx.settle(guideTick);
-    expect(ctx.server.to('/LiveTv/GuideInfo'), hasLength(asked + 1));
-    await ctx.settle(guideTick);
+    await ctx.press([select]);
 
-    expect(ctx.server.to('/LiveTv/GuideInfo'), hasLength(asked + 1));
+    expect(find.text(lastDay), findsOneWidget);
     await ctx.finish();
   });
 

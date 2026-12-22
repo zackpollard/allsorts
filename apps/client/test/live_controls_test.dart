@@ -1,6 +1,7 @@
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/live_controls.dart';
+import 'package:client/screens/player/timeline.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,20 @@ void main() {
     expect(find.text('Show 1-0'), findsOneWidget);
     expect(find.textContaining('Show 1-1'), findsOneWidget);
     expect(ctx.platform.player.sessions.single.log, isNot(contains('pause')));
+    await ctx.finish();
+  });
+
+  testWidgets('the line of the programme goes by the clock of the server', (tester) async {
+    final server = LiveTvServer(tester, ahead: const Duration(hours: 1));
+    server.context.platform.relay = FakeRelay();
+    final ctx = await watch(server);
+
+    await ctx.press([select]);
+
+    expect(find.text('Show 1-0'), findsOneWidget);
+    final track = tester.widget<TimelineTrack>(find.byType(TimelineTrack));
+    // It began ten minutes ago, and the picture is at the first of the two minutes that have come in.
+    expect(track.span.shareOf(track.position), closeTo(8 / 60, 0.01));
     await ctx.finish();
   });
 

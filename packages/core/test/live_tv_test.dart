@@ -111,6 +111,71 @@ void main() {
         expect(end, server.add(const Duration(days: 7)));
       });
     }
+
+    LiveTvContext anHourBehind() => LiveTvContext(
+      answers: {
+        'GET /LiveTv/GuideInfo': {'StartDate': '2026-05-01T13:10:00Z'},
+      },
+    );
+
+    test('is set once the server can be heard, before anyone opens the guide', () async {
+      final ctx = anHourBehind();
+      expect(ctx.liveTv.now(), ctx.now);
+
+      ctx.events.open();
+      await pumpEventQueue();
+
+      expect(ctx.liveTv.now(), DateTime.utc(2026, 5, 1, 13, 10));
+      await ctx.events.close();
+    });
+
+    test('is set at once when the server was heard before', () async {
+      final ctx = anHourBehind();
+      ctx.events.open();
+      await pumpEventQueue();
+
+      ctx.liveTv;
+      await pumpEventQueue();
+
+      expect(ctx.liveTv.now(), DateTime.utc(2026, 5, 1, 13, 10));
+      await ctx.events.close();
+    });
+
+    for (final (name, passed, expected) in [
+      ('goes on from there', const Duration(minutes: 5), DateTime.utc(2026, 5, 1, 13, 15)),
+      ('is trusted again once the device puts it right', Duration.zero, DateTime.utc(2026, 5, 1, 13, 15)),
+    ]) {
+      test(name, () async {
+        final ctx = anHourBehind();
+        await ctx.liveTv.getGuideEnd();
+
+        ctx
+          ..elapsed = passed
+          ..now = passed == Duration.zero ? DateTime.utc(2026, 5, 1, 13, 15) : ctx.now.add(passed);
+
+        expect(ctx.liveTv.now(), expected);
+      });
+    }
+
+    test('is not asked for by someone who may not watch channels', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /Users/Me': {
+            'Id': 'u1',
+            'Policy': {'EnableLiveTvAccess': false},
+          },
+        },
+      );
+      await ctx.profile.load();
+
+      ctx.liveTv;
+      ctx.events.open();
+      await pumpEventQueue();
+
+      expect(ctx.events.isConnected.value, isTrue);
+      expect(ctx.server.to('/LiveTv/GuideInfo'), isEmpty);
+      await ctx.events.close();
+    });
   });
 
   group('lists', () {

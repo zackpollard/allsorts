@@ -154,7 +154,7 @@ class Session {
     preferences: preferences,
     logger: _services.logger,
     recordings: liveTv.revision,
-    now: _services.now,
+    now: liveTv.now,
   );
 
   late final arrangement = LibraryArrangement(client: client, profile: profile);
@@ -250,6 +250,7 @@ class Session {
     profile: profile,
     events: events,
     logger: _services.logger,
+    steady: () => _sinceStart.elapsed,
     now: _services.now,
   );
 

@@ -22,16 +22,26 @@ class LiveTv {
     required Profile profile,
     required ServerEvents events,
     required Logger logger,
+    required Duration Function() steady,
     DateTime Function()? now,
   }) : _client = client,
        _userId = userId,
        _profile = profile,
        _logger = logger,
+       _steady = steady,
        _now = now ?? DateTime.now,
        settings = GuideSettings(profile) {
     events.all.where((event) => _timerEvents.contains(event.type)).listen((_) => _changeSoon());
     // Whatever was said while the line was down is lost.
-    events.isConnected.listen((isConnected) => isConnected ? _changeSoon() : null);
+    events.isConnected.listen((isConnected) {
+      if (isConnected) {
+        _changeSoon();
+        unawaited(_setClock());
+      }
+    });
+    if (events.isConnected.value) {
+      unawaited(_setClock());
+    }
   }
 
   static const _timerEvents = {
@@ -48,6 +58,9 @@ class LiveTv {
   final Profile _profile;
   final Logger _logger;
   final DateTime Function() _now;
+
+  /// Goes on evenly, also when the clock of this device is set.
+  final Duration Function() _steady;
   final GuideSettings settings;
 
   /// Changes whenever something else may be recorded than before, so lists know to reload.
@@ -57,12 +70,35 @@ class LiveTv {
   /// How far this device's clock is behind the server's.
   Duration _behind = Duration.zero;
 
+  /// What [_zero] was when that was found out.
+  late DateTime _knownZero = _zero;
+
+  /// When [_steady] began, by this device's clock. Moves when that is set, which a TV may do some time after it
+  /// was switched on.
+  DateTime get _zero => _now().subtract(_steady());
+
   /// The server lets administrators do everything, whatever else it says about them.
   bool get canRecord =>
       (_profile.policy?.isAdministrator ?? false) || (_profile.policy?.enableLiveTvManagement ?? false);
 
   /// The time on the server, which is what the guide goes by.
-  DateTime now() => _now().add(_behind);
+  DateTime now() {
+    final wasSet = _zero.difference(_knownZero).abs() >= clockTolerance;
+    return wasSet ? _now() : _now().add(_behind);
+  }
+
+  /// Lists and lines of time are off by as much as the clock of this device, so nobody has to open the guide for this.
+  Future<void> _setClock() async {
+    if (!(_profile.policy?.enableLiveTvAccess ?? true)) {
+      return;
+    }
+
+    try {
+      await getGuideEnd();
+    } on Exception catch (error) {
+      _logger.debug('Could not find out what time it is on the server: $error');
+    }
+  }
 
   /// The server only names what changed by numbers nobody else knows, and one rule for a series brings
   /// hundreds of messages. So wait until it is quiet, then look again.
@@ -78,6 +114,7 @@ class LiveTv {
     final info = await _client.liveTv.getGuideInfo();
     final offset = (info.startDate ?? now()).difference(_now());
     _behind = offset.abs() < clockTolerance ? Duration.zero : offset;
+    _knownZero = _zero;
     return info.endDate ?? now().add(guideReach);
   }
 

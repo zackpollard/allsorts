@@ -218,6 +218,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('shows how far a programme is by the clock of the server', (tester) async {
+    final ahead = tester.binding.clock.now().add(const Duration(hours: 1));
+    String at(int minutes) => ahead.add(Duration(minutes: minutes)).toUtc().toIso8601String();
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['livetv']),
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Policy': {'EnableLiveTvAccess': true},
+      },
+      'GET /LiveTv/GuideInfo': {'StartDate': at(0)},
+      'GET /LiveTv/Programs/Recommended': newPage([
+        {'Id': 'p', 'Name': 'News', 'Type': 'Program', 'StartDate': at(-15), 'EndDate': at(15)},
+      ]),
+    });
+    await ctx.start();
+    await ctx.settle();
+
+    expect(tester.widget<ProgressLine>(find.byType(ProgressLine)).progress, closeTo(0.5, 0.01));
+    await ctx.finish();
+  });
+
   testWidgets('loads again once the line to the server is back', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();

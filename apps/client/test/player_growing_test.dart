@@ -7,22 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
-
-/// Two minutes have come in so far.
-class _Relay implements PlaylistRelay {
-  @override
-  Future<String> read(Uri uri) async => uri.path.endsWith('master.m3u8')
-      ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
-      : [
-          '#EXTM3U',
-          '#EXT-X-TARGETDURATION:3',
-          for (var i = 0; i < 40; i++) ...['#EXTINF:3.0, nodesc', 'x$i.ts?x=1'],
-          '',
-        ].join('\n');
-
-  @override
-  Future<Uri> offer(Future<String> Function() list) async => Uri.parse('http://127.0.0.1/list.m3u8');
-}
+import 'live_tv_server.dart';
 
 void main() {
   /// Something that is being broadcast now. It takes half an hour, and began two minutes ago.
@@ -54,7 +39,7 @@ void main() {
   }
 
   testWidgets('a running recording starts at its beginning, and offers the way to live', (tester) async {
-    final ctx = await play(tester, BaseItemKind.recording, relay: _Relay());
+    final ctx = await play(tester, BaseItemKind.recording, relay: FakeRelay());
     expect(find.text('0:00'), findsOneWidget);
     expect(find.textContaining('-2:0'), findsOneWidget);
     expect(find.textContaining('Ends at'), findsOneWidget);
@@ -69,7 +54,7 @@ void main() {
   });
 
   testWidgets('the mark of a running recording stops at what there is, and says it is live', (tester) async {
-    final ctx = await play(tester, BaseItemKind.recording, relay: _Relay());
+    final ctx = await play(tester, BaseItemKind.recording, relay: FakeRelay());
 
     for (var i = 0; i < 6; i++) {
       await tester.sendKeyEvent(right);
@@ -85,7 +70,7 @@ void main() {
   });
 
   testWidgets('a channel can be wound back', (tester) async {
-    final ctx = await play(tester, BaseItemKind.tvChannel, relay: _Relay());
+    final ctx = await play(tester, BaseItemKind.tvChannel, relay: FakeRelay());
     ctx.platform.player.sessions.last.position = const Duration(minutes: 2);
     await ctx.settle();
     expect(find.text('Live'), findsOneWidget);
@@ -109,7 +94,7 @@ void main() {
   });
 
   testWidgets('goes by the clock when it is given the programme', (tester) async {
-    final ctx = await play(tester, BaseItemKind.tvChannel, relay: _Relay());
+    final ctx = await play(tester, BaseItemKind.tvChannel, relay: FakeRelay());
     final session = ctx.session;
     final now = tester.binding.clock.now();
     final scrubber = Scrubber(player: session.player, profile: session.profile);

@@ -60,7 +60,7 @@ class ItemCard extends StatelessWidget {
   Caption _caption(BuildContext context) => item.isProgramme || item.isRecordingNow
       ? (
           title: item.name ?? '',
-          detail: _join([formatAiring(item, now: ServicesScope.of(context).now()), item.channelName]),
+          detail: _join([formatAiring(item, now: SessionScope.of(context).liveTv.now()), item.channelName]),
         )
       : caption(item);
 
@@ -133,10 +133,9 @@ class ItemPicture extends StatelessWidget {
     return item.unplayedCount > 0 ? _Count(item.unplayedCount) : null;
   }
 
-  static DateTime _now(BuildContext context) => ServicesScope.of(context).now();
-
-  double? _progress(BuildContext context) =>
-      item.isProgramme || item.isRecordingNow ? item.airingProgress(_now(context)) : item.progress;
+  double? _progress(BuildContext context) => item.isProgramme || item.isRecordingNow
+      ? item.airingProgress(SessionScope.of(context).liveTv.now())
+      : item.progress;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -151,7 +150,11 @@ class ItemPicture extends StatelessWidget {
       ),
       if (_mark case final Widget mark) PositionedDirectional(top: 8, end: 8, child: mark),
       if (item.isMissing)
-        PositionedDirectional(top: 8, start: 8, child: _Tag(t(item.isUnaired(_now(context)) ? 'unaired' : 'missing'))),
+        PositionedDirectional(
+          top: 8,
+          start: 8,
+          child: _Tag(t(item.isUnaired(ServicesScope.of(context).now()) ? 'unaired' : 'missing')),
+        ),
       if (_progress(context) case final double progress)
         Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
     ],
