@@ -44,7 +44,8 @@ class HomeShell extends StatelessWidget {
         message: _describe(error),
         onRetry: retry,
         otherActions: [
-          if (error is ServerUnreachable)
+          // A server that knows nobody here may be another one at the old address.
+          if (error is ServerUnreachable || (error is RequestRejected && error.isUnauthorized))
             RowAction(
               label: t('server_find'),
               icon: AppIcons.search,
@@ -65,10 +66,19 @@ class HomeShell extends StatelessWidget {
       error is RequestRejected && error.statusCode == 403 ? t('error_refused') : describeError(error);
 
   Future<void> _findServer(BuildContext context, VoidCallback retry) async {
-    final server = await findServer(context, SessionScope.of(context).account);
-    if (server != null && context.mounted) {
-      retry();
+    final accounts = ServicesScope.of(context).accounts;
+    final account = SessionScope.of(context).account;
+    final server = await findServer(context, account);
+    if (server == null || !context.mounted) {
+      return;
     }
+
+    if (server.id != account.serverId) {
+      return openSignIn(context, server);
+    }
+
+    retry();
+    accounts.startOver();
   }
 }
 

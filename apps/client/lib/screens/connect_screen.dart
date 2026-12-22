@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../app.dart';
 import '../components/option_menu.dart';
 import '../components/spinner.dart';
 import '../i18n.dart';
@@ -11,7 +10,6 @@ import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'find_server.dart';
-import 'sign_in_screen.dart';
 
 sealed class _Choice {
   const _Choice();
@@ -68,10 +66,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Future<void> _choose(_Choice choice) async {
     switch (choice) {
       case _Known(:final account):
-        final server = await findServer(context, account);
-        if (server != null && mounted) {
-          await _signIn(server);
-        }
+        await signInOnServerOf(context, account);
       case _Found(:final address):
         await _connect(address);
       case _Typed():
@@ -96,7 +91,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       final server = await ServerConnector(_services.transport, _services.logger).connect(address);
       if (mounted) {
         setState(() => _isConnecting = false);
-        await _signIn(server);
+        await openSignIn(context, server);
       }
     } on ConnectException catch (error) {
       _services.logger.debug('$error');
@@ -108,9 +103,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
       }
     }
   }
-
-  Future<void> _signIn(ServerInfo server) =>
-      Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server)));
 
   @override
   Widget build(BuildContext context) {

@@ -177,14 +177,18 @@ class AccountStore {
   Future<void> expire(String token) =>
       _setAll([for (final other in all.value) other.token == token ? other.copyWith(token: () => null) : other]);
 
-  /// Everyone on [server] reaches it at its new address from now on. Whoever is watching starts over.
-  Future<void> moveServer(ServerInfo server) async {
-    await _setAll([
-      for (final other in all.value)
-        other.serverId == server.id ? other.copyWith(serverName: server.name, baseUrl: server.baseUrl) : other,
-    ]);
-    if (active.value?.serverId == server.id) {
-      active.value = find(active.value!.id);
+  /// Everyone on [server] reaches it at its new address from now on. Whoever is watching only does after [startOver],
+  /// because that takes the screens with it.
+  Future<void> moveServer(ServerInfo server) => _setAll([
+    for (final other in all.value)
+      other.serverId == server.id ? other.copyWith(serverName: server.name, baseUrl: server.baseUrl) : other,
+  ]);
+
+  /// Lets whoever is watching go to where their server is now, if it has moved.
+  void startOver() {
+    final known = find(active.value?.id);
+    if (known?.baseUrl != active.value?.baseUrl) {
+      active.value = known;
     }
   }
 

@@ -350,7 +350,10 @@ void main() {
 
   testWidgets('someone the server has signed out stays on the list', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
-    ctx.server.answers['GET /Users/Me'] = 401;
+    ctx.server.answers.addAll({
+      'GET /Users/Me': 401,
+      'GET /System/Info/Public': {'Id': 's1'},
+    });
 
     await ctx.services.checkSignIn('token-u1');
     await ctx.settle();

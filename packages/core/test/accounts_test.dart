@@ -399,12 +399,28 @@ void main() {
         ServerInfo(id: 's1', name: 'New home', version: '12.4.0', baseUrl: Uri.parse('http://elsewhere:8096')),
       );
 
+      expect('${sut.active.value?.baseUrl}', 'http://server');
+      sut.startOver();
       expect(sut.active.value?.token, 't2');
       expect('${sut.active.value?.baseUrl}', 'http://elsewhere:8096');
       expect(AccountStore(store).all.value.map((account) => '${account.serverName} ${account.baseUrl}'), [
         'New home http://elsewhere:8096',
         'New home http://elsewhere:8096',
       ]);
+    });
+
+    test('does not start anyone over for the address they already have', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      final seen = <Account?>[];
+      sut.active.listen(seen.add);
+
+      await sut.moveServer(
+        ServerInfo(id: 's1', name: 'New home', version: '12.4.0', baseUrl: Uri.parse('http://server')),
+      );
+      sut.startOver();
+
+      expect(seen, isEmpty);
     });
 
     test('does not move people of another server', () async {

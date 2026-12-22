@@ -155,8 +155,62 @@ void main() {
 
       await ctx.press([select]);
       await ctx.press([select]);
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://10.0.0.9:8096');
+      await ctx.back();
 
-      expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://10.0.0.9:8096');
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect('${ctx.session.account.baseUrl}', 'http://10.0.0.9:8096');
+      await ctx.finish();
+    });
+
+    testWidgets('leaves whoever is watching alone when it is where it was', (tester) async {
+      final ctx = TestContext(tester, {'GET /System/Info/Public': _newInfo(), 'GET /QuickConnect/Enabled': false});
+      await ctx.start();
+      final session = ctx.session;
+      await ctx.press([up, left, left, select]);
+      await ctx.choose('Add someone');
+      await ctx.press([select]);
+      expect(find.byType(SignInScreen), findsOneWidget);
+
+      await ctx.back();
+
+      expect(find.byType(ConnectScreen), findsOneWidget);
+      expect(ctx.session, session);
+      await ctx.finish();
+    });
+  });
+
+  group('another server at the old address', () {
+    const refusals = {'GET /UserViews': 401, 'GET /Users/Me': 401};
+
+    for (final (what, info) in [('it', _newInfo(id: 's2', name: 'Cabin')), ('a router', 401)]) {
+      testWidgets('does not end the sign-in on the real one when $what refuses', (tester) async {
+        final ctx = TestContext(tester, {...refusals, 'GET /System/Info/Public': info});
+        await ctx.start();
+
+        await ctx.services.checkSignIn('t1');
+        await ctx.settle();
+
+        expect(ctx.services.accounts.active.value?.token, 't1');
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('can be signed in to from the first screen', (tester) async {
+      final ctx = TestContext(tester, {
+        ...refusals,
+        'GET /System/Info/Public': _newInfo(id: 's2', name: 'Cabin'),
+        'GET /QuickConnect/Enabled': false,
+      });
+      await ctx.start();
+
+      await ctx.press([right, select]);
+      expect(find.text('http://server belongs to Cabin now, not to Home.'), findsOneWidget);
+      await ctx.press([select]);
+
+      expect(find.text('Sign in to Cabin'), findsOneWidget);
+      expect(ctx.services.accounts.active.value?.token, 't1');
       await ctx.finish();
     });
   });

@@ -78,16 +78,25 @@ class Services {
     }
 
     try {
-      await createClient(account.baseUrl, token: token).user.getCurrentUser();
-    } on RequestRejected catch (error) {
-      if (error.isUnauthorized) {
+      if (await _isRefused(account, token)) {
         toasts.show(Toast(t('signed_out_by_server', {'name': account.userName}), icon: AppIcons.signOut));
         await accounts.expire(token);
       }
-    } on ServerUnreachable catch (error) {
+    } on Exception catch (error) {
       logger.debug('Could not check the sign-in: $error');
     } finally {
       _checking.remove(token);
+    }
+  }
+
+  /// Something else may have taken over the address, and nobody has signed in there. So this also asks who answers.
+  Future<bool> _isRefused(Account account, String token) async {
+    final client = createClient(account.baseUrl, token: token);
+    try {
+      await client.user.getCurrentUser();
+      return false;
+    } on RequestRejected catch (error) {
+      return error.isUnauthorized && (await client.system.getPublicSystemInfo()).id == account.serverId;
     }
   }
 }

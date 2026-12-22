@@ -58,6 +58,12 @@ class _ServerPageState extends State<ServerPage> {
     }
   }
 
+  Future<void> _changeAddress() async {
+    final accounts = ServicesScope.of(context).accounts;
+    await changeAddress(context, _session.account);
+    accounts.startOver();
+  }
+
   @override
   Widget build(BuildContext context) {
     final account = _session.account;
@@ -70,7 +76,7 @@ class _ServerPageState extends State<ServerPage> {
           label: t('server_address'),
           detail: () => '${account.baseUrl}',
           icon: AppIcons.server,
-          onSelect: (context) => changeAddress(context, account),
+          onSelect: (_) => _changeAddress(),
         ),
       ],
     );

@@ -268,7 +268,10 @@ void main() {
     testWidgets('signs out someone who was removed, and says why', (tester) async {
       final ctx = await newContext(tester);
 
-      ctx.server.answers['GET /Users/Me'] = 401;
+      ctx.server.answers.addAll({
+        'GET /Users/Me': 401,
+        'GET /System/Info/Public': {'Id': 's1'},
+      });
       ctx.socket.emit(SessionMessageType.userDeleted, 'u1');
       await ctx.settle();
 

@@ -224,8 +224,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A server that is still starting answers with status 503, for up to minutes. That counts as one that cannot be reached, and so do the other answers above 501.
 - "Find the server" looks for it on the network. When the same server answers at another address, the client asks before it uses that address, because anything on the network can claim to be it. The new address then counts for everyone on that server.
 - An address can also be entered. One that belongs to a different server is refused, with its name.
+- Something else can come to live at the old address, and it refuses everyone. A sign-in only counts as ended when the answer comes from the server it belongs to, by the ID it gives without a sign-in.
 
-**Check:** stop the server, start the client, then start the server and touch nothing. Give the server another address, start the client and choose "Find the server".
+**Check:** stop the server, start the client, then start the server and touch nothing. Give the server another address, start the client and choose "Find the server". Do the same from "Add someone", and see that the page for signing in stays. Put another Jellyfin server at the old address: nobody is signed out.
 
 ### PPL-4: people with an age limit
 

@@ -1,10 +1,12 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../app.dart';
 import '../components/dialog.dart';
 import '../components/question.dart';
 import '../i18n.dart';
 import '../scope.dart';
+import 'sign_in_screen.dart';
 import 'text_entry_screen.dart';
 
 enum _Answer { lookAgain, enterAddress, stay }
@@ -20,6 +22,7 @@ Future<String?> enterAddress(BuildContext context, {String initial = '', String 
 
 /// Finds the server of [account] where it answers now. Servers move, because routers hand out new
 /// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up.
+/// Call [AccountStore.startOver] afterwards, once the screens may go.
 Future<ServerInfo?> findServer(BuildContext context, Account account) async {
   final names = {'server': account.serverName, 'address': '${account.baseUrl}'};
   while (context.mounted) {
@@ -74,6 +77,7 @@ Future<ServerInfo?> findServer(BuildContext context, Account account) async {
 }
 
 /// Asks for the new address of the server of [account] until it answers there. Returns null when left with Back.
+/// Call [AccountStore.startOver] afterwards, once the screens may go.
 Future<ServerInfo?> changeAddress(BuildContext context, Account account) async {
   final connector = _newConnector(context);
   var typed = '${account.baseUrl}';
@@ -102,6 +106,19 @@ Future<ServerInfo?> changeAddress(BuildContext context, Account account) async {
   }
   return null;
 }
+
+/// Lets someone sign in on the server of [account], wherever that is now. [person] comes first there.
+Future<void> signInOnServerOf(BuildContext context, Account account, {Account? person}) async {
+  final accounts = ServicesScope.of(context).accounts;
+  final server = await findServer(context, account);
+  if (server != null && context.mounted) {
+    await openSignIn(context, server, person: person);
+  }
+  accounts.startOver();
+}
+
+Future<void> openSignIn(BuildContext context, ServerInfo server, {Account? person}) =>
+    Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server, person: person)));
 
 String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.invalidAddress => t('connect_error_invalid_address'),
