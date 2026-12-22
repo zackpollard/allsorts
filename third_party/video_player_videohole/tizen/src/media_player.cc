@@ -372,6 +372,7 @@ int64_t MediaPlayer::GetPosition() {
   if (ret != PLAYER_ERROR_NONE) {
     LOG_DEBUG("[MediaPlayer] player_get_play_position failed: %s.",
               get_error_message(ret));
+    return -1;
   }
   LOG_DEBUG("[MediaPlayer] Video current position : %d.", position);
   return position;
@@ -1036,6 +1037,8 @@ void MediaPlayer::OnInterrupted(player_interrupted_code_e code,
   }
 
   self->SendIsPlayingState(false);
+  self->SendError("Media Player interrupted",
+                  "Interrupted, code " + std::to_string(code));
   LOG_ERROR("[MediaPlayer] Interrupt code: %d.", code);
 }
 

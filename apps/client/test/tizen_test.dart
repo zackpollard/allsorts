@@ -40,6 +40,9 @@ class _FakeTizen extends tizen.VideoPlayerPlatform {
   }
 
   @override
+  Future<Duration> getPosition(int playerId) async => throw PlatformException(code: 'refused');
+
+  @override
   Future<void> setPlaybackSpeed(int playerId, double speed) async {
     if (!canSetSpeed) {
       throw PlatformException(code: 'refused');
@@ -86,6 +89,21 @@ void main() {
       expect(failure, isA<PlayerException>());
     });
   }
+
+  test('says so when the player does not know where it is', () async {
+    await expectLater(sut.getPosition(), throwsA(isA<PlayerException>()));
+  });
+
+  test('takes an interruption by the TV for a failure', () async {
+    final events = <PlayerEvent>[];
+    sut.events.listen(events.add);
+    player.events.add(tizen.VideoEvent(eventType: tizen.VideoEventType.initialized, size: const Size(1920, 1080)));
+
+    player.events.addError(PlatformException(code: 'Media Player interrupted', message: 'Interrupted, code 5'));
+    await pumpEventQueue();
+
+    expect(events.single, isA<PlayerFailed>());
+  });
 
   group('the speed', () {
     test('is normal for every pause and seek, which the player refuses otherwise', () async {
