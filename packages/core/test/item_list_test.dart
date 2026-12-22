@@ -158,6 +158,54 @@ void main() {
       expect(server.requests.where((request) => request.uri.queryParameters['sortBy'] == 'Random'), hasLength(1));
       expect(server.requests.first.uri.queryParameters['enableImages'], 'false');
     });
+
+    test('asks once for a random order when the list changes before it is there', () async {
+      final order = Completer<Object?>();
+      final server = FakeServer({
+        'GET /Items': Sequence([
+          order,
+          {
+            'Items': [
+              {'Id': 'a'},
+            ],
+          },
+        ]),
+      });
+      final sut = Library(client: server.client(), logger: MemoryLogger()).list(const ItemQuery(sort: ItemSort.random));
+
+      final early = sut.ensure(0);
+      sut.refresh();
+      final late = sut.ensure(0);
+      order.complete({
+        'Items': [
+          {'Id': 'a'},
+        ],
+      });
+      await Future.wait([early, late]);
+
+      expect(sut[0]?.id, 'a');
+      expect(server.requests.where((request) => request.uri.queryParameters['sortBy'] == 'Random'), hasLength(1));
+    });
+
+    test('asks for a random order again after a failure', () async {
+      final server = FakeServer({
+        'GET /Items': Sequence([
+          500,
+          {
+            'Items': [
+              {'Id': 'a'},
+            ],
+          },
+        ]),
+      });
+      final sut = Library(client: server.client(), logger: MemoryLogger()).list(const ItemQuery(sort: ItemSort.random));
+
+      await sut.ensure(0);
+      expect(sut.failure, isA<RequestRejected>());
+      await sut.retry(0);
+
+      expect(sut[0]?.id, 'a');
+    });
   });
 
   group('ItemQuery', () {

@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../once.dart';
 import 'item_filters.dart';
 import 'item_query.dart';
 import 'paged_list.dart';
@@ -55,9 +56,9 @@ class ItemSource {
 
   /// The server shuffles again for every page. So this asks once for the whole order, and keeps it.
   PageLoader<BaseItemDto> _shuffled(ItemQuery query) {
-    List<String>? order;
+    final order = Once(() async => [for (final item in (await _getItems(query, isBare: true)).items) item.id!]);
     return (start, limit) async {
-      final ids = order ??= [for (final item in (await _getItems(query, isBare: true)).items) item.id!];
+      final ids = await order.get();
       while (true) {
         final wanted = ids.skip(start).take(limit).toList();
         final found = await getInOrder(wanted);
