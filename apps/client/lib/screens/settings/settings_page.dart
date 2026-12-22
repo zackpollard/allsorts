@@ -10,8 +10,14 @@ import '../../theme.dart';
 void openSettings(BuildContext context, {required String title, required List<SettingRow> rows}) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(SettingsPage(title: title, rows: rows))));
 
+/// A page of settings, or of anything else that is set from a list.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.title, required this.rows, this.detail, this.picture, this.text});
+  SettingsPage({super.key, required this.title, required List<SettingRow> rows, this.detail, this.picture, this.text})
+    : child = SettingList(rows: rows);
+
+  const SettingsPage.of({super.key, required this.title, required this.child, this.text})
+    : detail = null,
+      picture = null;
 
   static const width = 680.0;
 
@@ -23,7 +29,7 @@ class SettingsPage extends StatelessWidget {
 
   /// Something to read above the settings.
   final String? text;
-  final List<SettingRow> rows;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -57,7 +63,7 @@ class SettingsPage extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 24),
                 child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
               ),
-            Expanded(child: SettingList(rows: rows)),
+            Expanded(child: child),
           ],
         ),
       ),
