@@ -22,7 +22,14 @@ class HttpFileReader implements FileReader {
         ..set(HttpHeaders.rangeHeader, 'bytes=$start-${end - 1}')
         // A part of a packed file would be of no use.
         ..set(HttpHeaders.acceptEncodingHeader, 'identity');
-      final response = await request.close().timeout(timeout);
+      final response = await request.close().timeout(
+        timeout,
+        onTimeout: () {
+          // The server may be busy for minutes, and would get another line with every new try.
+          request.abort();
+          throw TimeoutException(null);
+        },
+      );
       switch (response.statusCode) {
         case HttpStatus.partialContent:
           final range = _readRange(response.headers.value(HttpHeaders.contentRangeHeader));

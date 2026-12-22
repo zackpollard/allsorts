@@ -89,6 +89,19 @@ void main() {
     });
   }
 
+  test('does not leave a question open that it no longer waits for', () async {
+    final silent = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(silent.close);
+    final hasHungUp = silent.first.then((connection) => connection.drain<void>());
+
+    await expectLater(
+      sut.read(Uri.parse('http://127.0.0.1:${silent.port}/file'), authorization: 'me', start: 0, end: 1),
+      throwsA(isA<ServerUnreachable>()),
+    );
+
+    await hasHungUp.timeout(const Duration(seconds: 2));
+  });
+
   for (final (name, misbehave) in <(String, void Function(HttpRequest))>[
     ('never answers', (request) {}),
     (
