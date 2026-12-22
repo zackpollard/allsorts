@@ -24,8 +24,11 @@ class TimelineSpan {
       return TimelineSpan(end: reach);
     }
 
-    // When the video was started, which may have been before or during the programme.
-    final startedAt = now.subtract(reach);
+    // When the video was started, which may have been before or during the programme. At first the server is still
+    // handing over what it recorded before, so there is less than there will be in a moment.
+    final latest = now.subtract(reach);
+    final createdAt = state.isLive ? null : state.item?.dateCreated;
+    final startedAt = createdAt != null && createdAt.isBefore(latest) ? createdAt : latest;
     final end = times.end.difference(startedAt);
     return state.isLive
         ? TimelineSpan(start: times.start.difference(startedAt), end: end)

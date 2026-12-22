@@ -9,7 +9,11 @@ void main() {
   const minute = Duration(minutes: 1);
 
   /// Two minutes of a programme have come in. It started [ago] and takes half an hour.
-  Future<(TestContext, ProgrammeTimes)> newBroadcast(BaseItemKind type, {required Duration ago}) async {
+  Future<(TestContext, ProgrammeTimes)> newBroadcast(
+    BaseItemKind type, {
+    required Duration ago,
+    Duration? recorded,
+  }) async {
     final relay = FakeRelay()..seconds = List.filled(40, 3);
     final ctx = TestContext(
       relay: relay,
@@ -29,6 +33,7 @@ void main() {
         mediaType: MediaType.video,
         startDate: times.start,
         endDate: times.end,
+        dateCreated: recorded == null ? null : ctx.now.subtract(recorded),
         mediaSources: [MediaSourceInfo.of(id: 'item1', type: MediaSourceType.placeholder)],
       ),
     );
@@ -64,6 +69,22 @@ void main() {
       expect((span.start, span.end), (Duration.zero, end));
     });
   }
+
+  test('covers all there will be of a recording that the server is still handing over', () async {
+    final (ctx, _) = await newBroadcast(BaseItemKind.recording, ago: minute * 15, recorded: minute * 12);
+
+    final span = TimelineSpan.of(ctx.sut, now: ctx.now);
+
+    expect((span.start, span.end), (Duration.zero, minute * 27));
+  });
+
+  test('trusts what there is of a recording more than when the server noticed it', () async {
+    final (ctx, _) = await newBroadcast(BaseItemKind.recording, ago: minute * 2, recorded: minute);
+
+    final span = TimelineSpan.of(ctx.sut, now: ctx.now);
+
+    expect((span.start, span.end), (Duration.zero, minute * 30));
+  });
 
   test('covers what there is of a recording once all of it is there', () async {
     final (ctx, _) = await newBroadcast(BaseItemKind.recording, ago: minute * 2);
