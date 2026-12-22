@@ -16,6 +16,7 @@ import 'live_tv/live_tv_actions.dart';
 import 'open_item.dart';
 import 'photos/photo_info.dart';
 import 'play_item.dart';
+import 'subtitle_files.dart';
 
 class ItemAction {
   const ItemAction({required this.label, required this.icon, required this.onSelect});
@@ -137,10 +138,23 @@ List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required 
 
 /// About the files on the server. The most dangerous comes last.
 List<ItemAction> _fileActions(BuildContext context, BaseItemDto item, {required bool isOwnPage}) {
-  final isAdmin = SessionScope.of(context).profile.isAdministrator;
+  final Profile(isAdministrator: isAdmin, :canManageSubtitles) = SessionScope.of(context).profile;
+  final version = findOwnVersion(item);
   return [
     if (item.mediaSources.isNotEmpty)
       ItemAction(label: t('media_info'), icon: AppIcons.info, onSelect: () => openMediaInfo(context, item)),
+    if (version != null && canManageSubtitles && item.canFindSubtitles)
+      ItemAction(
+        label: t('search_subtitles'),
+        icon: AppIcons.subtitles,
+        onSelect: () => findSubtitles(context, item, version),
+      ),
+    if (version != null && isAdmin && version.subtitleFiles.isNotEmpty)
+      ItemAction(
+        label: t('delete_subtitles'),
+        icon: AppIcons.subtitles,
+        onSelect: () => deleteSubtitles(context, version),
+      ),
     if (isAdmin && item.canRefresh)
       ItemAction(label: t('refresh'), icon: AppIcons.refresh, onSelect: () => refreshItem(context, item)),
     if (isAdmin && item.mediaSources.any((source) => source.type == MediaSourceType.grouping))

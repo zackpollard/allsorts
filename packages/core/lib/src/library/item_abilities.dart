@@ -78,6 +78,10 @@ extension ItemAbilities on BaseItemDto {
   /// Reading its information again makes sense for whatever is kept in a library.
   bool get canRefresh => type != null && !_broadcasts.contains(type) && !isRecordingNow;
 
+  /// The server looks for subtitles for films and episodes alone.
+  bool get canFindSubtitles =>
+      (type == BaseItemKind.movie || type == BaseItemKind.episode) && !isMissing && mediaSources.isNotEmpty;
+
   bool get isInProgress => (userData?.playbackPositionTicks ?? 0) > 0;
 
   bool get isTvChannel => type == BaseItemKind.tvChannel || type == BaseItemKind.liveTvChannel;

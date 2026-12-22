@@ -107,3 +107,10 @@ extension ItemFacts on BaseItemDto {
     return [if (parentIndexNumber != null) 'S$parentIndexNumber', 'E$indexNumber$last'].join(' ');
   }
 }
+
+extension VersionFacts on MediaSourceInfo {
+  /// Subtitles in files beside the video.
+  List<MediaStream> get subtitleFiles => [
+    ...mediaStreams.where((stream) => stream.type == MediaStreamType.subtitle && (stream.isExternal ?? false)),
+  ];
+}

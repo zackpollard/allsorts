@@ -29,6 +29,15 @@ void main() {
     expect(library.revision.value, 1);
   });
 
+  test('deleteSubtitles tells lists to reload', () async {
+    final (sut, server, library) = newSut({'DELETE /Videos/m1/Subtitles/2': 204});
+
+    await sut.deleteSubtitles('m1', 2);
+
+    expect(server.requests, hasLength(1));
+    expect(library.revision.value, 1);
+  });
+
   for (final (kind, mode, isText, isImages) in [
     (RefreshKind.newFiles, 'Default', 'false', 'false'),
     (RefreshKind.missing, 'FullRefresh', 'false', 'false'),

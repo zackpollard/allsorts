@@ -60,6 +60,7 @@ void main() {
           'Add to a playlist',
           'Add to a collection',
           'About the file',
+          'Search for subtitles',
           'Refresh information',
           'Delete',
         ],

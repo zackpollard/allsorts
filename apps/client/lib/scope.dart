@@ -142,6 +142,13 @@ class Session {
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
+  late final subtitles = SubtitleSearch(
+    client: client,
+    library: library,
+    playback: player.playback,
+    logger: _services.logger,
+  );
+
   /// Songs and videos behind the pages of titles, which make way for [player].
   late final theme = ThemePlayer(
     client: client,

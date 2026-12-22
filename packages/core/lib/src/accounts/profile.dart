@@ -40,6 +40,8 @@ class Profile {
 
   bool get canManageCollections => isAdministrator || (policy?.enableCollectionManagement ?? false);
 
+  bool get canManageSubtitles => isAdministrator || (policy?.enableSubtitleManagement ?? false);
+
   /// Whether the server lets this person play anything. Assumed until it has said so.
   bool get canPlayMedia => policy?.enableMediaPlayback ?? true;
 

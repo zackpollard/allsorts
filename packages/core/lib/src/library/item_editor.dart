@@ -35,6 +35,10 @@ class ItemEditor {
   /// Makes films of their own out of versions that were grouped by hand.
   Future<void> splitVersions(String id) => _change(_client.video.deleteAlternateSources(itemId: id));
 
+  /// Also deletes the file they are in. The server only lets administrators.
+  Future<void> deleteSubtitles(String versionId, int index) =>
+      _change(_client.subtitle.deleteSubtitle(itemId: versionId, index: index));
+
   Future<void> _change(Future<void> request) async {
     await request;
     _library.markChanged();

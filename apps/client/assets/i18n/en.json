@@ -129,6 +129,7 @@
   "delete_detail_versions_one": "The file is deleted from your server. This can't be undone.",
   "delete_detail_versions_other": "All {count} versions are deleted from your server, files included. This can't be undone.",
   "delete_question": "Delete {name}?",
+  "delete_subtitles": "Delete subtitles",
   "deleted": "{name} was deleted",
   "details": "Details",
   "died_on": "Died {date}",

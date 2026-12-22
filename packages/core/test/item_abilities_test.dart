@@ -54,6 +54,20 @@ void main() {
       expect(newItem('Movie').isRecordingNow, isFalse);
     });
 
+    test('looks for subtitles for films and episodes with a file', () {
+      const files = {
+        'MediaSources': [
+          {'Id': 'i1'},
+        ],
+      };
+
+      expect(newItem('Movie', files).canFindSubtitles, isTrue);
+      expect(newItem('Episode', files).canFindSubtitles, isTrue);
+      expect(newItem('Episode', {...missing, ...files}).canFindSubtitles, isFalse);
+      expect(newItem('MusicVideo', files).canFindSubtitles, isFalse);
+      expect(newItem('Movie').canFindSubtitles, isFalse);
+    });
+
     test('tells an episode that is still to come from one that is gone', () {
       final now = DateTime.utc(2025, 6);
       final later = newItem('Episode', {...missing, 'PremiereDate': '2025-07-01T00:00:00Z'});

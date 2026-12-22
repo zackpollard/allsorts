@@ -152,19 +152,20 @@ void main() {
     });
   }
 
-  for (final (policy, canPlay, canManageCollections) in [
-    ({'EnableMediaPlayback': true, 'EnableCollectionManagement': true}, true, true),
-    ({'EnableMediaPlayback': false, 'EnableCollectionManagement': false}, false, false),
-    ({'EnableCollectionManagement': false, 'IsAdministrator': true}, true, true),
+  for (final (policy, canPlay, canManageCollections, canManageSubtitles) in [
+    ({'EnableMediaPlayback': true, 'EnableCollectionManagement': true}, true, true, false),
+    ({'EnableMediaPlayback': false, 'EnableSubtitleManagement': true}, false, false, true),
+    ({'EnableCollectionManagement': false, 'IsAdministrator': true}, true, true, true),
   ]) {
-    test('$policy says who may play, and who may change collections', () async {
+    test('$policy says who may play, and who may change collections and subtitles', () async {
       final (sut, server, _) = newSut();
       server.answers['GET /Users/Me'] = {'Id': 'u1', 'Policy': policy};
-      expect((sut.canPlayMedia, sut.canManageCollections), (true, false));
+      expect((sut.canPlayMedia, sut.canManageCollections, sut.canManageSubtitles), (true, false, false));
 
       await sut.load();
 
-      expect((sut.canPlayMedia, sut.canManageCollections), (canPlay, canManageCollections));
+      expect(sut.canPlayMedia, canPlay);
+      expect((sut.canManageCollections, sut.canManageSubtitles), (canManageCollections, canManageSubtitles));
     });
   }
 

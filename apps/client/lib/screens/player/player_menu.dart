@@ -6,7 +6,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
-import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../format.dart';
@@ -15,9 +14,9 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../remote/group_panel.dart';
-import '../settings/language_choice.dart';
 import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
+import '../subtitle_files.dart';
 import 'subtitle_timing.dart';
 
 typedef _Menu = Future<void> Function(BuildContext context);
@@ -53,9 +52,6 @@ class PlayerMenu {
   final VoidCallback toggleInfo;
   final bool Function() hasInfo;
 
-  /// The language of the last search, because one search is rarely enough.
-  String? _language;
-
   QueuePlayer get _player => _session.player;
 
   Playback get _playback => _player.playback;
@@ -64,7 +60,7 @@ class PlayerMenu {
 
   UserPolicy? get _policy => _session.profile.policy;
 
-  bool get _canSearch => (_policy?.enableSubtitleManagement ?? false) || (_policy?.isAdministrator ?? false);
+  bool get _canSearch => _session.profile.canManageSubtitles && (_state.item?.canFindSubtitles ?? false);
 
   List<RowAction> get actions {
     final queue = _player.queue.state.value;
@@ -145,7 +141,7 @@ class PlayerMenu {
       case _SubtitleStep.second when context.mounted:
         await _chooseSecondSubtitles(context);
       case _SubtitleStep.search when context.mounted:
-        await _searchSubtitles(context);
+        await findSubtitles(context, _state.item!, _state.source!);
       case _:
         break;
     }
@@ -173,58 +169,6 @@ class PlayerMenu {
       await _playback.selectSecondSubtitle(choice.value == noSubtitles ? null : choice.value);
     }
   }
-
-  Future<void> _searchSubtitles(BuildContext context) async {
-    final language = await chooseLanguage(
-      context,
-      _session,
-      title: t('search_subtitles'),
-      selected: _language ?? _session.profile.subtitleLanguage.value,
-    );
-    if (language == null || !context.mounted) {
-      return;
-    }
-
-    _language = language;
-    final search = SubtitleSearch(client: _session.client, library: _session.library, playback: _playback);
-    final found = await showPanel<RemoteSubtitleInfo>(
-      context,
-      title: t('search_subtitles'),
-      builder: (context) => LoadView(
-        load: () => search.find(language),
-        builder: (context, results) => results.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.only(left: 16),
-                child: Text(t('nothing_found'), style: TextStyles.body),
-              )
-            : OptionList(
-                isAutofocused: true,
-                onSelect: (option) => Navigator.of(context).pop(option.value),
-                options: [
-                  for (final result in results)
-                    Option(value: result, label: result.name ?? '', detail: _describeResult(result)),
-                ],
-              ),
-      ),
-    );
-    if (found == null) {
-      return;
-    }
-
-    say(t('subtitles_fetching'));
-    try {
-      say(await search.add(found) ? t('subtitles_added') : t('subtitles_late'));
-    } on Exception {
-      say(t('subtitles_refused'));
-    }
-  }
-
-  String _describeResult(RemoteSubtitleInfo result) => [
-    if (result.isHashMatch ?? false) t('subtitles_exact_match'),
-    ?result.providerName,
-    ?result.format?.toUpperCase(),
-    if (result.downloadCount case final int count) plural('downloads', count),
-  ].join('  ·  ');
 
   Future<void> _chooseChapter(BuildContext context) async {
     final chapters = _player.chapters.value;

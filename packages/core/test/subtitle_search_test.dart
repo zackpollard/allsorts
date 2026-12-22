@@ -9,24 +9,26 @@ void main() {
   const found = RemoteSubtitleInfo({'Id': 'sub1', 'Name': 'Good one'});
   const added = {'Type': 'Subtitle', 'Index': 0, 'Codec': 'subrip', 'IsExternal': true, 'Path': 'e1.eng.srt'};
 
+  final item = BaseItemDto(newItem('e1'));
+
   late TestContext ctx;
   late HeldTimers timers;
+  late Library library;
   late SubtitleSearch sut;
   setUp(() async {
     ctx = TestContext();
     timers = HeldTimers();
     final client = ctx.server.client();
-    sut = SubtitleSearch(
-      client: client,
-      library: Library(client: client, logger: ctx.logger),
-      playback: ctx.sut.playback,
-    );
+    library = Library(client: client, logger: ctx.logger);
+    sut = SubtitleSearch(client: client, library: library, playback: ctx.sut.playback, logger: ctx.logger);
     ctx.server.answers
       ..['GET /Items/e1/RemoteSearch/Subtitles/eng'] = [found.json]
       ..['POST /Items/e1/RemoteSearch/Subtitles/sub1'] = 204
       ..['GET /Videos/e1/e1/Subtitles/0/0/Stream.js'] = {'TrackEvents': <Object>[]};
-    await ctx.sut.play(BaseItemDto(newItem('e1')));
+    await ctx.sut.play(item);
   });
+
+  Future<bool> add() => timers.run(() => sut.add(item, item.mediaSources.single, found));
 
   void addFile() {
     final item = newItem('e1');
@@ -42,12 +44,13 @@ void main() {
     };
   }
 
-  test('finds what fits the version that plays', () async {
-    expect((await sut.find('eng')).single.name, 'Good one');
+  test('finds what fits the version, and starts the next search in the same language', () async {
+    expect((await sut.find(item.mediaSources.single, 'eng')).single.name, 'Good one');
+    expect(sut.lastLanguage, 'eng');
   });
 
   test('shows the new subtitles once the server has noticed them', () async {
-    final done = timers.run(() => sut.add(found));
+    final done = add();
     await pumpEventQueue();
     timers.fire();
     await pumpEventQueue();
@@ -62,7 +65,7 @@ void main() {
   });
 
   test('leaves the next episode alone when it has started meanwhile', () async {
-    final done = timers.run(() => sut.add(found));
+    final done = add();
     await pumpEventQueue();
     await ctx.sut.next();
     addFile();
@@ -73,8 +76,37 @@ void main() {
     expect(ctx.sut.playback.state.value.subtitleIndex, isNull);
   });
 
+  test('brings lists up to date for a video that does not play', () async {
+    await ctx.sut.playback.stop();
+    final before = library.revision.value;
+    final done = add();
+    await pumpEventQueue();
+    addFile();
+    timers.fire();
+
+    expect(await done, isTrue);
+    expect(library.revision.value, before + 1);
+    expect(ctx.sut.playback.state.value.subtitleIndex, isNull);
+  });
+
+  test('says that the subtitles are kept when only looking for them fails', () async {
+    final done = add();
+    await pumpEventQueue();
+    ctx.server.answers['GET /Items/e1'] = const ServerUnreachable('');
+    timers.fire();
+
+    expect(await done, isFalse);
+    expect(ctx.logger.errors.last, startsWith('Could not see whether the subtitles arrived'));
+  });
+
+  test('fails when the server does not take them', () async {
+    ctx.server.answers['POST /Items/e1/RemoteSearch/Subtitles/sub1'] = 500;
+
+    await expectLater(add(), throwsA(isA<RequestRejected>()));
+  });
+
   test('gives up when the server does not notice', () async {
-    final done = timers.run(() => sut.add(found));
+    final done = add();
     for (var tries = 0; tries < subtitleArrivalTries; tries++) {
       await pumpEventQueue();
       timers.fire();
