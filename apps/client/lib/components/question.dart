@@ -18,8 +18,10 @@ Future<T?> askQuestion<T>(
     pageBuilder: (context, _, _) => ColoredBox(
       color: Palette.scrim,
       child: Center(
-        child: SizedBox(
+        child: Container(
           width: _width,
+          padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
+          decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(_radius)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -58,3 +60,4 @@ Future<T?> askQuestion<T>(
 );
 
 const _width = 820.0;
+const _radius = 16.0;
