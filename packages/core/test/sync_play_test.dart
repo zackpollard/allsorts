@@ -840,6 +840,36 @@ void main() {
       expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
     });
 
+    check('hears of a refusal only after the group had time to answer', (ctx) async {
+      await ctx.watch();
+      await ctx.player.stop();
+      await ctx.time.settle();
+      final slow = ctx.server.answers['POST /SyncPlay/SetNewQueue'] = Completer<Object?>();
+
+      unawaited(ctx.player.playAll([BaseItemDto(_film('c'))]));
+      await ctx.time.pass(groupQueueLimit * 2);
+      slow.complete(null);
+      await ctx.time.pass(groupQueueLimit ~/ 2);
+      await ctx.queue(['c1']);
+      await ctx.time.pass(groupQueueLimit);
+
+      expect(ctx.notices, isNot(contains(GroupNoticeKind.refused)));
+      expect(ctx.player.playback.state.value.item!.id, 'c');
+    });
+
+    check('hears of no refusal when the queue is quicker than the answer', (ctx) async {
+      await ctx.watch();
+      final slow = ctx.server.answers['POST /SyncPlay/SetNewQueue'] = Completer<Object?>();
+
+      unawaited(ctx.player.playAll([BaseItemDto(_film('c'))]));
+      await ctx.time.settle();
+      await ctx.queue(['c1']);
+      slow.complete(null);
+      await ctx.time.pass(groupQueueLimit);
+
+      expect(ctx.notices, isNot(contains(GroupNoticeKind.refused)));
+    });
+
     check('is back once the group takes what was put on from outside', (ctx) async {
       await ctx.watch();
       await ctx.player.stop();

@@ -135,6 +135,7 @@ class SyncPlay implements PlaybackDirector {
   Completer<bool>? _answer;
   Timer? _measuring;
   Timer? _refusal;
+  int _expected = 0;
   Timer? _seek;
 
   /// Orders from before we joined can still be on their way.
@@ -348,7 +349,7 @@ class SyncPlay implements PlaybackDirector {
   }
 
   void _onQueue(PlayQueueUpdate update) {
-    _refusal?.cancel();
+    _stopExpecting();
     if (GroupFollower.startsOver(update.reason)) {
       _show(GroupStateType.waiting);
     }
@@ -408,7 +409,7 @@ class SyncPlay implements PlaybackDirector {
 
   void _detach() {
     _measuring?.cancel();
-    _refusal?.cancel();
+    _stopExpecting();
     _seek?.cancel();
     _follower.end();
     if (_player.director == this) {
@@ -464,10 +465,12 @@ class SyncPlay implements PlaybackDirector {
       _requests.send((api) => api.syncPlayPing(body: PingRequestDto.of(ping: _clock.ping.inMilliseconds)));
 
   /// For what the viewer asked for, where silence would look like a broken button.
-  Future<void> _ask(Future<void> Function(SyncPlayApi api) request) async {
-    if (!await _requests.send(request) && group.value != null) {
+  Future<bool> _ask(Future<void> Function(SyncPlayApi api) request) async {
+    final isTaken = await _requests.send(request);
+    if (!isTaken && group.value != null) {
       _giveUpQueue(GroupNoticeKind.failed);
     }
+    return isTaken;
   }
 
   @override
@@ -488,23 +491,29 @@ class SyncPlay implements PlaybackDirector {
     }
   }
 
-  Future<void> _setQueue(List<String> ids, {required int start, required Duration from}) {
-    _expectQueue();
-    return _ask(
-      (api) => api.syncPlaySetNewQueue(
-        body: PlayRequestDto.of(playingQueue: ids, playingItemPosition: start, startPositionTicks: from.inTicks),
-      ),
-    );
+  Future<void> _setQueue(List<String> ids, {required int start, required Duration from}) => _askForQueue(
+    (api) => api.syncPlaySetNewQueue(
+      body: PlayRequestDto.of(playingQueue: ids, playingItemPosition: start, startPositionTicks: from.inTicks),
+    ),
+  );
+
+  /// The server says nothing at all when someone in the group may not see an item. The queue can be here before
+  /// the answer to the request is.
+  Future<void> _askForQueue(Future<void> Function(SyncPlayApi api) request) async {
+    _stopExpecting();
+    final expected = _expected;
+    if (await _ask(request) && expected == _expected) {
+      _refusal = Timer(groupQueueLimit, () => _giveUpQueue(GroupNoticeKind.refused));
+    }
   }
 
-  /// The server says nothing at all when someone in the group may not see an item.
-  void _expectQueue() {
+  void _stopExpecting() {
+    _expected++;
     _refusal?.cancel();
-    _refusal = Timer(groupQueueLimit, () => _giveUpQueue(GroupNoticeKind.refused));
   }
 
   void _giveUpQueue(GroupNoticeKind reason) {
-    _refusal?.cancel();
+    _stopExpecting();
     _follower.stayAside();
     _tell(reason);
   }
@@ -545,8 +554,7 @@ class SyncPlay implements PlaybackDirector {
       return play(items, start: 0, from: Duration.zero, tracks: const TrackChoice(), isShuffled: false);
     }
 
-    _expectQueue();
-    return _ask(
+    return _askForQueue(
       (api) => api.syncPlayQueue(
         body: QueueRequestDto.of(
           itemIds: [for (final item in items) item.id!],
