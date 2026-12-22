@@ -1,0 +1,114 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../app.dart';
+import '../constants.dart';
+import '../input/remote.dart';
+import '../theme.dart';
+
+void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) =>
+    unawaited(Navigator.of(context).push(screenRoute<void>(ReadingPage(title: title, children: children))));
+
+/// More text than fits on the screen, moved with up and down.
+class ReadingPage extends StatefulWidget {
+  const ReadingPage({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  State<ReadingPage> createState() => _ReadingPageState();
+}
+
+class _ReadingPageState extends State<ReadingPage> {
+  static const _width = 860.0;
+  static const _step = 260.0;
+
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    final direction = switch (press.key) {
+      RemoteKey.up => -1,
+      RemoteKey.down => 1,
+      _ => 0,
+    };
+    if (direction == 0) {
+      return false;
+    }
+
+    final target = _scroll.offset + direction * _step;
+    unawaited(
+      _scroll.animateTo(
+        target.clamp(0, _scroll.position.maxScrollExtent),
+        duration: scrollDuration,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: RemoteArea(
+      isAutofocused: true,
+      onPress: _onPress,
+      child: SingleChildScrollView(
+        controller: _scroll,
+        child: Center(
+          child: Container(
+            width: _width,
+            padding: const EdgeInsets.symmetric(vertical: 60),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                Text(widget.title, style: TextStyles.title),
+                ...widget.children,
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+typedef Fact = ({String label, String value});
+
+/// Facts under each other, with their names beside them.
+class FactList extends StatelessWidget {
+  const FactList({super.key, required this.facts, this.title});
+
+  static const _labelWidth = 210.0;
+
+  final String? title;
+  final List<Fact> facts;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 8,
+    children: [
+      if (title case final String title) Text(title, style: TextStyles.heading),
+      for (final fact in facts)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: _labelWidth,
+              child: Text(fact.label, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+            ),
+            Expanded(child: Text(fact.value, style: TextStyles.body)),
+          ],
+        ),
+    ],
+  );
+}

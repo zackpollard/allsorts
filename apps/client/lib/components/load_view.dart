@@ -16,7 +16,15 @@ import 'spinner.dart';
 /// What is on screen stays there until the new version arrives. While the server cannot be reached,
 /// it tries again by itself.
 class LoadView<T> extends StatefulWidget {
-  const LoadView({super.key, required this.load, required this.builder, this.reloadOn, this.focusNode, this.onFailure});
+  const LoadView({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.reloadOn,
+    this.focusNode,
+    this.placeholder,
+    this.onFailure,
+  });
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
@@ -24,6 +32,9 @@ class LoadView<T> extends StatefulWidget {
 
   /// Where focus goes when loading fails.
   final FocusNode? focusNode;
+
+  /// Shown until there is something, instead of a spinner.
+  final Widget? placeholder;
 
   /// What to show when loading fails, instead of a message with a button to try again.
   final Widget Function(BuildContext context, Object error, VoidCallback retry)? onFailure;
@@ -98,7 +109,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
           ErrorPanel(message: describeError(error), focusNode: widget.focusNode, onRetry: _retry);
     }
 
-    return const Center(child: Spinner());
+    return widget.placeholder ?? const Center(child: Spinner());
   }
 }
 
