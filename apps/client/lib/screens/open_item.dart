@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
+import '../components/item_card.dart';
 import '../theme.dart';
 import 'details_screen.dart';
 import 'item_list_view.dart';
@@ -13,11 +14,17 @@ import 'item_list_view.dart';
 void openItem(BuildContext context, BaseItemDto item) =>
     unawaited(Navigator.of(context).push(screenRoute<void>(_screenFor(item))));
 
+/// Opens any list as a page of its own, such as everything with one tag.
+void openList(
+  BuildContext context, {
+  required String title,
+  required ItemQuery query,
+  CardShape shape = CardShape.poster,
+}) => unawaited(Navigator.of(context).push(screenRoute<void>(_ListScreen(title: title, query: query, shape: shape))));
+
 Widget _screenFor(BaseItemDto item) => switch (item.type) {
-  _ when item.isContainer => ColoredBox(
-    color: Palette.background,
-    child: ItemListView(query: ItemQuery.inside(item), title: item.name, top: Sizes.titleTop),
-  ),
+  BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
+  _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
   _ => DetailsScreen(itemId: item.id!),
 };
 
@@ -25,3 +32,17 @@ Widget _screenFor(BaseItemDto item) => switch (item.type) {
 Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionType) {
   _ => ItemListView(query: ItemQuery.inside(view), focusNode: focusNode),
 };
+
+class _ListScreen extends StatelessWidget {
+  const _ListScreen({required this.title, required this.query, this.shape = CardShape.poster});
+
+  final String title;
+  final ItemQuery query;
+  final CardShape shape;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: ItemListView(query: query, title: title, shape: shape, top: Sizes.titleTop),
+  );
+}

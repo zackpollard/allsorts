@@ -5,9 +5,15 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../i18n.dart';
+import '../icons.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'button_row.dart';
 import 'item_card.dart';
+import 'load_view.dart';
+import 'message_panel.dart';
+import 'spinner.dart';
 
 /// A grid of cards that loads as you go, as one stop for the remote.
 class ItemGrid extends StatefulWidget {
@@ -21,6 +27,10 @@ class ItemGrid extends StatefulWidget {
     this.shape = CardShape.poster,
     this.columns,
     this.padding = const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+    this.hasTitles = true,
+    this.emptyMessage,
+    this.emptyAction,
+    this.onHighlight,
     this.onLeave,
   });
 
@@ -34,6 +44,14 @@ class ItemGrid extends StatefulWidget {
   /// As many as fit across the screen, unless told otherwise.
   final int? columns;
   final EdgeInsetsGeometry padding;
+  final bool hasTitles;
+
+  /// Shown when the list turns out to be empty.
+  final String? emptyMessage;
+
+  /// Something to do about that, for select.
+  final RowAction? emptyAction;
+  final ValueChanged<BaseItemDto>? onHighlight;
 
   /// Called when left is pressed in the first column. Returns whether focus moved.
   final bool Function()? onLeave;
@@ -47,26 +65,87 @@ class _ItemGridState extends State<ItemGrid> {
   static const _topSpace = 10.0;
   static const _rowGap = 16.0;
 
+  /// Rows moved by at once with the channel keys, about what a screen shows.
+  static const _pageRows = 2;
+
   final _scroll = ScrollController();
+  late void Function() _stop;
   int _index = 0;
+
+  /// The highlighted item, to find it again when the list changes around it.
+  String? _id;
   bool _hasFocus = false;
 
   int get _total => widget.items.total ?? 0;
 
   int get _columns => widget.columns ?? widget.shape.columns;
 
-  double get _rowExtent => widget.shape.heightWithLabel + _rowGap;
+  double get _cardExtent => widget.hasTitles ? widget.shape.heightWithLabel : widget.shape.size.height;
+
+  double get _rowExtent => _cardExtent + _rowGap;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
 
   @override
   void didUpdateWidget(ItemGrid old) {
     super.didUpdateWidget(old);
-    _index = _index.clamp(0, _total == 0 ? 0 : _total - 1);
+    if (old.items != widget.items) {
+      _stop();
+      _index = 0;
+      _id = null;
+      _listen();
+    }
+    _follow();
   }
 
   @override
   void dispose() {
+    _stop();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _listen() {
+    _stop = widget.items.revision.listen((_) => _onItems());
+    unawaited(widget.items.ensure(_index));
+  }
+
+  void _onItems() {
+    setState(_follow);
+    // A list without cards has nothing else that would ask.
+    unawaited(widget.items.ensure(_index));
+  }
+
+  /// Keeps the highlight on the same item when others come or go around it.
+  void _follow() {
+    _index = _index.clamp(0, _total == 0 ? 0 : _total - 1);
+    final here = widget.items[_index];
+    if (here == null) {
+      return;
+    }
+
+    final moved = _id == null || here.id == _id ? null : widget.items.find((item) => item.id == _id, near: _index);
+    if (moved != null) {
+      final isOtherRow = moved ~/ _columns != _index ~/ _columns;
+      _index = moved;
+      if (isOtherRow) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+      }
+    }
+    if (_id != widget.items[_index]?.id) {
+      _id = widget.items[_index]?.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
+    }
+  }
+
+  void _announce() {
+    if (widget.items[_index] case final BaseItemDto item when mounted) {
+      widget.onHighlight?.call(item);
+    }
   }
 
   void _onHold() {
@@ -75,7 +154,23 @@ class _ItemGridState extends State<ItemGrid> {
     }
   }
 
+  /// What select does while there are no cards.
+  VoidCallback? get _remedy {
+    if (_total > 0) {
+      return null;
+    }
+
+    return widget.items.failure == null ? widget.emptyAction?.onSelect : () => unawaited(widget.items.retry(0));
+  }
+
   bool _onPress(RemotePress press) {
+    if (_total == 0) {
+      if (press.key == RemoteKey.select && !press.isRepeat) {
+        _remedy?.call();
+      }
+      return press.key == RemoteKey.select;
+    }
+
     final column = _index % _columns;
     switch (press.key) {
       case RemoteKey.left when column > 0:
@@ -85,9 +180,14 @@ class _ItemGridState extends State<ItemGrid> {
       case RemoteKey.right when column < _columns - 1 && _index < _total - 1:
         _highlight(_index + 1);
       case RemoteKey.right:
-        break;
+        // Holding the key stops at the end of the row.
+        return press.isRepeat;
       case RemoteKey.up when _index >= _columns:
         _highlight(_index - _columns);
+      case RemoteKey.channelUp:
+        _highlight(_index >= _pageRows * _columns ? _index - _pageRows * _columns : column);
+      case RemoteKey.channelDown:
+        _highlight((_index + _pageRows * _columns).clamp(0, _total - 1));
       case RemoteKey.down when _index ~/ _columns < (_total - 1) ~/ _columns:
         // The last row may be shorter.
         _highlight((_index + _columns).clamp(0, _total - 1));
@@ -106,13 +206,21 @@ class _ItemGridState extends State<ItemGrid> {
 
   void _highlight(int index) {
     setState(() => _index = index);
+    _id = widget.items[index]?.id;
     unawaited(widget.items.retry(index));
-    final top = index ~/ _columns * _rowExtent;
-    _scroll.animateTo(
-      top.clamp(0, _scroll.position.maxScrollExtent),
-      duration: scrollDuration,
-      curve: Curves.easeOutCubic,
-    );
+    _reveal(scrollDuration);
+    _announce();
+  }
+
+  void _reveal(Duration duration) {
+    if (!mounted || !_scroll.hasClients) {
+      return;
+    }
+
+    final top = (_index ~/ _columns * _rowExtent).clamp(0.0, _scroll.position.maxScrollExtent);
+    duration == Duration.zero
+        ? _scroll.jumpTo(top)
+        : unawaited(_scroll.animateTo(top, duration: duration, curve: Curves.easeOutCubic));
   }
 
   @override
@@ -120,35 +228,67 @@ class _ItemGridState extends State<ItemGrid> {
     focusNode: widget.focusNode,
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
-    onHold: widget.onHold == null ? null : _onHold,
+    onHold: widget.onHold == null || _total == 0 ? null : _onHold,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: GridView.builder(
-      controller: _scroll,
-      padding: widget.padding.add(const EdgeInsets.only(top: _topSpace, bottom: 40)),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: _columns,
-        mainAxisExtent: widget.shape.heightWithLabel,
-        mainAxisSpacing: _rowGap,
-        crossAxisSpacing: Sizes.cardGap,
-      ),
-      itemCount: _total,
-      itemBuilder: (context, index) {
-        unawaited(widget.items.ensure(index));
-        final item = widget.items[index];
-        return Align(
-          alignment: AlignmentDirectional.topStart,
-          child: item == null
-              ? _EmptyCard(shape: widget.shape)
-              : GestureDetector(
-                  onTap: () {
-                    _highlight(index);
-                    widget.onSelect(item);
-                  },
-                  child: ItemCard(item: item, shape: widget.shape, isFocused: _hasFocus && index == _index),
-                ),
-        );
-      },
+    child: _content(),
+  );
+
+  Widget _content() {
+    if (_total > 0) {
+      return _grid();
+    }
+
+    if (widget.items.failure case final Exception failure) {
+      return MessagePanel(
+        icon: AppIcons.error,
+        message: describeError(failure),
+        action: t('try_again'),
+        isFocused: _hasFocus,
+      );
+    }
+
+    return widget.items.total == null
+        ? const Center(child: Spinner())
+        : MessagePanel(
+            message: widget.emptyMessage ?? t('library_empty'),
+            action: widget.emptyAction?.label,
+            isFocused: _hasFocus,
+          );
+  }
+
+  Widget _grid() => GridView.builder(
+    // Another list starts at its top.
+    key: ObjectKey(widget.items),
+    controller: _scroll,
+    padding: widget.padding.add(const EdgeInsets.only(top: _topSpace, bottom: 40)),
+    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: _columns,
+      mainAxisExtent: _cardExtent,
+      mainAxisSpacing: _rowGap,
+      crossAxisSpacing: Sizes.cardGap,
     ),
+    itemCount: _total,
+    itemBuilder: (context, index) {
+      unawaited(widget.items.ensure(index));
+      final item = widget.items[index];
+      return Align(
+        alignment: AlignmentDirectional.topStart,
+        child: item == null
+            ? _EmptyCard(shape: widget.shape)
+            : GestureDetector(
+                onTap: () {
+                  _highlight(index);
+                  widget.onSelect(item);
+                },
+                child: ItemCard(
+                  item: item,
+                  shape: widget.shape,
+                  isFocused: _hasFocus && index == _index,
+                  hasTitle: widget.hasTitles,
+                ),
+              ),
+      );
+    },
   );
 }
 

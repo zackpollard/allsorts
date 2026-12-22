@@ -1,0 +1,45 @@
+import 'package:flutter/widgets.dart';
+
+import '../theme.dart';
+
+/// Says why there is nothing to see, with at most one thing to do about it. The area around it takes the presses.
+class MessagePanel extends StatelessWidget {
+  const MessagePanel({super.key, required this.message, this.icon, this.action, this.isFocused = false});
+
+  final String message;
+  final IconData? icon;
+
+  /// What select does here.
+  final String? action;
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 20,
+        children: [
+          if (icon != null) Icon(icon, size: 52, color: Palette.textMuted),
+          Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+          if (action case final String action)
+            Semantics(
+              button: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                decoration: BoxDecoration(
+                  color: isFocused ? Palette.focus : Palette.surfaceRaised,
+                  borderRadius: BorderRadius.circular(Sizes.radius),
+                ),
+                child: Text(
+                  action,
+                  style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.text),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}

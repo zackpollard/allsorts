@@ -8,7 +8,23 @@ import '../constants.dart';
 /// Every key our screens react to, whatever remote or keyboard it came from. Where the language is
 /// read from right to left the screen is mirrored, and so are left and right: right always goes on.
 /// Back is not here: it arrives as a request to leave the current screen.
-enum RemoteKey { up, down, left, right, select, playPause, play, pause, stop, forward, rewind, next, previous }
+enum RemoteKey {
+  up,
+  down,
+  left,
+  right,
+  select,
+  playPause,
+  play,
+  pause,
+  stop,
+  forward,
+  rewind,
+  next,
+  previous,
+  channelUp,
+  channelDown,
+}
 
 class RemotePress {
   const RemotePress(this.key, {required this.isRepeat});
@@ -36,6 +52,10 @@ final _keys = {
   LogicalKeyboardKey.mediaRewind: RemoteKey.rewind,
   LogicalKeyboardKey.mediaTrackNext: RemoteKey.next,
   LogicalKeyboardKey.mediaTrackPrevious: RemoteKey.previous,
+  LogicalKeyboardKey.channelUp: RemoteKey.channelUp,
+  LogicalKeyboardKey.channelDown: RemoteKey.channelDown,
+  LogicalKeyboardKey.pageUp: RemoteKey.channelUp,
+  LogicalKeyboardKey.pageDown: RemoteKey.channelDown,
 };
 
 /// A part of the screen that can hold focus and react to the remote.

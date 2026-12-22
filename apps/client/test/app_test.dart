@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/format.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -614,9 +615,11 @@ void main() {
         '${match[1]}_one',
         '${match[1]}_other',
       },
-      for (final sort in ItemSort.values) 'sort_${sort.name}',
       for (var month = 1; month <= 12; month++) 'month_$month',
       for (var day = 1; day <= 7; day++) 'weekday_$day',
+      for (final sort in ItemSort.values) 'sort_${keyOf(sort)}',
+      for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
+      for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',
     };
 
     expect(strings.difference(used), isEmpty, reason: 'unused texts');

@@ -14,6 +14,9 @@ String formatClock(Duration duration) {
   return duration.inHours == 0 ? '$minutes:$seconds' : '${duration.inHours}:${pad(minutes)}:$seconds';
 }
 
+/// The end of a text's key for a choice: `seriesStatus` is found under `series_status`.
+String keyOf(Enum value) => value.name.replaceAllMapped(RegExp('[A-Z]'), (capital) => '_${capital[0]!.toLowerCase()}');
+
 /// `1h 42m`, or `42m` below an hour.
 String formatRuntime(Duration duration) {
   final minutes = duration.inMinutes;

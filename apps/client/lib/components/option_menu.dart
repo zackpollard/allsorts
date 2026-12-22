@@ -23,47 +23,53 @@ Future<Option<T>?> showOptions<T>(
   required String title,
   required List<Option<T>> options,
   T? selected,
-}) => Navigator.of(context).push(
-  PageRouteBuilder(
-    opaque: false,
-    transitionDuration: routeDuration,
-    reverseTransitionDuration: routeDuration,
-    transitionsBuilder: (context, animation, _, child) => SlideTransition(
-      textDirection: Directionality.of(context),
-      position: Tween(
-        begin: const Offset(1, 0),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-      child: child,
-    ),
-    pageBuilder: (context, _, _) => Align(
-      alignment: AlignmentDirectional.centerEnd,
-      child: Container(
-        width: 460,
-        height: double.infinity,
-        color: Palette.surface,
-        padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
-              child: Text(title, style: TextStyles.title),
-            ),
-            Expanded(
-              child: OptionList(
-                options: options,
-                selected: selected,
-                isAutofocused: true,
-                onSelect: (option) => Navigator.of(context).pop(option),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
+}) => showPanel(
+  context,
+  title: title,
+  builder: (context) => OptionList(
+    options: options,
+    selected: selected,
+    isAutofocused: true,
+    onSelect: (option) => Navigator.of(context).pop(option),
   ),
 );
+
+/// Slides a panel in from the side, over what is there.
+Future<T?> showPanel<T>(BuildContext context, {required String title, required WidgetBuilder builder}) =>
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        opaque: false,
+        transitionDuration: routeDuration,
+        reverseTransitionDuration: routeDuration,
+        transitionsBuilder: (context, animation, _, child) => SlideTransition(
+          textDirection: Directionality.of(context),
+          position: Tween(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+        pageBuilder: (context, _, _) => Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Container(
+            width: 460,
+            height: double.infinity,
+            color: Palette.surface,
+            padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
+                  child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                Expanded(child: builder(context)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
 
 /// Choices under each other, as one stop for the remote.
 class OptionList<T> extends StatefulWidget {
@@ -72,13 +78,19 @@ class OptionList<T> extends StatefulWidget {
     required this.options,
     required this.onSelect,
     this.selected,
+    this.ticked = const {},
     this.focusNode,
     this.isAutofocused = false,
   });
 
   final List<Option<T>> options;
   final ValueChanged<Option<T>> onSelect;
+
+  /// The one in force. The list starts there.
   final T? selected;
+
+  /// Those in force, where there can be several.
+  final Set<T> ticked;
   final FocusNode? focusNode;
   final bool isAutofocused;
 
@@ -115,6 +127,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
     _scroll.dispose();
     super.dispose();
   }
+
+  bool _isSelected(T value) => (widget.selected != null && value == widget.selected) || widget.ticked.contains(value);
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
@@ -170,7 +184,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
         child: _OptionRow(
           option: widget.options[index],
           isFocused: _hasFocus && index == _index,
-          isSelected: widget.selected != null && widget.options[index].value == widget.selected,
+          isSelected: _isSelected(widget.options[index].value),
         ),
       ),
     ),

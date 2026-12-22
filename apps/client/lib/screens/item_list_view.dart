@@ -7,17 +7,22 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/button_row.dart';
 import '../components/item_card.dart';
 import '../components/item_grid.dart';
+import '../components/letter_rail.dart';
 import '../components/load_view.dart';
+import '../components/observe.dart';
 import '../components/option_menu.dart';
-import '../components/spinner.dart';
+import '../components/setting_list.dart';
+import '../format.dart';
 import '../i18n.dart';
+import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'filter_menu.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 
-/// A long list of items as a grid, with its orders and filters above.
+/// A long list of items as a grid, with its orders and filters above and the alphabet beside it.
 class ItemListView extends StatefulWidget {
   const ItemListView({
     super.key,
@@ -26,10 +31,13 @@ class ItemListView extends StatefulWidget {
     this.focusNode,
     this.title,
     this.top = Sizes.topBar,
+    this.settingsName,
   });
 
   /// Where the list starts. The viewer can change its order and filters.
   final ItemQuery query;
+
+  /// The cards that suit the list. The viewer can choose wide ones instead.
   final CardShape shape;
 
   /// Where focus goes when coming from the navigation above.
@@ -41,74 +49,190 @@ class ItemListView extends StatefulWidget {
   /// Room for whatever is above.
   final double top;
 
+  /// What the viewer's choices for this list are kept under. Without it they last as long as the list is open.
+  final String? settingsName;
+
   @override
   State<ItemListView> createState() => _ItemListViewState();
 }
 
 class _ItemListViewState extends State<ItemListView> {
-  late final Library _library = SessionScope.of(context).library;
+  /// Fewer than this are found by looking.
+  static const _lettersFrom = 40;
+
+  late final Session _session = SessionScope.of(context);
+  late final Library _library = _session.library;
+  late final ListSettings? _settings = switch (widget.settingsName) {
+    final String name => ListSettings(profile: _session.profile, preferences: _session.preferences, name: name),
+    null => null,
+  };
+  late final FilterOptions _options = _library.filterOptions(widget.query);
+  late final Observable<bool> _isWide = Observable(_settings?.isWide ?? widget.shape == CardShape.wide);
+  late final Observable<bool> _hasTitles = _settings?.hasTitles ?? Observable(true);
+  late final List<void Function()> _stops;
+  final _highlighted = ValueNotifier<BaseItemDto?>(null);
   final _ownGridNode = FocusNode();
-  final _filterNode = FocusNode();
-  late ItemQuery _query = widget.query;
-  late PagedList<BaseItemDto> _items;
-  late void Function() _stopItems;
-  late final void Function() _stopLibrary;
+  final _barNode = FocusNode();
+  final _letterNode = FocusNode();
+  late ItemQuery _query = _settings?.restore(widget.query) ?? widget.query;
+  late PagedList<BaseItemDto> _items = _library.list(_query);
+  bool _isGathering = false;
+  Exception? _playFailure;
 
   FocusNode get _gridNode => widget.focusNode ?? _ownGridNode;
+
+  CardShape get _shape {
+    if (_isWide.value) {
+      return CardShape.wide;
+    }
+
+    return widget.shape == CardShape.wide ? CardShape.poster : widget.shape;
+  }
+
+  bool get _isAscending => (_query.order ?? _query.sort.order) == SortOrder.ascending;
+
+  /// Names of episodes start with their number, so letters would find nothing.
+  bool get _hasLetters {
+    final isLong = _letterNode.hasFocus || _query.startsWith != null || (_items.total ?? 0) >= _lettersFrom;
+    return isLong && _query.term == null && _query.kinds.singleOrNull != BaseItemKind.episode;
+  }
+
+  bool get _canPlay =>
+      _query.playable != null && (_items.total ?? 0) > 0 && (_session.profile.policy?.enableMediaPlayback ?? true);
+
+  bool get _canReset => !_query.choices.isEmpty || _query.startsWith != null;
 
   @override
   void initState() {
     super.initState();
-    _stopLibrary = _library.revision.listen((_) => setState(_reload));
-    _items = _load();
+    _stops = [
+      _library.revision.listen((_) => _items.refresh()),
+      _isWide.listen((isWide) => setState(() => _settings?.isWide = isWide)),
+      _hasTitles.listen((_) => setState(() {})),
+    ];
   }
 
   @override
   void dispose() {
-    _stopItems();
-    _stopLibrary();
+    for (final stop in _stops) {
+      stop();
+    }
+    _highlighted.dispose();
     _ownGridNode.dispose();
-    _filterNode.dispose();
+    _barNode.dispose();
+    _letterNode.dispose();
     super.dispose();
   }
 
-  bool get _isUnwatchedOnly => _query.filters.contains(ItemFilter.isUnplayed);
-
-  PagedList<BaseItemDto> _load() {
-    final items = _library.list(_query);
-    _stopItems = items.revision.listen((_) => setState(() {}));
-    unawaited(items.ensure(0));
-    return items;
-  }
-
-  void _reload() {
-    _stopItems();
-    _items = _load();
-  }
-
-  void _change(ItemQuery query) => setState(() {
+  void _show(ItemQuery query) => setState(() {
     _query = query;
-    _reload();
+    _items = _library.list(query);
+    _playFailure = null;
   });
 
+  void _filter(FilterChoices choices) {
+    _show(_query.copyWith(choices: choices));
+    _settings?.saveChoices(_query);
+  }
+
+  void _reset() {
+    _filter(const FilterChoices());
+    if (_query.startsWith != null) {
+      _show(_query.copyWith(startsWith: () => null));
+    }
+  }
+
+  /// Choosing the order in force turns it around.
   Future<void> _chooseSort() async {
     final choice = await showOptions(
       context,
       title: t('sort'),
       selected: _query.sort,
-      options: [for (final sort in ItemSort.values) Option(value: sort, label: t('sort_${sort.name}'))],
+      options: [
+        for (final sort in _query.sorts)
+          Option(
+            value: sort,
+            label: t('sort_${keyOf(sort)}'),
+            detail: sort == _query.sort && sort != ItemSort.random ? t('sort_turn') : null,
+          ),
+      ],
     );
-    if (choice != null && mounted) {
-      _change(_query.copyWith(sort: choice.value));
+    if (choice == null || !mounted) {
+      return;
+    }
+
+    _show(
+      choice.value == _query.sort
+          ? _query.copyWith(order: _isAscending ? SortOrder.descending : SortOrder.ascending)
+          : _query.copyWith(sort: choice.value),
+    );
+    _settings?.saveOrder(_query);
+  }
+
+  Future<void> _chooseFilters() => showFilterMenu(
+    context,
+    groups: _query.filterGroups,
+    choices: _query.choices,
+    options: _options,
+    onChanged: _filter,
+  );
+
+  Future<void> _chooseLook() => showPanel<void>(
+    context,
+    title: t('view'),
+    builder: (_) => SettingList(
+      rows: [
+        SettingRow.flag(_isWide, label: t('view_wide')),
+        SettingRow.flag(_hasTitles, label: t('view_titles')),
+      ],
+    ),
+  );
+
+  /// Gathers the items first, because the player wants to know all of them.
+  Future<void> _play({required bool isShuffled}) async {
+    if (_isGathering) {
+      return;
+    }
+
+    final playable = _query.playable!;
+    final logger = ServicesScope.of(context).logger;
+    setState(() {
+      _isGathering = true;
+      _playFailure = null;
+    });
+    Exception? failure;
+    try {
+      // What is on screen may be in a random order, so play that rather than ask for another.
+      final items = playable == _query && !isShuffled
+          ? await _items.take(queueLimit)
+          : await _library.getPlayable(isShuffled ? playable.copyWith(sort: ItemSort.random) : playable);
+      if (mounted) {
+        unawaited(_session.player.playAll(items, isShuffled: isShuffled));
+      }
+    } on Exception catch (error, stack) {
+      logger.error('Could not play the list', error, stack);
+      failure = error;
+    }
+    if (mounted) {
+      setState(() {
+        _isGathering = false;
+        _playFailure = failure;
+      });
     }
   }
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
-      case RemoteKey.up when _gridNode.hasFocus:
-        _filterNode.requestFocus();
-      case RemoteKey.down when _filterNode.hasFocus:
+      case RemoteKey.up when _gridNode.hasFocus || _letterNode.hasFocus:
+        _barNode.requestFocus();
+      case RemoteKey.down when _barNode.hasFocus:
         _gridNode.requestFocus();
+      case RemoteKey.right when _gridNode.hasFocus && _hasLetters:
+        _letterNode.requestFocus();
+      case RemoteKey.left when _letterNode.hasFocus:
+        _gridNode.requestFocus();
+      case RemoteKey.playPause || RemoteKey.play when _gridNode.hasFocus && _canPlay:
+        unawaited(_play(isShuffled: false));
       case _:
         return false;
     }
@@ -125,60 +249,125 @@ class _ItemListViewState extends State<ItemListView> {
         SizedBox(height: widget.top),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-          child: Row(
-            spacing: 26,
+          child: Observe(_items.revision, builder: (_, _) => _bar()),
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: Stack(
             children: [
-              if (widget.title case final String title) Text(title, style: TextStyles.title),
-              ButtonRow(
-                focusNode: _filterNode,
-                actions: [
-                  RowAction(
-                    label: '${t('sort')}: ${t('sort_${_query.sort.name}')}',
-                    onSelect: () => unawaited(_chooseSort()),
-                  ),
-                  RowAction(
-                    label: '${t('unwatched_only')}: ${t(_isUnwatchedOnly ? 'on' : 'off')}',
-                    isOn: _isUnwatchedOnly,
-                    onSelect: () =>
-                        _change(_query.copyWith(filters: _isUnwatchedOnly ? const {} : const {ItemFilter.isUnplayed})),
-                  ),
-                ],
+              Positioned.fill(
+                child: ItemGrid(
+                  items: _items,
+                  shape: _shape,
+                  hasTitles: _hasTitles.value,
+                  focusNode: _gridNode,
+                  isAutofocused: true,
+                  emptyMessage: _canReset ? t('list_no_match') : null,
+                  emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
+                  onHighlight: (item) => _highlighted.value = item,
+                  onSelect: (item) => openItem(context, item),
+                  onHold: (item) => unawaited(showItemMenu(context, item)),
+                ),
+              ),
+              PositionedDirectional(
+                top: 0,
+                bottom: 20,
+                end: 4,
+                child: Observe(
+                  _items.revision,
+                  builder: (_, _) => _hasLetters
+                      ? LetterRail(
+                          selected: _query.startsWith,
+                          focusNode: _letterNode,
+                          onSelect: (letter) => _show(_query.copyWith(startsWith: () => letter)),
+                        )
+                      : const SizedBox(),
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Expanded(child: _content()),
       ],
     ),
   );
 
-  Widget _content() {
-    final total = _items.total;
-    if (total == null && _items.failure != null) {
-      return ErrorPanel(
-        message: describeError(_items.failure!),
-        focusNode: _gridNode,
-        onRetry: () => unawaited(_items.retry(0)),
-      );
-    }
-
-    if (total == null) {
-      return const Center(child: Spinner());
-    }
-
-    if (total == 0) {
-      return Center(child: Text(t('library_empty'), style: TextStyles.heading));
-    }
-
-    return ItemGrid(
-      key: ValueKey(_query),
-      items: _items,
-      shape: widget.shape,
-      focusNode: _gridNode,
-      isAutofocused: true,
-      onSelect: (item) => openItem(context, item),
-      onHold: (item) => unawaited(showItemMenu(context, item)),
+  Widget _bar() {
+    final filters = _query.choices.count;
+    final hasFilters = _query.filterGroups.isNotEmpty;
+    return Row(
+      spacing: 26,
+      children: [
+        if (widget.title case final String title)
+          Flexible(
+            child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ButtonRow(
+          focusNode: _barNode,
+          actions: [
+            if (_query.sorts.length > 1)
+              RowAction(
+                label: '${t('sort')}: ${t('sort_${keyOf(_query.sort)}')}',
+                icon: _query.sort == ItemSort.random
+                    ? AppIcons.sort
+                    : (_isAscending ? AppIcons.ascending : AppIcons.descending),
+                onSelect: () => unawaited(_chooseSort()),
+              ),
+            if (hasFilters)
+              RowAction(
+                label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
+                icon: AppIcons.filter,
+                isOn: filters > 0,
+                onSelect: () => unawaited(_chooseFilters()),
+              ),
+            RowAction(
+              label: t('view'),
+              icon: AppIcons.look,
+              isIconOnly: true,
+              onSelect: () => unawaited(_chooseLook()),
+            ),
+            if (_canPlay) ...[
+              RowAction(
+                label: t('play_all'),
+                icon: AppIcons.play,
+                isIconOnly: true,
+                onSelect: () => unawaited(_play(isShuffled: false)),
+              ),
+              RowAction(
+                label: t('shuffle'),
+                icon: AppIcons.shuffle,
+                isIconOnly: true,
+                onSelect: () => unawaited(_play(isShuffled: true)),
+              ),
+            ],
+          ],
+        ),
+        Expanded(child: _hasTitles.value ? const SizedBox() : _highlightedName()),
+        Text(_status, style: TextStyles.small),
+      ],
     );
+  }
+
+  /// Without titles under the cards, the one the remote is on is named here.
+  Widget _highlightedName() => ValueListenableBuilder(
+    valueListenable: _highlighted,
+    builder: (_, item, _) {
+      final caption = captionAnywhere(item ?? const BaseItemDto({}));
+      return Text(
+        [caption.title, ?caption.detail].join(' · '),
+        style: TextStyles.label,
+        textAlign: TextAlign.end,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    },
+  );
+
+  String get _status {
+    if (_playFailure case final Exception failure) {
+      return describeError(failure);
+    }
+
+    final total = _items.total ?? 0;
+    return total == 0 ? '' : plural('items', total);
   }
 }
