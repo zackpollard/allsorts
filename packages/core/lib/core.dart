@@ -21,6 +21,7 @@ export 'src/library/paged_list.dart';
 export 'src/live_tv/channel_dial.dart';
 export 'src/live_tv/guide.dart';
 export 'src/live_tv/guide_cells.dart';
+export 'src/live_tv/guide_cursor.dart';
 export 'src/live_tv/guide_settings.dart';
 export 'src/live_tv/live_tv.dart';
 export 'src/live_tv/live_watch.dart';

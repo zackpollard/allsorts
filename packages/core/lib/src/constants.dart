@@ -103,6 +103,10 @@ const guideBlock = Duration(hours: 4);
 /// How long someone can jump over at once where a channel has no guide.
 const guideGapStep = Duration(hours: 2);
 
+/// How much time the guide shows at once, and the marks along it.
+const guideSpan = Duration(minutes: 150);
+const guideStep = Duration(minutes: 30);
+
 /// How long the guide is taken to be right.
 const guideLifetime = Duration(minutes: 15);
 const guideRetryDelay = Duration(seconds: 10);
