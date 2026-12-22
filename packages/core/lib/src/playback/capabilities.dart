@@ -62,6 +62,7 @@ class PlaybackCapabilities {
     this.maxStreams,
     this.speeds = const [1],
     this.pictureShapes = const [PictureShape.fit],
+    this.isReported = false,
   });
 
   final List<String> containers;
@@ -87,4 +88,7 @@ class PlaybackCapabilities {
   /// How fast the player can play, slowest first, where 1 is normal.
   final List<double> speeds;
   final List<PictureShape> pictureShapes;
+
+  /// Whether the device said so itself. If not, this is what its maker publishes.
+  final bool isReported;
 }

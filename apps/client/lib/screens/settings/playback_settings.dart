@@ -8,6 +8,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import 'device_formats.dart';
 import 'language_row.dart';
 import 'settings_page.dart';
 
@@ -60,6 +61,7 @@ class PlaybackSettings extends StatelessWidget {
           ],
           _skipRow(profile.skipBackSetting, label: t('skip_back')),
           _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
+          SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
         ],
       ),
     );

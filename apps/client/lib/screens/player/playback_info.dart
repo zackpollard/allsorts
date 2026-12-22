@@ -27,6 +27,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   );
   late final Timer _refresh;
   TranscodingInfo? _conversion;
+  VideoRangeType? _shownRange;
   bool _isAsking = false;
 
   @override
@@ -43,15 +44,22 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   }
 
   Future<void> _ask() async {
-    if (_isAsking || widget.playback.state.value.method == PlayMethod.directPlay) {
+    if (_isAsking) {
       return;
     }
 
     _isAsking = true;
-    final conversion = await _extras.getConversion();
+    final isAsMade = widget.playback.state.value.method == PlayMethod.directPlay;
+    final (conversion, shownRange) = await (
+      isAsMade ? Future<TranscodingInfo?>.value() : _extras.getConversion(),
+      widget.playback.getShownRange(),
+    ).wait;
     _isAsking = false;
     if (mounted) {
-      setState(() => _conversion = conversion);
+      setState(() {
+        _conversion = conversion;
+        _shownRange = shownRange;
+      });
     }
   }
 
@@ -70,7 +78,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
           mainAxisSize: MainAxisSize.min,
           spacing: 5,
           children: [
-            for (final (label, value) in describePlayback(state, conversion))
+            for (final (label, value) in describePlayback(state, conversion, _shownRange))
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -88,7 +96,11 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 }
 
 /// Leaves out whatever is unknown.
-List<(String label, String value)> describePlayback(PlaybackState state, TranscodingInfo? conversion) {
+List<(String label, String value)> describePlayback(
+  PlaybackState state,
+  TranscodingInfo? conversion,
+  VideoRangeType? shownRange,
+) {
   final source = state.source;
   final video = source?.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
   final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
@@ -112,6 +124,7 @@ List<(String label, String value)> describePlayback(PlaybackState state, Transco
         if (video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
     ),
+    (t('info_shown'), [shownRange?.value]),
     (
       t('audio'),
       [

@@ -106,6 +106,7 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
     pictureShapes: PictureShape.values,
     maxStreams: _isBefore(facts.platformVersion, _firstWithoutStreamLimit) ? _streamLimit : null,
     canSeekGrowing: true,
+    isReported: decoders != null,
   );
 }
 

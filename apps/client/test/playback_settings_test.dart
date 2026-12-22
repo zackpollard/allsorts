@@ -1,4 +1,6 @@
+import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player/subtitle_view.dart';
+import 'package:client/screens/settings/device_formats.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +68,26 @@ void main() {
       await ctx.choose('Offer the next episode before the end');
 
       expect(ctx.session.preferences.isNextOffered.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('tells what the device plays by itself', (tester) async {
+      final ctx = await open(tester, 'Playback');
+
+      await ctx.choose('What this TV can play');
+      await ctx.shoot('device-formats');
+
+      expect(find.textContaining("Your TV didn't say what it can play"), findsOneWidget);
+      expect(find.text('Up to 3840 × 2160  ·  8 bits'), findsOneWidget);
+      const hevc = VideoSupport(
+        codec: 'hevc',
+        maxBitDepth: 10,
+        ranges: [VideoRangeType.sdr, VideoRangeType.hdr10],
+        rates: [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)],
+      );
+      expect(describeVideoSupport(hevc), 'Up to 3840 × 2160  ·  60 fps  ·  10 bits  ·  HDR');
+      final rows = describePlayback(const PlaybackState(), null, VideoRangeType.hdr10);
+      expect(rows, [('On screen', 'HDR10')]);
       await ctx.finish();
     });
 
