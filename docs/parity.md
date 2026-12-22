@@ -49,6 +49,18 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Editing metadata and pictures, identifying | No, administration |
 | Downloading, sharing | No, of no use on a TV |
 
+## Beyond the library
+
+The official app has none of this. It needs Seerr beside the server.
+
+| Feature | TV |
+| --- | --- |
+| Finding and requesting films and series that the library does not have | Yes |
+| Choosing seasons, taking a request back | Yes |
+| Discover, with the rows set up in Seerr | Not yet |
+| Approving and declining requests | Not yet |
+| Reporting problems, choosing server and quality | No, in the browser |
+
 ## Music
 
 | Feature | TV |

@@ -168,6 +168,31 @@ Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
 
 Jellyfin 12.x and 10.11. Jellyfin 12 turned off the old sign-in headers by default in September 2026, so we use only the standard `Authorization` header, which both versions accept. The current API has 364 operations; the client is generated from it and pinned to a version.
 
+### Requests with Seerr
+
+Tried with Seerr 3.5.2 and Jellyseerr 2.7.3. The rules are in `packages/core/lib/src/requests`, and only `seerr_client.dart` there talks to it. A title that is not in the library is an ordinary item whose id begins with `tmdb-`, so rows, cards and grids take it as it is.
+
+- Signing in with Quick Connect takes 0.2 seconds and nobody sees a code: Seerr asks Jellyfin for one, and the app approves it as the person who is signed in. Seerr has this since 3.4. Older ones, and servers with Quick Connect off, need the password once.
+- The session is a cookie. It lasts 30 days, and every call moves the end on without sending a new cookie, so the date in the cookie is of no use. It survives a restart of Seerr, and does not need Jellyfin.
+- 403 means that the session has ended, or that a right is missing. `GET /auth/me` tells which: it still answers when only the right is missing. The app then signs in again once, for all calls that wait. 202 to a request means that there was nothing to request.
+- Up to 3.5.2 a single failure of its database can leave Seerr unable to keep anyone signed in until it is restarted. Signing in then answers 200 without a cookie. The app says so and does not try again by itself.
+- Seerr does not know the age limits of Jellyfin, and signing in creates an account there. So the app does not even sign in for people who have a limit.
+- 4K has a state of its own (`status4k`). A film whose download failed looks as if it were on its way in lists, or as if nobody had requested it. Only its page has the requests, and with them the reason.
+- `downloadStatus` alone means nothing, because it stays after a request was deleted.
+- For people without a limit on requests, administrators get `limit: 0`, and everyone else no `limit` at all.
+- More seasons for a request that still waits are sent with `PUT`, which replaces the list. Once it is approved, Seerr answers 409.
+- What was approved can be taken back by those who decide. For the person who requested it, 3.5.2 refuses.
+
+Pictures come in one of three ways. The app tries them in this order when it connects, and remembers which one works:
+
+| Way | Works |
+| --- | --- |
+| `/imageproxy/tmdb/…` at Seerr | Since 3.5.2 only with "Enable Image Caching", which is off at first. Before that always |
+| `/_next/image?url=…` at Seerr | On both versions, whatever the setting, but nobody promises that it stays |
+| The picture service on the internet | Needs internet on the TV, and tells that service what is looked at |
+
+Not tried yet: Seerr behind https, below a path or behind a proxy with its own sign-in page, and Seerr 3.4 itself.
+
 ### Faster channels with Dispatcharr
 
 Measured with recordings of real channels, replayed at the speed they came in through Dispatcharr 0.34.1 and Jellyfin 12.4. Times are from choosing the channel until the server has the first piece of video. The server examined at most 5 MB of each stream, see above.
