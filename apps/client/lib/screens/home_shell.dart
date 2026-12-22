@@ -323,31 +323,34 @@ class _TabsState extends State<_Tabs> {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     heightFactor: 1,
-                    child: ButtonRow(
-                      focusNode: _navigation,
-                      isQuiet: true,
-                      onHighlight: _onHighlight,
-                      onPress: (press) {
-                        if (press.key == RemoteKey.right && _highlighted == _tabs.length - 1) {
-                          return MusicSignArea.enter(context);
-                        }
-
-                        if (press.key == RemoteKey.down) {
-                          _open(_highlighted);
-                        }
-                        return press.key == RemoteKey.down;
-                      },
-                      actions: [
-                        ..._menus,
-                        for (final (index, tab) in _tabs.indexed)
-                          RowAction(
-                            label: tab.label,
-                            icon: tab.icon,
-                            isIconOnly: tab.icon != null,
-                            isOn: index == _index,
-                            onSelect: () => _open(index),
-                          ),
-                      ],
+                    child: RemoteArea(
+                      canFocus: false,
+                      // Whoever holds the key to get to the end of the row wants to stop there.
+                      onPress: (press) =>
+                          press.key == RemoteKey.right && !press.isRepeat && MusicSignArea.enter(context),
+                      child: ButtonRow(
+                        focusNode: _navigation,
+                        isQuiet: true,
+                        isOpenEnded: true,
+                        onHighlight: _onHighlight,
+                        onPress: (press) {
+                          if (press.key == RemoteKey.down) {
+                            _open(_highlighted);
+                          }
+                          return press.key == RemoteKey.down;
+                        },
+                        actions: [
+                          ..._menus,
+                          for (final (index, tab) in _tabs.indexed)
+                            RowAction(
+                              label: tab.label,
+                              icon: tab.icon,
+                              isIconOnly: tab.icon != null,
+                              isOn: index == _index,
+                              onSelect: () => _open(index),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

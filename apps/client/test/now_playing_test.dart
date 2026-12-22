@@ -16,6 +16,8 @@ import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/play_item.dart';
+import 'package:client/screens/search_view.dart';
+import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -421,6 +423,24 @@ void main() {
       await ctx.settle();
 
       expect(isOnPage(), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('comes after the last tab, not after the picture of the person', (tester) async {
+      final ctx = await _listen(tester);
+      await ctx.back();
+      final buttons = tester.widget<ButtonRow>(find.byType(ButtonRow).first).actions.length;
+      List<LogicalKeyboardKey> all(LogicalKeyboardKey key) => [for (var i = 0; i < buttons; i++) key];
+
+      await ctx.press([up, ...all(right), select]);
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await ctx.back();
+      await ctx.press([left]);
+      expect(find.byType(SettingsView), findsOneWidget);
+
+      await ctx.press([...all(left), right]);
+
+      expect(find.byType(SearchView), findsOneWidget);
       await ctx.finish();
     });
 
