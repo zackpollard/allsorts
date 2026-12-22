@@ -42,7 +42,7 @@ class Epub {
   static const _container = 'META-INF/container.xml';
   static const _encryption = 'META-INF/encryption.xml';
   static const _pages = {'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'};
-  static const _measuredTogether = 1024 * 1024;
+  static const _measuredTogether = 4 * 1024 * 1024;
 
   final ZipArchive _archive;
   final String? title;
@@ -89,7 +89,7 @@ class Epub {
     final entry = _chapters[index];
     final packed = await _readPacked(_archive, entry);
     final style = _style;
-    return runHeavy(packed.bytes.length, () => _read(packed, entry.name, style));
+    return runHeavy(packed.work, () => _read(packed, entry.name, style));
   }
 
   Future<Uint8List> getPicture(String path) async {
@@ -141,7 +141,7 @@ class Epub {
       return await archive.readPacked(chapter);
     } on BookException catch (error) {
       if (error.problem == BookProblem.damaged) {
-        return PackedEntry(bytes: Uint8List(0), isDeflated: false);
+        return PackedEntry(bytes: Uint8List(0), isDeflated: false, size: 0);
       }
       rethrow;
     }
@@ -171,7 +171,7 @@ class Epub {
     for (final chapter in chapters) {
       final packed = await _readPacked(archive, chapter);
       batch.add((packed, chapter.name));
-      size += packed.bytes.length;
+      size += packed.work;
       if (size > _measuredTogether) {
         await flush();
       }
@@ -190,7 +190,7 @@ class Epub {
     }
 
     final packed = await archive.readPacked(entry);
-    return runHeavy(packed.bytes.length, () => parseMarkup(decodeText(packed.unpack(limit: _chapterLimit))));
+    return runHeavy(packed.work, () => parseMarkup(decodeText(packed.unpack(limit: _chapterLimit))));
   }
 
   /// Null when it is broken as well, because the text can be read without it.

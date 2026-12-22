@@ -34,10 +34,19 @@ class ZipEntry {
 
 /// What is needed to unpack an entry somewhere else, such as in another isolate.
 class PackedEntry {
-  const PackedEntry({required this.bytes, required this.isDeflated});
+  const PackedEntry({required this.bytes, required this.isDeflated, required this.size});
+
+  /// How many times larger a text gets, for archives that claim less than what comes out.
+  static const _ratio = 4;
 
   final Uint8List bytes;
   final bool isDeflated;
+
+  /// As the archive claims.
+  final int size;
+
+  /// About how many bytes there are to go through once it is unpacked.
+  int get work => isDeflated ? max(size, bytes.length * _ratio) : bytes.length;
 
   /// Unpacks as much as can be read, and at most [limit] bytes. Broken books still show what is left of them.
   Uint8List unpack({int limit = unpackedLimit}) {
@@ -133,7 +142,7 @@ class ZipArchive {
 
   Future<Uint8List> read(ZipEntry entry) async {
     final packed = await readPacked(entry);
-    return packed.isDeflated ? runHeavy(entry.packedSize, packed.unpack) : packed.bytes;
+    return packed.isDeflated ? runHeavy(packed.work, packed.unpack) : packed.bytes;
   }
 
   /// The first [size] bytes or fewer, without fetching the rest.
@@ -158,6 +167,7 @@ class ZipArchive {
     final end = start + size;
     return PackedEntry(
       isDeflated: entry.isDeflated,
+      size: entry.size,
       bytes: end <= bytes.length
           ? Uint8List.sublistView(bytes, start, end)
           : await _source.read(entry.offset + start, min(_source.length, entry.offset + end)),

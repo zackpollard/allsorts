@@ -152,9 +152,18 @@ void main() {
       expect(result, startsWith('word 0 word 1 '));
     });
 
+    test('knows how much there is to unpack, also when the archive does not say', () async {
+      final text = 'word ' * 20000;
+      final packed = newZip({'one.txt': text});
+      final sut = await open(packed);
+
+      expect((await sut.readPacked(sut.entries.single)).work, text.length);
+      expect(PackedEntry(bytes: packed, isDeflated: true, size: 0).work, greaterThan(packed.length));
+    });
+
     test('never unpacks more than it is allowed to', () {
       final bomb = newZip({'zeros': Uint8List(1 << 20)});
-      final packed = PackedEntry(bytes: Uint8List.sublistView(bomb, 35), isDeflated: true);
+      final packed = PackedEntry(bytes: Uint8List.sublistView(bomb, 35), isDeflated: true, size: 1 << 20);
 
       expect(packed.unpack(limit: 1000), hasLength(1000));
     });
