@@ -91,6 +91,8 @@ class PlaybackPlanner {
         deviceProfile: mapDeviceProfile(
           _capabilities,
           maxBitrate: request.maxBitrate,
+          video: request.source.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull,
+          isConverted: !isCopyAllowed,
           isLive: request.source.isInfiniteStream ?? false,
           choices: _choices,
         ),

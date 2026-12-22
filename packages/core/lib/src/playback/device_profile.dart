@@ -60,10 +60,34 @@ bool canPlaySound(
     capabilities.audioCodecs.contains(audio.codec?.toLowerCase()) &&
     (audio.channels ?? 0) <= _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
 
+/// Whether the device plays a video as it is, by the same rules as in the profile below. What the video does not
+/// say about itself is taken to be fine, as the server does.
+bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
+  final support = capabilities.video.where((support) => support.codec == video.codec?.toLowerCase()).firstOrNull;
+  if (support == null) {
+    return false;
+  }
+
+  bool isWithin(num? value, num? limit) => value == null || limit == null || value <= limit;
+  final profile = video.profile;
+  return isWithin(video.width, support.maxWidth) &&
+      isWithin(video.height, support.maxHeight) &&
+      isWithin(video.bitDepth, support.maxBitDepth) &&
+      isWithin(video.level, support.maxLevel) &&
+      (profile == null || support.profiles.isEmpty || support.profiles.contains(profile)) &&
+      (video.videoRangeType == null ||
+          support.ranges.followedBy(support.rangesInFiles).contains(video.videoRangeType)) &&
+      support.rates
+          .where((rate) => (video.width ?? 0) > rate.above)
+          .every((rate) => isWithin(video.referenceFrameRate, rate.perSecond + _rateMargin));
+}
+
 /// Describes a device to the server, which then decides how to deliver a video.
 DeviceProfile mapDeviceProfile(
   PlaybackCapabilities capabilities, {
   required int maxBitrate,
+  MediaStream? video,
+  bool isConverted = false,
   bool isLive = false,
   ConversionChoices choices = const ConversionChoices(),
 }) {
@@ -77,6 +101,13 @@ DeviceProfile mapDeviceProfile(
   final maxAudioChannels = _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
   final maxStreams = capabilities.maxStreams;
   final maxWidth = choices.maxWidth;
+  final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
+  // Of all codecs the server may send it takes the lowest limit, whichever it then sends. So it hears only of
+  // those that matter for this video.
+  final codecsToLimit = {
+    if (video != null && !isConverted) video.codec?.toLowerCase(),
+    if (isConverted || (video != null && !_canPlayPicture(video, capabilities))) codecsToConvertTo.firstOrNull,
+  };
   return DeviceProfile.of(
     maxStreamingBitrate: maxBitrate,
     maxStaticBitrate: maxBitrate,
@@ -99,7 +130,7 @@ DeviceProfile mapDeviceProfile(
         context: EncodingContext.streaming,
         protocol: MediaStreamProtocol.hls,
         container: capabilities.segmentFormat.container,
-        videoCodec: preferring(choices.videoCodec, capabilities.segmentVideoCodecs).join(','),
+        videoCodec: codecsToConvertTo.join(','),
         audioCodec: preferring(choices.audioCodec, capabilities.segmentAudioCodecs).join(','),
         maxAudioChannels: '$maxAudioChannels',
         breakOnNonKeyFrames: false,
@@ -124,33 +155,39 @@ DeviceProfile mapDeviceProfile(
         ),
     ],
     codecProfiles: [
-      for (final video in capabilities.video) ...[
-        for (final (:containers, :ranges) in _splitByContainer(video, capabilities))
+      for (final support in capabilities.video) ...[
+        for (final (:containers, :ranges) in _splitByContainer(support, capabilities))
           CodecProfile.of(
             type: CodecType.video,
-            codec: video.codec,
+            codec: support.codec,
             container: containers?.join(','),
             conditions: [
               atMost(
                 ProfileConditionValue.width,
-                choices.isWidthForAll ? _least(video.maxWidth, maxWidth) : video.maxWidth,
+                choices.isWidthForAll ? _least(support.maxWidth, maxWidth) : support.maxWidth,
               ),
-              atMost(ProfileConditionValue.height, video.maxHeight),
-              atMost(ProfileConditionValue.videoBitDepth, video.maxBitDepth),
-              if (video.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
+              atMost(ProfileConditionValue.height, support.maxHeight),
+              atMost(ProfileConditionValue.videoBitDepth, support.maxBitDepth),
+              if (support.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
               condition(
                 ProfileConditionType.equalsAny,
                 ProfileConditionValue.videoRangeType,
                 ranges.map((range) => range.value).join('|'),
               ),
-              for (final tag in video.refusedTags)
+              for (final tag in support.refusedTags)
                 condition(ProfileConditionType.notEquals, ProfileConditionValue.videoCodecTag, tag),
+              if (support.profiles.isNotEmpty)
+                condition(
+                  ProfileConditionType.equalsAny,
+                  ProfileConditionValue.videoProfile,
+                  support.profiles.join('|'),
+                ),
             ],
           ),
-        for (final rate in video.rates)
+        for (final rate in codecsToLimit.contains(support.codec) ? support.rates : const <RateLimit>[])
           CodecProfile.of(
             type: CodecType.video,
-            codec: video.codec,
+            codec: support.codec,
             applyConditions: [
               condition(ProfileConditionType.greaterThanEqual, ProfileConditionValue.width, '${rate.above + 1}'),
             ],

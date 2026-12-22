@@ -1565,10 +1565,11 @@ void main() {
       segmentVideoCodecs: const ['hevc'],
       segmentAudioCodecs: const ['aac'],
     );
-    List<CodecProfile> videoRules(VideoSupport video) => [
+    List<CodecProfile> videoRules(VideoSupport video, {MediaStream? played}) => [
       ...mapDeviceProfile(
         capable(video),
         maxBitrate: 8000000,
+        video: played,
       ).codecProfiles.where((rule) => rule.type == CodecType.video),
     ];
 
@@ -1599,12 +1600,97 @@ void main() {
     test('limits how many pictures a second by the size of the video', () {
       const video = VideoSupport(codec: 'hevc', rates: [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)]);
 
-      final [_, small, large] = videoRules(video);
+      final [_, small, large] = videoRules(video, played: MediaStream.of(codec: 'hevc'));
 
       expect(small.applyConditions.map(describe), ['Width 1']);
       expect(small.conditions.map(describe), ['VideoFramerate 121']);
       expect(large.applyConditions.map(describe), ['Width 1921']);
       expect(large.conditions.map(describe), ['VideoFramerate 61']);
+    });
+
+    test('has variants of a codec converted that the device does not know', () {
+      final rule = videoRules(const VideoSupport(codec: 'hevc', profiles: ['Main', 'Main 10'])).single;
+      final free = videoRules(const VideoSupport(codec: 'hevc')).single;
+
+      expect(rule.conditions.map(describe), contains('VideoProfile Main|Main 10'));
+      expect(
+        free.conditions.map((condition) => condition.property),
+        isNot(contains(ProfileConditionValue.videoProfile)),
+      );
+    });
+
+    // The server takes the lowest limit of all codecs it may send, whatever it then sends.
+    group('limits the pictures a second', () {
+      const slowH264 = PlaybackCapabilities(
+        containers: ['mkv'],
+        video: [
+          VideoSupport(codec: 'h264', rates: [(above: 0, perSecond: 30)]),
+          VideoSupport(
+            codec: 'hevc',
+            maxBitDepth: 10,
+            maxLevel: 153,
+            ranges: [VideoRangeType.sdr, VideoRangeType.hdr10],
+            rangesInFiles: [VideoRangeType.doviWithEL],
+            profiles: ['Main', 'Main 10'],
+            rates: [(above: 0, perSecond: 60)],
+          ),
+        ],
+        audioCodecs: ['aac'],
+        segmentFormat: SegmentFormat.ts,
+        segmentVideoCodecs: ['h264', 'hevc'],
+        segmentAudioCodecs: ['aac'],
+      );
+      MediaStream film({
+        String codec = 'hevc',
+        int width = 3840,
+        int bitDepth = 10,
+        double level = 153,
+        double frameRate = 60,
+        String profile = 'Main 10',
+        VideoRangeType range = VideoRangeType.hdr10,
+      }) => MediaStream.of(
+        type: MediaStreamType.video,
+        codec: codec,
+        width: width,
+        height: 2160,
+        bitDepth: bitDepth,
+        level: level,
+        profile: profile,
+        referenceFrameRate: frameRate,
+        videoRangeType: range,
+      );
+      List<String?> limited(MediaStream? video, {bool isConverted = false}) => [
+        for (final rule in mapDeviceProfile(
+          slowH264,
+          maxBitrate: 8000000,
+          video: video,
+          isConverted: isConverted,
+        ).codecProfiles)
+          if (rule.conditions.any((condition) => condition.property == ProfileConditionValue.videoFramerate))
+            rule.codec,
+      ];
+
+      for (final (name, video, codecs) in [
+        ('of what plays as it is', film(), ['hevc']),
+        ('of what plays from a file', film(range: VideoRangeType.doviWithEL), ['hevc']),
+        ('of a video that says little about itself', MediaStream.of(codec: 'hevc'), ['hevc']),
+        ('of a codec the device does not know', film(codec: 'vvc'), ['h264']),
+        ('of colours the device does not show', film(range: VideoRangeType.dovi), ['h264', 'hevc']),
+        ('of what is too large', film(width: 7680), ['h264', 'hevc']),
+        ('of what is too deep', film(bitDepth: 12), ['h264', 'hevc']),
+        ('of what is too demanding', film(level: 183), ['h264', 'hevc']),
+        ('of what is too fast', film(frameRate: 120), ['h264', 'hevc']),
+        ('of another variant', film(profile: 'Rext'), ['h264', 'hevc']),
+      ]) {
+        test('$name to ${codecs.join(' and ')}', () => expect(limited(video), codecs));
+      }
+
+      test(
+        'to what the server makes when it has to convert',
+        () => expect(limited(film(), isConverted: true), ['h264']),
+      );
+
+      test('not at all for a channel nobody knows yet', () => expect(limited(null), isEmpty));
     });
 
     test('puts what someone prefers first, and leaves out what the device cannot play', () {

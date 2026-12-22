@@ -27,6 +27,7 @@ class VideoSupport {
     this.ranges = const [VideoRangeType.sdr],
     this.rangesInFiles = const [],
     this.refusedTags = const [],
+    this.profiles = const [],
     this.rates = const [],
   });
 
@@ -43,6 +44,9 @@ class VideoSupport {
 
   /// Names for this codec in an MP4 that the player does not know. Repackaged, the same video plays.
   final List<String> refusedTags;
+
+  /// The variants of the codec that play, by the server's names. Empty for all of them.
+  final List<String> profiles;
   final List<RateLimit> rates;
 }
 
