@@ -287,10 +287,14 @@ class Music {
     );
   }
 
-  /// The songs that play when someone plays [item] as a whole.
+  /// The songs that play when someone plays [item] as a whole. An audiobook goes on with the files after it.
   Future<List<BaseItemDto>> getSongs(BaseItemDto item, {bool isShuffled = false}) async {
     if (item.isSong) {
       return [item];
+    }
+
+    if (item.type == BaseItemKind.audioBook) {
+      return [item, ...await _optional(_library.getFollowing(item))];
     }
 
     final id = item.id!;

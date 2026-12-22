@@ -284,6 +284,19 @@ void main() {
       });
     }
 
+    test('takes an audiobook with the files after it', () async {
+      final ctx = _Context(songs: 1);
+      Map<String, Object?> file(int number) =>
+          newSong(number, extra: {'Type': 'AudioBook', 'Album': 'The Lighthouse', 'ParentId': 'folder'});
+      ctx.server.answers['GET /Items'] = newPage([file(7), file(8), file(9)]);
+      await ctx.sut.playAll(ctx.songs);
+
+      await ctx.sut.addToQueue(BaseItemDto(file(8)));
+
+      expect(ctx.queued, ['s1', 's8', 's9']);
+      expect(ctx.notices, [MusicNotice.queued]);
+    });
+
     test('starts nothing when a video was started before the songs came', () async {
       final ctx = _Context()..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
       await ctx.sut.playAll([ctx.songs[1]]);
