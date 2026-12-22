@@ -45,8 +45,8 @@ class LiveWatch {
 
   Playback get _playback => _player.playback;
 
-  /// How long ago the picture on screen was broadcast.
-  Duration get behind => _playback.behind;
+  /// How long ago the picture on screen was broadcast. The next channel starts anew, however far behind this one is.
+  Duration get behind => _playback.state.value.item?.id == channel.value?.id ? _playback.behind : Duration.zero;
 
   /// Whether there is anything newer worth going to.
   bool get isBehind => _playback.isBehind;
@@ -96,13 +96,21 @@ class LiveWatch {
 
   Future<void> goTo(BaseItemDto next) async {
     _tune?.cancel();
-    channel.value = next;
+    if (channel.value != null) {
+      channel.value = next;
+    }
     picks.value++;
     final hasFailed =
         _player.state.value.phase == QueuePhase.failed || _playback.state.value.phase == PlaybackPhase.failed;
-    if (_player.state.value.item?.id != next.id || hasFailed) {
-      await _player.play(next);
+    if (_player.state.value.item?.id == next.id && !hasFailed) {
+      return;
     }
+
+    if (_player.director != null) {
+      // A group that does not take it says nothing. What is on then stays on.
+      _tune = Timer(groupQueueLimit, () => _onQueue(_player.state.value));
+    }
+    await _player.play(next);
   }
 
   Future<void> goBack() async {

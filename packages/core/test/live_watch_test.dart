@@ -7,6 +7,23 @@ import 'package:test/test.dart';
 import 'growing_session_test.dart' show FakeRelay;
 import 'live_tv_context.dart';
 
+/// A group or another device, which only takes note of what it is asked to play.
+class _Director implements PlaybackDirector {
+  final played = <String?>[];
+
+  @override
+  Future<void> play(
+    List<BaseItemDto> items, {
+    required int start,
+    required Duration from,
+    required TrackChoice tracks,
+    required bool isShuffled,
+  }) async => played.add(items.single.id);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   Future<LiveTvContext> watching(HeldTimers timers, {int channel = 1, int channels = 5, PlaylistRelay? relay}) async {
     final ctx = LiveTvContext(channels: channels, relay: relay);
@@ -163,7 +180,65 @@ void main() {
     });
   });
 
+  group('with a director', () {
+    test('a channel that plays on another device is not on here', () async {
+      final ctx = LiveTvContext();
+      final director = ctx.queuePlayer.director = _Director();
+
+      await ctx.watch.goTo(BaseItemDto(newChannel(3)));
+
+      expect(director.played, ['c3']);
+      expect(ctx.watch.channel.value, isNull);
+    });
+
+    test('a channel that the group does not take is not on either', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await watching(timers);
+        final director = ctx.queuePlayer.director = _Director();
+        await ctx.watch.step(1);
+        await timers.elapse(channelRest);
+        expect(director.played, ['c2']);
+        expect(ctx.watch.channel.value!.id, 'c2');
+
+        await timers.elapse(groupQueueLimit);
+
+        expect(ctx.watch.channel.value!.id, 'c1');
+      });
+    });
+
+    test('someone who goes on meanwhile stays there', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await watching(timers);
+        ctx.queuePlayer.director = _Director();
+        await ctx.watch.goTo(BaseItemDto(newChannel(2)));
+        await timers.elapse(groupQueueLimit - const Duration(milliseconds: 1));
+
+        await ctx.watch.step(1);
+        await timers.elapse(const Duration(milliseconds: 1));
+
+        expect(ctx.watch.channel.value!.id, 'c3');
+      });
+    });
+  });
+
   group('behind', () {
+    test('is about the channel on screen, and not about the one before', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await watching(timers);
+        await ctx.queuePlayer.pause();
+        ctx.now = ctx.now.add(const Duration(minutes: 40));
+        await ctx.queuePlayer.tick();
+        expect(ctx.watch.shownAt, ctx.now.subtract(const Duration(minutes: 40)));
+
+        await ctx.watch.step(1);
+
+        expect(ctx.watch.shownAt, ctx.now);
+      });
+    });
+
     test('grows while paused, and not with the clock of the broadcast', () async {
       final timers = HeldTimers();
       await timers.run(() async {
