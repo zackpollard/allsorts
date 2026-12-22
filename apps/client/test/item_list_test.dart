@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/components/letter_rail.dart';
 import 'package:client/scope.dart';
+import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:core/core.dart';
@@ -263,6 +266,23 @@ void main() {
       expect(lastList(ctx).queryParameters['sortBy'], 'Random');
       expect(lastList(ctx).queryParameters['limit'], '$queueLimit');
       expect(ctx.platform.player.sessions, hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('stays away when someone went on before it could start', (tester) async {
+      final ctx = await open(tester);
+      final answer = ctx.server.answers['GET /Items'];
+      final held = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = held;
+
+      await ctx.press([up, right, right, right, right, select]);
+      ctx.server.answers['GET /Items'] = answer;
+      await ctx.press([down, select]);
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      held.complete(newPage([newFilm(1)]));
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, isEmpty);
       await ctx.finish();
     });
 

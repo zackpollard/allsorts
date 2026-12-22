@@ -220,6 +220,7 @@ class _ItemListViewState extends State<ItemListView> {
 
     final playable = _query.playable!;
     final logger = ServicesScope.of(context).logger;
+    final page = ModalRoute.of(context);
     setState(() {
       _isGathering = true;
       _playFailure = null;
@@ -230,7 +231,8 @@ class _ItemListViewState extends State<ItemListView> {
       final items = playable == _query && !isShuffled
           ? await _items.take(queueLimit)
           : await _library.getPlayable(isShuffled ? playable.copyWith(sort: ItemSort.random) : playable);
-      if (mounted) {
+      // Someone may have gone elsewhere meanwhile.
+      if (mounted && (page?.isCurrent ?? true)) {
         unawaited(_session.player.playAll(items, isShuffled: isShuffled));
       }
     } on Exception catch (error, stack) {
