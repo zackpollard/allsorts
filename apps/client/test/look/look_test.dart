@@ -71,6 +71,8 @@ class _AloneTransport implements ApiTransport {
 /// CHOICES="display_size=largest" are settings of the person, by the names they are kept under.
 /// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
 /// `hide` and `show` leave the app and come back to it.
+/// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
+/// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs. Of a channel it loads the pieces like
 /// a real one, at most LINE megabits a second.
@@ -125,6 +127,9 @@ void main() {
       final [name, value] = choice.split('=');
       await services.platform.store.write('${account.id}/$name', value);
     }
+    if (state[environment['SEERR'] ?? 'seerr'] case {'url': final String url}) {
+      await services.requestsStore.setAddress(account.serverId, Uri.parse(url));
+    }
     await services.accounts.signIn(account);
     LicenseRegistry.addLicense(readOwnLicences);
     await TestContext.loadRealText();
@@ -142,10 +147,12 @@ void main() {
         case 'wait':
           await wait(double.parse(rest.first));
         case 'open':
-          final item = await services
-              .createClient(baseUrl, token: signedIn.accessToken)
-              .library
-              .getItem(itemId: rest.first);
+          final item = switch (readOutsideId(rest.first)?.kind) {
+            OutsideKind.film => BaseItemDto.of(id: rest.first, type: BaseItemKind.movie),
+            OutsideKind.series => BaseItemDto.of(id: rest.first, type: BaseItemKind.series),
+            OutsideKind.person => BaseItemDto.of(id: rest.first, type: BaseItemKind.person),
+            _ => await services.createClient(baseUrl, token: signedIn.accessToken).library.getItem(itemId: rest.first),
+          };
           openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), item);
           await wait(2);
         case 'back':

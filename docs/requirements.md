@@ -480,6 +480,24 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected.
 
+### REQ-6: how it stands, in plain words
+
+- Card, page and list use the same words: Requested, On its way, Partly there. "On its way" is only said of something that is being downloaded, not of what was approved.
+- A small sign on the card says the same. What a request changed shows on every card of that title, also on pages further back.
+- The page of a title says in one sentence what happens next, always in the same place. While something is under way it asks every 30 seconds, and only while it is in front.
+- A title that is in the library after all opens the ordinary page. When it arrives while its page is open, the page says so and offers to open it.
+
+**Check:** look at one title each that is free, waiting, approved, loading, declined, failed, blocked, and in a library this person cannot see.
+
+### REQ-7: requesting
+
+- At most one question, and only when there is something to choose or the request cannot be taken back because nobody has to approve it. 4K is only offered where both the server and the person can.
+- Limits are shown before someone presses. With none left there is no button, but the day the next one is possible.
+- Every refusal has its reason. Without an answer the client looks how it stands before it says that anything failed. Pressing twice asks once.
+- The highlight stays. One's own request can be taken back as long as it waits.
+
+**Check:** request a film as someone who needs approval, take it back, and request it again. Do it as someone who does not. Use up a limit. Pull the plug of Seerr just after pressing.
+
 ### REQ-8: seasons
 
 - Nothing is ticked beforehand. Seasons that are there, partly there or requested are marked and cannot be ticked. Specials come last and only where the server takes them.

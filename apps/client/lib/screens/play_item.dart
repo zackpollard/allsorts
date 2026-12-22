@@ -10,6 +10,7 @@ import '../scope.dart';
 import 'attempt.dart';
 import 'books/book_screen.dart';
 import 'live_tv/live_tv_actions.dart';
+import 'requests/request_actions.dart';
 
 /// Whether there is anything to play in it, for someone who may.
 bool canPlayItem(BuildContext context, BaseItemDto item) =>
@@ -34,6 +35,10 @@ bool playWithKey(BuildContext context, BaseItemDto item) {
   if (!player.isIdle) {
     final channel = watch.channel.value;
     return channel != null && channel.id != item.id && playBroadcast(context, item);
+  }
+
+  if (item.isOutside) {
+    return playOutside(context, item);
   }
 
   if (canReadItem(context, item)) {

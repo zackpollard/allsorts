@@ -26,6 +26,7 @@ import 'photos/photo_list.dart';
 import 'photos/photo_viewer.dart';
 import 'photos/photos_view.dart';
 import 'library_view.dart';
+import 'requests/outside_screen.dart';
 
 /// Opens an item the way its kind asks for. A song on its own is where a mix starts. With [isReplacing], Back
 /// passes over the screen it was opened from.
@@ -57,6 +58,7 @@ void openList(
 }) => unawaited(Navigator.of(context).push(screenRoute<void>(_ListScreen(title: title, query: query, shape: shape))));
 
 Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) {
+  _ when item.isOutside => OutsideScreen(item: item),
   _ when item.isTvChannel => ChannelScreen(channelId: item.id!),
   _ when item.isProgramme => ProgrammeScreen(programmeId: item.id!),
   BaseItemKind.boxSet => CollectionScreen(collectionId: item.id!),

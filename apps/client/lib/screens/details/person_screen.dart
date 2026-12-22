@@ -19,6 +19,7 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../requests/missing_around.dart';
 import 'details_heading.dart';
 import 'details_page.dart';
 import 'related_sections.dart';
@@ -43,28 +44,31 @@ class PersonScreen extends StatelessWidget {
         builder: (context, person) => LoadView(
           reloadOn: revision,
           load: () => session.people.getWork(personId),
-          placeholder: _PersonView(
+          placeholder: PersonView(
             person: person,
             work: const [],
             instead: (node) => LoadingPanel(focusNode: node),
           ),
-          onFailure: (_, error, retry) => _PersonView(
+          onFailure: (_, error, retry) => PersonView(
             person: person,
             work: const [],
             instead: (node) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
           ),
-          builder: (_, work) => _PersonView(person: person, work: work),
+          builder: (_, work) => PersonView(person: person, work: work),
         ),
       ),
     );
   }
 }
 
-class _PersonView extends StatelessWidget {
-  const _PersonView({required this.person, required this.work, this.instead});
+class PersonView extends StatelessWidget {
+  const PersonView({super.key, required this.person, required this.work, this.missing = const [], this.instead});
 
   final BaseItemDto person;
   final List<Work> work;
+
+  /// What else they are in that the library does not have.
+  final List<BaseItemDto> missing;
 
   /// In the place of what they are in, as long as that is not known.
   final Widget Function(FocusNode node)? instead;
@@ -73,23 +77,27 @@ class _PersonView extends StatelessWidget {
   Widget build(BuildContext context) {
     return DetailsPage(
       // People have none. Their portrait would be blown up to a chin.
-      backdrop: work.expand((part) => part.items).map((item) => item.backdrop).nonNulls.firstOrNull,
+      backdrop: [for (final part in work) ...part.items, ...missing].map((item) => item.backdrop).nonNulls.firstOrNull,
       heading: (node) => _Heading(person: person, focusNode: node),
       canOpenHeading: person.overview?.isNotEmpty ?? false,
       actions: [
-        favoriteButton(context, person),
+        if (person.isOutside)
+          RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => _openBiography(context, person))
+        else
+          favoriteButton(context, person),
         if (work.isNotEmpty && canPlayItem(context, person))
           RowAction(
             label: t('shuffle'),
             icon: AppIcons.shuffle,
             onSelect: () => unawaited(shuffleItem(context, person)),
           ),
-        ?moreAction(context, person),
+        if (!person.isOutside) ?moreAction(context, person),
       ],
       sections: [
         if (instead case final build?)
           Section(id: 'instead', height: 200, builder: (node, {required isAutofocused}) => build(node)),
         for (final part in work) _section(context, part),
+        if (missing.isNotEmpty) missingSection(context, missing),
       ],
     );
   }
@@ -162,7 +170,7 @@ class _Heading extends StatelessWidget {
                     text: overview,
                     lineCount: 4,
                     focusNode: focusNode,
-                    onSelect: () => _openBiography(context, life),
+                    onSelect: () => _openBiography(context, person),
                   ),
               ],
             ),
@@ -176,13 +184,16 @@ class _Heading extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: Story.inset),
     child: child,
   );
+}
 
-  void _openBiography(BuildContext context, List<String> life) => openReadingPage(
+void _openBiography(BuildContext context, BaseItemDto person) {
+  final life = _describeLife(person, ServicesScope.of(context).now());
+  openReadingPage(
     context,
     title: person.name ?? '',
     children: [
-      Text(life.join('\n'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
-      Text(person.overview!, style: TextStyles.body),
+      if (life.isNotEmpty) Text(life.join('\n'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+      if (person.overview case final String overview) Text(overview, style: TextStyles.body),
     ],
   );
 }

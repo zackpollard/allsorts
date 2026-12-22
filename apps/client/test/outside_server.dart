@@ -1,15 +1,17 @@
 import 'dart:async';
 
 import 'package:client/app.dart';
+import 'package:client/components/button_row.dart';
 import 'package:client/components/section_column.dart';
 import 'package:client/screens/home_shell.dart';
-import 'package:client/screens/details/related_sections.dart';
-import 'package:client/screens/requests/request_texts.dart';
+import 'package:client/screens/open_item.dart';
+import 'package:client/screens/requests/missing_around.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'outside.dart';
 import 'seerr_server.dart';
 
 /// The day tests begin.
@@ -171,27 +173,38 @@ class OutsideServer {
   };
 }
 
+/// Signs in where [server] is connected and opens the page of [item].
+Future<TestContext> openOutside(
+  WidgetTester tester,
+  OutsideServer server, {
+  BaseItemDto? item,
+  Map<String, Object?> answers = const {},
+}) async {
+  final ctx = TestContext(tester, {...server.answers, ...answers});
+  await ctx.connectSeerr();
+  await ctx.start();
+  await ctx.openPage(item ?? newOutsideFilm());
+  return ctx;
+}
+
 extension OutsidePage on TestContext {
+  Future<void> openPage(BaseItemDto item) async {
+    openItem(tester.element(find.byType(HomeShell)), item);
+    await settle();
+  }
+
   /// A row of [items], once the service has said how it stands with them.
   Future<void> openRow(List<BaseItemDto> items) async {
     for (final item in items) {
       await session.requests.getTitle(item);
     }
-    final requests = session.requests;
-    final page = Builder(
-      builder: (context) => SectionColumn(
-        sections: [
-          itemSection(
-            context,
-            id: 'row',
-            title: 'Row',
-            items: items,
-            caption: (item) => captionOutside(requests, item),
-          ),
-        ],
-      ),
-    );
+    final page = Builder(builder: (context) => SectionColumn(sections: [missingSection(context, items)]));
     unawaited(Navigator.of(tester.element(find.byType(HomeShell))).push(screenRoute<void>(page)));
     await settle();
   }
+
+  /// What can be done on the page.
+  List<String> get buttons => [
+    for (final action in tester.widget<ButtonRow>(find.byType(ButtonRow).first).actions) action.label,
+  ];
 }

@@ -162,7 +162,8 @@ List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItem
     if (critics > 0) ShortFact(t('critics', {'percent': critics.round()})),
     if (video != null) ...[...formatPicture(video), if (file.video3DFormat != null) const ShortFact('3D')],
     if (item.isMissing) ShortFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
-    if (runtime != null) ShortFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
+    if (runtime != null && !item.isOutside)
+      ShortFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
   ];
 }
 

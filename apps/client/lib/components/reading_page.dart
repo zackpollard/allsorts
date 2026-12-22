@@ -4,12 +4,15 @@ import 'package:flutter/widgets.dart';
 
 import '../app.dart';
 import '../constants.dart';
+import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'stay_awake.dart';
 
-void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(ReadingPage(title: title, children: children))));
+void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) {
+  final text = children.isEmpty ? [Text(t('library_empty'), style: TextStyles.body)] : children;
+  unawaited(Navigator.of(context).push(screenRoute<void>(ReadingPage(title: title, children: text))));
+}
 
 /// More text than fits on the screen, moved with up and down. It can be as long as a book, because
 /// only the [children] in view are laid out.

@@ -20,6 +20,7 @@ import 'open_item.dart';
 import 'photos/photo_info.dart';
 import 'play_item.dart';
 import 'remote/device_panel.dart';
+import 'requests/request_actions.dart';
 import 'subtitle_files.dart';
 
 class ItemAction {
@@ -271,6 +272,10 @@ Future<void> showItemMenu(
   List<ItemAction> special = const [],
   String? pageId,
 }) async {
+  if (item.isOutside) {
+    return showOutsideMenu(context, item);
+  }
+
   if (showBroadcastMenu(context, item)) {
     return;
   }

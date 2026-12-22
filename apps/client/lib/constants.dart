@@ -41,6 +41,9 @@ const runReturn = Duration(milliseconds: 500);
 const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
 
+/// How often the page of a title that is under way asks how it stands.
+const titleRefresh = Duration(seconds: 30);
+
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 
