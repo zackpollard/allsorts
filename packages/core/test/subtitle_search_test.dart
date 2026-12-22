@@ -55,6 +55,18 @@ void main() {
     expect(sut.lastLanguage, 'eng');
   });
 
+  test('puts what was made for this very file first, and leaves the rest in the order of the server', () async {
+    ctx.server.answers['GET /Items/e1/RemoteSearch/Subtitles/eng'] = [
+      {'Id': 'often', 'IsHashMatch': false},
+      {'Id': 'exact', 'IsHashMatch': true},
+      {'Id': 'seldom'},
+    ];
+
+    final results = await sut.find(item.mediaSources.single, 'eng');
+
+    expect([for (final result in results) result.id], ['exact', 'often', 'seldom']);
+  });
+
   test('shows the new subtitles once the server has noticed them', () async {
     final done = add();
     await pumpEventQueue();

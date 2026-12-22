@@ -29,10 +29,14 @@ class SubtitleSearch {
   /// Where the next search starts, because one is rarely enough.
   String? lastLanguage;
 
-  /// [language] is a code of three letters. Each version has subtitles of its own.
-  Future<List<RemoteSubtitleInfo>> find(MediaSourceInfo version, String language) {
+  /// Those made for exactly this file come first. [language] is a code of three letters. Each version has subtitles
+  /// of its own.
+  Future<List<RemoteSubtitleInfo>> find(MediaSourceInfo version, String language) async {
     lastLanguage = language;
-    return _client.subtitle.searchRemoteSubtitles(itemId: version.id!, language: language);
+    final found = await _client.subtitle.searchRemoteSubtitles(itemId: version.id!, language: language);
+    return [
+      for (final isExact in [true, false]) ...found.where((result) => (result.isHashMatch ?? false) == isExact),
+    ];
   }
 
   /// Has the server keep [found] with this version of the item, and shows it when that is what plays.

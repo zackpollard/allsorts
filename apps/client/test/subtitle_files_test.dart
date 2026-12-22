@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/option_menu.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -107,6 +108,38 @@ void main() {
       expect(find.text('The subtitles were added'), findsOneWidget);
       expect(ctx.server.changes, ['POST /Items/source1/RemoteSearch/Subtitles/r1']);
       expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('says what kind of subtitles each result has', (tester) async {
+      final ctx = await _openMenu(tester, _newFilm(), _newMe(canManageSubtitles: true), {
+        'GET /Items/source1/RemoteSearch/Subtitles/dan': [
+          {
+            'Id': 'r1',
+            'Name': 'plain',
+            'IsHashMatch': false,
+            'Forced': false,
+            'HearingImpaired': false,
+            'Format': 'srt',
+          },
+          {'Id': 'r2', 'Name': 'signs', 'Forced': true, 'MachineTranslated': true},
+          {'Id': 'r3', 'Name': 'sounds', 'IsHashMatch': true, 'HearingImpaired': true},
+          // Some call one translation both.
+          {'Id': 'r4', 'Name': 'robot', 'AiTranslated': true, 'MachineTranslated': true},
+        ],
+      });
+      await ctx.choose('Search for subtitles');
+      await ctx.choose('Danish');
+
+      expect(
+        [for (final row in tester.widgetList<OptionRow>(find.byType(OptionRow))) (row.option.label, row.option.detail)],
+        [
+          ('sounds', 'Made for this file  ·  For the hard of hearing'),
+          ('plain', 'SRT'),
+          ('signs', 'Translated by a machine  ·  Forced'),
+          ('robot', 'Translated by AI'),
+        ],
+      );
       await ctx.finish();
     });
 

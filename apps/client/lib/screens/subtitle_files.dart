@@ -61,8 +61,15 @@ Future<void> findSubtitles(BuildContext context, BaseItemDto item, MediaSourceIn
   }
 }
 
+/// What decides comes first, because the end may be cut off.
 String _describeResult(RemoteSubtitleInfo result) => [
   if (result.isHashMatch ?? false) t('subtitles_exact_match'),
+  if (result.aiTranslated ?? false)
+    t('subtitles_by_ai')
+  else if (result.machineTranslated ?? false)
+    t('subtitles_by_machine'),
+  if (result.forced ?? false) t('info_forced'),
+  if (result.hearingImpaired ?? false) t('info_hearing_impaired'),
   ?result.providerName,
   ?result.format?.toUpperCase(),
   if (result.downloadCount case final int count) plural('downloads', count),

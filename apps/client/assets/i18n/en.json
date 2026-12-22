@@ -965,6 +965,8 @@
   "subtitles": "Subtitles",
   "subtitles_added": "The subtitles were added",
   "subtitles_as_written": "As in the file",
+  "subtitles_by_ai": "Translated by AI",
+  "subtitles_by_machine": "Translated by a machine",
   "subtitles_detail": "Language, size and colours",
   "subtitles_earlier": "{seconds} s earlier",
   "subtitles_exact_match": "Made for this file",

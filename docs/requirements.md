@@ -169,7 +169,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A second language can be shown together with the first, smaller and above it.
 - The timing can be shifted while watching. The shift belongs to this track of this file, and is there again the next time. Pictures can be shifted as well, as long as the client draws them. A second language goes with text only.
 - While a menu is open the subtitles move beside it.
-- Whoever may manage subtitles on the server can search for them from the video and from the menu of a title. They turn on in the video as soon as the server has them.
+- Whoever may manage subtitles on the server can search for them from the video and from the menu of a title. They turn on in the video as soon as the server has them. The results say what decides: made for this very file, which come first, translated by a machine or by AI, forced, for the hard of hearing.
 
 **Check:** play a video with subtitles as SRT, ASS and PGS, and turn on each. Shift the timing, stop, and resume. Show two languages at once. Find new subtitles while watching. Play an SRT file with italics and two colours, then choose yellow. With PGS in a film in HDR the TV keeps showing HDR, and the server does not convert. Jump half an hour ahead, open the controls and a menu, zoom in, and switch from one PGS track to another. Play a film of 30 GB or more that nobody has played with subtitles yet: the notice comes, and so do the subtitles. Play another one and let the server draw them in.
 

@@ -398,7 +398,7 @@ void main() {
           },
         ],
       };
-      await ctx.press([down, select]);
+      await ctx.press([select]);
       await ctx.settle(const Duration(seconds: 3));
 
       expect(ctx.server.to('/Items/e1/RemoteSearch/Subtitles/r2'), hasLength(1));
