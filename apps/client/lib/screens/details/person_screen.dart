@@ -43,7 +43,11 @@ class PersonScreen extends StatelessWidget {
           reloadOn: revision,
           load: () => session.people.getWork(personId),
           placeholder: _PersonView(person: person, work: const []),
-          onFailure: (_, _, _) => _PersonView(person: person, work: const []),
+          onFailure: (_, error, retry) => _PersonView(
+            person: person,
+            work: const [],
+            failure: _failureSection(error, onRetry: retry),
+          ),
           builder: (_, work) => _PersonView(person: person, work: work),
         ),
       ),
@@ -51,11 +55,20 @@ class PersonScreen extends StatelessWidget {
   }
 }
 
+/// Below who they are, in the place of what they are in.
+Section _failureSection(Object error, {required VoidCallback onRetry}) => Section(
+  id: 'failure',
+  height: 200,
+  builder: (node, {required isAutofocused}) =>
+      ErrorPanel(message: describeError(error), focusNode: node, onRetry: onRetry),
+);
+
 class _PersonView extends StatelessWidget {
-  const _PersonView({required this.person, required this.work});
+  const _PersonView({required this.person, required this.work, this.failure});
 
   final BaseItemDto person;
   final List<Work> work;
+  final Section? failure;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +87,7 @@ class _PersonView extends StatelessWidget {
           ),
         ?moreAction(context, person),
       ],
-      sections: [for (final part in work) _section(context, part)],
+      sections: [?failure, for (final part in work) _section(context, part)],
     );
   }
 

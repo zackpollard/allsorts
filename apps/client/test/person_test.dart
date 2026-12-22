@@ -69,6 +69,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('says why their films did not come, and tries again', (tester) async {
+    final ctx = await _open(tester);
+    final works = ctx.server.answers['GET /Items'];
+    ctx.server.answers['GET /Items'] = 500;
+    await ctx.press([select]);
+    expect(find.text('Born 5 March 1950'), findsOneWidget);
+    expect(find.text('Something went wrong'), findsOneWidget);
+
+    ctx.server.answers['GET /Items'] = works;
+    await ctx.press([down, select]);
+
+    expect(find.text('Something went wrong'), findsNothing);
+    expect(find.text('Films'), findsOneWidget);
+    await ctx.press([down]);
+    final focused = tester.widgetList<ItemCard>(find.byType(ItemCard)).singleWhere((card) => card.isFocused);
+    expect(focused.item.id, 'm1');
+    await ctx.finish();
+  });
+
   testWidgets('is there at once, and stays on the button when their films are found', (tester) async {
     final ctx = await _open(tester);
     final slow = ctx.server.answers['GET /Items'] = Completer<Object?>();
