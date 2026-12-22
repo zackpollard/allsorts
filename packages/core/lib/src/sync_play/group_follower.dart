@@ -207,6 +207,13 @@ class GroupFollower {
     _doubt?.cancel();
     _place = (command.positionTicks ?? 0).ticks;
     _timeline = command.command == SendCommandType.unpause ? _Timeline(when, _place) : null;
+    // Everyone waits for whoever is told to seek, so a video that is over here opens again.
+    final isOver = !_isShowing || (_openId == _wantedId && _playback.state.value.phase == PlaybackPhase.ended);
+    if (isOver && !isAside.value && command.command == SendCommandType.seek) {
+      _adopt();
+      return _load();
+    }
+
     // While the item still loads this is enough. Being ready asks the group once more.
     if (_openId == null || _openId != _wantedId) {
       return;

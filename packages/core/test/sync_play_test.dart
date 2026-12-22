@@ -967,6 +967,37 @@ void main() {
       expect(ctx.sut.isAside.value, isFalse);
       expect(ctx.asked, isNot(contains('NextItem')));
     });
+
+    check('the video of the last one opens again when someone goes back', (ctx) async {
+      await ctx.enter();
+      await ctx.queue(['a1'], from: const Duration(minutes: 19, seconds: 55));
+      await ctx.command('Unpause', position: const Duration(minutes: 19, seconds: 55));
+      await ctx.time.pass(const Duration(seconds: 3));
+      ctx.device.current.end();
+      await ctx.time.settle();
+
+      await ctx.command('Seek', position: const Duration(minutes: 18));
+      await ctx.time.pass(_second);
+
+      expect(ctx.player.isIdle, isFalse);
+      expect(ctx.position, const Duration(minutes: 18));
+      expect(ctx.asked.last, 'Ready');
+      expect(ctx.lastTo('Ready')['PositionTicks'], const Duration(minutes: 18).inTicks);
+    });
+
+    check('a video that is over opens again when someone goes back before the group moves on', (ctx) async {
+      await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
+      ctx.server.answers['POST /SyncPlay/NextItem'] = const ServerUnreachable('');
+      ctx.device.current.end();
+      await ctx.time.settle();
+
+      await ctx.command('Seek', position: const Duration(minutes: 18));
+      await ctx.time.pass(reconnectDelays[1]);
+
+      expect(ctx.asked.where((request) => request == 'NextItem'), hasLength(1));
+      expect(ctx.position, const Duration(minutes: 18));
+      expect(ctx.lastTo('Ready')['PositionTicks'], const Duration(minutes: 18).inTicks);
+    });
   });
 
   group('a device that cannot keep up', () {
