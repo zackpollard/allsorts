@@ -9,8 +9,11 @@ const quickConnectPollInterval = Duration(seconds: 2);
 /// The server hangs up after a minute without a sign of life.
 const keepAliveInterval = Duration(seconds: 30);
 
+/// A sign of life is answered at once. Without an answer in this time the line is dead.
+const silenceLimit = Duration(seconds: 10);
+
 /// How long to wait before each new attempt to reach the server. The last one repeats.
-const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 60)];
+const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30)];
 
 const ticksPerMillisecond = 10000;
 

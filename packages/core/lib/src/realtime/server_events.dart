@@ -42,6 +42,7 @@ class ServerEvents {
   int _failures = 0;
   ApiSocket? _socket;
   Timer? _keepAlive;
+  Timer? _silence;
   Timer? _retry;
 
   Stream<ServerEvent> get all => _events.stream;
@@ -75,34 +76,76 @@ class ServerEvents {
       }
 
       _socket = socket;
-      _failures = 0;
-      _keepAlive = Timer.periodic(keepAliveInterval, (_) => send(SessionMessageType.keepAlive));
+      _signalEvery(keepAliveInterval);
       isConnected.value = true;
       await socket.messages.forEach((message) => line == _line ? _receive(message) : null);
+    } on RequestRejected catch (error) {
+      _logger.debug('Event line refused: $error');
+      await _checkSignIn();
     } on Exception catch (error) {
       _logger.debug('Event line failed: $error');
     }
-    if (line != _line) {
-      return;
-    }
-
-    await _hangUp();
     if (line == _line) {
-      _retry = Timer(reconnectDelays[_failures.clamp(0, reconnectDelays.length - 1)], () => unawaited(_connect()));
-      _failures++;
+      _callAgain();
     }
   }
 
   void _receive(Object? message) {
+    // Any message is proof of life, and only a line that works starts the delays over.
+    _silence?.cancel();
+    _failures = 0;
     if (message case {'MessageType': final String type}) {
+      if (type == SessionMessageType.forceKeepAlive.value) {
+        _onAskedForLife(message['Data']);
+      }
       _events.add(ServerEvent(SessionMessageType(type), message['Data']));
     }
+  }
+
+  /// The server says how many seconds of silence it takes before it hangs up.
+  void _onAskedForLife(Object? limit) {
+    _signalEvery(limit is int && limit > 1 ? Duration(seconds: limit) ~/ 2 : keepAliveInterval);
+    _signal();
+  }
+
+  void _signalEvery(Duration interval) {
+    _keepAlive?.cancel();
+    _keepAlive = Timer.periodic(interval, (_) => _signal());
+  }
+
+  /// The server answers each of these. A line that lost its network says nothing, not even that it ended.
+  void _signal() {
+    send(SessionMessageType.keepAlive);
+    _silence?.cancel();
+    _silence = Timer(silenceLimit, () {
+      _logger.debug('Event line went silent');
+      _callAgain();
+    });
+  }
+
+  /// A refused line looks the same for a sign-in that ended as for a server in trouble. An ordinary
+  /// request tells which, and signs out when it is the first.
+  Future<void> _checkSignIn() async {
+    try {
+      await _client.user.getCurrentUser();
+    } on Exception catch (error) {
+      _logger.debug('Could not check the sign-in: $error');
+    }
+  }
+
+  void _callAgain() {
+    _line++;
+    unawaited(_hangUp());
+    _retry?.cancel();
+    _retry = Timer(reconnectDelays[_failures.clamp(0, reconnectDelays.length - 1)], () => unawaited(_connect()));
+    _failures++;
   }
 
   Future<void> _hangUp() async {
     final socket = _socket;
     _socket = null;
     _keepAlive?.cancel();
+    _silence?.cancel();
     isConnected.value = false;
     await socket?.close();
   }

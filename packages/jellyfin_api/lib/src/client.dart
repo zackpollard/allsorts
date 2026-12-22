@@ -44,7 +44,7 @@ abstract interface class ApiSocket {
   Future<void> close();
 }
 
-/// Throws [ServerUnreachable] when it cannot connect.
+/// Throws [ServerUnreachable] when it cannot connect, and [RequestRejected] when the server does not want us.
 abstract interface class ApiSocketConnector {
   Future<ApiSocket> connect(Uri uri, Map<String, String> headers);
 }

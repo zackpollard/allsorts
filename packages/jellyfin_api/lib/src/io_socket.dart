@@ -22,6 +22,11 @@ class IoSocketConnector implements ApiSocketConnector {
       // It may still open later, when nobody is waiting for it any more.
       unawaited(opening.then<void>((socket) => socket.close(), onError: (_) {}));
       throw const ServerUnreachable('No answer in time');
+    } on WebSocketException catch (error) {
+      final status = error.httpStatusCode;
+      throw status == HttpStatus.unauthorized || status == HttpStatus.forbidden
+          ? RequestRejected(status!, uri.path)
+          : ServerUnreachable('$error');
     } on IOException catch (error) {
       throw ServerUnreachable('$error');
     }

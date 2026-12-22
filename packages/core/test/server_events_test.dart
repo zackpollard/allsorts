@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_time.dart';
 import 'fakes.dart';
 
 class _Socket implements ApiSocket {
@@ -30,14 +31,14 @@ class _Connector implements ApiSocketConnector {
   final sockets = <_Socket>[];
   final attempts = <(Uri, Map<String, String>)>[];
   Completer<void>? hold;
-  bool isReachable = true;
+  Exception? failure;
 
   @override
   Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
     attempts.add((uri, headers));
     await hold?.future;
-    if (!isReachable) {
-      throw const ServerUnreachable('');
+    if (failure case final Exception failure) {
+      throw failure;
     }
 
     sockets.add(_Socket());
@@ -139,5 +140,73 @@ void main() {
     await pumpEventQueue();
 
     expect(connector.attempts, hasLength(1));
+  });
+
+  group('a line that is watched', () {
+    const askForLife = {'MessageType': 'ForceKeepAlive', 'Data': 60};
+    const alive = {'MessageType': 'KeepAlive'};
+
+    test('answers the server at once, then every half of the time it allows', () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final (sut, connector) = newSut();
+        sut.open();
+        await time.settle();
+        final socket = connector.sockets.single..incoming.add(askForLife);
+        await time.settle();
+        expect(socket.sent, [alive]);
+
+        socket.incoming.add(alive);
+        await time.pass(const Duration(seconds: 30));
+
+        expect(socket.sent, [alive, alive]);
+        expect(connector.sockets, hasLength(1));
+      });
+    });
+
+    test('is replaced when a sign of life gets no answer', () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final (sut, connector) = newSut();
+        sut.open();
+        await time.settle();
+        connector.sockets.single.incoming.add(askForLife);
+
+        await time.pass(silenceLimit + reconnectDelays.first);
+
+        expect(connector.sockets, hasLength(2));
+        expect(connector.sockets.first.isClosed, isTrue);
+        expect(sut.isConnected.value, isTrue);
+      });
+    });
+
+    test('waits longer each time the server stays away', () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final (sut, connector) = newSut();
+        connector.failure = const ServerUnreachable('');
+        sut.open();
+
+        await time.pass(const Duration(seconds: 60));
+
+        // At 0, 1, 6, 21 and 51 seconds.
+        expect(connector.attempts, hasLength(5));
+      });
+    });
+
+    test('asks an ordinary question when it is refused, because that signs out if the sign-in ended', () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final server = FakeServer({'GET /Users/Me': 401});
+        final connector = _Connector()..failure = const RequestRejected(403, '/socket');
+        final sut = ServerEvents(client: server.client(), connector: connector, logger: MemoryLogger());
+        addTearDown(sut.close);
+
+        sut.open();
+        await time.settle();
+
+        expect(server.to('/Users/Me'), hasLength(1));
+      });
+    });
   });
 }
