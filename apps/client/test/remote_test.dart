@@ -1,8 +1,10 @@
 import 'package:client/components/toasts.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/live_tv/channel_screen.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
+import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -192,6 +194,22 @@ void main() {
 
       await obey(ctx, 'DisplayContent', {'ItemId': 'm3'});
       expect(find.byType(DetailsScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the controls up while someone moves along them', (tester) async {
+      final ctx = await newContext(tester);
+      await playNow(ctx);
+      await obey(ctx, 'MoveDown');
+
+      for (final move in ['MoveRight', 'MoveLeft']) {
+        await ctx.settle(controlsTimeout ~/ 2);
+        expect(find.byType(PlayerControls), findsOneWidget);
+        await obey(ctx, move);
+      }
+
+      await ctx.settle(controlsTimeout);
+      expect(find.byType(PlayerControls), findsNothing);
       await ctx.finish();
     });
 

@@ -137,8 +137,13 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     }
   }
 
-  /// Goes the way of a key on the remote: from what has focus outwards, until something uses it.
+  /// Goes the way of a key on the remote: past those who see every key, then from what has focus outwards, until
+  /// something uses it.
   bool _send(KeyEvent event) {
+    if (HardwareKeyboard.instance.handleKeyEvent(event)) {
+      return true;
+    }
+
     for (var node = FocusManager.instance.primaryFocus; node != null; node = node.parent) {
       if (node.onKeyEvent?.call(node, event) == KeyEventResult.handled) {
         return true;
