@@ -426,7 +426,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The state it reports is right within a second of a change, so that the buttons on the phone are.
 - What someone else changes is shown to whoever is watching, such as the volume. What cannot be done is explained on the screen.
 - A page sent from a phone never opens in front of a video, and never plays anything, not even the page of a channel. The next one takes its place, so that Back leads to where someone was before.
-- A message without a time stays until someone presses OK. One with a time goes by itself.
+- A message without a time stays until someone presses OK or Back, also when the video behind it ends meanwhile. No page sent from a phone covers it. One with a time goes by itself.
 
 **Check:** control the client from the official app on a phone. Use every button there. Send a film that the person signed in here may not watch. Browse on the phone while a film plays here, and again on the first screen: open a channel, a programme that is on and a few films there, then press Back here. Turn the client off and on, and see that the phone finds it again.
 

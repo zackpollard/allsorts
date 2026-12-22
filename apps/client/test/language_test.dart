@@ -7,6 +7,7 @@ import 'package:client/screens/details_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'language_files.dart';
@@ -111,6 +112,25 @@ void main() {
     await ctx.settle();
 
     expect(find.text("Who's watching?"), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a message nobody has read is still there after the screens start over', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    ctx.socket.emit(SessionMessageType.generalCommand, {
+      'Name': 'DisplayMessage',
+      'Arguments': {'Text': 'Dinner is ready'},
+    });
+    await ctx.settle();
+
+    await tester.runAsync(() => loadStrings(_newWishes(language: 'da')));
+    await ctx.settle();
+    expect(find.text('Hjem'), findsOneWidget);
+    expect(find.text('Dinner is ready'), findsOneWidget);
+    await ctx.press([select]);
+
+    expect(find.text('Dinner is ready'), findsNothing);
     await ctx.finish();
   });
 

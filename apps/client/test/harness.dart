@@ -538,6 +538,7 @@ final defaultAnswers = <String, Object?>{
     'GET /Items/m$i/Similar': newPage([newFilm(50)]),
     'POST /Items/m$i/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': newFilm(i)['MediaSources']},
   },
+  'POST /Sessions/Capabilities/Full': 204,
   'POST /Sessions/Playing': 204,
   'POST /Sessions/Playing/Progress': 204,
   'POST /Sessions/Playing/Stopped': 204,

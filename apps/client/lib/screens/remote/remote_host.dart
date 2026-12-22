@@ -71,6 +71,15 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _session.devices.start();
   }
 
+  /// A new navigator starts without the message that was on screen.
+  @override
+  void didUpdateWidget(RemoteHost old) {
+    super.didUpdateWidget(old);
+    if (old.navigator != widget.navigator) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_showMessages()));
+    }
+  }
+
   @override
   void dispose() {
     _session.devices.stop();
@@ -149,7 +158,8 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   void show(BaseItemDto item) {
     _services.idle.touch();
     final isOnTop = _shown?.isCurrent ?? false;
-    if (isOnTop && _shownId == item.id) {
+    // Someone has to read a message first.
+    if (_messages.isNotEmpty || (isOnTop && _shownId == item.id)) {
       return;
     }
 
@@ -175,13 +185,17 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   Future<void> _showMessages() async {
     while (_messages.isNotEmpty && mounted) {
       final message = _messages.first;
-      await askQuestion(
+      final isRead = await askQuestion(
         _navigator.context,
         title: message.title ?? message.text,
         detail: message.title == null ? null : message.text,
         answers: [(t('ok'), true)],
+        onBack: true,
       );
-      _messages.removeAt(0);
+      // The video behind it can end and take it along. Then it comes back over what is there now.
+      if (isRead ?? false) {
+        _messages.removeAt(0);
+      }
     }
   }
 

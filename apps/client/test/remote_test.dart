@@ -3,6 +3,7 @@ import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/live_tv/channel_screen.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -161,6 +162,36 @@ void main() {
 
       await ctx.press([select]);
       expect(find.text('It gets cold'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('stays on screen when what is behind it goes away, until it is read', (tester) async {
+      final ctx = await newContext(tester);
+      await playNow(ctx);
+      await obey(ctx, 'DisplayMessage', {'Text': 'Dinner is ready'});
+
+      await ctx.session.player.stop();
+      await ctx.settle();
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(find.text('Dinner is ready'), findsOneWidget);
+
+      await ctx.back();
+      expect(find.text('Dinner is ready'), findsNothing);
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('does not cover a message nobody has read with a page', (tester) async {
+      final ctx = await newContext(tester);
+      await obey(ctx, 'DisplayMessage', {'Text': 'Dinner is ready'});
+
+      await obey(ctx, 'DisplayContent', {'ItemId': 'm3'});
+      expect(find.text('Dinner is ready'), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.byType(DetailsScreen), findsNothing);
+
+      await obey(ctx, 'DisplayContent', {'ItemId': 'm3'});
+      expect(find.byType(DetailsScreen), findsOneWidget);
       await ctx.finish();
     });
 
