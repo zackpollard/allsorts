@@ -1691,7 +1691,7 @@ void main() {
       final profile = mapDeviceProfile(testCapabilities, maxBitrate: 8000000);
 
       expect(profile.transcodingProfiles.map((profile) => profile.container), ['ts', 'ts']);
-      expect(profile.directPlayProfiles.map((profile) => profile.container), ['mkv,mp4', 'mp3,flac,m4a,aac']);
+      expect(profile.directPlayProfiles.map((profile) => profile.container), ['mkv,mp4', 'mp3,flac,m4a,m4b,aac']);
       expect(profile.maxStreamingBitrate, 8000000);
       expect(
         profile.codecProfiles.first.conditions.map((condition) => '${condition.property!.value} ${condition.value}'),

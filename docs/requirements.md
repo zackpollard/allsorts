@@ -393,6 +393,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### BKS-5: audiobooks
 
 - The files of one audiobook follow each other by themselves, each with its own place to carry on from.
+- An M4B file is an M4A file by another name. A client that plays the one tells the server that it plays the other, so that nothing has to be converted.
 - The page of an audiobook lists its other files and its chapters. Choosing a chapter plays from there.
 - The screen of what is playing has the chapters too, when there are several, and the speed. An audiobook hands its speed on to the audiobooks after it, a video to the videos after it, and songs always play at the normal one.
 

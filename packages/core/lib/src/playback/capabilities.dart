@@ -61,7 +61,7 @@ class PlaybackCapabilities {
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
     this.maxAudioChannels = 6,
-    this.audioContainers = const ['mp3', 'flac', 'm4a', 'aac'],
+    this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.canSeekGrowing = false,
     this.maxStreams,
     this.speeds = const [1],
@@ -79,7 +79,7 @@ class PlaybackCapabilities {
   final List<String> segmentAudioCodecs;
   final int maxAudioChannels;
 
-  /// For music, which has files of its own.
+  /// For music, which has files of its own. Audiobooks come as M4B, which is M4A by another name.
   final List<String> audioContainers;
 
   /// Whether the player can move around in a video that is still being made, counting from its first piece.
