@@ -177,7 +177,7 @@ class PlayerMenu {
   Future<void> _searchSubtitles(BuildContext context) async {
     final language = await chooseLanguage(
       context,
-      _session.languages,
+      _session,
       title: t('search_subtitles'),
       selected: _language ?? _session.profile.subtitleLanguage.value,
     );
@@ -223,7 +223,7 @@ class PlayerMenu {
     if (result.isHashMatch ?? false) t('subtitles_exact_match'),
     ?result.providerName,
     ?result.format?.toUpperCase(),
-    if (result.downloadCount case final int count) t('downloads', {'count': count}),
+    if (result.downloadCount case final int count) plural('downloads', count),
   ].join('  ·  ');
 
   Future<void> _chooseChapter(BuildContext context) async {
@@ -268,7 +268,8 @@ class PlayerMenu {
       title: t('more'),
       options: [
         if (versions.length > 1) option(_chooseVersion, t('version'), AppIcons.movie, state.source?.name),
-        if (_policy?.enableVideoPlaybackTranscoding != false)
+        if (_policy?.enableVideoPlaybackTranscoding != false &&
+            listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
           option(_chooseQuality, t('quality'), AppIcons.quality, describeQuality(state.maxBitrate)),
         if (_capabilities.speeds.length > 1 && _player.canSetSpeed && !state.isLive)
           option(_chooseSpeed, t('speed'), AppIcons.speed, _describeSpeed(state.speed)),

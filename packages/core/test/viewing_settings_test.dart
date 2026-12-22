@@ -55,4 +55,22 @@ void main() {
     expect(all.map((language) => language.displayName), ['Danish', 'English']);
     expect(server.requests, hasLength(2));
   });
+
+  test('Languages puts the likely ones first, by either of their codes', () async {
+    final server = FakeServer({
+      'GET /Localization/Cultures': [
+        for (final (name, two, three) in [
+          ('French', 'fr', 'fre'),
+          ('Danish', 'da', 'dan'),
+          ('Acoli', '', 'ach'),
+          ('English', 'en', 'eng'),
+        ])
+          {'DisplayName': name, 'TwoLetterISOLanguageName': two, 'ThreeLetterISOLanguageName': three},
+      ],
+    });
+
+    final all = await Languages(server.client()).getAll(likely: {'fre', '', null, 'en'});
+
+    expect(all.map((language) => language.displayName), ['English', 'French', 'Acoli', 'Danish']);
+  });
 }

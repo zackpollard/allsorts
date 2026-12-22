@@ -10,6 +10,12 @@ import '../preferences.dart';
 /// The most bits per second a video may take: what someone chose, or else what the line can carry.
 typedef BitrateLimit = ({int? chosen, int? measured});
 
+/// The limits worth offering, best first: those below what the file itself has, and the one in force.
+List<int> listQualities({int? chosen, int? fileBitrate}) => [
+  for (final step in qualitySteps)
+    if (fileBitrate == null || step < fileBitrate || step == chosen) step,
+];
+
 /// Where this device is, seen from the server. At home the line is never the problem, so only
 /// elsewhere is there something to measure.
 class Connection {

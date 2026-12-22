@@ -4,11 +4,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../i18n.dart';
+import '../../scope.dart';
 
 /// Asks for one of the languages the server knows, after [others]. Returns null when dismissed.
 Future<String?> chooseLanguage(
   BuildContext context,
-  Languages languages, {
+  Session session, {
   required String title,
   String? selected,
   List<Option<String>> others = const [],
@@ -16,7 +18,13 @@ Future<String?> chooseLanguage(
   context,
   title: title,
   builder: (context) => LoadView(
-    load: languages.getAll,
+    load: () => session.languages.getAll(
+      likely: {
+        session.profile.audioLanguage.value,
+        session.profile.subtitleLanguage.value,
+        reading.value.language.language,
+      },
+    ),
     builder: (context, all) => OptionList(
       isAutofocused: true,
       selected: selected,

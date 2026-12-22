@@ -35,6 +35,8 @@ class PlaybackSettings extends StatelessWidget {
             _qualityRow(device.maxBitrateAway, label: t('quality_away'), best: t('quality_automatic')),
             SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
           ],
+          if (profile.canChangeSettings)
+            SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
           SettingRow.flag(person.isNextOffered, label: t('offer_next'), icon: AppIcons.next),
           SettingRow.choice(
             person.stillWatching,
@@ -48,7 +50,6 @@ class PlaybackSettings extends StatelessWidget {
           SettingRow.flag(person.isCinemaModeOn, label: t('cinema_mode'), icon: AppIcons.movie),
           SettingRow(label: t('skipping'), icon: AppIcons.schedule, onSelect: _openSkipping),
           if (profile.canChangeSettings) ...[
-            SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
             languageRow(
               profile.audioLanguage,
               names,
@@ -139,9 +140,10 @@ class PlaybackSettings extends StatelessWidget {
         SettingRow.choice(
           device.maxAudioChannels,
           label: t('audio_channels'),
-          choices: const [null, 2, 6, 8],
+          choices: const [null, 1, 2, 6, 8],
           describe: (channels) => switch (channels) {
             null => t('as_the_file'),
+            1 => t('mono'),
             2 => t('stereo'),
             final int channels => '${channels - 1}.1',
           },
@@ -156,16 +158,13 @@ class PlaybackSettings extends StatelessWidget {
 /// Offers only what is less than the file itself has. Returns null when dismissed, and a null value
 /// for the best quality.
 Future<({int? value})?> chooseQuality(BuildContext context, int? current, {int? fileBitrate}) async {
-  final steps = [
-    for (final step in qualitySteps)
-      if (fileBitrate == null || step < fileBitrate || step == current) step,
-  ];
   final choice = await showOptions(
     context,
     title: t('quality'),
     selected: (value: current),
     options: [
-      for (final step in <int?>[null, ...steps]) Option(value: (value: step), label: describeQuality(step)),
+      for (final step in [null, ...listQualities(chosen: current, fileBitrate: fileBitrate)])
+        Option(value: (value: step), label: describeQuality(step)),
     ],
   );
   return choice?.value;

@@ -26,6 +26,13 @@ class TestContext {
 }
 
 void main() {
+  test('offers only qualities that change something', () {
+    expect(listQualities(), qualitySteps);
+    expect(listQualities(fileBitrate: 3000000), [1500000, 720000, 420000]);
+    expect(listQualities(fileBitrate: 100000), isEmpty);
+    expect(listQualities(fileBitrate: 100000, chosen: qualitySteps.first), [qualitySteps.first]);
+  });
+
   test('measures nothing at home', () async {
     final ctx = TestContext(isAtHome: true);
     ctx.device.maxBitrateAway.value = 4000000;

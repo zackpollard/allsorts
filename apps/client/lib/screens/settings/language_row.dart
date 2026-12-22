@@ -67,7 +67,7 @@ SettingRow languageRow(
     onSelect: (context) async {
       final chosen = await chooseLanguage(
         context,
-        SessionScope.of(context).languages,
+        SessionScope.of(context),
         title: label,
         selected: setting.value ?? '',
         others: all,
