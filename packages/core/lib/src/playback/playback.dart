@@ -233,11 +233,8 @@ class Playback {
         findOwnVersion(item) ??
         (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
     _look = _HdrLook.unknown;
-    _delivery = _firstDelivery(item, chosen);
+    _beginAtBest(item, chosen);
     _measuredBitrate = measuredBitrate;
-    _stallBitrate = null;
-    _canLowerQuality = true;
-    _patience = stallLimit;
     _cutAt = null;
     _entryId = entryId;
     position.value = reach.value = from;
@@ -262,6 +259,13 @@ class Playback {
       speed: state.value.speed,
     );
     await _open();
+  }
+
+  void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source) {
+    _delivery = _firstDelivery(item, source);
+    _stallBitrate = null;
+    _canLowerQuality = true;
+    _patience = stallLimit;
   }
 
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
@@ -509,10 +513,7 @@ class Playback {
   Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
     _measuredBitrate = measuredBitrate;
     _set(maxBitrate: () => maxBitrate);
-    _delivery = _firstDelivery(state.value.item, state.value.source);
-    _stallBitrate = null;
-    _canLowerQuality = true;
-    _patience = stallLimit;
+    _beginAtBest(state.value.item, state.value.source);
     return _open();
   }
 
@@ -532,7 +533,13 @@ class Playback {
 
   Future<void> _applyVolume() => _command((session) => session.setVolume(volume.value.factor * _loudness));
 
-  Future<void> retry() => _open();
+  Future<void> retry() {
+    if (state.value.problem == PlaybackProblem.serverUnreachable) {
+      // What an outage cost in quality says nothing about the time after it.
+      _beginAtBest(state.value.item, state.value.source);
+    }
+    return _open();
+  }
 
   /// Gives the player back to the device while the app is out of sight. [play] carries on from here.
   Future<void> suspend() async {

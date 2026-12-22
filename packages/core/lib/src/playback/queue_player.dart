@@ -127,8 +127,17 @@ class QueuePlayer {
   /// number with [ask], and plays only while nobody has asked for anything since.
   final asked = Observable(0);
   bool _isClosed = false;
-  Duration? _from = Duration.zero;
-  TrackChoice _tracks = const TrackChoice();
+
+  /// Opens the entry once more, just as it was asked for.
+  late Future<void> Function() _openAgain;
+
+  /// Whether what goes with the video was asked for. That waits until the video itself has come.
+  bool _hasExtras = false;
+
+  /// The server went away while this was meant to play.
+  ({QueueEntry entry, DateTime since})? _outage;
+  DateTime? _askedAt;
+  bool _isAsking = false;
 
   /// Entries that only lead up to the film. One that cannot be played is no reason to stop.
   Set<String> _introIds = const {};
@@ -367,9 +376,45 @@ class QueuePlayer {
   /// Tells that someone is there. Call it for every key they press.
   void noteActivity() => _stillWatching.touch();
 
-  Future<void> retry() {
+  Future<void> retry() async {
     final canGoOn = state.value.phase == QueuePhase.open && playback.state.value.source != null;
-    return canGoOn ? playback.retry() : _open(from: _from, tracks: _tracks);
+    if (!canGoOn) {
+      return _openAgain();
+    }
+
+    final attempt = _attempt;
+    await playback.retry();
+    if (attempt == _attempt) {
+      await _loadExtras();
+    }
+  }
+
+  bool get _isCutOff =>
+      state.value.failure is ServerUnreachable ||
+      (state.value.phase == QueuePhase.open && playback.state.value.problem == PlaybackProblem.serverUnreachable);
+
+  /// Nobody says when an outage is over, so this asks now and then, and goes on as soon as it is.
+  Future<void> _followOutage() async {
+    final entry = queue.state.value.current;
+    if (entry == null || !_isCutOff || _isAsking || _hidden != null) {
+      return;
+    }
+
+    final now = _now();
+    final outage = _outage?.entry == entry ? _outage! : (entry: entry, since: now);
+    _outage = outage;
+    final isTooSoon = _askedAt != null && now.difference(_askedAt!) < outageCheckInterval;
+    if (isTooSoon || now.difference(outage.since) > outageLimit) {
+      return;
+    }
+
+    _isAsking = true;
+    _askedAt = now;
+    final isBack = await _connection.isReady();
+    _isAsking = false;
+    if (isBack && _isCutOff && _hidden == null && entry == queue.state.value.current) {
+      await retry();
+    }
   }
 
   Future<void> stop() {
@@ -450,6 +495,7 @@ class QueuePlayer {
     _count();
     await playback.tick();
     _followOffers();
+    unawaited(_followOutage());
   }
 
   /// Without [from], a file of an audiobook goes on where it was left. Anything else starts at its beginning.
@@ -466,8 +512,8 @@ class QueuePlayer {
 
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
-    _from = from;
-    _tracks = tracks;
+    _openAgain = () => _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
+    _hasExtras = false;
     _isNextChosen = false;
     _offers.begin();
     offer.value = null;
@@ -506,10 +552,8 @@ class QueuePlayer {
         _countedId = entry.id;
         _stillWatching.countEpisode();
       }
-      _tracks = previous == null ? tracks : _carryTracks(previous, item);
       final isAgain = previous?.phase == PlaybackPhase.ended && previous?.item?.id == item.id;
       final wasLeft = item.type == BaseItemKind.audioBook && !isAgain;
-      final start = _from = from ?? (wasLeft ? item.resumePosition : Duration.zero);
       await _applyLoudness();
       if (attempt != _attempt) {
         return;
@@ -521,14 +565,14 @@ class QueuePlayer {
       playback.setPictureShape(_device.pictureShape.value);
       await playback.start(
         item,
-        from: start,
-        tracks: _tracks,
+        from: from ?? (wasLeft ? item.resumePosition : Duration.zero),
+        tracks: previous == null ? tracks : _carryTracks(previous, item),
         maxBitrate: limit.chosen,
         measuredBitrate: limit.measured,
         entryId: entry.id,
       );
       if (attempt == _attempt) {
-        await Future.wait([_loadSegments(), _loadChapters()]);
+        await _loadExtras();
       }
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {
@@ -600,6 +644,13 @@ class QueuePlayer {
       _wholeIds.addAll(queue.addNext(parts).map((part) => part.id));
     } else {
       _wholeIds.remove(entry.id);
+    }
+  }
+
+  Future<void> _loadExtras() async {
+    if (!_hasExtras && playback.state.value.phase != PlaybackPhase.failed) {
+      _hasExtras = true;
+      await Future.wait([_loadSegments(), _loadChapters()]);
     }
   }
 
@@ -685,6 +736,7 @@ class QueuePlayer {
         _onEnded();
       case PlaybackPhase.playing:
         _brokenSongs = 0;
+        _outage = null;
       case PlaybackPhase.failed when _isIntro(queue.state.value.current):
         unawaited(next());
       case PlaybackPhase.failed when playing.problem != PlaybackProblem.serverUnreachable:

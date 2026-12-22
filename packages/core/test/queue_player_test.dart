@@ -495,6 +495,19 @@ void main() {
       expect((state(ctx).source?.id, state(ctx).audioIndex), ('e2-uhd', 2));
     });
 
+    test('hold when the next episode comes only at the second try', () async {
+      final ctx = newContext();
+      final next = ctx.server.answers['GET /Items/e2'];
+      ctx.server.answers['GET /Items/e2'] = 500;
+      await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(audioIndex: 2));
+      await ctx.sut.next();
+
+      ctx.server.answers['GET /Items/e2'] = next;
+      await ctx.sut.retry();
+
+      expect((ctx.playing, state(ctx).audioIndex), ('e2', 2));
+    });
+
     test('are left to the server when this person does not want them remembered', () async {
       final ctx = newContext();
       ctx.profile.isAudioRemembered.value = false;

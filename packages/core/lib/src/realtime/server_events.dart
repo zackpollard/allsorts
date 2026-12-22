@@ -21,14 +21,27 @@ class ServerEvent {
   };
 }
 
+const _firstServerError = 500;
+
+/// Whether the server takes ordinary requests, whatever it answers.
+Future<bool> isServerReady(JellyfinClient client, Logger logger) async {
+  try {
+    await client.user.getCurrentUser();
+    return true;
+  } on RequestRejected catch (error) {
+    return error.statusCode < _firstServerError;
+  } on Exception catch (error) {
+    logger.debug('The server is not ready: $error');
+    return false;
+  }
+}
+
 /// Keeps a line open to the server for as long as it is wanted, and calls again when it drops.
 class ServerEvents {
   ServerEvents({required JellyfinClient client, required ApiSocketConnector connector, required Logger logger})
     : _client = client,
       _connector = connector,
       _logger = logger;
-
-  static const _firstServerError = 500;
 
   final JellyfinClient _client;
   final ApiSocketConnector _connector;
@@ -90,7 +103,7 @@ class ServerEvents {
       _logger.debug('Event line refused: $error');
       // This looks the same for a sign-in that ended as for a server in trouble. An ordinary
       // request tells which, and signs out when it is the first.
-      await _isReady();
+      await isServerReady(_client, _logger);
     } on Exception catch (error) {
       _logger.debug('Event line failed: $error');
     }
@@ -135,7 +148,7 @@ class ServerEvents {
   /// A server that has just started opens the line some seconds before it can do anything else.
   Future<void> _waitUntilReady(int line) async {
     while (line == _line) {
-      if (await _isReady()) {
+      if (await isServerReady(_client, _logger)) {
         return line == _line ? _onReady() : null;
       }
 
@@ -149,18 +162,6 @@ class ServerEvents {
       gaps.value++;
     }
     _wasConnected = true;
-  }
-
-  Future<bool> _isReady() async {
-    try {
-      await _client.user.getCurrentUser();
-      return true;
-    } on RequestRejected catch (error) {
-      return error.statusCode < _firstServerError;
-    } on Exception catch (error) {
-      _logger.debug('The server is not ready: $error');
-      return false;
-    }
   }
 
   void _callAgain() {

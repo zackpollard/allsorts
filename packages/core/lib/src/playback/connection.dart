@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../ports.dart';
 import '../preferences.dart';
+import '../realtime/server_events.dart';
 
 /// The most bits per second a video may take: what someone chose, or else what the line can carry.
 typedef BitrateLimit = ({int? chosen, int? measured});
@@ -36,6 +37,8 @@ class Connection {
   bool? _isAtHome;
   int? _measured;
   DateTime? _measuredAt;
+
+  Future<bool> isReady() => isServerReady(_client, _logger);
 
   Future<bool> isAtHome() async {
     try {

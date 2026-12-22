@@ -62,6 +62,11 @@ const stallLimit = Duration(seconds: 15);
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);
 
+/// How often to ask for a server that went away while something played, and for how long. Later than that, nobody
+/// expects a picture or a sound.
+const outageCheckInterval = Duration(seconds: 5);
+const outageLimit = Duration(minutes: 10);
+
 /// With more than this left, a video that ends was cut off. Two places this close together are the same one.
 const cutShortLimit = Duration(minutes: 2);
 const samePlace = Duration(seconds: 5);
