@@ -10,9 +10,6 @@ class Comic {
   Comic._(this._archive, this._pages, {required this.isRightToLeft});
 
   static const _pictures = {'jpg', 'jpeg', 'jpe', 'jif', 'jfif', 'jfi', 'png', 'gif', 'bmp', 'dib', 'webp'};
-
-  /// Enough of a page's file to find its size.
-  static const _pageStart = 48 * 1024;
   static const _facts = 'comicinfo.xml';
   static const _stripRatio = 3;
 
@@ -66,9 +63,7 @@ class Comic {
 
   Future<PictureSize?> _measure(int index) async {
     try {
-      return readPictureSize(await _archive.readStart(_pages[index], _pageStart));
-    } on BookException {
-      return null;
+      return await measurePicture(_archive, _pages[index]);
     } on Exception {
       // The network may be back for the next try.
       _sizes.remove(index);

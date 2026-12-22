@@ -58,6 +58,13 @@ Uint8List newZip(
   return result.takeBytes();
 }
 
+/// Makes one of the files in an archive impossible to find where the index says it is.
+void breakFile(Uint8List archive, String name) {
+  // The name stands in front of the file and again in the index.
+  final places = name.allMatches(latin1.decode(archive)).map((match) => match.start - 30);
+  archive[places.firstWhere((place) => place >= 0 && archive[place] == 0x50 && archive[place + 2] == 3)] = 0;
+}
+
 /// Numbers as (bytes, value), smallest byte first.
 Uint8List _numbers(List<(int, int)> numbers) {
   final result = BytesBuilder();

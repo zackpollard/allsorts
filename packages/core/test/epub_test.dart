@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -27,7 +26,7 @@ void main() {
     expect((chapter.blocks[2] as TextBlock).runs.single.isItalic, isTrue);
     final picture = chapter.blocks.last as PictureBlock;
     expect((picture.path, picture.description), ('OEBPS/sea.png', 'The sea'));
-    expect(await sut.measurePicture(picture.path), (width: 600, height: 400));
+    expect(await sut.getPictureSize(picture.path), (width: 600, height: 400));
     expect(await sut.getPicture(picture.path), newPicture(600, 400));
   });
 
@@ -121,19 +120,42 @@ void main() {
     });
 
     test('reads on past a broken file', () async {
-      final bytes = newZip(newNovel(), isDeflated: false);
-      // The name stands in front of the file first, and later in the index.
-      bytes[latin1.decode(bytes).indexOf('OEBPS/text/one.xhtml') - 30] = 0;
+      final bytes = newZip(newNovel());
+      breakFile(bytes, 'OEBPS/text/one.xhtml');
       final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
 
       expect((await sut.getChapter(0)).blocks, isEmpty);
       expect((await sut.getChapter(1)).blocks, isNotEmpty);
     });
 
-    test('says when a picture is missing', () async {
-      final sut = await openEpub(newNovel());
+    test('opens without its broken style sheet, contents and index', () async {
+      final novel = newNovel();
+      final opf = novel['OEBPS/book.opf']! as String;
+      final bytes = newZip({
+        ...novel,
+        'OEBPS/book.opf': opf
+            .replaceFirst('<item ', '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item ')
+            .replaceFirst('<spine>', '<spine toc="ncx">'),
+        'OEBPS/toc.ncx': '<ncx/>',
+      });
+      for (final name in ['META-INF/container.xml', 'OEBPS/style.css', 'OEBPS/nav.xhtml', 'OEBPS/toc.ncx']) {
+        breakFile(bytes, name);
+      }
 
-      expect(await sut.measurePicture('nowhere.png'), isNull);
+      final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+
+      expect((await sut.getChapter(0)).blocks, isNotEmpty);
+      expect(sut.chapterCount, 2);
+      expect(sut.contents, isEmpty);
+    });
+
+    test('does not know the size of a picture that is missing or broken', () async {
+      final bytes = newZip(newNovel());
+      breakFile(bytes, 'OEBPS/sea.png');
+      final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+
+      expect(await sut.getPictureSize('OEBPS/sea.png'), isNull);
+      expect(await sut.getPictureSize('nowhere.png'), isNull);
       await expectLater(sut.getPicture('nowhere.png'), throwsProblem(BookProblem.damaged));
     });
   });

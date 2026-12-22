@@ -1,6 +1,21 @@
 import 'dart:typed_data';
 
+import 'book_exception.dart';
+import 'zip_archive.dart';
+
 typedef PictureSize = ({int width, int height});
+
+/// Enough of a picture's file to find its size.
+const _start = 48 * 1024;
+
+/// Finds out how large a picture in a book is without reading all of it. Null when it is broken or does not say.
+Future<PictureSize?> measurePicture(ZipArchive archive, ZipEntry entry) async {
+  try {
+    return readPictureSize(await archive.readStart(entry, _start));
+  } on BookException {
+    return null;
+  }
+}
 
 /// Finds out how large a picture is from the first bytes of its file. Null when they do not say.
 PictureSize? readPictureSize(Uint8List bytes) {

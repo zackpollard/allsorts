@@ -115,7 +115,7 @@ class PageLayout {
     for (var start = 0; start < pictures.length; start += _measuredTogether) {
       await Future.wait([
         for (final picture in pictures.skip(start).take(_measuredTogether))
-          book.measurePicture(picture.path).then((size) => _sizes[picture] = size),
+          book.getPictureSize(picture.path).then((size) => _sizes[picture] = size),
       ]);
     }
   }

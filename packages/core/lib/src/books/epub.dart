@@ -43,9 +43,6 @@ class Epub {
   static const _pages = {'application/xhtml+xml', 'text/html', 'application/xml', 'text/xml'};
   static const _measuredTogether = 1024 * 1024;
 
-  /// Enough of a picture's file to find its size.
-  static const _pictureStart = 48 * 1024;
-
   final ZipArchive _archive;
   final String? title;
 
@@ -99,10 +96,10 @@ class Epub {
     return _archive.read(entry);
   }
 
-  /// Null when it cannot be found out without reading the whole picture.
-  Future<PictureSize?> measurePicture(String path) async {
+  /// Null when it cannot be found out.
+  Future<PictureSize?> getPictureSize(String path) async {
     final entry = _archive.find(path);
-    return entry == null ? null : readPictureSize(await _archive.readStart(entry, _pictureStart));
+    return entry == null ? null : await measurePicture(_archive, entry);
   }
 
   /// How much of the book lies before a place, from 0 to 1.
@@ -191,8 +188,17 @@ class Epub {
     return runHeavy(packed.bytes.length, () => parseMarkup(decodeText(packed.unpack(limit: _chapterLimit))));
   }
 
+  /// Null when it is broken as well, because the text can be read without it.
+  static Future<MarkupElement?> _readExtra(ZipArchive archive, String path) async {
+    try {
+      return await _readMarkup(archive, path);
+    } on BookException {
+      return null;
+    }
+  }
+
   static Future<_Package> _readPackage(ZipArchive archive) async {
-    final container = await _readMarkup(archive, _container);
+    final container = await _readExtra(archive, _container);
     final path =
         container?.first('rootfile')?.attributes['full-path'] ??
         archive.entries.where((entry) => entry.name.endsWith('.opf')).firstOrNull?.name;
@@ -237,7 +243,7 @@ class Epub {
 
   /// Shops lock the text. Many books only scramble their fonts, which we do not use.
   static Future<void> _checkLocks(ZipArchive archive, Set<String> chapters) async {
-    final list = await _readMarkup(archive, _encryption);
+    final list = await _readExtra(archive, _encryption);
     final locked = list
         ?.all({'cipherreference'})
         .map((reference) => resolveReference('', reference.attributes['uri'] ?? '').path);
@@ -250,8 +256,14 @@ class Epub {
     final style = BookStyle();
     for (final path in paths) {
       final entry = archive.find(path);
-      if (entry != null && entry.isReadable && entry.size < _styleLimit) {
+      if (entry == null || entry.size >= _styleLimit) {
+        continue;
+      }
+
+      try {
         style.add(decodeText(await archive.read(entry)));
+      } on BookException {
+        // The text can be read without it.
       }
     }
     return style;
@@ -296,14 +308,14 @@ class Epub {
     }
 
     if (package.navigation case final String path) {
-      final lists = (await _readMarkup(archive, path))?.all({'nav'});
+      final lists = (await _readExtra(archive, path))?.all({'nav'});
       final list = lists?.where((nav) => nav.attributes['type'] == 'toc').firstOrNull ?? lists?.firstOrNull;
       if (list?.first('ol') case final MarkupElement top) {
         addList(path, top, 0);
       }
     }
     if (package.index case final String path when entries.isEmpty) {
-      if ((await _readMarkup(archive, path))?.first('navmap') case final MarkupElement map) {
+      if ((await _readExtra(archive, path))?.first('navmap') case final MarkupElement map) {
         addPoints(path, map, 0);
       }
     }
