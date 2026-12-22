@@ -47,31 +47,35 @@ class Suggestions {
   final JellyfinClient _client;
   final ItemSource _source;
 
-  /// Films and series in turns, for the home screen with [views] on it. The [hidden] libraries have no part in them.
-  Future<List<Suggestion>> getForHome(List<BaseItemDto> views, {List<String> hidden = const []}) async {
+  /// Films and series in turns, for the home screen. The libraries in [leftOut] have no part in them.
+  Future<List<Suggestion>> getForHome({Set<String> leftOut = const {}}) async {
+    final libraries = (await _client.userView.getUserViews(includeHidden: true)).items;
     // One without a type can have both.
-    List<String> withType(CollectionType type) => [
-      for (final view in views)
-        if (view.type != BaseItemKind.channel && (view.collectionType ?? type) == type) view.id!,
+    List<String> withType(CollectionType type, {bool isLeftOut = false}) => [
+      for (final library in libraries)
+        if (library.type != BaseItemKind.channel &&
+            (library.collectionType ?? type) == type &&
+            leftOut.contains(library.id) == isLeftOut)
+          library.id!,
     ];
     final lists = await Future.wait([
       for (final id in withType(CollectionType.movies)) getFilms(id),
-      getSeries(withType(CollectionType.tvshows), hidden: hidden),
+      getSeries(withType(CollectionType.tvshows), leftOut: withType(CollectionType.tvshows, isLeftOut: true)),
     ]);
     return siftSuggestions(_inTurns(lists)).take(homeSuggestionLimit).toList();
   }
 
   /// Like the series watched last. The server has none of its own for series.
   ///
-  /// It looks for likeness in all libraries, so what is in [hidden] ones has to be taken out again.
-  Future<List<Suggestion>> getSeries(List<String> libraryIds, {List<String> hidden = const []}) async {
+  /// It looks for likeness in all libraries, so what is in those [leftOut] has to be taken out again.
+  Future<List<Suggestion>> getSeries(List<String> libraryIds, {List<String> leftOut = const []}) async {
     final watched = _inTurns(await Future.wait([for (final id in libraryIds) _source.getLastEpisodes(libraryId: id)]));
     final last = [...watched.take(suggestedSeriesLimit)];
     if (last.isEmpty) {
       return const [];
     }
 
-    final hiddenSeries = await Future.wait([for (final id in hidden) _source.getSeriesIds(id)]);
+    final others = await Future.wait([for (final id in leftOut) _source.getSeriesIds(id)]);
     final found = await Future.wait([
       for (final episode in last)
         _client.library.getSimilarItems(itemId: episode.seriesId!, limit: shelfLimit, fields: cardFields),
@@ -81,7 +85,7 @@ class Suggestions {
         for (final (index, page) in found.indexed)
           Suggestion(ShelfKind.becauseWatched, name: last[index].seriesName, items: page.items),
       ],
-      known: {for (final episode in watched) episode.seriesId!, for (final ids in hiddenSeries) ...ids},
+      known: {for (final episode in watched) episode.seriesId!, for (final ids in others) ...ids},
     );
   }
 

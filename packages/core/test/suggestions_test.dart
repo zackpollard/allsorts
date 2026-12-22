@@ -84,47 +84,77 @@ void main() {
       ]);
     });
 
-    test('leaves out what is in a hidden library', () async {
+    test('leaves out what is in a library that is left out', () async {
       final server = FakeServer({
         'GET /Items': (ApiRequest request) =>
             _newPage(request.uri.queryParameters['parentId'] == 'kids' ? _titles('ab') : [_newEpisode('p')]),
         'GET /Items/p/Similar': _newPage(_titles('abcde')),
       });
 
-      final suggestions = await Suggestions(server.client()).getSeries(const ['series'], hidden: const ['kids']);
+      final suggestions = await Suggestions(server.client()).getSeries(const ['series'], leftOut: const ['kids']);
 
       expect(_ids(suggestions.single), ['c', 'd', 'e']);
     });
   });
 
-  test('getForHome has films and series in turns, four rows at most', () async {
-    final server = FakeServer({
-      'GET /Movies/Recommendations': [
-        for (final titles in ['abc', 'def', 'ghi']) {'BaselineItemName': titles, 'Items': _titles(titles)},
-      ],
-      'GET /Items': _newPage([_newEpisode('p'), _newEpisode('q')]),
-      'GET /Items/p/Similar': _newPage(_titles('123')),
-      'GET /Items/q/Similar': _newPage(_titles('456')),
+  group('getForHome', () {
+    final films = {'Id': 'films', 'CollectionType': 'movies'};
+    final series = {'Id': 'series', 'CollectionType': 'tvshows'};
+
+    test('has films and series in turns, four rows at most', () async {
+      final server = FakeServer({
+        'GET /UserViews': _newPage([
+          {'Id': 'music', 'CollectionType': 'music'},
+          films,
+          series,
+        ]),
+        'GET /Movies/Recommendations': [
+          for (final titles in ['abc', 'def', 'ghi']) {'BaselineItemName': titles, 'Items': _titles(titles)},
+        ],
+        'GET /Items': _newPage([_newEpisode('p'), _newEpisode('q')]),
+        'GET /Items/p/Similar': _newPage(_titles('123')),
+        'GET /Items/q/Similar': _newPage(_titles('456')),
+      });
+
+      final suggestions = await Suggestions(server.client()).getForHome();
+
+      expect(suggestions.map((idea) => idea.name), ['abc', 'p', 'def', 'q']);
+      expect(server.to('/Movies/Recommendations').single.uri.queryParameters['parentId'], 'films');
+      expect(server.to('/Items').single.uri.queryParameters['parentId'], 'series');
     });
 
-    final suggestions = await Suggestions(server.client()).getForHome(const [
-      BaseItemDto({'Id': 'music', 'CollectionType': 'music'}),
-      BaseItemDto({'Id': 'films', 'CollectionType': 'movies'}),
-      BaseItemDto({'Id': 'series', 'CollectionType': 'tvshows'}),
-    ]);
+    test('looks for both in a library without a type', () async {
+      final server = FakeServer({
+        'GET /UserViews': _newPage([
+          {'Id': 'mixed'},
+        ]),
+        'GET /Movies/Recommendations': const <Object>[],
+        'GET /Items': _newPage(const []),
+      });
 
-    expect(suggestions.map((idea) => idea.name), ['abc', 'p', 'def', 'q']);
-    expect(server.to('/Movies/Recommendations').single.uri.queryParameters['parentId'], 'films');
-    expect(server.to('/Items').single.uri.queryParameters['parentId'], 'series');
-  });
+      await Suggestions(server.client()).getForHome();
 
-  test('getForHome looks for both in a library without a type', () async {
-    final server = FakeServer({'GET /Movies/Recommendations': const <Object>[], 'GET /Items': _newPage(const [])});
+      expect(server.to('/Movies/Recommendations'), hasLength(1));
+      expect(server.to('/Items'), hasLength(1));
+    });
 
-    await Suggestions(server.client()).getForHome(const [
-      BaseItemDto({'Id': 'mixed'}),
-    ]);
+    test('takes out what is in libraries that are left out, and asks nothing about one that is gone', () async {
+      final server = FakeServer({
+        'GET /UserViews': _newPage([
+          films,
+          series,
+          {'Id': 'kids', 'CollectionType': 'tvshows'},
+        ]),
+        'GET /Items': (ApiRequest request) =>
+            _newPage(request.uri.queryParameters['parentId'] == 'kids' ? _titles('ab') : [_newEpisode('p')]),
+        'GET /Items/p/Similar': _newPage(_titles('abcde')),
+      });
 
-    expect(server.requests.map((request) => request.uri.path).toSet(), {'/Movies/Recommendations', '/Items'});
+      final suggestions = await Suggestions(server.client()).getForHome(leftOut: const {'films', 'kids', 'gone'});
+
+      expect(_ids(suggestions.single), ['c', 'd', 'e']);
+      expect(server.to('/UserViews').single.uri.queryParameters['includeHidden'], 'true');
+      expect(server.to('/Items').map((request) => request.uri.queryParameters['parentId']), ['series', 'kids']);
+    });
   });
 }

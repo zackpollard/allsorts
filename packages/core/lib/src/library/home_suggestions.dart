@@ -26,7 +26,7 @@ class KeptSuggestions {
 
   static const none = KeptSuggestions(basis: '', rows: []);
 
-  /// The day and the libraries they are for.
+  /// The day they are for, the libraries of the home screen, and those that are left out of its rows.
   final String basis;
   final List<({ShelfKind kind, String? name, List<String> ids})> rows;
 
@@ -65,8 +65,8 @@ class HomeSuggestions {
   List<Shelf> _rows = const [];
 
   /// Looks for new ones when the day or the libraries are others. Returns whether [rows] changed.
-  Future<bool> renew(List<BaseItemDto> views, {required List<String> hidden}) async {
-    final basis = _preferences.hasSuggestions.value ? _describe(views) : '';
+  Future<bool> renew(List<BaseItemDto> views, {required Set<String> leftOut}) async {
+    final basis = _preferences.hasSuggestions.value ? _describe(views, leftOut) : '';
     if (basis == _basis) {
       return false;
     }
@@ -74,7 +74,7 @@ class HomeSuggestions {
     var kept = basis.isEmpty ? KeptSuggestions.none : _preferences.suggestions.value;
     if (kept.basis != basis) {
       try {
-        kept = await _find(basis, views, hidden: hidden);
+        kept = await _find(basis, leftOut);
       } on ServerUnreachable {
         // The next time may do better.
         return false;
@@ -97,11 +97,11 @@ class HomeSuggestions {
     return true;
   }
 
-  Future<KeptSuggestions> _find(String basis, List<BaseItemDto> views, {required List<String> hidden}) async {
+  Future<KeptSuggestions> _find(String basis, Set<String> leftOut) async {
     final found = KeptSuggestions(
       basis: basis,
       rows: [
-        for (final Suggestion(:kind, :name, :items) in await _suggestions.getForHome(views, hidden: hidden))
+        for (final Suggestion(:kind, :name, :items) in await _suggestions.getForHome(leftOut: leftOut))
           (kind: kind, name: name, ids: [for (final item in items) item.id!]),
       ],
     );
@@ -112,8 +112,8 @@ class HomeSuggestions {
     return found;
   }
 
-  String _describe(List<BaseItemDto> views) {
+  String _describe(List<BaseItemDto> views, Set<String> leftOut) {
     final day = _now().toLocal().subtract(dayStart);
-    return ['${day.year}-${day.month}-${day.day}', for (final view in views) view.id].join(' ');
+    return ['${day.year}-${day.month}-${day.day}', for (final view in views) view.id, '-', ...leftOut].join(' ');
   }
 }

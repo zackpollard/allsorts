@@ -172,8 +172,14 @@ class Home {
 
     _isSuggesting = true;
     await shelves.ensure();
-    final hidden = _profile.user.value?.configuration?.myMediaExcludes ?? const [];
-    final isChanged = await _suggestions.renew(_views!, hidden: hidden);
+    final configuration = _profile.user.value?.configuration;
+    final isChanged = await _suggestions.renew(
+      _views!,
+      leftOut: {
+        for (final id in [...?configuration?.myMediaExcludes, ...?configuration?.latestItemsExcludes])
+          id.replaceAll('-', ''),
+      },
+    );
     _isSuggesting = false;
     if (isChanged) {
       _arrange();

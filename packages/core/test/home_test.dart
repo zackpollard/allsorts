@@ -354,6 +354,7 @@ void main() {
   group('with suggestions', () {
     const sections = {'homesection0': 'nextup'};
     final answers = {
+      'GET /UserViews': newPage([films.json]),
       'GET /Movies/Recommendations': [
         {
           'BaselineItemName': 'Glass Forest',
@@ -437,9 +438,26 @@ void main() {
       expect(context.sut.shelves.visible.value!.last, isNot(same(first)));
       expect(context.server.to('/Movies/Recommendations'), hasLength(2));
 
+      context.server.answers['GET /UserViews'] = newPage([sets.json]);
       await context.sut.show(const [sets]);
       await pumpEventQueue();
       expect(kinds(context.sut), [ShelfKind.nextUp]);
+    });
+
+    test('leaves out libraries that are hidden', () async {
+      final person = newPerson(
+        configuration: const {
+          'MyMediaExcludes': ['fi-lms'],
+        },
+      );
+      final context = newContext(sections: sections, answers: {...answers, 'GET /Users/Me': person});
+      context.preferences.hasSuggestions.value = true;
+
+      await context.sut.show(const [series]);
+      await pumpEventQueue();
+
+      expect(kinds(context.sut), [ShelfKind.nextUp]);
+      expect(context.server.to('/Movies/Recommendations'), isEmpty);
     });
 
     for (final (what, answer, isAskedAgain) in [
