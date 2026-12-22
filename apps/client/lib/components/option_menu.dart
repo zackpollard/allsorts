@@ -5,6 +5,7 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight.dart';
+import 'running_text.dart';
 
 class Option<T> {
   const Option({required this.value, required this.label, this.detail, this.icon, this.picture});
@@ -252,18 +253,16 @@ class OptionRow extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  TextLine(
                     option.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: TextStyles.label.copyWith(color: color),
+                    isFocused: isFocused,
                   ),
                   if (option.detail case final String detail)
-                    Text(
+                    TextLine(
                       detail,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyles.small.copyWith(color: isFocused ? Palette.surfaceRaised : Palette.textMuted),
+                      isFocused: isFocused,
                     ),
                 ],
               ),

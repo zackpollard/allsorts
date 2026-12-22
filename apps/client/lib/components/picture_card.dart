@@ -59,11 +59,12 @@ class PictureCard extends StatelessWidget {
 
   List<Widget> _text() => [
     const SizedBox(height: 12),
-    _line(title, TextStyles.small.copyWith(color: isFocused ? Palette.text : Palette.textMuted)),
-    if (detail case final String detail) _line(detail, TextStyles.small.copyWith(fontSize: 13)),
+    TextLine(
+      title,
+      style: TextStyles.small.copyWith(color: isFocused ? Palette.text : Palette.textMuted),
+      isFocused: isFocused,
+    ),
+    if (detail case final String detail)
+      TextLine(detail, style: TextStyles.small.copyWith(fontSize: 13), isFocused: isFocused),
   ];
-
-  Widget _line(String text, TextStyle style) => isFocused
-      ? RunningText(text, style: style)
-      : Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
 }

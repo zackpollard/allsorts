@@ -5,6 +5,20 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 
+/// One line of text that ends in dots when it does not fit, and runs past instead while the remote is on it.
+class TextLine extends StatelessWidget {
+  const TextLine(this.text, {super.key, required this.style, required this.isFocused});
+
+  final String text;
+  final TextStyle style;
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) => isFocused
+      ? RunningText(text, style: style)
+      : Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+}
+
 /// One line of text for what the remote is on. When it does not fit, it runs past to its end and goes back, once, as
 /// soon as someone has rested there. Everything else has an ordinary [Text], which costs nothing.
 class RunningText extends StatefulWidget {

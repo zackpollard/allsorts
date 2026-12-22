@@ -1,3 +1,4 @@
+import 'package:client/components/option_menu.dart';
 import 'package:client/components/picture_card.dart';
 import 'package:client/components/running_text.dart';
 import 'package:client/constants.dart';
@@ -62,6 +63,37 @@ void main() {
     expect(find.text(_long), findsNWidgets(2));
     await tester.pump(const Duration(minutes: 1));
     expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  testWidgets('the highlighted choice of a menu runs past as well', (tester) async {
+    Widget newRow({required bool isFocused}) => OptionRow(
+      option: const Option(value: 0, label: _short, detail: '$_long, $_long'),
+      isFocused: isFocused,
+      isSelected: false,
+    );
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(),
+          child: Column(
+            children: [
+              for (final isFocused in [true, false])
+                SizedBox(
+                  width: panelWidth,
+                  child: newRow(isFocused: isFocused),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump(runDelay);
+    await tester.pump();
+
+    expect(_running(tester), 1);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a name that fits stays where it is', (tester) async {
