@@ -78,7 +78,7 @@ class LiveTv {
     final info = await _client.liveTv.getGuideInfo();
     final offset = (info.startDate ?? now()).difference(_now());
     _behind = offset.abs() < clockTolerance ? Duration.zero : offset;
-    return info.endDate ?? now().add(const Duration(days: 1));
+    return info.endDate ?? now().add(guideReach);
   }
 
   PagedList<BaseItemDto> listChannels({ChannelFilter filter = ChannelFilter.all}) {

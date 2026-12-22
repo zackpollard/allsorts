@@ -182,6 +182,20 @@ void main() {
       expect(shown(sut), 'a4');
     });
 
+    for (final (name, end) in [('is not known', null), ('is at ten past', DateTime.utc(2026, 5, 1, 16, 10))]) {
+      test('stays on the screen when the end of the guide $name', () async {
+        final (ctx: _, :sut) = await open();
+        sut.end = end;
+
+        for (var i = 0; i < 10; i++) {
+          sut.right();
+          final start = sut.place.value.start;
+          expect(sut.time.isBefore(start), isFalse);
+          expect(sut.time.isBefore(start.add(guideSpan)), isTrue);
+        }
+      });
+    }
+
     test('does nothing before the channels are there', () {
       final ctx = LiveTvContext();
       final sut = GuideCursor(guide: ctx.guide, now: () => ctx.now)..right();
@@ -218,6 +232,17 @@ void main() {
     });
   });
 
+  test('goes on while the end of the guide is not known', () async {
+    final (ctx: _, :sut) = await open();
+    sut
+      ..end = null
+      ..right()
+      ..right()
+      ..right();
+
+    expect((shown(sut), sut.place.value.start), ('a5', at(15, 30)));
+  });
+
   test('lists the days up to the last one with a guide', () async {
     final (:ctx, :sut) = await open();
     ctx.now = DateTime(2026, 5, 1, 12);
@@ -225,7 +250,7 @@ void main() {
 
     expect(sut.days, [for (var day = 1; day <= 4; day++) DateTime(2026, 5, day)]);
     sut.end = null;
-    expect(sut.days, [DateTime(2026, 5)]);
+    expect(sut.days, [DateTime(2026, 5), DateTime(2026, 5, 2)]);
   });
 
   group('tick', () {

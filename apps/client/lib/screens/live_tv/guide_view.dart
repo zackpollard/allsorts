@@ -86,6 +86,9 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     _tick = Timer.periodic(guideTick, (_) {
       _cursor.tick();
       _arrange();
+      if (_cursor.end == null) {
+        unawaited(_loadEnd());
+      }
     });
     unawaited(_loadEnd());
     if (_session.watch.last case final BaseItemDto last) {
@@ -119,7 +122,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     _arrange();
   }
 
-  /// Without it the guide just ends sooner.
+  /// Until then the guide just ends sooner.
   Future<void> _loadEnd() async {
     final logger = ServicesScope.of(context).logger;
     try {

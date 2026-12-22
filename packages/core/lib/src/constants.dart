@@ -186,6 +186,9 @@ const guideBlock = Duration(hours: 4);
 /// How long someone can jump over at once where a channel has no guide.
 const guideGapStep = Duration(hours: 2);
 
+/// How far the guide goes at least, for as long as the server has not said.
+const guideReach = Duration(days: 1);
+
 /// How much time the guide shows at once, and the marks along it.
 const guideSpan = Duration(minutes: 150);
 const guideStep = Duration(minutes: 30);

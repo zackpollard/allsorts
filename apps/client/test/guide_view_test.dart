@@ -1,4 +1,5 @@
 import 'package:client/components/message_panel.dart';
+import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,22 @@ void main() {
 
     await ctx.press([down, right]);
     expect(find.text('Show 2-1'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('asks again how far the guide goes when that failed', (tester) async {
+    final server = LiveTvServer(tester);
+    final info = server.context.server.answers['GET /LiveTv/GuideInfo'];
+    server.context.server.answers['GET /LiveTv/GuideInfo'] = 500;
+    final ctx = await server.open();
+    final asked = ctx.server.to('/LiveTv/GuideInfo').length;
+    server.context.server.answers['GET /LiveTv/GuideInfo'] = info;
+
+    await ctx.settle(guideTick);
+    expect(ctx.server.to('/LiveTv/GuideInfo'), hasLength(asked + 1));
+    await ctx.settle(guideTick);
+
+    expect(ctx.server.to('/LiveTv/GuideInfo'), hasLength(asked + 1));
     await ctx.finish();
   });
 

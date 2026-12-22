@@ -55,15 +55,20 @@ class GuideCursor {
   Future<bool>? _search;
   bool _isDisposed = false;
 
-  /// Where the guide ends. The server says how far it goes.
+  /// Where the guide ends, as the server says. Null until that is known.
   DateTime? end;
+
+  DateTime get _end => end ?? _now().add(guideReach);
 
   /// There is nothing before this that someone could still watch or record.
   DateTime get earliest => _floor(_now());
 
+  /// Shows the end too, wherever between two marks that is.
   DateTime get _latestStart {
-    final last = end == null ? null : _floor(end!.subtract(span));
-    return last == null || last.isBefore(earliest) ? earliest : last;
+    final exact = _end.subtract(span);
+    final floor = _floor(exact);
+    final last = floor.isBefore(exact) ? floor.add(guideStep) : floor;
+    return last.isBefore(earliest) ? earliest : last;
   }
 
   int get _total => _guide.channels.value.total ?? 0;
@@ -83,7 +88,7 @@ class GuideCursor {
   /// The days there is a guide for, by the calendar of this device.
   List<DateTime> get days {
     final today = _now().toLocal();
-    final last = (end ?? _now()).toLocal();
+    final last = _end.toLocal();
     final days = <DateTime>[];
     for (var i = 0; days.isEmpty || !days.last.isAfter(last); i++) {
       days.add(DateTime(today.year, today.month, today.day + i));
@@ -173,8 +178,7 @@ class GuideCursor {
     }
 
     final current = cell;
-    final isLast = current != null && end != null && !current.end.isBefore(end!);
-    if (current == null || isLast) {
+    if (current == null || !current.end.isBefore(_end)) {
       return;
     }
 
