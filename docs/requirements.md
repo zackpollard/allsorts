@@ -373,12 +373,13 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### BKS-2: pages of text
 
 - Turn with left and right, and with the channel keys. In a book read from right to left, left goes on. Holding a key runs through the pages.
+- Which way the pages go comes from the book, and which way the lines run from its language. In a Japanese novel left goes on, but its lines run from left to right.
 - The size of the text, its colours and one or two columns are choices of the person. After a change the same words are still on the page.
 - No line is ever cut in half, and a heading is never the last thing on a page.
 - The contents open at the chapter on screen. A line above the buttons goes anywhere in the book, and says which chapter that is before it goes there.
 - A file inside the book that is broken is passed over.
 
-**Check:** change the size of the text in the middle of a long chapter, five times in each direction. Read a book in Arabic or Hebrew.
+**Check:** change the size of the text in the middle of a long chapter, five times in each direction. Read a book in Arabic or Hebrew, and one in Japanese.
 
 ### BKS-3: comics
 
@@ -392,7 +393,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### BKS-4: books that cannot be opened
 
-- A book that is damaged, locked by a shop, too large or of a kind the client has no reader for says which of these it is. It never leaves an empty screen.
+- A book that is damaged, locked by a shop, too large or of a kind the client has no reader for says which of these it is. It never leaves an empty screen. The same goes for a comic whose pictures are of a kind that cannot be shown.
 
 **Check:** open a book from a shop with copy protection, a PDF, and an EPUB that was cut short.
 
