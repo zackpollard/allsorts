@@ -102,7 +102,7 @@ class ItemPicture extends StatelessWidget {
   final bool isCountingNew;
 
   Widget? get _mark {
-    if (item.timerId != null || item.seriesTimerId != null) {
+    if (item.timerId != null || item.seriesTimerId != null || item.isRecordingNow) {
       return const Icon(AppIcons.record, size: 22, color: Palette.recording);
     }
 

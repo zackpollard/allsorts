@@ -98,6 +98,7 @@ void main() {
         {'Id': 'd', 'Type': 'Episode', 'LocationType': 'Virtual', 'PremiereDate': '2001-01-01T00:00:00Z'},
         {'Id': 'e', 'Type': 'Episode', 'LocationType': 'Virtual', 'PremiereDate': '2901-01-01T00:00:00Z'},
         {'Id': 'f', 'Type': 'Program', 'TimerId': 't'},
+        {'Id': 'g', 'Type': 'Recording', 'Status': 'InProgress'},
       ]),
     });
     await ctx.start();
@@ -110,6 +111,7 @@ void main() {
     expect(markOn(3, find.text('Missing')), findsOneWidget);
     expect(markOn(4, find.text('Not aired yet')), findsOneWidget);
     expect(markOn(5, find.byIcon(AppIcons.record)), findsOneWidget);
+    expect(markOn(6, find.byIcon(AppIcons.record)), findsOneWidget);
     await ctx.finish();
   });
 }
