@@ -44,6 +44,8 @@ void openDisplaySettings(BuildContext context) {
       ),
       SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
       SettingRow.flag(preferences.hasBackdrops, label: t('backdrops'), icon: AppIcons.photo),
+      SettingRow.flag(preferences.hasThemeSongs, label: t('theme_songs'), icon: AppIcons.music),
+      SettingRow.flag(preferences.hasThemeVideos, label: t('theme_videos'), icon: AppIcons.trailer),
       if (session.profile.canChange)
         SettingRow.flag(
           session.profile.configured('DisplayMissingEpisodes', initial: false),

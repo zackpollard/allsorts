@@ -55,6 +55,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     _ticker?.cancel();
     _refresh?.cancel();
     unawaited(_player.stop());
+    unawaited(_session.theme.stop());
     super.dispose();
   }
 
@@ -72,6 +73,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       unawaited(_player.suspend());
+      unawaited(_session.theme.stop());
       unawaited(_session.events.close());
     }
     if (state == AppLifecycleState.resumed) {

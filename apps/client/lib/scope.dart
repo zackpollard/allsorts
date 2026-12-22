@@ -96,6 +96,17 @@ class Session {
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
+  /// Songs and videos behind the pages of titles, which make way for [player].
+  late final theme = ThemePlayer(
+    client: client,
+    player: _services.platform.player,
+    turns: _services.playerTurns,
+    capabilities: _services.platform.capabilities,
+    person: preferences,
+    queue: player,
+    logger: _services.logger,
+  );
+
   /// Loads the profile, and keeps the name and picture shown for this person up to date.
   Future<void> loadProfile() async {
     profile.user.listen((user) {

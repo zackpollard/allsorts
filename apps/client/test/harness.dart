@@ -83,6 +83,9 @@ class FakeSession implements PlayerSession {
   Future<bool> selectAudio(int ordinal) async => true;
 
   @override
+  Future<void> setVolume(double volume) async => log.add('volume ${volume.toStringAsFixed(2)}');
+
+  @override
   Future<Duration> getPosition() async => position;
 
   @override
@@ -131,7 +134,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   Stream<DiscoveredServer> search() => Stream.fromIterable(nearby);
 
   @override
-  Widget buildVideo(BuildContext context) => const SizedBox.expand();
+  Widget buildVideo(BuildContext context) => const SizedBox.expand(key: ValueKey('video'));
 
   @override
   Future<void> exit() async => exits++;

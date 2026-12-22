@@ -69,6 +69,8 @@ class PersonPreferences {
     : isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
+      hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
+      hasThemeVideos = Setting.flag(store, '$accountId/theme_videos', initial: false),
       reading = ReadingPreferences(store, accountId);
 
   final Setting<bool> isAutoplayOn;
@@ -78,6 +80,10 @@ class PersonPreferences {
 
   /// Whether a picture of the title stands behind the page.
   final Setting<bool> hasBackdrops;
+
+  /// Whether the page of a title plays what belongs to it. Videos come before songs.
+  final Setting<bool> hasThemeSongs;
+  final Setting<bool> hasThemeVideos;
   final ReadingPreferences reading;
 }
 

@@ -41,6 +41,9 @@ abstract interface class PlayerSession {
 
   Future<Duration> getPosition();
 
+  /// From 0 to 1, below whatever the device itself is set to.
+  Future<void> setVolume(double volume);
+
   Future<void> close();
 }
 

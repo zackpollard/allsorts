@@ -6,7 +6,6 @@ import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

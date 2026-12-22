@@ -78,6 +78,9 @@ class FakeSession implements PlayerSession {
   }
 
   @override
+  Future<void> setVolume(double volume) async => log.add('volume ${volume.toStringAsFixed(2)}');
+
+  @override
   Future<Duration> getPosition() async => await holdPosition?.future ?? position;
 
   @override

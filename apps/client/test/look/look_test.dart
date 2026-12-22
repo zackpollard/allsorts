@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/app.dart';
+import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/scope.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -125,6 +126,9 @@ void main() {
 class LookPlatform extends FakePlatform {
   @override
   final player = _ClockPlayer();
+
+  @override
+  PlaybackCapabilities get capabilities => tizenCapabilities;
 }
 
 class _ClockPlayer extends FakePlayer {

@@ -11,6 +11,7 @@ import '../components/item_heading.dart';
 import '../components/load_view.dart';
 import '../components/section_column.dart';
 import '../components/shelf_row.dart';
+import '../components/theme_media.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -150,6 +151,7 @@ class _DetailsViewState extends State<_DetailsView> {
     return Stack(
       children: [
         Positioned.fill(child: Backdrop(artwork: _item.backdrop ?? _item.wide)),
+        Positioned.fill(child: ThemeMedia(item: _item)),
         Positioned.fill(
           child: SectionColumn(
             peek: 60,

@@ -80,6 +80,9 @@ class TizenPlayerSession implements PlayerSession {
   Future<Duration> getPosition() => _run(() => _player.getPosition(_id));
 
   @override
+  Future<void> setVolume(double volume) => _run(() => _player.setVolume(_id, volume));
+
+  @override
   Future<void> close() async {
     if (_isClosed) {
       return;

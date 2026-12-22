@@ -103,3 +103,14 @@ const livePauseLimit = Duration(hours: 1);
 /// How long to wait for another digit of a channel number.
 const dialPause = Duration(seconds: 2);
 const dialLimit = 6;
+
+/// How long someone has to stay on a page before its theme starts.
+const themeDelay = Duration(seconds: 1);
+
+/// How long a theme goes on after its page, in case the next one belongs to the same title.
+const themeGrace = Duration(seconds: 2);
+
+/// Below what someone chose to listen to.
+const themeVolume = 0.5;
+const themeFadeStep = 0.05;
+const themeFadePause = Duration(milliseconds: 100);

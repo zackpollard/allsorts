@@ -127,6 +127,9 @@ class GrowingSession implements PlayerSession {
   Future<bool> selectAudio(int ordinal) => _requireInner().selectAudio(ordinal);
 
   @override
+  Future<void> setVolume(double volume) => _requireInner().setVolume(volume);
+
+  @override
   Future<Duration> getPosition() async {
     final base = _base;
     final reported = await _requireInner().getPosition() - _origin;
