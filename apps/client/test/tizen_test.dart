@@ -119,6 +119,21 @@ void main() {
     expect(events.single, isA<PlayerFailed>());
   });
 
+  for (final (message, isRefusal) in [
+    ('Not supported format', true),
+    ('Not supported audio codec but video can be played', true),
+    ('Streaming connection failed', false),
+  ]) {
+    test('takes "$message" for ${isRefusal ? 'a file that the TV does not know' : 'bad luck'}', () async {
+      final event = sut.events.first;
+      player.events.add(tizen.VideoEvent(eventType: tizen.VideoEventType.initialized, size: const Size(1920, 1080)));
+
+      player.events.addError(PlatformException(code: 'Media Player error', message: message));
+
+      expect((await event as PlayerFailed).isRefusal, isRefusal);
+    });
+  }
+
   test('counts what comes in over cable and Wi-Fi, and nothing the TV sends to itself', () {
     const table = '''
 Inter-|   Receive                                                |  Transmit

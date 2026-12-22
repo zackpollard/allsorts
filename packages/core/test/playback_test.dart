@@ -53,7 +53,7 @@ class FakeSession implements PlayerSession {
     if (_player.failures.isNotEmpty) {
       final reason = _player.failures.removeAt(0);
       if (reason != null) {
-        throw PlayerException(reason);
+        throw PlayerException(reason, isRefusal: reason == FakePlayer.refusal);
       }
     }
   }
@@ -119,6 +119,9 @@ class FakeSession implements PlayerSession {
 class FakePlayer implements VideoPlayer {
   /// One entry per prepare: a reason to fail, or null to succeed.
   final failures = <String?>[];
+
+  /// The reason of a player that does not know the file.
+  static const refusal = 'refused';
   final sessions = <FakeSession>[];
   Completer<void>? holdPrepare;
   Completer<void>? holdPlay;
@@ -192,6 +195,7 @@ class TestContext {
     Map<String, Object?> firstAudio = const {'Codec': 'aac'},
     Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
     ShownRanges? ranges,
+    RefusedFiles? refused,
     SubtitleShifts? shifts,
   }) {
     final source = {
@@ -255,6 +259,7 @@ class TestContext {
       streams: streams,
       relay: relay,
       ranges: ranges,
+      refused: refused,
       shifts: shifts,
       now: () => now,
     );
@@ -1963,6 +1968,89 @@ void main() {
       ]);
 
       expect(joined.runs.map(describe), ['One', '\nTwo italic']);
+    });
+  });
+
+  group('a file that the player refused', () {
+    const refusal = FakePlayer.refusal;
+    late MemoryStore store;
+    setUp(() => store = MemoryStore());
+
+    TestContext newEvening({String software = '1'}) => TestContext(refused: RefusedFiles(store, software: software));
+
+    /// How it is played the next evening.
+    Future<Delivery> openAgain({String software = '1'}) async {
+      final ctx = newEvening(software: software);
+      await ctx.sut.start(ctx.item);
+      return switch (ctx.bodies('/Items/item1/PlaybackInfo').single) {
+        {'EnableDirectPlay': true} => Delivery.original,
+        {'AllowVideoStreamCopy': true} => Delivery.repackaged,
+        _ => Delivery.converted,
+      };
+    }
+
+    Future<void> watch(List<String> failures, {Duration length = provenAfter}) async {
+      final ctx = newEvening()..player.failures.addAll(failures);
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(length);
+    }
+
+    test('begins the way it played in the end', () async {
+      await watch([refusal]);
+      expect(await openAgain(), Delivery.repackaged);
+
+      await watch([refusal]);
+      expect(await openAgain(), Delivery.converted);
+    });
+
+    test('begins the way it played after being refused twice', () async {
+      await watch([refusal, refusal]);
+
+      expect(await openAgain(), Delivery.converted);
+    });
+
+    test('is tried again with new software', () async {
+      await watch([refusal]);
+
+      expect(await openAgain(software: '2'), Delivery.original);
+    });
+
+    for (final (name, failures, length) in [
+      ('anything else went wrong', ['no answer'], provenAfter),
+      ('anything else went wrong after that', [refusal, 'no answer'], provenAfter),
+      ('anything else had gone wrong before', ['no answer', refusal], provenAfter),
+      ('it did not play for long either', [refusal], provenAfter - const Duration(seconds: 1)),
+    ]) {
+      test('is not remembered when $name', () async {
+        await watch(failures, length: length);
+
+        expect(await openAgain(), Delivery.original);
+      });
+    }
+
+    test('is forgotten once it plays after all, because someone insisted', () async {
+      await watch([refusal]);
+      final ctx = newEvening();
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.selectDelivery(Delivery.original);
+      await ctx.advance(provenAfter);
+
+      expect(await openAgain(), Delivery.original);
+    });
+
+    test('is one of the last fifty', () {
+      final sut = RefusedFiles(store);
+      MediaSourceInfo version(int number, {int size = 1}) => MediaSourceInfo({'Id': '$number', 'Size': size});
+
+      for (var number = 0; number <= 50; number++) {
+        sut.learn(version(number), Delivery.converted);
+      }
+
+      expect(sut.find(version(0)), isNull);
+      expect(sut.find(version(1)), Delivery.converted);
+      expect(sut.find(version(50)), Delivery.converted);
+      expect(sut.find(version(50, size: 2)), isNull, reason: 'another file took its place');
     });
   });
 

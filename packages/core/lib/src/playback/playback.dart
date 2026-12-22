@@ -18,6 +18,7 @@ import 'pgs_reader.dart';
 import 'pgs_subtitles.dart';
 import 'planner.dart';
 import 'player.dart';
+import 'refused_files.dart';
 import 'reporter.dart';
 import 'shown_ranges.dart';
 import 'subtitle_shifts.dart';
@@ -125,12 +126,14 @@ class Playback {
     OpenStreams? streams,
     PlaylistRelay? relay,
     ShownRanges? ranges,
+    RefusedFiles? refused,
     SubtitleShifts? shifts,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
        _relay = relay,
        _ranges = ranges,
+       _refused = refused,
        _shifts = shifts,
        _planner = planner,
        _reporter = reporter,
@@ -146,6 +149,7 @@ class Playback {
   /// Null on devices that cannot move around in a video that is still being made.
   final PlaylistRelay? _relay;
   final ShownRanges? _ranges;
+  final RefusedFiles? _refused;
   final SubtitleShifts? _shifts;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
@@ -205,6 +209,9 @@ class Playback {
 
   /// How someone wants to have this video played. Null for whatever plays best.
   Delivery? _wanted;
+
+  /// What it came down to because the player refused everything better. Null when anything else went wrong, too.
+  Delivery? _refusedTo;
   _HdrLook _look = _HdrLook.unknown;
 
   /// How much of the video was seen since it was opened, last moved, or last checked for HDR.
@@ -258,7 +265,7 @@ class Playback {
 
   /// Whether the speed was last chosen for an audiobook.
   bool _isSpeedForBook = false;
-  String? _earlyFailure;
+  PlayerFailed? _earlyFailure;
 
   /// Where the video last ended too early.
   Duration? _cutAt;
@@ -331,6 +338,7 @@ class Playback {
 
   void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source) {
     _delivery = _firstDelivery(item, source);
+    _refusedTo = null;
     _stallBitrate = null;
     _canLowerQuality = true;
     _patience = stallLimit;
@@ -351,7 +359,7 @@ class Playback {
       return Delivery.converted;
     }
 
-    return item?.type == BaseItemKind.tvChannel ? Delivery.repackaged : Delivery.original;
+    return item?.type == BaseItemKind.tvChannel ? Delivery.repackaged : _refused?.find(source) ?? Delivery.original;
   }
 
   Future<void> play() async {
@@ -914,6 +922,7 @@ class Playback {
         _jump = null;
       }
       _setStalled(false);
+      _learnRefusal();
       // A line that was shown on time must not flicker because the player's clock runs in steps.
       final ahead = _shownAt - current;
       _showSubtitle(ahead > Duration.zero && ahead < subtitleLookahead ? _shownAt : current);
@@ -1097,11 +1106,11 @@ class Playback {
         return await _open(isSecondTry: true);
       }
 
-      if (_earlyFailure case final String reason) {
-        throw PlayerException(reason);
+      if (_earlyFailure case PlayerFailed(:final reason, :final isRefusal)) {
+        throw PlayerException(reason, isRefusal: isRefusal);
       }
     } on PlayerException catch (error) {
-      return isStale() ? null : _recover(error.reason);
+      return isStale() ? null : _recover(error.reason, isRefusal: error.isRefusal);
     } on Exception catch (error, stack) {
       if (isStale()) {
         return;
@@ -1254,13 +1263,13 @@ class Playback {
 
   void _onEvent(PlayerEvent event) {
     if (!_isStarted) {
-      _earlyFailure = event is PlayerFailed ? event.reason : _earlyFailure;
+      _earlyFailure = event is PlayerFailed ? event : _earlyFailure;
       return;
     }
 
     switch (event) {
-      case PlayerFailed(:final reason):
-        unawaited(_recover(reason));
+      case PlayerFailed(:final reason, :final isRefusal):
+        unawaited(_recover(reason, isRefusal: isRefusal));
       case PlayerEnded() when _isCutShort || state.value.isLive:
         _cutAt = position.value;
         unawaited(_recover('Ended at ${position.value} of ${state.value.duration}'));
@@ -1291,7 +1300,7 @@ class Playback {
   }
 
   /// Tries the same delivery again if it had been working, else the next one down.
-  Future<void> _recover(String reason) async {
+  Future<void> _recover(String reason, {bool isRefusal = false}) async {
     _logger.error('Player failed as ${_delivery.name}', reason);
     if (_watched < provenAfter) {
       final next = _delivery.next;
@@ -1299,10 +1308,28 @@ class Playback {
         return _acceptLook() ? _open() : _fail(PlayerException(reason));
       }
 
+      final PlaybackState(:item, :source, :isGrowing) = state.value;
+      final wasBest = _delivery == _firstDelivery(item, source) || _delivery == _refusedTo;
+      _refusedTo = isRefusal && wasBest && !isGrowing && _wanted == null ? next : null;
       _delivery = next;
       _notices.add(PlaybackNotice.deliveryChanged);
     }
     await _open();
+  }
+
+  /// Remembers what plays in the end, and that a file plays after all once someone insisted on it.
+  void _learnRefusal() {
+    final source = state.value.source!;
+    if (_watched < provenAfter) {
+      return;
+    }
+
+    if (_refusedTo == _delivery) {
+      _refused?.learn(source, _delivery);
+      _refusedTo = null;
+    } else if (chosenDelivery == Delivery.original) {
+      _refused?.forget(source);
+    }
   }
 
   Future<void> _fail(Exception error) async {

@@ -231,7 +231,8 @@ class TizenPlayerSession implements PlayerSession {
     try {
       return await command();
     } on PlatformException catch (error) {
-      throw PlayerException('${error.code}: ${error.message}');
+      final reason = '${error.code}: ${error.message}';
+      throw PlayerException(reason, isRefusal: _isRefusal(reason));
     } on TimeoutException {
       throw const PlayerException('No answer from the player');
     }
@@ -255,12 +256,15 @@ class TizenPlayerSession implements PlayerSession {
   void _onError(Object error) {
     final reason = error is PlatformException ? '${error.message}' : '$error';
     if (!_ready.isCompleted) {
-      _ready.completeError(PlayerException(reason));
+      _ready.completeError(PlayerException(reason, isRefusal: _isRefusal(reason)));
       return;
     }
 
-    _events.add(PlayerFailed(reason));
+    _events.add(PlayerFailed(reason, isRefusal: _isRefusal(reason)));
   }
+
+  /// The TV says "Not supported format", or that it does not support the codec of the sound or the picture.
+  static bool _isRefusal(String reason) => reason.toLowerCase().contains('not supported');
 
   /// The player stretches the picture over the area it is given, so we give it the right shape.
   void _placePicture() {

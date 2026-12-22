@@ -93,6 +93,7 @@ export 'src/playback/playback_director.dart';
 export 'src/playback/play_queue.dart';
 export 'src/playback/player.dart';
 export 'src/playback/queue_player.dart';
+export 'src/playback/refused_files.dart';
 export 'src/playback/reporter.dart';
 export 'src/playback/scrubber.dart';
 export 'src/playback/seek_previews.dart';

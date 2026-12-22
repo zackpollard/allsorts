@@ -25,7 +25,9 @@ class Services {
     if (preferences.timeZone.value.isNotEmpty) {
       _setTimeZone(preferences.timeZone.value);
     }
-    shownRanges = ShownRanges(platform.store, software: '${platform.software} $appVersion');
+    final software = '${platform.software} $appVersion';
+    shownRanges = ShownRanges(platform.store, software: software);
+    refusedFiles = RefusedFiles(platform.store, software: software);
     idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
     accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: clock.steadyNow);
     _servers = _findServers();
@@ -55,6 +57,7 @@ class Services {
   late final AccountStore accounts;
   late final DevicePreferences preferences;
   late final ShownRanges shownRanges;
+  late final RefusedFiles refusedFiles;
   late final subtitleShifts = SubtitleShifts(platform.store);
   final toasts = Toasts();
 
@@ -398,6 +401,7 @@ class Session {
         streams: _services.openStreams,
         relay: _services.platform.relay,
         ranges: _services.shownRanges,
+        refused: _services.refusedFiles,
         shifts: _services.subtitleShifts,
         now: _services.clock.steadyNow,
       ),

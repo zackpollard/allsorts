@@ -10,15 +10,21 @@ class PlayerEnded extends PlayerEvent {
 }
 
 class PlayerFailed extends PlayerEvent {
-  const PlayerFailed(this.reason);
+  const PlayerFailed(this.reason, {this.isRefusal = false});
 
   final String reason;
+
+  /// See [PlayerException.isRefusal].
+  final bool isRefusal;
 }
 
 class PlayerException implements Exception {
-  const PlayerException(this.reason);
+  const PlayerException(this.reason, {this.isRefusal = false});
 
   final String reason;
+
+  /// The player says that it does not know what is in the file, so trying it again changes nothing.
+  final bool isRefusal;
 
   @override
   String toString() => 'Player failed: $reason';
