@@ -156,4 +156,31 @@ void main() {
     expect(ctx.phase, PlaybackPhase.failed);
     expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
   });
+
+  test('plays a recording that is still being made like any video', () async {
+    final ctx = TestContext(
+      playbackInfo: const {
+        'MediaSources': [
+          {'Id': 'item1', 'IsInfiniteStream': true, 'TranscodingUrl': '/videos/item1/master.m3u8'},
+        ],
+      },
+    );
+    await ctx.sut.start(
+      const BaseItemDto({
+        'Id': 'item1',
+        'Type': 'Recording',
+        'MediaSources': [
+          {'Id': 'item1', 'IsInfiniteStream': true},
+        ],
+      }),
+    );
+    await ctx.advance(const Duration(minutes: 5));
+
+    await ctx.sut.seekTo(const Duration(minutes: 1));
+    expect(ctx.player.current.log, contains('seek 60'));
+    ctx.player.current.emit(const PlayerEnded());
+    await ctx.settle();
+
+    expect(ctx.phase, PlaybackPhase.ended);
+  });
 }

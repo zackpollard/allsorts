@@ -59,8 +59,9 @@ class PlaybackState {
 
   Duration get duration => isLive ? Duration.zero : (source?.runTimeTicks ?? item?.runTimeTicks ?? 0).ticks;
 
-  /// Broadcast now, so it has no length and cannot be moved through.
-  bool get isLive => source?.isInfiniteStream ?? false;
+  /// Broadcast now, so it has no length and cannot be moved through. The server says the same of a
+  /// recording it is still making, but that starts at its beginning and does end.
+  bool get isLive => (source?.isInfiniteStream ?? false) && item?.type != BaseItemKind.recording;
 
   List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
 
