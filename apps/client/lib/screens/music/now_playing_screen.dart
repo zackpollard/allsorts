@@ -366,7 +366,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     );
   }
 
-  Widget _buildQueue() => QueuePanel(player: _player, focusNode: _queueNode, onLeave: _buttonsNode.requestFocus);
+  Widget _buildQueue() => QueuePanel(
+    player: _player,
+    focusNode: _queueNode,
+    onSelect: (entry) => unawaited(_player.goTo(entry)),
+    onLeave: _buttonsNode.requestFocus,
+  );
 
   Widget _buildLyrics() => switch (_music.lyrics.value) {
     null => const SizedBox.expand(),

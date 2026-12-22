@@ -11,6 +11,8 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../../theme.dart';
+import '../music/queue_panel.dart';
 import '../open_item.dart';
 import '../people_screen.dart';
 import '../remote/device_panel.dart';
@@ -190,6 +192,7 @@ class PlayerMenu {
 
   Future<void> _showMore(BuildContext context) async {
     final state = _state;
+    final queue = _player.queue.state.value;
     final versions = state.item?.mediaSources ?? const [];
     final device = ServicesScope.of(context).preferences;
     final shift = _playback.canShiftSubtitles ? _playback.subtitleOffset.value : Duration.zero;
@@ -202,6 +205,13 @@ class PlayerMenu {
       options: [
         if (state.item case final BaseItemDto item when hasStory(item))
           option(_showAbout, t('about_title'), AppIcons.info),
+        if (!state.isLive && queue.entries.length > 1)
+          option(
+            _showQueue,
+            t('queue'),
+            AppIcons.playlist,
+            t('queue_position', {'number': queue.index + 1, 'count': queue.entries.length}),
+          ),
         if (versions.length > 1) option(_chooseVersion, t('version'), AppIcons.movie, state.source?.name),
         if (_policy?.enableVideoPlaybackTranscoding != false &&
             listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
@@ -220,8 +230,7 @@ class PlayerMenu {
           AppIcons.subtitles,
           shift == Duration.zero ? null : describeSubtitleOffset(shift),
         ),
-        if (!state.isLive)
-          option(_chooseRepeat, t('repeat'), AppIcons.repeat, _describeRepeat(_player.queue.state.value.repeat)),
+        if (!state.isLive) option(_chooseRepeat, t('repeat'), AppIcons.repeat, _describeRepeat(queue.repeat)),
         option(chooseSleep, t('sleep_timer'), AppIcons.sleep, describeSleep(context) ?? t('off')),
         option(openDevices, t('play_on'), AppIcons.cast),
         if (_session.syncPlay.canJoin)
@@ -234,6 +243,21 @@ class PlayerMenu {
     );
     if (choice != null && context.mounted) {
       await choice.value(context);
+    }
+  }
+
+  Future<void> _showQueue(BuildContext context) async {
+    final chosen = await showPanel<QueueEntry>(
+      context,
+      title: null,
+      builder: (context) => QueuePanel(
+        player: _player,
+        onSelect: (entry) => Navigator.of(context).pop(entry),
+        titleStyle: TextStyles.title,
+      ),
+    );
+    if (chosen != null && chosen != _player.queue.state.value.current) {
+      await _player.goTo(chosen);
     }
   }
 

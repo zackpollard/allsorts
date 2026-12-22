@@ -8,16 +8,18 @@ import '../item_menu.dart';
 import '../text_entry_screen.dart';
 
 /// What can be done with all of the queue. Nothing while it is one song.
-List<ItemAction> wholeQueueActions(BuildContext context) {
-  final queue = SessionScope.of(context).player.queue;
-  if (queue.state.value.entries.length < 2) {
-    return const [];
-  }
-
-  return [
+List<ItemAction> wholeQueueActions(BuildContext context) => [
+  if (clearQueueAction(context) case final ItemAction clear) ...[
     ItemAction(label: t('queue_save'), icon: AppIcons.playlistAdd, onSelect: () => _saveQueue(context)),
-    ItemAction(label: t('queue_clear'), icon: AppIcons.delete, onSelect: queue.keepCurrent),
-  ];
+    clear,
+  ],
+];
+
+ItemAction? clearQueueAction(BuildContext context) {
+  final queue = SessionScope.of(context).player.queue;
+  return queue.state.value.entries.length < 2
+      ? null
+      : ItemAction(label: t('queue_clear'), icon: AppIcons.delete, onSelect: queue.keepCurrent);
 }
 
 Future<void> _saveQueue(BuildContext context) async {

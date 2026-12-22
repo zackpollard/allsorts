@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
@@ -70,7 +72,7 @@ ImageProvider keptPicture(BuildContext context, Uri uri) =>
 class _Fallback extends StatelessWidget {
   const _Fallback({required this.width, this.name, this.icon});
 
-  static const _smallest = 62.0;
+  static const _smallest = 80.0;
   static const _large = 300.0;
 
   final double width;
@@ -78,7 +80,7 @@ class _Fallback extends StatelessWidget {
   final IconData? icon;
 
   double get _iconSize => switch (width) {
-    < _smallest => width * 0.55,
+    < _smallest => min(width * 0.55, 28),
     < _large => 34,
     _ => 96,
   };

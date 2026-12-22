@@ -46,8 +46,8 @@ Future<Option<T>?> showOptions<T>(
 
 const panelWidth = 460.0;
 
-/// Slides a panel in from the side, over what is there.
-Future<T?> showPanel<T>(BuildContext context, {required String title, required WidgetBuilder builder}) =>
+/// Slides a panel in from the side, over what is there. Without [title] it says itself what it is.
+Future<T?> showPanel<T>(BuildContext context, {required String? title, required WidgetBuilder builder}) =>
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
@@ -71,10 +71,11 @@ Future<T?> showPanel<T>(BuildContext context, {required String title, required W
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
-                  child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
+                if (title != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
+                    child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 Expanded(child: builder(context)),
               ],
             ),

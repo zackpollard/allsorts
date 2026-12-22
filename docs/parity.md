@@ -9,6 +9,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Direct play, repackaging and conversion, chosen by what the device says it can play | Yes |
 | HDR10, HDR10+, HLG, and Dolby Vision as HDR or converted | Yes |
 | Resume, start over, next episode, "still watching?" | Yes |
+| The list of what is lined up, for episodes and playlists: going to one, moving, taking out | Yes |
 | Skipping intros, recaps, credits, previews and commercials | Yes |
 | Chapters and preview pictures while scrubbing | Yes |
 | Choice of version, audio, subtitles, quality, speed and picture size | Yes |

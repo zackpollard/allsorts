@@ -1,3 +1,4 @@
+import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 const _length = Duration(minutes: 30);
 
@@ -426,7 +428,7 @@ void main() {
       final ctx = await play(tester);
       await open(ctx, 5);
 
-      await ctx.press([down, select]);
+      await ctx.choose('Speed');
       await ctx.press([down, down, select]);
 
       expect(ctx.platform.player.sessions.single.log.last, 'speed 2.0');
@@ -438,7 +440,7 @@ void main() {
       final ctx = await play(tester);
       await open(ctx, 5);
 
-      await ctx.press([down, down, select]);
+      await ctx.choose('Picture size');
       await ctx.press([down, select]);
 
       expect(ctx.platform.player.shape, PictureShape.zoom);
@@ -483,7 +485,7 @@ void main() {
       await jump(ctx, const Duration(minutes: 5));
       await open(ctx, 5);
 
-      await ctx.press([select]);
+      await ctx.choose('Version');
       expect(find.textContaining('4.2 GB'), findsOneWidget);
       await ctx.shoot('versions');
       await ctx.press([down, select]);
@@ -524,6 +526,85 @@ void main() {
 
       expect(find.byType(PlaybackInfo), findsNothing);
       expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('the queue', () {
+    const toMore = 5;
+    final three = {
+      'GET /Items/e3': _newEpisode(3),
+      'GET /Shows/series/Episodes': newPage([_newEpisode(1), _newEpisode(2), _newEpisode(3)]),
+    };
+
+    Future<TestContext> openQueue(WidgetTester tester) async {
+      final ctx = await play(tester, answers: three);
+      await open(ctx, toMore);
+      await ctx.choose('Queue');
+      return ctx;
+    }
+
+    List<String?> queueOf(TestContext ctx) => [
+      for (final entry in ctx.session.player.queue.state.value.entries) entry.item.id,
+    ];
+
+    testWidgets('shows what is lined up, and goes to one of them', (tester) async {
+      final ctx = await openQueue(tester);
+      await ctx.shoot('video_queue');
+      expect(find.text('1 of 3'), findsOneWidget);
+      expect(shownSongs(tester), ['Episode 1', 'Episode 2', 'Episode 3']);
+      expect(songRows(tester).singleWhere((row) => row.isPlaying).song?.id, 'e1');
+      expect(focusedSong(tester), 'Episode 1');
+
+      await ctx.press([down, down, select]);
+
+      expect(find.byType(SongRow), findsNothing);
+      expect(ctx.session.player.state.value.item?.id, 'e3');
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the video alone when the one that is on is chosen', (tester) async {
+      final ctx = await openQueue(tester);
+
+      await ctx.press([select]);
+
+      expect(find.byType(SongRow), findsNothing);
+      expect(ctx.platform.player.sessions, hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('can be changed, without anything that would cover the video', (tester) async {
+      final ctx = await openQueue(tester);
+      await ctx.press([down]);
+      await ctx.hold(select);
+      expect(ctx.choices, ['Play', 'Play next', 'Move', 'Take out of the queue', 'Clear the queue']);
+
+      await ctx.choose('Move');
+      await ctx.press([down]);
+      expect(queueOf(ctx), ['e1', 'e3', 'e2']);
+      await ctx.back();
+      expect(queueOf(ctx), ['e1', 'e2', 'e3']);
+      await ctx.hold(select);
+      await ctx.choose('Take out of the queue');
+
+      expect(queueOf(ctx), ['e1', 'e3']);
+      expect(focusedSong(tester), 'Episode 3');
+      expect(ctx.session.player.state.value.item?.id, 'e1');
+      await ctx.finish();
+    });
+
+    testWidgets('is not offered while there is one video', (tester) async {
+      final ctx = await play(
+        tester,
+        answers: {
+          'GET /Shows/series/Episodes': newPage([_newEpisode(1)]),
+        },
+      );
+      await open(ctx, toMore);
+
+      expect(ctx.choices, isNot(contains('Queue')));
+      expect(ctx.choices, contains('Sleep timer'));
       await ctx.finish();
     });
   });

@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
+import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/spinner.dart';
@@ -19,8 +20,8 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 
-/// Songs under each other, as one stop for the remote. Stays quick however many there are: only
-/// the rows on screen exist, and a move of the highlight draws two of them again.
+/// Songs under each other, or videos that are lined up, as one stop for the remote. Stays quick however many there are:
+/// only the rows on screen exist, and a move of the highlight draws two of them again.
 class SongList extends StatefulWidget {
   const SongList({
     super.key,
@@ -440,7 +441,8 @@ class SongRow extends StatelessWidget {
   });
 
   static const inset = 16.0;
-  static const _leading = 42.0;
+  static const _cover = Size.square(42);
+  static const _still = Size(75, 42);
 
   /// Null while it is still loading.
   final BaseItemDto? song;
@@ -452,6 +454,10 @@ class SongRow extends StatelessWidget {
   final int? number;
   final bool hasArtist;
   final bool hasAlbum;
+
+  bool get _isVideo => song?.mediaType == MediaType.video;
+
+  Size get _picture => _isVideo ? _still : _cover;
 
   @override
   Widget build(BuildContext context) {
@@ -472,7 +478,7 @@ class SongRow extends StatelessWidget {
             ? const _LoadingRow()
             : Row(
                 children: [
-                  SizedBox(width: _leading, child: _start(song, faint)),
+                  SizedBox(width: _picture.width, child: _start(song, faint)),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -480,7 +486,7 @@ class SongRow extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _line(song.name ?? '', TextStyles.label.copyWith(color: color)),
-                        if (hasArtist && song.artistLine.isNotEmpty) _line(song.artistLine, faint),
+                        if (_describe(song) case final String detail) _line(detail, faint),
                       ],
                     ),
                   ),
@@ -490,29 +496,38 @@ class SongRow extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(start: 24),
                       child: _line(song.album ?? '', faint),
                     ),
-                  SizedBox(
-                    width: 44,
-                    child: isMoving || song.isFavorite
-                        ? Icon(
-                            isMoving ? AppIcons.move : AppIcons.favorite,
-                            size: 18,
-                            color: isFocused ? Palette.onFocus : Palette.textMuted,
-                          )
-                        : null,
-                  ),
-                  SizedBox(
-                    width: 60,
-                    child: Text(
-                      song.runtime == null ? '' : formatClock(song.runtime!),
-                      textAlign: TextAlign.end,
-                      style: faint.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  if (isMoving || !_isVideo)
+                    SizedBox(
+                      width: 44,
+                      child: isMoving || song.isFavorite
+                          ? Icon(
+                              isMoving ? AppIcons.move : AppIcons.favorite,
+                              size: 18,
+                              color: isFocused ? Palette.onFocus : Palette.textMuted,
+                            )
+                          : null,
                     ),
-                  ),
+                  if (!_isVideo)
+                    SizedBox(
+                      width: 60,
+                      child: Text(
+                        song.runtime == null ? '' : formatClock(song.runtime!),
+                        textAlign: TextAlign.end,
+                        style: faint.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                      ),
+                    ),
                 ],
               ),
       ),
     );
   }
+
+  /// Who made a song, and for an episode which one it is.
+  String? _describe(BaseItemDto song) => switch (song.type) {
+    BaseItemKind.episode => [?song.episodeCode, ?song.seriesName].join(' · '),
+    _ when _isVideo => captionAnywhere(song).detail,
+    _ => hasArtist && song.artistLine.isNotEmpty ? song.artistLine : null,
+  };
 
   Widget _line(String text, TextStyle style) => Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
 
@@ -527,9 +542,13 @@ class SongRow extends StatelessWidget {
           ? mark
           : ClipRRect(
               borderRadius: BorderRadius.circular(5),
-              child: SizedBox.square(
-                dimension: _leading,
-                child: ArtworkImage(artwork: song.poster, width: _leading, icon: AppIcons.music),
+              child: SizedBox.fromSize(
+                size: _picture,
+                child: ArtworkImage(
+                  artwork: _isVideo ? song.wide : song.poster,
+                  width: _picture.width,
+                  icon: _isVideo ? AppIcons.movie : AppIcons.music,
+                ),
               ),
             ),
     );

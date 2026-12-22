@@ -14,15 +14,26 @@ import '../item_menu.dart';
 import 'music_menu.dart';
 import 'song_list.dart';
 
-/// What plays now and next. Songs can be started, moved and taken out.
+/// What plays now and next, for music as well as for videos. Everything in it can be started, moved and taken out.
 class QueuePanel extends StatefulWidget {
-  const QueuePanel({super.key, required this.player, required this.focusNode, required this.onLeave});
+  const QueuePanel({
+    super.key,
+    required this.player,
+    required this.onSelect,
+    this.focusNode,
+    this.onLeave,
+    this.titleStyle,
+  });
 
   final QueuePlayer player;
-  final FocusNode focusNode;
+  final ValueChanged<QueueEntry> onSelect;
 
-  /// Called when the remote wants to go back to the buttons.
-  final VoidCallback onLeave;
+  /// Without one it is the only thing on screen, and takes the remote at once.
+  final FocusNode? focusNode;
+
+  /// Called when the remote wants to go back to the buttons, where there are some beside it.
+  final VoidCallback? onLeave;
+  final TextStyle? titleStyle;
 
   @override
   State<QueuePanel> createState() => _QueuePanelState();
@@ -33,6 +44,7 @@ class _QueuePanelState extends State<QueuePanel> {
   static const _rowsPerPage = 6;
 
   late final PlayQueue _queue = widget.player.queue;
+  late final FocusNode _focusNode = widget.focusNode ?? FocusNode();
   late final void Function() _stop;
   late final _highlight = ValueNotifier(_queue.state.value.index);
   late PagedList<BaseItemDto> _songs = _newSongs();
@@ -43,7 +55,7 @@ class _QueuePanelState extends State<QueuePanel> {
   int _movedFrom = 0;
 
   /// Whether the remote is in here, also while a menu is open over it.
-  bool get _isInUse => widget.focusNode.enclosingScope?.focusedChild == widget.focusNode;
+  bool get _isInUse => _focusNode.enclosingScope?.focusedChild == _focusNode;
 
   int get _movingIndex => _entries.indexWhere((entry) => entry.id == _movingId);
 
@@ -57,6 +69,9 @@ class _QueuePanelState extends State<QueuePanel> {
   void dispose() {
     _stop();
     _highlight.dispose();
+    if (widget.focusNode == null) {
+      _focusNode.dispose();
+    }
     super.dispose();
   }
 
@@ -110,11 +125,11 @@ class _QueuePanelState extends State<QueuePanel> {
       return true;
     }
 
-    if (press.key != RemoteKey.left) {
+    if (press.key != RemoteKey.left || widget.onLeave == null) {
       return false;
     }
 
-    widget.onLeave();
+    widget.onLeave!();
     return true;
   }
 
@@ -126,21 +141,30 @@ class _QueuePanelState extends State<QueuePanel> {
       return;
     }
 
+    final item = entry.item;
     final isCurrent = entry == _queue.state.value.current;
+    final actions = [
+      if (!isCurrent) ...[
+        ItemAction(label: t('play'), icon: AppIcons.play, onSelect: () => widget.player.goTo(entry)),
+        ItemAction(label: t('play_after_this'), icon: AppIcons.next, onSelect: () => _moveNext(entry)),
+      ],
+      if (_entries.length > 1)
+        ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => mounted ? _pickUp(entry) : null),
+      if (!isCurrent)
+        ItemAction(label: t('queue_remove'), icon: AppIcons.close, onSelect: () => _queue.remove(entry.id)),
+    ];
+    if (!item.isHeard) {
+      // Everything else there is for a title leads to a page, which would cover the video.
+      return showActionMenu(context, title: item.name ?? '', actions: [...actions, ?clearQueueAction(context)]);
+    }
+
     await showItemMenu(
       context,
-      entry.item,
-      pageId: entry.item.id,
+      item,
+      pageId: item.id,
       special: [
-        if (!isCurrent) ...[
-          ItemAction(label: t('play'), icon: AppIcons.play, onSelect: () => widget.player.goTo(entry)),
-          ItemAction(label: t('play_after_this'), icon: AppIcons.next, onSelect: () => _moveNext(entry)),
-        ],
-        if (_entries.length > 1)
-          ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => mounted ? _pickUp(entry) : null),
-        if (!isCurrent)
-          ItemAction(label: t('queue_remove'), icon: AppIcons.close, onSelect: () => _queue.remove(entry.id)),
-        favoriteAction(context, entry.item, onSelect: () => SessionScope.of(context).music.toggleFavorite(entry.item)),
+        ...actions,
+        favoriteAction(context, item, onSelect: () => SessionScope.of(context).music.toggleFavorite(item)),
         ...wholeQueueActions(context),
       ],
     );
@@ -166,14 +190,14 @@ class _QueuePanelState extends State<QueuePanel> {
             child: Row(
               spacing: 14,
               children: [
-                Text(t('queue'), style: TextStyles.heading),
+                Text(t('queue'), style: widget.titleStyle ?? TextStyles.heading),
                 Expanded(
                   child: Text(
                     _movingId == null
                         ? t('queue_position', {'number': queue.index + 1, 'count': _entries.length})
                         : t('move_help'),
                     style: TextStyles.small,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -186,9 +210,10 @@ class _QueuePanelState extends State<QueuePanel> {
               highlight: _highlight,
               playingIndex: queue.index,
               movingIndex: _movingId == null ? null : _movingIndex,
-              focusNode: widget.focusNode,
+              focusNode: _focusNode,
+              isAutofocused: widget.focusNode == null,
               onPress: _onPress,
-              onSelect: (index) => unawaited(widget.player.goTo(_entries.elementAtOrNull(index))),
+              onSelect: (index) => widget.onSelect(_entries[index]),
               onHold: (index) => unawaited(_openMenu(index)),
               padding: const EdgeInsets.only(bottom: 20),
             ),
