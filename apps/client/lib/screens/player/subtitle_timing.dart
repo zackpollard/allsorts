@@ -43,7 +43,8 @@ class _SubtitleTiming extends StatelessWidget {
     isAutofocused: true,
     onPress: (press) => _onPress(context, press),
     child: Align(
-      alignment: const Alignment(0, -0.8),
+      // Below the subtitles that belong at the top.
+      alignment: const Alignment(0, -0.5),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
         decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
