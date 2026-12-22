@@ -50,7 +50,7 @@ class _PrintLogger implements Logger {
 
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
-/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 open:<item id> play:<item id>"
+/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs.
 void main() {
@@ -125,8 +125,10 @@ void main() {
           await binding.handlePopRoute();
         case 'hold':
           await tester.sendKeyDownEvent(_keys[rest.first]!);
-          await tester.sendKeyRepeatEvent(_keys[rest.first]!);
-          await wait(1);
+          for (var i = 0; i < 10 * double.parse(rest.elementAtOrNull(1) ?? '1'); i++) {
+            await tester.sendKeyRepeatEvent(_keys[rest.first]!);
+            await wait(0.1);
+          }
           await tester.sendKeyUpEvent(_keys[rest.first]!);
         case 'type':
           for (final character in rest.first.split('')) {
