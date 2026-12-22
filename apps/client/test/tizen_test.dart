@@ -425,7 +425,7 @@ Inter-|   Receive                                                |  Transmit
           return has(wish['app']) ? null : throw PlatformException(code: 'error', message: 'No such app');
         },
       );
-      return (await const TvApps().open(page), asked);
+      return (await TvApps(MemoryLogger()).open(page), asked);
     }
 
     for (final (name, has, isOpen, count) in [

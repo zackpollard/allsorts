@@ -21,6 +21,7 @@ class TizenPlatform implements ClientPlatform {
     required this.software,
     required this.store,
     required this.capabilities,
+    required this.otherApps,
     required String directory,
   }) : _directory = directory;
 
@@ -52,6 +53,7 @@ class TizenPlatform implements ClientPlatform {
       software: software,
       store: store,
       capabilities: tizenCapabilities(TvFacts.of(facts, decoders: decoders)),
+      otherApps: TvApps(logger),
       directory: directory,
     );
   }
@@ -86,7 +88,7 @@ class TizenPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  OtherApps get otherApps => const TvApps();
+  final OtherApps otherApps;
 
   @override
   Widget buildVideo(BuildContext context) => TizenVideoView(player: player);
