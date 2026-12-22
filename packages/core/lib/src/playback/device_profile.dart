@@ -1,19 +1,72 @@
+import 'dart:math';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../preferences.dart';
 import 'capabilities.dart';
 
 /// Pictures the server has to draw into the video. Text is drawn by the app.
 const imageSubtitleCodecs = ['pgssub', 'dvdsub', 'dvbsub', 'xsub', 'hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle'];
 
+/// Text that comes with positions, colours and movement, which only the server draws faithfully.
+const styledSubtitleCodecs = ['ass', 'ssa'];
+const _plainSubtitleCodecs = ['subrip', 'srt', 'vtt', 'webvtt', 'mov_text', 'text', 'ttml'];
+
+/// What someone wants from a server that has to convert a video.
+class ConversionChoices {
+  const ConversionChoices({
+    this.maxAudioChannels,
+    this.maxWidth,
+    this.isWidthForAll = false,
+    this.videoCodec,
+    this.audioCodec,
+    this.drawnIn = DrawnInSubtitles.pictures,
+  });
+
+  ConversionChoices.of(DevicePreferences device)
+    : maxAudioChannels = device.maxAudioChannels.value,
+      maxWidth = device.maxConvertedWidth.value,
+      isWidthForAll = device.isWidthForAll.value,
+      videoCodec = device.convertedVideoCodec.value,
+      audioCodec = device.convertedAudioCodec.value,
+      drawnIn = device.drawnInSubtitles.value;
+
+  final int? maxAudioChannels;
+  final int? maxWidth;
+
+  /// Whether wider files are converted as well, instead of only keeping converted ones below the limit.
+  final bool isWidthForAll;
+  final String? videoCodec;
+  final String? audioCodec;
+  final DrawnInSubtitles drawnIn;
+
+  /// Formats the server draws into the picture. The rest is drawn by the app.
+  List<String> get drawnInCodecs => [
+    ...imageSubtitleCodecs,
+    if (drawnIn != DrawnInSubtitles.pictures) ...styledSubtitleCodecs,
+    if (drawnIn == DrawnInSubtitles.all) ..._plainSubtitleCodecs,
+  ];
+}
+
 /// Describes a device to the server, which then decides how to deliver a video.
-DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int maxBitrate, bool isLive = false}) {
+DeviceProfile mapDeviceProfile(
+  PlaybackCapabilities capabilities, {
+  required int maxBitrate,
+  bool isLive = false,
+  ConversionChoices choices = const ConversionChoices(),
+}) {
   ProfileCondition atMost(ProfileConditionValue property, int value) => ProfileCondition.of(
     condition: ProfileConditionType.lessThanEqual,
     property: property,
     value: '$value',
     isRequired: false,
   );
+  List<String> preferring(String? codec, List<String> codecs) =>
+      codecs.contains(codec) ? [codec!, ...codecs.where((other) => other != codec)] : codecs;
 
+  final maxAudioChannels = _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+  final maxStreams = capabilities.maxStreams;
+  final maxWidth = choices.maxWidth;
   return DeviceProfile.of(
     maxStreamingBitrate: maxBitrate,
     maxStaticBitrate: maxBitrate,
@@ -36,12 +89,13 @@ DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int 
         context: EncodingContext.streaming,
         protocol: MediaStreamProtocol.hls,
         container: capabilities.segmentFormat.container,
-        videoCodec: capabilities.segmentVideoCodecs.join(','),
-        audioCodec: capabilities.segmentAudioCodecs.join(','),
-        maxAudioChannels: '${capabilities.maxAudioChannels}',
+        videoCodec: preferring(choices.videoCodec, capabilities.segmentVideoCodecs).join(','),
+        audioCodec: preferring(choices.audioCodec, capabilities.segmentAudioCodecs).join(','),
+        maxAudioChannels: '$maxAudioChannels',
         breakOnNonKeyFrames: false,
         // A broadcast comes in no faster than it is watched, so waiting for three pieces takes nine seconds.
         minSegments: isLive ? 1 : null,
+        conditions: [if (maxWidth != null) atMost(ProfileConditionValue.width, maxWidth)],
       ),
       TranscodingProfile.of(
         type: DlnaProfileType.audio,
@@ -52,13 +106,23 @@ DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int 
         maxAudioChannels: '2',
       ),
     ],
+    containerProfiles: [
+      if (maxStreams != null)
+        ContainerProfile.of(
+          type: DlnaProfileType.video,
+          conditions: [atMost(ProfileConditionValue.numStreams, maxStreams)],
+        ),
+    ],
     codecProfiles: [
       for (final video in capabilities.video)
         CodecProfile.of(
           type: CodecType.video,
           codec: video.codec,
           conditions: [
-            atMost(ProfileConditionValue.width, video.maxWidth),
+            atMost(
+              ProfileConditionValue.width,
+              choices.isWidthForAll ? _least(video.maxWidth, maxWidth) : video.maxWidth,
+            ),
             atMost(ProfileConditionValue.height, video.maxHeight),
             atMost(ProfileConditionValue.videoBitDepth, video.maxBitDepth),
             if (video.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
@@ -72,12 +136,16 @@ DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int 
         ),
       CodecProfile.of(
         type: CodecType.videoAudio,
-        conditions: [atMost(ProfileConditionValue.audioChannels, capabilities.maxAudioChannels)],
+        conditions: [atMost(ProfileConditionValue.audioChannels, maxAudioChannels)],
       ),
     ],
     subtitleProfiles: [
-      SubtitleProfile.of(format: 'vtt', method: SubtitleDeliveryMethod.external),
-      for (final codec in imageSubtitleCodecs) SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.encode),
+      if (choices.drawnIn != DrawnInSubtitles.all)
+        SubtitleProfile.of(format: 'vtt', method: SubtitleDeliveryMethod.external),
+      for (final codec in choices.drawnInCodecs)
+        SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.encode),
     ],
   );
 }
+
+int _least(int limit, int? wish) => wish == null ? limit : min(limit, wish);

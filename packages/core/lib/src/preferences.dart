@@ -1,9 +1,13 @@
 import 'dart:convert';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import 'language/language.dart';
 import 'library/item_filters.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
+import 'playback/player.dart';
+import 'playback/still_watching.dart';
 import 'ports.dart';
 
 /// One choice that survives a restart. Unreadable values fall back to the initial one.
@@ -55,10 +59,29 @@ class Setting<T> extends Observable<T> {
 
 enum ScreensaverKind { pictures, clock, off }
 
+/// What to do on reaching an intro, credits and the like.
+enum SegmentAction { none, ask, skip }
+
+/// Which subtitles the server draws into the picture. The rest is drawn by the app.
+enum DrawnInSubtitles { pictures, styled, all }
+
 /// Choices that belong to this device, whoever is using it.
 class DevicePreferences {
   DevicePreferences(KeyValueStore store)
     : maxBitrate = Setting.limit(store, 'max_bitrate'),
+      maxBitrateAway = Setting.limit(store, 'max_bitrate_away'),
+      pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
+      maxAudioChannels = Setting.limit(store, 'max_audio_channels'),
+      maxConvertedWidth = Setting.limit(store, 'max_converted_width'),
+      isWidthForAll = Setting.flag(store, 'max_width_for_all', initial: false),
+      convertedVideoCodec = Setting.text(store, 'converted_video_codec'),
+      convertedAudioCodec = Setting.text(store, 'converted_audio_codec'),
+      drawnInSubtitles = Setting.choice(
+        store,
+        'drawn_in_subtitles',
+        DrawnInSubtitles.values,
+        initial: DrawnInSubtitles.pictures,
+      ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
       isAskingWho = Setting.flag(store, 'ask_who', initial: true),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
@@ -69,8 +92,26 @@ class DevicePreferences {
   /// Null plays the best the device can.
   final Setting<int?> maxBitrate;
 
-  /// The same for music.
+  /// The same outside the server's own network. Null plays what the connection can carry.
+  final Setting<int?> maxBitrateAway;
+
+  /// For music, wherever this device is.
   final Setting<int?> maxMusicBitrate;
+  final Setting<PictureShape> pictureShape;
+
+  /// Null for as many as the device can handle.
+  final Setting<int?> maxAudioChannels;
+
+  /// Null leaves the size as it is.
+  final Setting<int?> maxConvertedWidth;
+
+  /// Whether [maxConvertedWidth] also holds for files that would not need converting.
+  final Setting<bool> isWidthForAll;
+
+  /// What the server converts to when it has the choice. Empty leaves it to the server.
+  final Setting<String> convertedVideoCodec;
+  final Setting<String> convertedAudioCodec;
+  final Setting<DrawnInSubtitles> drawnInSubtitles;
 
   /// Whether several people are asked who is watching each time the app starts.
   final Setting<bool> isAskingWho;
@@ -88,23 +129,80 @@ class DevicePreferences {
       screensaver.value == ScreensaverKind.off ? null : Duration(minutes: screensaverMinutes.value);
 }
 
+enum SubtitleColor { white, grey, yellow, green, cyan }
+
+/// What is behind the words.
+enum SubtitleBackground { none, shaded, solid }
+
+/// What sets the letters apart from the picture.
+enum SubtitleEdge { shadow, outline, raised, depressed, none }
+
 /// Choices that belong to one person on this device.
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
     : _store = store,
       _accountId = accountId,
-      isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
+      isCinemaModeOn = Setting.flag(store, '$accountId/cinema_mode', initial: true),
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
       hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
       hasThemeVideos = Setting.flag(store, '$accountId/theme_videos', initial: false),
-      reading = ReadingPreferences(store, accountId);
+      reading = ReadingPreferences(store, accountId),
+      isNextOffered = Setting.flag(store, '$accountId/offer_next', initial: true),
+      stillWatching = Setting.choice(
+        store,
+        '$accountId/still_watching',
+        StillWatchingLimit.values,
+        initial: StillWatchingLimit.never,
+      ),
+      subtitleSize = Setting.number(store, '$accountId/subtitle_size', initial: 100),
+      subtitleHeight = Setting.number(store, '$accountId/subtitle_height', initial: 0),
+      isSubtitleBold = Setting.flag(store, '$accountId/subtitle_bold', initial: true),
+      subtitleColor = Setting.choice(
+        store,
+        '$accountId/subtitle_color',
+        SubtitleColor.values,
+        initial: SubtitleColor.white,
+      ),
+      subtitleBackground = Setting.choice(
+        store,
+        '$accountId/subtitle_background',
+        SubtitleBackground.values,
+        initial: SubtitleBackground.none,
+      ),
+      subtitleEdge = Setting.choice(
+        store,
+        '$accountId/subtitle_edge',
+        SubtitleEdge.values,
+        initial: SubtitleEdge.shadow,
+      ),
+      _segmentActions = {
+        for (final type in segmentTypes)
+          type: Setting.choice(
+            store,
+            '$accountId/segment_${type.value.toLowerCase()}',
+            SegmentAction.values,
+            initial: _askedFor.contains(type) ? SegmentAction.ask : SegmentAction.none,
+          ),
+      };
+
+  /// The segments someone can have an opinion on.
+  static const segmentTypes = [
+    MediaSegmentType.intro,
+    MediaSegmentType.outro,
+    MediaSegmentType.recap,
+    MediaSegmentType.preview,
+    MediaSegmentType.commercial,
+  ];
+  static const _askedFor = {MediaSegmentType.intro, MediaSegmentType.outro};
 
   final KeyValueStore _store;
   final String _accountId;
-  final Setting<bool> isAutoplayOn;
   final Setting<Loudness> loudness;
+
+  /// Whether the server's own intros and trailers play before a film.
+  final Setting<bool> isCinemaModeOn;
 
   /// Whether the time stands above the libraries.
   final Setting<bool> hasClock;
@@ -116,6 +214,23 @@ class PersonPreferences {
   final Setting<bool> hasThemeSongs;
   final Setting<bool> hasThemeVideos;
   final ReadingPreferences reading;
+
+  /// Whether the next episode is offered while this one still runs.
+  final Setting<bool> isNextOffered;
+  final Setting<StillWatchingLimit> stillWatching;
+
+  /// In percent of the normal size.
+  final Setting<int> subtitleSize;
+
+  /// How far up from their usual place, in percent of the screen.
+  final Setting<int> subtitleHeight;
+  final Setting<bool> isSubtitleBold;
+  final Setting<SubtitleColor> subtitleColor;
+  final Setting<SubtitleBackground> subtitleBackground;
+  final Setting<SubtitleEdge> subtitleEdge;
+  final Map<MediaSegmentType, Setting<SegmentAction>> _segmentActions;
+
+  Setting<SegmentAction> segmentAction(MediaSegmentType type) => _segmentActions[type]!;
 
   Setting<FilterChoices> listChoices(String list) => Setting.json(
     _store,

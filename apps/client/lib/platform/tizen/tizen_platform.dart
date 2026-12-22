@@ -12,7 +12,7 @@ import 'tizen_capabilities.dart';
 import 'tizen_player.dart';
 
 class TizenPlatform implements ClientPlatform {
-  TizenPlatform._({required this.deviceName, required this.store});
+  TizenPlatform._({required this.deviceName, required this.store, required this.capabilities});
 
   /// Answered by `tizen/App.cs`, because only the .NET side can ask the TV.
   static const _device = MethodChannel('client/device');
@@ -27,6 +27,7 @@ class TizenPlatform implements ClientPlatform {
     return TizenPlatform._(
       deviceName: 'Samsung TV ${facts['model'] ?? ''}'.trim(),
       store: await FileStore.open(Directory(directory)),
+      capabilities: tizenCapabilities(facts['platformVersion'] ?? ''),
     );
   }
 
@@ -43,7 +44,7 @@ class TizenPlatform implements ClientPlatform {
   final PlaylistRelay relay = LoopbackRelay();
 
   @override
-  PlaybackCapabilities get capabilities => tizenCapabilities;
+  final PlaybackCapabilities capabilities;
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();

@@ -23,10 +23,12 @@ namespace Runner
             }
 
             Information.TryGetValue("http://tizen.org/system/model_name", out string model);
+            Information.TryGetValue("http://tizen.org/feature/platform.version", out string version);
             return new Dictionary<string, string>
             {
                 ["dataDirectory"] = Application.Current.DirectoryInfo.Data,
                 ["model"] = model ?? "",
+                ["platformVersion"] = version ?? "",
             };
         }
 

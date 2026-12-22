@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import '../library/item_facts.dart';
 import '../ports.dart';
 import 'planner.dart';
@@ -55,8 +56,6 @@ class PlaybackReporter {
        _logger = logger,
        _queue = queue,
        _onStopped = onStopped;
-
-  static const _noSubtitle = -1;
 
   final JellyfinClient _client;
   final Logger _logger;
@@ -119,7 +118,7 @@ class PlaybackReporter {
       positionTicks: snapshot.position.inTicks,
       audioStreamIndex: snapshot.audioIndex,
       // The server remembers this for the next episode, but only when it is told.
-      subtitleStreamIndex: snapshot.subtitleIndex ?? _noSubtitle,
+      subtitleStreamIndex: snapshot.subtitleIndex ?? noSubtitles,
       isPaused: snapshot.isPaused,
       canSeek: snapshot.canSeek,
       repeatMode: queue.repeat,

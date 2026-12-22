@@ -86,6 +86,12 @@ class FakeSession implements PlayerSession {
   Future<void> setVolume(double volume) async => log.add('volume ${volume.toStringAsFixed(2)}');
 
   @override
+  Future<bool> setSpeed(double speed) async {
+    log.add('speed $speed');
+    return true;
+  }
+
+  @override
   Future<Duration> getPosition() async => position;
 
   @override
@@ -94,6 +100,10 @@ class FakeSession implements PlayerSession {
 
 class FakePlayer implements VideoPlayer {
   final sessions = <FakeSession>[];
+  PictureShape shape = PictureShape.fit;
+
+  @override
+  void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
   Future<PlayerSession> open(Uri uri) async {
@@ -125,6 +135,8 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
     segmentFormat: SegmentFormat.ts,
     segmentVideoCodecs: ['h264'],
     segmentAudioCodecs: ['aac'],
+    speeds: [0.5, 1, 1.5, 2],
+    pictureShapes: PictureShape.values,
   );
 
   @override

@@ -2,15 +2,27 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// One picture on the server. The tag changes when the picture does.
 class Artwork {
-  const Artwork({required this.itemId, required this.type, required this.tag});
+  const Artwork({required this.itemId, required this.type, required this.tag, this.index});
 
   final String itemId;
   final ImageType type;
   final String tag;
 
+  /// Which one, where an item has several of a kind, such as chapters.
+  final int? index;
+
   /// Asks for the size shown, so a TV never decodes a full-size poster.
-  Uri uri(JellyfinClient client, {required int width}) =>
-      client.image.getItemImageUri(itemId: itemId, imageType: type, tag: tag, fillWidth: width, quality: 90);
+  Uri uri(JellyfinClient client, {required int width}) => switch (index) {
+    null => client.image.getItemImageUri(itemId: itemId, imageType: type, tag: tag, fillWidth: width, quality: 90),
+    final index => client.image.getItemImageByIndexUri(
+      itemId: itemId,
+      imageType: type,
+      imageIndex: index,
+      tag: tag,
+      fillWidth: width,
+      quality: 90,
+    ),
+  };
 }
 
 /// Artwork from the item itself, or from its series where the item has none.

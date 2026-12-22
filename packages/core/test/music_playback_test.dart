@@ -50,6 +50,9 @@ class MusicContext {
   late final player = QueuePlayer(
     queue: queue,
     library: library,
+    extras: VideoExtras(client: client, logger: logger),
+    profile: Profile(client: client, logger: logger),
+    connection: Connection(client: client, device: preferences, logger: logger, now: () => now),
     device: preferences,
     person: person,
     logger: logger,

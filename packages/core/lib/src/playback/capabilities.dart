@@ -1,5 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'player.dart';
+
 enum SegmentFormat {
   ts('ts'),
   fmp4('mp4');
@@ -40,6 +42,9 @@ class PlaybackCapabilities {
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'aac'],
     this.canSeekGrowing = false,
+    this.maxStreams,
+    this.speeds = const [1],
+    this.pictureShapes = const [PictureShape.fit],
   });
 
   final List<String> containers;
@@ -58,4 +63,11 @@ class PlaybackCapabilities {
   /// Whether the player can move around in a video that is still being made, counting from its first piece.
   /// If not, it is opened again instead.
   final bool canSeekGrowing;
+
+  /// The most tracks a file may have, of all kinds together.
+  final int? maxStreams;
+
+  /// How fast the player can play, slowest first, where 1 is normal.
+  final List<double> speeds;
+  final List<PictureShape> pictureShapes;
 }

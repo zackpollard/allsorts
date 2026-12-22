@@ -45,11 +45,16 @@ class PlayQueue {
   final Random _random;
   final state = Observable(const QueueState());
   int _names = 0;
+  bool _isAdopted = false;
+
+  /// Someone else decides what is in it, so nothing may be added on our own account.
+  bool get isAdopted => _isAdopted;
 
   /// The entries as they were added, to go back to when shuffling ends.
   List<QueueEntry> _ordered = const [];
 
   void replace(List<BaseItemDto> items, {int start = 0, bool isShuffled = false}) {
+    _isAdopted = false;
     _ordered = _name(items);
     _set(entries: _ordered, index: start, repeat: RepeatMode.repeatNone, order: PlaybackOrder.defaultValue);
     if (isShuffled) {
@@ -59,26 +64,50 @@ class PlayQueue {
 
   /// Takes over a queue that has names already, such as that of a group watching together.
   void adopt(List<QueueEntry> entries, {required int index, RepeatMode? repeat, PlaybackOrder? order}) {
+    _isAdopted = true;
     _ordered = [...entries];
     _set(entries: _ordered, index: index, repeat: repeat, order: order);
   }
 
-  void add(List<BaseItemDto> items) {
-    final added = _name(items);
-    _ordered = [..._ordered, ...added];
-    _set(entries: [...state.value.entries, ...added]);
-  }
+  void add(List<BaseItemDto> items) => _append(_name(items));
 
-  /// Plays right after the current one, also when shuffled.
-  void addNext(List<BaseItemDto> items) {
+  /// Plays right after the current one, also when shuffled. Returns the new entries.
+  List<QueueEntry> addNext(List<BaseItemDto> items) {
     final current = state.value.current;
+    final added = _name(items);
     if (current == null) {
-      return add(items);
+      return _append(added);
     }
 
-    final added = _name(items);
     _ordered = [..._ordered]..insertAll(_ordered.indexOf(current) + 1, added);
     _set(entries: [...state.value.entries]..insertAll(state.value.index + 1, added));
+    return added;
+  }
+
+  /// Goes in front of the current one, which stays the current one. Returns the new entries.
+  List<QueueEntry> addBefore(List<BaseItemDto> items) {
+    final current = state.value.current;
+    final added = _name(items);
+    if (current == null) {
+      return _append(added);
+    }
+
+    _ordered = [..._ordered]..insertAll(_ordered.indexOf(current), added);
+    _keep(current, [...state.value.entries]..insertAll(state.value.index, added));
+    return added;
+  }
+
+  /// Goes in front of everything. Returns the new entries.
+  List<QueueEntry> addFirst(List<BaseItemDto> items) {
+    final current = state.value.current;
+    final added = _name(items);
+    if (current == null) {
+      return _append(added);
+    }
+
+    _ordered = [...added, ..._ordered];
+    _keep(current, [...added, ...state.value.entries]);
+    return added;
   }
 
   /// The one playing stays. Skip it to be rid of it.
@@ -141,8 +170,15 @@ class PlayQueue {
   }
 
   void clear() {
+    _isAdopted = false;
     _ordered = const [];
     state.value = const QueueState();
+  }
+
+  List<QueueEntry> _append(List<QueueEntry> added) {
+    _ordered = [..._ordered, ...added];
+    _set(entries: [...state.value.entries, ...added]);
+    return added;
   }
 
   void _keep(QueueEntry current, List<QueueEntry> entries) =>

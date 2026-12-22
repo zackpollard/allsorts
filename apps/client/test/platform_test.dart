@@ -106,6 +106,13 @@ void main() {
         expect(pictureArea(picture: picture, screen: screen), area);
       });
     }
+
+    test('fills the screen by cutting off edges or by stretching', () {
+      Rect fill(PictureShape shape) => pictureArea(picture: const Size(1440, 1080), screen: screen, shape: shape);
+
+      expect(fill(PictureShape.zoom), const Rect.fromLTWH(0, -180, 1920, 1440));
+      expect(fill(PictureShape.stretch), Offset.zero & screen);
+    });
   });
 
   group('format', () {

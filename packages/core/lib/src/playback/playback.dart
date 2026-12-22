@@ -7,28 +7,29 @@ import '../constants.dart';
 import '../library/item_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
-import 'device_profile.dart';
 import 'growing_session.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
 import 'subtitles.dart';
+import 'track_memory.dart';
 
 enum PlaybackPhase { loading, playing, paused, ended, failed, stopped }
 
-enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesFailed }
+enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesSlow, subtitlesFailed, speedRefused }
 
 enum PlaybackProblem { serverUnreachable, notAllowed, unplayable }
 
 /// The version and tracks someone picked before starting. Null leaves it to the server.
 class TrackChoice {
-  const TrackChoice({this.sourceId, this.audioIndex, this.subtitleIndex});
+  const TrackChoice({this.sourceId, this.audioIndex, this.subtitleIndex, this.secondSubtitleIndex});
 
   final String? sourceId;
   final int? audioIndex;
 
   /// Negative for no subtitles.
   final int? subtitleIndex;
+  final int? secondSubtitleIndex;
 }
 
 class PlaybackState {
@@ -39,7 +40,9 @@ class PlaybackState {
     this.source,
     this.audioIndex,
     this.subtitleIndex,
+    this.secondSubtitleIndex,
     this.maxBitrate,
+    this.speed = 1,
     this.method,
     this.problem,
   });
@@ -53,10 +56,18 @@ class PlaybackState {
   final int? audioIndex;
   final int? subtitleIndex;
 
+  /// Shown together with the first, for people who are learning a language.
+  final int? secondSubtitleIndex;
+
+  /// How fast the picture moves, where 1 is normal.
+  final double speed;
+
   /// The limit someone chose, or null for the best the device can play.
   final int? maxBitrate;
   final PlayMethod? method;
   final PlaybackProblem? problem;
+
+  MediaStream? get subtitleStream => subtitleStreams.where((stream) => stream.index == subtitleIndex).firstOrNull;
 
   Duration get duration => isLive ? Duration.zero : (source?.runTimeTicks ?? item?.runTimeTicks ?? 0).ticks;
 
@@ -111,7 +122,10 @@ class Playback {
 
   /// How much there is so far of a video that is still being made. What is broadcast now is at its end.
   final reach = Observable(Duration.zero);
-  final subtitle = Observable('');
+  final subtitle = Observable(const SubtitleText());
+
+  /// How much earlier the subtitles come than their file says. Negative makes them later.
+  final subtitleOffset = Observable(Duration.zero);
   final _notices = StreamController<PlaybackNotice>.broadcast();
 
   /// Things worth a short message while playback carries on.
@@ -138,6 +152,14 @@ class Playback {
   DateTime? _movedAt;
   DateTime? _reportedAt;
   Subtitles? _subtitles;
+  Subtitles? _secondSubtitles;
+  Timer? _subtitleTurn;
+
+  /// The position whose subtitles are on screen.
+  Duration _shownAt = Duration.zero;
+
+  /// What the player was last told, which starts at the normal speed.
+  double _sessionSpeed = 1;
   String? _earlyFailure;
 
   String? _entryId;
@@ -146,16 +168,20 @@ class Playback {
   /// Streams the server is getting ready, also for videos that were left meanwhile.
   final _preparing = <Future<void>>{};
 
+  /// What the line can carry, as far as anyone knows.
+  int? _measuredBitrate;
+
   /// The limit we set ourselves because the connection could not keep up.
   int? _stallBitrate;
   bool _canLowerQuality = true;
 
-  /// [item] must include its media sources.
+  /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one.
   Future<void> start(
     BaseItemDto item, {
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
     int? maxBitrate,
+    int? measuredBitrate,
     String? entryId,
   }) async {
     final attempt = ++_attempt;
@@ -165,22 +191,25 @@ class Playback {
       return;
     }
 
-    // What is being broadcast only has a stand-in until the server opens it. Naming that gets no stream at all.
-    final sources = item.mediaSources.where((source) => source.type != MediaSourceType.placeholder);
-    // The server lists the version watched last first, but the item's own position
-    // belongs to the version with the item's own ID.
     final chosen =
-        sources.where((source) => source.id == (tracks.sourceId ?? item.id)).firstOrNull ??
-        sources.firstOrNull ??
+        item.mediaSources.where((source) => source.id == tracks.sourceId).firstOrNull ??
+        findOwnVersion(item) ??
         (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
     _delivery = _firstDelivery(item);
+    _measuredBitrate = measuredBitrate;
     _stallBitrate = null;
     _canLowerQuality = true;
     _isPauseWanted = false;
     _entryId = entryId;
     position.value = reach.value = from;
+    subtitleOffset.value = Duration.zero;
     if (chosen == null) {
-      state.value = PlaybackState(phase: PlaybackPhase.failed, item: item, problem: PlaybackProblem.unplayable);
+      state.value = PlaybackState(
+        phase: PlaybackPhase.failed,
+        item: item,
+        problem: PlaybackProblem.unplayable,
+        speed: state.value.speed,
+      );
       return;
     }
 
@@ -189,7 +218,9 @@ class Playback {
       source: chosen,
       audioIndex: tracks.audioIndex ?? chosen.defaultAudioStreamIndex,
       subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? chosen.defaultSubtitleStreamIndex),
+      secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
       maxBitrate: maxBitrate,
+      speed: state.value.speed,
     );
     await _open();
   }
@@ -212,7 +243,9 @@ class Playback {
 
     _movedAt = _now();
     _set(phase: PlaybackPhase.playing);
+    _showSubtitle();
     await _command((session) => session.play());
+    await _applySpeed();
     _reportProgress();
   }
 
@@ -223,6 +256,7 @@ class Playback {
     }
 
     _set(phase: PlaybackPhase.paused);
+    _subtitleTurn?.cancel();
     await _command((session) => session.pause());
     _reportProgress();
   }
@@ -279,6 +313,7 @@ class Playback {
     }
 
     _isSeeking = false;
+    _showSubtitle();
     _reportProgress();
   }
 
@@ -324,14 +359,15 @@ class Playback {
     await _open();
   }
 
-  /// Null turns subtitles off.
+  /// Null turns subtitles off, and the second ones with them.
   Future<void> selectSubtitle(int? index) async {
     if (index == state.value.subtitleIndex) {
       return;
     }
 
     final wasDrawnIn = _isDrawnIn(state.value.subtitleIndex);
-    _set(subtitleIndex: () => index);
+    final canKeepSecond = index != null && index != state.value.secondSubtitleIndex && !_isDrawnIn(index);
+    _set(subtitleIndex: () => index, secondSubtitleIndex: canKeepSecond ? null : () => null);
     if (wasDrawnIn || _isDrawnIn(index)) {
       return _open();
     }
@@ -340,8 +376,56 @@ class Playback {
     _reportProgress();
   }
 
-  /// Null plays the best the device can.
-  Future<void> setMaxBitrate(int? maxBitrate) {
+  /// Only subtitles that the app draws can be shown together.
+  Future<void> selectSecondSubtitle(int? index) async {
+    if (index == state.value.secondSubtitleIndex || _isDrawnIn(index)) {
+      return;
+    }
+
+    _set(secondSubtitleIndex: () => index);
+    await _loadSubtitles();
+  }
+
+  /// Whether a second subtitle can be shown with this one.
+  bool canPair(MediaStream subtitle) => !_planner.isDrawnIn(subtitle);
+
+  void setSubtitleOffset(Duration offset) {
+    subtitleOffset.value = offset;
+    _showSubtitle();
+  }
+
+  /// Stays for the videos after this one.
+  Future<void> setSpeed(double speed) async {
+    _set(speed: speed);
+    if (_isStarted && !_isPauseWanted) {
+      await _applySpeed();
+    }
+  }
+
+  /// Takes over what the server has learnt about the item meanwhile, without disturbing the picture.
+  void updateItem(BaseItemDto item) {
+    final old = state.value;
+    final source = item.mediaSources.where((source) => source.id == old.source?.id).firstOrNull;
+    if (item.id != old.item?.id || source == null) {
+      return;
+    }
+
+    int? find(int? index) => findRenumbered(index, before: old.source!, after: source);
+    _set(
+      item: item,
+      source: source,
+      audioIndex: find(old.audioIndex),
+      subtitleIndex: () => find(old.subtitleIndex),
+      secondSubtitleIndex: () => find(old.secondSubtitleIndex),
+    );
+  }
+
+  /// How a picture that is not as wide as the screen is shown, now and in the videos that follow.
+  void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
+
+  /// Null plays the best the device can, or else the [measuredBitrate] of the line.
+  Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
+    _measuredBitrate = measuredBitrate;
     _set(maxBitrate: () => maxBitrate);
     _delivery = _firstDelivery(state.value.item);
     _stallBitrate = null;
@@ -370,6 +454,13 @@ class Playback {
     _isPauseWanted = true;
     _set(phase: PlaybackPhase.paused, isStalled: false);
     await _close();
+  }
+
+  /// Leaves out the rest, as if it had been watched to the end.
+  Future<void> finish() async {
+    if (_isStarted) {
+      await _finish();
+    }
   }
 
   Future<void> stop() async {
@@ -414,7 +505,9 @@ class Playback {
       position.value = current;
       _movedAt = _now();
       _setStalled(false);
-      _showSubtitle();
+      // A line that was shown on time must not flicker because the player's clock runs in steps.
+      final ahead = _shownAt - current;
+      _showSubtitle(ahead > Duration.zero && ahead < subtitleLookahead ? _shownAt : current);
     }
     await _checkForStall();
     _reportProgressWhenDue();
@@ -531,6 +624,7 @@ class Playback {
     _startedAt = _movedAt = _reportedAt = _now();
     _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
     unawaited(_reporter.start(_snapshot(_plan!)));
+    unawaited(_applySpeed());
     // A seek made while loading moved the position after it was used.
     if (position.value != _openedAt) {
       unawaited(seekTo(position.value));
@@ -674,9 +768,9 @@ class Playback {
     _isStarted = false;
     _seekTarget = null;
     _isSeeking = false;
+    _sessionSpeed = 1;
     _earlyFailure = null;
-    _subtitles = null;
-    subtitle.value = '';
+    _clearSubtitles();
     unawaited(events?.cancel());
     Future<void>? report;
     if (plan != null) {
@@ -725,7 +819,7 @@ class Playback {
     }
 
     final current = min(_bitrateLimit, state.value.source?.bitrate ?? _bitrateLimit);
-    final lower = qualitySteps.where((step) => step < current).firstOrNull;
+    final lower = qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull;
     _movedAt = _now();
     if (lower == null) {
       return;
@@ -736,7 +830,7 @@ class Playback {
     await _open();
   }
 
-  int get _bitrateLimit => _stallBitrate ?? state.value.maxBitrate ?? qualitySteps.first;
+  int get _bitrateLimit => _stallBitrate ?? state.value.maxBitrate ?? _measuredBitrate ?? qualitySteps.first;
 
   Future<bool> _pickAudioTrack(PlayerSession session) async {
     final streams = state.value.audioStreams.where((stream) => !(stream.isExternal ?? false)).toList();
@@ -749,42 +843,105 @@ class Playback {
   }
 
   bool _isDrawnIn(int? index) =>
-      index != null &&
-      state.value.subtitleStreams.any(
-        (stream) =>
-            stream.index == index &&
-            (stream.isTextSubtitleStream == false || imageSubtitleCodecs.contains(stream.codec?.toLowerCase())),
-      );
+      index != null && state.value.subtitleStreams.any((stream) => stream.index == index && _planner.isDrawnIn(stream));
+
+  void _clearSubtitles() {
+    _subtitleTurn?.cancel();
+    _subtitles = null;
+    _secondSubtitles = null;
+    subtitle.value = const SubtitleText();
+  }
 
   Future<void> _loadSubtitles() async {
-    final index = state.value.subtitleIndex;
+    _clearSubtitles();
     final attempt = _attempt;
-    _subtitles = null;
-    subtitle.value = '';
-    if (index == null || _isDrawnIn(index)) {
-      return;
-    }
+    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
+    bool isWanted() =>
+        attempt == _attempt && first == state.value.subtitleIndex && second == state.value.secondSubtitleIndex;
 
     try {
-      final loaded = await Subtitles.load(
-        _client,
-        itemId: state.value.item!.id!,
-        sourceId: state.value.source!.id!,
-        index: index,
-      );
-      if (attempt == _attempt && index == state.value.subtitleIndex) {
-        _subtitles = loaded;
-        _showSubtitle();
-      }
+      await Future.wait([
+        if (first != null && !_isDrawnIn(first))
+          _fetchSubtitles(first, isWanted: isWanted).then((loaded) => isWanted() ? _subtitles = loaded : null),
+        if (second != null)
+          _fetchSubtitles(second, isWanted: isWanted).then((loaded) => isWanted() ? _secondSubtitles = loaded : null),
+      ]);
     } on Exception catch (error, stack) {
       _logger.error('Subtitles failed', error, stack);
-      if (attempt == _attempt) {
+      if (isWanted()) {
         _notices.add(PlaybackNotice.subtitlesFailed);
+      }
+    }
+    if (isWanted()) {
+      _showSubtitle();
+    }
+  }
+
+  /// The server takes minutes to find the subtitles in a large file. It carries on when we stop
+  /// waiting for the answer, so asking again gets there.
+  Future<Subtitles> _fetchSubtitles(int index, {required bool Function() isWanted}) async {
+    final itemId = state.value.item!.id!;
+    final sourceId = state.value.source!.id!;
+    for (var tries = 1; ; tries++) {
+      final askedAt = _now();
+      try {
+        return await Subtitles.load(_client, itemId: itemId, sourceId: sourceId, index: index);
+      } on ServerUnreachable {
+        final isBusy = _now().difference(askedAt) >= busyServerDelay;
+        if (!isBusy || !isWanted() || tries >= subtitleTries) {
+          rethrow;
+        }
+
+        if (tries == 1) {
+          _notices.add(PlaybackNotice.subtitlesSlow);
+        }
       }
     }
   }
 
-  void _showSubtitle() => subtitle.value = _subtitles?.at(position.value) ?? '';
+  /// Shows what belongs to a moment, and comes back by itself when the next line is due. The
+  /// position is known only twice a second, which is too rarely for speech.
+  void _showSubtitle([Duration? at]) {
+    _subtitleTurn?.cancel();
+    final offset = subtitleOffset.value;
+    _shownAt = at ?? position.value;
+    final moment = _shownAt + offset;
+    final first = _subtitles?.at(moment);
+    final second = _secondSubtitles?.at(moment);
+    subtitle.value = SubtitleText(
+      main: first?.main ?? '',
+      top: first?.top ?? '',
+      second: [second?.top ?? '', second?.main ?? ''].where((text) => text.isNotEmpty).join('\n'),
+    );
+
+    final changes = [_subtitles?.changeAfter(moment), _secondSubtitles?.changeAfter(moment)].nonNulls;
+    if (changes.isEmpty || state.value.phase != PlaybackPhase.playing || state.value.isStalled || _isSeeking) {
+      return;
+    }
+
+    final next = changes.reduce((a, b) => a < b ? a : b) - offset;
+    if (next - position.value < subtitleLookahead) {
+      _subtitleTurn = Timer((next - _shownAt) * (1 / state.value.speed), () => _showSubtitle(next));
+    }
+  }
+
+  /// Players forget the speed with every new video, and some only take it while playing.
+  Future<void> _applySpeed() async {
+    final session = _session;
+    final speed = state.value.speed;
+    if (session == null || _isPauseWanted || speed == _sessionSpeed) {
+      return;
+    }
+
+    _sessionSpeed = speed;
+    var isObeyed = false;
+    await _command((session) async => isObeyed = await session.setSpeed(speed));
+    if (!isObeyed && session == _session && speed == state.value.speed) {
+      _sessionSpeed = 1;
+      _set(speed: 1);
+      _notices.add(PlaybackNotice.speedRefused);
+    }
+  }
 
   /// Commands to a player that is going away fail harmlessly. Real trouble arrives as an event.
   /// Returns whether the player obeyed.
@@ -844,12 +1001,15 @@ class Playback {
   }
 
   void _set({
+    BaseItemDto? item,
     MediaSourceInfo? source,
     PlaybackPhase? phase,
     bool? isStalled,
     int? audioIndex,
     int? Function()? subtitleIndex,
+    int? Function()? secondSubtitleIndex,
     int? Function()? maxBitrate,
+    double? speed,
     PlayMethod? method,
     PlaybackProblem? problem,
   }) {
@@ -857,11 +1017,13 @@ class Playback {
     state.value = PlaybackState(
       phase: phase ?? old.phase,
       isStalled: isStalled ?? old.isStalled,
-      item: old.item,
+      item: item ?? old.item,
       source: source ?? old.source,
       audioIndex: audioIndex ?? old.audioIndex,
       subtitleIndex: subtitleIndex == null ? old.subtitleIndex : subtitleIndex(),
+      secondSubtitleIndex: secondSubtitleIndex == null ? old.secondSubtitleIndex : secondSubtitleIndex(),
       maxBitrate: maxBitrate == null ? old.maxBitrate : maxBitrate(),
+      speed: speed ?? old.speed,
       method: method ?? old.method,
       problem: problem,
     );

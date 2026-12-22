@@ -74,3 +74,49 @@ class MemoryLogger implements Logger {
   @override
   void error(String message, [Object? error, StackTrace? stack]) => errors.add('$message $error');
 }
+
+/// Timers that go off when told to, so that tests need not wait. Work without a delay runs as usual.
+class HeldTimers {
+  final _timers = <_HeldTimer>[];
+
+  /// How long the ones still running were set for.
+  Iterable<Duration> get delays => _timers.where((timer) => timer.isActive).map((timer) => timer.delay);
+
+  T run<T>(T Function() body) => runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      createTimer: (_, parent, zone, delay, callback) {
+        if (delay == Duration.zero) {
+          return parent.createTimer(zone, delay, callback);
+        }
+
+        _timers.add(_HeldTimer(delay, callback));
+        return _timers.last;
+      },
+    ),
+  );
+
+  void fire() {
+    for (final timer in [..._timers.where((timer) => timer.isActive)]) {
+      timer
+        ..isActive = false
+        .._callback();
+    }
+  }
+}
+
+class _HeldTimer implements Timer {
+  _HeldTimer(this.delay, this._callback);
+
+  final Duration delay;
+  final void Function() _callback;
+
+  @override
+  bool isActive = true;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => isActive = false;
+}

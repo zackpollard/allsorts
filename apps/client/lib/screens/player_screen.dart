@@ -28,8 +28,6 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  static const _noSubtitles = -1;
-
   late final Services _services = ServicesScope.of(context);
   late final QueuePlayer _player = SessionScope.of(context).player;
   late final Playback _playback = _player.playback;
@@ -97,7 +95,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       () => _notice = switch (notice) {
         PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
         PlaybackNotice.qualityLowered => t('player_notice_quality'),
+        PlaybackNotice.subtitlesSlow => t('player_notice_subtitles_slow'),
         PlaybackNotice.subtitlesFailed => t('player_notice_subtitles'),
+        PlaybackNotice.speedRefused => t('player_notice_speed'),
       },
     );
   }
@@ -181,14 +181,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final choice = await showOptions(
       context,
       title: t('subtitles'),
-      selected: state.subtitleIndex ?? _noSubtitles,
+      selected: state.subtitleIndex ?? noSubtitles,
       options: [
-        Option(value: _noSubtitles, label: t('off')),
+        Option(value: noSubtitles, label: t('off')),
         ..._trackOptions(state.subtitleStreams),
       ],
     );
     if (choice != null) {
-      await _playback.selectSubtitle(choice.value == _noSubtitles ? null : choice.value);
+      await _playback.selectSubtitle(choice.value == noSubtitles ? null : choice.value);
     }
   }
 
@@ -240,7 +240,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
             if (_hasControls && !_isOver(state))
               PlayerControls(playback: _playback, focusNode: _buttons, actions: _actions(state)),
-            Observe(_playback.subtitle, builder: (context, text) => _SubtitleText(text, isRaised: _hasControls)),
+            Observe(_playback.subtitle, builder: (context, text) => _SubtitleText(text.main, isRaised: _hasControls)),
             if (_notice case final String notice) _Notice(notice),
             if (queue.failure case final Exception error)
               _Cover(

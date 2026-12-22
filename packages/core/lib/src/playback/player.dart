@@ -39,6 +39,9 @@ abstract interface class PlayerSession {
   /// Picks the n-th audio track in the file. Returns false when it cannot.
   Future<bool> selectAudio(int ordinal);
 
+  /// Plays faster or slower than normal, which is 1. Returns false when it cannot.
+  Future<bool> setSpeed(double speed);
+
   Future<Duration> getPosition();
 
   /// From 0 to 1, below whatever the device itself is set to.
@@ -47,9 +50,24 @@ abstract interface class PlayerSession {
   Future<void> close();
 }
 
+/// How a picture that does not have the shape of the screen is shown.
+enum PictureShape {
+  /// Whole, with bars beside it.
+  fit,
+
+  /// Filling the screen, with the edges cut off.
+  zoom,
+
+  /// Filling the screen, out of shape.
+  stretch,
+}
+
 /// The device's own video player. Each platform supplies one.
 abstract interface class VideoPlayer {
   Future<PlayerSession> open(Uri uri);
+
+  /// Holds for the video that plays now and all that follow.
+  void setPictureShape(PictureShape shape);
 }
 
 /// The device has one player, so opening and closing it wait for each other. Everyone who uses the

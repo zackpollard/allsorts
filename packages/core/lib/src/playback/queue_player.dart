@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../accounts/profile.dart';
 import '../constants.dart';
 import '../library/library.dart';
 import '../music/loudness.dart';
@@ -9,8 +11,16 @@ import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
+import 'chapters.dart';
+import 'connection.dart';
+import 'offers.dart';
 import 'play_queue.dart';
 import 'playback.dart';
+import 'player.dart';
+import 'still_watching.dart';
+import 'track_memory.dart';
+import 'video_extras.dart';
+import 'viewing_settings.dart';
 
 enum QueuePhase {
   idle,
@@ -28,8 +38,19 @@ enum QueuePhase {
   failed,
 }
 
+/// The server says that this person may not play anything.
+class PlaybackNotAllowed implements Exception {
+  const PlaybackNotAllowed();
+}
+
 class QueuePlayerState {
-  const QueuePlayerState({this.phase = QueuePhase.idle, this.item, this.failure, this.secondsLeft});
+  const QueuePlayerState({
+    this.phase = QueuePhase.idle,
+    this.item,
+    this.failure,
+    this.secondsLeft,
+    this.isAskingToGoOn = false,
+  });
 
   final QueuePhase phase;
   final BaseItemDto? item;
@@ -37,6 +58,9 @@ class QueuePlayerState {
 
   /// Until the next one starts by itself. Null when it waits to be asked.
   final int? secondsLeft;
+
+  /// Nobody may be watching any more, so the next one waits for an answer.
+  final bool isAskingToGoOn;
 }
 
 /// Plays a queue on the device's one player: opens each item, moves on at its end,
@@ -48,11 +72,17 @@ class QueuePlayer {
     required this.playback,
     required this.queue,
     required Library library,
+    required VideoExtras extras,
+    required Profile profile,
+    required Connection connection,
     required DevicePreferences device,
     required PersonPreferences person,
     required Logger logger,
     DateTime Function()? now,
   }) : _library = library,
+       _extras = extras,
+       _profile = profile,
+       _connection = connection,
        _device = device,
        _person = person,
        _logger = logger,
@@ -65,6 +95,9 @@ class QueuePlayer {
   final Playback playback;
   final PlayQueue queue;
   final Library _library;
+  final VideoExtras _extras;
+  final Profile _profile;
+  final Connection _connection;
   final DevicePreferences _device;
   final PersonPreferences _person;
   final Logger _logger;
@@ -72,15 +105,41 @@ class QueuePlayer {
 
   final state = Observable(const QueuePlayerState());
 
+  /// What could be passed over right now, such as the intro. Taking it up is [acceptOffer].
+  final offer = Observable<Offer?>(null);
+
+  /// Of the version that plays.
+  final chapters = Observable<List<Chapter>>(const []);
+  late final _offers = OfferWatch(_person);
+  late final _stillWatching = StillWatching(limit: () => _person.stillWatching.value, now: _now);
+
   /// Every request to play takes a new number. Work that finds its number is old gives up.
   int _attempt = 0;
   Duration _from = Duration.zero;
   TrackChoice _tracks = const TrackChoice();
+
+  /// Entries that only lead up to the film. One that cannot be played is no reason to stop.
+  Set<String> _introIds = const {};
+
+  /// Picked for the film, which has to wait for its intros.
+  TrackChoice _tracksAfterIntros = const TrackChoice();
   Duration _countdown = Duration.zero;
   DateTime? _countedAt;
 
   /// What just ended while the next one is announced.
   QueueEntry? _ended;
+
+  /// The first episode in the queue, as long as the ones before it have not been looked for.
+  String? _earliestId;
+
+  /// Entries whose other parts are in the queue already.
+  final _wholeIds = <String>{};
+
+  /// The entry last counted as an episode watched. Opening it again does not make it two.
+  String? _countedId;
+
+  /// Someone took up the offer of the next episode, so it needs no announcement.
+  bool _isNextChosen = false;
 
   /// Set while the app is out of sight, where the device takes the player away.
   Completer<void>? _hidden;
@@ -93,9 +152,12 @@ class QueuePlayer {
 
   /// Plays an item, followed by whatever belongs after it, such as later episodes.
   Future<void> play(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
+    _stillWatching.begin();
     queue.replace([item]);
     final entry = queue.state.value.current;
-    final started = _open(from: from, tracks: tracks);
+    _earliestId = entry?.id;
+    final started = _open(from: from, tracks: tracks, isFirst: true);
+    unawaited(_addEpisodeBefore(entry!));
     try {
       final following = await _library.getFollowing(item);
       if (queue.state.value.entries.contains(entry)) {
@@ -117,8 +179,9 @@ class QueuePlayer {
       return;
     }
 
+    _stillWatching.begin();
     queue.replace(items, start: start, isShuffled: isShuffled);
-    await _open(from: from);
+    await _open(from: from, isFirst: true);
   }
 
   // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
@@ -133,7 +196,12 @@ class QueuePlayer {
 
   Future<void> seekBy(Duration offset) => playback.seekBy(offset);
 
-  Future<void> next() => goTo(queue.state.value.after);
+  Future<void> next() {
+    if (state.value.isAskingToGoOn) {
+      _stillWatching.begin();
+    }
+    return goTo(queue.state.value.after);
+  }
 
   /// Goes back to the start first, like every music player.
   Future<void> previous() async {
@@ -146,10 +214,71 @@ class QueuePlayer {
   }
 
   Future<void> goTo(QueueEntry? entry) async {
-    if (queue.goTo(entry)) {
-      await _open();
+    final isAfterIntros = _isIntro(queue.state.value.current) && !_isIntro(entry);
+    if (!queue.goTo(entry)) {
+      return;
+    }
+
+    if (isAfterIntros) {
+      // They have had their turn, so that Previous and repeat do not bring them back.
+      _introIds.forEach(queue.remove);
+      _introIds = const {};
+    }
+    unawaited(_addEpisodeBefore(entry!));
+    await (isAfterIntros ? _open(tracks: _tracksAfterIntros) : _open(previous: playback.state.value));
+  }
+
+  /// Goes on in another version of the same item, such as the one in 4K.
+  Future<void> selectVersion(String sourceId) async {
+    final playing = playback.state.value;
+    final version = playing.item?.mediaSources.where((source) => source.id == sourceId).firstOrNull;
+    if (version != null && sourceId != playing.source?.id) {
+      await _open(
+        from: playback.position.value,
+        tracks: carryTracks(previous: playing, next: version),
+      );
     }
   }
+
+  /// Holds from now on, wherever this device is now. Null plays the best that gets through.
+  Future<void> setQuality(int? maxBitrate) async {
+    final attempt = _attempt;
+    (await _connection.getQuality()).value = maxBitrate;
+    final limit = await _connection.getLimit();
+    if (attempt == _attempt && !isIdle) {
+      await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured);
+    }
+  }
+
+  Future<void> setSpeed(double speed) => playback.setSpeed(speed);
+
+  void setPictureShape(PictureShape shape) {
+    _device.pictureShape.value = shape;
+    playback.setPictureShape(shape);
+  }
+
+  /// Passes over what [offer] names.
+  Future<void> acceptOffer() async {
+    switch (offer.value) {
+      case SkipOffer(:final segment):
+        await _pass(segment);
+      case NextOffer():
+        _isNextChosen = true;
+        await playback.finish();
+      case null:
+        break;
+    }
+  }
+
+  void dismissOffer() {
+    if (offer.value case final Offer current) {
+      _offers.dismiss(current);
+      offer.value = null;
+    }
+  }
+
+  /// Tells that someone is there. Call it for every key they press.
+  void noteActivity() => _stillWatching.touch();
 
   Future<void> retry() {
     final canGoOn = state.value.phase == QueuePhase.open && playback.state.value.source != null;
@@ -158,8 +287,11 @@ class QueuePlayer {
 
   Future<void> stop() async {
     _attempt++;
+    offer.value = null;
+    chapters.value = const [];
     state.value = const QueuePlayerState();
     queue.clear();
+    _wholeIds.clear();
     await playback.stop();
   }
 
@@ -201,28 +333,72 @@ class QueuePlayer {
   Future<void> tick() async {
     _count();
     await playback.tick();
+    _followOffers();
   }
 
-  Future<void> _open({Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
+  Future<void> _open({
+    Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
+    PlaybackState? previous,
+    bool isFirst = false,
+  }) async {
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
     _from = from;
     _tracks = tracks;
+    _isNextChosen = false;
+    _offers.begin();
+    offer.value = null;
+    chapters.value = const [];
     state.value = QueuePlayerState(phase: QueuePhase.loading, item: entry.item);
     // The previous item must not run on, or even end, while the next one loads.
     final stopped = playback.stop();
+    if (_profile.policy?.enableMediaPlayback == false) {
+      // The server itself does not check this.
+      state.value = QueuePlayerState(phase: QueuePhase.failed, item: entry.item, failure: const PlaybackNotAllowed());
+      return;
+    }
+
+    final intros = isFirst && from == Duration.zero ? _getIntros(entry.item) : null;
+    final limits = _connection.getLimit(isMusic: entry.item.isHeard);
     try {
       final item = await _library.getItem(entry.item.id!);
+      final limit = await limits;
+      final leadingUp = await intros;
       await stopped;
       await _hidden?.future;
       if (attempt != _attempt) {
         return;
       }
 
+      if (leadingUp != null && leadingUp.isNotEmpty) {
+        return await _playIntros(leadingUp, tracks: tracks);
+      }
+
       state.value = QueuePlayerState(phase: QueuePhase.open, item: item);
+      unawaited(_addParts(entry, item));
+      if (item.type == BaseItemKind.episode && entry.id != _countedId) {
+        _countedId = entry.id;
+        _stillWatching.countEpisode();
+      }
+      _tracks = previous == null ? tracks : _carryTracks(previous, item);
       await _applyLoudness();
-      final maxBitrate = item.isHeard ? _device.maxMusicBitrate.value : _device.maxBitrate.value;
-      await playback.start(item, from: from, tracks: tracks, maxBitrate: maxBitrate, entryId: entry.id);
+      if (attempt != _attempt) {
+        return;
+      }
+
+      playback.setPictureShape(_device.pictureShape.value);
+      await playback.start(
+        item,
+        from: from,
+        tracks: _tracks,
+        maxBitrate: limit.chosen,
+        measuredBitrate: limit.measured,
+        entryId: entry.id,
+      );
+      if (attempt == _attempt) {
+        await Future.wait([_loadSegments(), _loadChapters()]);
+      }
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {
         return;
@@ -237,6 +413,132 @@ class QueuePlayer {
     }
   }
 
+  /// What was chosen for the last video goes for this one too, as far as the person's settings say so.
+  TrackChoice _carryTracks(PlaybackState previous, BaseItemDto item) {
+    final next = findSameVersion(previous.source, item) ?? findOwnVersion(item);
+    return previous.source == null || next == null
+        ? const TrackChoice()
+        : carryTracks(
+            previous: previous,
+            next: next,
+            isAudioKept: _profile.isAudioRemembered.value,
+            areSubtitlesKept: _profile.areSubtitlesRemembered.value,
+          );
+  }
+
+  Future<List<BaseItemDto>>? _getIntros(BaseItemDto item) {
+    final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted;
+    final canHaveIntros = item.type == BaseItemKind.movie || item.type == BaseItemKind.episode;
+    return isWanted && canHaveIntros ? _extras.getIntros(item.id!) : null;
+  }
+
+  Future<void> _playIntros(List<BaseItemDto> intros, {required TrackChoice tracks}) {
+    final added = queue.addBefore(intros);
+    _introIds = {for (final entry in added) entry.id};
+    _tracksAfterIntros = tracks;
+    queue.goTo(added.first);
+    return _open();
+  }
+
+  bool _isIntro(QueueEntry? entry) => _introIds.contains(entry?.id);
+
+  /// Lets Previous go back further than where someone started.
+  Future<void> _addEpisodeBefore(QueueEntry entry) async {
+    if (entry.id != _earliestId || entry.item.type != BaseItemKind.episode || entry.item.seriesId == null) {
+      return;
+    }
+
+    _earliestId = null;
+    final before = await _extras.getEpisodeBefore(entry.item);
+    if (before.isNotEmpty && queue.state.value.entries.contains(entry)) {
+      _earliestId = queue.addFirst(before).first.id;
+    }
+  }
+
+  Future<void> _addParts(QueueEntry entry, BaseItemDto item) async {
+    if ((item.partCount ?? 1) < 2 || queue.isAdopted || !_wholeIds.add(entry.id)) {
+      return;
+    }
+
+    final parts = await _extras.getParts(item.id!);
+    if (parts.isNotEmpty && queue.state.value.current == entry) {
+      _wholeIds.addAll(queue.addNext(parts).map((part) => part.id));
+    } else {
+      _wholeIds.remove(entry.id);
+    }
+  }
+
+  Future<void> _loadChapters() async {
+    final attempt = _attempt;
+    final PlaybackState(:item, :source, :isLive) = playback.state.value;
+    if (item == null || source == null || isLive) {
+      return;
+    }
+
+    final found = await _extras.getChapters(item, source);
+    if (attempt == _attempt) {
+      chapters.value = found;
+    }
+  }
+
+  Future<void> _loadSegments() async {
+    final attempt = _attempt;
+    final source = playback.state.value.source;
+    final types = [
+      for (final type in PersonPreferences.segmentTypes)
+        if (_person.segmentAction(type).value != SegmentAction.none) type,
+    ];
+    if (source == null || source.hasSegments != true || types.isEmpty) {
+      return;
+    }
+
+    final segments = await _extras.getSegments(source.id!, types: types);
+    if (attempt == _attempt && source.id == playback.state.value.source?.id) {
+      _offers.begin(segments);
+    }
+  }
+
+  void _followOffers() {
+    final playing = playback.state.value;
+    final isMoving = playing.phase == PlaybackPhase.playing;
+    if (state.value.phase != QueuePhase.open ||
+        !(isMoving || playing.phase == PlaybackPhase.paused) ||
+        playing.isLive) {
+      offer.value = null;
+      return;
+    }
+
+    final (offer: found, :skipped) = _offers.follow(
+      playback.position.value,
+      duration: playing.duration,
+      isEpisode: playing.item?.type == BaseItemKind.episode,
+      next: _findNextOffer(playing),
+    );
+    offer.value = found;
+    if (skipped != null) {
+      unawaited(_pass(skipped));
+    }
+  }
+
+  NextOffer? _findNextOffer(PlaybackState playing) {
+    final next = queue.state.value.next;
+    final isOther = next != null && next != queue.state.value.current && !_wholeIds.contains(next.id);
+    if (!isOther || !_person.isNextOffered.value) {
+      return null;
+    }
+
+    final left = playing.duration - playback.position.value;
+    return NextOffer(next.item, secondsLeft: _isMovingOnAlone ? max(0, (left.inMilliseconds / 1000).ceil()) : null);
+  }
+
+  /// Whether the next episode starts without being asked for.
+  bool get _isMovingOnAlone => _profile.isAutoplayOn.value && !_stillWatching.isDue;
+
+  Future<void> _pass(Segment segment) {
+    final isClosing = segment.isLastOf(playback.state.value.duration);
+    return isClosing ? playback.finish() : seekTo(segment.end);
+  }
+
   void _onPlayback(PlaybackState playing) {
     if (state.value.phase != QueuePhase.open) {
       return;
@@ -247,6 +549,8 @@ class QueuePlayer {
         _onEnded();
       case PlaybackPhase.playing:
         _brokenSongs = 0;
+      case PlaybackPhase.failed when _isIntro(queue.state.value.current):
+        unawaited(next());
       case PlaybackPhase.failed when playing.problem != PlaybackProblem.serverUnreachable:
         _passOver();
       case _:
@@ -266,24 +570,27 @@ class QueuePlayer {
 
   void _onEnded() {
     final next = queue.state.value.next;
+    final wasOffered = offer.value is NextOffer;
+    offer.value = null;
     if (next == null) {
       unawaited(stop());
       return;
     }
 
-    if (!_isAnnounced(next.item)) {
+    final isAutomatic = _isMovingOnAlone;
+    if (!_isAnnounced(next.item) || _isNextChosen || (wasOffered && isAutomatic)) {
       unawaited(goTo(next));
       return;
     }
 
     _ended = queue.state.value.current;
-    final isAutomatic = _person.isAutoplayOn.value;
     _countdown = upNextCountdown;
     _countedAt = _now();
     state.value = QueuePlayerState(
       phase: QueuePhase.upNext,
       item: state.value.item,
       secondsLeft: isAutomatic ? _countdown.inSeconds : null,
+      isAskingToGoOn: _profile.isAutoplayOn.value && !isAutomatic,
     );
   }
 

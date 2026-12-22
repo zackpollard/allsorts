@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,10 @@ import 'package:video_player_videohole/video_player_platform_interface.dart' as 
 /// controller seeks and sets a speed on every play, which live streams reject.
 class TizenVideoPlayer implements VideoPlayer {
   final _pictureSize = ValueNotifier<Size?>(null);
+  final _shape = ValueNotifier(PictureShape.fit);
+
+  @override
+  void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
   Future<PlayerSession> open(Uri uri) async {
@@ -22,7 +27,7 @@ class TizenVideoPlayer implements VideoPlayer {
           formatHint: uri.path.endsWith('.m3u8') ? tizen.VideoFormat.hls : null,
         ),
       );
-      return TizenPlayerSession(id!, onPicture: (size) => _pictureSize.value = size);
+      return TizenPlayerSession(id!, onPicture: (size) => _pictureSize.value = size, shape: _shape);
     } on PlatformException catch (error) {
       throw PlayerException('${error.message}');
     }
@@ -30,10 +35,13 @@ class TizenVideoPlayer implements VideoPlayer {
 }
 
 class TizenPlayerSession implements PlayerSession {
-  TizenPlayerSession(this._id, {required ValueChanged<Size> onPicture}) : _onPicture = onPicture {
+  TizenPlayerSession(this._id, {required ValueChanged<Size> onPicture, required ValueListenable<PictureShape> shape})
+    : _onPicture = onPicture,
+      _shape = shape {
     // Nobody waits for this before `prepare`, but the player may already fail.
     _ready.future.ignore();
     _subscription = _player.videoEventsFor(_id).listen(_onEvent, onError: _onError);
+    _shape.addListener(_placePicture);
   }
 
   static const _prepareTimeout = Duration(seconds: 30);
@@ -41,10 +49,19 @@ class TizenPlayerSession implements PlayerSession {
 
   final int _id;
   final ValueChanged<Size> _onPicture;
+  final ValueListenable<PictureShape> _shape;
   final _events = StreamController<PlayerEvent>.broadcast();
   final _ready = Completer<void>();
   late final StreamSubscription<tizen.VideoEvent> _subscription;
   bool _isClosed = false;
+  Size? _picture;
+
+  /// What was asked for. The player takes a speed only while playing and seeks only at the
+  /// normal one, so it goes back to normal for every pause and seek.
+  double _speed = 1;
+  double _playerSpeed = 1;
+  bool _isPlaying = false;
+  bool _isSeeking = false;
 
   tizen.VideoPlayerPlatform get _player => tizen.VideoPlayerPlatform.instance;
 
@@ -58,13 +75,52 @@ class TizenPlayerSession implements PlayerSession {
   });
 
   @override
-  Future<void> play() => _run(() => _player.play(_id));
+  Future<void> play() async {
+    await _run(() => _player.play(_id));
+    _isPlaying = true;
+    await _followSpeed();
+  }
 
   @override
-  Future<void> pause() => _run(() => _player.pause(_id));
+  Future<void> pause() async {
+    _isPlaying = false;
+    await _tellSpeed(1);
+    await _run(() => _player.pause(_id));
+  }
 
   @override
-  Future<void> seek(Duration position) => _run(() => _player.seekTo(_id, position).timeout(_seekTimeout));
+  Future<void> seek(Duration position) async {
+    _isSeeking = true;
+    try {
+      await _tellSpeed(1);
+      await _run(() => _player.seekTo(_id, position).timeout(_seekTimeout));
+    } finally {
+      _isSeeking = false;
+      await _followSpeed();
+    }
+  }
+
+  @override
+  Future<bool> setSpeed(double speed) {
+    _speed = speed;
+    return _followSpeed();
+  }
+
+  Future<bool> _followSpeed() async => !_isPlaying || _isSeeking || await _tellSpeed(_speed);
+
+  Future<bool> _tellSpeed(double speed) async {
+    if (speed == _playerSpeed) {
+      return true;
+    }
+
+    try {
+      await _run(() => _player.setPlaybackSpeed(_id, speed));
+      _playerSpeed = speed;
+      return true;
+    } on PlayerException {
+      return false;
+    }
+  }
 
   @override
   Future<bool> selectAudio(int ordinal) async {
@@ -89,6 +145,7 @@ class TizenPlayerSession implements PlayerSession {
     }
 
     _isClosed = true;
+    _shape.removeListener(_placePicture);
     if (!_ready.isCompleted) {
       _ready.completeError(const PlayerException('Closed'));
     }
@@ -114,7 +171,9 @@ class TizenPlayerSession implements PlayerSession {
   void _onEvent(tizen.VideoEvent event) {
     switch (event.eventType) {
       case tizen.VideoEventType.initialized:
-        _show(event.size ?? Size.zero);
+        _picture = event.size ?? Size.zero;
+        _onPicture(_picture!);
+        _placePicture();
         if (!_ready.isCompleted) {
           _ready.complete();
         }
@@ -135,24 +194,29 @@ class TizenPlayerSession implements PlayerSession {
   }
 
   /// The player stretches the picture over the area it is given, so we give it the right shape.
-  void _show(Size picture) {
+  void _placePicture() {
+    final picture = _picture;
+    if (picture == null) {
+      return;
+    }
+
     final screen = PlatformDispatcher.instance.views.first.physicalSize;
-    final area = pictureArea(picture: picture, screen: screen);
-    _onPicture(picture);
+    final area = pictureArea(picture: picture, screen: screen, shape: _shape.value);
     unawaited(
       _player.setDisplayGeometry(_id, area.left.round(), area.top.round(), area.width.round(), area.height.round()),
     );
   }
 }
 
-/// The largest centred area with the picture's shape.
-Rect pictureArea({required Size picture, required Size screen}) {
-  if (picture.isEmpty) {
+/// Where the picture goes, centred. Zoomed in it reaches past the edges of the screen.
+Rect pictureArea({required Size picture, required Size screen, PictureShape shape = PictureShape.fit}) {
+  if (picture.isEmpty || shape == PictureShape.stretch) {
     return Offset.zero & screen;
   }
 
-  final fitted = applyBoxFit(BoxFit.contain, picture, screen).destination;
-  return Alignment.center.inscribe(fitted, Offset.zero & screen);
+  final (across, down) = (screen.width / picture.width, screen.height / picture.height);
+  final scale = shape == PictureShape.fit ? min(across, down) : max(across, down);
+  return Alignment.center.inscribe(picture * scale, Offset.zero & screen);
 }
 
 /// The TV draws the video behind the app. This leaves a hole for it, and paints the bars.
@@ -162,26 +226,29 @@ class TizenVideoView extends StatelessWidget {
   final TizenVideoPlayer player;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: player._pictureSize,
-    builder: (context, picture, _) => CustomPaint(painter: _HolePainter(picture), size: Size.infinite),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([player._pictureSize, player._shape]),
+    builder: (context, _) =>
+        CustomPaint(painter: _HolePainter(player._pictureSize.value, player._shape.value), size: Size.infinite),
   );
 }
 
 class _HolePainter extends CustomPainter {
-  const _HolePainter(this.picture);
+  const _HolePainter(this.picture, this.shape);
 
   final Size? picture;
+  final PictureShape shape;
 
   @override
   void paint(Canvas canvas, Size size) {
     final screen = Offset.zero & size;
     canvas.drawRect(screen, Paint()..color = const Color(0xFF000000));
     if (picture case final Size picture) {
-      canvas.drawRect(pictureArea(picture: picture, screen: size), Paint()..blendMode = BlendMode.clear);
+      final area = pictureArea(picture: picture, screen: size, shape: shape);
+      canvas.drawRect(area.intersect(screen), Paint()..blendMode = BlendMode.clear);
     }
   }
 
   @override
-  bool shouldRepaint(_HolePainter old) => old.picture != picture;
+  bool shouldRepaint(_HolePainter old) => old.picture != picture || old.shape != shape;
 }

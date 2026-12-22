@@ -157,6 +157,7 @@ class LiveTvContext {
     logger: logger,
     now: () => now,
   );
+  late final _device = DevicePreferences(MemoryStore());
   late final guide = Guide(liveTv: liveTv, logger: logger);
   late final queuePlayer = _newPlayer();
   late final watch = LiveWatch(guide: guide, player: queuePlayer, now: () => now);
@@ -166,7 +167,10 @@ class LiveTvContext {
     return QueuePlayer(
       queue: queue,
       library: Library(client: _client, logger: logger),
-      device: DevicePreferences(MemoryStore()),
+      extras: VideoExtras(client: _client, logger: logger),
+      profile: profile,
+      device: _device,
+      connection: Connection(client: _client, device: _device, logger: logger, now: () => now),
       person: PersonPreferences(MemoryStore(), 'p'),
       logger: logger,
       now: () => now,

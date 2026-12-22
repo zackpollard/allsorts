@@ -1,5 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
+import '../preferences.dart';
 import 'capabilities.dart';
 import 'device_profile.dart';
 
@@ -53,16 +55,30 @@ class NoPlayableStream implements Exception {
 }
 
 class PlaybackPlanner {
-  const PlaybackPlanner({required JellyfinClient client, required PlaybackCapabilities capabilities})
-    : _client = client,
-      _capabilities = capabilities;
-
-  static const _noSubtitle = -1;
+  const PlaybackPlanner({
+    required JellyfinClient client,
+    required PlaybackCapabilities capabilities,
+    DevicePreferences? device,
+  }) : _client = client,
+       _capabilities = capabilities,
+       _device = device;
 
   final JellyfinClient _client;
   final PlaybackCapabilities _capabilities;
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
+
+  /// Without these there are no limits but those of the device.
+  final DevicePreferences? _device;
+
+  ConversionChoices get _choices => switch (_device) {
+    final DevicePreferences device => ConversionChoices.of(device),
+    null => const ConversionChoices(),
+  };
+
+  /// Whether the server draws these subtitles into the picture.
+  bool isDrawnIn(MediaStream subtitle) =>
+      subtitle.isTextSubtitleStream == false || _choices.drawnInCodecs.contains(subtitle.codec?.toLowerCase());
 
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final isOriginal = request.delivery == Delivery.original;
@@ -74,13 +90,14 @@ class PlaybackPlanner {
           _capabilities,
           maxBitrate: request.maxBitrate,
           isLive: request.source.isInfiniteStream ?? false,
+          choices: _choices,
         ),
         maxStreamingBitrate: request.maxBitrate,
         // The server ignores the track choice, and may promise direct play of
         // audio the device cannot decode, unless the source is named too.
         mediaSourceId: request.source.id,
         audioStreamIndex: request.audioIndex,
-        subtitleStreamIndex: request.subtitleIndex ?? _noSubtitle,
+        subtitleStreamIndex: request.subtitleIndex ?? noSubtitles,
         enableDirectPlay: isOriginal,
         enableDirectStream: isOriginal,
         enableTranscoding: true,

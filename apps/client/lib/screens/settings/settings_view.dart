@@ -79,7 +79,7 @@ class SettingsView extends StatelessWidget {
         choices: qualityChoices,
         describe: describeQuality,
       ),
-      SettingRow.flag(SessionScope.of(context).preferences.isAutoplayOn, label: t('autoplay'), icon: AppIcons.next),
+      SettingRow.flag(SessionScope.of(context).profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.next),
     ],
   );
 }

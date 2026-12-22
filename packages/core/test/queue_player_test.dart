@@ -9,7 +9,7 @@ import 'playback_test.dart' show FakePlayer, testCapabilities;
 
 const _length = Duration(minutes: 20);
 
-Map<String, Object?> _item(String id, {String type = 'Episode'}) => {
+Map<String, Object?> newItem(String id, {String type = 'Episode'}) => {
   'Id': id,
   'Type': type,
   'SeriesId': 's1',
@@ -28,15 +28,21 @@ Map<String, Object?> _item(String id, {String type = 'Episode'}) => {
 class TestContext {
   TestContext({String type = 'Episode'}) {
     for (final id in ['e1', 'e2', 'e3']) {
-      server.answers['GET /Items/$id'] = _item(id, type: type);
-      server.answers['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': _item(id)['MediaSources']};
+      server.answers['GET /Items/$id'] = newItem(id, type: type);
+      server.answers['POST /Items/$id/PlaybackInfo'] = {
+        'PlaySessionId': id,
+        'MediaSources': newItem(id)['MediaSources'],
+      };
     }
     final client = server.client();
     final queue = PlayQueue();
     sut = QueuePlayer(
       queue: queue,
       library: Library(client: client, logger: logger),
-      device: DevicePreferences(MemoryStore()),
+      extras: VideoExtras(client: client, logger: logger),
+      profile: profile,
+      connection: Connection(client: client, device: device, logger: logger, now: () => now),
+      device: device,
       person: person,
       logger: logger,
       now: () => now,
@@ -53,7 +59,7 @@ class TestContext {
 
   final server = FakeServer({
     'GET /Shows/s1/Episodes': {
-      'Items': [_item('e1'), _item('e2'), _item('e3')],
+      'Items': [newItem('e1'), newItem('e2'), newItem('e3')],
     },
     'POST /Sessions/Playing': 204,
     'POST /Sessions/Playing/Progress': 204,
@@ -62,6 +68,8 @@ class TestContext {
   final player = FakePlayer();
   final logger = MemoryLogger();
   final person = PersonPreferences(MemoryStore(), 'p');
+  final device = DevicePreferences(MemoryStore());
+  late final profile = Profile(client: server.client(), logger: logger);
   late final QueuePlayer sut;
   var now = DateTime(2026);
 
@@ -69,11 +77,26 @@ class TestContext {
 
   QueuePhase get phase => sut.state.value.phase;
 
+  void addIntro() => server.answers.addAll({
+    'GET /Items/e1/Intros': {
+      'Items': [newItem('i1', type: 'Video')],
+    },
+    'GET /Items/i1': newItem('i1', type: 'Video'),
+    'POST /Items/i1/PlaybackInfo': {'PlaySessionId': 'i1', 'MediaSources': newItem('i1')['MediaSources']},
+  });
+
+  String get queued => sut.queue.state.value.entries.map((entry) => entry.item.id).join(' ');
+
   Future<void> finishItem() async {
     player.current.position = _length;
     await sut.tick();
     player.current.emit(const PlayerEnded());
     await pumpEventQueue();
+  }
+
+  Future<void> playUpTo(Duration position) async {
+    player.current.position = position;
+    await wait(Duration.zero);
   }
 
   Future<void> wait(Duration duration) async {
@@ -90,11 +113,11 @@ void main() {
       final hold = Completer<Object?>();
       ctx.server.answers['GET /Shows/s1/Episodes'] = hold;
 
-      unawaited(ctx.sut.play(BaseItemDto(_item('e1'))));
+      unawaited(ctx.sut.play(BaseItemDto(newItem('e1'))));
       await pumpEventQueue();
       expect(ctx.playing, 'e1');
       hold.complete({
-        'Items': [_item('e1'), _item('e2')],
+        'Items': [newItem('e1'), newItem('e2')],
       });
       await pumpEventQueue();
 
@@ -105,12 +128,12 @@ void main() {
       final ctx = TestContext();
       final hold = Completer<Object?>();
       ctx.server.answers['GET /Shows/s1/Episodes'] = hold;
-      unawaited(ctx.sut.play(BaseItemDto(_item('e1'))));
+      unawaited(ctx.sut.play(BaseItemDto(newItem('e1'))));
       await pumpEventQueue();
 
-      await ctx.sut.playAll([BaseItemDto(_item('e3'))]);
+      await ctx.sut.playAll([BaseItemDto(newItem('e3'))]);
       hold.complete({
-        'Items': [_item('e1'), _item('e2')],
+        'Items': [newItem('e1'), newItem('e2')],
       });
       await pumpEventQueue();
 
@@ -121,10 +144,10 @@ void main() {
     test('says so when the item cannot be fetched, and tries that one again', () async {
       final ctx = TestContext();
       ctx.server.answers['GET /Items/e1'] = const Sequence([ServerUnreachable(''), 404]);
-      await ctx.sut.play(BaseItemDto(_item('e1')), from: const Duration(minutes: 1));
+      await ctx.sut.play(BaseItemDto(newItem('e1')), from: const Duration(minutes: 1));
       expect(ctx.phase, QueuePhase.failed);
 
-      ctx.server.answers['GET /Items/e1'] = _item('e1');
+      ctx.server.answers['GET /Items/e1'] = newItem('e1');
       await ctx.sut.retry();
 
       expect(ctx.phase, QueuePhase.open);
@@ -132,10 +155,102 @@ void main() {
     });
   });
 
+  group('intros', () {
+    test('play before a film, which then gets the tracks that were picked for it', () async {
+      final ctx = TestContext(type: 'Movie')..addIntro();
+
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')), tracks: const TrackChoice(subtitleIndex: 7));
+      expect(ctx.playing, 'i1');
+      expect(ctx.sut.playback.state.value.subtitleIndex, isNull);
+      await ctx.finishItem();
+
+      expect(ctx.playing, 'e1');
+      expect(ctx.sut.playback.state.value.subtitleIndex, 7);
+    });
+
+    test('that cannot be played are passed over', () async {
+      final ctx = TestContext(type: 'Movie')..addIntro();
+      ctx.server.answers['POST /Items/i1/PlaybackInfo'] = {'MediaSources': const <Object>[]};
+
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.phase), ('e1', QueuePhase.open));
+    });
+
+    test('do not come back with Previous', () async {
+      final ctx = TestContext(type: 'Movie')..addIntro();
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));
+
+      await ctx.finishItem();
+
+      expect(ctx.queued, 'e1');
+    });
+
+    for (final (reason, from, isOn, answer) in [
+      ('a film that is resumed', const Duration(minutes: 5), true, null),
+      ('someone who does not want them', Duration.zero, false, null),
+      ('a server that cannot say', Duration.zero, true, 500),
+    ]) {
+      test('are left out for $reason', () async {
+        final ctx = TestContext(type: 'Movie')..addIntro();
+        ctx.person.isCinemaModeOn.value = isOn;
+        ctx.server.answers['GET /Items/e1/Intros'] = answer ?? ctx.server.answers['GET /Items/e1/Intros'];
+
+        await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')), from: from);
+
+        expect(ctx.playing, 'e1');
+        expect(ctx.sut.queue.state.value.entries, hasLength(1));
+      });
+    }
+  });
+
+  group('a film in parts', () {
+    TestContext newContext() {
+      final ctx = TestContext(type: 'Movie');
+      ctx.server.answers['GET /Items/e1'] = {...newItem('e1', type: 'Movie'), 'PartCount': 2};
+      ctx.server.answers['GET /Videos/e1/AdditionalParts'] = {
+        'Items': [
+          {...newItem('e2', type: 'Video'), 'PartCount': 2},
+        ],
+      };
+      return ctx;
+    }
+
+    test('runs on to its next part, ahead of what else is in the queue', () async {
+      final ctx = newContext();
+
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e3']) BaseItemDto(newItem(id, type: 'Movie')),
+      ]);
+      await pumpEventQueue();
+      expect(ctx.queued, 'e1 e2 e3');
+      await ctx.finishItem();
+
+      expect(ctx.playing, 'e2');
+      expect(ctx.queued, 'e1 e2 e3');
+    });
+
+    test('leaves a queue alone that someone else decides on', () async {
+      final ctx = newContext();
+      ctx.sut.queue.adopt([
+        QueueEntry(
+          id: 'theirs',
+          item: BaseItemDto(newItem('e1', type: 'Movie')),
+        ),
+      ], index: 0);
+
+      await ctx.sut.goTo(ctx.sut.queue.state.value.current);
+      await pumpEventQueue();
+
+      expect(ctx.queued, 'e1');
+    });
+  });
+
   group('at the end', () {
     test('announces the next episode, then plays it', () async {
       final ctx = TestContext();
-      await ctx.sut.play(BaseItemDto(_item('e1')));
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
 
       await ctx.finishItem();
       expect(ctx.phase, QueuePhase.upNext);
@@ -148,8 +263,8 @@ void main() {
     });
 
     test('waits to be asked when autoplay is off', () async {
-      final ctx = TestContext()..person.isAutoplayOn.value = false;
-      await ctx.sut.play(BaseItemDto(_item('e1')));
+      final ctx = TestContext()..profile.isAutoplayOn.value = false;
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
 
       await ctx.finishItem();
       await ctx.wait(const Duration(minutes: 5));
@@ -160,7 +275,7 @@ void main() {
 
     test('does not count while the app is hidden', () async {
       final ctx = TestContext();
-      await ctx.sut.play(BaseItemDto(_item('e1')));
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
       await ctx.finishItem();
 
       await ctx.sut.suspend();
@@ -173,7 +288,7 @@ void main() {
 
     test('does not count time in which the TV stopped the app altogether', () async {
       final ctx = TestContext();
-      await ctx.sut.play(BaseItemDto(_item('e1')));
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
       await ctx.finishItem();
 
       await ctx.sut.suspend();
@@ -187,7 +302,7 @@ void main() {
     test('is over when the announced episode is taken out of the queue', () async {
       final ctx = TestContext();
       await ctx.sut.playAll([
-        for (final id in ['e1', 'e2']) BaseItemDto(_item(id)),
+        for (final id in ['e1', 'e2']) BaseItemDto(newItem(id)),
       ]);
       await ctx.finishItem();
       expect(ctx.phase, QueuePhase.upNext);
@@ -200,10 +315,10 @@ void main() {
 
     test('plays something else that is started while the next one is announced', () async {
       final ctx = TestContext();
-      await ctx.sut.play(BaseItemDto(_item('e1')));
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
       await ctx.finishItem();
 
-      await ctx.sut.playAll([BaseItemDto(_item('e3'))]);
+      await ctx.sut.playAll([BaseItemDto(newItem('e3'))]);
 
       expect(ctx.playing, 'e3');
       expect(ctx.phase, QueuePhase.open);
@@ -212,7 +327,7 @@ void main() {
     test('runs straight on to anything but an episode', () async {
       final ctx = TestContext(type: 'Audio');
       await ctx.sut.playAll([
-        for (final id in ['e1', 'e2']) BaseItemDto(_item(id, type: 'Audio')),
+        for (final id in ['e1', 'e2']) BaseItemDto(newItem(id, type: 'Audio')),
       ]);
 
       await ctx.finishItem();
@@ -222,7 +337,7 @@ void main() {
 
     test('is over after the last one', () async {
       final ctx = TestContext(type: 'Movie');
-      await ctx.sut.play(BaseItemDto(_item('e1', type: 'Movie')));
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));
 
       await ctx.finishItem();
 
@@ -232,10 +347,30 @@ void main() {
   });
 
   group('previous', () {
+    test('goes further back than the episode someone started with, one at a time', () async {
+      final ctx = TestContext();
+      ctx.server.answers['GET /Shows/s1/Episodes'] = {
+        'Items': [newItem('e1'), newItem('e2'), newItem('e3')],
+      };
+      await ctx.sut.play(BaseItemDto(newItem('e3')));
+      await pumpEventQueue();
+      expect(ctx.queued, startsWith('e2 e3'));
+
+      await ctx.sut.previous();
+      await pumpEventQueue();
+      expect(ctx.playing, 'e2');
+      expect(ctx.queued, startsWith('e1 e2 e3'));
+      await ctx.sut.previous();
+      await pumpEventQueue();
+
+      expect(ctx.playing, 'e1');
+      expect(ctx.queued, startsWith('e1 e2 e3'));
+    });
+
     test('starts over first, and goes back when pressed at the start', () async {
       final ctx = TestContext();
       await ctx.sut.playAll([
-        for (final id in ['e1', 'e2']) BaseItemDto(_item(id)),
+        for (final id in ['e1', 'e2']) BaseItemDto(newItem(id)),
       ], start: 1);
       await ctx.sut.playback.seekTo(const Duration(minutes: 1));
 
@@ -245,5 +380,174 @@ void main() {
 
       expect(ctx.playing, 'e1');
     });
+  });
+
+  group('the choices someone made', () {
+    const tracks = [
+      {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng'},
+      {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3', 'Language': 'dan'},
+    ];
+
+    Map<String, Object?> newVersion(String id, {required String name}) => {
+      ...(newItem(id)['MediaSources']! as List<Map<String, Object?>>).single,
+      'Name': name,
+      'DefaultAudioStreamIndex': 1,
+      'MediaStreams': tracks,
+    };
+
+    TestContext newContext() {
+      final ctx = TestContext();
+      for (final id in ['e1', 'e2']) {
+        final sources = [newVersion(id, name: 'HD'), newVersion('$id-uhd', name: '4K')];
+        ctx.server.answers
+          ..['GET /Items/$id'] = {...newItem(id), 'MediaSources': sources}
+          ..['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': sources};
+      }
+      return ctx;
+    }
+
+    PlaybackState state(TestContext ctx) => ctx.sut.playback.state.value;
+
+    test('hold for the next episode', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(sourceId: 'e1-uhd', audioIndex: 2));
+
+      await ctx.sut.next();
+      await pumpEventQueue();
+
+      expect((state(ctx).source?.id, state(ctx).audioIndex), ('e2-uhd', 2));
+    });
+
+    test('are left to the server when this person does not want them remembered', () async {
+      final ctx = newContext();
+      ctx.profile.isAudioRemembered.value = false;
+      await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(audioIndex: 2));
+
+      await ctx.sut.next();
+      await pumpEventQueue();
+
+      expect(state(ctx).audioIndex, 1);
+    });
+
+    test('hold in another version, which goes on where the last one was', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(audioIndex: 2));
+      await ctx.playUpTo(const Duration(minutes: 5));
+
+      await ctx.sut.selectVersion('e1-uhd');
+      await pumpEventQueue();
+
+      expect((state(ctx).source?.id, state(ctx).audioIndex), ('e1-uhd', 2));
+      expect(ctx.player.current.log, contains('seek 300'));
+      expect(ctx.player.sessions, hasLength(2));
+    });
+
+    test('do not open the same version again, or one that does not exist', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      await ctx.sut.selectVersion('e1');
+      await ctx.sut.selectVersion('nothing');
+
+      expect(ctx.player.sessions, hasLength(1));
+    });
+  });
+
+  group('the quality', () {
+    test('holds from now on, for where this device is', () async {
+      final ctx = TestContext();
+      ctx.server.answers['GET /System/Endpoint'] = {'IsInNetwork': false};
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      await ctx.sut.setQuality(4000000);
+      await pumpEventQueue();
+
+      expect((ctx.device.maxBitrate.value, ctx.device.maxBitrateAway.value), (null, 4000000));
+      expect(ctx.sut.playback.state.value.maxBitrate, 4000000);
+      expect(ctx.player.sessions, hasLength(2));
+    });
+
+    test('follows the line when nobody chose one, without calling it a choice', () async {
+      final ctx = TestContext();
+      ctx.server.answers
+        ..['GET /System/Endpoint'] = {'IsInNetwork': false}
+        ..['GET /Playback/BitrateTest'] = () {
+          ctx.now = ctx.now.add(const Duration(seconds: 1));
+          return null;
+        };
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      final body = ctx.server.to('/Items/e1/PlaybackInfo').single.body! as Map<String, Object?>;
+      expect(body['MaxStreamingBitrate'], 8000000 * usableSpeed);
+      expect(ctx.sut.playback.state.value.maxBitrate, isNull);
+    });
+  });
+
+  test('the picture size holds for the videos that follow', () async {
+    final ctx = TestContext();
+    ctx.device.pictureShape.value = PictureShape.zoom;
+    await ctx.sut.play(BaseItemDto(newItem('e1')));
+    expect(ctx.player.shape, PictureShape.zoom);
+
+    ctx.sut.setPictureShape(PictureShape.stretch);
+
+    expect((ctx.player.shape, ctx.device.pictureShape.value), (PictureShape.stretch, PictureShape.stretch));
+  });
+
+  group('chapters', () {
+    const chapters = [
+      {'StartPositionTicks': 0, 'Name': 'Opening', 'ImageTag': 'tag0'},
+      {'StartPositionTicks': 600000000, 'Name': 'Later'},
+    ];
+
+    test('come with the item, and go with it', () async {
+      final ctx = TestContext();
+      ctx.server.answers['GET /Items/e1'] = {...newItem('e1'), 'Chapters': chapters};
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      expect(ctx.sut.chapters.value.map((chapter) => (chapter.name, chapter.start.inSeconds)), [
+        ('Opening', 0),
+        ('Later', 60),
+      ]);
+      expect(ctx.sut.chapters.value.indexAt(const Duration(seconds: 59)), 0);
+      expect(ctx.sut.chapters.value.first.picture?.uri(ctx.server.client(), width: 80).path, endsWith('/Chapter/0'));
+      await ctx.sut.next();
+
+      expect(ctx.sut.chapters.value, isEmpty);
+    });
+
+    test('of another version are its own', () async {
+      final ctx = TestContext();
+      final own = (newItem('e1')['MediaSources']! as List<Map<String, Object?>>).single;
+      ctx.server.answers
+        ..['GET /Items/e1'] = {
+          ...newItem('e1'),
+          'MediaSources': [
+            own,
+            {...own, 'Id': 'v2'},
+          ],
+        }
+        ..['GET /Items/v2'] = {...newItem('v2'), 'Chapters': chapters};
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(sourceId: 'v2'));
+
+      expect(ctx.sut.chapters.value.first.picture?.itemId, 'v2');
+    });
+  });
+
+  test('says so when this person may not play anything', () async {
+    final ctx = TestContext();
+    ctx.server.answers['GET /Users/Me'] = {
+      'Id': 'u1',
+      'Policy': {'EnableMediaPlayback': false},
+    };
+    await ctx.profile.load();
+
+    await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+    expect(ctx.phase, QueuePhase.failed);
+    expect(ctx.sut.state.value.failure, isA<PlaybackNotAllowed>());
+    expect(ctx.player.sessions, isEmpty);
   });
 }

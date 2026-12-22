@@ -79,10 +79,14 @@ class TestContext {
   /// Waits for a page to settle, for tests that end them by hand. Otherwise they are over at once.
   List<Timer>? waits;
 
+  final device = DevicePreferences(MemoryStore());
   late final queue = QueuePlayer(
     queue: PlayQueue(),
     library: Library(client: server.client(), logger: logger),
-    device: DevicePreferences(MemoryStore()),
+    extras: VideoExtras(client: server.client(), logger: logger),
+    profile: Profile(client: server.client(), logger: logger),
+    connection: Connection(client: server.client(), device: device, logger: logger),
+    device: device,
     person: person,
     logger: logger,
     playback: Playback(

@@ -13,11 +13,13 @@ void main() {
       Setting.flag(store, 'flag', initial: true).value = false;
       Setting.choice(store, 'fruit', _Fruit.values, initial: _Fruit.apple).value = _Fruit.pear;
       Setting.number(store, 'number', initial: 5).value = 0;
+      Setting.text(store, 'text').value = 'hevc';
 
       expect(Setting.limit(store, 'limit').value, 8000000);
       expect(Setting.flag(store, 'flag', initial: true).value, isFalse);
       expect(Setting.choice(store, 'fruit', _Fruit.values, initial: _Fruit.apple).value, _Fruit.pear);
       expect(Setting.number(store, 'number', initial: 5).value, 0);
+      expect(Setting.text(store, 'text').value, 'hevc');
     });
 
     test('starts as it should when what is stored makes no sense', () {
@@ -39,9 +41,9 @@ void main() {
 
   test('PersonPreferences are separate for each person', () {
     final store = MemoryStore();
-    PersonPreferences(store, 's1/u1').isAutoplayOn.value = false;
+    PersonPreferences(store, 's1/u1').isCinemaModeOn.value = false;
 
-    expect(PersonPreferences(store, 's1/u1').isAutoplayOn.value, isFalse);
-    expect(PersonPreferences(store, 's1/u2').isAutoplayOn.value, isTrue);
+    expect(PersonPreferences(store, 's1/u1').isCinemaModeOn.value, isFalse);
+    expect(PersonPreferences(store, 's1/u2').isCinemaModeOn.value, isTrue);
   });
 }

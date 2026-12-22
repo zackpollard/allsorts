@@ -40,6 +40,7 @@ class GrowingSession implements PlayerSession {
   StreamSubscription<PlayerEvent>? _innerEvents;
   Future<void> _opening = Future.value();
   bool _isPlaying = false;
+  double _speed = 1;
   bool _isClosed = false;
   double _volume = 1;
 
@@ -129,6 +130,9 @@ class GrowingSession implements PlayerSession {
       if (_isPlaying) {
         await _inner?.play();
       }
+      if (_speed != 1) {
+        await _inner?.setSpeed(_speed);
+      }
     } on PlayerException catch (error) {
       // The player that was open before is gone, so this is more than a jump that did not work out.
       _emit(PlayerFailed(error.reason));
@@ -167,6 +171,13 @@ class GrowingSession implements PlayerSession {
   Future<void> setVolume(double volume) async {
     _volume = volume;
     await _inner?.setVolume(volume);
+  }
+
+  @override
+  Future<bool> setSpeed(double speed) async {
+    final isObeyed = await _requireInner().setSpeed(speed);
+    _speed = isObeyed ? speed : 1;
+    return isObeyed;
   }
 
   @override

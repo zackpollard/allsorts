@@ -93,6 +93,8 @@ class Session {
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
 
+  late final languages = Languages(client);
+
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
@@ -128,6 +130,14 @@ class Session {
     return QueuePlayer(
       queue: queue,
       library: library,
+      extras: VideoExtras(client: client, logger: _services.logger),
+      profile: profile,
+      connection: Connection(
+        client: client,
+        device: _services.preferences,
+        logger: _services.logger,
+        now: _services.now,
+      ),
       device: _services.preferences,
       person: preferences,
       logger: _services.logger,
@@ -135,7 +145,11 @@ class Session {
       playback: Playback(
         client: client,
         player: _services.platform.player,
-        planner: PlaybackPlanner(client: client, capabilities: _services.platform.capabilities),
+        planner: PlaybackPlanner(
+          client: client,
+          capabilities: _services.platform.capabilities,
+          device: _services.preferences,
+        ),
         reporter: PlaybackReporter(
           client: client,
           logger: _services.logger,

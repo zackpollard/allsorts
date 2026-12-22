@@ -1,0 +1,111 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../preferences.dart';
+
+/// A stretch of a video with a purpose, such as the intro.
+class Segment {
+  const Segment({required this.type, required this.start, required this.end});
+
+  final MediaSegmentType type;
+  final Duration start;
+  final Duration end;
+
+  bool contains(Duration position) => start <= position && position < end;
+
+  /// Whether nothing worth seeing comes after it.
+  bool isLastOf(Duration duration) => type == MediaSegmentType.outro && end >= duration - closingMargin;
+}
+
+/// Something that could be passed over at this moment.
+sealed class Offer {
+  const Offer();
+}
+
+class SkipOffer extends Offer {
+  const SkipOffer(this.segment);
+
+  final Segment segment;
+
+  @override
+  bool operator ==(Object other) => other is SkipOffer && other.segment == segment;
+
+  @override
+  int get hashCode => segment.hashCode;
+}
+
+/// The rest of this video, in favour of the next one.
+class NextOffer extends Offer {
+  const NextOffer(this.item, {required this.secondsLeft});
+
+  final BaseItemDto item;
+
+  /// Until it starts by itself. Null when it waits to be asked.
+  final int? secondsLeft;
+
+  @override
+  bool operator ==(Object other) => other is NextOffer && other.item.id == item.id && other.secondsLeft == secondsLeft;
+
+  @override
+  int get hashCode => Object.hash(item.id, secondsLeft);
+}
+
+/// Follows the position through one video, and knows what could be passed over there.
+class OfferWatch {
+  OfferWatch(this._person);
+
+  final PersonPreferences _person;
+  List<Segment> _segments = const [];
+  Segment? _current;
+  Duration? _last;
+  bool _isSkipHidden = false;
+  bool _isNextHidden = false;
+  bool _hasOfferedNext = false;
+
+  /// For a new video, or another version of it.
+  void begin([List<Segment> segments = const []]) {
+    _segments = [...segments]..sort((a, b) => a.start.compareTo(b.start));
+    _current = null;
+    _last = null;
+    _isSkipHidden = _isNextHidden = _hasOfferedNext = false;
+  }
+
+  /// Puts away what is offered now. The next episode is then not offered again during this video.
+  void dismiss(Offer offer) => offer is NextOffer ? _isNextHidden = true : _isSkipHidden = true;
+
+  /// What to offer at this position, or what to pass over without asking.
+  ({Offer? offer, Segment? skipped}) follow(
+    Duration position, {
+    required Duration duration,
+    required bool isEpisode,
+    NextOffer? next,
+  }) {
+    final found = _segments.where((segment) => segment.contains(position)).lastOrNull;
+    final last = _last;
+    // Someone who goes back into a segment wants to see it.
+    final hasEntered = found != null && found != _current && (last == null || last <= found.start);
+    _isSkipHidden = _isSkipHidden && found == _current;
+    _current = found;
+    _last = position;
+
+    final action = found == null ? SegmentAction.none : _person.segmentAction(found.type).value;
+    if (hasEntered && action == SegmentAction.skip && found.end - found.start >= shortestSkip) {
+      return (offer: null, skipped: found);
+    }
+
+    final isClosing = action != SegmentAction.none && found!.isLastOf(duration);
+    if (next != null && (isClosing || (isEpisode && _isNearEnd(position, duration)))) {
+      _hasOfferedNext = !_isNextHidden;
+      return (offer: _isNextHidden ? null : next, skipped: null);
+    }
+
+    final isWorthOffering = action != SegmentAction.none && found!.end - position >= shortestOffer;
+    return (offer: isWorthOffering && !_isSkipHidden ? SkipOffer(found) : null, skipped: null);
+  }
+
+  bool _isNearEnd(Duration position, Duration duration) {
+    final left = duration - position;
+    final lead = nextOfferLeads.where((step) => duration >= step.length).lastOrNull?.lead;
+    return lead != null && left <= lead && (left >= shortestNextOffer || _hasOfferedNext);
+  }
+}

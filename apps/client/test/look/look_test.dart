@@ -128,7 +128,7 @@ class LookPlatform extends FakePlatform {
   final player = _ClockPlayer();
 
   @override
-  PlaybackCapabilities get capabilities => tizenCapabilities;
+  PlaybackCapabilities get capabilities => tizenCapabilities('6.0');
 }
 
 class _ClockPlayer extends FakePlayer {

@@ -56,6 +56,30 @@ void main() {
     expect(_ids(sut), 'axbc');
   });
 
+  test('what is added before keeps the place, also in the original order', () {
+    final sut = newSut('abc', start: 1)..addBefore(_items('xy'));
+    expect((_ids(sut), _current(sut)), ('axybc', 'b'));
+
+    sut
+      ..setOrder(PlaybackOrder.shuffle)
+      ..addBefore(_items('z'))
+      ..setOrder(PlaybackOrder.defaultValue);
+
+    expect((_ids(sut), _current(sut)), ('axyzbc', 'b'));
+  });
+
+  test('knows whether someone else decides what is in it', () {
+    final sut = newSut('a')
+      ..adopt(const [
+        QueueEntry(id: 'theirs', item: BaseItemDto({'Id': 'a'})),
+      ], index: 0);
+    expect(sut.isAdopted, isTrue);
+
+    sut.replace(_items('b'));
+
+    expect(sut.isAdopted, isFalse);
+  });
+
   test('removing and moving keep the place', () {
     final sut = newSut('abcd', start: 2);
 

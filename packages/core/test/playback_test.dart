@@ -81,6 +81,12 @@ class FakeSession implements PlayerSession {
   Future<void> setVolume(double volume) async => log.add('volume ${volume.toStringAsFixed(2)}');
 
   @override
+  Future<bool> setSpeed(double speed) async {
+    log.add('speed $speed');
+    return _player.canSetSpeed;
+  }
+
+  @override
   Future<Duration> getPosition() async => await holdPosition?.future ?? position;
 
   @override
@@ -102,8 +108,13 @@ class FakePlayer implements VideoPlayer {
 
   /// How many times opening fails before it works.
   int openFailures = 0;
+  bool canSetSpeed = true;
+  PictureShape shape = PictureShape.fit;
 
   FakeSession get current => sessions.last;
+
+  @override
+  void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
   Future<PlayerSession> open(Uri uri) async {
@@ -135,6 +146,7 @@ class TestContext {
         {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3'},
         {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
         {'Type': 'Subtitle', 'Index': 4, 'Codec': 'pgssub', 'IsTextSubtitleStream': false},
+        {'Type': 'Subtitle', 'Index': 5, 'Codec': 'ass', 'IsTextSubtitleStream': true, 'Language': 'dan'},
       ],
     };
     item = BaseItemDto({
@@ -158,6 +170,11 @@ class TestContext {
       'GET /Videos/item1/source1/Subtitles/3/0/Stream.js': {
         'TrackEvents': [
           {'Text': '<i>Hello</i>', 'StartPositionTicks': _minute.inTicks, 'EndPositionTicks': (_minute * 2).inTicks},
+        ],
+      },
+      'GET /Videos/item1/source1/Subtitles/5/0/Stream.js': {
+        'TrackEvents': [
+          {'Text': r'{\i1}Hej', 'StartPositionTicks': _minute.inTicks, 'EndPositionTicks': (_minute * 2).inTicks},
         ],
       },
     });
@@ -641,11 +658,173 @@ void main() {
       await ctx.sut.start(ctx.item, from: _minute);
 
       await ctx.sut.selectSubtitle(3);
-      expect(ctx.sut.subtitle.value, 'Hello');
+      expect(ctx.sut.subtitle.value.main, 'Hello');
       await ctx.sut.selectSubtitle(null);
 
-      expect(ctx.sut.subtitle.value, '');
+      expect(ctx.sut.subtitle.value.isEmpty, isTrue);
       expect(ctx.player.sessions, hasLength(1));
+    });
+
+    test('shows two kinds of subtitles together, until the first are turned off', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      await ctx.sut.selectSubtitle(3);
+      await ctx.sut.selectSecondSubtitle(5);
+      expect(ctx.sut.subtitle.value, const SubtitleText(main: 'Hello', second: 'Hej'));
+      await ctx.sut.selectSubtitle(null);
+
+      expect(ctx.sut.state.value.secondSubtitleIndex, isNull);
+      expect(ctx.sut.subtitle.value.isEmpty, isTrue);
+    });
+
+    test('never pairs subtitles with ones that are part of the picture', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute);
+      await ctx.sut.selectSubtitle(3);
+
+      await ctx.sut.selectSecondSubtitle(4);
+      expect(ctx.sut.state.value.secondSubtitleIndex, isNull);
+      await ctx.sut.selectSecondSubtitle(5);
+      await ctx.sut.selectSubtitle(4);
+
+      expect(ctx.sut.state.value.secondSubtitleIndex, isNull);
+    });
+
+    test('keeps the choice when the server numbers its tracks anew', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute);
+      await ctx.sut.selectSubtitle(3);
+      final source = (ctx.item.json['MediaSources']! as List<Object?>).single! as Map<String, Object?>;
+      const added = {'Type': 'Subtitle', 'Index': 0, 'Codec': 'subrip', 'Language': 'fra', 'IsExternal': true};
+
+      ctx.sut.updateItem(
+        BaseItemDto({
+          ...ctx.item.json,
+          'MediaSources': [
+            {
+              ...source,
+              'MediaStreams': [
+                added,
+                for (final stream in (source['MediaStreams']! as List<Object?>).cast<Map<String, Object?>>())
+                  {...stream, 'Index': (stream['Index']! as int) + 1},
+              ],
+            },
+          ],
+        }),
+      );
+
+      expect(ctx.sut.state.value.subtitleIndex, 4);
+      expect(ctx.sut.state.value.audioIndex, 2);
+      expect(ctx.sut.state.value.subtitleStreams, hasLength(4));
+      expect(ctx.player.sessions, hasLength(1));
+    });
+  });
+
+  group('subtitles', () {
+    test('appear on time, not only when the position is next read', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute - const Duration(milliseconds: 40));
+      await ctx.sut.selectSubtitle(3);
+      expect(ctx.sut.subtitle.value.isEmpty, isTrue);
+
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(ctx.sut.subtitle.value.main, 'Hello');
+      await ctx.advance(const Duration(milliseconds: 20));
+
+      expect(ctx.sut.subtitle.value.main, 'Hello', reason: 'the player is a little behind');
+    });
+
+    test('wait while paused', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute - const Duration(milliseconds: 40));
+      await ctx.sut.selectSubtitle(3);
+
+      await ctx.sut.pause();
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+
+      expect(ctx.sut.subtitle.value.isEmpty, isTrue);
+    });
+
+    test('move by the offset, which the next video does not inherit', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute - const Duration(seconds: 2));
+      await ctx.sut.selectSubtitle(3);
+
+      ctx.sut.setSubtitleOffset(const Duration(seconds: 2));
+      expect(ctx.sut.subtitle.value.main, 'Hello');
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.sut.subtitleOffset.value, Duration.zero);
+    });
+
+    test('are asked for again while the server is still digging them up', () async {
+      final ctx = TestContext();
+      const path = 'GET /Videos/item1/source1/Subtitles/3/0/Stream.js';
+      final ready = ctx.server.answers[path];
+      var tries = 0;
+      ctx.server.answers[path] = () {
+        if (++tries < 3) {
+          ctx.now = ctx.now.add(const Duration(seconds: 30));
+          throw const ServerUnreachable('No answer in time');
+        }
+        return ready;
+      };
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      await ctx.sut.selectSubtitle(3);
+
+      expect(ctx.sut.subtitle.value.main, 'Hello');
+      expect(ctx.notices, [PlaybackNotice.subtitlesSlow]);
+    });
+
+    test('are given up on at once when the server cannot be reached', () async {
+      final ctx = TestContext();
+      ctx.server.answers['GET /Videos/item1/source1/Subtitles/3/0/Stream.js'] = const ServerUnreachable('');
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      await ctx.sut.selectSubtitle(3);
+      await ctx.settle();
+
+      expect(ctx.server.to('/Videos/item1/source1/Subtitles/3/0/Stream.js'), hasLength(1));
+      expect(ctx.notices, [PlaybackNotice.subtitlesFailed]);
+    });
+  });
+
+  group('setSpeed', () {
+    test('holds for the videos that follow', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.setSpeed(1.5);
+      await ctx.sut.start(ctx.item);
+      await ctx.settle();
+
+      expect(ctx.player.sessions.map((session) => session.log.last), ['close', 'speed 1.5']);
+      expect(ctx.sut.state.value.speed, 1.5);
+    });
+
+    test('waits for a paused video to go on', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.pause();
+
+      await ctx.sut.setSpeed(1.5);
+      expect(ctx.player.current.log.last, 'pause');
+      await ctx.sut.play();
+
+      expect(ctx.player.current.log.last, 'speed 1.5');
+    });
+
+    test('goes back to normal when the player refuses', () async {
+      final ctx = TestContext()..player.canSetSpeed = false;
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.setSpeed(1.5);
+      await ctx.settle();
+
+      expect(ctx.sut.state.value.speed, 1);
+      expect(ctx.notices, [PlaybackNotice.speedRefused]);
     });
 
     test('has the server draw image subtitles, and removes them again', () async {
@@ -899,8 +1078,47 @@ void main() {
     });
   });
 
+  group('Subtitles', () {
+    SubtitleCue cue(int start, int end, String text) => SubtitleCue(
+      start: Duration(seconds: start),
+      end: Duration(seconds: end),
+      text: text,
+    );
+    Subtitles newSubtitles() => Subtitles([
+      cue(4, 8, 'Later'),
+      cue(1, 5, 'First'),
+      cue(1, 5, r'{\blur2}First'),
+      cue(2, 3, r'{\an8}SIGN'),
+      cue(20, 21, r'{\p1}m 0 0 l 100 0{\p0}'),
+      for (var i = 0; i < 6; i++) cue(30, 31, '{\\pos(${i * 20},40)}ka$i'),
+    ]);
+
+    for (final (second, main, top) in [
+      (0, '', ''),
+      (1, 'First', ''),
+      (2, 'First', 'SIGN'),
+      (4, 'First\nLater', ''),
+      (5, 'Later', ''),
+      (20, '', ''),
+      (30, '', ''),
+    ]) {
+      test('shows the right lines after $second s', () {
+        expect(newSubtitles().at(Duration(seconds: second)), (main: main, top: top));
+      });
+    }
+
+    for (final (second, next) in [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 8), (8, 20), (31, null)]) {
+      test('know what comes after $second s', () {
+        expect(newSubtitles().changeAfter(Duration(seconds: second))?.inSeconds, next);
+      });
+    }
+  });
+
   group('plainSubtitleText', () {
     for (final (raw, plain) in [
+      ('Rock &amp; roll&nbsp;&lt;3', 'Rock & roll <3'),
+      (r'{\an7\p1}m 0 0 l 100 0 100 50{\p0}Shape', 'Shape'),
+      (r'One\hword', 'One word'),
       ('<i>Hi</i> <font color="red">there</font>', 'Hi there'),
       (r'{\an8}{\i1}Up here', 'Up here'),
       (r'One\NTwo', 'One\nTwo'),
@@ -921,6 +1139,73 @@ void main() {
         profile.codecProfiles.first.conditions.map((condition) => '${condition.property!.value} ${condition.value}'),
         containsAll(['VideoLevel 51', 'VideoRangeType SDR', 'VideoBitDepth 8']),
       );
+      expect(profile.containerProfiles, isEmpty);
     });
+
+    String describe(ProfileCondition condition) => '${condition.property!.value} ${condition.value}';
+
+    test('refuses files with more tracks than the device can handle', () {
+      const capabilities = PlaybackCapabilities(
+        containers: ['mkv'],
+        video: [],
+        audioCodecs: [],
+        segmentFormat: SegmentFormat.ts,
+        segmentVideoCodecs: [],
+        segmentAudioCodecs: ['aac'],
+        maxStreams: 32,
+      );
+
+      final profile = mapDeviceProfile(capabilities, maxBitrate: 8000000);
+
+      expect(profile.containerProfiles.single.conditions.map(describe), ['NumStreams 32']);
+    });
+
+    test('puts what someone prefers first, and leaves out what the device cannot play', () {
+      const choices = ConversionChoices(videoCodec: 'av1', audioCodec: 'ac3', maxAudioChannels: 2, maxWidth: 1280);
+      const capabilities = PlaybackCapabilities(
+        containers: ['mkv'],
+        video: [VideoSupport(codec: 'h264')],
+        audioCodecs: ['aac'],
+        segmentFormat: SegmentFormat.ts,
+        segmentVideoCodecs: ['h264', 'hevc'],
+        segmentAudioCodecs: ['aac', 'ac3'],
+      );
+
+      final profile = mapDeviceProfile(capabilities, maxBitrate: 8000000, choices: choices);
+
+      final converted = profile.transcodingProfiles.first;
+      expect((converted.videoCodec, converted.audioCodec), ('h264,hevc', 'ac3,aac'));
+      expect(converted.maxAudioChannels, '2');
+      expect(converted.conditions.map(describe), ['Width 1280']);
+      expect(profile.codecProfiles.first.conditions.map(describe), contains('Width 3840'));
+    });
+
+    test('converts wide files too when the limit holds for all', () {
+      const choices = ConversionChoices(maxWidth: 1280, isWidthForAll: true);
+
+      final profile = mapDeviceProfile(testCapabilities, maxBitrate: 8000000, choices: choices);
+
+      expect(profile.codecProfiles.first.conditions.map(describe), contains('Width 1280'));
+    });
+
+    for (final (drawnIn, text, isDrawn) in [
+      (DrawnInSubtitles.pictures, 'vtt', ['pgssub']),
+      (DrawnInSubtitles.styled, 'vtt', ['pgssub', 'ass']),
+      (DrawnInSubtitles.all, null, ['pgssub', 'ass', 'subrip']),
+    ]) {
+      test('has the server draw ${drawnIn.name} subtitles', () {
+        final subtitles = mapDeviceProfile(
+          testCapabilities,
+          maxBitrate: 8000000,
+          choices: ConversionChoices(drawnIn: drawnIn),
+        ).subtitleProfiles;
+
+        final outside = subtitles.where((subtitle) => subtitle.method == SubtitleDeliveryMethod.external);
+        final inside = subtitles.where((subtitle) => subtitle.method == SubtitleDeliveryMethod.encode);
+        expect(outside.firstOrNull?.format, text);
+        expect(inside.map((subtitle) => subtitle.format), containsAll(isDrawn));
+        expect(inside.map((subtitle) => subtitle.format).contains('ass'), drawnIn != DrawnInSubtitles.pictures);
+      });
+    }
   });
 }

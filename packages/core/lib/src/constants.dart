@@ -13,6 +13,9 @@ const keepAliveInterval = Duration(seconds: 30);
 const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 60)];
 
 const ticksPerMillisecond = 10000;
+
+/// How the server writes that no subtitles are chosen.
+const noSubtitles = -1;
 const shelfLimit = 20;
 const pageSize = 60;
 
@@ -55,6 +58,32 @@ const growingStallLimit = Duration(seconds: 45);
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 
+/// Segments shorter than this are not worth the jump, or the question.
+const shortestSkip = Duration(seconds: 1);
+const shortestOffer = Duration(seconds: 3);
+
+/// Credits that end this close to the end of a video are the last thing in it.
+const closingMargin = Duration(seconds: 3);
+
+/// How long before the end the next episode is offered, by how long this one is. Shorter ones get no offer.
+const nextOfferLeads = [
+  (length: Duration(minutes: 10), lead: Duration(seconds: 30)),
+  (length: Duration(minutes: 40), lead: Duration(seconds: 35)),
+  (length: Duration(minutes: 50), lead: Duration(seconds: 40)),
+];
+
+/// With less time left than this the next episode is announced at the end instead.
+const shortestNextOffer = Duration(seconds: 20);
+
+/// A request that took this long was given up on, while the server may still be at it.
+const busyServerDelay = Duration(seconds: 20);
+
+/// How often to ask for subtitles that the server is still digging up. Each try takes half a minute.
+const subtitleTries = 12;
+
+/// How far the subtitles may run ahead of the last known position.
+const subtitleLookahead = Duration(seconds: 1);
+
 /// Shown between two episodes.
 const upNextCountdown = Duration(seconds: 8);
 
@@ -81,8 +110,6 @@ const musicReturnLimit = Duration(minutes: 10);
 const provenAfter = Duration(seconds: 20);
 
 const musicQualitySteps = [2000000, 1500000, 1000000, 320000, 256000, 192000, 128000, 96000, 64000];
-
-const qualitySteps = [120000000, 60000000, 40000000, 25000000, 15000000, 8000000, 4000000, 2000000];
 
 /// How long the server has to be quiet about recordings before they are looked at again.
 const timerQuiet = Duration(milliseconds: 500);
@@ -138,3 +165,58 @@ const themeGrace = Duration(seconds: 2);
 const themeVolume = 0.5;
 const themeFadeStep = 0.05;
 const themeFadePause = Duration(milliseconds: 100);
+
+/// The steps the official apps offer, best first.
+const qualitySteps = [
+  120000000,
+  80000000,
+  60000000,
+  40000000,
+  20000000,
+  15000000,
+  10000000,
+  8000000,
+  6000000,
+  4000000,
+  3000000,
+  1500000,
+  720000,
+  420000,
+];
+
+/// How much is left of the quality when the connection cannot keep up. A smaller drop would only stall again.
+const qualityDrop = 0.75;
+
+/// Downloads to time, smallest first. A line below [enough] shows no more with a larger one.
+const speedTests = [
+  (size: 500000, enough: 500000),
+  (size: 1000000, enough: 20000000),
+  (size: 3000000, enough: 50000000),
+];
+const speedTestLimit = Duration(seconds: 5);
+const speedTestLifetime = Duration(hours: 1);
+
+/// How much of a measured speed a video may use.
+const usableSpeed = 0.7;
+
+const defaultSkipForward = Duration(seconds: 30);
+const defaultSkipBack = Duration(seconds: 10);
+
+/// How long the hand has to rest before the video follows the mark on the timeline. After holding the key
+/// someone is still looking for the place.
+const scrubDelay = Duration(milliseconds: 700);
+const heldScrubDelay = Duration(milliseconds: 1500);
+
+/// While the key is held each step doubles after this many, this often.
+const repeatsPerScrubStep = 6;
+const scrubDoublings = 4;
+
+/// Holding the key takes at least this many steps for a whole video.
+const fewestScrubSteps = 60;
+
+/// The timeline stops this long before the end, because the end itself would start the next video.
+const scrubMargin = Duration(seconds: 2);
+
+/// The server looks for a new file by itself, a while after it was saved.
+const subtitleArrivalInterval = Duration(seconds: 1);
+const subtitleArrivalTries = 15;
