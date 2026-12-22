@@ -62,6 +62,22 @@ void main() {
       ]),
     };
 
+    testWidgets('say why they are empty when loading them fails, and OK tries again', (tester) async {
+      final ctx = await open(tester, genres);
+      ctx.server.answers['GET /Items'] = 500;
+      await ctx.press([...toTabs, right, right, right, right, down]);
+      ShelfTitle first() => tester.widgetList<ShelfTitle>(find.byType(ShelfTitle)).first;
+      expect(first().note, 'Something went wrong');
+
+      ctx.server.answers['GET /Items'] = newPage([newFilm(1)]);
+      await ctx.press([select]);
+
+      expect(first().note, isNull);
+      await ctx.press([right]);
+      expect(highlighted(tester), 'Film 1');
+      await ctx.finish();
+    });
+
     testWidgets('load as they come into view', (tester) async {
       final ctx = await open(tester, genres);
 

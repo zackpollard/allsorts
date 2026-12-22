@@ -31,7 +31,7 @@ void main() {
       await sut.load();
 
       expect(sut.items.value, hasLength(1));
-      expect(sut.failure, isA<ServerUnreachable>());
+      expect(sut.failure.value, isA<ServerUnreachable>());
     });
 
     test('ignores an answer to an earlier question', () async {
@@ -123,6 +123,34 @@ void main() {
       await pumpEventQueue();
 
       expect(shown(sut), ['a', 'slow', 'b']);
+    });
+
+    test('asks again only for what could not be reached', () async {
+      final asked = <String>[];
+      Shelf newFailing(String id, {Exception? failure, bool isLazy = false}) => newShelf(id, isLazy: isLazy, () async {
+        final isFirst = !asked.contains(id);
+        asked.add(id);
+        return isFirst && failure != null ? throw failure : [newItem(id)];
+      });
+      final lazy = newFailing('lazy', failure: const ServerUnreachable(''), isLazy: true);
+      final sut = Shelves()
+        ..show([
+          newFailing('down', failure: const ServerUnreachable('')),
+          newFailing('fine'),
+          newFailing('refused', failure: const RequestRejected(500, '')),
+          lazy,
+        ]);
+      await pumpEventQueue();
+      await sut.retry();
+      expect(asked, ['down', 'fine', 'refused', 'down']);
+
+      await lazy.ensure();
+      expect(lazy.items.value, isNull);
+      await sut.retry();
+      await sut.retry();
+
+      expect(asked.skip(4), ['lazy', 'lazy']);
+      expect(shown(sut), ['down', 'fine', 'lazy']);
     });
 
     test('says why when nothing could be loaded', () async {

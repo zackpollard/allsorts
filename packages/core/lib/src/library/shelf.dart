@@ -100,8 +100,8 @@ class Shelf {
   /// Whether there may be more than what is here.
   bool get hasMore => limit != null && (items.value?.length ?? 0) >= limit!;
 
-  Exception? get failure => _failure;
-  Exception? _failure;
+  /// Why the last answer never came.
+  final failure = Observable<Exception?>(null);
   Future<void>? _loading;
   int _attempt = 0;
 
@@ -118,7 +118,7 @@ class Shelf {
     try {
       final loaded = await _load();
       if (attempt == _attempt) {
-        _failure = null;
+        failure.value = null;
         items.value = loaded;
       }
     } on Exception catch (error, stack) {
@@ -127,7 +127,7 @@ class Shelf {
       }
 
       _logger!.error('Shelf $id failed', error, stack);
-      _failure = error;
+      failure.value = error;
       if (!isLazy) {
         items.value ??= const [];
       }
@@ -174,7 +174,7 @@ class Shelves {
   final visible = Observable<List<Shelf>?>(null);
 
   /// Set when nothing at all could be loaded.
-  Exception? get failure => _all.isNotEmpty && _all.every((shelf) => shelf.failure != null) ? _all.first.failure : null;
+  Exception? get failure => _all.every((shelf) => shelf.failure.value != null) ? _all.firstOrNull?.failure.value : null;
 
   /// Rows that were here before stay as they are, apart from items given with them.
   void show(List<Shelf> shelves) {
@@ -201,6 +201,12 @@ class Shelves {
   Future<void> load() => Future.wait([for (final shelf in _all) shelf.load()]);
 
   Future<void> refresh(LibraryChange change) => Future.wait([for (final shelf in _all) shelf.refresh(change)]);
+
+  /// Loads what is missing or out of date because the server could not be reached.
+  Future<void> retry() => Future.wait([
+    for (final shelf in _all)
+      if (shelf.failure.value is ServerUnreachable) shelf.load(),
+  ]);
 
   /// Loads all rows of some kinds again, also those that are left out for being empty.
   Future<void> reload(Set<ShelfKind> kinds) => Future.wait([

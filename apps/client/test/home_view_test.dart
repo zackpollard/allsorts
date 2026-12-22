@@ -271,6 +271,21 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('tries again for a row that is missing among others', (tester) async {
+    final ctx = TestContext(tester, {
+      _settings: newSections(const ['resume', 'latestmedia']),
+      'GET /UserItems/Resume': const ServerUnreachable(''),
+    });
+    await ctx.start();
+    expect(titles(tester), ['New in Films']);
+
+    ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(1)]);
+    await ctx.settle(const Duration(seconds: 6));
+
+    expect(titles(tester), ['Continue watching', 'New in Films']);
+    await ctx.finish();
+  });
+
   testWidgets('waits for the end of a video before it shows what changed meanwhile', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();

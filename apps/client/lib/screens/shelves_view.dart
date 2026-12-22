@@ -62,36 +62,28 @@ class ShelvesView extends StatefulWidget {
 }
 
 class _ShelvesViewState extends State<ShelvesView> {
-  late final void Function() _stop;
-  Timer? _retry;
+  late Timer _again;
   bool _hasFocus = false;
 
   @override
   void initState() {
     super.initState();
-    _stop = widget.shelves.visible.listen((_) => _retrySoon());
-    _retrySoon();
+    _again = Timer(retryDelay, _tryAgain);
   }
 
   @override
   void dispose() {
-    _stop();
-    _retry?.cancel();
+    _again.cancel();
     super.dispose();
   }
 
-  /// While the server cannot be reached, this tries again by itself.
-  void _retrySoon() {
-    _retry?.cancel();
-    if (widget.shelves.failure is ServerUnreachable) {
-      _retry = Timer(retryDelay, () => unawaited(_load()));
+  Future<void> _tryAgain() async {
+    // What is in front, such as a video, needs the line more.
+    if (ModalRoute.of(context)?.isCurrent ?? true) {
+      await widget.shelves.retry();
     }
-  }
-
-  Future<void> _load() async {
-    await widget.shelves.load();
     if (mounted) {
-      _retrySoon();
+      _again = Timer(retryDelay, _tryAgain);
     }
   }
 
@@ -101,7 +93,7 @@ class _ShelvesViewState extends State<ShelvesView> {
     }
 
     if (!press.isRepeat) {
-      unawaited(_load());
+      unawaited(widget.shelves.load());
     }
     return true;
   }
@@ -229,7 +221,7 @@ class _ShelfViewState extends State<_ShelfView> {
 
   /// A row that failed is worth another try when the remote gets there.
   void _onFocus() {
-    if (widget.focusNode.hasFocus && widget.shelf.items.value == null && widget.shelf.failure != null) {
+    if (widget.focusNode.hasFocus && widget.shelf.items.value == null && widget.shelf.failure.value != null) {
       unawaited(widget.shelf.load());
     }
   }
@@ -237,20 +229,25 @@ class _ShelfViewState extends State<_ShelfView> {
   @override
   Widget build(BuildContext context) => Observe(
     widget.shelf.items,
-    builder: (context, items) => ShelfRow(
-      title: widget.title,
-      items: items,
-      shape: shapeOf(widget.shelf),
-      focusNode: widget.focusNode,
-      isAutofocused: widget.isAutofocused,
-      isCountingNew: widget.shelf.kind == ShelfKind.latest,
-      artwork: widget.artwork,
-      onHighlight: widget.onHighlight,
-      onSelect: widget.onSelect,
-      onHold: (item) => unawaited(showItemMenu(context, item)),
-      onPlay: (item) => playWithKey(context, item),
-      showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
-      onShowAll: _showAll,
+    builder: (context, items) => Observe(
+      widget.shelf.failure,
+      builder: (context, failure) => ShelfRow(
+        title: widget.title,
+        items: items,
+        failure: items == null && failure != null ? describeError(failure) : null,
+        onRetry: () => unawaited(widget.shelf.load()),
+        shape: shapeOf(widget.shelf),
+        focusNode: widget.focusNode,
+        isAutofocused: widget.isAutofocused,
+        isCountingNew: widget.shelf.kind == ShelfKind.latest,
+        artwork: widget.artwork,
+        onHighlight: widget.onHighlight,
+        onSelect: widget.onSelect,
+        onHold: (item) => unawaited(showItemMenu(context, item)),
+        onPlay: (item) => playWithKey(context, item),
+        showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
+        onShowAll: _showAll,
+      ),
     ),
   );
 

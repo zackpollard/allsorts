@@ -31,6 +31,8 @@ class ShelfRow extends StatelessWidget {
     this.isCountingNew = false,
     this.onShowAll,
     this.showAll = ShowAll.last,
+    this.failure,
+    this.onRetry,
   });
 
   /// Places held open while the items are still loading.
@@ -40,7 +42,7 @@ class ShelfRow extends StatelessWidget {
 
   final String title;
 
-  /// Null while loading.
+  /// Null while loading, and when that failed.
   final List<BaseItemDto>? items;
   final CardShape shape;
   final ValueChanged<BaseItemDto> onSelect;
@@ -64,6 +66,12 @@ class ShelfRow extends StatelessWidget {
   final VoidCallback? onShowAll;
   final ShowAll showAll;
 
+  /// Why there are no items.
+  final String? failure;
+
+  /// What select does while there are none.
+  final VoidCallback? onRetry;
+
   bool get _isAllFirst => onShowAll != null && showAll == ShowAll.first;
 
   int get _count => (items?.length ?? _placeholders) + (onShowAll == null || items == null ? 0 : 1);
@@ -76,7 +84,7 @@ class ShelfRow extends StatelessWidget {
 
   void _onSelect(int index) {
     if (items == null) {
-      return;
+      return onRetry?.call();
     }
 
     final item = _itemAt(index);
@@ -99,6 +107,7 @@ class ShelfRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CardShelf(
     title: title,
+    note: failure,
     count: _count,
     size: shape.size,
     focusNode: focusNode,
@@ -144,6 +153,7 @@ class CardShelf extends StatefulWidget {
     this.onPlay,
     this.onHighlight,
     this.idOf,
+    this.note,
     this.focusNode,
     this.isAutofocused = false,
     this.initialIndex = 0,
@@ -154,6 +164,9 @@ class CardShelf extends StatefulWidget {
   static double heightFor(Size size) => ShelfTitle.height + size.height + PictureCard.labelHeight + _bottomSpace;
 
   final String title;
+
+  /// See [ShelfTitle.note].
+  final String? note;
   final int count;
 
   /// Of the picture on each card.
@@ -181,7 +194,7 @@ class _CardShelfState extends State<CardShelf> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      ShelfTitle(widget.title, isActive: _hasFocus),
+      ShelfTitle(widget.title, note: widget.note, isActive: _hasFocus),
       CardRow(
         count: widget.count,
         extent: widget.size.width + Sizes.cardGap,
@@ -231,11 +244,14 @@ class _AllCard extends StatelessWidget {
 }
 
 class ShelfTitle extends StatelessWidget {
-  const ShelfTitle(this.title, {super.key, required this.isActive});
+  const ShelfTitle(this.title, {super.key, this.note, required this.isActive});
 
   static const height = 40.0;
 
   final String title;
+
+  /// What is wrong with the row.
+  final String? note;
 
   /// Whether the remote is in the row below.
   final bool isActive;
@@ -244,8 +260,11 @@ class ShelfTitle extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: height,
     padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-    child: Text(
-      title,
+    child: Text.rich(
+      TextSpan(
+        text: title,
+        children: [if (note case final String note) TextSpan(text: '   $note', style: TextStyles.small)],
+      ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyles.heading.copyWith(color: isActive ? Palette.text : Palette.textMuted),
