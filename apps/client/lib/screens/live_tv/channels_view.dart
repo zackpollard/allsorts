@@ -27,6 +27,7 @@ class ChannelsView extends StatefulWidget {
 class _ChannelsViewState extends State<ChannelsView> {
   late final Guide _guide = SessionScope.of(context).guide;
   final _bar = FocusNode();
+  final _list = GlobalKey<ChannelListState>();
 
   @override
   void dispose() {
@@ -66,6 +67,7 @@ class _ChannelsViewState extends State<ChannelsView> {
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: _onPress,
+    onNumber: (character) => unawaited(_list.currentState!.dial(character)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -90,7 +92,11 @@ class _ChannelsViewState extends State<ChannelsView> {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 17),
-            child: ChannelList(focusNode: widget.focusNode, onSelect: (channel) => selectChannel(context, channel)),
+            child: ChannelList(
+              key: _list,
+              focusNode: widget.focusNode,
+              onSelect: (channel) => selectChannel(context, channel),
+            ),
           ),
         ),
       ],

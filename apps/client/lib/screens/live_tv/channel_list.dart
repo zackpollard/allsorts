@@ -35,10 +35,10 @@ class ChannelList extends StatefulWidget {
   final bool isNarrow;
 
   @override
-  State<ChannelList> createState() => _ChannelListState();
+  State<ChannelList> createState() => ChannelListState();
 }
 
-class _ChannelListState extends State<ChannelList> {
+class ChannelListState extends State<ChannelList> {
   /// About what a screen shows.
   static const _page = 6;
 
@@ -116,12 +116,14 @@ class _ChannelListState extends State<ChannelList> {
     return true;
   }
 
-  Future<void> _dial(String first) async {
+  /// Goes to the channel with the number that begins with [first].
+  Future<void> dial(String first) async {
     final channel = await dialChannel(context, first: first);
     if (channel == null || !mounted) {
       return;
     }
 
+    widget.focusNode.requestFocus();
     if (!await _cursor.goToChannel(channel.id!) && mounted) {
       // It is not among the ones shown.
       _guide.filter.value = ChannelFilter.all;
@@ -138,7 +140,7 @@ class _ChannelListState extends State<ChannelList> {
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: _onPress,
-    onNumber: (character) => unawaited(_dial(character)),
+    onNumber: (character) => unawaited(dial(character)),
     child: EveryMinute(builder: (context, _) => _content()),
   );
 

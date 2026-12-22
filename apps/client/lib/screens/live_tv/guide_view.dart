@@ -340,85 +340,89 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final place = _cursor.place.value;
     final isAtNow = place.start == _cursor.earliest;
-    // Time runs from left to right in every language.
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: ProgrammeBand.height,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 30,
-                children: [
-                  Expanded(
-                    child: _total == 0
-                        ? const SizedBox()
-                        : ProgrammeBand(
-                            channel: _channel,
-                            programme: place.isOnChannel ? null : _cursor.cell?.programme,
-                          ),
-                  ),
-                  ButtonRow(
-                    focusNode: _bar,
-                    onPress: _onBarPress,
-                    actions: [
-                      RowAction(
-                        label: describeDay(place.start.toLocal(), today: _liveTv.now()),
-                        icon: AppIcons.date,
-                        onSelect: () => unawaited(_chooseDay()),
-                      ),
-                      if (!isAtNow)
+    return RemoteArea(
+      canFocus: false,
+      onPress: (_) => false,
+      onNumber: (character) => unawaited(_dial(character)),
+      // Time runs from left to right in every language.
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: ProgrammeBand.height,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 30,
+                  children: [
+                    Expanded(
+                      child: _total == 0
+                          ? const SizedBox()
+                          : ProgrammeBand(
+                              channel: _channel,
+                              programme: place.isOnChannel ? null : _cursor.cell?.programme,
+                            ),
+                    ),
+                    ButtonRow(
+                      focusNode: _bar,
+                      onPress: _onBarPress,
+                      actions: [
                         RowAction(
-                          label: t('now'),
-                          icon: AppIcons.now,
-                          onSelect: () {
-                            _cursor.goToNow();
-                            _grid.requestFocus();
-                          },
+                          label: describeDay(place.start.toLocal(), today: _liveTv.now()),
+                          icon: AppIcons.date,
+                          onSelect: () => unawaited(_chooseDay()),
                         ),
-                      RowAction(
-                        label: describeChannelFilter(_guide.filter.value),
-                        icon: AppIcons.filter,
-                        isOn: _guide.filter.value != ChannelFilter.all,
-                        onSelect: () => unawaited(_chooseChannels()),
-                      ),
-                      RowAction(
-                        label: t('channel_number'),
-                        icon: AppIcons.number,
-                        isIconOnly: true,
-                        onSelect: () => unawaited(_dial(null)),
-                      ),
-                      RowAction(
-                        label: t('guide_settings'),
-                        icon: AppIcons.settings,
-                        isIconOnly: true,
-                        onSelect: () => unawaited(showGuideSettings(context)),
-                      ),
-                    ],
-                  ),
-                ],
+                        if (!isAtNow)
+                          RowAction(
+                            label: t('now'),
+                            icon: AppIcons.now,
+                            onSelect: () {
+                              _cursor.goToNow();
+                              _grid.requestFocus();
+                            },
+                          ),
+                        RowAction(
+                          label: describeChannelFilter(_guide.filter.value),
+                          icon: AppIcons.filter,
+                          isOn: _guide.filter.value != ChannelFilter.all,
+                          onSelect: () => unawaited(_chooseChannels()),
+                        ),
+                        RowAction(
+                          label: t('channel_number'),
+                          icon: AppIcons.number,
+                          isIconOnly: true,
+                          onSelect: () => unawaited(_dial(null)),
+                        ),
+                        RowAction(
+                          label: t('guide_settings'),
+                          icon: AppIcons.settings,
+                          isIconOnly: true,
+                          onSelect: () => unawaited(showGuideSettings(context)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: RemoteArea(
-              focusNode: _grid,
-              isAutofocused: true,
-              onPress: _onPress,
-              onHold: _onHold,
-              onNumber: (character) => unawaited(_dial(character)),
-              onFocusChange: (hasFocus) {
-                _hasFocus = hasFocus;
-                _arrange();
-              },
-              child: _content(),
+            Expanded(
+              child: RemoteArea(
+                focusNode: _grid,
+                isAutofocused: true,
+                onPress: _onPress,
+                onHold: _onHold,
+                onFocusChange: (hasFocus) {
+                  _hasFocus = hasFocus;
+                  _arrange();
+                },
+                child: _content(),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

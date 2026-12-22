@@ -116,6 +116,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('works from the buttons above as well', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 200).open();
+      await ctx.press([up]);
+
+      await ctx.press(digits('15'));
+      await ctx.settle(const Duration(seconds: 3));
+      expect(find.text('Show 15-0'), findsOneWidget);
+
+      await ctx.press([down]);
+      expect(find.text('Show 16-0'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('back forgets it', (tester) async {
       final ctx = await LiveTvServer(tester, channels: 200).open();
 

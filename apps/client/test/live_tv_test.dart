@@ -61,6 +61,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('typing a number works from the buttons above as well', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 300).open(tab: LiveTvTab.channels);
+      await ctx.press([up]);
+
+      await ctx.press(digits('250'));
+      await ctx.settle(const Duration(seconds: 3));
+      expect(highlighted(tester), 'Channel 250');
+
+      await ctx.press([down]);
+      expect(highlighted(tester), 'Channel 251');
+      await ctx.finish();
+    });
+
     testWidgets('have a page with everything that is coming', (tester) async {
       final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
 
