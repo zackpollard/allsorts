@@ -252,6 +252,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackNotice.subtitlesSlow => t('player_notice_subtitles_slow'),
     PlaybackNotice.subtitlesFailed => t('player_notice_subtitles'),
     PlaybackNotice.speedRefused => t('player_notice_speed'),
+    PlaybackNotice.startMissed => t('player_notice_start'),
   });
 
   void _say(String text) => _services.toasts.show(Toast(text, subject: 'player'));

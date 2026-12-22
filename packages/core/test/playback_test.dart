@@ -114,6 +114,7 @@ class FakePlayer implements VideoPlayer {
 
   /// How many of the next players never finish a seek.
   int stuckSeeks = 0;
+  bool canSeek = true;
   Duration startsAt = Duration.zero;
 
   /// How many times opening fails before it works.
@@ -136,7 +137,9 @@ class FakePlayer implements VideoPlayer {
     }
 
     this.startBuffer = startBuffer;
-    final session = FakeSession(uri, this)..position = startsAt;
+    final session = FakeSession(uri, this)
+      ..position = startsAt
+      ..canSeek = canSeek;
     if (stuckSeeks > 0) {
       stuckSeeks--;
       session.holdSeek = Completer();

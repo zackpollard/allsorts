@@ -55,6 +55,10 @@ class GrowingSession implements PlayerSession {
   /// what there is. And only told to play first and to jump then, they show a picture at once.
   Duration? _start;
 
+  /// Whether it plays from somewhere else than was asked for, because the player would not go there.
+  bool get hasMissedStart => _hasMissedStart;
+  bool _hasMissedStart = false;
+
   GrowingList? _list;
   Future<void>? _reading;
   DateTime? _readAt;
@@ -153,8 +157,26 @@ class GrowingSession implements PlayerSession {
     await _inner?.play();
     if (_start case final Duration start) {
       _start = null;
-      // Where this fails, the player still shows something, and says itself what.
-      await _seekInPlayer(start).onError<PlayerException>((_, _) {});
+      final askedAt = _now();
+      var isThere = await _goToStart(start);
+      // One that thought about it for so long had its chance.
+      if (!isThere && _now().difference(askedAt) < seekLimit) {
+        await Future<void>.delayed(growingSecondTryDelay);
+        isThere = await _goToStart(start);
+      }
+      // Of a channel that was just opened, any place near live will do.
+      _hasMissedStart = !isThere && (_from != null || start > Duration.zero);
+    }
+  }
+
+  /// Where this fails, the player still shows something, and says itself what.
+  Future<bool> _goToStart(Duration start) async {
+    try {
+      _requireOpen();
+      await _seekInPlayer(start);
+      return true;
+    } on PlayerException {
+      return false;
     }
   }
 

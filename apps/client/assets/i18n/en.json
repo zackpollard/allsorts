@@ -555,6 +555,7 @@
   "player_notice_delivery": "Your server is converting this video",
   "player_notice_quality": "Slow connection, so the quality was lowered",
   "player_notice_speed": "This can only play at normal speed",
+  "player_notice_start": "This couldn't start at that point. Rewind to get there",
   "player_notice_subtitles": "The subtitles couldn't be loaded",
   "player_notice_subtitles_slow": "Your server is preparing the subtitles, which can take a few minutes",
   "playlist": "Playlist",

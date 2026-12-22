@@ -21,7 +21,7 @@ import 'video_extras.dart';
 
 enum PlaybackPhase { loading, playing, paused, ended, failed, stopped }
 
-enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesSlow, subtitlesFailed, speedRefused }
+enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesSlow, subtitlesFailed, speedRefused, startMissed }
 
 /// What is known about a video in HDR on this screen.
 enum _HdrLook {
@@ -880,6 +880,9 @@ class Playback {
     _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
     unawaited(_reporter.start(_snapshot(_plan!)));
     unawaited(_applySpeed());
+    if (_session case GrowingSession(hasMissedStart: true)) {
+      _notices.add(PlaybackNotice.startMissed);
+    }
     // A seek made while loading moved the position after it was used.
     if (position.value != _openedAt) {
       unawaited(seekTo(position.value));

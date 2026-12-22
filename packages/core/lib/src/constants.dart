@@ -117,6 +117,10 @@ const liveBitrateSpan = Duration(seconds: 30);
 const incomingSpan = Duration(seconds: 12);
 const shortestIncomingSpan = Duration(seconds: 4);
 
+/// A player that will not go to where such a video should start may still be busy with starting. This long after, it
+/// is asked once more.
+const growingSecondTryDelay = Duration(milliseconds: 500);
+
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 

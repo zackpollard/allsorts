@@ -170,6 +170,23 @@ void main() {
     });
   }
 
+  test('says so when a recording starts elsewhere than it should', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext(capabilities: _seekingCapabilities);
+      ctx.player
+        ..canSeek = false
+        ..startsAt = at(108);
+
+      unawaited(ctx.sut.start(_recording));
+      await timers.elapse(growingSecondTryDelay);
+      await ctx.advance(at(1));
+
+      expect((ctx.phase, ctx.sut.position.value), (PlaybackPhase.playing, at(109)));
+      expect(ctx.notices, [PlaybackNotice.startMissed]);
+    });
+  });
+
   test('goes nowhere in a recording that has only just begun', () async {
     final ctx = newContext(capabilities: _seekingCapabilities);
     (ctx.relay! as FakeRelay).seconds = List.filled(3, 3);

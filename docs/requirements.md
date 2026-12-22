@@ -27,6 +27,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - A programme that has a recording planned counts as being recorded as soon as it is on. The server never says when a recording begins, and lists it only some seconds later. Until then the client keeps asking for up to 10 seconds. After that it says that this is live, and plays it live.
 - A film that was recorded before gets the new recording as another version of it. The server leaves that version out of its list of running recordings, and gives it no date. The client finds it by its timer, and it behaves like any other.
 - The time line covers the whole programme and marks how much has been recorded, which keeps growing. Right after opening, the server is still handing over what it recorded before, for up to half a minute. The line has its full length from the start all the same.
+- A player that refuses to go to the beginning is asked once more. If that does not work either, the client says so, because the video then plays from somewhere near live. The same goes for a place that someone left the recording at.
 - "Go to live" gets there during that half minute too. It goes as far as it can at once, and on to live when the rest is there.
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.

@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:test/test.dart';
 
 import 'growing_list_test.dart' show newList;
+import 'fakes.dart' show HeldTimers;
 import 'playback_test.dart' show FakePlayer;
 
 /// Holds the server's list, and reads the one offered to the player.
@@ -234,6 +235,88 @@ void main() {
         expect(ctx.player.current.log, ['prepare', 'play', 'seek 0', 'pause', 'play']);
       });
     }
+
+    group('when the player does not go to where it should start', () {
+      /// Starts it with a player that jumps only once [works], if at all.
+      Future<GrowingSession> start(_Context ctx, {Duration? from, Duration? to, bool works = false}) async {
+        final timers = HeldTimers();
+        return timers.run(() async {
+          final sut = ctx.session(canPlayerSeek: true, from: from);
+          await sut.prepare();
+          if (to != null) {
+            await sut.seek(to);
+          }
+          ctx.player.current.canSeek = false;
+          final playing = sut.play();
+          await pumpEventQueue();
+          ctx.player.current.canSeek = works;
+          await timers.elapse(growingSecondTryDelay);
+          await playing;
+          return sut;
+        });
+      }
+
+      test('asks it once more', () async {
+        final ctx = _Context();
+
+        final sut = await start(ctx, from: at(30), works: true);
+
+        expect(ctx.player.current.log, ['prepare', 'play', 'seek 30', 'seek 30']);
+        expect(sut.hasMissedStart, isFalse);
+      });
+
+      test('leaves it alone once it is closed', () async {
+        final ctx = _Context();
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final sut = ctx.session(canPlayerSeek: true, from: at(30));
+          await sut.prepare();
+          ctx.player.current.canSeek = false;
+          final playing = sut.play();
+          await pumpEventQueue();
+
+          await sut.close();
+          await timers.elapse(growingSecondTryDelay);
+          await playing;
+        });
+
+        expect(ctx.player.current.log, ['prepare', 'play', 'seek 30', 'close']);
+      });
+
+      test('does not wait twice for one that never answers', () async {
+        final ctx = _Context();
+        final sut = ctx.session(canPlayerSeek: true, from: at(30));
+        await sut.prepare();
+        final answer = Completer<void>();
+        ctx.player.current
+          ..canSeek = false
+          ..holdSeek = answer;
+
+        final playing = sut.play();
+        await pumpEventQueue();
+        ctx.now = ctx.now.add(seekLimit);
+        answer.complete();
+        await playing;
+
+        expect(ctx.player.current.log, ['prepare', 'play', 'seek 30']);
+        expect(sut.hasMissedStart, isTrue);
+      });
+
+      for (final (name, from, to, isMissed) in [
+        ('a recording', Duration.zero, null, true),
+        ('a channel, where any place near live will do', null, null, false),
+        ('a channel that was wound forward while it opened', null, at(40), true),
+      ]) {
+        test('plays on, and ${isMissed ? 'says so' : 'says nothing'}, for $name', () async {
+          final ctx = _Context();
+
+          final sut = await start(ctx, from: from, to: to);
+
+          expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), hasLength(2));
+          expect(sut.hasMissedStart, isMissed);
+        });
+      }
+    });
 
     test('starts where someone jumped to while it was paused', () async {
       final ctx = _Context();
