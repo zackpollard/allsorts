@@ -58,14 +58,16 @@ Future<void> shuffleItem(BuildContext context, BaseItemDto item) {
       : playLineup(context, session.lineups.shuffled(item));
 }
 
-/// Plays a lineup once the server has said what is in it, unless someone went elsewhere meanwhile.
+/// Plays a lineup once the server has said what is in it, unless someone went elsewhere or chose something else
+/// meanwhile.
 Future<void> playLineup(BuildContext context, Future<Lineup> request) async {
   final player = SessionScope.of(context).player;
   final toasts = ServicesScope.of(context).toasts;
   final page = ModalRoute.of(context);
+  final asked = player.ask();
   await attempt(context, () async {
     final lineup = await request;
-    if (!(page?.isCurrent ?? true)) {
+    if (asked != player.asked.value || !(page?.isCurrent ?? true)) {
       return;
     }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
@@ -7,10 +9,12 @@ import 'package:client/screens/music/music_sign.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
+import 'package:client/screens/play_item.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'music_server.dart';
@@ -394,6 +398,62 @@ void main() {
       expect(ctx.session.music.song.value?.id, 's1');
       await ctx.press([LogicalKeyboardKey.mediaStop]);
       expect(ctx.session.music.song.value, isNull);
+      await ctx.finish();
+    });
+  });
+
+  group('songs on their way', () {
+    Future<(TestContext, Completer<Object?>)> ask(WidgetTester tester) async {
+      final ctx = TestContext(tester, MusicServer().all());
+      await ctx.start();
+      final songs = ctx.server.answers['GET /Items'] = Completer<Object?>();
+      unawaited(ctx.session.music.play(BaseItemDto(newAlbum(1))));
+      await ctx.settle();
+      expect(find.text(t('music_loading')), findsOneWidget);
+      return (ctx, songs);
+    }
+
+    testWidgets('stay away once someone else is there', (tester) async {
+      final (ctx, songs) = await ask(tester);
+      final session = ctx.session;
+
+      await ctx.services.accounts.activate(null);
+      await ctx.settle();
+      songs.complete(newPage([newSong(1)]));
+      // As does a channel that had to be looked up first.
+      unawaited(session.player.play(BaseItemDto(newFilm(1))));
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('give way to a playlist that was chosen after them', (tester) async {
+      final (ctx, songs) = await ask(tester);
+      final films = ctx.server.answers['GET /Playlists/list/Items'] = Completer<Object?>();
+
+      unawaited(
+        playItem(tester.element(find.byType(ItemCard).first), const BaseItemDto({'Id': 'list', 'Type': 'Playlist'})),
+      );
+      songs.complete(newPage([newSong(1)]));
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, isEmpty);
+      films.complete(newPage([newFilm(1)]));
+      await ctx.settle();
+
+      expect(ctx.session.player.state.value.item?.id, 'm1');
+      await ctx.finish();
+    });
+
+    testWidgets('are called off with Stop', (tester) async {
+      final (ctx, songs) = await ask(tester);
+
+      await ctx.press([LogicalKeyboardKey.mediaStop]);
+      expect(find.text(t('music_loading')), findsNothing);
+      songs.complete(newPage([newSong(1)]));
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, isEmpty);
       await ctx.finish();
     });
   });

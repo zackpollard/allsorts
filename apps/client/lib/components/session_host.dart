@@ -73,7 +73,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     unawaited(_session.events.close());
     _ticker?.cancel();
     _refresh?.cancel();
-    unawaited(_player.stop());
+    unawaited(_player.close());
     unawaited(_session.theme.stop());
     super.dispose();
   }
@@ -229,7 +229,8 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
 
   /// The keys for music work wherever someone is. The video screen takes them before they get here.
   bool _onPress(RemotePress press) {
-    if (_music.song.value == null) {
+    final canCallOff = _music.isFetching.value && press.key == RemoteKey.stop;
+    if (_music.song.value == null && !canCallOff) {
       return false;
     }
 

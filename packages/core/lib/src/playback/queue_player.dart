@@ -119,8 +119,10 @@ class QueuePlayer {
   /// Every request to play takes a new number. Work that finds its number is old gives up.
   int _attempt = 0;
 
-  /// Counts what was asked for, because a [director] is asked only after looking up what comes next.
-  int _requests = 0;
+  /// Goes up with everything someone asks to play, and when they stop. Whoever has to look something up first takes a
+  /// number with [ask], and plays only while nobody has asked for anything since.
+  final asked = Observable(0);
+  bool _isClosed = false;
   Duration _from = Duration.zero;
   TrackChoice _tracks = const TrackChoice();
 
@@ -166,12 +168,14 @@ class QueuePlayer {
     }
   }
 
+  int ask() => ++asked.value;
+
   /// Plays an item, followed by whatever belongs after it, such as later episodes.
   Future<void> play(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
+    final request = ask();
     if (director != null) {
-      final request = ++_requests;
       final following = await _getFollowing(item);
-      return request == _requests ? playAll([item, ...following], from: from, tracks: tracks) : null;
+      return request == asked.value ? playAll([item, ...following], from: from, tracks: tracks) : null;
     }
 
     _stillWatching.begin();
@@ -207,7 +211,7 @@ class QueuePlayer {
       return;
     }
 
-    _requests++;
+    ask();
     if (director case final PlaybackDirector director) {
       return director.play(items, start: start, from: from, tracks: tracks, isShuffled: isShuffled);
     }
@@ -353,7 +357,12 @@ class QueuePlayer {
     return canGoOn ? playback.retry() : _open(from: _from, tracks: _tracks);
   }
 
-  Future<void> stop() async {
+  Future<void> stop() {
+    ask();
+    return _end();
+  }
+
+  Future<void> _end() async {
     _attempt++;
     offer.value = null;
     chapters.value = const [];
@@ -363,6 +372,12 @@ class QueuePlayer {
     await playback.stop();
     // Someone with only the TV's own remote could not undo what a phone did to the sound.
     playback.volume.value = const PlaybackVolume();
+  }
+
+  /// For when this person is no longer the one here. What they asked for just before stays silent too.
+  Future<void> close() {
+    _isClosed = true;
+    return stop();
   }
 
   /// The TV takes the player away from hidden apps, so give it back in good order.
@@ -413,6 +428,10 @@ class QueuePlayer {
     bool isFirst = false,
     bool isPaused = false,
   }) async {
+    if (_isClosed) {
+      return;
+    }
+
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
     _from = from;
@@ -653,7 +672,7 @@ class QueuePlayer {
     // The announced one may be taken out of the queue.
     final isOver = queue.current == _ended && queue.after == null;
     if (state.value.phase == QueuePhase.upNext && isOver) {
-      unawaited(stop());
+      unawaited(_end());
     }
   }
 
@@ -666,7 +685,7 @@ class QueuePlayer {
     }
 
     if (next == null) {
-      unawaited(stop());
+      unawaited(_end());
       return;
     }
 

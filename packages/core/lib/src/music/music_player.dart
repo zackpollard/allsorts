@@ -35,6 +35,7 @@ class MusicPlayer {
        _logger = logger,
        _random = random ?? Random() {
     _player.state.listen(_onPlayer);
+    _player.asked.listen((_) => isFetching.value = false);
     events.where((event) => event.type == SessionMessageType.userDataChanged).listen(_onUserData);
   }
 
@@ -63,14 +64,10 @@ class MusicPlayer {
   /// Whether the songs that were asked for are still on their way.
   final isFetching = Observable(false);
 
-  /// Every request to play takes a new number. Late songs for an older one are dropped.
-  int _request = 0;
   int _marks = 0;
   BaseItemDto? _item;
   String? _entryId;
 
-  /// The video that plays instead of music.
-  String? _watchedId;
   String? _lyricsId;
 
   /// The song whose lyrics turned out not to be there.
@@ -108,14 +105,10 @@ class MusicPlayer {
   }
 
   /// Plays a list that is all here, such as the tracks of an album.
-  Future<void> playAll(List<BaseItemDto> songs, {int start = 0}) {
-    _begin();
-    return _player.playAll(songs, start: start);
-  }
+  Future<void> playAll(List<BaseItemDto> songs, {int start = 0}) => _player.playAll(songs, start: start);
 
   /// Plays a long list from one song on. That song starts at once, the rest of the queue follows.
   Future<void> playFrom(PagedList<BaseItemDto> list, int index) async {
-    final request = _begin();
     var first = index;
     while (index - first < _songsBefore && list[first - 1] != null) {
       first--;
@@ -126,12 +119,13 @@ class MusicPlayer {
     }
 
     final started = _player.playAll(songs, start: index - first);
+    final request = _player.asked.value;
     final entry = _player.queue.state.value.current;
     var next = first + songs.length;
     while (next - first < queueLimit) {
       await list.ensure(next);
       final more = _collect(list, from: next, limit: queueLimit - (next - first));
-      if (more.isEmpty || request != _request || !_player.queue.state.value.entries.contains(entry)) {
+      if (more.isEmpty || request != _player.asked.value || !_player.queue.state.value.entries.contains(entry)) {
         break;
       }
 
@@ -159,13 +153,15 @@ class MusicPlayer {
       return play(item);
     }
 
+    final request = _player.asked.value;
     final songs = await _get(() => _music.getSongs(item));
     if (songs == null) {
       return;
     }
 
     if (song.value == null) {
-      return _player.playAll(songs);
+      // The music came to its end, unless someone stopped it or started a video.
+      return request == _player.asked.value ? _player.playAll(songs) : null;
     }
 
     isNext ? _player.queue.addNext(songs) : _player.queue.add(songs);
@@ -207,16 +203,11 @@ class MusicPlayer {
     return changed.isNotEmpty && changed.every((data) => _heard.contains(data.itemId));
   }
 
-  int _begin() {
-    isFetching.value = false;
-    return ++_request;
-  }
-
   Future<List<BaseItemDto>?> _fetch(Future<List<BaseItemDto>> Function() load) async {
-    final request = _begin();
+    final request = _player.ask();
     isFetching.value = true;
     final songs = await _get(load);
-    if (request != _request) {
+    if (request != _player.asked.value) {
       return null;
     }
 
@@ -256,12 +247,6 @@ class MusicPlayer {
 
   void _onPlayer(QueuePlayerState state) {
     final heard = (state.item?.isHeard ?? false) ? state.item : null;
-    final watchedId = heard == null ? state.item?.id : null;
-    if (watchedId != null && watchedId != _watchedId) {
-      // Songs that are still on their way must not end the video that was started meanwhile.
-      _begin();
-    }
-    _watchedId = watchedId;
     final queue = _player.queue.state.value;
     final entryId = heard == null ? null : queue.current?.id;
     // What was marked since is only on [song], so take the item over only when it is a new one.

@@ -150,19 +150,42 @@ void main() {
     });
   });
 
-  test('songs that arrive after a video was started do not end it', () async {
-    final ctx = _Context();
-    ctx.addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
-    final late = Completer<Object?>();
-    ctx.server.answers['GET /Items'] = late;
+  group('songs that arrive late are dropped when meanwhile', () {
+    for (final (name, act, playing) in <(String, Future<void> Function(_Context), String?)>[
+      ('a video was started', (ctx) => ctx.player.play(ctx.songs.last), 's9'),
+      ('something heard was started elsewhere', (ctx) => ctx.player.playAll([ctx.songs[1]]), 's2'),
+      ('someone stopped', (ctx) => ctx.player.stop(), null),
+      ('someone else signed in', (ctx) => ctx.player.close(), null),
+    ]) {
+      test(name, () async {
+        final ctx = _Context()..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+        final late = Completer<Object?>();
+        ctx.server.answers['GET /Items'] = late;
 
-    final first = ctx.sut.play(_album);
-    await ctx.player.play(ctx.songs.last);
-    late.complete(newPage([ctx.songs.first.json]));
-    await first;
+        final first = ctx.sut.play(_album);
+        await act(ctx);
+        expect(ctx.sut.isFetching.value, isFalse);
+        late.complete(newPage([ctx.songs.first.json]));
+        await first;
 
-    expect(ctx.playing, 's9');
-    expect(ctx.sut.isFetching.value, isFalse);
+        expect(ctx.playing, playing);
+        expect(ctx.device.sessions, hasLength(playing == null ? 0 : 1));
+      });
+    }
+
+    test('but not when the music before them came to its end', () async {
+      final ctx = _Context();
+      await ctx.sut.playAll([ctx.songs[1]]);
+      final late = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = late;
+
+      final next = ctx.sut.play(_album);
+      await ctx.finishSong();
+      late.complete(newPage([ctx.songs.first.json]));
+      await next;
+
+      expect(ctx.playing, 's1');
+    });
   });
 
   test('playMix plays what the server mixed', () async {
@@ -246,6 +269,20 @@ void main() {
         expect(ctx.notices, [notice]);
       });
     }
+
+    test('starts nothing when a video was started before the songs came', () async {
+      final ctx = _Context()..addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+      await ctx.sut.playAll([ctx.songs[1]]);
+      final late = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = late;
+
+      final adding = ctx.sut.addToQueue(_album);
+      await ctx.player.play(ctx.songs.last);
+      late.complete(newPage([ctx.songs.first.json]));
+      await adding;
+
+      expect(ctx.playing, 's9');
+    });
 
     test('plays when nothing does', () async {
       final ctx = _Context();

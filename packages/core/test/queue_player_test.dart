@@ -141,6 +141,17 @@ void main() {
       expect(ctx.sut.queue.state.value.entries, hasLength(1));
     });
 
+    test('stays silent once nobody is signed in here any more', () async {
+      final ctx = TestContext();
+      await ctx.sut.close();
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.playAll([BaseItemDto(newItem('e2'))]);
+
+      expect(ctx.sut.isIdle, isTrue);
+      expect(ctx.player.sessions, isEmpty);
+    });
+
     test('says so when the item cannot be fetched, and tries that one again', () async {
       final ctx = TestContext();
       ctx.server.answers['GET /Items/e1'] = const Sequence([ServerUnreachable(''), 404]);
