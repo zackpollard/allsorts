@@ -1183,6 +1183,101 @@ void main() {
       expect(ctx.sut.group.value?.isLost, isTrue);
     });
 
+    for (final (what, answer) in [('is lost', const ServerUnreachable('')), ('comes too early for the server', 503)]) {
+      check('and a first request that $what do not cost the group', (ctx) async {
+        await ctx.watch();
+        // The first one was for entering.
+        ctx.server.answers['POST /SyncPlay/Join'] = Sequence([204, answer, 204]);
+        ctx.line
+          ..drop()
+          ..open();
+        await ctx.time.settle();
+        expect(ctx.sut.group.value!.isLost, isTrue);
+
+        await ctx.time.pass(reconnectDelays.first);
+        await ctx.welcome();
+
+        expect(ctx.sut.group.value!.isLost, isFalse);
+        expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost, GroupNoticeKind.returned]);
+      });
+    }
+
+    check('twice in a row is still no reason to give up', (ctx) async {
+      await ctx.watch();
+      ctx.line
+        ..drop()
+        ..open();
+      await ctx.time.settle();
+
+      ctx.line.drop();
+      await ctx.time.pass(const Duration(seconds: 4));
+      expect(ctx.asked.where((request) => request == 'Join'), hasLength(2));
+      ctx.line.open();
+      await ctx.time.settle();
+      await ctx.welcome();
+
+      expect(ctx.asked.where((request) => request == 'Join'), hasLength(3));
+      expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost, GroupNoticeKind.returned]);
+    });
+
+    check('while entering ends that at once', (ctx) async {
+      final entering = ctx.sut.join('g1');
+      await ctx.time.settle();
+
+      ctx.line.drop();
+      await entering;
+
+      expect(ctx.notices, [GroupNoticeKind.failed]);
+      expect(ctx.sut.isEntering.value, isFalse);
+    });
+
+    check('to a server that never lets anyone back in is given up in the end', (ctx) async {
+      await ctx.watch();
+      ctx.server.answers['POST /SyncPlay/Join'] = 503;
+
+      ctx.line
+        ..drop()
+        ..open();
+      await ctx.time.pass(groupReturnLimit + reconnectDelays.last);
+      final asked = ctx.asked.length;
+      await ctx.time.pass(const Duration(minutes: 5));
+
+      expect(ctx.sut.group.value, isNull);
+      expect(ctx.notices.last, GroupNoticeKind.over);
+      expect(ctx.asked, hasLength(asked));
+    });
+
+    check('at the end of a video does not cost the group, although the next one starts alone', (ctx) async {
+      await ctx.watch(from: const Duration(minutes: 19, seconds: 55));
+      ctx.server.answers['POST /SyncPlay/NextItem'] = const ServerUnreachable('');
+      ctx.device.current.end();
+      await ctx.time.settle();
+
+      ctx.line.drop();
+      await ctx.time.settle();
+      expect(ctx.player.playback.state.value.item!.id, 'b');
+      ctx.line.open();
+      await ctx.time.settle();
+      await ctx.welcome();
+
+      expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost, GroupNoticeKind.returned]);
+    });
+
+    check('and a viewer who leaves on the way back stay out', (ctx) async {
+      await ctx.watch();
+      ctx.line
+        ..drop()
+        ..open();
+      await ctx.time.settle();
+
+      await ctx.sut.leave();
+      await ctx.welcome();
+
+      expect(ctx.sut.group.value, isNull);
+      expect(ctx.asked.last, 'Leave');
+      expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost, GroupNoticeKind.left]);
+    });
+
     check('for too long is the end of it', (ctx) async {
       await ctx.watch();
 

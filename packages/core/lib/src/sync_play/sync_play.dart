@@ -13,6 +13,7 @@ import '../playback/playback_director.dart';
 import '../playback/queue_player.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
+import '../retry.dart';
 import 'group_follower.dart';
 import 'group_requests.dart';
 import 'group_settings.dart';
@@ -132,7 +133,10 @@ class SyncPlay implements PlaybackDirector {
   final isEntering = Observable(false);
   final _notices = StreamController<GroupNotice>.broadcast(sync: true);
   List<void Function()> _stops = const [];
-  Completer<bool>? _answer;
+
+  /// Completes with how entering went: joined, or why not. It is [GroupNoticeKind.failed] without a word from the
+  /// server.
+  Completer<GroupNoticeKind>? _answer;
   Timer? _measuring;
   Timer? _refusal;
   int _expected = 0;
@@ -141,6 +145,7 @@ class SyncPlay implements PlaybackDirector {
   /// Orders from before we joined can still be on their way.
   DateTime? _joinedAt;
   _Loss? _loss;
+  final _returning = Retry();
   int _returns = 0;
   Duration _returnedAt = Duration.zero;
 
@@ -161,16 +166,13 @@ class SyncPlay implements PlaybackDirector {
     _stops = [
       () => unawaited(commands.cancel()),
       () => unawaited(updates.cancel()),
-      _events.isConnected.listen((isConnected) => isConnected ? unawaited(_return()) : _lose()),
+      _events.isConnected.listen((isConnected) => isConnected ? _returning.begin(_return) : _lose()),
     ];
   }
 
   void stop() {
     for (final stop in _stops) {
       stop();
-    }
-    if (_isWaitingToEnter) {
-      _answer!.complete(false);
     }
     _forget();
   }
@@ -180,19 +182,22 @@ class SyncPlay implements PlaybackDirector {
 
   /// A new group starts with what plays here.
   Future<void> create(String name) async {
-    if (await _enter((api) => api.syncPlayCreateGroup(body: NewGroupRequestDto.of(groupName: name)))) {
+    final outcome = await _enter((api) => api.syncPlayCreateGroup(body: NewGroupRequestDto.of(groupName: name)));
+    if (outcome == GroupNoticeKind.joined) {
       await _share();
     }
   }
 
   /// A group with nothing to watch takes over what plays here.
   Future<void> join(String id) async {
-    if (await _join(id) && group.value?.activity == GroupStateType.idle) {
+    final outcome = await _enter((api) => _askToJoin(api, id));
+    if (outcome == GroupNoticeKind.joined && group.value?.activity == GroupStateType.idle) {
       await _share();
     }
   }
 
-  Future<bool> _join(String id) => _enter((api) => api.syncPlayJoinGroup(body: JoinGroupRequestDto.of(groupId: id)));
+  Future<void> _askToJoin(SyncPlayApi api, String id) =>
+      api.syncPlayJoinGroup(body: JoinGroupRequestDto.of(groupId: id));
 
   /// What plays here goes on alone.
   Future<void> leave() async {
@@ -201,9 +206,10 @@ class SyncPlay implements PlaybackDirector {
       return;
     }
 
+    final isIn = !current.isLost || _isWaitingToEnter;
     _forget();
     _tell(GroupNoticeKind.left, current.name);
-    if (!current.isLost) {
+    if (isIn) {
       await _requests.send((api) => api.syncPlayLeaveGroup());
     }
   }
@@ -211,9 +217,9 @@ class SyncPlay implements PlaybackDirector {
   /// Back to the video of the group after leaving only that.
   void comeBack() => _follower.comeBack();
 
-  Future<bool> _enter(Future<void> Function(SyncPlayApi api) request) async {
+  Future<GroupNoticeKind> _enter(Future<void> Function(SyncPlayApi api) request) async {
     if (isEntering.value) {
-      return false;
+      return GroupNoticeKind.failed;
     }
 
     isEntering.value = true;
@@ -221,28 +227,23 @@ class SyncPlay implements PlaybackDirector {
     try {
       // No order may arrive before the server's time is known.
       await _clock.start();
-      if (answer.isCompleted) {
-        return false;
-      }
-
-      if (!await _requests.send(request)) {
-        if (!answer.isCompleted) {
-          _refuse(GroupNoticeKind.failed);
-        }
-        return false;
-      }
-
-      final isIn = await answer.future.timeout(groupAnswerLimit, onTimeout: () => false);
-      if (!isIn && !answer.isCompleted) {
+      if (!answer.isCompleted && !await _requests.send(request)) {
         _refuse(GroupNoticeKind.failed);
-        // A group must not wait for a member that does not know it is one.
-        await _requests.send((api) => api.syncPlayLeaveGroup());
       }
-      return isIn;
+
+      return await answer.future.timeout(
+        groupAnswerLimit,
+        onTimeout: () async {
+          _refuse(GroupNoticeKind.failed);
+          // A group must not wait for a member that does not know it is one.
+          await _requests.send((api) => api.syncPlayLeaveGroup());
+          return GroupNoticeKind.failed;
+        },
+      );
     } on Exception catch (error, stack) {
       _logger.error('Could not enter the group', error, stack);
       _refuse(GroupNoticeKind.failed);
-      return false;
+      return GroupNoticeKind.failed;
     } finally {
       _answer = null;
       isEntering.value = false;
@@ -265,7 +266,7 @@ class SyncPlay implements PlaybackDirector {
     _measuring = Timer.periodic(clockInterval, (_) => unawaited(_measure()));
     unawaited(_ping());
     if (_isWaitingToEnter) {
-      _answer!.complete(true);
+      _answer!.complete(GroupNoticeKind.joined);
     }
     _tell(loss == null ? GroupNoticeKind.joined : GroupNoticeKind.returned, group.value!.name);
   }
@@ -346,9 +347,11 @@ class SyncPlay implements PlaybackDirector {
 
   /// On the way back into a group that was lost nobody asked, so only the outcome is told.
   void _refuse(GroupNoticeKind reason) {
-    if (_isWaitingToEnter) {
-      _answer!.complete(false);
+    if (!_isWaitingToEnter) {
+      return;
     }
+
+    _answer!.complete(reason);
     if (_loss == null) {
       _tell(reason);
     }
@@ -408,6 +411,10 @@ class SyncPlay implements PlaybackDirector {
   }
 
   void _forget() {
+    if (_isWaitingToEnter) {
+      _answer!.complete(GroupNoticeKind.failed);
+    }
+    _returning.cancel();
     _detach();
     _loss = null;
     group.value = null;
@@ -425,36 +432,50 @@ class SyncPlay implements PlaybackDirector {
 
   /// The server takes us out of the group the moment the line drops. What plays here goes on.
   void _lose() {
+    _returning.cancel();
+    _refuse(GroupNoticeKind.failed);
     final current = group.value;
     if (current == null || current.isLost) {
       return;
     }
 
-    _loss = _Loss(at: _steady(), entryId: _player.queue.state.value.current?.id, wasAside: _follower.isAside.value);
+    final wasAside = _follower.isAside.value;
     _detach();
+    // Only now, because a video that is over makes way for the next one when nobody else decides.
+    _loss = _Loss(at: _steady(), entryId: _player.queue.state.value.current?.id, wasAside: wasAside);
     group.value = current.copyWith(isLost: true);
     _tell(GroupNoticeKind.lost, current.name);
   }
 
-  Future<void> _return() async {
+  /// Returns whether that is settled, one way or the other.
+  Future<bool> _return() async {
     final loss = _loss;
     final current = group.value;
     if (loss == null || current == null) {
-      return;
+      return true;
     }
 
     final now = _steady();
-    _returns = now - _returnedAt > groupReturnLimit ? 1 : _returns + 1;
-    _returnedAt = now;
+    if (now - _returnedAt > groupReturnLimit) {
+      _returns = 0;
+    }
     final isElsewhere = _player.queue.state.value.current?.id != loss.entryId;
     // Each return makes the others wait, so a line that keeps dropping is reason to stop.
-    if (isElsewhere || now - loss.at > groupReturnLimit || _returns > groupReturns) {
-      return _drop();
+    if (isElsewhere || now - loss.at > groupReturnLimit || _returns == groupReturns) {
+      _drop();
+      return true;
     }
 
-    if (!await _join(current.id) && identical(_loss, loss)) {
+    final outcome = await _enter((api) async {
+      await _askToJoin(api, current.id);
+      _returns++;
+      _returnedAt = now;
+    });
+    final isRefused = outcome != GroupNoticeKind.joined && outcome != GroupNoticeKind.failed;
+    if (isRefused && identical(_loss, loss)) {
       _drop();
     }
+    return outcome != GroupNoticeKind.failed;
   }
 
   Future<void> _measure() async {
