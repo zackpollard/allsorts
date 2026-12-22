@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../observable.dart';
 import '../ports.dart';
+import 'server_connector.dart';
 
 class Account {
   const Account({
@@ -21,7 +22,7 @@ class Account {
       baseUrl = Uri.parse(json['baseUrl']! as String),
       userId = json['userId']! as String,
       userName = json['userName']! as String,
-      token = json['token']! as String,
+      token = json['token'] as String?,
       imageTag = json['imageTag'] as String?,
       pin = json['pin'] as String?;
 
@@ -30,7 +31,9 @@ class Account {
   final Uri baseUrl;
   final String userId;
   final String userName;
-  final String token;
+
+  /// Null once the server has ended the sign-in. The person stays, to sign in again.
+  final String? token;
 
   /// Names the profile picture's version. Null when there is no picture.
   final String? imageTag;
@@ -41,13 +44,22 @@ class Account {
 
   String get id => '$serverId/$userId';
 
-  Account copyWith({String? userName, String? token, String? Function()? imageTag, String? Function()? pin}) => Account(
+  bool get isSignedOut => token == null;
+
+  Account copyWith({
+    String? serverName,
+    Uri? baseUrl,
+    String? userName,
+    String? Function()? token,
+    String? Function()? imageTag,
+    String? Function()? pin,
+  }) => Account(
     serverId: serverId,
-    serverName: serverName,
-    baseUrl: baseUrl,
+    serverName: serverName ?? this.serverName,
+    baseUrl: baseUrl ?? this.baseUrl,
     userId: userId,
     userName: userName ?? this.userName,
-    token: token ?? this.token,
+    token: token == null ? this.token : token(),
     imageTag: imageTag == null ? this.imageTag : imageTag(),
     pin: pin == null ? this.pin : pin(),
   );
@@ -58,7 +70,7 @@ class Account {
     'baseUrl': '$baseUrl',
     'userId': userId,
     'userName': userName,
-    'token': token,
+    'token': ?token,
     'imageTag': ?imageTag,
     'pin': ?pin,
   };
@@ -69,7 +81,7 @@ class AccountStore {
   AccountStore(this._store, {bool isAskingWho = false}) : active = Observable(null) {
     all = Observable(_readAccounts());
     final last = this.last;
-    final needsAnswer = last != null && ((isAskingWho && all.value.length > 1) || last.pin != null);
+    final needsAnswer = last != null && ((isAskingWho && all.value.length > 1) || last.pin != null || last.isSignedOut);
     active.value = needsAnswer ? null : last;
   }
 
@@ -87,20 +99,22 @@ class AccountStore {
 
   /// Replaces an earlier sign-in of the same person, whose token the server has revoked.
   ///
-  /// [isProven] says a password or an approved code showed who this is, which also clears a PIN they
-  /// forgot. Anyone can sign in without a password, so then the PIN stays and is asked for.
+  /// [isProven] says a password or an approved code showed who this is, which lets them in without
+  /// their PIN. It also clears a PIN they forgot, unless they are here because the server signed them
+  /// out. Anyone can sign in without a password, so then the PIN is asked for.
   Future<void> signIn(Account account, {bool isProven = false}) async {
     final known = find(account.id);
-    final kept = isProven ? account : account.copyWith(pin: () => known?.pin);
+    final hasForgotten = isProven && !(known?.isSignedOut ?? false);
+    final kept = hasForgotten ? account : account.copyWith(pin: () => known?.pin);
     await _setAll([for (final other in all.value) other.id == account.id ? kept : other, if (known == null) kept]);
     await _store.write(_lastKey, kept.id);
-    active.value = kept.pin == null ? kept : null;
+    active.value = isProven || kept.pin == null ? kept : null;
   }
 
   /// Null asks who is watching. Ignores someone who was signed out while they entered their PIN.
   Future<void> activate(Account? account) async {
     final known = find(account?.id);
-    if (account != null && known == null) {
+    if (account != null && (known == null || known.isSignedOut)) {
       return;
     }
 
@@ -113,6 +127,26 @@ class AccountStore {
   /// Keeps new facts about someone signed in. Works on what is known now, not on the older [account].
   Future<void> update(Account account, Account Function(Account account) change) =>
       _setAll([for (final other in all.value) other.id == account.id ? change(other) : other]);
+
+  /// Remembers that the server has ended a sign-in, unless there is a newer one.
+  Future<void> expire(String token) async {
+    final wasActive = active.value?.token == token;
+    await _setAll([for (final other in all.value) other.token == token ? other.copyWith(token: () => null) : other]);
+    if (wasActive) {
+      await activate(null);
+    }
+  }
+
+  /// Everyone on [server] reaches it at its new address from now on. Whoever is watching starts over.
+  Future<void> moveServer(ServerInfo server) async {
+    await _setAll([
+      for (final other in all.value)
+        other.serverId == server.id ? other.copyWith(serverName: server.name, baseUrl: server.baseUrl) : other,
+    ]);
+    if (active.value?.serverId == server.id) {
+      active.value = find(active.value!.id);
+    }
+  }
 
   Future<void> remove(Account account) async {
     await _setAll([...all.value.where((other) => other.id != account.id)]);

@@ -1,4 +1,5 @@
 export 'src/accounts/account.dart';
+export 'src/accounts/moved_server.dart';
 export 'src/accounts/own_account.dart';
 export 'src/accounts/profile.dart';
 export 'src/accounts/server_address.dart';
@@ -34,6 +35,7 @@ export 'src/music/music.dart';
 export 'src/music/music_facts.dart';
 export 'src/music/music_player.dart';
 export 'src/music/music_query.dart';
+export 'src/plain_text.dart';
 export 'src/playback/capabilities.dart';
 export 'src/playback/chapters.dart';
 export 'src/playback/connection.dart';

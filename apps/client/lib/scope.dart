@@ -41,17 +41,19 @@ class Services {
 
   /// Ends a sign-in on the server too, but signs out here even when that fails.
   Future<void> signOut(Account account) async {
-    final client = createClient(account.baseUrl, token: account.token);
-    unawaited(
-      client.session.reportSessionEnded().onError<Exception>(
-        (error, _) => logger.debug('Server did not end the session: $error'),
-      ),
-    );
+    if (!account.isSignedOut) {
+      final client = createClient(account.baseUrl, token: account.token);
+      unawaited(
+        client.session.reportSessionEnded().onError<Exception>(
+          (error, _) => logger.debug('Server did not end the session: $error'),
+        ),
+      );
+    }
     await accounts.remove(account);
   }
 
-  /// Forgets a sign-in the server has ended. The server also answers 401 to things someone may not do,
-  /// so this asks about the sign-in itself.
+  /// Notices when the server has ended a sign-in. The server also answers 401 to things someone may
+  /// not do, so this asks about the sign-in itself.
   Future<void> checkSignIn(String token) async {
     final account = accounts.all.value.where((account) => account.token == token).firstOrNull;
     if (account == null || !_checking.add(token)) {
@@ -62,7 +64,7 @@ class Services {
       await createClient(account.baseUrl, token: token).user.getCurrentUser();
     } on RequestRejected catch (error) {
       if (error.isUnauthorized) {
-        await accounts.remove(account);
+        await accounts.expire(token);
       }
     } on ServerUnreachable catch (error) {
       logger.debug('Could not check the sign-in: $error');
@@ -109,7 +111,8 @@ class Session {
     logger: _services.logger,
   );
 
-  /// Loads the profile, and keeps the name and picture shown for this person up to date.
+  /// Loads the profile, again if the server could not be reached at first, and keeps the name and
+  /// picture shown for this person up to date.
   Future<void> loadProfile() async {
     profile.user.listen((user) {
       final known = _services.accounts.find(account.id);
@@ -122,6 +125,9 @@ class Session {
         );
       }
     });
+    events.isConnected.listen(
+      (isConnected) => isConnected && profile.user.value == null ? unawaited(profile.reload()) : null,
+    );
     await profile.load();
   }
 

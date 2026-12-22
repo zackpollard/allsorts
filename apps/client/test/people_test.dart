@@ -196,15 +196,15 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('someone the server has signed out is forgotten', (tester) async {
+  testWidgets('someone the server has signed out stays on the list', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
     ctx.server.answers['GET /Users/Me'] = 401;
 
     await ctx.services.checkSignIn('token-u1');
     await ctx.settle();
 
-    expect(ctx.services.accounts.all.value, isEmpty);
-    expect(find.byType(ConnectScreen), findsOneWidget);
+    expect(ctx.services.accounts.all.value.single.isSignedOut, isTrue);
+    expect(find.text('Signed out'), findsOneWidget);
     await ctx.finish();
   });
 

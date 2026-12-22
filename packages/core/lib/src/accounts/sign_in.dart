@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../plain_text.dart';
 import 'account.dart';
 import 'server_connector.dart';
 
@@ -24,6 +25,29 @@ class SignIn {
   Future<List<UserDto>> getPublicUsers() => _client.user.getPublicUsers();
 
   Future<bool> isQuickConnectEnabled() => _client.authentication.getQuickConnectEnabled();
+
+  /// What whoever runs the server has to say before someone signs in. Empty when that is nothing.
+  Future<String> getMessage() async => plainText((await _client.branding.getBrandingOptions()).loginDisclaimer ?? '');
+
+  /// Starts over for someone without their password. By default the server writes a PIN to a file on its own disk.
+  Future<ForgotPasswordResult> forgotPassword(String username) =>
+      _client.authentication.forgotPassword(body: ForgotPasswordDto.of(enteredUsername: username));
+
+  /// Makes the PIN from that file the new password. Returns null when it is not the right one.
+  Future<String?> redeemPin(String typed) async {
+    // The server compares capitals, and keeps the password the way it was sent.
+    final pin = typed.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+    try {
+      await _client.authentication.forgotPasswordPin(body: ForgotPasswordPinDto.of(pin: pin));
+      return pin;
+    } on RequestRejected catch (error) {
+      if (error.statusCode == 404) {
+        return null;
+      }
+
+      rethrow;
+    }
+  }
 
   /// Returns null when cancelled.
   Future<Account?> withPassword({required String username, required String password}) async => _finish(
@@ -53,7 +77,7 @@ class SignIn {
     );
     if (_isCancelled) {
       // The server has already ended an earlier sign-in of the same person here.
-      await _accounts.update(account, (known) => known.copyWith(token: account.token));
+      await _accounts.update(account, (known) => known.copyWith(token: () => account.token));
       return null;
     }
 

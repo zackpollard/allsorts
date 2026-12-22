@@ -1,0 +1,133 @@
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../components/dialog.dart';
+import '../components/question.dart';
+import '../i18n.dart';
+import '../scope.dart';
+import 'text_entry_screen.dart';
+
+enum _Answer { lookAgain, enterAddress, stay }
+
+/// Asks for the address of a server. Returns null when left with Back.
+Future<String?> enterAddress(BuildContext context, {String initial = '', String detail = ''}) => enterText(
+  context,
+  title: t('server_address'),
+  detail: detail,
+  initial: initial,
+  shortcuts: const ['https://', '192.168.', '.com', '.net', '.org', ':8096'],
+);
+
+/// Finds the server of [account] where it answers now. Servers move, because routers hand out new
+/// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up.
+Future<ServerInfo?> findServer(BuildContext context, Account account) async {
+  final names = {'server': account.serverName, 'address': '${account.baseUrl}'};
+  while (context.mounted) {
+    final server = await holdWhile(context, _look(context, account), text: t('server_looking', names));
+    if (!context.mounted) {
+      return null;
+    }
+
+    if (server != null && server.id != account.serverId) {
+      final isWanted = await confirm(
+        context,
+        question: t('server_replaced'),
+        detail: t('server_replaced_detail', {...names, 'other': server.name}),
+        yes: t('server_replaced_use'),
+      );
+      return isWanted ? server : null;
+    }
+
+    if (server != null && server.baseUrl == account.baseUrl) {
+      return server;
+    }
+
+    if (server != null) {
+      final isWanted = await confirm(
+        context,
+        question: t('server_moved', names),
+        detail: t('server_moved_detail', {'address': '${server.baseUrl}'}),
+        yes: t('server_moved_use'),
+      );
+      return isWanted && context.mounted ? await _move(context, server) : null;
+    }
+
+    final answer = await askQuestion(
+      context,
+      title: t('server_silent', names),
+      detail: t('server_silent_detail', names),
+      answers: [
+        (t('try_again'), _Answer.lookAgain),
+        (t('server_change_address'), _Answer.enterAddress),
+        (t('cancel'), _Answer.stay),
+      ],
+    );
+    if (answer == _Answer.enterAddress && context.mounted) {
+      return changeAddress(context, account);
+    }
+
+    if (answer != _Answer.lookAgain) {
+      return null;
+    }
+  }
+  return null;
+}
+
+/// Asks for the new address of the server of [account] until it answers there. Returns null when left with Back.
+Future<ServerInfo?> changeAddress(BuildContext context, Account account) async {
+  final connector = _newConnector(context);
+  var typed = '${account.baseUrl}';
+  var detail = '';
+  while (context.mounted) {
+    final entered = await enterAddress(context, initial: typed, detail: detail);
+    if (entered == null || !context.mounted) {
+      return null;
+    }
+
+    typed = entered;
+    try {
+      final server = await holdWhile(context, connector.connect(typed));
+      if (!context.mounted) {
+        return null;
+      }
+
+      if (server.id == account.serverId) {
+        return await _move(context, server);
+      }
+
+      detail = t('server_not_this_one', {'server': account.serverName, 'other': server.name});
+    } on ConnectException catch (error) {
+      detail = describeConnectFailure(error.failure);
+    }
+  }
+  return null;
+}
+
+String describeConnectFailure(ConnectFailure failure) => switch (failure) {
+  ConnectFailure.invalidAddress => t('connect_error_invalid_address'),
+  ConnectFailure.unreachable => t('connect_error_unreachable'),
+  ConnectFailure.notJellyfin => t('connect_error_not_jellyfin'),
+  ConnectFailure.tooOld => t('connect_error_too_old'),
+  ConnectFailure.notSetUp => t('connect_error_not_set_up'),
+};
+
+ServerConnector _newConnector(BuildContext context) {
+  final services = ServicesScope.of(context);
+  return ServerConnector(services.transport, services.logger);
+}
+
+/// Returns null when it answers nowhere.
+Future<ServerInfo?> _look(BuildContext context, Account account) async {
+  final connector = _newConnector(context);
+  final discovery = ServicesScope.of(context).platform.discovery;
+  try {
+    return await connector.connect('${account.baseUrl}');
+  } on ConnectException {
+    return findMovedServer(account, discovery: discovery, connector: connector);
+  }
+}
+
+Future<ServerInfo> _move(BuildContext context, ServerInfo server) async {
+  await ServicesScope.of(context).accounts.moveServer(server);
+  return server;
+}

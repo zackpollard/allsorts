@@ -146,7 +146,11 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   ServerDiscovery get discovery => this;
 
   @override
-  Stream<DiscoveredServer> search() => Stream.fromIterable(nearby);
+  Stream<DiscoveredServer> search() async* {
+    for (final server in nearby) {
+      yield server;
+    }
+  }
 
   @override
   Widget buildVideo(BuildContext context) => const SizedBox.expand(key: ValueKey('video'));

@@ -172,8 +172,9 @@ void main() {
         String base(String key) => key.replaceFirst(RegExp('_(zero|one|two|few|many)\$'), '_other');
 
         for (final MapEntry(:key, value: text) in read(language).entries) {
-          expect(english, contains(base(key)));
-          expect(values(english[base(key)]), containsAll(values(text)), reason: key);
+          final known = english[key] ?? english[base(key)];
+          expect(known, isNotNull, reason: key);
+          expect(values(known), containsAll(values(text)), reason: key);
         }
       });
     }

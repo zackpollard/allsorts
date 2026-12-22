@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
@@ -10,9 +13,10 @@ import 'button_row.dart';
 import 'spinner.dart';
 
 /// Loads something, shows it, and loads it again whenever [reloadOn] changes.
-/// What is on screen stays there until the new version arrives.
+/// What is on screen stays there until the new version arrives. While the server cannot be reached,
+/// it tries again by itself.
 class LoadView<T> extends StatefulWidget {
-  const LoadView({super.key, required this.load, required this.builder, this.reloadOn, this.focusNode});
+  const LoadView({super.key, required this.load, required this.builder, this.reloadOn, this.focusNode, this.onFailure});
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
@@ -20,6 +24,9 @@ class LoadView<T> extends StatefulWidget {
 
   /// Where focus goes when loading fails.
   final FocusNode? focusNode;
+
+  /// What to show when loading fails, instead of a message with a button to try again.
+  final Widget Function(BuildContext context, Object error, VoidCallback retry)? onFailure;
 
   @override
   State<LoadView<T>> createState() => _LoadViewState<T>();
@@ -31,6 +38,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   bool _isLoaded = false;
   Object? _error;
   int _attempt = 0;
+  Timer? _next;
 
   @override
   void initState() {
@@ -42,12 +50,14 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   @override
   void dispose() {
     _attempt++;
+    _next?.cancel();
     _stop?.call();
     super.dispose();
   }
 
   Future<void> _load() async {
     final attempt = ++_attempt;
+    _next?.cancel();
     try {
       final data = await widget.load();
       if (attempt == _attempt) {
@@ -62,8 +72,13 @@ class _LoadViewState<T> extends State<LoadView<T>> {
         return;
       }
 
-      ServicesScope.of(context).logger.error('Loading failed', error, stack);
+      if (_error == null) {
+        ServicesScope.of(context).logger.error('Loading failed', error, stack);
+      }
       setState(() => _error = error);
+      if (error is ServerUnreachable && !_isLoaded) {
+        _next = Timer(retryDelay, _load);
+      }
     }
   }
 
@@ -79,7 +94,8 @@ class _LoadViewState<T> extends State<LoadView<T>> {
     }
 
     if (_error case final Object error) {
-      return ErrorPanel(message: describeError(error), focusNode: widget.focusNode, onRetry: _retry);
+      return widget.onFailure?.call(context, error, _retry) ??
+          ErrorPanel(message: describeError(error), focusNode: widget.focusNode, onRetry: _retry);
     }
 
     return const Center(child: Spinner());
@@ -94,10 +110,17 @@ String describeError(Object error) => switch (error) {
 };
 
 class ErrorPanel extends StatelessWidget {
-  const ErrorPanel({super.key, required this.message, required this.onRetry, this.focusNode});
+  const ErrorPanel({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.focusNode,
+    this.otherActions = const [],
+  });
 
   final String message;
   final VoidCallback onRetry;
+  final List<RowAction> otherActions;
   final FocusNode? focusNode;
 
   @override
@@ -111,7 +134,10 @@ class ErrorPanel extends StatelessWidget {
         ButtonRow(
           focusNode: focusNode,
           isAutofocused: true,
-          actions: [RowAction(label: t('try_again'), icon: AppIcons.replay, onSelect: onRetry)],
+          actions: [
+            RowAction(label: t('try_again'), icon: AppIcons.replay, onSelect: onRetry),
+            ...otherActions,
+          ],
         ),
       ],
     ),

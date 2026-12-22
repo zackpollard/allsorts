@@ -10,11 +10,17 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'find_server.dart';
 import 'sign_in_screen.dart';
-import 'text_entry_screen.dart';
 
 sealed class _Choice {
   const _Choice();
+}
+
+class _Known extends _Choice {
+  const _Known(this.account);
+
+  final Account account;
 }
 
 class _Found extends _Choice {
@@ -61,15 +67,15 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Future<void> _choose(_Choice choice) async {
     switch (choice) {
+      case _Known(:final account):
+        final server = await findServer(context, account);
+        if (server != null && mounted) {
+          await _signIn(server);
+        }
       case _Found(:final address):
         await _connect(address);
       case _Typed():
-        final typed = await enterText(
-          context,
-          title: t('server_address'),
-          initial: _lastTyped,
-          shortcuts: const ['https://', '192.168.', '.com', '.net', '.org', ':8096'],
-        );
+        final typed = await enterAddress(context, initial: _lastTyped);
         if (typed != null && typed.isNotEmpty) {
           _lastTyped = typed;
           await _connect(typed);
@@ -90,7 +96,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       final server = await ServerConnector(_services.transport, _services.logger).connect(address);
       if (mounted) {
         setState(() => _isConnecting = false);
-        await Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server)));
+        await _signIn(server);
       }
     } on ConnectException catch (error) {
       _services.logger.debug('$error');
@@ -102,6 +108,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
       }
     }
   }
+
+  Future<void> _signIn(ServerInfo server) =>
+      Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server)));
 
   @override
   Widget build(BuildContext context) {
@@ -127,7 +136,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   options: [
                     for (final account in known.values)
                       Option(
-                        value: _Found('${account.baseUrl}'),
+                        value: _Known(account),
                         label: account.serverName,
                         detail: '${account.baseUrl}',
                         icon: AppIcons.server,
@@ -181,11 +190,3 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
   }
 }
-
-String describeConnectFailure(ConnectFailure failure) => switch (failure) {
-  ConnectFailure.invalidAddress => t('connect_error_invalid_address'),
-  ConnectFailure.unreachable => t('connect_error_unreachable'),
-  ConnectFailure.notJellyfin => t('connect_error_not_jellyfin'),
-  ConnectFailure.tooOld => t('connect_error_too_old'),
-  ConnectFailure.notSetUp => t('connect_error_not_set_up'),
-};

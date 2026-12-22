@@ -52,6 +52,22 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** start the app with one person, and with three. Switch with and without a PIN, and during a video.
 
+### PPL-2: people the server has signed out
+
+- They stay on the list with their name, picture and PIN, marked as signed out. Nobody else is affected.
+- Choosing them goes straight to signing in, with them at the top. A password or a code lets them in without their PIN, which stays as it was.
+- Someone who forgot their password can have the server write down a PIN and enter it here. That PIN is their password from then on.
+
+**Check:** end someone's sign-in in the dashboard of the server while they are using the client. Sign in again and look at their PIN.
+
+### PPL-3: a server that does not answer, or has moved
+
+- While the server cannot be reached, the client tries again by itself every few seconds. Switching to another person stays possible.
+- "Find the server" looks for it on the network. When the same server answers at another address, the client asks before it uses that address, because anything on the network can claim to be it. The new address then counts for everyone on that server.
+- An address can also be entered. One that belongs to a different server is refused, with its name.
+
+**Check:** stop the server, start the client, then start the server and touch nothing. Give the server another address, start the client and choose "Find the server".
+
 ## Getting around
 
 ### NAV-1: every library can be reached

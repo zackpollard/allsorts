@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
+import '../theme.dart';
 import 'question.dart';
 import 'spinner.dart';
 
@@ -25,13 +26,29 @@ Future<void> tell(BuildContext context, {required String title, String? detail})
     askQuestion<void>(context, title: title, detail: detail, answers: [(t('ok'), null)]);
 
 /// Holds the screen until the server has answered, so that nothing is pressed twice.
-Future<T> holdWhile<T>(BuildContext context, Future<T> work) async {
+/// Give it a [text] when that can take long.
+Future<T> holdWhile<T>(BuildContext context, Future<T> work, {String? text}) async {
   final navigator = Navigator.of(context);
   final route = PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
-    pageBuilder: (_, _, _) => const PopScope(canPop: false, child: Center(child: Spinner())),
+    pageBuilder: (_, _, _) => PopScope(
+      canPop: false,
+      child: ColoredBox(
+        color: text == null ? Palette.clear : Palette.scrim,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 26,
+            children: [
+              const Spinner(),
+              if (text != null) Text(text, style: TextStyles.heading),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
   unawaited(navigator.push(route));
   try {

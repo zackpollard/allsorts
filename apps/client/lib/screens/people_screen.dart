@@ -15,10 +15,17 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'connect_screen.dart';
+import 'find_server.dart';
 import 'pin_screen.dart';
+import 'sign_in_screen.dart';
 
-/// Changes who is using the app, asking for their PIN if they have one.
+/// Changes who is using the app, asking for their PIN if they have one. Someone the server has signed
+/// out signs in again first.
 Future<void> switchTo(BuildContext context, Account account) async {
+  if (account.isSignedOut) {
+    return _signInAgain(context, account);
+  }
+
   final accounts = ServicesScope.of(context).accounts;
   final pin = account.pin;
   final entered = pin == null
@@ -26,6 +33,13 @@ Future<void> switchTo(BuildContext context, Account account) async {
       : await enterPin(context, title: t('pin_for', {'name': account.userName}), accepts: (typed) => typed == pin);
   if (pin == entered) {
     await accounts.activate(account);
+  }
+}
+
+Future<void> _signInAgain(BuildContext context, Account account) async {
+  final server = await findServer(context, account);
+  if (server != null && context.mounted) {
+    await Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server, person: account)));
   }
 }
 
@@ -173,6 +187,7 @@ class _PersonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final account = this.account;
+    final detail = (account?.isSignedOut ?? false) ? t('signed_out') : (hasServer ? account?.serverName : null);
     return Semantics(
       button: true,
       child: SizedBox(
@@ -200,8 +215,7 @@ class _PersonCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (hasServer && account != null)
-              Text(account.serverName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+            if (detail != null) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
           ],
         ),
       ),

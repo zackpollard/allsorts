@@ -17,6 +17,7 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'exit_dialog.dart';
+import 'find_server.dart';
 import 'home_view.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
@@ -33,8 +34,36 @@ class HomeShell extends StatelessWidget {
     child: LoadView(
       load: SessionScope.of(context).library.getViews,
       builder: (context, views) => _Tabs(views: views),
+      onFailure: (context, error, retry) => ErrorPanel(
+        message: _describe(error),
+        onRetry: retry,
+        otherActions: [
+          if (error is ServerUnreachable)
+            RowAction(
+              label: t('server_find'),
+              icon: AppIcons.search,
+              onSelect: () => unawaited(_findServer(context, retry)),
+            ),
+          RowAction(
+            label: t('switch_person'),
+            icon: AppIcons.switchPerson,
+            onSelect: () => unawaited(_openPeople(context)),
+          ),
+        ],
+      ),
     ),
   );
+
+  /// The server refuses everything outside the hours someone may use it.
+  String _describe(Object error) =>
+      error is RequestRejected && error.statusCode == 403 ? t('error_refused') : describeError(error);
+
+  Future<void> _findServer(BuildContext context, VoidCallback retry) async {
+    final server = await findServer(context, SessionScope.of(context).account);
+    if (server != null && context.mounted) {
+      retry();
+    }
+  }
 }
 
 class _Tab {
@@ -58,7 +87,7 @@ Future<void> _openPeople(BuildContext context) async {
         Option(
           value: () => unawaited(switchTo(context, account)),
           label: account.userName,
-          detail: account.serverName,
+          detail: account.isSignedOut ? t('signed_out') : account.serverName,
           picture: Avatar(account: account, size: 38),
         ),
       Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),

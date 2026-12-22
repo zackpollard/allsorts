@@ -22,6 +22,18 @@ Account newAccount({String userId = 'u1', String token = 't1'}) => Account(
 Matcher failsWith(ConnectFailure failure) =>
     throwsA(isA<ConnectException>().having((error) => error.failure, 'failure', failure));
 
+/// Servers that answer when the network is asked.
+class _Nearby implements ServerDiscovery {
+  const _Nearby(this.servers);
+
+  final List<(String id, String address)> servers;
+
+  @override
+  Stream<DiscoveredServer> search() => Stream.fromIterable([
+    for (final (id, address) in servers) DiscoveredServer(id: id, name: 'Home', address: address),
+  ]);
+}
+
 void main() {
   group('addressCandidates', () {
     final cases = jsonDecode(File('../../conformance/address_candidates.json').readAsStringSync()) as List<Object?>;
@@ -91,6 +103,39 @@ void main() {
     });
   });
 
+  group('findMovedServer', () {
+    Future<ServerInfo?> find(List<(String, String)> nearby, Map<String, Object?> answers) => findMovedServer(
+      newAccount(),
+      discovery: _Nearby(nearby),
+      connector: ServerConnector(FakeServer(answers), MemoryLogger()),
+    );
+
+    test('finds the same server at another address', () async {
+      final found = await find(
+        [('s2', 'http://10.0.0.2'), ('s1', 'http://10.0.0.3'), ('s1', 'http://10.0.0.4')],
+        {
+          'GET http://10.0.0.3/System/Info/Public': const ServerUnreachable(''),
+          'GET http://10.0.0.4/System/Info/Public': _info,
+        },
+      );
+
+      expect('${found?.baseUrl}', 'http://10.0.0.4');
+    });
+
+    for (final (reason, address, id) in [
+      ('is where it was', 'http://server', 's1'),
+      ('is another one after all', 'http://10.0.0.4', 's2'),
+    ]) {
+      test('finds nothing when the server $reason', () async {
+        final answers = {
+          'GET $address/System/Info/Public': {..._info, 'Id': id},
+        };
+
+        expect(await find([('s1', address)], answers), isNull);
+      });
+    }
+  });
+
   group('AccountStore', () {
     test('restores the active account after a restart', () async {
       final store = MemoryStore();
@@ -155,6 +200,16 @@ void main() {
         expect(AccountStore(store).active.value, isNull);
       });
 
+      test('asks when the server has ended the sign-in', () async {
+        final store = await newStore([newAccount()]);
+        await AccountStore(store).expire('t1');
+
+        final sut = AccountStore(store);
+
+        expect(sut.active.value, isNull);
+        expect(sut.last?.isSignedOut, isTrue);
+      });
+
       test('goes on with the one who is left when the last one was removed', () async {
         final store = await newStore([newAccount(), newAccount(userId: 'u2')]);
         final first = AccountStore(store);
@@ -186,6 +241,92 @@ void main() {
 
       expect(sut.active.value, isNull);
       expect((sut.last?.userId, sut.last?.token, sut.last?.pin), ('u1', 't2', '1234'));
+    });
+
+    group('someone the server has signed out', () {
+      Future<AccountStore> newSut() async {
+        final sut = AccountStore(MemoryStore());
+        await sut.signIn(newAccount());
+        await sut.update(sut.active.value!, (account) => account.copyWith(pin: () => '1234'));
+        await sut.expire('t1');
+        return sut;
+      }
+
+      test('stays on the list, but cannot go on', () async {
+        final sut = await newSut();
+
+        await sut.activate(sut.all.value.single);
+
+        expect(sut.active.value, isNull);
+        expect(sut.all.value.single.isSignedOut, isTrue);
+      });
+
+      test('gets in with a password and keeps their PIN', () async {
+        final sut = await newSut();
+
+        await sut.signIn(newAccount(token: 't2'), isProven: true);
+
+        expect((sut.active.value?.token, sut.active.value?.pin), ('t2', '1234'));
+      });
+
+      test('still needs their PIN without a password', () async {
+        final sut = await newSut();
+
+        await sut.signIn(newAccount(token: 't2'));
+
+        expect(sut.active.value, isNull);
+        expect((sut.last?.token, sut.last?.pin), ('t2', '1234'));
+      });
+    });
+
+    test('keeps a newer sign-in when the old one turns out to be over', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(token: 't2'));
+
+      await sut.expire('t1');
+
+      expect(sut.active.value?.token, 't2');
+    });
+
+    test('leaves whoever is watching alone when someone else is signed out', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(userId: 'u2', token: 't2'));
+
+      await sut.expire('t1');
+
+      expect(sut.active.value?.userId, 'u2');
+      expect(sut.all.value.first.isSignedOut, isTrue);
+    });
+
+    test('moves everyone on a server to its new address', () async {
+      final store = MemoryStore();
+      final sut = AccountStore(store);
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(userId: 'u2', token: 't2'));
+
+      await sut.moveServer(
+        ServerInfo(id: 's1', name: 'New home', version: '12.4.0', baseUrl: Uri.parse('http://elsewhere:8096')),
+      );
+
+      expect(sut.active.value?.token, 't2');
+      expect('${sut.active.value?.baseUrl}', 'http://elsewhere:8096');
+      expect(AccountStore(store).all.value.map((account) => '${account.serverName} ${account.baseUrl}'), [
+        'New home http://elsewhere:8096',
+        'New home http://elsewhere:8096',
+      ]);
+    });
+
+    test('does not move people of another server', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+
+      await sut.moveServer(
+        ServerInfo(id: 's2', name: 'Other', version: '12.4.0', baseUrl: Uri.parse('http://elsewhere:8096')),
+      );
+
+      expect('${sut.active.value?.baseUrl}', 'http://server');
     });
 
     test('does not bring back someone who was signed out meanwhile', () async {
@@ -343,6 +484,37 @@ void main() {
       expect(await sut.quickConnect(onCode: (_) => sut.cancel()).run(), isNull);
       expect(accounts.active.value, isNull);
       expect(transport.to('/Users/AuthenticateWithQuickConnect'), isEmpty);
+    });
+
+    test('tells what whoever runs the server has to say', () async {
+      final (sut, _, _) = newSut({
+        'GET /Branding/Configuration': {'LoginDisclaimer': '**Welcome** to [us](https://example.com)'},
+      });
+
+      expect(await sut.getMessage(), 'Welcome to us');
+    });
+
+    group('with a PIN instead of a forgotten password', () {
+      test('sends it the way the server compares it', () async {
+        final (sut, _, transport) = newSut({
+          'POST /Users/ForgotPassword/Pin': {'Success': true},
+        });
+
+        expect(await sut.redeemPin('d1-85 01-72'), 'D1850172');
+        expect(transport.requests.single.body, {'Pin': 'D1850172'});
+      });
+
+      test('says when it is not the right one', () async {
+        final (sut, _, _) = newSut({'POST /Users/ForgotPassword/Pin': 404});
+
+        expect(await sut.redeemPin('AA'), isNull);
+      });
+
+      test('does not take trouble on the server for a wrong PIN', () async {
+        final (sut, _, _) = newSut({'POST /Users/ForgotPassword/Pin': 500});
+
+        await expectLater(sut.redeemPin('AA'), throwsA(isA<RequestRejected>()));
+      });
     });
   });
 }

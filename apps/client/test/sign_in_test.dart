@@ -1,0 +1,276 @@
+import 'package:client/screens/connect_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/people_screen.dart';
+import 'package:client/screens/sign_in_screen.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+const _silence = ServerUnreachable('');
+const _moved = DiscoveredServer(id: 's1', name: 'Home', address: 'http://10.0.0.9:8096');
+
+Map<String, Object?> _newInfo({String id = 's1', String name = 'Home'}) => {
+  'Id': id,
+  'ServerName': name,
+  'Version': '12.4.0',
+  'StartupWizardCompleted': true,
+};
+
+Map<String, Object?> _newSession(String token) => {
+  'User': {'Id': 'u1', 'Name': 'Zed'},
+  'AccessToken': token,
+};
+
+/// Answers for one address only.
+Object? Function(ApiRequest) _onlyAt(String host, Object? answer) =>
+    (request) => request.uri.host == host ? answer : throw _silence;
+
+/// Zed is at the door, because the server ended the sign-in.
+Future<TestContext> _startSignedOut(
+  WidgetTester tester,
+  Map<String, Object?> answers, {
+  List<DiscoveredServer> nearby = const [],
+}) async {
+  final ctx = TestContext(tester, {
+    'GET /System/Info/Public': _newInfo(),
+    'GET /QuickConnect/Enabled': false,
+    ...answers,
+  }, nearby: nearby);
+  await ctx.start();
+  await ctx.services.accounts.expire('t1');
+  await ctx.settle();
+  expect(find.byType(PeopleScreen), findsOneWidget);
+  return ctx;
+}
+
+Future<void> _enter(WidgetTester tester, TestContext ctx, String text) async {
+  for (final character in text.split('')) {
+    await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+  }
+  await ctx.press([down, down, down, down, right, right, right, right, select]);
+}
+
+void main() {
+  group('someone the server has signed out', () {
+    testWidgets('comes first and is let in with a password', (tester) async {
+      final ctx = await _startSignedOut(tester, {
+        'GET /Users/Public': [
+          {'Id': 'u2', 'Name': 'Amy'},
+        ],
+        'POST /Users/AuthenticateByName': _newSession('t2'),
+      });
+      await ctx.shoot('signed_out');
+
+      await ctx.press([select]);
+      expect(find.byType(SignInScreen), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.text('Password for Zed'), findsOneWidget);
+      await _enter(tester, ctx, 'pw');
+
+      expect(ctx.services.accounts.active.value?.token, 't2');
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('is told when the account may not sign in now', (tester) async {
+      final ctx = await _startSignedOut(tester, {'POST /Users/AuthenticateByName': 403});
+
+      await ctx.press([select, select]);
+      await _enter(tester, ctx, 'pw');
+
+      expect(find.textContaining("can't sign in right now"), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('can go on where another server took over the address', (tester) async {
+      final ctx = await _startSignedOut(tester, {'GET /System/Info/Public': _newInfo(id: 's2', name: 'Cabin')});
+
+      await ctx.press([select]);
+      expect(find.text('http://server belongs to Cabin now, not to Home.'), findsOneWidget);
+      await ctx.press([select]);
+
+      expect(find.text('Sign in to Cabin'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('a server that has moved', () {
+    testWidgets('is found on the network, and used once someone agrees', (tester) async {
+      final ctx = await _startSignedOut(
+        tester,
+        {'GET /System/Info/Public': _onlyAt('10.0.0.9', _newInfo())},
+        nearby: const [_moved],
+      );
+
+      await ctx.press([select]);
+      expect(find.text('It answers at http://10.0.0.9:8096 now.'), findsOneWidget);
+      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://server');
+      await ctx.shoot('server_moved');
+      await ctx.press([select]);
+
+      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://10.0.0.9:8096');
+      expect(find.byType(SignInScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('can be given its address by hand', (tester) async {
+      final ctx = await _startSignedOut(tester, {'GET /System/Info/Public': _silence});
+      await ctx.press([select]);
+      expect(find.text("Home doesn't answer"), findsOneWidget);
+      await ctx.shoot('server_silent');
+      await ctx.press([right, select]);
+
+      ctx.server.answers['GET /System/Info/Public'] = _newInfo(id: 's2', name: 'Cabin');
+      await _enter(tester, ctx, '2');
+      expect(find.text('That is Cabin, not Home.'), findsOneWidget);
+      ctx.server.answers['GET /System/Info/Public'] = _newInfo();
+      await _enter(tester, ctx, '3');
+
+      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://server23');
+      expect(find.byType(SignInScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('is found from the first screen by whoever is signed in', (tester) async {
+      final ctx = TestContext(
+        tester,
+        {'GET /UserViews': _silence, 'GET /System/Info/Public': _onlyAt('10.0.0.9', _newInfo())},
+        nearby: const [_moved],
+      );
+      await ctx.start();
+      await ctx.shoot('no_server');
+
+      await ctx.press([right, select, select]);
+
+      expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://10.0.0.9:8096');
+      expect(ctx.server.to('/UserViews').last.uri.host, '10.0.0.9');
+      await ctx.finish();
+    });
+
+    testWidgets('is also found when adding someone', (tester) async {
+      final ctx = TestContext(
+        tester,
+        {'GET /System/Info/Public': _onlyAt('10.0.0.9', _newInfo())},
+        nearby: const [_moved],
+      );
+      await ctx.start();
+      await ctx.press([up, left, left, select, select]);
+      expect(find.byType(ConnectScreen), findsOneWidget);
+
+      await ctx.press([select]);
+      await ctx.press([select]);
+
+      expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://10.0.0.9:8096');
+      await ctx.finish();
+    });
+  });
+
+  group('a server that does not answer at first', () {
+    testWidgets('is tried again without a press', (tester) async {
+      final ctx = TestContext(tester, {'GET /UserViews': _silence});
+      await ctx.start();
+      expect(find.text("Can't reach your server"), findsOneWidget);
+
+      ctx.server.answers['GET /UserViews'] = defaultAnswers['GET /UserViews'];
+      await ctx.settle(const Duration(seconds: 6));
+      expect(find.text('Continue watching'), findsOneWidget);
+      await ctx.press([up, right, select]);
+
+      expect(find.text('Film 0'), findsWidgets, reason: 'the arrows still work');
+      expect(ctx.logger.errors.where((error) => error.contains('UserViews')).length, lessThan(2));
+      await ctx.finish();
+    });
+
+    testWidgets('does not keep someone from switching to another person', (tester) async {
+      final ctx = TestContext(tester, {'GET /UserViews': _silence});
+      await ctx.start();
+
+      await ctx.press([right, right, select]);
+
+      expect(find.text('Add someone'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('gives the profile once it is back', (tester) async {
+      final ctx = TestContext(tester, {'GET /Users/Me': _silence});
+      await ctx.start();
+
+      ctx.server.answers['GET /Users/Me'] = {'Id': 'u1', 'Name': 'Zoe'};
+      await ctx.socket.close();
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(ctx.services.accounts.all.value.single.userName, 'Zoe');
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('someone outside their hours is told so', (tester) async {
+    final ctx = TestContext(tester, {'GET /UserViews': 403});
+    await ctx.start();
+
+    expect(find.textContaining("can't be used right now"), findsOneWidget);
+    await ctx.finish();
+  });
+
+  group('signing in', () {
+    testWidgets('shows what whoever runs the server has to say', (tester) async {
+      final ctx = await _startSignedOut(tester, {
+        'GET /Branding/Configuration': {'LoginDisclaimer': '**Welcome** to the test server'},
+      });
+
+      await ctx.press([select]);
+
+      expect(find.text('Welcome to the test server'), findsOneWidget);
+      await ctx.shoot('sign_in');
+      await ctx.finish();
+    });
+
+    group('without the password', () {
+      Future<TestContext> start(WidgetTester tester, Map<String, Object?> answers) async {
+        final ctx = await _startSignedOut(tester, answers);
+        await ctx.press([select]);
+        await ctx.press([down, down, select]);
+        await ctx.press([down, down, down, down, right, right, right, right, select]);
+        return ctx;
+      }
+
+      testWidgets('takes the PIN the server wrote down', (tester) async {
+        final ctx = await start(tester, {
+          'POST /Users/ForgotPassword': {'Action': 'PinCode', 'PinFile': '/config/reset.json'},
+          'POST /Users/ForgotPassword/Pin': 404,
+          'POST /Users/AuthenticateByName': _newSession('t2'),
+        });
+        expect(ctx.server.to('/Users/ForgotPassword').single.body, {'EnteredUsername': 'Zed'});
+        expect(find.textContaining('/config/reset.json'), findsOneWidget);
+
+        await _enter(tester, ctx, 'aa');
+        expect(find.textContaining("That's not the right PIN"), findsOneWidget);
+        ctx.server.answers['POST /Users/ForgotPassword/Pin'] = {'Success': true};
+        await _enter(tester, ctx, 'd1');
+        expect(find.text('Your password is now D1'), findsOneWidget);
+        await ctx.press([select]);
+
+        expect(ctx.server.to('/Users/AuthenticateByName').single.body, {'Username': 'Zed', 'Pw': 'D1'});
+        expect(ctx.services.accounts.active.value?.token, 't2');
+        await ctx.finish();
+      });
+
+      for (final (action, message) in [
+        ('InNetworkRequired', 'This only works on the home network of the server'),
+        ('ContactAdmin', 'Ask whoever runs the server'),
+      ]) {
+        testWidgets('says what to do when the server answers $action', (tester) async {
+          final ctx = await start(tester, {
+            'POST /Users/ForgotPassword': {'Action': action},
+          });
+
+          expect(find.text(message), findsOneWidget);
+          await ctx.finish();
+        });
+      }
+    });
+  });
+}
