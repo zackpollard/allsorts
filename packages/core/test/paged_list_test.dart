@@ -1,0 +1,73 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('refresh keeps what is on screen until the new version is there', () async {
+    var version = 'old';
+    Completer<void>? hold;
+    final sut = PagedList<String>(
+      pageSize: 2,
+      load: (start, limit) async {
+        await hold?.future;
+        return (items: ['$version $start', '$version ${start + 1}'], total: 10);
+      },
+    );
+    await sut.ensure(4);
+
+    version = 'new';
+    hold = Completer();
+    sut.refresh();
+    final loading = sut.ensure(4);
+    expect(sut[4], 'old 4');
+    hold.complete();
+    await loading;
+
+    expect(sut[4], 'new 4');
+  });
+
+  test('refresh asks again for a page that was on its way with old answers', () async {
+    var loads = 0;
+    final holds = [Completer<void>(), Completer<void>()..complete()];
+    final sut = PagedList<int>(
+      pageSize: 2,
+      load: (start, limit) async {
+        final load = loads++;
+        await holds[load].future;
+        return (items: [load, load], total: 2);
+      },
+    );
+
+    final first = sut.ensure(0);
+    sut.refresh();
+    holds.first.complete();
+    await first;
+    await sut.ensure(0);
+
+    expect(sut[0], 1);
+  });
+
+  test('holds only what is near in a list of thousands, and loads the rest again', () async {
+    final loaded = <int>[];
+    final sut = PagedList<int>(
+      pageSize: 10,
+      load: (start, limit) async {
+        loaded.add(start);
+        return (items: [for (var i = start; i < start + limit; i++) i], total: 20000);
+      },
+    );
+
+    for (var index = 0; index < 20000; index += 10) {
+      await sut.ensure(index);
+    }
+    expect(sut[0], isNull);
+    expect(sut[19999], 19999);
+    expect([for (var i = 0; i < 20000; i++) ?sut[i]].length, lessThanOrEqualTo(keptPages * 10));
+    loaded.clear();
+    await sut.ensure(0);
+
+    expect(sut[0], 0);
+    expect(loaded, [0]);
+  });
+}
