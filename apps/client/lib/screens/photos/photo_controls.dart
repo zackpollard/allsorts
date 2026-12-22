@@ -79,7 +79,6 @@ class PhotoControls extends StatelessWidget {
               ButtonRow(
                 focusNode: focusNode,
                 actions: actions,
-                isQuiet: true,
                 onPress: (_) {
                   onPress();
                   return false;

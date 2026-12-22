@@ -496,6 +496,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('goes back to the button a menu was opened from', (tester) async {
+      final ctx = await startShow(tester);
+      await ctx.press([playPause, down, right, right, right, right, select]);
+      // As when a picture arrives in the meantime.
+      tester.element(find.byType(PhotoViewer)).markNeedsBuild();
+      await ctx.press([down, select]);
+      expect(find.text('Time for each picture'), findsNothing);
+
+      await ctx.press([select]);
+
+      expect(find.text('Time for each picture'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('waits while a menu is open or the app is out of sight', (tester) async {
       final ctx = await startShow(tester);
       await ctx.press([down, right, right, right, right, select]);
