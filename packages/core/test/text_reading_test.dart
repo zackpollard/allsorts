@@ -164,6 +164,33 @@ void main() {
     expect(at(sut), (1, 0));
   });
 
+  test('is at its end also when what follows cannot be shown', () async {
+    final make = newMaker(100);
+    final sut = TextReading<FakePage>(
+      await openEpub(newBookOf([300, 100, 1])),
+      make: (blocks, {required isRightToLeft}) async =>
+          blocks.last.end == 1 ? const [] : make(blocks, isRightToLeft: isRightToLeft),
+    );
+    await sut.open((chapter: 1, offset: 0));
+    await pumpEventQueue();
+    expect(sut.isAtEnd, isTrue);
+
+    await sut.open((chapter: 0, offset: 200));
+    await pumpEventQueue();
+    expect(sut.isAtEnd, isFalse);
+  });
+
+  test('forgets a line of the contents when something else was opened meanwhile', () async {
+    final sut = TextReading(await openEpub(newNovel()), make: newMaker(100));
+    await sut.open((chapter: 0, offset: 0));
+
+    final late = sut.openEntry(sut.book.contents.last);
+    await sut.open((chapter: 0, offset: 0));
+    await late;
+
+    expect(at(sut), (0, 0));
+  });
+
   test('forgets a turn when something else was opened meanwhile', () async {
     final sut = await newSut([100, 100, 100]);
     await sut.open((chapter: 2, offset: 0));

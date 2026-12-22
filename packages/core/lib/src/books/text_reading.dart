@@ -52,6 +52,9 @@ class TextReading<P extends TextPage> {
   bool _isTurning = false;
   int _attempt = 0;
 
+  /// The part that turned out to have nothing to see after it, such as only a picture that is missing.
+  _PartKey? _end;
+
   BookPlace get place => _place;
 
   double get progress => book.progressAt(_place);
@@ -62,7 +65,7 @@ class TextReading<P extends TextPage> {
     return part != null &&
         part.isLastOfChapter &&
         _index == part.pages.length - 1 &&
-        !book.hasTextAfter(part.key.chapter);
+        (part.key == _end || !book.hasTextAfter(part.key.chapter));
   }
 
   /// The line of the table of contents that the page shown belongs to.
@@ -138,8 +141,7 @@ class TextReading<P extends TextPage> {
     final attempt = ++_attempt;
     _isTurning = true;
     try {
-      final next = _beside(part, direction);
-      final found = next == null ? null : await _find(next, direction: direction);
+      final found = await _findBeside(part, direction);
       if (attempt != _attempt) {
         return true;
       }
@@ -175,10 +177,8 @@ class TextReading<P extends TextPage> {
   void _prepare(_Part<P> part, int index) {
     for (final (isNear, direction) in [(index >= part.pages.length - 2, 1), (index <= 1, -1)]) {
       if (isNear) {
-        if (_beside(part, direction) case final _PartKey next) {
-          // Turning to it tries again, and says what went wrong.
-          unawaited(_find(next, direction: direction).then<void>((_) {}, onError: (_, _) {}));
-        }
+        // Turning to it tries again, and says what went wrong.
+        unawaited(_findBeside(part, direction).then<void>((_) {}, onError: (_, _) {}));
       }
     }
   }
@@ -199,6 +199,15 @@ class TextReading<P extends TextPage> {
   }
 
   static const _last = -1;
+
+  Future<_Part<P>?> _findBeside(_Part<P> part, int direction) async {
+    final next = _beside(part, direction);
+    final found = next == null ? null : await _find(next, direction: direction);
+    if (found == null && direction > 0) {
+      _end = part.key;
+    }
+    return found;
+  }
 
   /// The first part with something in it, from [start] on.
   Future<_Part<P>?> _find(_PartKey start, {required int direction}) async {
