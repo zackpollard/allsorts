@@ -51,7 +51,7 @@ class PersonScreen extends StatelessWidget {
           onFailure: (_, error, retry) => _PersonView(
             person: person,
             work: const [],
-            instead: (node) => ErrorPanel(message: describeError(error), focusNode: node, onRetry: retry),
+            instead: (node) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
           ),
           builder: (_, work) => _PersonView(person: person, work: work),
         ),

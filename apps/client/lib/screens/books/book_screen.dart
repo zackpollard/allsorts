@@ -61,7 +61,7 @@ class BookScreen extends StatelessWidget {
       child: LoadView(
         load: () => _load(session, screen),
         onFailure: (context, error, retry) => switch (_explain(error)) {
-          null => ErrorPanel(message: describeError(error), onRetry: retry),
+          null => ErrorPanel.of(error, onRetry: retry),
           final text => _Unreadable(text: text),
         },
         builder: (context, reader) => reader,

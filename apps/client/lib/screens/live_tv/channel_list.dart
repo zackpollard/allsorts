@@ -149,8 +149,8 @@ class ChannelListState extends State<ChannelList> {
     if (total == null) {
       return _channels.failure == null
           ? LoadingPanel(focusNode: widget.focusNode)
-          : ErrorPanel(
-              message: describeError(_channels.failure!),
+          : ErrorPanel.of(
+              _channels.failure!,
               focusNode: widget.focusNode,
               onRetry: () => unawaited(_channels.retry(0)),
             );

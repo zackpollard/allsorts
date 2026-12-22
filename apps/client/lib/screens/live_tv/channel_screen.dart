@@ -104,11 +104,7 @@ class _ChannelPageState extends State<_ChannelPage> {
     if (_coming.total == null) {
       return _coming.failure == null
           ? const Center(child: Spinner())
-          : ErrorPanel(
-              message: describeError(_coming.failure!),
-              focusNode: _rows,
-              onRetry: () => unawaited(_coming.retry(0)),
-            );
+          : ErrorPanel.of(_coming.failure!, focusNode: _rows, onRetry: () => unawaited(_coming.retry(0)));
     }
 
     return _coming.total == 0

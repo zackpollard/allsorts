@@ -623,7 +623,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                     ),
                   ),
                 if (item == null && _failure != null)
-                  ErrorPanel(message: describeError(_failure!), focusNode: _tryAgain, onRetry: _retry)
+                  ErrorPanel.of(_failure!, focusNode: _tryAgain, onRetry: _retry)
                 else if (_reel != null && _reel!.items.total == 0)
                   Center(child: Text(t('library_empty'), style: TextStyles.heading))
                 else if (item == null && !_isRushing)

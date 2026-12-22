@@ -262,7 +262,7 @@ class _PhotoListState extends State<PhotoList> {
     if (items == null) {
       return _failure == null
           ? LoadingPanel(focusNode: _gridNode)
-          : ErrorPanel(message: describeError(_failure!), focusNode: _gridNode, onRetry: _startOver);
+          : ErrorPanel.of(_failure!, focusNode: _gridNode, onRetry: _startOver);
     }
 
     if (items.total == 0) {

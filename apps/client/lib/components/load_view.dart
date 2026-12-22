@@ -114,7 +114,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
 
     if (_error case final Object error) {
       return widget.onFailure?.call(context, error, _retry) ??
-          ErrorPanel(message: describeError(error), focusNode: widget.focusNode, onRetry: _retry);
+          ErrorPanel.of(error, focusNode: widget.focusNode, onRetry: _retry);
     }
 
     return widget.placeholder ?? LoadingPanel(focusNode: widget.focusNode);
@@ -138,6 +138,9 @@ class ErrorPanel extends StatelessWidget {
     this.focusNode,
     this.otherActions = const [],
   });
+
+  ErrorPanel.of(Object error, {super.key, required this.onRetry, this.focusNode, this.otherActions = const []})
+    : message = describeError(error);
 
   final String message;
   final VoidCallback onRetry;

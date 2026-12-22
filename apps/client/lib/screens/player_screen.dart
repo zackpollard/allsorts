@@ -461,9 +461,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Widget? _buildCover(PlaybackState state, QueuePlayerState queue) {
     if (queue.failure case final Exception error) {
-      return Cover(
-        child: ErrorPanel(message: describeError(error), onRetry: () => unawaited(_player.unpause())),
-      );
+      return Cover(child: ErrorPanel.of(error, onRetry: () => unawaited(_player.unpause())));
     }
 
     if (state.phase == PlaybackPhase.failed) {
