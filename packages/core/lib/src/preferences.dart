@@ -145,6 +145,7 @@ class PersonPreferences {
       _accountId = accountId,
       isCinemaModeOn = Setting.flag(store, '$accountId/cinema_mode', initial: true),
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
+      isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
       hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
@@ -213,6 +214,9 @@ class PersonPreferences {
 
   /// Whether the server's own intros and trailers play before a film.
   final Setting<bool> isCinemaModeOn;
+
+  /// Whether songs that have lyrics show them.
+  final Setting<bool> isShowingLyrics;
 
   /// Whether the time stands above the libraries.
   final Setting<bool> hasClock;

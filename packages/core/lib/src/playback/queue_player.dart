@@ -91,6 +91,7 @@ class QueuePlayer {
     playback.state.listen(_onPlayback);
     queue.state.listen(_onQueue);
     person.loudness.listen((_) => unawaited(_applyLoudness()));
+    device.maxMusicBitrate.listen((limit) => _isHeard ? unawaited(playback.setMaxBitrate(limit)) : null);
   }
 
   final Playback playback;

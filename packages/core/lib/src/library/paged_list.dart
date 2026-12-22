@@ -11,7 +11,11 @@ class PagedList<T> {
 
   /// For what is known already.
   PagedList.of(List<T> items)
-    : this(pageSize: items.length + 1, load: (_, _) async => (items: items, total: items.length));
+    : _load = ((_, _) async => (items: items, total: items.length)),
+      _pageSize = items.length + 1,
+      _total = items.length {
+    _pages[0] = items;
+  }
 
   final PageLoader<T> _load;
   final int _pageSize;

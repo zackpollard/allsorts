@@ -11,9 +11,16 @@ class Artwork {
   /// Which one, where an item has several of a kind, such as chapters.
   final int? index;
 
-  /// Asks for the size shown, so a TV never decodes a full-size poster.
-  Uri uri(JellyfinClient client, {required int width}) => switch (index) {
-    null => client.image.getItemImageUri(itemId: itemId, imageType: type, tag: tag, fillWidth: width, quality: 90),
+  /// Asks for the size shown, so a TV never decodes a full-size poster. The server can also blur it.
+  Uri uri(JellyfinClient client, {required int width, int? blur}) => switch (index) {
+    null => client.image.getItemImageUri(
+      itemId: itemId,
+      imageType: type,
+      tag: tag,
+      fillWidth: width,
+      quality: 90,
+      blur: blur,
+    ),
     final index => client.image.getItemImageByIndexUri(
       itemId: itemId,
       imageType: type,
@@ -21,6 +28,7 @@ class Artwork {
       tag: tag,
       fillWidth: width,
       quality: 90,
+      blur: blur,
     ),
   };
 

@@ -70,4 +70,11 @@ void main() {
     expect(sut[0], 0);
     expect(loaded, [0]);
   });
+
+  test('of has everything from the start', () {
+    final sut = PagedList.of(['a', 'b']);
+
+    expect((sut.total, sut[0], sut[1], sut[2]), (2, 'a', 'b', null));
+    expect(PagedList.of(const <int>[]).total, 0);
+  });
 }

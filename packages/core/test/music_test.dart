@@ -49,7 +49,13 @@ void main() {
               sort: MusicSort.added,
               isReversed: true,
               startsWith: 'M',
-              filter: MusicFilter(isFavorites: true, genre: 'Rock', years: [1990, 1991], rating: 'PG', tag: 'live'),
+              choices: FilterChoices({
+                FilterGroup.liked: {'liked'},
+                FilterGroup.genres: {'Rock'},
+                FilterGroup.years: {'1990', '1991'},
+                FilterGroup.ratings: {'PG'},
+                FilterGroup.tags: {'live'},
+              }),
             ),
           )
           .ensure(0);
@@ -87,6 +93,14 @@ void main() {
         expect(server.requests.single.uri.queryParameters['parentId'], 'v1');
       });
     }
+
+    test('leaves out the playlists of films', () async {
+      final (sut, server) = newSut({'GET /Items': newPage(const [])});
+
+      await sut.list(const MusicQuery(MusicKind.playlists)).ensure(0);
+
+      expect(server.requests.single.uri.queryParameters['mediaTypes'], 'Audio');
+    });
 
     test('believes the items when the server gives no total', () async {
       final (sut, _) = newSut({
@@ -202,6 +216,17 @@ void main() {
         expect(query['sortBy'], 'Random');
       });
     }
+
+    test('a playlist keeps its own order', () async {
+      final (sut, server) = newSut({
+        'GET /Playlists/x/Items': newPage([_song(2), _song(1)]),
+      });
+
+      final songs = await sut.getSongs(const BaseItemDto({'Id': 'x', 'Type': 'Playlist'}));
+
+      expect([for (final song in songs) song.id], ['s2', 's1']);
+      expect(server.requests, hasLength(1));
+    });
 
     test('a song is its own', () async {
       final (sut, server) = newSut(const {});

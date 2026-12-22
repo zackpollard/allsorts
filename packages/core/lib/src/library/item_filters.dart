@@ -1,6 +1,9 @@
 /// What a list can be narrowed down by.
 enum FilterGroup {
   status,
+
+  /// For what nobody keeps count of, such as music.
+  liked,
   seriesStatus,
   episodes,
   features,
@@ -23,6 +26,7 @@ enum FilterChoice {
   unplayed(FilterGroup.status),
   favorite(FilterGroup.status),
   resumable(FilterGroup.status),
+  liked(FilterGroup.liked),
   continuing(FilterGroup.seriesStatus),
   ended(FilterGroup.seriesStatus),
   unreleased(FilterGroup.seriesStatus),

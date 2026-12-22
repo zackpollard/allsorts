@@ -121,7 +121,7 @@ const followingLimit = 100;
 /// Songs in one instant mix.
 const mixLimit = 200;
 const artistAlbumLimit = 100;
-const topSongLimit = 5;
+const artistSongLimit = 50;
 
 /// How many songs in a row may fail before the music stops trying.
 const brokenSongLimit = 3;

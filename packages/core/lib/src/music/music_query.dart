@@ -1,5 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../library/item_filters.dart';
+
 /// The orders music can be shown in. [order] is the direction that is useful first.
 enum MusicSort {
   name([ItemSortBy.sortName], SortOrder.ascending),
@@ -73,38 +75,15 @@ enum MusicKind {
   /// The first one is where a list starts. Empty when there is only the order of names.
   final List<MusicSort> sorts;
   final bool hasFilters;
+
+  /// Not for songs, which the server finds by their track number.
   final bool hasLetters;
+
+  List<FilterGroup> get filterGroups => hasFilters ? _filterGroups : const [];
 }
 
-/// What a list is narrowed down to.
-class MusicFilter {
-  const MusicFilter({this.isFavorites = false, this.genre, this.years = const [], this.rating, this.tag});
-
-  final bool isFavorites;
-  final String? genre;
-
-  /// One year, or all of a decade.
-  final List<int> years;
-  final String? rating;
-  final String? tag;
-
-  bool get isEmpty => !isFavorites && genre == null && years.isEmpty && rating == null && tag == null;
-
-  /// The texts are functions so that null can clear them.
-  MusicFilter copyWith({
-    bool? isFavorites,
-    String? Function()? genre,
-    List<int>? years,
-    String? Function()? rating,
-    String? Function()? tag,
-  }) => MusicFilter(
-    isFavorites: isFavorites ?? this.isFavorites,
-    genre: genre == null ? this.genre : genre(),
-    years: years ?? this.years,
-    rating: rating == null ? this.rating : rating(),
-    tag: tag == null ? this.tag : tag(),
-  );
-}
+/// What albums, artists and songs can be narrowed down by.
+const _filterGroups = [FilterGroup.liked, FilterGroup.genres, FilterGroup.years, FilterGroup.ratings, FilterGroup.tags];
 
 /// What a list of music asks the server for.
 class MusicQuery {
@@ -115,7 +94,7 @@ class MusicQuery {
     this.genreId,
     MusicSort? sort,
     this.isReversed = false,
-    this.filter = const MusicFilter(),
+    this.choices = const FilterChoices(),
     this.startsWith,
   }) : _sort = sort;
 
@@ -129,7 +108,7 @@ class MusicQuery {
 
   /// Goes against the usual direction of [sort].
   final bool isReversed;
-  final MusicFilter filter;
+  final FilterChoices choices;
 
   /// A letter, or `#` for names that start with something else.
   final String? startsWith;
@@ -139,7 +118,7 @@ class MusicQuery {
   SortOrder get order => isReversed == (sort.order == SortOrder.ascending) ? SortOrder.descending : SortOrder.ascending;
 
   /// [startsWith] is a function so that null can clear it.
-  MusicQuery copyWith({MusicSort? sort, bool? isReversed, MusicFilter? filter, String? Function()? startsWith}) =>
+  MusicQuery copyWith({MusicSort? sort, bool? isReversed, FilterChoices? choices, String? Function()? startsWith}) =>
       MusicQuery(
         kind,
         parentId: parentId,
@@ -147,7 +126,7 @@ class MusicQuery {
         genreId: genreId,
         sort: sort ?? this.sort,
         isReversed: isReversed ?? this.isReversed,
-        filter: filter ?? this.filter,
+        choices: choices ?? this.choices,
         startsWith: startsWith == null ? this.startsWith : startsWith(),
       );
 }

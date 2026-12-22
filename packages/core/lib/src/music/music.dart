@@ -1,6 +1,9 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../library/filter_options.dart';
+import '../library/item_filters.dart';
+import '../library/item_query.dart';
 import '../library/library.dart';
 import '../library/paged_list.dart';
 import '../ports.dart';
@@ -38,7 +41,7 @@ class AlbumPage {
 class ArtistPage {
   const ArtistPage({
     required this.artist,
-    required this.topSongs,
+    required this.songs,
     required this.albums,
     required this.appearsOn,
     required this.videos,
@@ -47,8 +50,8 @@ class ArtistPage {
 
   final BaseItemDto artist;
 
-  /// The ones this person plays most, before the rest.
-  final List<BaseItemDto> topSongs;
+  /// Enough to go on with, the ones this person plays most first.
+  final List<BaseItemDto> songs;
   final List<BaseItemDto> albums;
   final List<BaseItemDto> appearsOn;
   final List<BaseItemDto> videos;
@@ -104,12 +107,12 @@ class Music {
   }
 
   Future<BaseItemDtoQueryResult> _getPage(MusicQuery query, {required int start, required int limit}) {
-    final filter = query.filter;
-    final filters = filter.isFavorites ? [ItemFilter.isFavorite] : null;
-    final genres = filter.genre == null ? null : [filter.genre!];
-    final years = filter.years.isEmpty ? null : filter.years;
-    final ratings = filter.rating == null ? null : [filter.rating!];
-    final tags = filter.tag == null ? null : [filter.tag!];
+    final choices = query.choices;
+    final filters = choices.has(FilterChoice.liked) ? [ItemFilter.isFavorite] : null;
+    final genres = _unlessEmpty(choices[FilterGroup.genres]);
+    final years = _unlessEmpty(choices[FilterGroup.years].map(int.parse));
+    final ratings = _unlessEmpty(choices[FilterGroup.ratings]);
+    final tags = _unlessEmpty(choices[FilterGroup.tags]);
     final letter = query.startsWith == _notALetter ? null : query.startsWith;
     final beforeLetters = query.startsWith == _notALetter ? 'A' : null;
     switch (query.kind) {
@@ -143,6 +146,8 @@ class Music {
           parentId: query.parentId,
           recursive: true,
           includeItemTypes: [query.kind.item],
+          // Those of films are kept in the same place.
+          mediaTypes: query.kind == MusicKind.playlists ? const [MediaType.audio] : null,
           artistIds: query.artistId == null ? null : [query.artistId!],
           genreIds: query.genreId == null ? null : [query.genreId!],
           filters: filters,
@@ -162,9 +167,11 @@ class Music {
     }
   }
 
-  /// What a list can be narrowed down to.
-  Future<QueryFiltersLegacy> getChoices(MusicQuery query) =>
-      _client.filter.getQueryFiltersLegacy(parentId: query.parentId, includeItemTypes: [query.kind.item]);
+  /// What there is to choose from when narrowing a list down.
+  FilterOptions filterOptions(MusicQuery query) => FilterOptions(
+    client: _client,
+    query: ItemQuery(parentId: query.parentId, kinds: [query.kind.item]),
+  );
 
   /// Leaves out shelves that are empty or fail. Fails only when every shelf does.
   Future<List<MusicShelf>> getSuggestions(String viewId) async {
@@ -258,7 +265,7 @@ class Music {
         artistIds: [id],
         sortBy: const [ItemSortBy.playCount, ItemSortBy.name],
         order: SortOrder.descending,
-        limit: topSongLimit,
+        limit: artistSongLimit,
       ),
     );
     final videos = _optional(
@@ -272,7 +279,7 @@ class Music {
     final similar = _optional(_library.getSimilar(id));
     return ArtistPage(
       artist: await _library.getItem(id),
-      topSongs: await songs,
+      songs: await songs,
       albums: await albums,
       appearsOn: await appearsOn,
       videos: await videos,
@@ -287,6 +294,15 @@ class Music {
     }
 
     final id = item.id!;
+    if (item.type == BaseItemKind.playlist && !isShuffled) {
+      return (await _client.playlist.getPlaylistItems(
+        playlistId: id,
+        limit: queueLimit,
+        enableImageTypes: _images,
+        imageTypeLimit: 1,
+      )).items;
+    }
+
     final isArtist = item.type == BaseItemKind.musicArtist;
     final isGenre = item.type == BaseItemKind.musicGenre;
     return _getItems(
@@ -342,7 +358,7 @@ class Music {
       kind,
       parentId: viewId,
       sort: kind == MusicKind.songs ? MusicSort.title : MusicSort.name,
-      filter: const MusicFilter(isFavorites: true),
+      choices: const FilterChoices().toggle(FilterGroup.liked, FilterChoice.liked.name),
     ),
     start: 0,
     limit: shelfLimit,
@@ -384,4 +400,6 @@ class Music {
     _logger.error('Part of the page failed', error, stack);
     return const [];
   });
+
+  static List<T>? _unlessEmpty<T>(Iterable<T> values) => values.isEmpty ? null : [...values];
 }

@@ -120,6 +120,10 @@ void main() {
     await ctx.player.playAll(ctx.songs);
 
     expect(ctx.player.playback.state.value.maxBitrate, 320000);
+    ctx.preferences.maxMusicBitrate.value = 128000;
+    await pumpEventQueue();
+
+    expect(ctx.player.playback.state.value.maxBitrate, 128000);
   });
 
   group('a song that cannot be played', () {

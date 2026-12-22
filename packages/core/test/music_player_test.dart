@@ -15,6 +15,7 @@ const _artist = BaseItemDto({'Id': 'a1', 'Type': 'MusicArtist'});
 class _Context extends MusicContext {
   _Context({super.songs}) {
     server.answers['GET /Items'] = newPage([for (final song in songs) song.json]);
+    sut.notices.listen(notices.add);
   }
 
   final events = StreamController<ServerEvent>.broadcast(sync: true);
@@ -26,6 +27,8 @@ class _Context extends MusicContext {
     logger: logger,
     random: Random(1),
   );
+
+  final notices = <MusicNotice>[];
 
   void tellMarks(Map<String, bool> favorites) => events.add(newMarks(favorites));
 }
@@ -116,7 +119,7 @@ void main() {
 
       await ctx.sut.play(_album);
 
-      expect(ctx.sut.notice.value, MusicNotice.nothingToPlay);
+      expect(ctx.notices, [MusicNotice.nothingToPlay]);
       expect(ctx.playing, 's1');
       expect(ctx.sut.isFetching.value, isFalse);
     });
@@ -127,7 +130,7 @@ void main() {
 
       await ctx.sut.play(_album);
 
-      expect(ctx.sut.notice.value, MusicNotice.failed);
+      expect(ctx.notices, [MusicNotice.failed]);
       expect(ctx.player.isIdle, isTrue);
     });
 
@@ -217,7 +220,9 @@ void main() {
       const MusicQuery(
         MusicKind.songs,
         parentId: 'v1',
-        filter: MusicFilter(genre: 'Rock'),
+        choices: FilterChoices({
+          FilterGroup.genres: {'Rock'},
+        }),
       ),
     );
 
@@ -238,9 +243,7 @@ void main() {
         await ctx.sut.addToQueue(BaseItemDto(newSong(9)), isNext: isNext);
 
         expect(ctx.queued, expected);
-        expect(ctx.sut.notice.value, notice);
-        ctx.sut.dismissNotice();
-        expect(ctx.sut.notice.value, isNull);
+        expect(ctx.notices, [notice]);
       });
     }
 
@@ -250,7 +253,7 @@ void main() {
       await ctx.sut.addToQueue(ctx.songs[2]);
 
       expect(ctx.playing, 's3');
-      expect(ctx.sut.notice.value, isNull);
+      expect(ctx.notices, isEmpty);
     });
   });
 
@@ -266,6 +269,17 @@ void main() {
     await ctx.sut.togglePause();
 
     expect(ctx.sut.isPlaying, isFalse);
+  });
+
+  test('isOn while there is a sound or will be in a moment', () async {
+    final ctx = _Context(songs: 1);
+    expect(ctx.sut.isOn, isFalse);
+    await ctx.sut.playAll(ctx.songs);
+    expect(ctx.sut.isOn, isTrue);
+
+    await ctx.sut.togglePause();
+
+    expect(ctx.sut.isOn, isFalse);
   });
 
   group('favourite', () {
@@ -289,7 +303,7 @@ void main() {
       await ctx.sut.toggleFavorite();
 
       expect(ctx.sut.song.value!.isFavorite, isFalse);
-      expect(ctx.sut.notice.value, MusicNotice.failed);
+      expect(ctx.notices, [MusicNotice.failed]);
     });
 
     test('follows other devices', () async {
@@ -310,6 +324,13 @@ void main() {
     expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'm1': false})), isFalse);
     expect(ctx.sut.isOwnEcho(newMarks(const {})), isFalse);
     expect(ctx.sut.isOwnEcho(const ServerEvent(SessionMessageType.libraryChanged, null)), isFalse);
+  });
+
+  test('isOwnEcho lets through how far someone is in an audiobook', () async {
+    final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'Type': 'AudioBook'}));
+    await ctx.sut.playAll(ctx.songs);
+
+    expect(ctx.sut.isOwnEcho(newMarks({'s1': false})), isFalse);
   });
 
   group('lyrics', () {
@@ -358,7 +379,22 @@ void main() {
       await pumpEventQueue();
 
       expect(ctx.sut.lyrics.value, isNull);
+      expect(ctx.sut.song.value!.hasLyrics, isFalse);
       expect(ctx.logger.errors.single, startsWith('Lyrics failed'));
+    });
+
+    test('that turn out not to be there are not promised again', () async {
+      final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'HasLyrics': true}));
+      ctx.server.answers['GET /Audio/s1/Lyrics'] = 404;
+
+      await ctx.sut.playAll(ctx.songs);
+      await pumpEventQueue();
+      await ctx.sut.togglePause();
+      await ctx.sut.togglePause();
+      await pumpEventQueue();
+
+      expect(ctx.sut.song.value!.hasLyrics, isFalse);
+      expect(ctx.server.to('/Audio/s1/Lyrics'), hasLength(1));
     });
   });
 }

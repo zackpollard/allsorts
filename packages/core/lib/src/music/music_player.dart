@@ -51,14 +51,14 @@ class MusicPlayer {
   /// The song that is playing, paused or about to start. Null in silence and during videos.
   final song = Observable<BaseItemDto?>(null);
 
-  /// The words of [song]. Null when it has none, and until they are here.
+  /// The words of [song]. Null until they are here. A song without any says so in its `hasLyrics`.
   final lyrics = Observable<Lyrics?>(null);
 
   /// Goes up when music starts afresh, rather than moving on to the next song.
   final starts = Observable(0);
 
-  /// Shown for a moment. Whoever shows it takes it away again with [dismissNotice].
-  final notice = Observable<MusicNotice?>(null);
+  final _notices = StreamController<MusicNotice>.broadcast(sync: true);
+  Stream<MusicNotice> get notices => _notices.stream;
 
   /// Whether the songs that were asked for are still on their way.
   final isFetching = Observable(false);
@@ -73,15 +73,20 @@ class MusicPlayer {
   String? _watchedId;
   String? _lyricsId;
 
+  /// The song whose lyrics turned out not to be there.
+  String? _wordlessId;
+
   /// Songs played lately and the albums they are on.
   final _heard = <String>{};
 
-  bool get isPlaying => _player.playback.state.value.phase == PlaybackPhase.playing;
+  PlaybackPhase get _phase => _player.playback.state.value.phase;
 
-  bool get hasFailed =>
-      _player.state.value.phase == QueuePhase.failed || _player.playback.state.value.phase == PlaybackPhase.failed;
+  bool get isPlaying => _phase == PlaybackPhase.playing;
 
-  void dismissNotice() => notice.value = null;
+  /// Whether there is a sound, or will be in a moment.
+  bool get isOn => song.value != null && _phase != PlaybackPhase.paused && !hasFailed;
+
+  bool get hasFailed => _player.state.value.phase == QueuePhase.failed || _phase == PlaybackPhase.failed;
 
   /// Plays an album, artist, genre, playlist or song as a whole.
   Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
@@ -164,7 +169,7 @@ class MusicPlayer {
     }
 
     isNext ? _player.queue.addNext(songs) : _player.queue.add(songs);
-    notice.value = isNext ? MusicNotice.playsNext : MusicNotice.queued;
+    _notices.add(isNext ? MusicNotice.playsNext : MusicNotice.queued);
   }
 
   /// Also tries again after a failure, because that is what someone who presses Play wants.
@@ -187,7 +192,7 @@ class MusicPlayer {
       if (mark == _marks) {
         _setUserData(marked.id, {'IsFavorite': !isFavorite});
       }
-      notice.value = MusicNotice.failed;
+      _notices.add(MusicNotice.failed);
     }
   }
 
@@ -227,10 +232,10 @@ class MusicPlayer {
         return songs;
       }
 
-      notice.value = MusicNotice.nothingToPlay;
+      _notices.add(MusicNotice.nothingToPlay);
     } on Exception catch (error, stack) {
       _logger.error('Could not get the songs', error, stack);
-      notice.value = MusicNotice.failed;
+      _notices.add(MusicNotice.failed);
     }
     return null;
   }
@@ -267,10 +272,11 @@ class MusicPlayer {
     final isFresh = heard != null && !queue.entries.any((entry) => entry.id == _entryId);
     _item = heard;
     _entryId = entryId;
-    if (heard != null) {
+    // How far someone is in an audiobook does matter to the lists.
+    if (heard != null && heard.isSong) {
       _remember(heard);
     }
-    song.value = heard;
+    song.value = heard != null && heard.id == _wordlessId ? _withoutLyrics(heard) : heard;
     if (isFresh) {
       starts.value++;
     }
@@ -302,13 +308,20 @@ class MusicPlayer {
     _lyricsId = id;
     try {
       final loaded = await _music.getLyrics(id);
-      if (id == _lyricsId) {
+      if (id == _lyricsId && loaded != null) {
         lyrics.value = loaded;
+        return;
       }
     } on Exception catch (error, stack) {
       _logger.error('Lyrics failed', error, stack);
     }
+    if (id == _lyricsId) {
+      _wordlessId = id;
+      song.value = _withoutLyrics(song.value!);
+    }
   }
+
+  static BaseItemDto _withoutLyrics(BaseItemDto song) => BaseItemDto({...song.json, 'HasLyrics': false});
 
   /// Marked on another device, or as an answer to what was marked here.
   void _onUserData(ServerEvent event) {

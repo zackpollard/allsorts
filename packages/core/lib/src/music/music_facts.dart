@@ -3,9 +3,10 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 extension MusicFacts on BaseItemDto {
   bool get isSong => type == BaseItemKind.audio;
 
-  /// Has pages and a menu of its own.
+  /// A song, or something that holds songs.
   bool get isMusic => switch (type) {
     BaseItemKind.audio || BaseItemKind.musicAlbum || BaseItemKind.musicArtist || BaseItemKind.musicGenre => true,
+    BaseItemKind.playlist => isHeard,
     _ => false,
   };
 
