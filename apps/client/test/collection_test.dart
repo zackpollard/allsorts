@@ -1,6 +1,7 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -52,6 +53,15 @@ void main() {
 
     expect(second, isNot('m20'));
     expect(_focused(tester), 'm20');
+    await ctx.finish();
+  });
+
+  testWidgets('plays what is highlighted in the grid with the play key', (tester) async {
+    final ctx = await _open(tester, [for (var i = 1; i <= 20; i++) newFilm(i)]);
+
+    await ctx.press([down, right, LogicalKeyboardKey.mediaPlayPause]);
+
+    expect(ctx.server.to('/Items/m2/PlaybackInfo'), hasLength(1));
     await ctx.finish();
   });
 

@@ -137,6 +137,7 @@ class _CollectionView extends StatelessWidget {
         focusNode: node,
         shape: _shapeOf(list[0]?.type),
         onSelect: (item) => openItem(context, item),
+        onPlay: (item) => playWithKey(context, item),
         onHold: (item) => unawaited(showItemMenu(context, item, special: _special(context, item))),
       ),
     ),
