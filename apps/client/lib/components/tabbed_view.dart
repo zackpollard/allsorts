@@ -1,0 +1,121 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
+import '../input/remote.dart';
+import '../theme.dart';
+import 'button_row.dart';
+
+class ViewTab {
+  const ViewTab({required this.id, required this.label, required this.builder});
+
+  /// What a setting remembers the tab by.
+  final String id;
+  final String label;
+
+  /// Builds the content. Its first stop for the remote takes [node].
+  final Widget Function(FocusNode node) builder;
+}
+
+/// Views of one library, chosen from a row above them.
+class TabbedView extends StatefulWidget {
+  const TabbedView({super.key, required this.tabs, this.initialId, this.focusNode, this.top = Sizes.topBar});
+
+  final List<ViewTab> tabs;
+
+  /// The tab to start on. The first one when it is not there.
+  final String? initialId;
+
+  /// Where focus goes when coming from the navigation above: the content, not the row.
+  final FocusNode? focusNode;
+
+  /// Room for whatever is above.
+  final double top;
+
+  @override
+  State<TabbedView> createState() => _TabbedViewState();
+}
+
+class _TabbedViewState extends State<TabbedView> {
+  final _row = FocusNode();
+  final _ownContent = FocusNode();
+  late int _index = _initialIndex;
+  late int _highlighted = _index;
+  Timer? _change;
+
+  FocusNode get _content => widget.focusNode ?? _ownContent;
+
+  int get _initialIndex {
+    final index = widget.tabs.indexWhere((tab) => tab.id == widget.initialId);
+    return index < 0 ? 0 : index;
+  }
+
+  @override
+  void dispose() {
+    _change?.cancel();
+    _row.dispose();
+    _ownContent.dispose();
+    super.dispose();
+  }
+
+  /// Waits for the highlight to rest, so passing over a tab does not load it.
+  void _onHighlight(int index) {
+    _change?.cancel();
+    _highlighted = index;
+    _change = Timer(backdropDelay, () => setState(() => _index = index));
+  }
+
+  void _open(int index) {
+    _change?.cancel();
+    setState(() => _index = _highlighted = index);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _content.requestFocus());
+  }
+
+  bool _onRowPress(RemotePress press) {
+    if (press.key != RemoteKey.down) {
+      return false;
+    }
+
+    _open(_highlighted);
+    return true;
+  }
+
+  bool _onContentPress(RemotePress press) {
+    if (press.key != RemoteKey.up) {
+      return false;
+    }
+
+    _row.requestFocus();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(height: widget.top),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
+        child: ButtonRow(
+          focusNode: _row,
+          isQuiet: true,
+          onHighlight: _onHighlight,
+          onPress: _onRowPress,
+          actions: [
+            for (final (index, tab) in widget.tabs.indexed)
+              RowAction(label: tab.label, isOn: index == _index, onSelect: () => _open(index)),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      Expanded(
+        child: RemoteArea(
+          canFocus: false,
+          onPress: _onContentPress,
+          child: KeyedSubtree(key: ValueKey(widget.tabs[_index].id), child: widget.tabs[_index].builder(_content)),
+        ),
+      ),
+    ],
+  );
+}
