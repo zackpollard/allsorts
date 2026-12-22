@@ -99,7 +99,8 @@ Measured on the Frame unless a source is named.
 | It can pause and seek in an HLS stream that is still growing, in 0.35 to 1 second | Channels and running recordings are rewound by the player itself |
 | Told to play a growing stream, it stands still for 6 seconds. Told to seek straight after, it starts in 0.4 seconds | Always play, then seek, also to the very beginning |
 | A growing stream with more than a few pieces opens 12 seconds before its end, whatever the playlist asks for | A running recording is moved to its beginning explicitly |
-| It wants about 9 seconds of video before it shows a picture. Channels with a key frame every 10 seconds need 20 to 30 seconds | Such a channel is given a minute to open |
+| It wants 9 to 12 seconds of video before it shows a picture, unless told otherwise. With `player_set_streaming_buffering_time` at 3 seconds the picture is there 0.1 to 0.3 seconds after opening, and jumps take 0.15 seconds | Growing streams are opened with a buffer of 3 seconds |
+| Channels with a key frame every 10 seconds still need 16 to 25 seconds, because the server cannot cut the video anywhere else | Such a channel is given a minute to open |
 | An endless MPEG-TS stream took 15 seconds to start | Channels are asked for as HLS |
 
 **Fallback:** a converter inside the app can read a live HLS stream and hand the player one continuous stream over loopback. It works on the Frame. Native HLS works too, so this stays in reserve for older or newer models that behave differently.
@@ -113,13 +114,25 @@ Text subtitles (SRT, WebVTT) are drawn by the app. Image subtitles (PGS) and sty
 Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
 
 - The playback answer ignores the chosen audio track unless the media source is named too, and then promises direct play of audio the TV cannot decode.
-- Opening a channel can take minutes with the server's default settings, because it may examine up to 1 GB of the stream. The app keeps waiting and says so. The server setting `FFmpeg:probesize` (environment variable `JELLYFIN_FFmpeg__probesize=10M`) brought one such channel down to 7 seconds.
+- Opening a channel can take minutes with the server's default settings, because it may examine up to 1 GB of the stream. The app keeps waiting and says so. The server setting `FFmpeg:probesize` (environment variable `JELLYFIN_FFmpeg__probesize=5M`) brought one such channel down to 7 seconds. It counts twice, because the server examines the stream again each time it starts to convert it. 5 MB read all of 36 samples from 10 channels correctly; with 2 or 3 MB the picture size of a 4K channel was sometimes missed.
 - Hanging up while a channel is being opened does not stop the server. The late answer is still needed to give the tuner back.
 - Signing in again as the same person on the same device revokes the earlier token.
 - Reporting that playback stopped is also what ends a conversion. For a video that never started, the report is marked as failed, which leaves the watch history alone.
 - Servers may announce themselves on the network with an address that has no `https://`, so announced addresses go through the same steps as typed ones.
 
 Jellyfin 12.x and 10.11. Jellyfin 12 turned off the old sign-in headers by default in September 2026, so we use only the standard `Authorization` header, which both versions accept. The current API has 364 operations; the client is generated from it and pinned to a version.
+
+### Faster channels with Dispatcharr
+
+Measured with recordings of real channels, replayed at the speed they came in through Dispatcharr 0.34.1 and Jellyfin 12.4. Times are from choosing the channel until the server has the first piece of video.
+
+| | HD, 9 Mbit/s | News, 2.3 Mbit/s | Film channel, 1.3 Mbit/s |
+| --- | --- | --- | --- |
+| New Client Buffer 0 | 10.2 s | 12.2 s | 26.0 s |
+| New Client Buffer 5 or 10 | 6.9 s | 8.1 s | 17.9 s |
+| Back within a Channel Shutdown Delay of 20 s, New Client Buffer 10 | 0.4 s | 0.3 s | 2.8 s |
+
+Dispatcharr collects about 1 MB before it lets the first viewer in. With a New Client Buffer of 0 that viewer starts after it, and waits for as much again. A channel that is kept open uses one of the provider's connections for that long.
 
 ## Feature plan
 
