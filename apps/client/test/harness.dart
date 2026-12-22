@@ -270,12 +270,14 @@ class TestContext {
     WidgetTester tester,
     Map<String, Object?> item, [
     Map<String, Object?> answers = const {},
+    void Function(PersonPreferences person)? prefer,
   ]) async {
     final ctx = TestContext(tester, {
       'GET /Items/Latest': [item],
       'GET /Items/${item['Id']}': item,
       ...answers,
     });
+    prefer?.call(PersonPreferences(ctx.platform.store, 's1/u1'));
     await ctx.start();
     await ctx.press([down, select]);
     return ctx;

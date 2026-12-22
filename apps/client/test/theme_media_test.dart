@@ -1,3 +1,4 @@
+import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
@@ -31,15 +32,17 @@ Map<String, Object?> _newTheme(String owner, {bool isVideo = false}) => {
 };
 
 Future<TestContext> _openFilm(WidgetTester tester, {bool isVideo = false}) async {
-  final ctx = TestContext(tester, {
-    'GET /Items/m1/ThemeMedia': _newTheme('m1', isVideo: isVideo),
-    'GET /Items/m50/ThemeMedia': _newTheme('m50', isVideo: isVideo),
-  });
-  PersonPreferences(ctx.platform.store, 's1/u1')
-    ..hasThemeSongs.value = true
-    ..hasThemeVideos.value = true;
-  await ctx.start();
-  await ctx.press([down, select]);
+  final ctx = await TestContext.onPageOf(
+    tester,
+    newFilm(1),
+    {
+      'GET /Items/m1/ThemeMedia': _newTheme('m1', isVideo: isVideo),
+      'GET /Items/m50/ThemeMedia': _newTheme('m50', isVideo: isVideo),
+    },
+    (person) => person
+      ..hasThemeSongs.value = true
+      ..hasThemeVideos.value = true,
+  );
   await ctx.settle(_aWhile);
   expect(find.byType(DetailsScreen), findsOneWidget);
   return ctx;
@@ -72,6 +75,29 @@ void main() {
 
     expect(ctx.platform.player.sessions, hasLength(3));
     expect(ctx.platform.player.sessions.last.log.last, 'volume 0.50');
+    await ctx.finish();
+  });
+
+  testWidgets('goes on from a series to its season', (tester) async {
+    const season = {'Id': 'season', 'Name': 'Season 1', 'Type': 'Season', 'SeriesId': 'series'};
+    final ctx = await TestContext.onPageOf(
+      tester,
+      const {'Id': 'series', 'Name': 'Harbour', 'Type': 'Series'},
+      {
+        'GET /Items/season': season,
+        'GET /Shows/series/Seasons': newPage(const [season]),
+        'GET /Shows/series/Episodes': newPage([newFilm(1)]),
+        for (final id in ['series', 'season']) 'GET /Items/$id/ThemeMedia': _newTheme('series'),
+      },
+      (person) => person.hasThemeSongs.value = true,
+    );
+    await ctx.settle(_aWhile);
+
+    await ctx.press([down, select]);
+    expect(find.byType(SeasonScreen), findsOneWidget);
+    await ctx.settle(_aWhile);
+
+    expect(ctx.platform.player.sessions.single.log.last, 'volume 0.50');
     await ctx.finish();
   });
 

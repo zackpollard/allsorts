@@ -90,6 +90,7 @@ class _SeasonViewState extends State<_SeasonView> {
       kicker: season.seriesName,
       title: season.name ?? '',
       facts: [?season.productionYear?.toString(), plural('episode_count', widget.episodes.length)].join(' · '),
+      theme: season,
       actions: _actions(season),
       actionsNode: _actionsNode,
       rowsNode: _rowsNode,

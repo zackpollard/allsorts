@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../input/remote.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'option_menu.dart';
+import 'theme_media.dart';
 
 /// A long list with what it belongs to beside it. Left and right move between the two.
 class SplitPage extends StatelessWidget {
@@ -18,6 +20,7 @@ class SplitPage extends StatelessWidget {
     required this.rows,
     required this.rowsNode,
     this.kicker,
+    this.theme,
     this.isAutofocused = false,
   });
 
@@ -35,6 +38,9 @@ class SplitPage extends StatelessWidget {
   final Widget rows;
   final FocusNode rowsNode;
 
+  /// Whose song or video goes with the page.
+  final BaseItemDto? theme;
+
   /// Whether the remote starts on the actions.
   final bool isAutofocused;
 
@@ -51,28 +57,36 @@ class SplitPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: RemoteArea(
-      canFocus: false,
-      onPress: _onPress,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: Sizes.gutter + _sideWidth,
-            padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - 16, top: Sizes.titleTop),
-            child: _side(),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 30, end: Sizes.gutter),
-              child: rows,
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const ColoredBox(color: Palette.background),
+      if (theme case final BaseItemDto theme) ...[
+        ThemeMedia(item: theme),
+        // The rows are to be read, whatever moves behind them.
+        const ColoredBox(color: Palette.scrim),
+      ],
+      RemoteArea(
+        canFocus: false,
+        onPress: _onPress,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: Sizes.gutter + _sideWidth,
+              padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - 16, top: Sizes.titleTop),
+              child: _side(),
             ),
-          ),
-        ],
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 30, end: Sizes.gutter),
+                child: rows,
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
+    ],
   );
 
   Widget _side() => Column(
