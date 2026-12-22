@@ -71,6 +71,9 @@ class GroupFollower {
   /// The viewer left the video, while the group goes on without this device.
   final isAside = Observable(false);
 
+  /// The viewer sent something to the group, and comes along when it takes that.
+  bool _isComingAlong = false;
+
   List<void Function()> _stops = const [];
   PlayQueueUpdate? _queue;
   final _items = <String, BaseItemDto>{};
@@ -144,6 +147,7 @@ class GroupFollower {
     _isShowing = false;
     _isIgnored = false;
     _forgetVideo();
+    _isComingAlong = false;
     isAside.value = false;
   }
 
@@ -169,6 +173,10 @@ class GroupFollower {
     if (isStart) {
       _timeline = null;
       _place = (update.startPositionTicks ?? 0).ticks;
+    }
+    if (_isComingAlong && update.reason == PlayQueueUpdateReason.newPlaylist) {
+      _isComingAlong = false;
+      _return();
     }
     if (isAside.value) {
       return;
@@ -250,8 +258,13 @@ class GroupFollower {
     unawaited(_requests.send((api) => api.syncPlayNextItem(body: NextItemRequestDto.of(playlistItemId: entryId))));
   }
 
-  /// The next thing the group plays opens here, also after the viewer left the last one.
-  void follow() {
+  /// The next thing the group plays opens here, also after the viewer left the last one. Until then
+  /// nothing changes: a group that refuses would wait for a device that shows nothing.
+  void comeAlong() => _isComingAlong = true;
+
+  void stayAside() => _isComingAlong = false;
+
+  void _return() {
     isAside.value = false;
     _tellIgnored();
   }
@@ -263,7 +276,7 @@ class GroupFollower {
     }
 
     if (_wantedId == null) {
-      return follow();
+      return _return();
     }
 
     isAside.value = false;

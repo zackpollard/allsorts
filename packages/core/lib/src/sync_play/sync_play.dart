@@ -388,7 +388,8 @@ class SyncPlay implements PlaybackDirector {
       return _refuse(GroupNoticeKind.notAllowed);
     }
 
-    if (group.value != null) {
+    // Without the connection it is out of the group anyway, and may get back in.
+    if (group.value?.isLost == false) {
       _drop();
     }
   }
@@ -465,7 +466,7 @@ class SyncPlay implements PlaybackDirector {
   /// For what the viewer asked for, where silence would look like a broken button.
   Future<void> _ask(Future<void> Function(SyncPlayApi api) request) async {
     if (!await _requests.send(request) && group.value != null) {
-      _tell(GroupNoticeKind.failed);
+      _giveUpQueue(GroupNoticeKind.failed);
     }
   }
 
@@ -478,7 +479,7 @@ class SyncPlay implements PlaybackDirector {
     required bool isShuffled,
   }) async {
     _follower
-      ..follow()
+      ..comeAlong()
       ..choose(items[start].id!, tracks);
     final (part, index) = takeAround(items, start);
     await _setQueue([for (final item in part) item.id!], start: index, from: from);
@@ -499,7 +500,13 @@ class SyncPlay implements PlaybackDirector {
   /// The server says nothing at all when someone in the group may not see an item.
   void _expectQueue() {
     _refusal?.cancel();
-    _refusal = Timer(groupQueueLimit, () => _tell(GroupNoticeKind.refused));
+    _refusal = Timer(groupQueueLimit, () => _giveUpQueue(GroupNoticeKind.refused));
+  }
+
+  void _giveUpQueue(GroupNoticeKind reason) {
+    _refusal?.cancel();
+    _follower.stayAside();
+    _tell(reason);
   }
 
   @override

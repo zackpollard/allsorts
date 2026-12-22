@@ -783,6 +783,16 @@ void main() {
       expect(ctx.sut.group.value, isNotNull);
     });
 
+    check('hears only once that something could not be sent', (ctx) async {
+      await ctx.watch();
+      ctx.server.answers['POST /SyncPlay/SetNewQueue'] = const ServerUnreachable('');
+
+      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      await ctx.time.pass(groupQueueLimit);
+
+      expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.failed]);
+    });
+
     check('leaves the video but not the group, which goes on without this device', (ctx) async {
       await ctx.watch();
 
@@ -802,6 +812,37 @@ void main() {
       expect(ctx.player.playback.state.value.item!.id, 'b');
       expect(ctx.position, const Duration(minutes: 9));
       expect(ctx.asked.sublist(ctx.asked.length - 2), ['SetIgnoreWait', 'Ready']);
+    });
+
+    check('is back once the group takes what was put on from outside', (ctx) async {
+      await ctx.watch();
+      await ctx.player.stop();
+      await ctx.time.settle();
+
+      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      expect(ctx.sut.isAside.value, isTrue);
+
+      await ctx.queue(['c1']);
+      await ctx.time.pass(_second);
+
+      expect(ctx.sut.isAside.value, isFalse);
+      expect(ctx.player.playback.state.value.item!.id, 'c');
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+    });
+
+    check('is not waited for when the group refuses what was put on from outside', (ctx) async {
+      await ctx.watch();
+      await ctx.player.stop();
+      await ctx.time.settle();
+
+      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      await ctx.time.pass(groupQueueLimit);
+      expect(ctx.notices.last, GroupNoticeKind.refused);
+      await ctx.queue(['b1']);
+
+      expect(ctx.sut.isAside.value, isTrue);
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
     });
 
     check('comes back to where the group is by now', (ctx) async {
@@ -1002,6 +1043,20 @@ void main() {
       expect(ctx.device.sessions, hasLength(1));
       expect(ctx.position, const Duration(seconds: 9));
       expect(ctx.notices, [GroupNoticeKind.joined, GroupNoticeKind.lost, GroupNoticeKind.returned]);
+    });
+
+    check('is not the end when the server refuses something from before', (ctx) async {
+      await ctx.watch();
+      final answer = Completer<Object?>();
+      ctx.server.answers['POST /SyncPlay/Pause'] = answer;
+
+      unawaited(ctx.player.pause());
+      await ctx.time.settle();
+      ctx.line.drop();
+      answer.completeError(const RequestRejected(403, ''));
+      await ctx.time.settle();
+
+      expect(ctx.sut.group.value?.isLost, isTrue);
     });
 
     check('for too long is the end of it', (ctx) async {
