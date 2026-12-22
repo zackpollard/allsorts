@@ -18,6 +18,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../play_item.dart';
 import 'channel_dial.dart';
 import 'guide_painter.dart';
 import 'guide_settings_panel.dart';
@@ -231,7 +232,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       case RemoteKey.select when !press.isRepeat:
         _select();
       case RemoteKey.play || RemoteKey.playPause when !press.isRepeat:
-        _watch();
+        final channel = _channel;
+        return channel != null && playWithKey(context, channel);
       case RemoteKey.select || RemoteKey.play || RemoteKey.playPause:
         break;
       case _:
@@ -256,12 +258,6 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     return press.key == RemoteKey.select;
   }
 
-  void _watch() {
-    if (_channel case final BaseItemDto channel) {
-      selectChannel(context, channel);
-    }
-  }
-
   void _select() {
     final channel = _channel;
     if (channel == null) {
@@ -273,7 +269,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     if (_cursor.place.value.isOnChannel || (programme == null && !(cell?.contains(_liveTv.now()) ?? false))) {
       openChannel(context, channel.id!);
     } else if (programme == null) {
-      _watch();
+      selectChannel(context, channel);
     } else {
       selectProgramme(context, programme);
     }

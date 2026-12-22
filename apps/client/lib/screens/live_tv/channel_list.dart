@@ -16,6 +16,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../play_item.dart';
 import 'channel_dial.dart';
 import 'live_tv_actions.dart';
 import 'programme_rows.dart';
@@ -172,9 +173,9 @@ class _ChannelListState extends State<ChannelList> {
       onMove: _cursor.goToRow,
       onSelect: (index) => _use(index, widget.onSelect),
       onHold: (index) => _use(index, (channel) => unawaited(showChannelMenu(context, channel))),
-      onPlay: (index) {
-        _use(index, (channel) => selectChannel(context, channel));
-        return true;
+      onPlay: (index) => switch (_channels[index]) {
+        final BaseItemDto channel => playWithKey(context, channel),
+        null => false,
       },
       builder: (context, index, {required isFocused}) {
         final channel = _channels[index];
