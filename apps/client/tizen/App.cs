@@ -12,6 +12,7 @@ namespace Runner
             base.OnCreate();
 
             GeneratedPluginRegistrant.RegisterPlugins(this);
+            NumberKeys.Grab(View);
             new MethodChannel("client/device").SetMethodCallHandler(Describe);
         }
 
