@@ -241,9 +241,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### NAV-1: every library can be reached
 
-- The top bar scrolls when there are more libraries than fit. The chosen one is always fully visible.
+- The top bar scrolls when there are more libraries than fit. The chosen one is always fully visible, and so is the picture of the person, which leads to the others.
 
-**Check:** with 14 libraries, move to the last one and back.
+**Check:** with 14 libraries, move to the last one and back. From the last one, press back and then up: "Home" is highlighted and in view.
 
 ### NAV-2: the home screen someone chose
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/card_row.dart';
 import 'package:client/screens/connect_screen.dart';
@@ -476,6 +477,19 @@ void main() {
       ctx.session.places.add(Place.settings);
       await ctx.settle();
       expectInView(tester, button('Settings'));
+      await ctx.finish();
+    });
+
+    testWidgets('always leaves the way to other people in view', (tester) async {
+      final ctx = await start(tester);
+      final avatar = find.descendant(of: find.byType(ButtonRow), matching: find.byType(Avatar));
+      final place = tester.getRect(avatar);
+
+      await ctx.press([up, for (var i = 0; i < 14; i++) right]);
+
+      expect(tester.getRect(avatar), place);
+      await ctx.press([for (var i = 0; i < 16; i++) left, select]);
+      expect(find.text('Manage people'), findsOneWidget);
       await ctx.finish();
     });
   });

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
@@ -40,6 +41,7 @@ class ButtonRow extends StatefulWidget {
     this.isAutofocused = false,
     this.isQuiet = false,
     this.isOpenEnded = false,
+    this.pinned = 0,
     this.onHighlight,
     this.onPress,
   });
@@ -53,6 +55,9 @@ class ButtonRow extends StatefulWidget {
 
   /// Whether left and right at the ends are left to whatever is around the row.
   final bool isOpenEnded;
+
+  /// How many of the first buttons stay in place while the others scroll.
+  final int pinned;
 
   /// Called when another button is highlighted.
   final ValueChanged<int>? onHighlight;
@@ -145,6 +150,10 @@ class _ButtonRowState extends State<ButtonRow> {
 
   /// Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
   void _reveal({Duration duration = scrollDuration}) {
+    if (_index < widget.pinned) {
+      return;
+    }
+
     if (_keys.elementAtOrNull(_index)?.currentContext case final BuildContext button) {
       unawaited(
         Scrollable.of(button).position.ensureVisible(
@@ -164,37 +173,46 @@ class _ButtonRowState extends State<ButtonRow> {
   });
 
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    focusNode: widget.focusNode,
-    isAutofocused: widget.isAutofocused,
-    onPress: _onPress,
-    onFocusChange: (hasFocus) {
-      setState(() {
-        _hasFocus = hasFocus;
-        _wasReached = _wasReached || hasFocus;
-      });
-      _revealAfterLayout();
-    },
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: widget.isQuiet ? 4 : 14,
-        children: [
-          for (final (index, action) in widget.actions.indexed)
-            GestureDetector(
-              key: _keys[index],
-              onTap: () {
-                _highlight(index);
-                action.onSelect();
-              },
-              child: _Button(action: action, isFocused: _hasFocus && index == _index, isQuiet: widget.isQuiet),
-            ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final pinned = min(widget.pinned, widget.actions.length);
+    return RemoteArea(
+      focusNode: widget.focusNode,
+      isAutofocused: widget.isAutofocused,
+      onPress: _onPress,
+      onFocusChange: (hasFocus) {
+        setState(() {
+          _hasFocus = hasFocus;
+          _wasReached = _wasReached || hasFocus;
+        });
+        _revealAfterLayout();
+      },
+      child: _line([
+        for (var index = 0; index < pinned; index++) _button(index),
+        Flexible(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: pinned > 0 ? Clip.hardEdge : Clip.none,
+            child: _line([for (var index = pinned; index < widget.actions.length; index++) _button(index)]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _line(List<Widget> children) =>
+      Row(mainAxisSize: MainAxisSize.min, spacing: widget.isQuiet ? 4 : 14, children: children);
+
+  Widget _button(int index) {
+    final action = widget.actions[index];
+    return GestureDetector(
+      key: _keys[index],
+      onTap: () {
+        _highlight(index);
+        action.onSelect();
+      },
+      child: _Button(action: action, isFocused: _hasFocus && index == _index, isQuiet: widget.isQuiet),
+    );
+  }
 }
 
 class _Button extends StatelessWidget {
