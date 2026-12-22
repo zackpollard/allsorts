@@ -183,6 +183,7 @@ void main() {
 
       final query = ctx.server.to('/LiveTv/Programs').single.uri.queryParameters;
       expect((query['channelIds'], query['hasAired'], query['sortBy']), ('c1', 'false', 'StartDate'));
+      expect(DateTime.parse(query['maxStartDate']!), ctx.now.add(programmeListReach));
       expect((sut[0]!.id, sut.total), ('p1', 700));
     });
 

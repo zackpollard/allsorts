@@ -178,7 +178,6 @@ const programmeListReach = Duration(days: 7);
 const channelPageSize = 100;
 const onNowLimit = 500;
 const genreSample = 500;
-const upcomingLimit = 50;
 
 /// The guide is asked for in pieces this long. For the server, longer ones cost more than more channels.
 const guideBlock = Duration(hours: 4);

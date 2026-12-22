@@ -246,26 +246,14 @@ class LiveTv {
     limit: limit,
   );
 
-  /// Upcoming programmes of a series in the library.
-  Future<List<BaseItemDto>> getUpcoming(String seriesId) async => (await _client.liveTv.getLiveTvPrograms(
-    librarySeriesId: seriesId,
-    hasAired: false,
-    sortBy: const [ItemSortBy.startDate],
-    fields: _cardFields,
-    enableImageTypes: _cardImages,
-    imageTypeLimit: 1,
-    enableUserData: false,
-    enableTotalRecordCount: false,
-    limit: upcomingLimit,
-  )).items;
-
-  /// Everything still to come on one channel, starting with what is on now.
+  /// What comes on one channel, starting with what is on now.
   PagedList<BaseItemDto> listComing(String channelId) => PagedList(
     pageSize: pageSize,
     load: (start, limit) async {
       final page = await _client.liveTv.getLiveTvPrograms(
         channelIds: [channelId],
         hasAired: false,
+        maxStartDate: now().add(programmeListReach),
         sortBy: const [ItemSortBy.startDate],
         enableImages: false,
         enableUserData: false,
