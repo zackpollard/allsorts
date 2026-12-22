@@ -148,8 +148,14 @@ void main() {
       final first = firstLine(tester);
 
       await ctx.press([left]);
-
       expect(firstLine(tester), isNot(first));
+      await ctx.press([right]);
+      expect(firstLine(tester), first);
+
+      await ctx.press([down, up]);
+      await keepDown(ctx, left, repeats: 30);
+      await ctx.press([select]);
+      expect(firstLine(tester), isNot(startsWith('1.')));
       await ctx.finish();
     });
 
@@ -254,6 +260,20 @@ void main() {
       expect(ctx.server.to('/UserPlayedItems/b1'), hasLength(1));
       await ctx.back();
       expect(ctx.server.to('/UserPlayedItems/b2'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('is not finished by just looking at its end', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory());
+
+      await ctx.press([down, up]);
+      await keepDown(ctx, right, repeats: 60);
+      await ctx.press([select]);
+      expect(find.text('100%'), findsOneWidget);
+      await ctx.back();
+
+      expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+      expect(ctx.server.to('/UserPlayedItems/b1'), isEmpty);
       await ctx.finish();
     });
 

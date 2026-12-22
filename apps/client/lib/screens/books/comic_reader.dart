@@ -57,6 +57,9 @@ class _ComicReaderState extends State<ComicReader> {
   bool _isServerAway = false;
   int _direction = 1;
   bool _isAnimated = false;
+
+  /// Whether the page was read up to, and not just looked at from further away.
+  bool _isReadUpTo = false;
   PictureZoom? _zoom;
 
   /// The page someone has got to while the key is held. Nothing loads until it is let go.
@@ -97,7 +100,7 @@ class _ComicReaderState extends State<ComicReader> {
     _rest?.cancel();
     _retry?.cancel();
     _keeper.dispose();
-    unawaited(_report.close(isFinished: _reading.isAtEnd));
+    unawaited(_report.close(isFinished: _isReadUpTo && _reading.isAtEnd));
     super.dispose();
   }
 
@@ -173,6 +176,7 @@ class _ComicReaderState extends State<ComicReader> {
 
     _direction = direction;
     _isAnimated = !isRepeat;
+    _isReadUpTo = true;
     return _reading.turn(direction);
   }
 
@@ -192,6 +196,7 @@ class _ComicReaderState extends State<ComicReader> {
 
   void _jump(int page) {
     _isAnimated = false;
+    _isReadUpTo = false;
     unawaited(_reading.open(page, isPaired: true));
   }
 

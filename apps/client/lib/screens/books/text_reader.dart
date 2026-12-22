@@ -43,6 +43,9 @@ class _TextReaderState extends State<TextReader> {
   int _direction = 1;
   bool _isAnimated = false;
 
+  /// Whether the page was read up to, and not just looked at from further away.
+  bool _isReadUpTo = false;
+
   TextReading<BookPage> get _reading => widget.reading;
 
   BookPreferences get _preferences => _books.preferences;
@@ -67,7 +70,7 @@ class _TextReaderState extends State<TextReader> {
     for (final stop in _stops) {
       stop();
     }
-    unawaited(_report.close(isFinished: _reading.isAtEnd));
+    unawaited(_report.close(isFinished: _isReadUpTo && _reading.isAtEnd));
     super.dispose();
   }
 
@@ -83,7 +86,12 @@ class _TextReaderState extends State<TextReader> {
     unawaited(_jump(() => _reading.remake(pageMaker(_reading.book, look))));
   }
 
-  /// Goes somewhere further away than the next page. The page shown stays when that fails.
+  Future<void> _goTo(Future<void> Function() go) {
+    _isReadUpTo = false;
+    return _jump(go);
+  }
+
+  /// Shows a page that does not follow from this one. The page shown stays when that fails.
   Future<void> _jump(Future<void> Function() go) async {
     final services = ServicesScope.of(context);
     _isAnimated = false;
@@ -98,6 +106,7 @@ class _TextReaderState extends State<TextReader> {
   Future<bool> _turn(int direction, {required bool isRepeat}) {
     _direction = direction;
     _isAnimated = !isRepeat;
+    _isReadUpTo = true;
     return _reading.turn(direction);
   }
 
@@ -113,7 +122,7 @@ class _TextReaderState extends State<TextReader> {
     );
     if (entry != null && mounted) {
       hide();
-      await _jump(() => _reading.openEntry(entry.value));
+      await _goTo(() => _reading.openEntry(entry.value));
     }
   }
 
@@ -142,6 +151,9 @@ class _TextReaderState extends State<TextReader> {
     ),
   );
 
+  /// A page counts from its start, but someone who sees the last one has it all.
+  double get _shown => _reading.isAtEnd ? 1 : _reading.progress;
+
   String _describe(double progress, ContentsEntry? heading) => [_formatShare(progress), ?heading?.label].join('  ·  ');
 
   static String _formatShare(double progress) => t('percent', {'number': (progress * 100).floor()});
@@ -154,14 +166,14 @@ class _TextReaderState extends State<TextReader> {
     final direction = book.isRightToLeft ? TextDirection.rtl : TextDirection.ltr;
     return ReaderFrame(
       item: widget.item,
-      detail: _describe(_reading.progress, heading),
+      detail: _describe(_shown, heading),
       direction: direction,
       onTurn: _turn,
       places: BookPlaces(
         count: _steps + 1,
-        current: (_reading.progress * _steps).round(),
+        current: (_shown * _steps).round(),
         describe: (step) => _describe(step / _steps, _reading.headingAt(book.placeAt(step / _steps))),
-        onChoose: (step) => unawaited(_jump(() => _reading.open(book.placeAt(step / _steps)))),
+        onChoose: (step) => unawaited(_goTo(() => _reading.open(book.placeAt(step / _steps)))),
       ),
       actions: (hide) => [
         if (book.contents.isNotEmpty)
@@ -176,7 +188,7 @@ class _TextReaderState extends State<TextReader> {
           key: ObjectKey(page),
           page: page,
           heading: heading?.label ?? book.title ?? widget.item.name ?? '',
-          progress: _formatShare(_reading.progress),
+          progress: _formatShare(_shown),
           getPicture: (picture) =>
               BookPicture(book: book, name: picture.path, read: () => book.getPicture(picture.path), box: _pictureBox),
         ),
