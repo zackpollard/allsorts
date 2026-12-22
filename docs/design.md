@@ -176,5 +176,5 @@ The Samsung store comes later. According to the `flutter-tizen` guide, distribut
 
 ## Open decisions
 
-1. **Name and app ID.** The app ID is permanent once installed, because changing it makes a different app. The working name is Everyshore, with the placeholder ID `org.example.everyshore`.
+1. **App ID.** It is permanent once installed, because changing it makes a different app. It follows from who owns the repository; `org.example.everyshore` is a placeholder.
 2. **Licence.** Nothing is copied from other clients, so any licence is possible.

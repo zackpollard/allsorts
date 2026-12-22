@@ -1,5 +1,4 @@
-/// Working name. The permanent name and app ID are still open, see docs/design.md.
-const appName = 'Everyshore';
+const appName = 'Allsorts';
 const appVersion = devBridgeUrl == '' ? '0.1.0' : '0.1.0 (development)';
 
 /// Address of `tool/device/bridge.py` on the developer's PC. Empty in real builds,

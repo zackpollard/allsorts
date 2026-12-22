@@ -1,6 +1,6 @@
-# Everyshore
+# Allsorts
 
-A native Jellyfin client: one app for every platform, starting with Samsung TVs from 2021. Everyshore is a working name.
+A native Jellyfin client: one app for every platform, starting with Samsung TVs from 2021.
 
 The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
 

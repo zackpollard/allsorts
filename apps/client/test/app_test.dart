@@ -149,7 +149,7 @@ void main() {
 
       await ctx.back();
       await ctx.back();
-      expect(find.text('Close Everyshore?'), findsOneWidget);
+      expect(find.text('Close Allsorts?'), findsOneWidget);
       await ctx.press([right, select]);
       expect(ctx.platform.exits, 0);
       await ctx.back();
