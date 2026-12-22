@@ -62,7 +62,7 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.title),
                       if (detail case final String detail)
-                        Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+                        Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyles.small),
                     ],
                   ),
                 ),

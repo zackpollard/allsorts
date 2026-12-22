@@ -9,9 +9,11 @@ import '../../components/qr_view.dart';
 import '../../components/reading_page.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../licences.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../send_report.dart';
@@ -23,7 +25,7 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsPage(
     title: appName,
-    detail: t('about_version', {'version': appVersion, 'device': ServicesScope.of(context).platform.deviceName}),
+    detail: _describeDevice(ServicesScope.of(context).platform),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
     aside: const QrView('https://$sourceAddress', size: 180),
     rows: [
@@ -42,6 +44,13 @@ class AboutPage extends StatelessWidget {
     ],
   );
 }
+
+String _describeDevice(ClientPlatform platform) => [
+  t('about_version', {'version': appVersion, 'device': platform.deviceName}),
+  platform.capabilities.hdr.isEmpty
+      ? t('about_no_hdr')
+      : t('about_hdr', {'kinds': platform.capabilities.hdr.map(formatHdr).join(', ')}),
+].join('\n');
 
 class _LicencesPage extends StatelessWidget {
   const _LicencesPage();

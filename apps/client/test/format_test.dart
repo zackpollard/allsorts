@@ -76,6 +76,25 @@ void main() {
     test('is $age on $day', () => expect(yearsBetween(DateTime(1985, 6, 2), day), age));
   }
 
+  for (final (range, type, expected) in [
+    ('HDR', 'HDR10', 'HDR10'),
+    ('HDR', 'HDR10Plus', 'HDR10+'),
+    ('HDR', 'HLG', 'HLG'),
+    ('HDR', 'DOVI', 'Dolby Vision'),
+    ('HDR', 'DOVIWithELHDR10Plus', 'Dolby Vision'),
+    ('SDR', 'DOVIWithSDR', 'Dolby Vision'),
+    ('HDR', 'DOVIInvalid', 'HDR'),
+    ('HDR', null, 'HDR'),
+    ('SDR', 'DOVIInvalid', null),
+    ('SDR', 'SDR', null),
+  ]) {
+    test('a picture in $range of the kind $type is ${expected ?? 'nothing special'}', () {
+      final video = MediaStream({'Width': 3840, 'Height': 1600, 'VideoRange': range, 'VideoRangeType': ?type});
+
+      expect(formatPicture(video).map((fact) => fact.text), ['4K', ?expected]);
+    });
+  }
+
   test('codecs have the name everyone knows them by', () {
     const codecs = ['h264', 'mpeg2video', 'mpeg1video', 'mpeg4', 'eac3', 'wmv3', 'wmav2'];
 

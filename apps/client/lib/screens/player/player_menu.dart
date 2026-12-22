@@ -283,8 +283,7 @@ class PlayerMenu {
   String _describeVersion(MediaSourceInfo source) {
     final video = source.videoStream;
     return [
-      if (video != null) ?formatResolution(video),
-      if (video?.videoRange == VideoRange.hdr) 'HDR',
+      if (video != null) ...formatPicture(video).map((fact) => fact.text),
       if (video?.codec case final String codec) formatCodec(codec),
       if (source.size case final int size) formatSize(size),
     ].join('  ·  ');

@@ -416,6 +416,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says that this TV has no HDR', (tester) async {
+      final ctx = await _open(tester, 'About Allsorts', const {});
+
+      expect(find.textContaining("This TV doesn't show HDR"), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says which kinds of HDR this TV shows', (tester) async {
+      final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
+      ctx.platform.hdr = const [VideoRangeType.hdr10, VideoRangeType.hlg];
+      await ctx.start();
+
+      await ctx.openSettings('About Allsorts');
+
+      expect(find.textContaining('HDR on this TV: HDR10, HLG'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says where the code is', (tester) async {
       final ctx = await _open(tester, 'About Allsorts', const {});
 

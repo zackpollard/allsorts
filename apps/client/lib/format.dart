@@ -122,11 +122,30 @@ class ShortFact {
   final bool isRating;
 }
 
-/// How good the picture is.
+/// How good the picture is, in a word for its size and one for its colours.
 List<ShortFact> formatPicture(MediaStream video) => [
   if (formatResolution(video) case final String resolution) ShortFact(resolution),
-  if (video.videoRange == VideoRange.hdr) const ShortFact('HDR'),
+  if (formatHdr(video.videoRangeType) case final String hdr)
+    ShortFact(hdr)
+  // Older servers, and files that break the rules of Dolby.
+  else if (video.videoRange == VideoRange.hdr)
+    const ShortFact('HDR'),
 ];
+
+/// What everyone calls this kind of HDR. Null for ordinary colours.
+String? formatHdr(VideoRangeType? range) => switch (range) {
+  VideoRangeType.hdr10 => 'HDR10',
+  VideoRangeType.hdr10Plus => 'HDR10+',
+  VideoRangeType.hlg => 'HLG',
+  VideoRangeType.dovi ||
+  VideoRangeType.doviWithHDR10 ||
+  VideoRangeType.doviWithHDR10Plus ||
+  VideoRangeType.doviWithHLG ||
+  VideoRangeType.doviWithSDR ||
+  VideoRangeType.doviWithEL ||
+  VideoRangeType.doviWithELHDR10Plus => 'Dolby Vision',
+  _ => null,
+};
 
 /// The short facts under a title, leaving out whatever is unknown.
 List<ShortFact> formatFacts(BaseItemDto item) {

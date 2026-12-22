@@ -42,6 +42,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Suggestions, upcoming, genres, studios, people, favourites, search | Yes |
 | Making and changing playlists and collections | Yes, except renaming a collection |
 | Selecting several titles at once | No, awkward with a remote |
+| 4K and the kind of HDR on the page of a title | Yes |
 | Media information, refreshing, deleting, splitting versions | Yes |
 | Editing metadata and pictures, identifying | No, administration |
 | Downloading, sharing | No, of no use on a TV |

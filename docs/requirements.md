@@ -457,6 +457,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** press the button of a film with a trailer on the server, and of one with a link only. Watch the second for two minutes as someone with a PIN, go back, and press a key. Press the button without the internet.
 
+### TTL-9: how good the picture is
+
+- The line of facts under a title has one word for the size of the picture and one for its colours: "4K" and "Dolby Vision". It says what the chosen version is, not what this device makes of it.
+- The words are HDR10, HDR10+, HLG and Dolby Vision. With several in one file it is Dolby Vision, whatever else is inside. "HDR" alone is for files that are HDR and break the rules of their kind, and for servers that do not tell the kinds apart. A film in 3D is called that, and never HDR for it.
+- Cards in rows and lists do not have these words.
+- About says which kinds of HDR the screen of this device shows.
+
+**Check:** open a film in each kind, one with Dolby Vision and HDR10+ in one file, and one in ordinary colours. Choose another version of a film that has two. Compare the line in About with the specifications of the device.
+
 ## Finding what is not there
 
 With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected.

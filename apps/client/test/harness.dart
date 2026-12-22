@@ -240,16 +240,20 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   @override
   String get software => '1';
 
+  /// What the screen shows.
+  List<VideoRangeType> hdr = const [];
+
   @override
-  PlaybackCapabilities get capabilities => const PlaybackCapabilities(
-    containers: ['mkv'],
-    video: [VideoSupport(codec: 'h264')],
-    audioCodecs: ['aac'],
+  PlaybackCapabilities get capabilities => PlaybackCapabilities(
+    containers: const ['mkv'],
+    video: const [VideoSupport(codec: 'h264')],
+    audioCodecs: const ['aac'],
     segmentFormat: SegmentFormat.ts,
-    segmentVideoCodecs: ['h264'],
-    segmentAudioCodecs: ['aac'],
-    speeds: [0.5, 1, 1.5, 2],
+    segmentVideoCodecs: const ['h264'],
+    segmentAudioCodecs: const ['aac'],
+    speeds: const [0.5, 1, 1.5, 2],
     pictureShapes: PictureShape.values,
+    hdr: hdr,
   );
 
   @override

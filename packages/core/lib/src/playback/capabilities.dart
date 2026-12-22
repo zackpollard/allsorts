@@ -73,6 +73,7 @@ class PlaybackCapabilities {
     this.maxStreams,
     this.speeds = const [1],
     this.pictureShapes = const [PictureShape.fit],
+    this.hdr = const [],
     this.isReported = false,
   });
 
@@ -110,6 +111,10 @@ class PlaybackCapabilities {
   /// How fast the player can play, slowest first, where 1 is normal.
   final List<double> speeds;
   final List<PictureShape> pictureShapes;
+
+  /// The kinds of HDR the screen shows as they were made. Videos of another kind may play all the same, by what they
+  /// have inside for screens like this one.
+  final List<VideoRangeType> hdr;
 
   /// Whether the device said so itself. If not, this is what its maker publishes.
   final bool isReported;

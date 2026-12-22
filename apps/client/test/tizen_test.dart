@@ -398,6 +398,7 @@ Inter-|   Receive                                                |  Transmit
 
     for (final (hdr, hdr10Plus, isTaken) in [
       (true, null, true),
+      (true, false, true),
       (null, null, true),
       (false, true, true),
       (false, null, false),
@@ -411,6 +412,9 @@ Inter-|   Receive                                                |  Transmit
           expect(video.ranges, isTaken ? contains(VideoRangeType.hdr10) : [VideoRangeType.sdr]);
           expect(video.rangesInFiles, isTaken && codec == 'hevc' ? isNotEmpty : isEmpty);
         }
+        expect(capabilities.hdr, [
+          if (isTaken) ...[VideoRangeType.hdr10, if (hdr10Plus != false) VideoRangeType.hdr10Plus, VideoRangeType.hlg],
+        ]);
       });
     }
 

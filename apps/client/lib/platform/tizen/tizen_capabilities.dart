@@ -133,6 +133,14 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
     surroundCodec: sound.contains(_surroundCodec) ? _surroundCodec : null,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
     pictureShapes: PictureShape.values,
+    hdr: [
+      if (hasHdr) ...[
+        VideoRangeType.hdr10,
+        // Every TV that has HDR has this one too, unless it says otherwise.
+        if (facts.hasHdr10Plus ?? true) VideoRangeType.hdr10Plus,
+        VideoRangeType.hlg,
+      ],
+    ],
     maxStreams: _isBefore(facts.platformVersion, _firstWithoutStreamLimit) ? _streamLimit : null,
     canSeekGrowing: true,
     piecesAhead: _piecesAhead,
