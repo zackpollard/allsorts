@@ -24,6 +24,7 @@ enum ShelfKind {
   becauseLiked,
   directedBy,
   starring,
+  suggestions,
   genre,
   day,
 
@@ -137,7 +138,7 @@ class Shelf {
       ShelfKind.libraries || ShelfKind.libraryButtons => false,
       ShelfKind.onNow => change.isAnything,
       ShelfKind.latest => isShown || change.isIn(view!),
-      ShelfKind.genre => isShown,
+      ShelfKind.genre || ShelfKind.suggestions => isShown,
       ShelfKind.itemKind when !all!.filters.contains(ItemFilter.isFavorite) => isShown || change.isContent,
       ShelfKind.recordings || ShelfKind.day => isShown || change.isContent,
       // Anything watched or marked could belong here now.
@@ -196,6 +197,10 @@ class Shelves {
     final filled = [...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];
     final shown = visible.value;
     if (filled.isEmpty && ready.length < _all.length) {
+      // What is about to come takes the place of nothing.
+      if (shown != null && shown.isEmpty) {
+        visible.value = null;
+      }
       return;
     }
 

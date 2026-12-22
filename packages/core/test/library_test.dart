@@ -132,32 +132,6 @@ void main() {
     expect(server.to('/Shows/s1/Episodes').single.uri.queryParameters['isMissing'], 'false');
   });
 
-  test('search does not ask the server about blank text', () async {
-    final (sut, server) = newSut(const {});
-
-    expect(await sut.search('  '), isEmpty);
-    expect(server.requests, isEmpty);
-  });
-
-  test('search puts episodes after everything else', () async {
-    final (sut, server) = newSut({
-      'GET /Items': Sequence([
-        newPage([
-          {'Id': 'film'},
-        ]),
-        newPage([
-          {'Id': 'episode'},
-        ]),
-      ]),
-    });
-
-    expect((await sut.search('ha')).map((item) => item.id), ['film', 'episode']);
-    expect(server.requests.map((request) => request.uri.queryParametersAll['includeItemTypes']), [
-      isNot(contains('Episode')),
-      ['Episode'],
-    ]);
-  });
-
   test('setPlayed tells lists to reload', () async {
     final (sut, _) = newSut({
       'POST /UserPlayedItems/m1': {'Played': true},

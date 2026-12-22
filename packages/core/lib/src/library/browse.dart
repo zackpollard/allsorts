@@ -48,16 +48,6 @@ class Browse {
       ),
   ];
 
-  /// Finds a term in everything, or in one library.
-  List<Shelf> search(String term, {required Iterable<BaseItemKind> kinds, String? parentId}) => [
-    for (final kind in kinds)
-      _ofKind(
-        kind,
-        ItemQuery(term: term, kinds: [kind], parentId: parentId),
-        limit: searchLimit,
-      ),
-  ];
-
   /// What to watch next in one library.
   Future<List<Shelf>> getSuggestions(BaseItemDto view) async => switch (view.collectionType) {
     CollectionType.movies => [
@@ -98,7 +88,7 @@ class Browse {
     name: genre.name,
     all: query,
     isLazy: true,
-    load: _source.sample(query, limit: genreShelfLimit),
+    load: _source.keep(() => _source.getFirst(query.copyWith(sort: ItemSort.random), limit: genreShelfLimit)),
   );
 
   /// Episodes the server expects, one row for each day.

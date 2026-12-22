@@ -43,13 +43,11 @@ class ItemSource {
   Future<List<BaseItemDto>> getFirst(ItemQuery query, {required int limit}) async =>
       (await _getPage(query, start: 0, limit: limit, isCounted: false)).items;
 
-  /// A few picked at random. They stay the same ones when asked for again.
-  Future<List<BaseItemDto>> Function() sample(ItemQuery query, {required int limit}) {
+  /// For what [pick] picks at random. The items stay the same ones when asked for again.
+  Future<List<BaseItemDto>> Function() keep(Future<List<BaseItemDto>> Function() pick) {
     List<String>? picked;
     return () async {
-      final items = picked == null
-          ? await getFirst(query.copyWith(sort: ItemSort.random), limit: limit)
-          : await getInOrder(picked!);
+      final items = picked == null ? await pick() : await getInOrder(picked!);
       picked = [for (final item in items) item.id!];
       return items;
     };

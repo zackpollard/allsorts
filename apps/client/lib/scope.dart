@@ -133,6 +133,9 @@ class Session {
     now: _services.now,
   );
 
+  Search newSearch([BaseItemDto? library]) =>
+      Search(client: client, logger: _services.logger, now: _services.now, library: library);
+
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 

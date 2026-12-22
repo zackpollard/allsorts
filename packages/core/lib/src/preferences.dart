@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'constants.dart';
 import 'language/language.dart';
 import 'library/item_filters.dart';
 import 'music/loudness.dart';
@@ -179,6 +180,13 @@ class PersonPreferences {
       ),
       nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
       isRewatching = Setting.flag(store, '$accountId/rewatching', initial: false),
+      searches = Setting.json(
+        store,
+        '$accountId/searches',
+        initial: const [],
+        read: (json) => json is List ? [...json.whereType<String>()] : null,
+        write: (terms) => terms,
+      ),
       _segmentActions = {
         for (final type in segmentTypes)
           type: Setting.choice(
@@ -239,6 +247,12 @@ class PersonPreferences {
 
   /// Whether series watched to the end are offered again.
   final Setting<bool> isRewatching;
+
+  /// What was searched for, the last one first.
+  final Setting<List<String>> searches;
+
+  void rememberSearch(String term) =>
+      searches.value = [term, ...searches.value.where((other) => other != term)].take(searchHistoryLimit).toList();
 
   Setting<FilterChoices> listChoices(String list) => Setting.json(
     _store,

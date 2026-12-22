@@ -127,7 +127,10 @@ class _CardRowState extends State<CardRow> {
         _highlight(_index - 1);
       case RemoteKey.right when _index < widget.count - 1:
         _highlight(_index + 1);
-      case RemoteKey.left || RemoteKey.right:
+      case RemoteKey.left:
+        // Holding the key stops at the start of the row.
+        return press.isRepeat;
+      case RemoteKey.right:
         break;
       case RemoteKey.select when widget.count > 0:
         if (!press.isRepeat) {

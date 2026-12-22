@@ -33,6 +33,7 @@ class ItemListView extends StatefulWidget {
     this.title,
     this.top = Sizes.topBar,
     this.settingsName,
+    this.onSearch,
   });
 
   /// Where the list starts. The viewer can change its order and filters.
@@ -52,6 +53,9 @@ class ItemListView extends StatefulWidget {
 
   /// What the viewer's choices for this list are kept under. Without it they last as long as the list is open.
   final String? settingsName;
+
+  /// Offers to search in what the list is from.
+  final VoidCallback? onSearch;
 
   @override
   State<ItemListView> createState() => _ItemListViewState();
@@ -350,6 +354,8 @@ class _ItemListViewState extends State<ItemListView> {
                       onSelect: () => unawaited(_play(isShuffled: true)),
                     ),
                   ],
+                  if (widget.onSearch case final VoidCallback onSearch)
+                    RowAction(label: t('search'), icon: AppIcons.search, isIconOnly: true, onSelect: onSearch),
                 ],
               ),
               if (!_hasTitles.value) Expanded(child: _highlightedName()),

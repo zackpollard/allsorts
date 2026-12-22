@@ -177,8 +177,12 @@ class ItemQuery {
   /// The kind the server lists in a way of its own, or null for items that lie in libraries.
   BaseItemKind? get listedApart => kinds.where(_listedApart.contains).firstOrNull;
 
-  /// The orders that mean something for these kinds, by name first.
+  /// The orders that mean something for these kinds, by name first. What was searched for has its own.
   List<ItemSort> get sorts {
+    if (term != null) {
+      return [sort];
+    }
+
     final fitting = kinds.isEmpty ? _folderSorts : {for (final kind in kinds) ...(_sortsByKind[kind] ?? _otherSorts)};
     return [...ItemSort.values.where((sort) => sort == ItemSort.name || fitting.contains(sort))];
   }

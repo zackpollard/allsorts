@@ -103,25 +103,6 @@ class Library {
     return [...episodes.items.where((episode) => episode.id != item.id)];
   }
 
-  /// Episodes come last. There are so many that they would bury the film being looked for.
-  Future<List<BaseItemDto>> search(String term) async {
-    if (term.trim().isEmpty) {
-      return const [];
-    }
-
-    final found = await Future.wait([
-      for (final kinds in const [
-        [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.boxSet],
-        [BaseItemKind.episode],
-      ])
-        _source.getFirst(
-          ItemQuery(term: term.trim(), kinds: kinds),
-          limit: searchLimit,
-        ),
-    ]);
-    return [for (final result in found) ...result];
-  }
-
   Future<UserItemDataDto> setPlayed(String id, {required bool isPlayed}) =>
       _mark(id, isPlayed ? _client.userData.markPlayedItem(itemId: id) : _client.userData.markUnplayedItem(itemId: id));
 

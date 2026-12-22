@@ -1,0 +1,163 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../ports.dart';
+import 'item_query.dart';
+import 'item_source.dart';
+import 'shelf.dart';
+
+/// What can be found, in the order it is shown in. What stands together shares a row.
+const _rows = [
+  [BaseItemKind.movie],
+  [BaseItemKind.series],
+  [BaseItemKind.episode],
+  [BaseItemKind.person],
+  [BaseItemKind.studio],
+  [BaseItemKind.playlist],
+  [BaseItemKind.musicArtist],
+  [BaseItemKind.musicAlbum],
+  [BaseItemKind.audio],
+  [BaseItemKind.video, BaseItemKind.musicVideo],
+  [BaseItemKind.liveTvProgram],
+  [BaseItemKind.liveTvChannel],
+  [BaseItemKind.photoAlbum],
+  [BaseItemKind.photo],
+  [BaseItemKind.audioBook],
+  [BaseItemKind.book],
+  [BaseItemKind.boxSet],
+];
+
+/// What has no library of its own, so that every search looks for it.
+const _everywhere = [BaseItemKind.person, BaseItemKind.studio];
+
+const _suggested = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.musicArtist];
+
+/// Finds things by name, in everything or in one [library].
+class Search {
+  Search({required JellyfinClient client, required Logger logger, required DateTime Function() now, this.library})
+    : _client = client,
+      _logger = logger,
+      _now = now,
+      _source = ItemSource(client);
+
+  final BaseItemDto? library;
+  final JellyfinClient _client;
+  final Logger _logger;
+  final DateTime Function() _now;
+  final ItemSource _source;
+  Future<Set<BaseItemKind>>? _kinds;
+
+  /// Something to pick without typing: favourites first, then whatever comes up.
+  Future<List<Shelf>> getSuggestions() async {
+    final kinds = await _getKinds();
+    final suggested = [..._suggested.where(kinds.contains)];
+    return [
+      if (suggested.isNotEmpty)
+        Shelf(
+          id: 'suggestions',
+          kind: ShelfKind.suggestions,
+          logger: _logger,
+          load: _source.keep(() => _suggest(suggested)),
+        ),
+    ];
+  }
+
+  Future<List<BaseItemDto>> _suggest(List<BaseItemKind> kinds) async => (await _client.library.getItems(
+    parentId: library?.id,
+    recursive: true,
+    includeItemTypes: kinds,
+    sortBy: const [ItemSortBy.isFavoriteOrLiked, ItemSortBy.random],
+    sortOrder: const [SortOrder.descending, SortOrder.ascending],
+    fields: cardFields,
+    enableImageTypes: cardImages,
+    imageTypeLimit: 1,
+    limit: shelfLimit,
+    enableTotalRecordCount: false,
+  )).items;
+
+  /// A row for each kind that a library here can hold.
+  Future<List<Shelf>> find(String term) async {
+    final kinds = await _getKinds();
+    return [
+      for (final row in _rows)
+        if ([...row.where(kinds.contains)] case final List<BaseItemKind> found when found.isNotEmpty)
+          _row(term, ItemQuery(term: term, kinds: found, parentId: library?.id)),
+    ];
+  }
+
+  Shelf _row(String term, ItemQuery query) {
+    final isProgramme = query.kinds.contains(BaseItemKind.liveTvProgram);
+    return Shelf(
+      id: '${query.kinds.first.value} $term',
+      kind: ShelfKind.itemKind,
+      logger: _logger,
+      all: query,
+      // The whole list would have every showing of every programme.
+      limit: isProgramme ? null : searchLimit,
+      load: isProgramme ? () => _getProgrammes(term) : () => _source.getFirst(query, limit: searchLimit),
+    );
+  }
+
+  /// Without an answer it looks for everything, and asks again next time.
+  Future<Set<BaseItemKind>> _getKinds() async {
+    try {
+      return await (_kinds ??= _findKinds());
+    } on Exception catch (error, stack) {
+      _kinds = null;
+      _logger.error('Could not get the libraries to search', error, stack);
+      return {for (final row in _rows) ...row};
+    }
+  }
+
+  Future<Set<BaseItemKind>> _findKinds() async {
+    if (library case final BaseItemDto library) {
+      return _kindsIn(library);
+    }
+
+    // Someone who took a library off the screen may still look for what is in it.
+    final views = await _client.userView.getUserViews(includeHidden: true);
+    return {..._everywhere, for (final view in views.items) ..._kindsIn(view)};
+  }
+
+  static Set<BaseItemKind> _kindsIn(BaseItemDto view) => switch (view.collectionType) {
+    CollectionType.movies => const {BaseItemKind.movie},
+    CollectionType.tvshows => const {BaseItemKind.series, BaseItemKind.episode},
+    CollectionType.boxsets => const {BaseItemKind.boxSet},
+    CollectionType.playlists => const {BaseItemKind.playlist},
+    CollectionType.music => const {BaseItemKind.musicArtist, BaseItemKind.musicAlbum, BaseItemKind.audio},
+    CollectionType.musicvideos => const {BaseItemKind.musicVideo},
+    CollectionType.homevideos ||
+    CollectionType.photos => const {BaseItemKind.video, BaseItemKind.photoAlbum, BaseItemKind.photo},
+    CollectionType.books => const {BaseItemKind.book, BaseItemKind.audioBook},
+    CollectionType.livetv => const {BaseItemKind.liveTvProgram, BaseItemKind.liveTvChannel},
+    _ => const {BaseItemKind.movie, BaseItemKind.series, BaseItemKind.episode, BaseItemKind.video},
+  };
+
+  /// The guide knows every showing on its own, so this keeps only the next one of each programme.
+  Future<List<BaseItemDto>> _getProgrammes(String term) async {
+    final showings = await _client.library.getItems(
+      searchTerm: term,
+      recursive: true,
+      includeItemTypes: const [BaseItemKind.liveTvProgram],
+      fields: const [ItemFields.channelInfo],
+      enableImageTypes: cardImages,
+      imageTypeLimit: 1,
+      limit: showingLimit,
+      enableTotalRecordCount: false,
+    );
+    final now = _now();
+    final next = <String?, BaseItemDto>{};
+    for (final showing in showings.items) {
+      final (start, end) = (showing.startDate, showing.endDate);
+      if (start == null || end == null || !end.isAfter(now)) {
+        continue;
+      }
+
+      final known = next[showing.name];
+      if (known == null || start.isBefore(known.startDate!)) {
+        next[showing.name] = showing;
+      }
+    }
+    return [...next.values.take(searchLimit)];
+  }
+}

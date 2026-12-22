@@ -35,6 +35,10 @@ const pageSize = 60;
 /// How much of a long list stays in memory. A screen shows about half a page.
 const keptPages = 20;
 const searchLimit = 40;
+const searchHistoryLimit = 10;
+
+/// How many showings of programmes a search looks through.
+const showingLimit = 200;
 
 /// Servers refuse addresses much longer than this many IDs make them.
 const idsPerRequest = 100;

@@ -35,6 +35,7 @@ class ShelvesView extends StatefulWidget {
     this.wideArtwork,
     this.onHighlight,
     this.onOpen,
+    this.above = const [],
   });
 
   final Shelves shelves;
@@ -51,6 +52,9 @@ class ShelvesView extends StatefulWidget {
 
   /// Called when something is opened from here.
   final VoidCallback? onOpen;
+
+  /// What stands above the rows.
+  final List<Section> above;
 
   @override
   State<ShelvesView> createState() => _ShelvesViewState();
@@ -120,10 +124,11 @@ class _ShelvesViewState extends State<ShelvesView> {
               firstNode: widget.focusNode,
               isAutofocused: widget.isAutofocused,
               isLazy: widget.isLazy,
-              sections: [for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+              sections: [...widget.above, for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
             ),
           ),
-          if (visible == null || visible.isEmpty) Positioned.fill(child: _message(isLoading: visible == null)),
+          if (widget.above.isEmpty && (visible == null || visible.isEmpty))
+            Positioned.fill(child: _message(isLoading: visible == null)),
         ],
       ),
     ),
@@ -146,26 +151,13 @@ class _ShelvesViewState extends State<ShelvesView> {
   }
 
   Section _section(Shelf shelf) => shelf.kind == ShelfKind.libraryButtons
-      ? Section(
+      ? buttonSection(
           id: shelf.id,
-          height: 116,
-          builder: (node, {required isAutofocused}) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ShelfTitle(describeShelf(shelf, today: _today), isActive: false),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-                child: ButtonRow(
-                  focusNode: node,
-                  isAutofocused: isAutofocused,
-                  actions: [
-                    for (final view in shelf.items.value!)
-                      RowAction(label: view.name ?? '', icon: iconOf(view), onSelect: () => _open(view)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          title: describeShelf(shelf, today: _today),
+          actions: [
+            for (final view in shelf.items.value!)
+              RowAction(label: view.name ?? '', icon: iconOf(view), onSelect: () => _open(view)),
+          ],
         )
       : Section(
           id: shelf.id,
@@ -178,6 +170,7 @@ class _ShelvesViewState extends State<ShelvesView> {
             artwork: shapeOf(shelf) == CardShape.wide ? widget.wideArtwork : null,
             onHighlight: widget.onHighlight,
             onSelect: _open,
+            onShowAll: () => widget.onOpen?.call(),
           ),
         );
 
@@ -193,6 +186,7 @@ class _ShelfView extends StatefulWidget {
     required this.artwork,
     required this.onHighlight,
     required this.onSelect,
+    required this.onShowAll,
   });
 
   final Shelf shelf;
@@ -202,6 +196,7 @@ class _ShelfView extends StatefulWidget {
   final ArtworkPicker? artwork;
   final ValueChanged<BaseItemDto>? onHighlight;
   final ValueChanged<BaseItemDto> onSelect;
+  final VoidCallback onShowAll;
 
   @override
   State<_ShelfView> createState() => _ShelfViewState();
@@ -265,9 +260,28 @@ class _ShelfViewState extends State<_ShelfView> {
     final isOffered = shelf.kind == ShelfKind.genre || shelf.hasMore;
     return all == null || !isOffered
         ? null
-        : () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf));
+        : () {
+            widget.onShowAll();
+            openList(context, title: widget.title, query: all, shape: shapeOf(shelf));
+          };
   }
 }
+
+/// A titled row of buttons.
+Section buttonSection({required Object id, required String title, required List<RowAction> actions}) => Section(
+  id: id,
+  height: 116,
+  builder: (node, {required isAutofocused}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      ShelfTitle(title, isActive: false),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+        child: ButtonRow(focusNode: node, isAutofocused: isAutofocused, isOpenEnded: true, actions: actions),
+      ),
+    ],
+  ),
+);
 
 String describeShelf(Shelf shelf, {required DateTime today}) {
   final name = {'name': shelf.name ?? ''};
@@ -286,6 +300,7 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
     ShelfKind.becauseLiked => t('because_liked', name),
     ShelfKind.directedBy => t('directed_by', {'names': shelf.name ?? ''}),
     ShelfKind.starring => t('starring', name),
+    ShelfKind.suggestions => t('suggestions'),
     ShelfKind.genre => shelf.name ?? '',
     ShelfKind.day => describeDay(shelf.day!, today: today),
     ShelfKind.itemKind => describeKind(shelf.all!.kinds.first),
@@ -323,6 +338,7 @@ CardShape shapeOf(Shelf shelf) => switch (shelf.kind) {
   ShelfKind.becauseLiked ||
   ShelfKind.directedBy ||
   ShelfKind.starring ||
+  ShelfKind.suggestions ||
   ShelfKind.genre => CardShape.poster,
   ShelfKind.latest => switch (shelf.view?.collectionType) {
     CollectionType.music || CollectionType.homevideos || CollectionType.photos => CardShape.square,

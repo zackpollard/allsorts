@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'item_list_view.dart';
+import 'search_view.dart';
 import 'shelves_page.dart';
 
 /// A library with a tab for each way to look at it, opening on the one its viewer chose.
@@ -79,6 +80,7 @@ class _SectionView extends StatelessWidget {
         focusNode: focusNode,
         top: top,
         settingsName: section.settingsNameFor(view),
+        onSearch: () => openSearch(context, library: view),
       );
     }
 
