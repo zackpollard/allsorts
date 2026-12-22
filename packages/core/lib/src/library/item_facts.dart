@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../books/reading_facts.dart';
 import '../constants.dart';
 
 extension TicksDuration on int {
@@ -42,6 +43,10 @@ extension ItemFacts on BaseItemDto {
 
   /// From 0 to 1, or null when nothing has been watched yet or everything has.
   double? get progress {
+    if (type == BaseItemKind.book) {
+      return readingProgress;
+    }
+
     final total = runtime;
     if (total == null || total == Duration.zero || resumePosition == Duration.zero) {
       return null;

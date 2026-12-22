@@ -236,3 +236,6 @@ const unpackedLimit = 64 * 1024 * 1024;
 /// How the official apps count: a page of a comic, and the whole of a book of text.
 const ticksPerPage = 10000;
 const textBookTicks = 10000000;
+
+/// How often a place in a book is saved while something else plays.
+const quietSaveInterval = Duration(seconds: 20);
