@@ -73,6 +73,9 @@ class FakeRelay implements PlaylistRelay {
         ].join('\n');
 
   @override
+  Future<int?> getSize(Uri uri) async => 3000000;
+
+  @override
   Future<Uri> offer(Future<String> Function() list) async => Uri.parse('http://127.0.0.1/list.m3u8');
 }
 

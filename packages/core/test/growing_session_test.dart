@@ -12,6 +12,11 @@ class FakeRelay implements PlaylistRelay {
   bool isComplete = false;
   bool isDown = false;
   final reads = <String>[];
+
+  /// By the names of the pieces. For the others the server does not say.
+  final sizes = <String, int>{};
+  final weighed = <String>[];
+  Completer<void>? holdSizes;
   Future<String> Function()? offered;
 
   @override
@@ -24,6 +29,13 @@ class FakeRelay implements PlaylistRelay {
     return uri.path.endsWith('master.m3u8')
         ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
         : newList(seconds, isComplete: isComplete);
+  }
+
+  @override
+  Future<int?> getSize(Uri uri) async {
+    weighed.add(uri.pathSegments.last);
+    await holdSizes?.future;
+    return isDown ? throw const PlayerException('down') : sizes[uri.pathSegments.last];
   }
 
   @override

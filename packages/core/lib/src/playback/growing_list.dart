@@ -1,6 +1,6 @@
 /// One piece of a video, as listed by the server.
-class _Piece {
-  const _Piece({required this.start, required this.length, required this.uri});
+class VideoPiece {
+  const VideoPiece({required this.start, required this.length, required this.uri});
 
   final Duration start;
   final Duration length;
@@ -17,11 +17,11 @@ class GrowingList {
 
   static const _pieceMark = '#EXTINF:';
   static const _endMark = '#EXT-X-ENDLIST';
-  static final _longest = RegExp(r'#EXT-X-TARGETDURATION:(\d+)');
+  static final _longestMark = RegExp(r'#EXT-X-TARGETDURATION:(\d+)');
 
   /// Where the list itself is.
   final Uri uri;
-  final _pieces = <_Piece>[];
+  final _pieces = <VideoPiece>[];
   String? _lastName;
   int _longestSeconds = 1;
 
@@ -33,9 +33,15 @@ class GrowingList {
 
   Duration get length => _pieces.isEmpty ? Duration.zero : _pieces.last.end;
 
+  /// How long its longest piece is, in whole seconds.
+  Duration get longest => Duration(seconds: _longestSeconds);
+
+  /// The pieces that make up the last [span] of it, the newest first.
+  Iterable<VideoPiece> newest(Duration span) => _pieces.reversed.takeWhile((piece) => piece.start >= length - span);
+
   void read(String text) {
     _isComplete = text.contains(_endMark);
-    _longestSeconds = int.parse(_longest.firstMatch(text)?[1] ?? '$_longestSeconds');
+    _longestSeconds = int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds');
     final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
     var pieceLength = Duration.zero;
     for (final line in text.substring(known < 0 ? 0 : known + _lastName!.length).split('\n')) {
@@ -44,7 +50,7 @@ class GrowingList {
         final seconds = double.parse(entry.substring(_pieceMark.length).split(',').first);
         pieceLength = Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
       } else if (entry.isNotEmpty && !entry.startsWith('#')) {
-        _pieces.add(_Piece(start: length, length: pieceLength, uri: uri.resolve(entry)));
+        _pieces.add(VideoPiece(start: length, length: pieceLength, uri: uri.resolve(entry)));
         _lastName = entry;
       }
     }

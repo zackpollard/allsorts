@@ -162,6 +162,10 @@ class TizenPlayerSession implements PlayerSession {
     }
   }
 
+  /// Not asked for yet.
+  @override
+  Future<Arrival> getArrival() async => unknownArrival;
+
   @override
   Future<void> setVolume(double volume) => _run(() => _player.setVolume(_id, volume));
 

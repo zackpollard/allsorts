@@ -102,6 +102,17 @@ const growingLiveDistance = Duration(seconds: 12);
 const growingEdge = Duration(seconds: 22);
 const growingStallLimit = Duration(seconds: 45);
 
+/// How often to look how such a video comes in while someone watches that, and how much of the past stays on screen.
+const liveStatsRefresh = Duration(seconds: 1);
+const liveStatsWindow = Duration(seconds: 60);
+
+/// How much of the newest video is weighed to say what it needs.
+const liveBitrateSpan = Duration(seconds: 30);
+
+/// Video comes in one piece at a time, with nothing in between. Over twelve seconds, whole pieces of 2, 3, 4 or 6
+/// seconds make an average that stays put.
+const incomingSpan = Duration(seconds: 12);
+
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 

@@ -133,6 +133,9 @@ class _ClockSession implements PlayerSession {
   Future<VideoRangeType?> getShownRange() async => null;
 
   @override
+  Future<Arrival> getArrival() async => unknownArrival;
+
+  @override
   Future<Duration> getPosition() async => position;
 
   @override

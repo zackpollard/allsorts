@@ -15,9 +15,14 @@ class LoopbackRelay implements PlaylistRelay {
   int _offers = 0;
 
   @override
-  Future<String> read(Uri uri) async {
+  Future<String> read(Uri uri) => _ask(() => _get(uri));
+
+  @override
+  Future<int?> getSize(Uri uri) => _ask(() => _getSize(uri));
+
+  Future<T> _ask<T>(Future<T> Function() question) async {
     try {
-      return await _get(uri).timeout(_timeout);
+      return await question().timeout(_timeout);
     } on IOException {
       throw const PlayerException('The server does not answer');
     } on TimeoutException {
@@ -35,6 +40,21 @@ class LoopbackRelay implements PlaylistRelay {
     }
 
     return utf8.decodeStream(response);
+  }
+
+  /// Fetches the first byte only. With it comes how many there are, and the server takes no notice otherwise.
+  Future<int?> _getSize(Uri uri) async {
+    final request = await _client.getUrl(uri);
+    request.headers.set(HttpHeaders.rangeHeader, 'bytes=0-0');
+    final response = await request.close();
+    if (response.statusCode != HttpStatus.partialContent) {
+      // Whatever comes instead may be large. Not listening ends the connection.
+      await response.listen(null).cancel();
+      return null;
+    }
+
+    await response.drain<void>();
+    return int.tryParse(response.headers.value(HttpHeaders.contentRangeHeader)?.split('/').last ?? '');
   }
 
   @override

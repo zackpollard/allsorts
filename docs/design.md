@@ -149,6 +149,7 @@ Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
 - Hanging up while a channel is being opened does not stop the server. The late answer is still needed to give the tuner back.
 - Signing in again as the same person on the same device revokes the earlier token.
 - Reporting that playback stopped is also what ends a conversion. For a video that never started, the report is marked as failed, which leaves the watch history alone.
+- Asking for the first byte of a piece of a channel tells how large the piece is. The server goes on converting undisturbed, on 10.11 as well: 675 such requests in 45 seconds changed nothing. It gives a channel's own bitrate only as a guess, and answers `HEAD` with an error.
 - Servers may announce themselves on the network with an address that has no `https://`, so announced addresses go through the same steps as typed ones.
 
 Jellyfin 12.x and 10.11. Jellyfin 12 turned off the old sign-in headers by default in September 2026, so we use only the standard `Authorization` header, which both versions accept. The current API has 364 operations; the client is generated from it and pinned to a version.

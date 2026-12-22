@@ -59,6 +59,9 @@ class GrowingSession implements PlayerSession {
   Future<void>? _reading;
   DateTime? _readAt;
   DateTime? _triedAt;
+
+  /// When the newest piece came, as far as anyone can tell.
+  DateTime? _grewAt;
   bool _isCatchingUp = true;
 
   /// Whether the server is still handing over what there was before the video was opened.
@@ -78,10 +81,7 @@ class GrowingSession implements PlayerSession {
       return list.length;
     }
 
-    final sinceTry = _triedAt == null ? growingListLifetime : _now().difference(_triedAt!);
-    if (sinceTry >= (_isCatchingUp ? growingListQuickLifetime : growingListLifetime)) {
-      unawaited(_readQuietly());
-    }
+    _readOnceOlderThan(_isCatchingUp ? growingListQuickLifetime : growingListLifetime);
     if (list == null || list.count == 0) {
       return null;
     }
@@ -90,6 +90,29 @@ class GrowingSession implements PlayerSession {
     final grown = sinceRead < growingListLifetime ? sinceRead : growingListLifetime;
     return _reach = _longest(_reach, list.length + grown);
   }
+
+  /// The newest there is on the server. Where [reach] goes on for the timeline, this stands still as soon as the
+  /// channel does. Null when nobody knows, and once nothing more will come. Being asked for it, the list is read
+  /// more often.
+  Duration? get edge {
+    final list = _list;
+    final grewAt = _grewAt;
+    if (isComplete) {
+      return null;
+    }
+
+    _readOnceOlderThan(growingListQuickLifetime);
+    if (list == null || grewAt == null || _now().difference(_readAt!) > growingListLifetime) {
+      return null;
+    }
+
+    // What came since the last look at the list is not known yet, so only what that look showed counts as late.
+    final isLate = _readAt!.difference(grewAt) > list.longest;
+    return list.length + (isLate ? list.longest : _now().difference(grewAt));
+  }
+
+  /// The pieces that make up the last [span] of what there is, the newest first.
+  Iterable<VideoPiece> newest(Duration span) => _list?.newest(span) ?? const [];
 
   @override
   Future<void> prepare() async {
@@ -179,6 +202,9 @@ class GrowingSession implements PlayerSession {
 
   @override
   Future<VideoRangeType?> getShownRange() async => _inner?.getShownRange();
+
+  @override
+  Future<Arrival> getArrival() async => await _inner?.getArrival() ?? unknownArrival;
 
   @override
   Future<void> setVolume(double volume) async {
@@ -293,6 +319,12 @@ class GrowingSession implements PlayerSession {
     }
   }
 
+  void _readOnceOlderThan(Duration age) {
+    if (_triedAt == null || _now().difference(_triedAt!) >= age) {
+      unawaited(_readQuietly());
+    }
+  }
+
   Future<void> _read() => _reading ??= _readList().whenComplete(() => _reading = null);
 
   /// The player can carry on for a while with what is known.
@@ -304,9 +336,23 @@ class GrowingSession implements PlayerSession {
     final before = list.length;
     final since = _readAt;
     list.read(await _relay.read(list.uri));
-    _readAt = _now();
-    final expected = (since == null ? Duration.zero : _readAt!.difference(since)) + growingListQuickLifetime * 2;
-    _isCatchingUp = !list.isComplete && list.length - before > expected;
+    final now = _readAt = _now();
+    final grown = list.length - before;
+    if (grown > Duration.zero) {
+      _grewAt = _guessArrival(grown, after: since, before: now);
+    }
+    final expected = (since == null ? Duration.zero : now.difference(since)) + growingListQuickLifetime * 2;
+    _isCatchingUp = !list.isComplete && grown > expected;
+  }
+
+  /// Between two looks at the list, a piece came when it was due: as long after the one before as it is itself.
+  DateTime _guessArrival(Duration length, {required DateTime? after, required DateTime before}) {
+    final due = _grewAt?.add(length);
+    if (due == null || due.isAfter(before)) {
+      return before;
+    }
+
+    return after != null && due.isBefore(after) ? after : due;
   }
 
   /// The address we were given lists versions of the video, of which there is only one.

@@ -36,6 +36,14 @@ class PlaybackVolume {
   double get factor => isMuted ? 0 : level / highest;
 }
 
+/// How a video comes in, as far as the device can say.
+///
+/// [received] counts the bytes that came in over the network, from anywhere on, and only grows. [buffered] is how
+/// much video waits to be shown.
+typedef Arrival = ({int? received, Duration? buffered});
+
+const Arrival unknownArrival = (received: null, buffered: null);
+
 /// Plays one stream. Closing it at any time makes calls still waiting on it fail.
 abstract interface class PlayerSession {
   Stream<PlayerEvent> get events;
@@ -60,6 +68,8 @@ abstract interface class PlayerSession {
 
   /// What the screen shows right now: a kind of HDR, or SDR. Null when the device does not say.
   Future<VideoRangeType?> getShownRange();
+
+  Future<Arrival> getArrival();
 
   /// From 0 to 1, below whatever the device itself is set to.
   Future<void> setVolume(double volume);
@@ -104,6 +114,10 @@ class PlayerTurns {
 abstract interface class PlaylistRelay {
   /// Throws [PlayerException].
   Future<String> read(Uri uri);
+
+  /// How many bytes there are at an address, without fetching them. Null when the server does not say.
+  /// Throws [PlayerException].
+  Future<int?> getSize(Uri uri);
 
   /// An address on this device that answers with [list], until the next offer.
   Future<Uri> offer(Future<String> Function() list);

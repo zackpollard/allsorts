@@ -9,6 +9,7 @@ import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'growing_session.dart';
+import 'live_stats.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
@@ -151,6 +152,17 @@ class Playback {
 
   /// The player is on its way to where someone wanted to be.
   final isSeeking = Observable(false);
+
+  /// How a channel or a running recording comes in, for someone who looks.
+  late final liveStats = LiveStats(
+    find: () => (
+      videoId: state.value.isGrowing ? state.value.item?.id : null,
+      session: _isStarted ? _session : null,
+      jumps: isSeeking.value ? null : _seeks,
+    ),
+    relay: _relay,
+    now: _now,
+  );
   final _notices = StreamController<PlaybackNotice>.broadcast();
 
   /// The device's player is in use. It is not while the app is out of sight, even though the video is only paused.

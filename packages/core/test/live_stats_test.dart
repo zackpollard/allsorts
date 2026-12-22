@@ -1,0 +1,429 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+import 'growing_session_test.dart' show FakeRelay;
+import 'playback_test.dart' as playback;
+
+/// A channel with pieces of [pieceLength] seconds, looked at once a second. The player is five seconds behind the
+/// end of the newest one.
+class _Context {
+  _Context({this.pieceLength = 3}) {
+    relay.seconds = List.filled(5, pieceLength);
+    session = GrowingSession(
+      uri: Uri.parse('http://server/videos/c1/master.m3u8'),
+      player: player,
+      relay: relay,
+      now: () => now,
+      canPlayerSeek: true,
+    );
+  }
+
+  final double pieceLength;
+  final player = playback.FakePlayer();
+  final relay = FakeRelay();
+  late final GrowingSession session;
+  var now = DateTime.utc(2026);
+  late LiveView view = (videoId: 'c1', session: session, jumps: 0);
+  late final sut = LiveStats(find: () => view, relay: relay, now: () => now);
+  double _waiting = 0;
+
+  LiveSample get last => sut.samples.value.last;
+
+  Arrival get arrival => player.current.arrival;
+
+  set arrival(Arrival arrival) => player.current.arrival = arrival;
+
+  List<T> all<T>(T Function(LiveSample look) value) => [...sut.samples.value.map(value)];
+
+  /// In seconds, wherever it was known.
+  Iterable<double> get behind => [
+    for (final behind in all((look) => look.behindLive).nonNulls)
+      behind.inMilliseconds / Duration.millisecondsPerSecond,
+  ];
+
+  Future<void> start() async {
+    await session.prepare();
+    player.current.position = Duration(milliseconds: ((pieceLength * 5 - 5) * 1000).round());
+    // The first look has the list read, and the next one knows what it says.
+    await measure();
+  }
+
+  Future<void> measure() async {
+    await sut.measure();
+    await pumpEventQueue();
+  }
+
+  /// Lets a second pass and looks. Of a channel, [comesIn] of that second reach the server.
+  Future<void> look({double comesIn = 1, int? bytes}) async {
+    now = now.add(liveStatsRefresh);
+    player.current.position += liveStatsRefresh;
+    for (_waiting += comesIn; _waiting >= pieceLength; _waiting -= pieceLength) {
+      relay.seconds = [...relay.seconds, pieceLength];
+    }
+    if (bytes != null) {
+      arrival = (received: (arrival.received ?? 0) + bytes, buffered: arrival.buffered);
+    }
+    await measure();
+  }
+
+  Future<void> lookFor(int seconds, {double comesIn = 1, int? bytes}) async {
+    for (var i = 0; i < seconds; i++) {
+      await look(comesIn: comesIn, bytes: bytes);
+    }
+  }
+}
+
+void main() {
+  group('measure', () {
+    test('keeps the looks of the last minute, oldest first', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(90);
+
+      final times = ctx.all((look) => look.at);
+      expect(times, hasLength(liveStatsWindow.inSeconds + 1));
+      expect((times.first, times.last), (ctx.now.subtract(liveStatsWindow), ctx.now));
+    });
+
+    test('drops looks from the future when the clock of the device is put back', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(5);
+
+      ctx.now = ctx.now.subtract(const Duration(hours: 2));
+      await ctx.measure();
+
+      expect(ctx.sut.samples.value, hasLength(1));
+      expect(ctx.last.incoming, isNull);
+    });
+
+    test('does nothing while the last look still runs', () async {
+      final ctx = _Context();
+      await ctx.start();
+      final hold = ctx.player.current.holdPosition = Completer();
+
+      unawaited(ctx.sut.measure());
+      await ctx.look();
+      expect(ctx.sut.samples.value, hasLength(1));
+      hold.complete(Duration.zero);
+      await pumpEventQueue();
+
+      expect(ctx.sut.samples.value, hasLength(2));
+    });
+
+    test('survives a player that is going away, and knows nothing then', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.look();
+      ctx.arrival = (received: 1, buffered: const Duration(seconds: 8));
+      ctx.view = (videoId: 'c1', session: _GoneSession(), jumps: 0);
+
+      await ctx.look();
+
+      expect((ctx.last.incoming, ctx.last.behindLive, ctx.last.buffered), (null, null, null));
+    });
+
+    test('drops an answer about what is no longer on', () async {
+      final ctx = _Context();
+      await ctx.start();
+      final hold = ctx.player.current.holdPosition = Completer();
+
+      final look = ctx.sut.measure();
+      ctx.view = (videoId: 'c2', session: null, jumps: 0);
+      hold.complete(Duration.zero);
+      await look;
+      expect(ctx.sut.samples.value, hasLength(1));
+      await ctx.measure();
+
+      expect((ctx.sut.samples.value.length, ctx.last.behindLive), (1, null));
+    });
+
+    test('has nothing to tell about a video that is not growing', () async {
+      final ctx = _Context();
+      await ctx.start();
+      ctx.view = (videoId: null, session: null, jumps: 0);
+
+      await ctx.measure();
+
+      expect(ctx.sut.samples.value, isEmpty);
+    });
+  });
+
+  group('incoming', () {
+    test('is what reached the device since the look before, in bits per second', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.look(bytes: 9000000);
+      await ctx.look(bytes: 1000000);
+      await ctx.look(bytes: 0);
+      ctx.now = ctx.now.add(liveStatsRefresh);
+      await ctx.look(bytes: 1000000);
+
+      expect(ctx.all((look) => look.incoming), [null, null, 8000000, 0, 4000000]);
+    });
+
+    for (final (name, interrupt) in <(String, void Function(_Context ctx))>[
+      ('a jump', (ctx) => ctx.view = (videoId: 'c1', session: ctx.session, jumps: 1)),
+      ('a player that was opened again', (ctx) => ctx.view = (videoId: 'c1', session: _OtherSession(ctx), jumps: 0)),
+      ('going to another channel', (ctx) => ctx.view = (videoId: 'c2', session: ctx.session, jumps: 0)),
+      ('a player that counts from the beginning', (ctx) => ctx.arrival = (received: 0, buffered: null)),
+    ]) {
+      test('starts afresh after $name, without a leap', () async {
+        final ctx = _Context();
+        await ctx.start();
+        await ctx.lookFor(3, bytes: 1000000);
+        interrupt(ctx);
+
+        await ctx.look(bytes: 2500000);
+        expect((ctx.last.incoming, ctx.sut.incoming), (null, null));
+        await ctx.look(bytes: 2000000);
+
+        expect((ctx.last.incoming, ctx.sut.incoming), (16000000, 16000000));
+      });
+    }
+
+    test('is unknown while the player is on its way to another place', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(2, bytes: 1000000);
+      ctx.view = (videoId: 'c1', session: ctx.session, jumps: null);
+
+      await ctx.lookFor(3, bytes: 1000000);
+
+      expect(ctx.all((look) => look.incoming), [null, null, 8000000, null, null, null]);
+      expect(ctx.last.behindLive, isNull);
+    });
+
+    test('on average stays put although the pieces come one at a time', () async {
+      final ctx = _Context();
+      await ctx.start();
+      final averages = <int?>[];
+      for (var i = 0; i < 10; i++) {
+        await ctx.look(bytes: 0);
+        await ctx.look(bytes: 0);
+        await ctx.look(bytes: 7500000);
+        averages.add(ctx.sut.incoming);
+      }
+
+      expect(averages.skip(4).toSet(), {20000000});
+    });
+  });
+
+  group('behindLive', () {
+    for (final pieceLength in [2.0, 3.0, 3.2, 4.8, 10.0]) {
+      test('stays put for a healthy channel with pieces of $pieceLength s', () async {
+        final ctx = _Context(pieceLength: pieceLength);
+        await ctx.start();
+        await ctx.lookFor(90);
+
+        final behind = [...ctx.behind]..sort();
+        expect(behind.last - behind.first, lessThan(0.1));
+      });
+    }
+
+    test('shrinks with a channel that does not reach the server any more, down to nothing', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(60);
+      final healthy = ctx.behind.last;
+
+      await ctx.lookFor(7, comesIn: 0);
+      expect(ctx.behind.last, lessThanOrEqualTo(healthy - 2));
+      await ctx.lookFor(20, comesIn: 0);
+
+      expect(ctx.behind.last, 0);
+    });
+
+    test('shrinks steadily with a channel that comes in at half its speed', () async {
+      final ctx = _Context(pieceLength: 1);
+      ctx.relay.seconds = List.filled(60, 1);
+      await ctx.start();
+      await ctx.lookFor(40, comesIn: 0.5);
+
+      expect(ctx.behind.last, closeTo(ctx.behind.first - 20, 2));
+    });
+
+    test('grows while the picture is paused', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(10);
+      final before = ctx.behind.last;
+
+      for (var i = 0; i < 10; i++) {
+        ctx.player.current.position -= liveStatsRefresh;
+        await ctx.look();
+      }
+
+      expect(ctx.behind.last, closeTo(before + 10, 1));
+    });
+
+    test('is unknown once the server has not answered for a while', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(5);
+      ctx.relay.isDown = true;
+
+      await ctx.lookFor(growingListLifetime.inSeconds - 2);
+      expect(ctx.last.behindLive, isNotNull);
+      await ctx.lookFor(4);
+
+      expect(ctx.last.behindLive, isNull);
+    });
+
+    test('is unknown once nothing more will come', () async {
+      final ctx = _Context()..relay.isComplete = true;
+      await ctx.start();
+
+      await ctx.look();
+
+      expect(ctx.last.behindLive, isNull);
+    });
+  });
+
+  group('bitrate', () {
+    test('is what the newest pieces weigh for their length', () async {
+      final ctx = _Context();
+      ctx.relay.sizes.addAll({'x3.ts': 6000000, 'x4.ts': 9000000});
+      await ctx.start();
+      expect(ctx.last.bitrate, isNull);
+
+      await ctx.look();
+      expect(ctx.last.bitrate, isNull);
+      await ctx.look();
+      expect(ctx.last.bitrate, 24000000);
+      await ctx.lookFor(2);
+
+      expect(ctx.last.bitrate, 20000000);
+    });
+
+    test('asks once about each piece, the newest first and one per look', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(11);
+
+      expect(ctx.relay.weighed.take(2), ['x4.ts', 'x3.ts']);
+      expect(ctx.relay.weighed.toSet(), {for (var i = 0; i < ctx.relay.seconds.length; i++) 'x$i.ts'});
+      expect(ctx.relay.weighed, hasLength(ctx.relay.seconds.length));
+    });
+
+    test('forgets what is older than half a minute', () async {
+      final ctx = _Context();
+      ctx.relay.sizes.addAll({for (var i = 0; i < 5; i++) 'x$i.ts': 60000000});
+      ctx.relay.sizes.addAll({for (var i = 5; i < 40; i++) 'x$i.ts': 3000000});
+      await ctx.start();
+
+      await ctx.lookFor(60);
+
+      expect(ctx.last.bitrate, 8000000);
+    });
+
+    test('does not hold up the looks when the answer takes long', () async {
+      final ctx = _Context();
+      ctx.relay.holdSizes = Completer();
+      await ctx.start();
+
+      await ctx.lookFor(5);
+
+      expect(ctx.sut.samples.value, hasLength(6));
+      expect(ctx.relay.weighed, hasLength(1));
+    });
+  });
+
+  group('while playing', () {
+    const growing = {
+      'PlaySessionId': 'session1',
+      'MediaSources': [
+        {'Id': 'live1', 'IsInfiniteStream': true, 'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token'},
+      ],
+    };
+    final channel = BaseItemDto(const {
+      'Id': 'item1',
+      'Type': 'TvChannel',
+      'MediaType': 'Video',
+      'MediaSources': [
+        {'Id': 'item1', 'Type': 'Placeholder'},
+      ],
+    });
+
+    Future<void> look(playback.TestContext ctx, {int received = 0}) async {
+      ctx.player.current.arrival = (received: received, buffered: null);
+      await ctx.advance(liveStatsRefresh);
+      await ctx.sut.liveStats.measure();
+      await ctx.settle();
+    }
+
+    test('tells how a channel comes in, and not what came with a jump', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = playback.TestContext(playbackInfo: growing, relay: FakeRelay()..seconds = List.filled(40, 3));
+        await ctx.sut.start(channel);
+        await look(ctx);
+        await look(ctx, received: 1000000);
+        unawaited(ctx.sut.seekTo(const Duration(seconds: 60)));
+        await look(ctx, received: 2000000);
+        ctx.now = ctx.now.add(growingSeekRest);
+        await timers.elapse(growingSeekRest);
+        await look(ctx, received: 3000000);
+        await look(ctx, received: 5000000);
+
+        final samples = ctx.sut.liveStats.samples.value;
+        expect(samples.map((look) => look.incoming), [null, 8000000, null, null, 16000000]);
+        expect(samples.last.behindLive, isNotNull);
+      });
+    });
+
+    test('tells what the player knows where a channel cannot be wound back', () async {
+      final ctx = playback.TestContext(playbackInfo: growing);
+      await ctx.sut.start(channel);
+      await look(ctx);
+
+      await look(ctx, received: 1000000);
+
+      final last = ctx.sut.liveStats.samples.value.last;
+      expect((last.incoming, last.behindLive, last.bitrate), (8000000, null, null));
+    });
+
+    test('has nothing to tell about a film', () async {
+      final ctx = playback.TestContext();
+      await ctx.sut.start(ctx.item);
+
+      await look(ctx, received: 1000000);
+
+      expect(ctx.sut.liveStats.samples.value, isEmpty);
+    });
+
+    test('asks nothing of the server unless someone looks', () async {
+      final relay = FakeRelay()..seconds = List.filled(40, 3);
+      final ctx = playback.TestContext(playbackInfo: growing, relay: relay);
+      await ctx.sut.start(channel);
+      for (var i = 0; i < 30; i++) {
+        await ctx.advance(liveStatsRefresh);
+      }
+
+      // The address leads to the list, which is then read every ten seconds.
+      expect(relay.reads.where((name) => name == 'live.m3u8').length, lessThanOrEqualTo(4));
+      expect(relay.weighed, isEmpty);
+    });
+  });
+}
+
+/// The player that comes after another one.
+class _OtherSession extends playback.FakeSession {
+  _OtherSession(_Context ctx) : super(Uri.parse('http://server/x.m3u8'), ctx.player) {
+    ctx.player.sessions.add(this);
+  }
+}
+
+class _GoneSession extends playback.FakeSession {
+  _GoneSession() : super(Uri.parse('http://server/x.m3u8'), playback.FakePlayer());
+
+  @override
+  Future<Duration> getPosition() => throw const PlayerException('Closed');
+
+  @override
+  Future<Arrival> getArrival() => throw const PlayerException('Closed');
+}

@@ -55,6 +55,18 @@ void main() {
     });
   }
 
+  test('knows its newest pieces, and how long one can be', () {
+    final sut = newSut([3, 3, 4, 3.2]);
+
+    List<String> newest(int seconds) => [
+      for (final piece in sut.newest(Duration(seconds: seconds))) piece.uri.pathSegments.last,
+    ];
+    expect(newest(8), ['x3.ts', 'x2.ts']);
+    expect(newest(60), ['x3.ts', 'x2.ts', 'x1.ts', 'x0.ts']);
+    expect(newSut(const []).newest(const Duration(seconds: 8)), isEmpty);
+    expect(sut.longest, const Duration(seconds: 4));
+  });
+
   test('writes a list that starts later, with whole addresses', () {
     final text = newSut([3, 3.2, 4]).write(first: 1);
 

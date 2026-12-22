@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import '../constants.dart';
+import '../observable.dart';
+import 'growing_list.dart';
+import 'growing_session.dart';
+import 'player.dart';
+
+/// One look at a channel or a running recording. What is unknown is null.
+class LiveSample {
+  const LiveSample({required this.at, this.incoming, this.bitrate, this.behindLive, this.buffered});
+
+  final DateTime at;
+
+  /// Bits per second that reached this device since the look before.
+  final int? incoming;
+
+  /// Bits per second the video really has, from the sizes and lengths of its newest pieces.
+  final int? bitrate;
+
+  /// From the picture on screen to the newest there is on the server.
+  final Duration? behindLive;
+  final Duration? buffered;
+}
+
+/// What is on at the moment of a look. [videoId] is null for a video that is not growing, and [jumps] while the
+/// player is on its way to another place.
+typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps});
+
+/// Follows how a channel or a running recording comes in, for someone who wants to know why it stops. Where the
+/// server gets too little of it, the way to live shrinks. Where only this device does, the buffer shrinks alone.
+///
+/// Costs nothing until someone calls [measure], about every [liveStatsRefresh].
+class LiveStats {
+  LiveStats({required LiveView Function() find, required PlaylistRelay? relay, required DateTime Function() now})
+    : _find = find,
+      _relay = relay,
+      _now = now;
+
+  final LiveView Function() _find;
+  final PlaylistRelay? _relay;
+  final DateTime Function() _now;
+
+  /// The last [liveStatsWindow] of looks, oldest first. Empty for a video that is not growing.
+  final samples = Observable<List<LiveSample>>(const []);
+
+  String? _videoId;
+  bool _isMeasuring = false;
+  bool _isWeighing = false;
+  ({LiveView view, int bytes, DateTime at})? _received;
+
+  /// The bytes in the newest pieces. Null where the server did not say.
+  final _sizes = <Uri, int?>{};
+
+  /// Bits per second that came in lately, on average. Starts afresh whenever that was unknown.
+  int? get incoming {
+    final looks = samples.value;
+    var bits = 0.0;
+    var seconds = 0.0;
+    for (var i = looks.length - 1; i > 0 && seconds < incomingSpan.inSeconds; i--) {
+      final rate = looks[i].incoming;
+      if (rate == null) {
+        break;
+      }
+
+      final since = looks[i].at.difference(looks[i - 1].at).inMicroseconds / Duration.microsecondsPerSecond;
+      bits += rate * since;
+      seconds += since;
+    }
+    return seconds > 0 ? (bits / seconds).round() : null;
+  }
+
+  /// Takes one look. Does nothing while the last one still runs, and never throws.
+  Future<void> measure() async {
+    if (_isMeasuring) {
+      return;
+    }
+
+    _isMeasuring = true;
+    try {
+      await _measure();
+    } finally {
+      _isMeasuring = false;
+    }
+  }
+
+  Future<void> _measure() async {
+    final view = _find();
+    if (view.videoId != _videoId) {
+      _videoId = view.videoId;
+      _received = null;
+      _sizes.clear();
+      samples.value = const [];
+    }
+    if (view.videoId == null) {
+      return;
+    }
+
+    final session = view.session;
+    final (arrival, position) = await (_ask(session?.getArrival), _ask(session?.getPosition)).wait;
+    // Whatever was asked belongs to something else by now.
+    if (_find() != view) {
+      return;
+    }
+
+    final at = _now();
+    final growing = session is GrowingSession ? session : null;
+    final edge = growing?.edge;
+    final pieces = [...?growing?.newest(liveBitrateSpan)];
+    unawaited(_weighNext(pieces));
+    final sample = LiveSample(
+      at: at,
+      incoming: _getIncoming(view, arrival?.received, at),
+      bitrate: _getBitrate(pieces),
+      behindLive: edge == null || position == null || view.jumps == null ? null : _atLeastZero(edge - position),
+      buffered: arrival?.buffered,
+    );
+    samples.value = [
+      // The clock of a TV can be put right at any moment.
+      ...samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow),
+      sample,
+    ];
+  }
+
+  /// Players that are going away answer with an error.
+  Future<T?> _ask<T>(Future<T> Function()? question) async {
+    try {
+      return await question?.call();
+    } on PlayerException {
+      return null;
+    }
+  }
+
+  /// After a jump or with a new player, much comes in at once that says nothing about the time before.
+  int? _getIncoming(LiveView view, int? bytes, DateTime at) {
+    final last = _received;
+    _received = bytes == null || view.jumps == null ? null : (view: view, bytes: bytes, at: at);
+    if (bytes == null || last == null || last.view != view || bytes < last.bytes || !at.isAfter(last.at)) {
+      return null;
+    }
+
+    return _perSecond(bytes - last.bytes, at.difference(last.at));
+  }
+
+  int? _getBitrate(List<VideoPiece> pieces) {
+    var bytes = 0;
+    var length = Duration.zero;
+    for (final piece in pieces) {
+      if (_sizes[piece.uri] case final int size) {
+        bytes += size;
+        length += piece.length;
+      }
+    }
+    return length > Duration.zero ? _perSecond(bytes, length) : null;
+  }
+
+  /// Asks for the size of one piece per look, the newest first. Nobody waits for the answer: on a slow line it
+  /// takes long, and that is when the looks matter most.
+  Future<void> _weighNext(List<VideoPiece> pieces) async {
+    final relay = _relay;
+    final next = pieces.where((piece) => !_sizes.containsKey(piece.uri)).firstOrNull;
+    if (relay == null || next == null || _isWeighing) {
+      return;
+    }
+
+    _isWeighing = true;
+    final size = await _ask(() => relay.getSize(next.uri));
+    _isWeighing = false;
+    _sizes
+      ..removeWhere((uri, _) => !pieces.any((piece) => piece.uri == uri))
+      ..[next.uri] = size;
+  }
+
+  static int _perSecond(int bytes, Duration time) =>
+      (bytes * 8 * Duration.microsecondsPerSecond / time.inMicroseconds).round();
+
+  static Duration _atLeastZero(Duration duration) => duration.isNegative ? Duration.zero : duration;
+}

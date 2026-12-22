@@ -26,6 +26,7 @@ class FakeSession implements PlayerSession {
   final log = <String>[];
   final _events = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
+  Arrival arrival = unknownArrival;
   Completer<void>? holdSeek;
   Completer<Duration>? holdPosition;
   Completer<void>? holdClose;
@@ -91,6 +92,9 @@ class FakeSession implements PlayerSession {
 
   @override
   Future<VideoRangeType?> getShownRange() async => _player.shownRange;
+
+  @override
+  Future<Arrival> getArrival() async => arrival;
 
   @override
   Future<void> close() async {

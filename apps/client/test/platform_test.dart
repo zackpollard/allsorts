@@ -113,6 +113,41 @@ void main() {
       await expectLater(sut.read(address), throwsA(isA<PlayerException>()));
     });
 
+    test('learns the size of a piece from its first byte', () async {
+      final pieces = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => pieces.close(force: true));
+      final ranges = <String?>[];
+      pieces.listen((request) {
+        ranges.add(request.headers.value(HttpHeaders.rangeHeader));
+        final response = request.response;
+        if (request.uri.path == '/whole.ts') {
+          // A server that does not do parts sends all of it, and this one never comes to its end.
+          response.add(List.filled(1000, 0));
+          unawaited(response.flush());
+          return;
+        }
+
+        if (request.uri.path == '/part.ts') {
+          response
+            ..statusCode = HttpStatus.partialContent
+            ..headers.set(HttpHeaders.contentRangeHeader, 'bytes 0-0/2120264')
+            ..add([71]);
+        } else {
+          response.statusCode = HttpStatus.notFound;
+        }
+        unawaited(response.close());
+      });
+      final base = Uri.http('${pieces.address.address}:${pieces.port}');
+      final sut = LoopbackRelay();
+
+      expect(await sut.getSize(base.resolve('/part.ts')), 2120264);
+      expect(await sut.getSize(base.resolve('/whole.ts')), isNull);
+      expect(await sut.getSize(base.resolve('/gone.ts')), isNull);
+      expect(ranges.toSet(), {'bytes=0-0'});
+      await pieces.close(force: true);
+      await expectLater(sut.getSize(base.resolve('/part.ts')), throwsA(isA<PlayerException>()));
+    });
+
     test('answers with the newest list only, written anew each time', () async {
       final sut = LoopbackRelay();
       final old = await sut.offer(() async => 'old');
