@@ -22,8 +22,8 @@ class Services {
   }) {
     preferences = DevicePreferences(platform.store);
     shownRanges = ShownRanges(platform.store, software: platform.software);
-    idle = IdleWatch(limit: () => preferences.screensaverDelay);
-    accounts = AccountStore(platform.store, isAskingWho: preferences.isAskingWho.value);
+    idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.leave(Absence.idle));
+    accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: now);
   }
 
   final ClientPlatform platform;
@@ -42,6 +42,15 @@ class Services {
 
   /// Whether the TV stands there with nobody using it.
   late final IdleWatch idle;
+
+  /// Someone at the TV pressed something, while [session] was on screen. Returns whether that only told that they are
+  /// there: it took the screensaver away, or they have to say who they are first.
+  bool noticePress(Session? session) {
+    final isAsking = accounts.comeBack(Absence.idle, isPlaying: session?.player.isMoving ?? false);
+    // Until the next press nobody knows.
+    accounts.leave(Absence.idle);
+    return idle.touch() || isAsking;
+  }
 
   /// How [account] wants to read. Null when nobody is signed in, which leaves it to the TV.
   ReadingPreferences? readingOf(Account? account) =>
@@ -95,6 +104,9 @@ class Session {
   final Library library;
   final PersonPreferences preferences;
   final Services _services;
+
+  /// Whether someone else is watching by now, or nobody. The screens follow a moment later.
+  bool get isOver => _services.accounts.active.value?.id != account.id;
 
   /// What this person may do, and their settings on the server.
   late final profile = Profile(client: client, logger: _services.logger);

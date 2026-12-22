@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'server_connector.dart';
@@ -76,12 +77,17 @@ class Account {
   };
 }
 
+/// Why nobody may be there: the app is out of sight, or in view with nobody touching the remote.
+enum Absence { outOfSight, idle }
+
 /// The people signed in on this device, and who is using it now.
 class AccountStore {
-  AccountStore(this._store, {bool isAskingWho = false}) : active = Observable(null) {
+  AccountStore(this._store, {bool Function()? isAskingWho, DateTime Function() now = DateTime.now})
+    : _isAskingWho = isAskingWho ?? (() => false),
+      _now = now {
     all = Observable(_readAccounts());
     final last = this.last;
-    final needsAnswer = last != null && ((isAskingWho && all.value.length > 1) || last.pin != null || last.isSignedOut);
+    final needsAnswer = last != null && (last.isSignedOut || last.pin != null || _isOneOfSeveral);
     active.value = needsAnswer ? null : last;
   }
 
@@ -89,8 +95,16 @@ class AccountStore {
   static const _lastKey = 'active_account';
 
   final KeyValueStore _store;
-  final Observable<Account?> active;
+  final bool Function() _isAskingWho;
+  final DateTime Function() _now;
+  final active = Observable<Account?>(null);
   late final Observable<List<Account>> all;
+
+  /// Since when nobody may be there.
+  final _absences = <Absence, DateTime>{};
+
+  /// Whether who is watching is a question at all.
+  bool get _isOneOfSeveral => _isAskingWho() && all.value.length > 1;
 
   /// Who used the app most recently, if they are still signed in. Else the only one there is.
   Account? get last => find(_store.read(_lastKey)) ?? (all.value.length == 1 ? all.value.single : null);
@@ -122,6 +136,34 @@ class AccountStore {
       await _store.write(_lastKey, known.id);
     }
     active.value = known;
+  }
+
+  /// Nobody may be there from now on.
+  void leave(Absence absence) => _absences[absence] = _now();
+
+  /// Someone is there. After a while it may be someone else, so this asks who is watching, as at the start. Returns
+  /// whether it does. While something plays, whoever put it on was there all along.
+  bool comeBack(Absence absence, {bool isPlaying = false}) {
+    final since = _absences.remove(absence);
+    final person = find(active.value?.id);
+    if (since == null || person == null || isPlaying) {
+      return false;
+    }
+
+    final limit = switch (absence) {
+      Absence.outOfSight when person.pin != null => lockedReturnLimit,
+      Absence.outOfSight when _isOneOfSeveral => visitLimit,
+      Absence.idle when person.pin != null => visitLimit,
+      _ => null,
+    };
+    // A clock that was set meanwhile says nothing about how long it was.
+    final away = _now().difference(since);
+    if (limit == null || (away < limit && !away.isNegative)) {
+      return false;
+    }
+
+    active.value = null;
+    return true;
   }
 
   /// Keeps new facts about someone signed in. Works on what is known now, not on the older [account].

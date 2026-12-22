@@ -338,6 +338,13 @@ class QueuePlayer {
     }
   }
 
+  /// Whether something plays, or is about to.
+  bool get isMoving => switch ((state.value.phase, playback.state.value.phase)) {
+    (QueuePhase.loading, _) => true,
+    (QueuePhase.open, PlaybackPhase.loading || PlaybackPhase.playing) => true,
+    _ => false,
+  };
+
   /// Tells that someone is there. Call it for every key they press.
   void noteActivity() => _stillWatching.touch();
 

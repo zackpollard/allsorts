@@ -153,7 +153,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why. While the server is only out of reach, it waits.
 - An audiobook plays on the same screen, from where it was left, without what only makes sense for songs: lyrics, shuffling, repeating and instant mixes. How far someone got shows in the lists as soon as it stops.
-- When the device hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that.
+- When the device hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that. Where PPL-1 asks who is there first, it does not go on.
 
 **Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour.
 
@@ -195,8 +195,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Several people can be signed in on one device. Switching takes a few presses, from a place that is always visible.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
+- Whoever comes to the device later has to say who they are, as at the start. When the app was out of sight, someone with a PIN has to enter it after one minute, and several people are asked who is watching after ten. When the app stayed in view, only a PIN is asked for: at the first press after ten minutes in which nobody pressed anything and nothing played. Nothing of the person before shows or sounds until then. One person without a PIN is never asked anything.
 
-**Check:** start the app with one person, and with three. Switch with and without a PIN, and during a video.
+**Check:** start the app with one person, and with three. Switch with and without a PIN, and during a video. With a PIN, hide the app for two minutes, turn the device off and on again, and leave the app in view for a quarter of an hour. Do the same with one person without a PIN, and with a long film running.
 
 ### PPL-2: people the server has signed out
 

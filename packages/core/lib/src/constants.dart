@@ -4,6 +4,11 @@ const minimumServerVersion = (major: 10, minor: 11);
 const defaultHttpPort = 8096;
 const connectAttemptTimeout = Duration(seconds: 6);
 
+/// Whoever comes to the device after this long may be someone else. Opening an app again that was out of sight is
+/// nearly the same as starting it, which always takes the PIN.
+const visitLimit = Duration(minutes: 10);
+const lockedReturnLimit = Duration(minutes: 1);
+
 const quickConnectPollInterval = Duration(seconds: 2);
 
 /// The server hangs up after a minute without a sign of life.

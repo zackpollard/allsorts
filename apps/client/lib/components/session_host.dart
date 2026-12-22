@@ -95,7 +95,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       unawaited(_session.theme.stop());
       unawaited(_session.events.close());
     }
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.resumed && !_session.isOver) {
       _player.resume();
       _session.events.open();
     }
@@ -151,12 +151,7 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
 
   /// A paused film does not hold the screensaver back, because that is when a picture burns in.
   void _stayAwake() {
-    final isMoving = switch ((_player.state.value.phase, _player.playback.state.value.phase)) {
-      (QueuePhase.loading, _) => true,
-      (QueuePhase.open, PlaybackPhase.loading || PlaybackPhase.playing) => true,
-      _ => false,
-    };
-    if (isMoving && _isVideo) {
+    if (_player.isMoving && _isVideo) {
       _awake ??= _idle.stayAwake();
       return;
     }

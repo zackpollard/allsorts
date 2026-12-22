@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:client/components/card_row.dart';
 import 'package:client/screens/connect_screen.dart';
+import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/pin_screen.dart';
+import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
@@ -52,6 +56,134 @@ void main() {
     expect(ctx.services.accounts.active.value?.userName, 'Zed');
     expect(find.byType(HomeShell), findsOneWidget);
     await ctx.finish();
+  });
+
+  group('coming back to the TV', () {
+    /// The app was out of sight for [away].
+    Future<void> returnAfter(WidgetTester tester, TestContext ctx, Duration away) async {
+      hideApp(tester);
+      await ctx.settle(away);
+      showApp(tester);
+      await tester.pump();
+    }
+
+    testWidgets('finds the only person still there, without a question', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
+      await ctx.press([down, select]);
+
+      await returnAfter(tester, ctx, const Duration(hours: 3));
+
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('asks several people who it is', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
+      await ctx.press([select]);
+
+      await returnAfter(tester, ctx, const Duration(minutes: 5));
+      expect(find.byType(HomeShell), findsOneWidget);
+      await returnAfter(tester, ctx, const Duration(minutes: 11));
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(find.byType(HomeShell), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('takes the PIN of whoever has one, and plays nothing before that', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.play(newFilm(1));
+      expect(find.byType(PlayerScreen), findsOneWidget);
+
+      await returnAfter(tester, ctx, const Duration(minutes: 2));
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('takes the PIN after the screensaver too, whatever key ends it', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.play(newFilm(1));
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      final played = [...ctx.platform.player.sessions.single.log];
+      await ctx.settle(const Duration(minutes: 30));
+      expect(find.byType(Screensaver), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
+      await tester.pump();
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(
+        ctx.platform.player.sessions.single.log.where((entry) => entry == 'play'),
+        hasLength(played.where((entry) => entry == 'play').length),
+      );
+      await ctx.finish();
+    });
+
+    testWidgets('takes the PIN when it is Back that ends the screensaver', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.settle(const Duration(minutes: 30));
+
+      await ctx.back();
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      expect(ctx.platform.exits, 0);
+      await ctx.finish();
+    });
+
+    testWidgets('takes the PIN also where there is no screensaver', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      ctx.services.preferences.screensaver.value = ScreensaverKind.off;
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.settle(const Duration(minutes: 30));
+
+      await ctx.press([select]);
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('takes no PIN right after a long film', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.play(newFilm(1));
+      await ctx.settle(const Duration(hours: 2));
+      await ctx.session.player.stop();
+      await ctx.settle();
+
+      await ctx.press([down]);
+
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('takes no PIN from someone with music on', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      final song = newFilm(1, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
+      ctx.server.answers['GET /Items/m1'] = song;
+      await ctx.play(song);
+      await ctx.settle(const Duration(minutes: 30));
+      expect(find.byType(Screensaver), findsOneWidget);
+
+      await ctx.press([select]);
+
+      expect(find.byType(PeopleScreen), findsNothing);
+      await ctx.finish();
+    });
   });
 
   testWidgets('several people are not asked when that is turned off', (tester) async {

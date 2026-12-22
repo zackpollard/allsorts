@@ -217,7 +217,7 @@ void main() {
       test('asks who is watching when several people use this device', () async {
         final store = await newStore([newAccount(), newAccount(userId: 'u2')]);
 
-        final sut = AccountStore(store, isAskingWho: true);
+        final sut = AccountStore(store, isAskingWho: () => true);
 
         expect(sut.active.value, isNull);
         expect(sut.last?.userId, 'u2');
@@ -227,7 +227,7 @@ void main() {
         final one = await newStore([newAccount()]);
         final two = await newStore([newAccount(), newAccount(userId: 'u2')]);
 
-        expect(AccountStore(one, isAskingWho: true).active.value?.userId, 'u1');
+        expect(AccountStore(one, isAskingWho: () => true).active.value?.userId, 'u1');
         expect(AccountStore(two).active.value?.userId, 'u2');
       });
 
@@ -254,7 +254,51 @@ void main() {
         final first = AccountStore(store);
         await first.remove(first.last!);
 
-        expect(AccountStore(store, isAskingWho: true).active.value?.userId, 'u1');
+        expect(AccountStore(store, isAskingWho: () => true).active.value?.userId, 'u1');
+      });
+    });
+
+    group('when someone comes back', () {
+      const moment = Duration(seconds: 30);
+      const locked = Duration(minutes: 1);
+      const visit = Duration(minutes: 10);
+
+      for (final (who, people, pin, absence, away, isAsked) in [
+        ('goes on with the only person, however long it was', 1, null, Absence.outOfSight, visit * 100, false),
+        ('goes on with one of several after a while', 2, null, Absence.outOfSight, visit - moment, false),
+        ('asks who is watching after a longer while', 2, null, Absence.outOfSight, visit, true),
+        ('does not ask that when the app stayed in view', 2, null, Absence.idle, visit * 100, false),
+        ('goes on with someone with a PIN after a moment', 1, '1234', Absence.outOfSight, moment, false),
+        ('asks for a PIN after a while', 1, '1234', Absence.outOfSight, locked, true),
+        ('goes on with someone with a PIN who sat there for a while', 1, '1234', Absence.idle, visit - moment, false),
+        ('asks for a PIN also when the app stayed in view', 1, '1234', Absence.idle, visit, true),
+        ('asks for a PIN when the clock was turned back', 1, '1234', Absence.outOfSight, -moment, true),
+      ]) {
+        test(who, () async {
+          var now = DateTime(2026, 12, 22, 20);
+          final sut = AccountStore(MemoryStore(), isAskingWho: () => true, now: () => now);
+          for (var i = 1; i <= people; i++) {
+            await sut.signIn(newAccount(userId: 'u$i'));
+          }
+          await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => pin));
+
+          sut.leave(absence);
+          now = now.add(away);
+
+          expect(sut.comeBack(absence), isAsked);
+          expect(sut.active.value, isAsked ? isNull : isNotNull);
+        });
+      }
+
+      test('takes them for having been there while something played', () async {
+        var now = DateTime(2026, 12, 22, 20);
+        final sut = AccountStore(MemoryStore(), now: () => now);
+        await sut.signIn(newAccount());
+        await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
+        sut.leave(Absence.idle);
+        now = now.add(visit);
+
+        expect(sut.comeBack(Absence.idle, isPlaying: true), isFalse);
       });
     });
 

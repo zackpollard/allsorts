@@ -30,7 +30,7 @@ class ClientApp extends StatefulWidget {
 
 class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   late final List<void Function()> _stops;
-  late void Function()? _stopReading;
+  void Function()? _stopReading;
   late LanguageTag _language;
   late Session? _session;
   late GlobalKey<NavigatorState> _navigator;
@@ -55,10 +55,13 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   Future<void> _changePerson() async {
     final account = widget.services.accounts.active.value;
+    if (account == null) {
+      // What was on screen may not be for whoever is there now.
+      setState(_enter);
+    }
     await loadStrings(widget.services.readingOf(account));
     // Someone else may have been chosen meanwhile.
-    if (mounted && account == widget.services.accounts.active.value) {
-      _stopReading?.call();
+    if (mounted && account != null && account == widget.services.accounts.active.value) {
       setState(_enter);
     }
   }
@@ -78,6 +81,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   /// Another person starts with a fresh stack of screens.
   void _enter() {
+    _stopReading?.call();
     final services = widget.services;
     final account = services.accounts.active.value;
     _navigator = GlobalKey();
@@ -94,10 +98,21 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     unawaited(_session?.loadProfile());
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final accounts = widget.services.accounts;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      accounts.leave(Absence.outOfSight);
+    }
+    if (state == AppLifecycleState.resumed) {
+      accounts.comeBack(Absence.outOfSight);
+    }
+  }
+
   /// The Back key. Screens that want it for themselves use [PopScope].
   @override
   Future<bool> didPopRoute() async {
-    if (widget.services.idle.touch()) {
+    if (widget.services.noticePress(_session)) {
       return true;
     }
 

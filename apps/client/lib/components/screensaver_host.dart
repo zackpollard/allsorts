@@ -31,7 +31,8 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
     LogicalKeyboardKey.mediaTrackPrevious,
   };
 
-  late final IdleWatch _idle = ServicesScope.of(context).idle;
+  late final Services _services = ServicesScope.of(context);
+  late final IdleWatch _idle = _services.idle;
   late final List<void Function()> _stops;
 
   /// The key that ended the screensaver, until it is let go. The app beneath must not feel it.
@@ -41,7 +42,7 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
   @override
   void initState() {
     super.initState();
-    final preferences = ServicesScope.of(context).preferences;
+    final preferences = _services.preferences;
     _stops = [
       preferences.screensaver.listen((_) => _idle.touch()),
       preferences.screensaverMinutes.listen((_) => _idle.touch()),
@@ -75,6 +76,11 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
     }
   }
 
+  bool get _hasSomethingOn => switch (widget.session) {
+    final Session session => !session.isOver && !session.player.isIdle,
+    null => false,
+  };
+
   KeyEventResult _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) {
       final isWaking = event.logicalKey == _waking;
@@ -84,16 +90,16 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
       return isWaking ? KeyEventResult.handled : KeyEventResult.ignored;
     }
 
-    final hasWoken = _idle.touch();
-    final isMeant = _mediaKeys.contains(event.logicalKey) && !(widget.session?.player.isIdle ?? true);
+    final hasWoken = _services.noticePress(widget.session);
+    final isMeant = _mediaKeys.contains(event.logicalKey) && _hasSomethingOn;
     _waking = hasWoken && !isMeant ? event.logicalKey : null;
     return _waking == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => _idle.touch(),
-    onPointerHover: (_) => _idle.touch(),
+    onPointerDown: (_) => _services.noticePress(widget.session),
+    onPointerHover: (_) => _services.noticePress(widget.session),
     child: Observe(
       _idle.isIdle,
       builder: (context, isIdle) => Stack(
