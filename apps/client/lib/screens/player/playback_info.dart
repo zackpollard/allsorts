@@ -117,7 +117,7 @@ List<(String label, String value)> describePlayback(PlaybackState state, Transco
       [
         audio?.codec?.toUpperCase(),
         audio?.channelLayout,
-        if (audio?.sampleRate case final int rate) '${rate / 1000} kHz',
+        if (audio?.sampleRate case final int rate) '${formatShort(rate / 1000)} kHz',
         if (audio?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
     ),
@@ -153,10 +153,8 @@ String? _describeDelivery(PlayMethod? method, TranscodingInfo? conversion) => sw
 String? _describeSize(int? width, int? height) => width == null || height == null ? null : '$width × $height';
 
 /// `23.976 fps`, but `25 fps`.
-String _describeRate(double rate) => '${rate.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '')} fps';
+String _describeRate(double rate) => '${formatShort(rate, decimals: 3)} fps';
 
 /// `ContainerNotSupported` as `Container not supported`. The server has no texts of its own for these.
-String _splitWords(String name) {
-  final words = name.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');
-  return words;
-}
+String _splitWords(String name) =>
+    name.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');

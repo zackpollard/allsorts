@@ -59,15 +59,17 @@ Map<String, Object> _partsOf(DateTime date) => {
 
 /// `18 Mbps`, or `720 kbps` below one megabit.
 String formatBitrate(int bitsPerSecond) =>
-    bitsPerSecond >= 1000000 ? '${_formatShort(bitsPerSecond / 1000000)} Mbps' : '${bitsPerSecond ~/ 1000} kbps';
+    bitsPerSecond >= 1000000 ? '${formatShort(bitsPerSecond / 1000000)} Mbps' : '${bitsPerSecond ~/ 1000} kbps';
 
 /// `4.2 GB`, or `350 MB` below one gigabyte.
 String formatSize(int bytes) =>
-    bytes >= 1000000000 ? '${_formatShort(bytes / 1000000000)} GB' : '${(bytes / 1000000).ceil()} MB';
+    bytes >= 1000000000 ? '${formatShort(bytes / 1000000000)} GB' : '${(bytes / 1000000).ceil()} MB';
 
-/// One decimal, but only where it says something.
-String _formatShort(double value) =>
-    formatNumber(value, decimals: value >= 100 || value.toStringAsFixed(1).endsWith('0') ? 0 : 1);
+/// Leaves out decimals that say nothing: `1.5`, but `2` and `100`.
+String formatShort(double value, {int decimals = 1}) {
+  final [_, fraction] = value.toStringAsFixed(decimals).split('.');
+  return formatNumber(value, decimals: value >= 100 ? 0 : fraction.replaceFirst(RegExp(r'0+$'), '').length);
+}
 
 /// `14 July 2019, 15:42`.
 String formatDateTime(DateTime time) => t('date_time', {'date': formatDate(time), 'time': formatTime(time)});

@@ -65,7 +65,7 @@ class _SubtitleTiming extends StatelessWidget {
 }
 
 String describeSubtitleOffset(Duration offset) {
-  final seconds = (offset.inMilliseconds.abs() / 1000).toStringAsFixed(1);
+  final seconds = formatNumber(offset.inMilliseconds.abs() / 1000, decimals: 1);
   if (offset == Duration.zero) {
     return t('subtitles_as_written');
   }
