@@ -663,6 +663,25 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('asks nobody for their PIN while it is running', (tester) async {
+      final ctx = await startShow(tester, server: PhotoServer(photos: 3));
+      final accounts = ctx.services.accounts;
+      await accounts.update(accounts.active.value!, (account) => account.copyWith(pin: () => '1234'));
+      ctx.session.photos.preferences.slideSeconds.value = 60;
+      // In steps, because pictures need real time to come.
+      for (var time = Duration.zero; time <= visitLimit; time += const Duration(seconds: 15)) {
+        await watch(ctx, const Duration(seconds: 15));
+      }
+
+      await ctx.press([playPause]);
+      expect(find.byType(PhotoViewer), findsOneWidget);
+
+      await ctx.settle(visitLimit);
+      await ctx.press([playPause]);
+      expect(find.byType(PhotoViewer), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('lets the screensaver come over a picture that is the only one', (tester) async {
       final ctx = await startShow(tester, server: PhotoServer(photos: 1));
       expect(shown(tester), 'Photo 1');

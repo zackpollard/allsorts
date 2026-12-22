@@ -47,7 +47,8 @@ class Services {
   /// Someone at the TV pressed something, while [session] was on screen. Returns whether that only told that they are
   /// there: it took the screensaver away, or they have to say who they are first.
   bool noticePress(Session? session) {
-    final isAsking = accounts.comeBack(Absence.idle, isPlaying: session?.player.isMoving ?? false);
+    final isPlaying = idle.isHeldBack || (session?.player.isMoving ?? false);
+    final isAsking = accounts.comeBack(Absence.idle, isPlaying: isPlaying);
     // Until the next press nobody knows.
     accounts.leave(Absence.idle);
     return idle.touch() || isAsking;

@@ -13,6 +13,9 @@ class IdleWatch {
   final void Function()? _onFree;
   final isIdle = Observable(false);
   int _reasonsToStay = 0;
+
+  /// Whether something has to be seen right now.
+  bool get isHeldBack => _reasonsToStay > 0;
   final _readingTimes = <Duration>[];
   final _protections = <Duration>[];
   Timer? _timer;
