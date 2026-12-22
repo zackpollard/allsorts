@@ -777,8 +777,12 @@ class Playback {
   /// How a picture that is not as wide as the screen is shown, now and in the videos that follow.
   void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
 
-  /// How someone chose to have this video played. Null when nobody did, and when it did not play that way.
-  Delivery? get chosenDelivery => _delivery == _wanted ? _wanted : null;
+  /// How someone chose to have this video played. Null when nobody did, and when it does not play that way.
+  Delivery? get chosenDelivery {
+    // The file itself cannot get smaller.
+    final isTooMuch = _wanted == Delivery.original && _stallBitrate != null;
+    return _delivery == _wanted && !isTooMuch ? _wanted : null;
+  }
 
   /// Has this video played in one way from the same place, or in whatever way is best. Where that fails, it goes on as
   /// always.

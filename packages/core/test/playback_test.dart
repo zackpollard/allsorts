@@ -2131,6 +2131,30 @@ void main() {
       expect(ctx.sut.chosenDelivery, isNull);
     });
 
+    test('gives way to what gets through when the line is too slow for the original file', () async {
+      const refusal = {'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'};
+      final direct = TestContext().server.answers['POST /Items/item1/PlaybackInfo']! as Map<String, Object?>;
+      final source = (direct['MediaSources']! as List<Object?>).single! as Map<String, Object?>;
+      final converted = {
+        ...direct,
+        'MediaSources': [
+          {...source, 'SupportsDirectPlay': false},
+        ],
+      };
+      final ctx = TestContext(playbackInfo: Sequence([direct, direct, converted, refusal, direct]));
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.selectDelivery(Delivery.original);
+
+      await ctx.advance(stallLimit, isMoving: false);
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.sut.chosenDelivery, isNull);
+      expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+
+      await ctx.advance(stallLimit, isMoving: false);
+      expect(ctx.player.current.isConverted, isFalse, reason: 'the server makes nothing smaller');
+      expect(ctx.sut.chosenDelivery, Delivery.original);
+    });
+
     test('keeps the pale colours of a file that someone wants as it is', () async {
       final ctx = TestContext(
         ranges: ShownRanges(MemoryStore(), software: '1'),
