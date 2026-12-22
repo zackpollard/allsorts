@@ -452,7 +452,10 @@ class Playback {
   }
 
   /// Moves at once on screen. Quick repeated seeks end at the last one.
-  Future<void> seekTo(Duration target) async {
+  ///
+  /// Not every place can be reached exactly. Going back ends a little before [target], unless whoever asks
+  /// [canEndLater] because they can wait there.
+  Future<void> seekTo(Duration target, {bool canEndLater = false}) async {
     _isCatchingUp = false;
     if (!canSeek) {
       return;
@@ -463,7 +466,7 @@ class Playback {
       return;
     }
 
-    _backTo = landing < position.value ? landing : null;
+    _backTo = landing < position.value && !canEndLater ? landing : null;
     position.value = landing;
     _moved = Duration.zero;
     _showSubtitle();

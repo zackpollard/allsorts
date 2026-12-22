@@ -207,6 +207,16 @@ void main() {
       expect(ctx.sut.position.value, const Duration(seconds: 36));
     });
 
+    test('goes where it was asked to for a group, which would have to wait otherwise', () async {
+      final (ctx, relay) = await play();
+      await ctx.advance(_minute);
+
+      await ctx.sut.seekTo(const Duration(seconds: 50), canEndLater: true);
+
+      expect(ctx.player.current.log, contains('seek 50'));
+      expect(relay.reads, isEmpty);
+    });
+
     test('misses nothing of a video that goes on where someone stopped', () async {
       final (ctx, _) = await play(from: const Duration(seconds: 100));
 

@@ -421,7 +421,8 @@ class GroupFollower {
     }
 
     final started = _clock.now;
-    unawaited(_playback.seekTo(position));
+    // Too far ahead only means waiting for the others. Too far back would mean another jump.
+    unawaited(_playback.seekTo(position, canEndLater: true));
     final hasArrived = await _whenSettled();
     if (hasArrived) {
       _seekTime = _guessSeekTime(_clock.now.difference(started));

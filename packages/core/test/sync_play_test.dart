@@ -716,6 +716,21 @@ void main() {
       expect(ctx.isPlaying, isFalse);
     });
 
+    check('to go back start once, and on time, where the picture can only begin later', (ctx) async {
+      await ctx.watch(from: const Duration(minutes: 5));
+      ctx.device.landing = const Duration(seconds: 4);
+
+      await ctx.command('Seek', position: const Duration(minutes: 1));
+      await ctx.time.pass(_second);
+      await ctx.command('Unpause', position: const Duration(minutes: 1), ahead: _second);
+      final log = ctx.device.current.log..clear();
+      await ctx.time.pass(const Duration(seconds: 16));
+
+      expect(log.where((order) => order == 'play'), hasLength(1));
+      expect(log.last, 'play');
+      expect(ctx.position, const Duration(minutes: 1, seconds: 15));
+    });
+
     check('that come while the video loads are made good once it is there', (ctx) async {
       ctx.device.openTime = const Duration(seconds: 3);
       await ctx.enter();
