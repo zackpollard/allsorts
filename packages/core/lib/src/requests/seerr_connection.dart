@@ -112,6 +112,7 @@ class SeerrConnection {
 
   final state = Observable(SeerrState.off);
   SeerrClient? _service;
+  SeerrClient? _pictures;
   SeerrFacts? _facts;
   SeerrPerson? _person;
 
@@ -218,8 +219,9 @@ class SeerrConnection {
   /// Asks again what this person may do.
   Future<void> refreshPerson() => run((service) async => _person = await service.getMe());
 
-  /// For [run] first, so that it is known which way they come. Null when nobody is connected any more.
-  Uri? pictureUri(String file, {required int width}) => _service?.pictureUri(file, width: width, way: _pictureWay);
+  /// For [run] first, so that it is known which way they come. What is on screen keeps its pictures when someone is signed
+  /// out. Null when nobody ever was signed in.
+  Uri? pictureUri(String file, {required int width}) => _pictures?.pictureUri(file, width: width, way: _pictureWay);
 
   Future<SeerrClient> _ready() async {
     await _limits.get();
@@ -400,7 +402,7 @@ class SeerrConnection {
 
   SeerrClient _newService(Uri url, String cookie) {
     late final SeerrClient service;
-    return service = SeerrClient(
+    return _pictures = service = SeerrClient(
       transport: _transport,
       baseUrl: url,
       cookie: cookie,

@@ -6,6 +6,36 @@ import '../../i18n.dart';
 
 const _askedFor = {Standing.waiting, Standing.approved, Standing.loading};
 
+String describeRefusal(Refusal reason) => switch (reason) {
+  Refusal.invalidAddress => t('connect_error_invalid_address'),
+  Refusal.unreachable => t('connect_error_unreachable'),
+  Refusal.notSeerr => t('requests_error_not_seerr'),
+  Refusal.notTrusted => t('connect_error_not_trusted'),
+  Refusal.clockUnset => t('error_clock_unset'),
+  Refusal.otherKind => t('requests_error_other_kind'),
+  Refusal.notSetUp => t('connect_error_not_set_up'),
+  Refusal.quickConnectOff => t('requests_password_off'),
+  Refusal.quickConnectUnknown => t('requests_password_old'),
+  Refusal.otherServer => t('requests_error_other_server'),
+  Refusal.noJellyfin => t('requests_error_no_jellyfin'),
+  Refusal.noAccount => t('requests_error_no_account'),
+  Refusal.wrongPassword => t('password_wrong'),
+  Refusal.signInOff => t('requests_error_sign_in_off'),
+  Refusal.signInFailed => t('requests_error_sign_in'),
+  Refusal.needsRestart => t('requests_error_restart'),
+  Refusal.signedOut => t('requests_error_signed_out'),
+  Refusal.notAllowed || Refusal.unclear => t('error_not_allowed'),
+  Refusal.limitUsed => t('request_error_limit'),
+  Refusal.blocked => t('request_blocked'),
+  Refusal.taken => t('request_error_taken'),
+  Refusal.nothingLeft => t('request_error_no_seasons'),
+  Refusal.tooLate => t('request_error_too_late'),
+  Refusal.decided => t('request_error_decided'),
+  Refusal.gone => t('request_error_gone'),
+  Refusal.noDetails => t('request_error_details'),
+  Refusal.silent => t('request_error_silent'),
+};
+
 /// Null for someone without a limit.
 String? describeAllowance(Allowance allowance, {required bool isSeries}) => switch (allowance) {
   Allowance(:final int limit, :final int left) => t('request_left', {

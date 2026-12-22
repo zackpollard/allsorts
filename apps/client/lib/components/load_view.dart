@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
+import '../screens/requests/request_texts.dart';
 import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
@@ -128,6 +129,8 @@ String describeError(Object error) => _explain(error) ?? t('error_unexpected');
 String? _explain(Object error) => switch (error) {
   CertificateNotTrusted(isClockUnset: true) => t('error_clock_unset'),
   CertificateNotTrusted() => t('error_not_trusted'),
+  SeerrRefused(:final reason) => describeRefusal(reason),
+  SeerrUnreachable() => t('requests_away'),
   ServerUnreachable() => t('error_server_unreachable'),
   RequestRejected(isUnauthorized: true) => t('error_signed_out'),
   PlaybackNotAllowed() => t('player_error_not_allowed'),

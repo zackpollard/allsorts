@@ -106,14 +106,10 @@ OutsideCard? mapCard(Object? json) {
   final media = _read<Map<String, Object?>>(json, 'mediaInfo');
   // A film and a series with the same number can be mixed up there.
   final isOther = _kindOf(_text(media, 'mediaType')) != kind;
-  return (item: _mapItem(json, title), report: isOther ? const Report() : _mapCardReport(media, title));
-}
-
-/// A film that is there only in 4K is there.
-Report _mapCardReport(Object? media, OutsideRef title) {
-  final normal = mapReport(media, title: title, is4k: false);
-  final in4k = mapReport(media, title: title, is4k: true);
-  return normal.standing == Standing.free && in4k.standing == Standing.there ? in4k : normal;
+  final report = isOther
+      ? const Report()
+      : summarize(mapReport(media, title: title, is4k: false), mapReport(media, title: title, is4k: true));
+  return (item: _mapItem(json, title), report: report);
 }
 
 OutsideKind? _kindOf(String? type) => switch (type) {

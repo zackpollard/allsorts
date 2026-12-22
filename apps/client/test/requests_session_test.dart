@@ -1,5 +1,10 @@
+import 'package:client/components/artwork_image.dart';
+import 'package:client/components/load_view.dart';
+import 'package:client/components/stored_picture.dart';
+import 'package:client/screens/home_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'seerr_server.dart';
@@ -40,6 +45,39 @@ void main() {
     await ctx.session.signOut();
 
     expect('${ctx.journal}', endsWith(' No answer from server, …'));
+    await ctx.finish();
+  });
+
+  testWidgets('pictures of what is not in the library come from there', (tester) async {
+    final ctx = TestContext(tester, newSeerrAnswers());
+    await ctx.connectSeerr();
+    await ctx.start();
+    await ctx.session.seerr.refreshPerson();
+    final context = tester.element(find.byType(HomeView));
+    Uri addressOf(String itemId) =>
+        (artworkProvider(
+                  context,
+                  Artwork(itemId: itemId, type: ImageType.primary, tag: 'a.jpg'),
+                  // Drawn at 1.6 times the size.
+                  200,
+                )
+                as StoredPicture)
+            .uri;
+
+    expect('${addressOf('tmdb-film-603')}', '$seerrAddress/imageproxy/tmdb/t/p/w342/a.jpg');
+    expect('${addressOf('m1')}', startsWith('http://server/Items/m1/Images/Primary'));
+    await ctx.finish();
+  });
+
+  testWidgets('says why, and which of the two is away', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+
+    for (final reason in Refusal.values) {
+      expect(describeError(SeerrRefused(reason)), isNot('Something went wrong'), reason: reason.name);
+    }
+    expect(describeError(const SeerrUnreachable('silent')), "Can't reach the service for requests");
+    expect(describeError(const ServerUnreachable('silent')), "Can't reach your server");
     await ctx.finish();
   });
 }

@@ -492,6 +492,12 @@ const seerrTimeout = Duration(seconds: 10);
 const seerrSlowTimeout = Duration(seconds: 20);
 const seerrActTimeout = Duration(seconds: 20);
 
+/// How many of its pages to ask for before a list ends that has little left once everything is left out that should be.
+const gatherLimit = 10;
+
+/// How many titles to ask for at once when a list only has their numbers.
+const cardsAtOnce = 4;
+
 /// TMDB has no more pages of a list than this, whatever it says.
 const tmdbPageLimit = 500;
 

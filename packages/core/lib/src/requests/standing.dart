@@ -62,6 +62,10 @@ class Report {
   final bool isNamed;
 }
 
+/// What a card says about both qualities. A film that is there only in 4K is there.
+Report summarize(Report normal, Report in4k) =>
+    normal.standing == Standing.free && in4k.standing == Standing.there ? in4k : normal;
+
 /// A line in a list of requests.
 typedef RequestEntry = ({TitleRequest request, Report report});
 
@@ -98,6 +102,16 @@ class OutsideTitle {
   final BaseItemDto? inLibrary;
 
   Report report({required bool is4k}) => is4k ? in4k : normal;
+
+  OutsideTitle foundAs(BaseItemDto? ours) => OutsideTitle(
+    item: item,
+    normal: normal,
+    in4k: in4k,
+    seasons: seasons,
+    collection: collection,
+    canBeFetched: canBeFetched,
+    inLibrary: ours,
+  );
 
   /// The seasons that can be asked for.
   List<int> openSeasons({required bool is4k}) => [

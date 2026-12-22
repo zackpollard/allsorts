@@ -130,6 +130,7 @@ void main() {
       expect(server.asked, isEmpty);
       expect(server.requests.where((request) => request.uri.port == seerrPort), isEmpty);
       expect(sut.state.value, SeerrState.off);
+      expect(sut.pictureUri('a.jpg', width: 300), isNull);
       await expectLater(sut.run((service) => service.countWaiting()), refuses(Refusal.notAllowed));
     });
   });
@@ -145,6 +146,7 @@ void main() {
 
       expect(server.asked, isEmpty);
       expect(sut.facts, isNull);
+      expect(sut.pictureUri('a.jpg', width: 300), isNotNull);
     });
 
     test('is asked for once, however many questions there are', () async {
@@ -680,7 +682,6 @@ void main() {
       await pumpEventQueue();
 
       expect(sut.state.value, SeerrState.ageLimited);
-      expect(sut.pictureUri('a.jpg', width: 300), isNull);
       expect(store.hasSession(newAccount().id), isFalse);
       expect(kept.values.keys, ['requests/s1']);
       expect(server.asked, ['POST /auth/logout']);

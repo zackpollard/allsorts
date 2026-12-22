@@ -1,0 +1,522 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../language/language.dart';
+import '../library/item_source.dart';
+import '../library/paged_list.dart';
+import '../library/shelf.dart';
+import '../observable.dart';
+import '../ports.dart';
+import 'outside_item.dart';
+import 'seerr_client.dart';
+import 'seerr_connection.dart';
+import 'standing.dart';
+
+/// Whose requests a list is about.
+enum RequestFilter { waiting, all, own }
+
+const _kinds = {BaseItemKind.movie: OutsideKind.film, BaseItemKind.series: OutsideKind.series};
+
+const _there = {Standing.there, Standing.partlyThere};
+const _requested = {Standing.waiting, Standing.approved, Standing.loading};
+
+/// What someone can ask for, and how it stands with it.
+class Requests {
+  Requests({
+    required SeerrConnection connection,
+    required JellyfinClient client,
+    required this.language,
+    required DateTime Function() now,
+    required Logger logger,
+  }) : _connection = connection,
+       _client = client,
+       _now = now,
+       _logger = logger;
+
+  final SeerrConnection _connection;
+  final JellyfinClient _client;
+
+  /// Of the texts about titles. Its country decides which age ratings they have.
+  final LanguageTag Function() language;
+  final DateTime Function() _now;
+  final Logger _logger;
+
+  /// Goes up whenever it stands differently with something.
+  final revision = Observable(0);
+
+  /// How many wait for an answer, for those who decide. Otherwise 0.
+  final waiting = Observable(0);
+
+  final _reports = <String, Report>{};
+
+  /// Goes up with every change someone makes here, so that an answer from before it can be told.
+  int _turn = 0;
+  final _changed = <String, int>{};
+
+  /// By id, as they were asked for.
+  final _cards = <String, Future<BaseItemDto>>{};
+  final _lines = List.filled(cardsAtOnce, Future<void>.value());
+  int _nextLine = 0;
+
+  /// As far as anything has said so.
+  Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
+
+  bool canAsk(BaseItemDto item, {bool is4k = false}) {
+    final kind = item.outside?.kind;
+    final facts = _connection.facts;
+    final has4k = kind == OutsideKind.film ? facts?.hasFilms4k : facts?.hasSeries4k;
+    return kind != null && (!is4k || (has4k ?? false)) && (_connection.person?.canAsk(kind, is4k: is4k) ?? false);
+  }
+
+  /// The row below what the library has. Null for a library of neither films nor series, and when not connected.
+  Shelf? newSearchShelf(String term, {required List<Shelf> above, BaseItemDto? library}) {
+    final rows = [
+      for (final shelf in above)
+        if (shelf.all?.kinds.any(_kinds.containsKey) ?? false) shelf,
+    ];
+    final kinds = library == null
+        ? _kinds.values
+        : [for (final row in rows) ...row.all!.kinds.map((kind) => _kinds[kind]).nonNulls];
+    final isShown = const {SeerrState.on, SeerrState.signedOut}.contains(_connection.state.value);
+    return isShown && kinds.isNotEmpty
+        ? _newRow(
+            id: 'outside $term',
+            kind: ShelfKind.notInLibrary,
+            open: () async => _openSearch(term, rows: rows, kinds: {...kinds}),
+          )
+        : null;
+  }
+
+  /// Nothing is called missing that our own server could not look up.
+  Future<PagedList<BaseItemDto>> _openSearch(
+    String term, {
+    required List<Shelf> rows,
+    required Set<OutsideKind> kinds,
+  }) async {
+    await Future.wait([for (final row in rows) row.ensure()]);
+    if (rows.map((row) => row.failure.value).nonNulls.firstOrNull case final failure?) {
+      throw failure;
+    }
+
+    final ours = {
+      for (final row in rows)
+        for (final item in row.items.value ?? const <BaseItemDto>[]) (kind: _kinds[item.type], number: item.tmdbNumber),
+    };
+    return _newList(
+      SeerrList.search(term),
+      isWanted: (card) =>
+          _isMissing(card) && kinds.contains(card.item.outside!.kind) && !ours.contains(card.item.outside),
+    );
+  }
+
+  static bool _isMissing(OutsideCard card) =>
+      card.report.standing != Standing.blocked && !_there.contains(card.report.standing);
+
+  /// Without repeats, and without what the owner wants left out.
+  PagedList<BaseItemDto> newList(SeerrList list) => _newList(
+    list,
+    isWanted: (card) {
+      final (standing, facts) = (card.report.standing, _connection.facts);
+      return !(standing == Standing.blocked ||
+          ((facts?.hidesThere ?? false) && _there.contains(standing)) ||
+          ((facts?.hidesRequested ?? false) && _requested.contains(standing)));
+    },
+  );
+
+  PagedList<BaseItemDto> _newList(SeerrList list, {required bool Function(OutsideCard card) isWanted}) => PagedList(
+    pageSize: shelfLimit,
+    load: _Gathering(
+      isWanted: isWanted,
+      load: (page) => _getCards(list, page: page),
+    ).load,
+  );
+
+  Future<({List<OutsideCard> cards, int pages})> _getCards(SeerrList list, {required int page}) async {
+    final asked = _turn;
+    final answer = await _connection.run((service) => service.getCards(list, page: page, language: language()));
+    _learn(answer.cards, asked: asked);
+    return answer;
+  }
+
+  Shelf newShelf(DiscoverRow row) => switch (row) {
+    (:final id, :final kind, :final name, list: final list?) => _newRow(
+      id: 'outside $id',
+      kind: kind,
+      name: name,
+      open: () async => newList(list),
+    ),
+    (:final id, :final kind, :final name, list: null) => Shelf(
+      id: 'outside $id',
+      kind: kind,
+      name: name,
+      logger: _logger,
+      isLazy: true,
+      load: () => _connection.run((service) => service.getSubjects(_subjects[kind]!, language: language())),
+    ),
+  };
+
+  static const _subjects = {
+    ShelfKind.filmGenres: OutsideKind.filmGenre,
+    ShelfKind.seriesGenres: OutsideKind.seriesGenre,
+    ShelfKind.studios: OutsideKind.studio,
+    ShelfKind.networks: OutsideKind.network,
+  };
+
+  /// The start of a list. It opens anew whenever the row loads.
+  Shelf _newRow({
+    required String id,
+    required ShelfKind kind,
+    String? name,
+    required Future<PagedList<BaseItemDto>> Function() open,
+  }) {
+    late PagedList<BaseItemDto> list;
+    return Shelf(
+      id: id,
+      kind: kind,
+      name: name,
+      logger: _logger,
+      isLazy: true,
+      limit: shelfLimit,
+      whole: () => list,
+      load: () async => (list = await open()).take(shelfLimit),
+    );
+  }
+
+  /// With our own item for it, which Seerr may not know.
+  Future<OutsideTitle> getTitle(BaseItemDto item) async {
+    final title = await _getTitle(item.outside!);
+    return title.foundAs(await findInLibrary(title.item));
+  }
+
+  Future<OutsideTitle> _getTitle(OutsideRef title) async {
+    final asked = _turn;
+    final answer = await _connection.run(
+      (service) => service.getTitle(title, language: language(), hasSpecials: _connection.facts?.hasSpecials ?? false),
+    );
+    _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
+    return answer;
+  }
+
+  /// Someone from a cast. One of ours when the library has them: their page then takes the place of this one.
+  Future<BaseItemDto> getPerson(BaseItemDto person) async =>
+      await findInLibrary(person) ??
+      await _connection.run((service) => service.getPerson(person.outside!.number, language: language()));
+
+  /// Our own item for a title or person from outside, if this person can see it.
+  Future<BaseItemDto?> findInLibrary(BaseItemDto item) async {
+    // Our server may have it under the name from where it was made.
+    for (final name in {?item.name, ?item.originalTitle}) {
+      final found = await _client.library.getItems(
+        searchTerm: name,
+        recursive: true,
+        includeItemTypes: [item.type!],
+        fields: const [...cardFields, ItemFields.providerIds],
+        enableImageTypes: cardImages,
+        imageTypeLimit: 1,
+        limit: searchLimit,
+        enableTotalRecordCount: false,
+      );
+      if (found.items.where((ours) => ours.tmdbNumber == item.outside!.number).firstOrNull case final ours?) {
+        return ours;
+      }
+    }
+    return null;
+  }
+
+  /// What is not in the library around a film, series, person or collection, also one from outside.
+  Future<List<BaseItemDto>> getMissingAround(BaseItemDto item) async {
+    final number = await _findNumber(item);
+    if (number == null) {
+      return const [];
+    }
+
+    final asked = _turn;
+    final cards = await _getAround(item, number);
+    _learn(cards, asked: asked);
+    final kind = _kinds[item.type];
+    final seen = <String?>{if (kind != null) outsideId(kind, number)};
+    return [
+      for (final card in cards)
+        if (_isMissing(card) && seen.add(card.item.id)) card.item,
+    ].take(shelfLimit).toList();
+  }
+
+  Future<List<OutsideCard>> _getAround(BaseItemDto item, int number) async => switch (item.type) {
+    BaseItemKind.movie => [
+      ...await _getCollectionOf((kind: OutsideKind.film, number: number)),
+      ...await _getSimilar((kind: OutsideKind.film, number: number)),
+    ],
+    BaseItemKind.series => await _getSimilar((kind: OutsideKind.series, number: number)),
+    BaseItemKind.person => await _connection.run((service) => service.getCredits(number, language: language())),
+    BaseItemKind.boxSet => await _getCollection(number),
+    _ => const [],
+  };
+
+  Future<List<OutsideCard>> _getCollectionOf(OutsideRef film) async => switch ((await _getTitle(film)).collection) {
+    final collection? => await _getCollection(collection),
+    null => const [],
+  };
+
+  Future<List<OutsideCard>> _getCollection(int number) =>
+      _connection.run((service) => service.getCollection(number, language: language()));
+
+  Future<List<OutsideCard>> _getSimilar(OutsideRef title) async =>
+      (await _getCards(SeerrList.similarTo(title), page: 1)).cards;
+
+  /// Null when nobody is connected, or when our server does not know the number. Cards do not have it.
+  Future<int?> _findNumber(BaseItemDto item) async => switch (item) {
+    _ when _connection.state.value != SeerrState.on => null,
+    BaseItemDto(:final outside?) => outside.number,
+    BaseItemDto(providerIds: null, :final id?) => (await _client.library.getItem(itemId: id)).tmdbNumber,
+    _ => item.tmdbNumber,
+  };
+
+  /// How it stands with a film or series of the library, such as with the seasons it lacks. Null when its number is not
+  /// known.
+  Future<OutsideTitle?> getOutside(BaseItemDto ours) async => switch ((_kinds[ours.type], await _findNumber(ours))) {
+    (final kind?, final number?) => await _getTitle((kind: kind, number: number)),
+    _ => null,
+  };
+
+  /// Without an answer as many as they like, because the service itself refuses what is too much.
+  Future<Allowance> getAllowance(OutsideKind kind) async {
+    try {
+      return await _connection.run((service) async {
+        final personId = _connection.person!.id;
+        final (:films, :seasons) = await service.getAllowances(personId);
+        final allowance = kind == OutsideKind.film ? films : seasons;
+        return allowance.left == 0 ? await _findNext(service, allowance, kind: kind, personId: personId) : allowance;
+      });
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows how many requests are left: $error');
+      return const Allowance();
+    }
+  }
+
+  /// The day enough of what was asked for no longer counts.
+  Future<Allowance> _findNext(
+    SeerrClient service,
+    Allowance allowance, {
+    required OutsideKind kind,
+    required int personId,
+  }) async {
+    final Allowance(:limit, :used, :days) = allowance;
+    if (days == null) {
+      return allowance;
+    }
+
+    final (:entries, total: _) = await service.getRequests(personId: personId, start: 0, limit: pageSize);
+    final period = Duration(days: days);
+    final since = _now().subtract(period);
+    final counted = [
+      for (final (:request, report: _) in entries.reversed)
+        if (request.title.kind == kind && request.status != RequestStatus.declined && request.askedAt.isAfter(since))
+          request,
+    ];
+    var surplus = used - limit!;
+    for (final request in counted) {
+      surplus -= kind == OutsideKind.film ? 1 : request.seasons.length;
+      if (surplus < 0) {
+        return Allowance(limit: limit, used: used, days: days, nextOn: request.askedAt.add(period));
+      }
+    }
+    return allowance;
+  }
+
+  /// Completes when it is asked for, also by a press before this one of which the answer got lost.
+  Future<void> ask(OutsideTitle title, {required bool is4k, List<int> seasons = const []}) async {
+    try {
+      await _change(title.item.outside!, (service) => _send(service, title, is4k: is4k, seasons: seasons));
+    } on Exception catch (error) {
+      final refusal = switch (error) {
+        SeerrRefused(reason: Refusal.taken) => Refusal.taken,
+        SeerrUnreachable() => Refusal.silent,
+        _ => null,
+      };
+      if (refusal == null) {
+        rethrow;
+      }
+
+      if (!await _isAskedFor(title, is4k: is4k, seasons: seasons)) {
+        throw SeerrRefused(refusal);
+      }
+    }
+  }
+
+  /// More seasons go into their request that still waits, so that whoever decides sees one.
+  Future<void> _send(SeerrClient service, OutsideTitle title, {required bool is4k, required List<int> seasons}) async {
+    final ref = title.item.outside!;
+    final waiting = ref.kind == OutsideKind.series ? ownWaiting(title.report(is4k: is4k)) : null;
+    if (waiting != null) {
+      try {
+        return await service.changeSeasons(waiting, {...waiting.seasons, ...seasons}.toList()..sort());
+      } on SeerrRefused catch (error) {
+        if (error.reason != Refusal.decided && error.reason != Refusal.gone) {
+          rethrow;
+        }
+      }
+    }
+    await service.ask(ref, is4k: is4k, seasons: seasons);
+  }
+
+  /// Whether they have a request for it that [before] did not have.
+  Future<bool> _isAskedFor(OutsideTitle before, {required bool is4k, required List<int> seasons}) async {
+    try {
+      final now = await _getTitle(before.item.outside!);
+      final known = {for (final request in before.report(is4k: is4k).requests) request.id};
+      return now
+          .report(is4k: is4k)
+          .requests
+          .where((request) => _isOwn(request) && request.status != RequestStatus.declined)
+          .any((request) => seasons.isEmpty ? !known.contains(request.id) : seasons.every(request.seasons.contains));
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows whether it was asked for: $error');
+      return false;
+    }
+  }
+
+  bool _isOwn(TitleRequest request) => request.askerId == _connection.person?.id;
+
+  /// The one of [report] this person can still take back.
+  TitleRequest? ownWaiting(Report report) =>
+      report.requests.where((request) => request.status == RequestStatus.waiting && _isOwn(request)).firstOrNull;
+
+  Future<void> withdraw(TitleRequest request) => _change(request.title, (service) => service.withdraw(request.id));
+
+  Future<void> decide(RequestEntry entry, {required bool isApproved}) {
+    final (:request, :report) = entry;
+    // Declining one for a film that is there after all, or blocked, would have it forget that.
+    final isSettled = const {Standing.there, Standing.blocked}.contains(report.standing);
+    return _change(
+      request.title,
+      (service) => !isApproved && isSettled && request.title.kind == OutsideKind.film
+          ? service.withdraw(request.id)
+          : service.decide(request.id, isApproved: isApproved),
+    );
+  }
+
+  Future<void> retry(TitleRequest request) => _change(request.title, (service) => service.retry(request.id));
+
+  /// Whatever was asked before this is out of date by then, also when it was refused.
+  Future<void> _change(OutsideRef title, Future<void> Function(SeerrClient service) change) async {
+    try {
+      await _connection.run(change);
+    } finally {
+      _changed[outsideId(title.kind, title.number)] = ++_turn;
+      unawaited(_getTitle(title).then<void>((_) {}, onError: (Object error) => _logger.debug('Not renewed: $error')));
+      unawaited(countWaiting());
+    }
+  }
+
+  PagedList<RequestEntry> newRequestList(RequestFilter filter) => PagedList(
+    pageSize: shelfLimit,
+    load: (start, limit) async {
+      final (:entries, :total) = await _connection.run(
+        (service) => service.getRequests(
+          personId: filter == RequestFilter.own ? _connection.person!.id : null,
+          isWaitingOnly: filter == RequestFilter.waiting,
+          start: start,
+          limit: limit,
+        ),
+      );
+      return (items: entries, total: total);
+    },
+  );
+
+  Future<void> countWaiting() async {
+    if (_connection.state.value != SeerrState.on) {
+      waiting.value = 0;
+      return;
+    }
+
+    try {
+      waiting.value = await _connection.run(
+        (service) async => _connection.person!.canDecide ? await service.countWaiting() : 0,
+      );
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows how many requests wait: $error');
+    }
+  }
+
+  /// The card of a title of which a list has only the number. Asked once. One that cannot be had has no name.
+  Future<BaseItemDto> getCard(OutsideRef title) {
+    final id = outsideId(title.kind, title.number);
+    return _cards[id] ??= _inLine(() async {
+      try {
+        return (await _getTitle(title)).item;
+      } on Exception catch (error) {
+        _logger.debug('No card for a request: $error');
+        unawaited(_cards.remove(id));
+        return BaseItemDto.of(id: id, type: title.kind == OutsideKind.film ? BaseItemKind.movie : BaseItemKind.series);
+      }
+    });
+  }
+
+  /// A few at a time, so that a long list leaves room for everything else.
+  Future<T> _inLine<T>(Future<T> Function() ask) {
+    final line = _nextLine++ % _lines.length;
+    final answer = _lines[line].then((_) => ask());
+    _lines[line] = answer;
+    return answer;
+  }
+
+  /// Takes over how it stands with [cards], unless someone changed that here since it was [asked]. Only the page of a
+  /// title says everything, so what is known from there is not lost to a list that says the same.
+  void _learn(Iterable<OutsideCard> cards, {required int asked, bool isWhole = false}) {
+    var hasChanged = false;
+    for (final (:item, :report) in cards) {
+      final id = item.id!;
+      final known = _reports[id];
+      if ((_changed[id] ?? 0) > asked || known == null && report.standing == Standing.free) {
+        continue;
+      }
+
+      final isSame = known?.standing == report.standing;
+      if (!isSame || isWhole) {
+        _reports[id] = report;
+      }
+      hasChanged |= !isSame;
+    }
+    if (hasChanged) {
+      revision.value++;
+    }
+  }
+}
+
+/// Fills pages from those of the service, of which some leave little once everything is left out that should be. A page
+/// with a gap would show an empty card.
+class _Gathering {
+  _Gathering({required this.isWanted, required Future<({List<OutsideCard> cards, int pages})> Function(int page) load})
+    : _load = load;
+
+  final bool Function(OutsideCard card) isWanted;
+  final Future<({List<OutsideCard> cards, int pages})> Function(int page) _load;
+  final _found = <BaseItemDto>[];
+  final _seen = <String?>{};
+  int _next = 1;
+  bool _isOver = false;
+  Future<void> _last = Future.value();
+
+  /// One after another, because each goes on where the one before stopped.
+  Future<({List<BaseItemDto> items, int total})> load(int start, int limit) {
+    final answer = _last.then((_) => _fill(start, limit));
+    _last = answer.then((_) {}, onError: (_) {});
+    return answer;
+  }
+
+  Future<({List<BaseItemDto> items, int total})> _fill(int start, int limit) async {
+    final end = start + limit;
+    for (var asked = 0; _found.length < end && !_isOver && asked < gatherLimit; asked++) {
+      final (:cards, :pages) = await _load(_next);
+      _isOver = _next++ >= pages;
+      _found.addAll([
+        for (final card in cards)
+          if (isWanted(card) && _seen.add(card.item.id)) card.item,
+      ]);
+    }
+    _isOver = _isOver || _found.length < end;
+    return (items: [..._found.skip(start).take(limit)], total: _found.length + (_isOver ? 0 : limit));
+  }
+}

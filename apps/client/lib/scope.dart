@@ -222,6 +222,13 @@ class Session {
     isKnown: () => _services.accounts.find(account.id) != null,
     logger: _services.logger,
   )..state.listen((_) => _services._noteSecrets());
+  late final requests = Requests(
+    connection: seerr,
+    client: client,
+    language: () => reading.value.local,
+    now: _services.now,
+    logger: _services.logger,
+  );
 
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);

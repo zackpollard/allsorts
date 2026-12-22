@@ -488,6 +488,12 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** request two seasons of a series that has five, with three left. Add another before it is approved, and see one request. Open a series of which the library has two seasons.
 
+### REQ-11: pictures
+
+- They come through Seerr whenever it hands them on, so that a TV without internet has them and nobody outside learns what is looked at. Only otherwise do they come from the picture service on the internet, and the settings tell whoever runs the server how to change that.
+
+**Check:** with image caching on and off in Seerr, look at what the device asks for. Take the internet away from the device.
+
 ## Photos and books
 
 ### PHO-1: looking at photos

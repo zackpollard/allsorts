@@ -7,10 +7,19 @@ import 'package:flutter/widgets.dart';
 const fallbackLanguage = 'en';
 
 /// How texts, dates and times are written for whoever is in front of the TV.
-typedef Reading = ({LanguageTag language, Map<String, String> texts, bool is24Hour, DateOrder dates});
+typedef Reading = ({
+  LanguageTag language,
+
+  /// The same with the country the TV is in, as far as anyone knows it.
+  LanguageTag local,
+  Map<String, String> texts,
+  bool is24Hour,
+  DateOrder dates,
+});
 
 final reading = Observable<Reading>((
   language: const LanguageTag(language: fallbackLanguage),
+  local: const LanguageTag(language: fallbackLanguage),
   texts: const {},
   is24Hour: true,
   dates: DateOrder.dayFirst,
@@ -44,6 +53,7 @@ Future<void> loadStrings([ReadingPreferences? person]) async {
   final dates = person?.dates.value ?? DateOrder.automatic;
   reading.value = (
     language: tag,
+    local: local,
     texts: texts,
     is24Hour: switch (person?.clock.value) {
       ClockFormat.hours24 => true,

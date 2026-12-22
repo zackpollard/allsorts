@@ -54,7 +54,12 @@ class ArtworkImage extends StatelessWidget {
 ImageProvider artworkProvider(BuildContext context, Artwork artwork, double width, {bool isKept = true}) {
   final pixels = width * MediaQuery.devicePixelRatioOf(context);
   final rounded = (pixels / _widthStep).ceil() * _widthStep;
-  final uri = artwork.uri(SessionScope.of(context).client, width: rounded);
+  final session = SessionScope.of(context);
+  final isOutside = readOutsideId(artwork.itemId) != null;
+  final uri = isOutside
+      // Without an address it fails like any other picture that cannot be had.
+      ? session.seerr.pictureUri(artwork.tag, width: rounded) ?? Uri()
+      : artwork.uri(session.client, width: rounded);
   return isKept ? keptPicture(context, uri) : NetworkImage('$uri');
 }
 
