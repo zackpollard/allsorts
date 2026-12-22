@@ -64,7 +64,8 @@ void main() {
     final environment = Platform.environment;
     final state = jsonDecode(File('${environment['SERVER']}/server.json').readAsStringSync()) as Map<String, Object?>;
     final baseUrl = Uri.parse(state['url']! as String);
-    const identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look');
+    // The server signs out whoever was there before with the same ID, such as another run at the same time.
+    final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
     final transport = IoTransport();
     final client = JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport);
 
@@ -159,6 +160,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     // The server ends the recording of a channel when the line goes away before it has dealt with the last report.
     await wait(lastReportLimit.inSeconds.toDouble());
+    // Refused when it was signing out that was looked at.
+    await services
+        .createClient(baseUrl, token: signedIn.accessToken)
+        .session
+        .reportSessionEnded()
+        .onError<RequestRejected>((_, _) {});
   });
 }
 
