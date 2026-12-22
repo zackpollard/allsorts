@@ -402,7 +402,12 @@ void main() {
     test('has the licences of what we add ourselves', () async {
       final own = await readOwnLicences().toList();
 
-      expect(own.expand((entry) => entry.packages), ['Figtree', 'Material Icons', 'flutter-tizen']);
+      expect(own.expand((entry) => entry.packages), [
+        'Figtree',
+        'JSON for Modern C++',
+        'Material Icons',
+        'flutter-tizen',
+      ]);
       expect(own.every((entry) => entry.paragraphs.length > 5), isTrue);
     });
   });

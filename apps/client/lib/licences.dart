@@ -2,7 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 /// What we ship that Flutter's own list leaves out, and the file with its licence.
-const _own = {'Figtree': 'figtree', 'Material Icons': 'material_icons', 'flutter-tizen': 'flutter_tizen'};
+const _own = {
+  'Figtree': 'figtree',
+  // Inside the video plugin.
+  'JSON for Modern C++': 'nlohmann_json',
+  'Material Icons': 'material_icons',
+  'flutter-tizen': 'flutter_tizen',
+};
 
 Stream<LicenseEntry> readOwnLicences() async* {
   for (final MapEntry(key: name, value: file) in _own.entries) {
