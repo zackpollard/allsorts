@@ -332,16 +332,16 @@ void main() {
         final ctx = _Context();
         final sut = ctx.session(canPlayerSeek: true, from: at(30));
         await sut.prepare();
-        final answer = Completer<void>();
-        ctx.player.current
-          ..canSeek = false
-          ..holdSeek = answer;
+        ctx.player.current.holdSeek = Completer();
+        final timers = HeldTimers();
 
-        final playing = sut.play();
-        await pumpEventQueue();
-        ctx.now = ctx.now.add(seekLimit);
-        answer.complete();
-        await playing;
+        await timers.run(() async {
+          final playing = sut.play();
+          await pumpEventQueue();
+          ctx.now = ctx.now.add(growingStartLimit);
+          await timers.elapse(growingStartLimit);
+          await playing;
+        });
 
         expect(ctx.player.current.log, ['prepare', 'play', 'seek 30']);
         expect(sut.hasMissedStart, isTrue);

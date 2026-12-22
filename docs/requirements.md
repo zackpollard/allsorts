@@ -111,6 +111,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Left and right move a mark along the time line first, with its picture and time. The video goes there when the hand rests for a moment, or at once on OK. Back puts the mark back where the video is.
 - Holding the key goes faster and faster, so that any place in a long film is a few seconds away. A short video never rushes by.
 - The mark stops a little before the end, because the end itself starts the next video.
+- Pause and play count at any time, also while the video is still on its way to another place. Players that refuse them then are told once they have got there.
 - The length of one press is the setting the person has in every app (`skipBackLength` and `skipForwardLength`).
 - The picture comes from the preview images of the server, or from the chapter when it has none.
 - The keys for play, pause, stop, next and previous work whatever is in front of the video, such as a menu. Holding one down counts once.
@@ -174,7 +175,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A player that never comes back from a seek is opened again at the place that was asked for.
 - When the server or the network goes away, a video or a song says so and waits. As soon as the server answers again it goes on by itself from the same place, in the quality it had before. When someone pressed pause meanwhile, it stays paused. Trying again by hand plays. After ten minutes it waits for a key press instead, because nobody expects a picture or a sound any more.
 
-**Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row. Take the network away for a minute during a film, and during a song, and touch nothing.
+**Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row. Press pause straight after a seek and see that the picture stands still. Take the network away for a minute during a film, and during a song, and touch nothing.
 
 ### PLY-8: what this device can play
 

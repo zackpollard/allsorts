@@ -130,8 +130,9 @@ const incomingSpan = Duration(seconds: 12);
 const shortestIncomingSpan = Duration(seconds: 4);
 
 /// A player that will not go to where such a video should start may still be busy with starting. This long after, it
-/// is asked once more.
+/// is asked once more. One that does not answer at all plays on from where it is.
 const growingSecondTryDelay = Duration(milliseconds: 500);
+const growingStartLimit = Duration(seconds: 20);
 
 /// What the network adds to every packet, and how many bits per second still count as nothing coming in.
 const lineOverhead = 1.045;

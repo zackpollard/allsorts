@@ -63,7 +63,8 @@ class TizenPlayerSession implements PlayerSession {
     _shape.addListener(_placePicture);
   }
 
-  static const _seekTimeout = Duration(seconds: 20);
+  /// Longer than anyone waits for a jump. Whoever asked for it knows better when to give up.
+  static const _seekTimeout = Duration(seconds: 45);
 
   final int _id;
 
@@ -85,7 +86,9 @@ class TizenPlayerSession implements PlayerSession {
   double _speed = 1;
   double _playerSpeed = 1;
   bool _isPlaying = false;
-  bool _isSeeking = false;
+
+  /// The jump the player is busy with. Until that has answered, it refuses to play and to pause.
+  Completer<void>? _jump;
 
   tizen.VideoPlayerPlatform get _player => tizen.VideoPlayerPlatform.instance;
 
@@ -99,28 +102,46 @@ class TizenPlayerSession implements PlayerSession {
   });
 
   @override
-  Future<void> play() async {
-    await _run(() => _player.play(_id));
+  Future<void> play() {
     _isPlaying = true;
-    await _followSpeed();
+    return _followPlaying();
   }
 
   @override
-  Future<void> pause() async {
+  Future<void> pause() {
     _isPlaying = false;
+    return _followPlaying();
+  }
+
+  /// Tells the player what was asked for last. It does not mind hearing the same twice.
+  Future<void> _followPlaying() async {
+    await _jump?.future;
+    if (_isPlaying) {
+      await _run(() => _player.play(_id));
+      await _followSpeed();
+      return;
+    }
+
     await _tellSpeed(1);
     await _run(() => _player.pause(_id));
   }
 
   @override
   Future<void> seek(Duration position) async {
-    _isSeeking = true;
+    final jump = _jump = Completer();
     try {
       await _tellSpeed(1);
       await _run(() => _player.seekTo(_id, position).timeout(_seekTimeout));
     } finally {
-      _isSeeking = false;
+      _endJump(jump);
       await _followSpeed();
+    }
+  }
+
+  void _endJump(Completer<void> jump) {
+    if (_jump == jump) {
+      _jump = null;
+      jump.complete();
     }
   }
 
@@ -130,7 +151,7 @@ class TizenPlayerSession implements PlayerSession {
     return _followSpeed();
   }
 
-  Future<bool> _followSpeed() async => !_isPlaying || _isSeeking || await _tellSpeed(_speed);
+  Future<bool> _followSpeed() async => !_isPlaying || _jump != null || await _tellSpeed(_speed);
 
   Future<bool> _tellSpeed(double speed) async {
     if (speed == _playerSpeed) {
@@ -148,6 +169,7 @@ class TizenPlayerSession implements PlayerSession {
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) async {
+    await _jump?.future;
     try {
       final tracks = await _run(() => _player.getAudioTracks(_id));
       final ordinal = find(tracks.length);
@@ -189,6 +211,9 @@ class TizenPlayerSession implements PlayerSession {
     }
 
     _isClosed = true;
+    if (_jump case final Completer<void> jump) {
+      _endJump(jump);
+    }
     _shape.removeListener(_placePicture);
     if (!_ready.isCompleted) {
       _ready.completeError(const PlayerException('Closed'));

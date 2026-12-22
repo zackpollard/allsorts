@@ -168,9 +168,9 @@ Inter-|   Receive                                                |  Transmit
       player.holdSeek = Completer();
       final seeking = sut.seek(const Duration(seconds: 60));
       await pumpEventQueue();
-      await sut.pause();
+      final pausing = sut.pause();
       player.holdSeek!.complete();
-      await seeking;
+      await (seeking, pausing).wait;
 
       expect(player.log.last, 'pause');
     });
@@ -180,6 +180,53 @@ Inter-|   Receive                                                |  Transmit
       await sut.play();
 
       expect(await sut.setSpeed(1.5), isFalse);
+    });
+  });
+
+  group('during a jump, which the player lets nobody disturb,', () {
+    late Completer<void> jump;
+    setUp(() async {
+      await sut.play();
+      jump = player.holdSeek = Completer();
+      unawaited(sut.seek(const Duration(seconds: 60)));
+      await pumpEventQueue();
+      player.log.clear();
+    });
+
+    for (final (name, wish) in [('a pause waits', 'pause'), ('only the last of several wishes counts', 'play')]) {
+      test(name, () async {
+        unawaited(sut.pause());
+        if (wish == 'play') {
+          unawaited(sut.play());
+        }
+        await pumpEventQueue();
+        expect(player.log, isEmpty);
+
+        jump.complete();
+        await pumpEventQueue();
+
+        expect(player.log.toSet(), {wish});
+      });
+    }
+
+    test('another audio track waits', () async {
+      player.audioCount = 2;
+      final picked = sut.selectAudio((_) => 1);
+      await pumpEventQueue();
+      expect(player.log, isEmpty);
+
+      jump.complete();
+
+      expect(await picked, isTrue);
+    });
+
+    test('closing it ends the wait', () async {
+      final ended = expectLater(sut.pause(), throwsA(isA<PlayerException>()));
+
+      await sut.close();
+
+      await ended;
+      expect(player.log, ['dispose']);
     });
   });
 

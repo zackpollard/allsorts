@@ -210,9 +210,11 @@ class GrowingSession implements PlayerSession {
   Future<bool> _goToStart(Duration start) async {
     try {
       _requireOpen();
-      await _seekInPlayer(start);
+      await _seekInPlayer(start).timeout(growingStartLimit);
       return true;
     } on PlayerException {
+      return false;
+    } on TimeoutException {
       return false;
     }
   }
