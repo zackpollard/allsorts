@@ -28,7 +28,9 @@ class TimelineSpan {
     // handing over what it recorded before, so there is less than there will be in a moment.
     final latest = now.subtract(reach);
     final createdAt = state.isLive ? null : state.item?.dateCreated;
-    final startedAt = createdAt != null && createdAt.isBefore(latest) ? createdAt : latest;
+    // The server says the year 1 when it does not know.
+    final isKnown = createdAt != null && createdAt.year > 1;
+    final startedAt = isKnown && createdAt.isBefore(latest) ? createdAt : latest;
     final end = times.end.difference(startedAt);
     return state.isLive
         ? TimelineSpan(start: times.start.difference(startedAt), end: end)

@@ -70,6 +70,15 @@ void main() {
     });
   }
 
+  test('goes by what there is when the server does not know when the recording began', () async {
+    final sinceYearOne = TestContext().now.difference(DateTime.utc(1));
+    final (ctx, _) = await newBroadcast(BaseItemKind.recording, ago: minute * 12, recorded: sinceYearOne);
+
+    final span = TimelineSpan.of(ctx.sut, now: ctx.now);
+
+    expect((span.start, span.end), (Duration.zero, minute * 20));
+  });
+
   test('covers all there will be of a recording that the server is still handing over', () async {
     final (ctx, _) = await newBroadcast(BaseItemKind.recording, ago: minute * 15, recorded: minute * 12);
 
