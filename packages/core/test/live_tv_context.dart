@@ -158,6 +158,7 @@ class LiveTvContext {
   );
   late final guide = Guide(liveTv: liveTv, logger: logger);
   late final queuePlayer = _newPlayer();
+  late final watch = LiveWatch(guide: guide, player: queuePlayer, now: () => now);
 
   QueuePlayer _newPlayer() {
     final queue = PlayQueue();

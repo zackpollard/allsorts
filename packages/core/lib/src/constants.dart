@@ -72,3 +72,9 @@ const guideRequestLimit = 3;
 
 /// Pieces kept in memory. A screen needs about sixty.
 const guideBlockLimit = 600;
+
+/// How long someone has to stay on a channel before it is tuned in, so that passing over one does not.
+const channelRest = Duration(milliseconds: 400);
+
+/// How long a channel can be paused before its tuner goes back.
+const livePauseLimit = Duration(hours: 1);

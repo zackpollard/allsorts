@@ -16,6 +16,7 @@ export 'src/live_tv/guide.dart';
 export 'src/live_tv/guide_cells.dart';
 export 'src/live_tv/guide_settings.dart';
 export 'src/live_tv/live_tv.dart';
+export 'src/live_tv/live_watch.dart';
 export 'src/live_tv/programme.dart';
 export 'src/live_tv/programme_query.dart';
 export 'src/live_tv/recording.dart';
