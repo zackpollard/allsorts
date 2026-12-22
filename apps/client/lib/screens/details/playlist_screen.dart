@@ -300,27 +300,20 @@ class _PlaylistViewState extends State<_PlaylistView> {
         onSelect: () => unawaited(shuffleItem(context, widget.playlist)),
       ),
     ],
-    RowAction(
-      label: t('more'),
-      icon: AppIcons.more,
-      onSelect: () => unawaited(
-        showItemMenu(
-          context,
-          widget.playlist,
-          pageId: _id,
-          special: [
-            favoriteAction(context, widget.playlist),
-            if (widget.access.canEdit) ...[
-              ItemAction(label: t('rename'), icon: AppIcons.edit, onSelect: _rename),
-              ItemAction(
-                label: t('playlist_access'),
-                icon: AppIcons.group,
-                onSelect: () => openPlaylistSharing(context, widget.playlist),
-              ),
-            ],
-          ],
-        ),
-      ),
+    ?moreAction(
+      context,
+      widget.playlist,
+      special: [
+        favoriteAction(context, widget.playlist),
+        if (widget.access.canEdit) ...[
+          ItemAction(label: t('rename'), icon: AppIcons.edit, onSelect: _rename),
+          ItemAction(
+            label: t('playlist_access'),
+            icon: AppIcons.group,
+            onSelect: () => openPlaylistSharing(context, widget.playlist),
+          ),
+        ],
+      ],
     ),
   ];
 

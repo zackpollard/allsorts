@@ -105,11 +105,7 @@ class _CollectionView extends StatelessWidget {
             attempt(context, () => library.setFavorite(collection.id!, isFavorite: !collection.isFavorite)),
           ),
         ),
-        RowAction(
-          label: t('more'),
-          icon: AppIcons.more,
-          onSelect: () => unawaited(showItemMenu(context, collection, pageId: collection.id)),
-        ),
+        ?moreAction(context, collection),
       ],
       sections: [
         if (_isEmpty)

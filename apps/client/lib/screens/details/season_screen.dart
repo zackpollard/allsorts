@@ -123,12 +123,7 @@ class _SeasonViewState extends State<_SeasonView> {
       RowAction(label: played.label, icon: played.icon, onSelect: played.onSelect),
       if (season.overview?.isNotEmpty ?? false)
         RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, season)),
-      RowAction(
-        label: t('more'),
-        icon: AppIcons.more,
-        onSelect: () =>
-            unawaited(showItemMenu(context, season, pageId: season.id, special: [favoriteAction(context, season)])),
-      ),
+      ?moreAction(context, season, special: [favoriteAction(context, season)]),
     ];
   }
 

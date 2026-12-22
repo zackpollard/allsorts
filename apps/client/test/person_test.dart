@@ -18,7 +18,7 @@ const _person = <String, Object?>{
 };
 
 /// Opens a film with this person in it, and then their page.
-Future<TestContext> _open(WidgetTester tester, {int films = 2}) async {
+Future<TestContext> _open(WidgetTester tester, {int films = 2, bool canPlay = true}) async {
   final ctx = await TestContext.onPageOf(
     tester,
     newFilm(
@@ -31,6 +31,10 @@ Future<TestContext> _open(WidgetTester tester, {int films = 2}) async {
       },
     ),
     {
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Policy': {'EnableMediaPlayback': canPlay},
+      },
       'GET /Items/p1': _person,
       'GET /Items': (ApiRequest request) {
         final query = request.uri.queryParameters;
@@ -41,7 +45,8 @@ Future<TestContext> _open(WidgetTester tester, {int films = 2}) async {
       },
     },
   );
-  await ctx.press([down, down]);
+  // The choice of audio is in between for those who can play it.
+  await ctx.press([down, if (canPlay) down]);
   return ctx;
 }
 
@@ -79,6 +84,16 @@ void main() {
     await ctx.press([select]);
 
     expect(ctx.server.changes, ['POST /UserFavoriteItems/p1']);
+    await ctx.finish();
+  });
+
+  testWidgets('has no menu when there would be nothing in it', (tester) async {
+    final ctx = await _open(tester, canPlay: false);
+
+    await ctx.press([select]);
+
+    expect(find.text('Favourite'), findsOneWidget);
+    expect(find.text('More'), findsNothing);
     await ctx.finish();
   });
 

@@ -220,11 +220,7 @@ class _DetailsViewState extends State<_DetailsView> {
           onSelect: () =>
               unawaited(attempt(context, () => library.setFavorite(_version.id!, isFavorite: !_version.isFavorite))),
         ),
-      RowAction(
-        label: t('more'),
-        icon: AppIcons.more,
-        onSelect: () => unawaited(showItemMenu(context, _version, pageId: _version.id)),
-      ),
+      ?moreAction(context, _version),
     ];
   }
 

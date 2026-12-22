@@ -80,11 +80,7 @@ class _PersonView extends StatelessWidget {
             icon: AppIcons.shuffle,
             onSelect: () => unawaited(shuffleItem(context, person)),
           ),
-        RowAction(
-          label: t('more'),
-          icon: AppIcons.more,
-          onSelect: () => unawaited(showItemMenu(context, person, pageId: person.id)),
-        ),
+        ?moreAction(context, person),
       ],
       sections: [for (final part in work) _section(context, part)],
     );

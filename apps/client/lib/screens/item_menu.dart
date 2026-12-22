@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../components/button_row.dart';
 import '../components/option_menu.dart';
 import '../constants.dart';
 import '../i18n.dart';
@@ -179,6 +180,16 @@ Future<void> _deleteAndLeave(BuildContext context, BaseItemDto item) async {
     page.isCurrent ? navigator.pop() : navigator.removeRoute(page);
   }
 }
+
+/// The button that opens the menu of a page about [item]. Null when there would be nothing in it.
+RowAction? moreAction(BuildContext context, BaseItemDto item, {List<ItemAction> special = const []}) =>
+    itemActions(context, item, special: special, pageId: item.id).isEmpty
+    ? null
+    : RowAction(
+        label: t('more'),
+        icon: AppIcons.more,
+        onSelect: () => unawaited(showItemMenu(context, item, special: special, pageId: item.id)),
+      );
 
 /// Opens at once with what the card knows. Some of it, such as whether the item may be deleted, takes a request.
 Future<void> showItemMenu(
