@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../icons.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'highlight.dart';
 
 class Option<T> {
   const Option({required this.value, required this.label, this.detail, this.icon, this.picture});
@@ -18,21 +19,28 @@ class Option<T> {
 }
 
 /// Asks for one choice in a panel at the side. Returns null when dismissed.
+///
+/// Opens with [options] at once. When the full list takes a request, [update] replaces them once it is here.
 Future<Option<T>?> showOptions<T>(
   BuildContext context, {
   required String title,
   required List<Option<T>> options,
+  Future<List<Option<T>>>? update,
   T? selected,
   double rowHeight = OptionList.defaultRowHeight,
 }) => showPanel(
   context,
   title: title,
-  builder: (context) => OptionList(
-    options: options,
-    selected: selected,
-    isAutofocused: true,
-    rowHeight: rowHeight,
-    onSelect: (option) => Navigator.of(context).pop(option),
+  builder: (context) => FutureBuilder(
+    future: update,
+    initialData: options,
+    builder: (context, latest) => OptionList(
+      options: latest.data ?? options,
+      selected: selected,
+      isAutofocused: true,
+      rowHeight: rowHeight,
+      onSelect: (option) => Navigator.of(context).pop(option),
+    ),
   ),
 );
 
@@ -110,6 +118,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   late int _index = _selectedIndex;
   final _scroll = ScrollController();
   bool _hasFocus = false;
+  bool _hasMoved = false;
 
   int get _selectedIndex {
     final index = widget.options.indexWhere((option) => option.value == widget.selected);
@@ -125,7 +134,12 @@ class _OptionListState<T> extends State<OptionList<T>> {
   @override
   void didUpdateWidget(OptionList<T> old) {
     super.didUpdateWidget(old);
-    _index = _index.clamp(0, widget.options.isEmpty ? 0 : widget.options.length - 1);
+    // Someone who has not moved yet is offered whatever comes first now.
+    _index = followHighlight(
+      _index,
+      from: [for (final option in _hasMoved ? old.options : widget.options) option.label],
+      to: [for (final option in widget.options) option.label],
+    );
   }
 
   @override
@@ -154,6 +168,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
 
   void _highlight(int index) {
     setState(() => _index = index);
+    _hasMoved = true;
     _reveal(scrollDuration);
   }
 
