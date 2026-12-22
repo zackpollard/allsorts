@@ -31,7 +31,7 @@ class LiveWatch {
   BaseItemDto? get last => _tuned;
   BaseItemDto? _tuned;
 
-  /// Grows whenever a channel is picked, also when it is the one that is on already.
+  /// Grows whenever a channel is picked, also when it is the one that is on already. Going over channels picks none.
   final picks = Observable<int>(0);
 
   /// The one watched before this one.
@@ -86,7 +86,7 @@ class LiveWatch {
         if (list[next] case final BaseItemDto found when channel.value == from) {
           channel.value = found;
           _tune?.cancel();
-          _tune = Timer(channelRest, () => unawaited(goTo(found)));
+          _tune = Timer(channelRest, () => unawaited(_tuneIn(found)));
         }
       }
     } finally {
@@ -95,12 +95,16 @@ class LiveWatch {
     }
   }
 
-  Future<void> goTo(BaseItemDto next) async {
-    _tune?.cancel();
+  Future<void> goTo(BaseItemDto next) {
     if (channel.value != null) {
       channel.value = next;
     }
     picks.value++;
+    return _tuneIn(next);
+  }
+
+  Future<void> _tuneIn(BaseItemDto next) async {
+    _tune?.cancel();
     final hasFailed =
         _player.state.value.phase == QueuePhase.failed || _playback.state.value.phase == PlaybackPhase.failed;
     if (_player.state.value.item?.id == next.id && !hasFailed) {

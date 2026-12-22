@@ -73,6 +73,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isScrubbing = false;
   Offer? _lastOffer;
   bool _wasBehind = false;
+  String? _channelId;
   bool _wasCovered = false;
 
   QueuePhase get _queuePhase => _player.state.value.phase;
@@ -128,13 +129,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
+    _channelId = _session.watch.channel.value?.id;
     _stops = [
       _playback.state.listen(_onPlayback),
       _player.state.listen(_onQueue),
       _player.queue.state.listen((_) => _refresh()),
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen(_onOffer),
-      _session.watch.channel.listen((_) => _refresh()),
+      _session.watch.channel.listen(_onChannel),
+      _session.watch.picks.listen((_) => _closeMenus()),
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
@@ -171,7 +174,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _settleFocus();
   }
 
-  /// Whatever comes to cover the video takes the remote, which a menu in front of it would hide.
+  /// Whoever chose something else to watch wants to see it, wherever they did that: on a page over the video, or on
+  /// a phone.
+  void _onChannel(BaseItemDto? channel) {
+    if (channel?.id != _channelId) {
+      _channelId = channel?.id;
+      _closeMenus();
+    }
+    _refresh();
+  }
+
+  /// Also for whatever comes to cover the video, which takes the remote.
   void _closeMenus() {
     final route = ModalRoute.of(context);
     if (route != null && route.isActive && !route.isCurrent) {
