@@ -456,10 +456,10 @@ class TestContext {
     await settle();
   }
 
-  /// Takes the app down, so that nothing it started outlives the test.
+  /// Takes the app down, so that nothing it started outlives the test. The last to give up are lists that failed.
   Future<void> finish() async {
     await tester.pumpWidget(const SizedBox());
-    await settle();
+    await settle(retryDelay * 2);
   }
 }
 

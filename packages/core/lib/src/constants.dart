@@ -17,7 +17,10 @@ const keepAliveInterval = Duration(seconds: 30);
 /// A sign of life is answered at once. Without an answer in this time the line is dead.
 const silenceLimit = Duration(seconds: 10);
 
-/// How long to wait before each new attempt to reach the server. The last one repeats.
+/// How long to wait before asking a server that could not be reached once more.
+const retryDelay = Duration(seconds: 5);
+
+/// How long to wait before each new attempt to open the event line. The last one repeats.
 const reconnectDelays = [Duration(seconds: 1), Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 30)];
 
 /// A server that has just started refuses ordinary requests for some seconds.

@@ -313,6 +313,28 @@ void main() {
     });
   });
 
+  testWidgets('says why titles are missing, and gets them once the server is back', (tester) async {
+    var isAway = true;
+    final ctx = await open(tester, {
+      'GET /Items': (ApiRequest request) {
+        final start = int.parse(request.uri.queryParameters['startIndex'] ?? '0');
+        return isAway && start > 0
+            ? throw const ServerUnreachable('')
+            : newPage([for (var i = start; i < start + 60 && i < 100; i++) newFilm(i)], total: 100);
+      },
+    });
+    await ctx.press([for (var i = 0; i < 9; i++) down]);
+    expect(highlighted(tester), isNull);
+    expect(find.text("Can't reach your server"), findsOneWidget);
+
+    isAway = false;
+    await ctx.settle(const Duration(seconds: 6));
+
+    expect(highlighted(tester), 'Film 63');
+    expect(find.text('100 items'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('keeps the remote on the same film when others arrive before it', (tester) async {
     var added = 0;
     final ctx = await open(tester, {

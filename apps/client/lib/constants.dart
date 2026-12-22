@@ -27,8 +27,6 @@ const refreshDelay = Duration(seconds: 2);
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 
-/// How long to wait before trying a server that did not answer once more.
-const retryDelay = Duration(seconds: 5);
 const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);

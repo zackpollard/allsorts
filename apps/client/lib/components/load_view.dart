@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';

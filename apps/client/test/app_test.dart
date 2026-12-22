@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/components/item_card.dart';
-import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';

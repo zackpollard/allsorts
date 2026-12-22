@@ -188,9 +188,9 @@ class _ItemGridState extends State<ItemGrid> {
       case RemoteKey.down:
         break;
       case RemoteKey.select:
-        final item = widget.items[_index];
-        if (item != null && !press.isRepeat) {
-          widget.onSelect(item);
+        if (!press.isRepeat) {
+          final item = widget.items[_index];
+          item == null ? unawaited(widget.items.retry(_index)) : widget.onSelect(item);
         }
       case RemoteKey.play || RemoteKey.playPause when !press.isRepeat:
         final item = widget.items[_index];

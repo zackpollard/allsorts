@@ -60,4 +60,16 @@ void main() {
 
     expect(tester.widget(highlighted()), isA<EmptyCard>());
   });
+
+  testWidgets('asks again for titles that failed when one of them is pressed', (tester) async {
+    var isBroken = true;
+    await show(tester, newList(later: () async => isBroken ? throw const RequestRejected(500, '') : null));
+    await press(tester, toSecondPage);
+    expect(tester.widget(highlighted()), isA<EmptyCard>());
+
+    isBroken = false;
+    await press(tester, [select]);
+
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 28');
+  });
 }

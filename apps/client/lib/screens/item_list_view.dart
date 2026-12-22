@@ -414,11 +414,12 @@ class _ItemListViewState extends State<ItemListView> {
   );
 
   String get _status {
-    if (_playFailure case final Exception failure) {
+    final total = _items.total ?? 0;
+    // Where there is nothing at all, the grid says why.
+    if (_playFailure ?? (total == 0 ? null : _items.failure) case final Exception failure) {
       return describeError(failure);
     }
 
-    final total = _items.total ?? 0;
     return total == 0 ? '' : plural('items', total);
   }
 }

@@ -4,6 +4,8 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_time.dart';
+
 void main() {
   test('refresh keeps what is on screen until the new version is there', () async {
     var version = 'old';
@@ -116,6 +118,70 @@ void main() {
       before.complete();
 
       expect(await taken, hasLength(20));
+    });
+  });
+
+  group('a page that failed', () {
+    late FakeTime time;
+    late Exception failure;
+    late int asked;
+    PagedList<int> newList() => PagedList<int>(
+      pageSize: 10,
+      load: (start, limit) async {
+        if (start == 0) {
+          return (items: List.filled(limit, start), total: 30);
+        }
+
+        asked++;
+        throw failure;
+      },
+    );
+
+    setUp(() {
+      time = FakeTime();
+      asked = 0;
+      failure = const ServerUnreachable('');
+    });
+
+    test('is asked for again by whoever shows it, while the server cannot be reached', () async {
+      await time.run(() async {
+        final sut = newList();
+        sut.revision.listen((_) => unawaited(sut.ensure(15)));
+        await sut.ensure(0);
+        await time.settle();
+        expect(asked, 1);
+
+        await time.pass(retryDelay * 3);
+
+        expect(asked, 4);
+      });
+    });
+
+    test('is left alone once nobody shows it any more', () async {
+      await time.run(() async {
+        final sut = newList();
+        await sut.ensure(0);
+        await sut.ensure(15);
+
+        await time.pass(retryDelay * 3);
+
+        expect(asked, 1);
+      });
+    });
+
+    test('waits for someone to try again when the server refused', () async {
+      failure = const RequestRejected(500, '');
+      await time.run(() async {
+        final sut = newList();
+        sut.revision.listen((_) => unawaited(sut.ensure(15)));
+        await sut.ensure(0);
+
+        await time.pass(retryDelay * 3);
+        expect(asked, 1);
+        await sut.retry(15);
+
+        expect(asked, 2);
+      });
     });
   });
 

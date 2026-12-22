@@ -12,7 +12,6 @@ import '../components/observe.dart';
 import '../components/section_column.dart';
 import '../components/shelf_row.dart';
 import '../components/spinner.dart';
-import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';

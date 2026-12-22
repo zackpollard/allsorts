@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import '../constants.dart';
 import '../observable.dart';
 
@@ -28,6 +30,7 @@ class PagedList<T> {
   final _stale = <int>{};
   final _loading = <int, Future<void>>{};
   final _failed = <int, Exception>{};
+  Timer? _again;
 
   /// Answers from before the last [refresh] come too late. Whoever waits for one gets the new version.
   int _version = 0;
@@ -57,7 +60,7 @@ class PagedList<T> {
   }
 
   /// Loads the page around [index] unless it is here or has failed. Lists call this whenever they
-  /// draw, so a failed page has to wait for [retry].
+  /// draw, so a failed page has to wait for [retry]. While the server cannot be reached, it only has to wait a moment.
   Future<void> ensure(int index) {
     final page = index ~/ _pageSize;
     final isPastEnd = _total != null && index >= _total!;
@@ -84,8 +87,18 @@ class PagedList<T> {
       }
 
       _failure = _failed[page] = error;
+      if (error is ServerUnreachable) {
+        _again ??= Timer(retryDelay, _askAgain);
+      }
     }
     unawaited(_loading.remove(page));
+    revision.value++;
+  }
+
+  /// Whoever still shows such a page asks for it, now that something seems to have changed.
+  void _askAgain() {
+    _again = null;
+    _failed.removeWhere((_, failure) => failure is ServerUnreachable);
     revision.value++;
   }
 
@@ -136,6 +149,10 @@ class PagedList<T> {
   void _receive(int page, List<T> items, {required int total}) {
     _total = total;
     _failure = null;
+    if (_failed.isEmpty) {
+      _again?.cancel();
+      _again = null;
+    }
     _stale.remove(page);
     _pages
       ..remove(page)
