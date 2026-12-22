@@ -25,8 +25,8 @@ List<RecordingAction> recordingActions(Programme programme, {required DateTime n
   final isOver = programme.isOverAt(now);
   return [
     if (!isPlanned && !isOver) RecordingAction.record,
-    if (isPlanned && programme.isRecording) RecordingAction.stop,
-    if (isPlanned && !programme.isRecording) ...[RecordingAction.cancel, RecordingAction.options],
+    if (isPlanned)
+      if (programme.isRecordingAt(now)) RecordingAction.stop else ...[RecordingAction.cancel, RecordingAction.options],
     if (hasRule) ...[
       RecordingAction.seriesOptions,
       RecordingAction.cancelSeries,

@@ -37,8 +37,8 @@ String? episodeOf(Programme programme) {
 }
 
 /// What will be recorded of it, in a word or two.
-String? describePlan(Programme programme) => switch (programme.plan) {
-  _ when programme.isRecording => t('recording_now'),
+String? describePlan(Programme programme, {required DateTime now}) => switch (programme.plan) {
+  _ when programme.isRecordingAt(now) => t('recording_now'),
   RecordingPlan.single || RecordingPlan.series => t('recording_will'),
   RecordingPlan.skipped => t('recording_skipped'),
   RecordingPlan.none => null,

@@ -117,7 +117,7 @@ class Programme {
   final bool isRepeat;
   final bool isHd;
 
-  /// Being recorded at this moment.
+  /// The server has said that it is being recorded. See [isRecordingAt].
   final bool isRecording;
   final String? timerId;
   final String? seriesTimerId;
@@ -132,6 +132,9 @@ class Programme {
   bool isOnAt(DateTime time) => !start.isAfter(time) && end.isAfter(time);
 
   bool isOverAt(DateTime time) => !end.isAfter(time);
+
+  /// Nobody is told when a recording begins, so whatever is planned counts as running from the moment it is on.
+  bool isRecordingAt(DateTime time) => isRecording || (timerId != null && isOnAt(time));
 
   /// How far it has got, from 0 to 1.
   double progressAt(DateTime time) =>

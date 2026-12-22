@@ -76,20 +76,24 @@ class LiveRemote {
     RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => open(_showGuide)),
   ];
 
-  List<RowAction> _programmeActions(Programme programme) => [
-    if (programme.isRecording)
-      RowAction(
-        label: t('watch_from_start'),
-        icon: AppIcons.replay,
-        onSelect: () => open((context) => watchFromStart(context, programme)),
-      ),
-    if (_session.liveTv.canRecord && !programme.isOverAt(_session.liveTv.now()))
-      RowAction(
-        label: programme.isRecording ? t('recording_stop') : t('record'),
-        icon: programme.isRecording ? AppIcons.stop : AppIcons.record,
-        onSelect: () => open((context) => _record(context, programme)),
-      ),
-  ];
+  List<RowAction> _programmeActions(Programme programme) {
+    final now = _session.liveTv.now();
+    final isRecording = programme.isRecordingAt(now);
+    return [
+      if (isRecording)
+        RowAction(
+          label: t('watch_from_start'),
+          icon: AppIcons.replay,
+          onSelect: () => open((context) => watchFromStart(context, programme)),
+        ),
+      if (_session.liveTv.canRecord && !programme.isOverAt(now))
+        RowAction(
+          label: isRecording ? t('recording_stop') : t('record'),
+          icon: isRecording ? AppIcons.stop : AppIcons.record,
+          onSelect: () => open((context) => _record(context, programme)),
+        ),
+    ];
+  }
 
   /// Does the only thing there is to do about it, or lets someone choose.
   Future<void> _record(BuildContext context, Programme programme) async {

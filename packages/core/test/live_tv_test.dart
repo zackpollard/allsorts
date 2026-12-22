@@ -310,15 +310,20 @@ void main() {
       isRecording: isRecording,
     );
 
-    for (final (name, item, isOver, expected) in [
+    for (final (name, item, isOn, expected) in [
       ('a film', programme(isSeries: false), false, [RecordingAction.record]),
       ('an episode', programme(), false, [RecordingAction.record, RecordingAction.recordSeries]),
-      ('an episode that is over', programme(), true, <RecordingAction>[]),
       (
         'a planned episode',
         programme(timer: 't'),
         false,
         [RecordingAction.cancel, RecordingAction.options, RecordingAction.recordSeries],
+      ),
+      (
+        'a planned film that has begun, whatever the server said before',
+        programme(isSeries: false, timer: 't'),
+        true,
+        [RecordingAction.stop],
       ),
       (
         'a film being recorded',
@@ -340,10 +345,19 @@ void main() {
       ),
     ]) {
       test('for $name', () {
-        final now = start.add(isOver ? const Duration(hours: 1) : Duration.zero);
+        final now = isOn ? start : start.subtract(const Duration(minutes: 1));
 
         expect(recordingActions(item, now: now, canRecord: true), expected);
         expect(recordingActions(item, now: now, canRecord: false), isEmpty);
+      });
+    }
+
+    for (final (name, item, expected) in [
+      ('there is nothing to do', programme(), <RecordingAction>[]),
+      ('its recording can run on for a while', programme(timer: 't', isRecording: true), [RecordingAction.stop]),
+    ]) {
+      test('once an episode is over, $name', () {
+        expect(recordingActions(item, now: item.end, canRecord: true), expected);
       });
     }
   });

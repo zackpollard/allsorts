@@ -120,7 +120,7 @@ class _ProgrammePageState extends State<_ProgrammePage> {
   Widget _heading(Programme? programme, FocusNode node) {
     final settings = SessionScope.of(context).liveTv.settings;
     final now = SessionScope.of(context).liveTv.now();
-    final plan = programme == null ? null : describePlan(programme);
+    final plan = programme == null ? null : describePlan(programme, now: now);
     final badge = programme == null ? null : badgeOf(programme, settings);
     final episode = programme == null ? null : episodeOf(programme);
     final when = [

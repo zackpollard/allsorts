@@ -68,7 +68,7 @@ bool _isOnFor(BuildContext context, Programme programme) =>
 
 /// Shows the channel a programme is on. One that is being recorded can also be seen from its beginning.
 Future<void> watchProgramme(BuildContext context, Programme programme) async {
-  if (!programme.isRecording) {
+  if (!programme.isRecordingAt(SessionScope.of(context).liveTv.now())) {
     return _watchChannelOf(context, programme);
   }
 
@@ -108,14 +108,15 @@ Future<void> watchFromStart(BuildContext context, Programme programme) {
 /// What can be done with a programme, wherever it is shown. A page about it leaves out the way to itself.
 List<ItemAction> programmeActions(BuildContext context, Programme programme, {bool isOwnPage = false}) {
   final isOn = _isOnFor(context, programme);
+  final isRecording = programme.isRecordingAt(SessionScope.of(context).liveTv.now());
   return [
     if (isOn)
       ItemAction(
-        label: programme.isRecording ? t('watch_live') : t('watch'),
+        label: isRecording ? t('watch_live') : t('watch'),
         icon: AppIcons.play,
         onSelect: () => _watchChannelOf(context, programme),
       ),
-    if (isOn && programme.isRecording)
+    if (isOn && isRecording)
       ItemAction(
         label: t('watch_from_start'),
         icon: AppIcons.replay,
@@ -168,7 +169,7 @@ ItemAction _recordingAction(BuildContext context, RecordingAction action, Progra
     RecordingAction.cancel => ItemAction(
       label: t('recording_cancel'),
       icon: AppIcons.close,
-      onSelect: () => attempt(context, () => liveTv.cancelTimer(programme.timerId!), done: t('recording_cancelled')),
+      onSelect: () => cancelRecording(context, programme.timerId!),
     ),
     RecordingAction.options => ItemAction(
       label: t('recording_options'),
@@ -186,21 +187,6 @@ ItemAction _recordingAction(BuildContext context, RecordingAction action, Progra
       onSelect: () => cancelSeriesRule(context, programme.seriesTimerId!, name: programme.name),
     ),
   };
-}
-
-/// Asks first, because what is missed cannot be recorded again.
-Future<bool> stopRecording(BuildContext context, String timerId) async {
-  final liveTv = SessionScope.of(context).liveTv;
-  final isSure = await confirm(
-    context,
-    question: t('recording_stop_question'),
-    detail: t('recording_stop_detail'),
-    yes: t('recording_stop'),
-    isGrave: true,
-  );
-  return isSure &&
-      context.mounted &&
-      await attempt(context, () => liveTv.cancelTimer(timerId), done: t('recording_stopped'));
 }
 
 Future<bool> cancelSeriesRule(BuildContext context, String ruleId, {required String name}) async {

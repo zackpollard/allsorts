@@ -80,7 +80,7 @@ class _ProgrammeBandState extends State<ProgrammeBand> {
       return _texts(channel?.name ?? '', [?channel?.channelNumber]);
     }
 
-    final settings = SessionScope.of(context).liveTv.settings;
+    final liveTv = SessionScope.of(context).liveTv;
     return _texts(
       programme.name,
       [
@@ -89,8 +89,8 @@ class _ProgrammeBandState extends State<ProgrammeBand> {
         ?episodeOf(programme),
         formatRuntime(programme.end.difference(programme.start)),
       ],
-      badge: badgeOf(programme, settings),
-      plan: describePlan(programme),
+      badge: badgeOf(programme, liveTv.settings),
+      plan: describePlan(programme, now: liveTv.now()),
       summary: _summaries[programme.id],
     );
   }

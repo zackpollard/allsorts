@@ -12,6 +12,36 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../attempt.dart';
 
+/// Takes back what was planned. A recording can begin long before its programme, and nobody is told when it does, so
+/// this asks the server whether there is something to lose.
+Future<void> cancelRecording(BuildContext context, String timerId) async {
+  final liveTv = SessionScope.of(context).liveTv;
+  TimerInfoDto? timer;
+  await attempt(context, () async => timer = await holdWhile(context, liveTv.getTimer(timerId)));
+  if (timer == null || !context.mounted) {
+    return;
+  }
+
+  await (timer!.status == RecordingStatus.inProgress
+      ? stopRecording(context, timerId)
+      : attempt(context, () => liveTv.cancelTimer(timerId), done: t('recording_cancelled')));
+}
+
+/// Asks first, because what is missed cannot be recorded again.
+Future<void> stopRecording(BuildContext context, String timerId) async {
+  final liveTv = SessionScope.of(context).liveTv;
+  final isSure = await confirm(
+    context,
+    question: t('recording_stop_question'),
+    detail: t('recording_stop_detail'),
+    yes: t('recording_stop'),
+    isGrave: true,
+  );
+  if (isSure && context.mounted) {
+    await attempt(context, () => liveTv.cancelTimer(timerId), done: t('recording_stopped'));
+  }
+}
+
 /// Minutes to record before the beginning and after the end.
 const _paddings = [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
 
@@ -38,7 +68,7 @@ Future<void> showRecordingOptions(BuildContext context, String timerId) async {
           icon: AppIcons.close,
           onSelect: (panel) {
             Navigator.of(panel).pop();
-            unawaited(attempt(context, () => liveTv.cancelTimer(timerId), done: t('recording_cancelled')));
+            unawaited(cancelRecording(context, timerId));
           },
         ),
       ],
