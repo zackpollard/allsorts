@@ -424,6 +424,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the keys for skipping go as far as the person has set', (tester) async {
+    final ctx = await _listen(
+      tester,
+      answers: {
+        'GET /DisplayPreferences/usersettings': {
+          'CustomPrefs': {'skipForwardLength': '45000', 'skipBackLength': '20000'},
+        },
+      },
+    );
+    await ctx.playUntil(const Duration(seconds: 30));
+
+    await ctx.press([LogicalKeyboardKey.mediaFastForward]);
+    expect(ctx.playing.log.last, 'seek 75');
+    await ctx.press([LogicalKeyboardKey.mediaRewind]);
+
+    expect(ctx.playing.log.last, 'seek 55');
+    await ctx.finish();
+  });
+
   group('songs on their way', () {
     Future<(TestContext, Completer<Object?>)> ask(WidgetTester tester) async {
       final ctx = TestContext(tester, MusicServer().all());

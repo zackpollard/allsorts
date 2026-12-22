@@ -241,8 +241,8 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       RemoteKey.stop => _player.stop,
       RemoteKey.next => _player.next,
       RemoteKey.previous => _player.previous,
-      RemoteKey.forward => () => _player.seekBy(seekSteps.first),
-      RemoteKey.rewind => () => _player.seekBy(-seekSteps.first),
+      RemoteKey.forward => () => _player.seekBy(_session.profile.skipForwardLength),
+      RemoteKey.rewind => () => _player.seekBy(-_session.profile.skipBackLength),
       _ => null,
     };
     if (action == null) {
