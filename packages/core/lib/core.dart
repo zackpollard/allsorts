@@ -1,4 +1,5 @@
 export 'src/accounts/account.dart';
+export 'src/accounts/profile.dart';
 export 'src/accounts/server_address.dart';
 export 'src/accounts/server_connector.dart';
 export 'src/accounts/sign_in.dart';

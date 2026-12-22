@@ -54,7 +54,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             client: services.createClient(account.baseUrl, token: account.token),
             services: services,
           );
-    unawaited(_session?.refreshAccount());
+    unawaited(_session?.loadProfile());
   }
 
   /// The Back key. Screens that want it for themselves use [PopScope].

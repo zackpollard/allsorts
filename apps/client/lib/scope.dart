@@ -62,23 +62,24 @@ class Session {
   final PersonPreferences preferences;
   final Services _services;
 
+  /// What this person may do, and their settings on the server.
+  late final profile = Profile(client: client, logger: _services.logger);
+
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
 
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
-  /// Follows a new name or picture. Nothing depends on it, so it may fail quietly.
-  Future<void> refreshAccount() async {
-    try {
-      final user = await client.user.getCurrentUser();
+  /// Loads the profile, and keeps the name and picture shown for this person up to date.
+  Future<void> loadProfile() async {
+    profile.user.listen((user) {
       final known = _services.accounts.all.value.where((other) => other.id == account.id).firstOrNull;
-      if (known != null && (known.userName != user.name || known.imageTag != user.primaryImageTag)) {
-        await _services.accounts.update(known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag));
+      if (user != null && known != null && (known.userName != user.name || known.imageTag != user.primaryImageTag)) {
+        unawaited(_services.accounts.update(known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag)));
       }
-    } on Exception catch (error) {
-      _services.logger.debug('Could not refresh the profile: $error');
-    }
+    });
+    await profile.load();
   }
 
   QueuePlayer _newPlayer() {
