@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import '../constants.dart';
 import '../observable.dart';
@@ -23,7 +24,7 @@ class LiveSample {
   /// Bits per second that reached this device since the look before.
   final int? incoming;
 
-  /// The same over the last [incomingSpan], for people to read. Unknown for the first moments after a new start.
+  /// The same over some [incomingSpan], for people to read. Unknown for the first moments after a new start.
   final int? averageIncoming;
 
   /// Bits per second the video really has, from the sizes and lengths of its newest pieces.
@@ -109,7 +110,7 @@ class LiveStats {
     final sample = LiveSample(
       at: at,
       incoming: incoming,
-      averageIncoming: _getAverage(incoming, at, [...before]),
+      averageIncoming: _Stretch.endingWith([...before, LiveSample(at: at, incoming: incoming)]).getAverage(),
       bitrate: bitrate,
       behindLive: edge == null || position == null || view.jumps == null ? null : _atLeastZero(edge - position),
       buffered: arrival?.buffered ?? _gaugeBuffer(view, arrival, position, bitrate, at),
@@ -164,24 +165,6 @@ class LiveStats {
           );
   }
 
-  /// Goes back only as far as what came in is known without a gap.
-  int? _getAverage(int? incoming, DateTime at, List<LiveSample> before) {
-    var bits = 0.0;
-    var seconds = 0.0;
-    var (rate, until) = (incoming, at);
-    for (final look in before.reversed) {
-      if (rate == null || seconds.round() >= incomingSpan.inSeconds) {
-        break;
-      }
-
-      final length = until.difference(look.at).inMicroseconds / Duration.microsecondsPerSecond;
-      bits += rate * length;
-      seconds += length;
-      (rate, until) = (look.incoming, look.at);
-    }
-    return seconds.round() < shortestIncomingSpan.inSeconds ? null : (bits / seconds).round();
-  }
-
   int? _getBitrate(List<VideoPiece> pieces) {
     var bytes = 0;
     var length = Duration.zero;
@@ -215,4 +198,61 @@ class LiveStats {
       (bytes * 8 * Duration.microsecondsPerSecond / time.inMicroseconds).round();
 
   static Duration _atLeastZero(Duration duration) => duration.isNegative ? Duration.zero : duration;
+}
+
+/// Looks without a gap between them, so that what came in from one to another is known.
+class _Stretch {
+  /// Goes back as far as it can.
+  _Stretch.endingWith(List<LiveSample> looks)
+    : _looks = looks.sublist(max(0, looks.lastIndexWhere((look) => look.incoming == null)));
+
+  final List<LiveSample> _looks;
+  late final _last = _looks.length - 1;
+
+  /// Less than this between two looks is as good as nothing, such as the list of the pieces.
+  late final _little = _getRate(0, _last) / 4;
+
+  /// What came in per second, for people to read. Null when there is too little to go by.
+  ///
+  /// Pieces come one at a time with nothing in between, so over a fixed time there would be one more of them at one
+  /// moment than at the next. This goes from the moment a piece began to come to the moment another did.
+  int? getAverage() {
+    var (end, span) = (_last, incomingSpan.inSeconds);
+    final starts = [
+      for (var look = 1; look < _last; look++)
+        if (_looks[look].incoming! <= _little && _looks[look + 1].incoming! > _little) look,
+    ];
+    final newest = starts.lastOrNull ?? 0;
+    final oldest = starts.lastWhere((start) => _count(start, newest) >= span, orElse: () => starts.firstOrNull ?? 0);
+    if (_count(oldest, newest) >= shortestIncomingSpan.inSeconds) {
+      span = _count(oldest, newest);
+      var longestWait = 0;
+      for (var next = starts.indexOf(oldest) + 1; next < starts.length; next++) {
+        longestWait = max(longestWait, _count(starts[next - 1], starts[next]));
+      }
+      // Once the next piece is late, the time without it counts as well.
+      if (_count(newest, _last) <= longestWait + 1) {
+        end = newest;
+      }
+    }
+    var start = end;
+    while (start > 0 && _count(start, end) < span) {
+      start--;
+    }
+    return _count(start, end) < shortestIncomingSpan.inSeconds ? null : _getRate(start, end).round();
+  }
+
+  /// The seconds between two looks. A look never comes at the exact moment.
+  int _count(int from, int to) => _getSeconds(from, to).round();
+
+  double _getSeconds(int from, int to) =>
+      _looks[to].at.difference(_looks[from].at).inMicroseconds / Duration.microsecondsPerSecond;
+
+  double _getRate(int from, int to) {
+    var bits = 0.0;
+    for (var look = from + 1; look <= to; look++) {
+      bits += _looks[look].incoming! * _getSeconds(look - 1, look);
+    }
+    return from < to ? bits / _getSeconds(from, to) : 0;
+  }
 }

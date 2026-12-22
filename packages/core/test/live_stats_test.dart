@@ -220,6 +220,62 @@ void main() {
       expect(averages.skip(4).toSet(), {20000000});
     });
 
+    /// Follows a channel of 20 Mbps for two minutes, whose pieces come over a line of [line] Mbps. In megabits a second.
+    Future<List<double?>> follow(_Context ctx, {required double every, required double bits, double line = 100}) async {
+      double receivedBy(double second) {
+        final piece = second ~/ every;
+        return piece == 0 ? 0 : (piece - 1) * bits + min(bits, (second - piece * every) * line);
+      }
+
+      final averages = <double?>[];
+      for (var second = 1; second <= 120; second++) {
+        // Looks and pieces do not keep in step.
+        final bits = receivedBy(second + 0.3) - receivedBy(second - 0.7);
+        await ctx.look(bytes: (bits * 1000000 / 8).round());
+        averages.add(switch (ctx.last.averageIncoming) {
+          final int bits => bits / 1000000,
+          null => null,
+        });
+      }
+      return averages;
+    }
+
+    for (final pieceLength in [2.0, 3.0, 3.1, 4.8, 5.0, 6.0, 8.0, 10.0]) {
+      test('on average is what the video needs, with pieces of $pieceLength s', () async {
+        final ctx = _Context();
+        await ctx.start();
+
+        final averages = await follow(ctx, every: pieceLength, bits: 20 * pieceLength);
+
+        expect(averages.skip(30), everyElement(closeTo(20, 1.5)));
+        expect(averages.skipWhile((average) => average == null), everyElement(isNotNull));
+      });
+    }
+
+    test('on average stays put when a slow channel brings a piece now and then', () async {
+      final ctx = _Context();
+      await ctx.start();
+
+      final averages = await follow(ctx, every: 24, bits: 120);
+
+      expect(averages.skip(50), everyElement(closeTo(5, 0.3)));
+    });
+
+    test(
+      'on average forgets that a line stopped now and then, no later than when it would have stopped again',
+      () async {
+        final ctx = _Context();
+        await ctx.start();
+        for (final bytes in [2500000, 0, 2500000, 0]) {
+          await ctx.lookFor(10, bytes: bytes);
+        }
+
+        await ctx.lookFor(22, bytes: 2500000);
+
+        expect(ctx.last.averageIncoming, 20000000);
+      },
+    );
+
     test('is not known for the time in which nobody looked', () async {
       final ctx = _Context();
       await ctx.start();

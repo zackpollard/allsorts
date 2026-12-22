@@ -121,8 +121,8 @@ const liveStatsGap = Duration(seconds: 3);
 /// How much of the newest video is weighed to say what it needs.
 const liveBitrateSpan = Duration(seconds: 30);
 
-/// Video comes in one piece at a time, with nothing in between. Over twelve seconds, whole pieces of 2, 3, 4 or 6
-/// seconds make an average that stays put. Over less than four, it says more about the last piece than about the line.
+/// How much time an average of what comes in covers at least, once there is that much. Over less than the shorter one,
+/// it says more about the last piece than about the line.
 const incomingSpan = Duration(seconds: 12);
 const shortestIncomingSpan = Duration(seconds: 4);
 
