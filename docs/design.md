@@ -196,6 +196,6 @@ Sideloading comes first. It needs Developer Mode on the TV, and the Frame accept
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
-## Open decisions
+## Licence
 
-1. **Licence.** Nothing is copied from other clients, so any licence is possible.
+Mozilla Public License 2.0. Changes to these files stay open, and it may go into every app store. Nothing is copied from other clients.

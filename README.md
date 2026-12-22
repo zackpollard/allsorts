@@ -2,7 +2,11 @@
 
 A native Jellyfin client: one app for every platform, starting with Samsung TVs from 2021.
 
-The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
+It is still being built, and nothing is released yet. The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
+
+## Licence
+
+[Mozilla Public License 2.0](LICENSE). Code by others keeps its own licence: see [third_party](third_party/README.md) and `apps/client/assets/licences`. Allsorts is not made by the Jellyfin project.
 
 ## Working on it
 
