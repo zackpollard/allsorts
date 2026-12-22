@@ -1,0 +1,197 @@
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../components/setting_list.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+import '../player/subtitle_view.dart';
+import 'language_row.dart';
+
+/// Which subtitles come on by themselves, and what they look like, with an example beside it.
+class SubtitleSettings extends StatelessWidget {
+  const SubtitleSettings({super.key});
+
+  static const _listWidth = 560.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final device = ServicesScope.of(context).preferences;
+    final Session(:profile, preferences: person) = SessionScope.of(context);
+    return ColoredBox(
+      color: Palette.background,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Sizes.gutter, 60, Sizes.gutter, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 40,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 62),
+                child: _Example(preferences: person),
+              ),
+            ),
+            SizedBox(
+              width: _listWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16),
+                    child: Text(t('subtitles'), style: TextStyles.title),
+                  ),
+                  const SizedBox(height: 24),
+                  Expanded(
+                    child: LanguageNames(
+                      builder: (context, names) => SettingList(
+                        rows: [
+                          if (profile.canChangeSettings) ...[
+                            SettingRow.choice(
+                              profile.subtitleMode,
+                              label: t('subtitle_mode'),
+                              icon: AppIcons.subtitles,
+                              choices: [for (final mode in SubtitleChoice.values) mode.value],
+                              describe: (mode) => _describeMode(SubtitleChoice.of(mode)),
+                            ),
+                            languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
+                            SettingRow.flag(
+                              profile.areSubtitlesRemembered,
+                              label: t('remember_subtitles'),
+                              icon: AppIcons.replay,
+                            ),
+                          ],
+                          ...subtitleLookRows(person),
+                          if (profile.policy?.enableVideoPlaybackTranscoding != false)
+                            SettingRow.choice(
+                              device.drawnInSubtitles,
+                              label: t('drawn_in_subtitles'),
+                              icon: AppIcons.server,
+                              choices: DrawnInSubtitles.values,
+                              describe: _describeDrawnIn,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _describeMode(SubtitleChoice mode) => switch (mode) {
+    SubtitleChoice.standard => t('subtitle_mode_default'),
+    SubtitleChoice.smart => t('subtitle_mode_smart'),
+    SubtitleChoice.onlyForced => t('subtitle_mode_forced'),
+    SubtitleChoice.always => t('subtitle_mode_always'),
+    SubtitleChoice.none => t('subtitle_mode_none'),
+  };
+
+  static String _describeDrawnIn(DrawnInSubtitles choice) => switch (choice) {
+    DrawnInSubtitles.pictures => t('drawn_in_pictures'),
+    DrawnInSubtitles.styled => t('drawn_in_styled'),
+    DrawnInSubtitles.all => t('drawn_in_all'),
+  };
+}
+
+/// How subtitles look, for the page of settings as well as during a video.
+List<SettingRow> subtitleLookRows(PersonPreferences person) => [
+  SettingRow.choice(
+    person.subtitleSize,
+    label: t('subtitle_size'),
+    icon: AppIcons.zoomIn,
+    choices: const [60, 80, 100, 120, 140, 170, 200],
+    describe: (size) => '$size %',
+  ),
+  SettingRow.choice(
+    person.subtitleColor,
+    label: t('subtitle_color'),
+    icon: AppIcons.edit,
+    choices: SubtitleColor.values,
+    describe: (color) => switch (color) {
+      SubtitleColor.white => t('color_white'),
+      SubtitleColor.grey => t('color_grey'),
+      SubtitleColor.yellow => t('color_yellow'),
+      SubtitleColor.green => t('color_green'),
+      SubtitleColor.cyan => t('color_cyan'),
+    },
+  ),
+  SettingRow.choice(
+    person.subtitleBackground,
+    label: t('subtitle_background'),
+    icon: AppIcons.photo,
+    choices: SubtitleBackground.values,
+    describe: (background) => switch (background) {
+      SubtitleBackground.none => t('background_none'),
+      SubtitleBackground.shaded => t('background_shaded'),
+      SubtitleBackground.solid => t('background_solid'),
+    },
+  ),
+  SettingRow.choice(
+    person.subtitleEdge,
+    label: t('subtitle_edge'),
+    icon: AppIcons.filter,
+    choices: SubtitleEdge.values,
+    describe: (edge) => switch (edge) {
+      SubtitleEdge.shadow => t('edge_shadow'),
+      SubtitleEdge.outline => t('edge_outline'),
+      SubtitleEdge.raised => t('edge_raised'),
+      SubtitleEdge.depressed => t('edge_depressed'),
+      SubtitleEdge.none => t('edge_none'),
+    },
+  ),
+  SettingRow.flag(person.isSubtitleBold, label: t('subtitle_bold'), icon: AppIcons.edit),
+  SettingRow.choice(
+    person.subtitleHeight,
+    label: t('subtitle_position'),
+    icon: AppIcons.sort,
+    choices: const [0, 5, 10, 15, 20, 30, 50, 100],
+    describe: (height) => switch (height) {
+      0 => t('position_bottom'),
+      50 => t('position_middle'),
+      100 => t('position_top'),
+      _ => t('position_higher', {'percent': height}),
+    },
+  ),
+];
+
+/// A small TV with a line of subtitles, just as they will be on the large one.
+class _Example extends StatelessWidget {
+  const _Example({required this.preferences});
+
+  static const _screen = Size(Sizes.canvasWidth, 720);
+
+  final PersonPreferences preferences;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(Sizes.radius),
+    child: AspectRatio(
+      aspectRatio: _screen.aspectRatio,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF6D8FA8), Color(0xFFC9A27A), Color(0xFF4A3B34)],
+            stops: [0, 0.6, 1],
+          ),
+        ),
+        child: FittedBox(
+          child: SizedBox.fromSize(
+            size: _screen,
+            child: SubtitleView(
+              text: SubtitleText(main: t('subtitle_example')),
+              preferences: preferences,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

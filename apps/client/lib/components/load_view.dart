@@ -89,6 +89,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
 String describeError(Object error) => switch (error) {
   ServerUnreachable() => t('error_server_unreachable'),
   RequestRejected(isUnauthorized: true) => t('error_signed_out'),
+  PlaybackNotAllowed() => t('player_error_not_allowed'),
   _ => t('error_unexpected'),
 };
 

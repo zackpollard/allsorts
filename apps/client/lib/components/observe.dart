@@ -41,3 +41,35 @@ class _ObserveState<T> extends State<Observe<T>> {
   @override
   Widget build(BuildContext context) => widget.builder(context, widget.observable.value);
 }
+
+/// Rebuilds when any of several values changes. They have to stay the same ones.
+class ObserveAll extends StatefulWidget {
+  const ObserveAll(this.observables, {super.key, required this.builder});
+
+  final List<Observable<Object?>> observables;
+  final WidgetBuilder builder;
+
+  @override
+  State<ObserveAll> createState() => _ObserveAllState();
+}
+
+class _ObserveAllState extends State<ObserveAll> {
+  late final List<void Function()> _stops;
+
+  @override
+  void initState() {
+    super.initState();
+    _stops = [for (final observable in widget.observables) observable.listen((_) => setState(() {}))];
+  }
+
+  @override
+  void dispose() {
+    for (final stop in _stops) {
+      stop();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}

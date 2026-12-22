@@ -20,12 +20,17 @@ const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 const noticeDuration = Duration(seconds: 4);
-const pinLength = 4;
-const quickConnectLength = 6;
 
 /// How long select is down before it counts as held.
 const holdDelay = Duration(milliseconds: 500);
 
-/// Seek steps by how long the key has been held.
-const seekSteps = [Duration(seconds: 10), Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2)];
-const repeatsPerSeekStep = 6;
+/// How long an offer to skip stays while nothing else is shown.
+const offerTimeout = Duration(seconds: 8);
+const clockRefresh = Duration(seconds: 5);
+const infoRefresh = Duration(seconds: 3);
+
+/// How far one press moves the subtitles in time, and how far while the key is held.
+const subtitleStep = Duration(milliseconds: 100);
+const heldSubtitleStep = Duration(milliseconds: 500);
+const pinLength = 4;
+const quickConnectLength = 6;

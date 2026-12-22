@@ -23,6 +23,7 @@ Future<Option<T>?> showOptions<T>(
   required String title,
   required List<Option<T>> options,
   T? selected,
+  double rowHeight = OptionList.defaultRowHeight,
 }) => showPanel(
   context,
   title: title,
@@ -30,9 +31,12 @@ Future<Option<T>?> showOptions<T>(
     options: options,
     selected: selected,
     isAutofocused: true,
+    rowHeight: rowHeight,
     onSelect: (option) => Navigator.of(context).pop(option),
   ),
 );
+
+const panelWidth = 460.0;
 
 /// Slides a panel in from the side, over what is there.
 Future<T?> showPanel<T>(BuildContext context, {required String title, required WidgetBuilder builder}) =>
@@ -52,7 +56,7 @@ Future<T?> showPanel<T>(BuildContext context, {required String title, required W
         pageBuilder: (context, _, _) => Align(
           alignment: AlignmentDirectional.centerEnd,
           child: Container(
-            width: 460,
+            width: panelWidth,
             height: double.infinity,
             color: Palette.surface,
             padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
@@ -81,7 +85,10 @@ class OptionList<T> extends StatefulWidget {
     this.ticked = const {},
     this.focusNode,
     this.isAutofocused = false,
+    this.rowHeight = defaultRowHeight,
   });
+
+  static const defaultRowHeight = 62.0;
 
   final List<Option<T>> options;
   final ValueChanged<Option<T>> onSelect;
@@ -93,14 +100,13 @@ class OptionList<T> extends StatefulWidget {
   final Set<T> ticked;
   final FocusNode? focusNode;
   final bool isAutofocused;
+  final double rowHeight;
 
   @override
   State<OptionList<T>> createState() => _OptionListState<T>();
 }
 
 class _OptionListState<T> extends State<OptionList<T>> {
-  static const _rowHeight = 62.0;
-
   late int _index = _selectedIndex;
   final _scroll = ScrollController();
   bool _hasFocus = false;
@@ -158,7 +164,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
     }
 
     final position = _scroll.position;
-    final target = (_index + 0.5) * _rowHeight - position.viewportDimension / 2;
+    final target = (_index + 0.5) * widget.rowHeight - position.viewportDimension / 2;
     final offset = target.clamp(0.0, position.maxScrollExtent);
     duration == Duration.zero
         ? _scroll.jumpTo(offset)
@@ -174,7 +180,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
     child: ListView.builder(
       controller: _scroll,
       shrinkWrap: true,
-      itemExtent: _rowHeight,
+      itemExtent: widget.rowHeight,
       itemCount: widget.options.length,
       itemBuilder: (context, index) => GestureDetector(
         onTap: () {

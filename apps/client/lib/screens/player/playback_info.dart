@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../constants.dart';
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+
+/// What is played and what the server does to it, for people who want to know why.
+class PlaybackInfo extends StatefulWidget {
+  const PlaybackInfo({super.key, required this.playback});
+
+  final Playback playback;
+
+  @override
+  State<PlaybackInfo> createState() => _PlaybackInfoState();
+}
+
+class _PlaybackInfoState extends State<PlaybackInfo> {
+  late final VideoExtras _extras = VideoExtras(
+    client: SessionScope.of(context).client,
+    logger: ServicesScope.of(context).logger,
+  );
+  late final Timer _refresh;
+  TranscodingInfo? _conversion;
+  bool _isAsking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh = Timer.periodic(infoRefresh, (_) => unawaited(_ask()));
+    unawaited(_ask());
+  }
+
+  @override
+  void dispose() {
+    _refresh.cancel();
+    super.dispose();
+  }
+
+  Future<void> _ask() async {
+    if (_isAsking || widget.playback.state.value.method == PlayMethod.directPlay) {
+      return;
+    }
+
+    _isAsking = true;
+    final conversion = await _extras.getConversion();
+    _isAsking = false;
+    if (mounted) {
+      setState(() => _conversion = conversion);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.playback.state.value;
+    final conversion = state.method == PlayMethod.directPlay ? null : _conversion;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Container(
+        width: 560,
+        margin: const EdgeInsets.all(40),
+        padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+        decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            for (final (label, value) in describePlayback(state, conversion))
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 130, child: Text(label, style: TextStyles.small)),
+                  Expanded(
+                    child: Text(value, style: TextStyles.small.copyWith(color: Palette.text)),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Leaves out whatever is unknown.
+List<(String label, String value)> describePlayback(PlaybackState state, TranscodingInfo? conversion) {
+  final source = state.source;
+  final video = source?.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
+  final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
+  final rows = [
+    (t('info_delivery'), [_describeDelivery(state.method, conversion)]),
+    (
+      t('info_file'),
+      [
+        source?.container?.toUpperCase(),
+        if (source?.size case final int size) formatSize(size),
+        if (source?.bitrate case final int bitrate) formatBitrate(bitrate),
+      ],
+    ),
+    (
+      t('info_picture'),
+      [
+        video?.codec?.toUpperCase(),
+        _describeSize(video?.width, video?.height),
+        video?.videoRangeType?.value,
+        if (video?.realFrameRate ?? video?.averageFrameRate case final double rate) _describeRate(rate),
+        if (video?.bitRate case final int bitrate) formatBitrate(bitrate),
+      ],
+    ),
+    (
+      t('audio'),
+      [
+        audio?.codec?.toUpperCase(),
+        audio?.channelLayout,
+        if (audio?.sampleRate case final int rate) '${rate / 1000} kHz',
+        if (audio?.bitRate case final int bitrate) formatBitrate(bitrate),
+      ],
+    ),
+    (t('subtitles'), [state.subtitleStream?.displayTitle]),
+    if (conversion != null) ...[
+      (
+        t('info_sent_as'),
+        [
+          conversion.videoCodec?.toUpperCase(),
+          _describeSize(conversion.width, conversion.height),
+          conversion.audioCodec?.toUpperCase(),
+          if (conversion.bitrate case final int bitrate) formatBitrate(bitrate),
+        ],
+      ),
+      (t('info_reason'), [...conversion.transcodeReasons.map((reason) => _splitWords(reason.value))]),
+      (t('info_done'), [if (conversion.completionPercentage case final double done) '${done.round()} %']),
+    ],
+  ];
+  return [
+    for (final (label, facts) in rows)
+      if (facts.nonNulls.isNotEmpty) (label, facts.nonNulls.join('  ·  ')),
+  ];
+}
+
+String? _describeDelivery(PlayMethod? method, TranscodingInfo? conversion) => switch (method) {
+  null => null,
+  PlayMethod.directPlay => t('info_original'),
+  _ when conversion == null => t('info_converted'),
+  _ when conversion.isVideoDirect != true => t('info_picture_converted'),
+  _ => conversion.isAudioDirect ?? false ? t('info_repackaged') : t('info_audio_converted'),
+};
+
+String? _describeSize(int? width, int? height) => width == null || height == null ? null : '$width × $height';
+
+/// `23.976 fps`, but `25 fps`.
+String _describeRate(double rate) => '${rate.toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '')} fps';
+
+/// `ContainerNotSupported` as `Container not supported`. The server has no texts of its own for these.
+String _splitWords(String name) {
+  final words = name.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');
+  return words;
+}

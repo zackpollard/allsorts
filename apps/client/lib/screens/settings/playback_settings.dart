@@ -1,0 +1,175 @@
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/option_menu.dart';
+import '../../components/setting_list.dart';
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../scope.dart';
+import 'language_row.dart';
+import 'settings_page.dart';
+
+/// How videos are played: what the server may do to them, and what happens around them.
+class PlaybackSettings extends StatelessWidget {
+  const PlaybackSettings({super.key});
+
+  /// What the official apps offer.
+  static const _skipLengths = [5, 10, 15, 20, 25, 30];
+
+  /// The server's own name for the language a film was made in.
+  static const _originalLanguage = 'OriginalLanguage';
+
+  @override
+  Widget build(BuildContext context) {
+    final device = ServicesScope.of(context).preferences;
+    final Session(:profile, preferences: person) = SessionScope.of(context);
+    final canConvert = profile.policy?.enableVideoPlaybackTranscoding != false;
+    return LanguageNames(
+      builder: (context, names) => SettingsPage(
+        title: t('playback'),
+        rows: [
+          if (canConvert) ...[
+            _qualityRow(device.maxBitrate, label: t('quality_home'), best: t('best_quality')),
+            _qualityRow(device.maxBitrateAway, label: t('quality_away'), best: t('quality_automatic')),
+            SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
+          ],
+          SettingRow.flag(person.isNextOffered, label: t('offer_next'), icon: AppIcons.next),
+          SettingRow.choice(
+            person.stillWatching,
+            label: t('ask_still_watching'),
+            icon: AppIcons.visibility,
+            choices: StillWatchingLimit.values,
+            describe: (limit) => limit == StillWatchingLimit.never
+                ? t('never')
+                : t('after_time', {'time': plural('minutes', limit.duration.inMinutes)}),
+          ),
+          SettingRow.flag(person.isCinemaModeOn, label: t('cinema_mode'), icon: AppIcons.movie),
+          SettingRow(label: t('skipping'), icon: AppIcons.schedule, onSelect: _openSkipping),
+          if (profile.canChangeSettings) ...[
+            SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
+            languageRow(
+              profile.audioLanguage,
+              names,
+              label: t('audio_language'),
+              others: [Option(value: _originalLanguage, label: t('original_language'))],
+            ),
+            SettingRow.flag(profile.isDefaultAudioPlayed, label: t('play_default_audio'), icon: AppIcons.audio),
+            SettingRow.flag(profile.isAudioRemembered, label: t('remember_audio'), icon: AppIcons.audio),
+            _skipRow(profile.skipBackSetting, label: t('skip_back')),
+            _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
+          ],
+        ],
+      ),
+    );
+  }
+
+  SettingRow _qualityRow(Setting<int?> setting, {required String label, required String best}) => SettingRow.choice(
+    setting,
+    label: label,
+    icon: AppIcons.quality,
+    choices: [null, ...qualitySteps],
+    describe: (step) => step == null ? best : describeQuality(step),
+  );
+
+  SettingRow _skipRow(Observable<String> setting, {required String label}) => SettingRow.choice(
+    setting,
+    label: label,
+    icon: AppIcons.schedule,
+    choices: [for (final seconds in _skipLengths) '${seconds * 1000}'],
+    describe: (length) => plural('seconds', (int.tryParse(length) ?? 0) ~/ 1000),
+  );
+
+  void _openSkipping(BuildContext context) {
+    final person = SessionScope.of(context).preferences;
+    openSettings(
+      context,
+      title: t('skipping'),
+      rows: [
+        for (final type in PersonPreferences.segmentTypes)
+          SettingRow.choice(
+            person.segmentAction(type),
+            label: _describeSegment(type),
+            choices: const [SegmentAction.ask, SegmentAction.skip, SegmentAction.none],
+            describe: (action) => switch (action) {
+              SegmentAction.ask => t('segment_ask'),
+              SegmentAction.skip => t('segment_skip'),
+              SegmentAction.none => t('segment_nothing'),
+            },
+          ),
+      ],
+    );
+  }
+
+  static String _describeSegment(MediaSegmentType type) => switch (type) {
+    MediaSegmentType.intro => t('segment_intro'),
+    MediaSegmentType.outro => t('segment_credits'),
+    MediaSegmentType.recap => t('segment_recap'),
+    MediaSegmentType.preview => t('segment_preview'),
+    _ => t('segment_commercial'),
+  };
+
+  void _openConverting(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final device = services.preferences;
+    final capabilities = services.platform.capabilities;
+    SettingRow codecRow(Setting<String> setting, List<String> codecs, {required String label}) => SettingRow.choice(
+      setting,
+      label: label,
+      choices: ['', ...codecs],
+      describe: (codec) => codec.isEmpty ? t('automatic') : codec.toUpperCase(),
+    );
+
+    openSettings(
+      context,
+      title: t('converting'),
+      rows: [
+        SettingRow.choice(
+          device.maxConvertedWidth,
+          label: t('max_width'),
+          choices: const [null, 3840, 1920, 1280, 854, 640],
+          describe: (width) => switch (width) {
+            null => t('as_the_file'),
+            3840 => '4K',
+            final int width => '${width * 9 ~/ 16}p',
+          },
+        ),
+        SettingRow.flag(device.isWidthForAll, label: t('max_width_for_all')),
+        SettingRow.choice(
+          device.maxAudioChannels,
+          label: t('audio_channels'),
+          choices: const [null, 2, 6, 8],
+          describe: (channels) => switch (channels) {
+            null => t('as_the_file'),
+            2 => t('stereo'),
+            final int channels => '${channels - 1}.1',
+          },
+        ),
+        codecRow(device.convertedVideoCodec, capabilities.segmentVideoCodecs, label: t('converted_video')),
+        codecRow(device.convertedAudioCodec, capabilities.segmentAudioCodecs, label: t('converted_audio')),
+      ],
+    );
+  }
+}
+
+/// Offers only what is less than the file itself has. Returns null when dismissed, and a null value
+/// for the best quality.
+Future<({int? value})?> chooseQuality(BuildContext context, int? current, {int? fileBitrate}) async {
+  final steps = [
+    for (final step in qualitySteps)
+      if (fileBitrate == null || step < fileBitrate || step == current) step,
+  ];
+  final choice = await showOptions(
+    context,
+    title: t('quality'),
+    selected: (value: current),
+    options: [
+      for (final step in <int?>[null, ...steps]) Option(value: (value: step), label: describeQuality(step)),
+    ],
+  );
+  return choice?.value;
+}
+
+String describeQuality(int? maxBitrate) =>
+    maxBitrate == null ? t('best_quality') : t('quality_up_to', {'rate': formatBitrate(maxBitrate)});

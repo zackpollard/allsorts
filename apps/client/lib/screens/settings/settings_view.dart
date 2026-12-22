@@ -1,17 +1,17 @@
-import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
-import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import 'display_page.dart';
+import 'playback_settings.dart';
 import 'profile_page.dart';
 import 'screensaver_page.dart';
 import 'settings_page.dart';
+import 'subtitle_settings.dart';
 
 /// The settings, as pages about one subject each.
 class SettingsView extends StatelessWidget {
@@ -48,7 +48,13 @@ class SettingsView extends StatelessWidget {
               label: t('playback'),
               detail: () => t('playback_detail'),
               icon: AppIcons.play,
-              onSelect: _openPlayback,
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const PlaybackSettings())),
+            ),
+            SettingRow(
+              label: t('subtitles'),
+              detail: () => t('subtitles_detail'),
+              icon: AppIcons.subtitles,
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const SubtitleSettings())),
             ),
             SettingRow(
               label: t('screensaver'),
@@ -67,36 +73,4 @@ class SettingsView extends StatelessWidget {
       ),
     );
   }
-
-  void _openPlayback(BuildContext context) => openSettings(
-    context,
-    title: t('playback'),
-    rows: [
-      SettingRow.choice(
-        ServicesScope.of(context).preferences.maxBitrate,
-        label: t('quality'),
-        icon: AppIcons.quality,
-        choices: qualityChoices,
-        describe: describeQuality,
-      ),
-      SettingRow.flag(SessionScope.of(context).profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.next),
-    ],
-  );
 }
-
-/// Null plays the best the device can.
-final qualityChoices = <int?>[null, ...qualitySteps.skip(1)];
-
-/// Returns null when dismissed, and a null value for the best quality.
-Future<({int? value})?> chooseQuality(BuildContext context, int? current) async {
-  final choice = await showOptions(
-    context,
-    title: t('quality'),
-    selected: (value: current),
-    options: [for (final step in qualityChoices) Option(value: (value: step), label: describeQuality(step))],
-  );
-  return choice?.value;
-}
-
-String describeQuality(int? maxBitrate) =>
-    maxBitrate == null ? t('best_quality') : t('quality_mbps', {'rate': maxBitrate ~/ 1000000});

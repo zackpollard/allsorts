@@ -322,14 +322,14 @@ void main() {
       final ctx = await play(tester);
       final session = ctx.platform.player.sessions.single;
       expect(session.log, ['play']);
-      expect(find.text('Quality'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
 
       await ctx.settle(const Duration(seconds: 6));
-      expect(find.text('Quality'), findsNothing);
+      expect(find.text('More'), findsNothing);
       await ctx.press([right]);
 
-      expect(find.text('Quality'), findsOneWidget);
-      expect(session.log.last, 'seek 10');
+      expect(find.text('More'), findsOneWidget);
+      expect(session.log.last, 'seek 30');
       await ctx.finish();
     });
 
@@ -340,11 +340,11 @@ void main() {
       await ctx.settle(const Duration(seconds: 6));
 
       expect(ctx.platform.player.sessions.single.log, contains('pause'));
-      expect(find.text('Quality'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
       await ctx.finish();
     });
 
-    testWidgets('keeps the clock moving, and jumps at once when skipping', (tester) async {
+    testWidgets('keeps the clock moving, and shows where a skip would go before it goes there', (tester) async {
       final ctx = await play(tester);
       ctx.platform.player.sessions.single.position = const Duration(seconds: 42);
       await ctx.settle();
@@ -354,7 +354,8 @@ void main() {
       await tester.sendKeyEvent(right);
       await tester.pump();
 
-      expect(find.text('0:52'), findsOneWidget);
+      expect(find.text('1:12'), findsWidgets);
+      expect(ctx.platform.player.sessions.single.log, isNot(contains('seek 72')));
       await ctx.finish();
     });
 
@@ -560,7 +561,7 @@ void main() {
       final ctx = await playFirst(tester);
       final first = ctx.platform.player.sessions.single..position = const Duration(minutes: 90);
       final held = ctx.server.answers['GET /Items/e2'] = Completer<Object?>();
-      await ctx.press([down, right, right, select]);
+      await ctx.press([down, right, select]);
 
       first.sink.add(const PlayerEnded());
       await ctx.settle();

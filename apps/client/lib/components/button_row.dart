@@ -38,6 +38,7 @@ class ButtonRow extends StatefulWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.isQuiet = false,
+    this.isOpenEnded = false,
     this.onHighlight,
     this.onPress,
   });
@@ -48,6 +49,9 @@ class ButtonRow extends StatefulWidget {
 
   /// Without a background until focused, for navigation.
   final bool isQuiet;
+
+  /// Whether left and right at the ends are left to whatever is around the row.
+  final bool isOpenEnded;
 
   /// Called when another button is highlighted.
   final ValueChanged<int>? onHighlight;
@@ -94,7 +98,7 @@ class _ButtonRowState extends State<ButtonRow> {
         _highlight(_index - 1);
       case RemoteKey.right when _index < widget.actions.length - 1:
         _highlight(_index + 1);
-      case RemoteKey.left || RemoteKey.right:
+      case RemoteKey.left || RemoteKey.right when !widget.isOpenEnded:
         break;
       case RemoteKey.select when widget.actions.isNotEmpty:
         if (!press.isRepeat) {

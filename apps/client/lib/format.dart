@@ -57,6 +57,17 @@ Map<String, Object> _partsOf(DateTime date) => {
   'weekday': t('weekday_${date.weekday}'),
 };
 
+/// `18 Mbps`, or `720 kbps` below one megabit.
+String formatBitrate(int bitsPerSecond) =>
+    bitsPerSecond >= 1000000 ? '${_formatShort(bitsPerSecond / 1000000)} Mbps' : '${bitsPerSecond ~/ 1000} kbps';
+
+/// `4.2 GB`, or `350 MB` below one gigabyte.
+String formatSize(int bytes) =>
+    bytes >= 1000000000 ? '${_formatShort(bytes / 1000000000)} GB' : '${(bytes / 1000000).ceil()} MB';
+
+/// One decimal, but only where it says something.
+String _formatShort(double value) => formatNumber(value, decimals: value.toStringAsFixed(1).endsWith('0') ? 0 : 1);
+
 /// The short facts under a title, leaving out whatever is unknown.
 List<String> formatFacts(BaseItemDto item) {
   final video = item.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
