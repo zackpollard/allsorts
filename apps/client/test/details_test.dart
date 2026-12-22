@@ -206,6 +206,28 @@ void main() {
       }
     });
 
+    testWidgets('is the favourite itself, whichever version is on show', (tester) async {
+      final sources = [_newSource('big', name: '4K'), _newSource('m1', name: 'HD')];
+      final film = newFilm(1, extra: {'MediaSources': sources});
+      final ctx = await TestContext.onPageOf(tester, film, {
+        'GET /Items/big': {...film, 'Id': 'big'},
+        'POST /UserFavoriteItems/m1': <String, Object?>{},
+        'DELETE /UserFavoriteItems/m1': <String, Object?>{},
+      });
+      expect(find.text('Version: 4K'), findsOneWidget);
+
+      ctx.server.answers['GET /Items/m1'] = {
+        ...film,
+        'UserData': const {'IsFavorite': true},
+      };
+      await ctx.press([right, right, select]);
+      expect(ctx.server.changes, ['POST /UserFavoriteItems/m1']);
+      await ctx.press([select]);
+
+      expect(ctx.server.changes.last, 'DELETE /UserFavoriteItems/m1');
+      await ctx.finish();
+    });
+
     testWidgets('starts at the scene that is chosen', (tester) async {
       final ctx = await TestContext.onPageOf(
         tester,

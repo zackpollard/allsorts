@@ -233,7 +233,8 @@ class _DetailsViewState extends State<_DetailsView> {
           onSelect: () =>
               unawaited(attempt(context, () => library.setPlayed(_version.id!, isPlayed: !_version.isPlayed))),
         ),
-      if (_item.canFavorite) favoriteButton(context, _version),
+      // The film itself, because that is what lists show.
+      if (_item.canFavorite) favoriteButton(context, _item),
       ?moreAction(context, _version),
     ];
   }
