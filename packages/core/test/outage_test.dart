@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fakes.dart';
 import 'queue_player_test.dart' show TestContext, newItem;
 
 const _tick = Duration(milliseconds: 500);
@@ -163,6 +164,21 @@ void main() {
     await ctx.wait(outageCheckInterval);
 
     expect(ctx.server.to('/Items/e1'), hasLength(1));
+  });
+
+  test('what a server that is there takes too long to open is not asked for again', () async {
+    final ctx = TestContext();
+    final timers = HeldTimers();
+    ctx.setServer(isUp: true);
+    ctx.server.answers['POST /Items/e1/PlaybackInfo'] = Completer<Object?>();
+    unawaited(timers.run(() => ctx.sut.play(BaseItemDto(newItem('e1')))));
+    await timers.elapse(openingLimit);
+
+    await timers.run(() => ctx.wait(outageCheckInterval));
+
+    final PlaybackState(:phase, :problem) = ctx.sut.playback.state.value;
+    expect((phase, problem), (PlaybackPhase.failed, PlaybackProblem.unplayable));
+    expect(ctx.server.to('/Items/e1/PlaybackInfo'), hasLength(1));
   });
 
   test('the intro is offered in a video that could not start at first', () async {

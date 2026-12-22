@@ -129,7 +129,7 @@ void main() {
       final ctx = TestContext(playbackInfo: tuning);
       unawaited(timers.run(() => ctx.sut.start(_channel)));
       await timers.elapse(openingLimit);
-      expect((ctx.phase, ctx.sut.state.value.problem), (PlaybackPhase.failed, PlaybackProblem.serverUnreachable));
+      expect((ctx.phase, ctx.sut.state.value.problem), (PlaybackPhase.failed, PlaybackProblem.unplayable));
 
       await ctx.sut.stop();
       tuning.complete(_opened);

@@ -947,7 +947,8 @@ class Playback {
       openingLimit,
       onTimeout: () {
         isLate = true;
-        throw const ServerUnreachable('Still opening');
+        // The server is there, so this is not an outage to wait for the end of.
+        throw TimeoutException('Still opening');
       },
     );
     _streams.add(_client, answer, awaited: inTime);
