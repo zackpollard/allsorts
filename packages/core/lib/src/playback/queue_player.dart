@@ -138,7 +138,7 @@ class QueuePlayer {
   /// Opens the entry once more, just as it was asked for.
   late Future<void> Function({required bool isPaused}) _openAgain;
 
-  /// Whether what goes with the video was asked for. That waits until the video itself has come.
+  /// Whether what goes with the video was asked for. That waits until the video itself plays.
   bool _hasExtras = false;
 
   /// The server went away while this was meant to play.
@@ -544,11 +544,7 @@ class QueuePlayer {
       return _openAgain(isPaused: director != null || playback.isPauseWanted);
     }
 
-    final attempt = _attempt;
     await playback.retry();
-    if (attempt == _attempt) {
-      await _loadExtras();
-    }
   }
 
   bool get _isCutOff =>
@@ -761,9 +757,6 @@ class QueuePlayer {
         measuredBitrate: limit.measured,
         entryId: entry.id,
       );
-      if (attempt == _attempt) {
-        await _loadExtras();
-      }
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {
         return;
@@ -862,15 +855,17 @@ class QueuePlayer {
   }
 
   Future<void> _loadExtras() async {
-    if (!_hasExtras && playback.state.value.phase != PlaybackPhase.failed) {
-      _hasExtras = true;
-      final attempt = _attempt;
-      final source = playback.state.value.source;
-      final (segments, _) = await (_getSegments(source), _loadChapters()).wait;
-      if (attempt == _attempt && source?.id == playback.state.value.source?.id) {
-        final known = {for (final segment in segments) segment.type};
-        _offers.begin([...segments, ..._getNamedParts().where((part) => !known.contains(part.type))]);
-      }
+    if (_hasExtras) {
+      return;
+    }
+
+    _hasExtras = true;
+    final attempt = _attempt;
+    final source = playback.state.value.source;
+    final (segments, _) = await (_getSegments(source), _loadChapters()).wait;
+    if (attempt == _attempt && source?.id == playback.state.value.source?.id) {
+      final known = {for (final segment in segments) segment.type};
+      _offers.begin([...segments, ..._getNamedParts().where((part) => !known.contains(part.type))]);
     }
   }
 
@@ -969,6 +964,7 @@ class QueuePlayer {
       case PlaybackPhase.playing || PlaybackPhase.paused:
         _brokenSongs = 0;
         _outage = null;
+        unawaited(_loadExtras());
       case PlaybackPhase.failed when _isIntro(queue.state.value.current):
         unawaited(next());
       case PlaybackPhase.failed when playing.problem != PlaybackProblem.serverUnreachable:

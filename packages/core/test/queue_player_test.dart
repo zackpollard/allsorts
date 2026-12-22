@@ -1053,6 +1053,7 @@ void main() {
       final ctx = TestContext();
       ctx.server.answers['GET /Items/e1'] = {...newItem('e1'), 'Chapters': chapters};
       await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await pumpEventQueue();
 
       expect(ctx.sut.chapters.value.map((chapter) => (chapter.name, chapter.start.inSeconds)), [
         ('Opening', 0),
@@ -1064,6 +1065,34 @@ void main() {
 
       expect(ctx.sut.chapters.value, isEmpty);
     });
+
+    for (final (name, tryAgain) in <(String, Future<void> Function(QueuePlayer sut))>[
+      ('again', (sut) => sut.retry()),
+      ('another way', (sut) => sut.selectDelivery(Delivery.converted)),
+    ]) {
+      test('come with a video that only plays when it is tried $name', () async {
+        final ctx = TestContext();
+        ctx.server.answers['GET /Items/e1'] = {...newItem('e1'), 'Chapters': chapters};
+        final answer = ctx.server.answers['POST /Items/e1/PlaybackInfo']! as Map<String, Object?>;
+        final source = (answer['MediaSources']! as List<Map<String, Object?>>).single;
+        ctx.server.answers['POST /Items/e1/PlaybackInfo'] = {
+          ...answer,
+          'MediaSources': [
+            {...source, 'TranscodingUrl': '/videos/e1/master.m3u8'},
+          ],
+        };
+        ctx.player.failures.addAll(['no', 'no', 'no']);
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+        expect(ctx.sut.hasFailed, isTrue);
+        expect(ctx.sut.chapters.value, isEmpty);
+
+        await tryAgain(ctx.sut);
+        await pumpEventQueue();
+
+        expect(ctx.sut.hasFailed, isFalse);
+        expect(ctx.sut.chapters.value, hasLength(2));
+      });
+    }
 
     test('of another version are its own', () async {
       final ctx = TestContext();
@@ -1079,6 +1108,7 @@ void main() {
         ..['GET /Items/v2'] = {...newItem('v2'), 'Chapters': chapters};
 
       await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(sourceId: 'v2'));
+      await pumpEventQueue();
 
       expect(ctx.sut.chapters.value.first.picture?.itemId, 'v2');
     });
