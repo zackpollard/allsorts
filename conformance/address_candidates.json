@@ -11,6 +11,8 @@
   {"input": "http://nas", "expected": ["http://nas", "http://nas:8096"]},
   {"input": "HTTPS://nas:8920/x", "expected": ["https://nas:8920/x"]},
   {"input": "[fe80::1]:8096", "expected": ["http://[fe80::1]:8096", "https://[fe80::1]:8096"]},
+  {"input": "nas:80966", "expected": []},
+  {"input": "https://nas:0", "expected": []},
   {"input": "", "expected": []},
   {"input": "not an address", "expected": []},
   {"input": "ftp://nas", "expected": []}

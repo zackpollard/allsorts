@@ -1,5 +1,7 @@
 import '../constants.dart';
 
+const _lastPort = 65535;
+
 /// The addresses worth trying for what someone typed, best first.
 List<Uri> addressCandidates(String input) {
   final typed = input.trim().replaceFirst(RegExp(r'/+$'), '');
@@ -10,7 +12,7 @@ List<Uri> addressCandidates(String input) {
 
   final scheme = match[1]?.toLowerCase();
   final authority = Uri.tryParse('http://${match[2]}');
-  if (authority == null || authority.host.isEmpty) {
+  if (authority == null || authority.host.isEmpty || authority.port < 1 || authority.port > _lastPort) {
     return const [];
   }
 
