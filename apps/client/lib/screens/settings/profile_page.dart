@@ -12,6 +12,7 @@ import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../people_screen.dart';
 import '../text_entry_screen.dart';
 import 'approve_device_screen.dart';
 import 'settings_page.dart';
@@ -169,7 +170,7 @@ class _ProfilePageState extends State<ProfilePage> {
         icon: AppIcons.devices,
         onSelect: (_) => _approveDevice(),
       ),
-      SettingRow(label: t('manage_people'), icon: AppIcons.group, onSelect: (_) => _services.accounts.activate(null)),
+      SettingRow(label: t('manage_people'), icon: AppIcons.group, onSelect: (_) => managePeople(context)),
       if (hasOthers)
         SettingRow.flag(_services.preferences.isAskingWho, label: t('ask_who'), icon: AppIcons.switchPerson),
       if (profile.canChange)

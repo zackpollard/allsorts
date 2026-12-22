@@ -217,6 +217,50 @@ void main() {
     await ctx.finish();
   });
 
+  group('managing people', () {
+    testWidgets('leads back to where someone was', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')], isAskingWho: false);
+      final session = ctx.session;
+      await ctx.press([up, left, left, select]);
+      await ctx.choose('Manage people');
+      expect(find.byType(PeopleScreen), findsOneWidget);
+
+      await ctx.back();
+
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(ctx.session, session);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on with whoever was watching when they are chosen', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')], isAskingWho: false);
+      final session = ctx.session;
+      await ctx.press([up, left, left, select]);
+      await ctx.choose('Manage people');
+
+      await ctx.press([select]);
+
+      expect(find.byType(PeopleScreen), findsNothing);
+      expect(ctx.session, session);
+      await ctx.finish();
+    });
+
+    testWidgets('locks out whoever has a PIN, and asks before it closes the app', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      await ctx.press([up, left, left, select]);
+      await ctx.choose('Manage people');
+      expect(ctx.services.accounts.active.value, isNull);
+
+      await ctx.back();
+
+      expect(find.text('Close Allsorts?'), findsOneWidget);
+      expect(ctx.platform.exits, 0);
+      await ctx.finish();
+    });
+  });
+
   testWidgets('a PIN keeps a profile closed until it is right', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
     await ctx.press([select]);

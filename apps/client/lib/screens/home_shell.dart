@@ -122,7 +122,7 @@ Future<void> _openPeople(BuildContext context) async {
         icon: AppIcons.cast,
       ),
       Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
-      Option(value: () => unawaited(accounts.activate(null)), label: t('manage_people'), icon: AppIcons.person),
+      Option(value: () => unawaited(managePeople(context)), label: t('manage_people'), icon: AppIcons.person),
     ],
   );
   if (context.mounted) {

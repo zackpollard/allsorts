@@ -31,9 +31,24 @@ Future<void> switchTo(BuildContext context, Account account) async {
   final entered = pin == null
       ? null
       : await enterPin(context, title: t('pin_for', {'name': account.userName}), accepts: (typed) => typed == pin);
-  if (pin == entered) {
-    await accounts.activate(account);
+  if (pin != entered) {
+    return;
   }
+
+  if (accounts.active.value?.id == account.id && context.mounted) {
+    return Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  await accounts.activate(account);
+}
+
+/// Shows everyone. That looks like the question at the start, so whoever has a PIN is out until they enter it again.
+/// Anyone else can go back to where they were.
+Future<void> managePeople(BuildContext context) {
+  final accounts = ServicesScope.of(context).accounts;
+  return accounts.find(accounts.active.value?.id)?.pin == null
+      ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen()))
+      : accounts.activate(null);
 }
 
 void addPerson(BuildContext context) => unawaited(Navigator.of(context).push(screenRoute<void>(const ConnectScreen())));
