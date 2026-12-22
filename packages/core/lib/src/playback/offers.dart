@@ -133,8 +133,7 @@ class OfferWatch {
     final found = _find(position);
     final last = _last;
     // Someone who goes back into a segment wants to see it.
-    final hasEntered =
-        found != null && found != _current && found != _wanted && (last == null || last <= found.start);
+    final hasEntered = found != null && found != _current && found != _wanted && (last == null || last <= found.start);
     _isSkipHidden = _isSkipHidden && found == _current;
     _current = found;
     _last = position;

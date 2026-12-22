@@ -194,6 +194,24 @@ void main() {
     });
   }
 
+  test('loses only the picture whose time is wrong, wherever it is in the file', () async {
+    final film = newFilm(40);
+    final places = [
+      for (var i = 0; i + PgsReader.headerSize <= film.length; i++)
+        if (PgsReader.isSegment(film, i) && film[i + 10] == 0x16) i,
+    ];
+    expect(places, hasLength(80), reason: 'one for each picture and one for its end');
+    for (final (number, place) in places.indexed) {
+      final broken = Uint8List.fromList(film);
+      ByteData.sublistView(broken).setUint32(place + 2, 40000 * 90000);
+      final sut = await openFile(broken);
+
+      final shown = [for (var i = 0; i < 40; i++) await watch(sut, at(i * 10 + 2))];
+
+      expect(shown, [for (var i = 0; i < 40; i++) number == i * 2 ? null : i]);
+    }
+  });
+
   test('gets through any broken file', () async {
     final film = newFilm(60);
     final random = Random(2);

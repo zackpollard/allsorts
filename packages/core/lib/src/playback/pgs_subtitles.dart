@@ -61,8 +61,9 @@ class PgsSubtitles {
 
   bool get _isAtEnd => _next >= _file.length;
 
-  /// Up to here it is known what to show, as long as there is more to read.
-  Duration get _until => _cues.lastOrNull?.start ?? _from;
+  /// Up to here it is known what to show, as long as there is more to read. In a broken file the time of the last one
+  /// may be far off, which only shows once another one follows.
+  Duration get _until => _cues.length < 2 ? _from : _cues[_cues.length - 2].start;
 
   /// What is on screen. Null before the first one, and while it is not known yet.
   PgsCue? at(Duration moment) => _isAtEnd || moment <= _until ? _find(moment) : null;
