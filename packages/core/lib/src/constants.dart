@@ -82,6 +82,9 @@ const growingStallLimit = Duration(seconds: 45);
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 
+/// From here on a server takes a video for watched. What is left are the credits, or what was recorded too much.
+const watchedShare = 0.9;
+
 /// Segments shorter than this are not worth the jump, or the question.
 const shortestSkip = Duration(seconds: 1);
 const shortestOffer = Duration(seconds: 3);

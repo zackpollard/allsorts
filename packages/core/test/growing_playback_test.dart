@@ -266,6 +266,42 @@ void main() {
         expect(ctx.server.to('/UserPlayedItems/item1'), hasLength(isUndone ? 1 : 0));
       });
     }
+
+    for (final (name, seconds, isUndone) in [
+      ('is not watched either once the recording is over', 60, true),
+      ('counts when only the credits of a finished recording are left', 110, false),
+    ]) {
+      test(name, () async {
+        final ctx = newContext();
+        ctx.server.answers.addAll({
+          'GET /Items/item1': _newItem(BaseItemKind.recording, isPlayed: true).json,
+          'DELETE /UserPlayedItems/item1': <String, Object?>{},
+        });
+        await ctx.sut.start(_recording);
+        await ctx.advance(at(seconds));
+
+        (ctx.relay! as FakeRelay).isComplete = true;
+        await ctx.advance(growingListLifetime, isMoving: false);
+        await ctx.sut.stop();
+        await ctx.settle();
+
+        expect(ctx.server.to('/UserPlayedItems/item1'), hasLength(isUndone ? 1 : 0));
+      });
+    }
+
+    test('is not what happens when something else follows its end at once', () async {
+      final ctx = newContext();
+      ctx.server.answers['GET /Items/item1'] = _newItem(BaseItemKind.recording, isPlayed: true).json;
+      ctx.sut.state.listen((state) => state.phase == PlaybackPhase.ended ? unawaited(ctx.sut.stop()) : null);
+      await ctx.sut.start(_recording);
+
+      (ctx.relay! as FakeRelay).isComplete = true;
+      ctx.player.current.emit(const PlayerEnded());
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.stopped);
+      expect(ctx.server.to('/UserPlayedItems/item1'), isEmpty);
+    });
   });
 
   group('on a device that cannot go back', () {

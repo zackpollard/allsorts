@@ -775,8 +775,10 @@ class Playback {
     if (state.value.duration > Duration.zero) {
       position.value = state.value.duration;
     }
+    // Whoever hears of the end may go on to something else at once, so the report comes first.
+    final closing = _close(isAtEnd: true);
     _set(phase: PlaybackPhase.ended);
-    await _close();
+    await closing;
   }
 
   /// Tries the same delivery again if it had been working, else the next one down.
@@ -809,7 +811,7 @@ class Playback {
     await _close();
   }
 
-  Future<void> _close() async {
+  Future<void> _close({bool isAtEnd = false}) async {
     final session = _session;
     final plan = _plan;
     final events = _events;
@@ -827,7 +829,7 @@ class Playback {
     unawaited(events?.cancel());
     Future<void>? report;
     if (plan != null) {
-      final snapshot = _snapshot(plan);
+      final snapshot = _snapshot(plan, isLeftEarly: !isAtEnd && _isEarly(session));
       report = wasStarted ? _reporter.stop(snapshot) : _reporter.abandon(snapshot);
     }
     await _turns.take(() async => session?.close());
@@ -1035,7 +1037,7 @@ class Playback {
     unawaited(_reporter.progress(_snapshot(plan)));
   }
 
-  PlaybackSnapshot _snapshot(PlaybackPlan plan) => PlaybackSnapshot(
+  PlaybackSnapshot _snapshot(PlaybackPlan plan, {bool isLeftEarly = false}) => PlaybackSnapshot(
     itemId: state.value.item!.id!,
     entryId: _entryId,
     plan: plan,
@@ -1044,14 +1046,20 @@ class Playback {
     audioIndex: state.value.audioIndex,
     subtitleIndex: state.value.subtitleIndex,
     canSeek: canSeek,
-    isLeftEarly: _isLeftEarly,
+    isLeftEarly: isLeftEarly,
     volume: volume.value,
   );
 
-  /// Someone who had watched all of it before has still done so.
-  bool get _isLeftEarly {
-    final PlaybackState(:isGrowing, :isLive, :phase, :item) = state.value;
-    return isGrowing && !isLive && phase != PlaybackPhase.ended && !item!.isPlayed;
+  /// Whether there is much left of a recording that was running when it was opened. Someone who had watched
+  /// all of it before has still done so.
+  bool _isEarly(PlayerSession? session) {
+    final PlaybackState(:isGrowing, :isLive, :item) = state.value;
+    if (!isGrowing || isLive || item!.isPlayed) {
+      return false;
+    }
+
+    final isComplete = session is GrowingSession && session.isComplete;
+    return !isComplete || position.value < session.reach! * watchedShare;
   }
 
   void _setStalled(bool isStalled) {

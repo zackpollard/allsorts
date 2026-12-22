@@ -28,7 +28,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.
 - If the recording ends meanwhile, the video plays on to its end.
-- Leaving early does not mark it as watched.
+- Leaving early does not mark it as watched. Playing on to its end does.
 
 **Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched.
 
