@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/load_view.dart';
+import '../../components/toasts.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -13,6 +14,7 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
+import '../player/playing_choices.dart';
 import 'cover.dart';
 import 'lyrics_panel.dart';
 import 'music_menu.dart';
@@ -61,7 +63,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   bool get _hasLyrics => _song.hasLyrics ?? false;
 
-  /// Else it is an audiobook, which nobody wants shuffled or repeated.
+  /// Else it is an audiobook, which nobody wants shuffled or repeated, but some want faster.
   bool get _isSong => _song.isSong;
 
   _Side get _side => switch (null) {
@@ -86,7 +88,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _isShowingLyrics.listen((_) => _refresh()),
       _queue.state.listen((_) => _refresh()),
       _player.state.listen((_) => _refresh()),
+      _player.chapters.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
+      _player.playback.notices.listen(_onNotice).cancel,
       ServicesScope.of(context).idle.protect(musicRestDelay),
     ];
   }
@@ -108,6 +112,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     final isLost = [_queueNode, _lyricsNode].any((node) => node.hasFocus && node != _sideNode);
     if (isLost) {
       _buttonsNode.requestFocus();
+    }
+  }
+
+  void _onNotice(PlaybackNotice notice) {
+    if (notice == PlaybackNotice.speedRefused) {
+      ServicesScope.of(context).toasts.show(Toast(t('player_notice_speed'), subject: 'player'));
     }
   }
 
@@ -153,7 +163,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       RepeatMode.repeatOne => (t('repeat_song'), AppIcons.repeatOne),
       _ => (t('repeat_off'), AppIcons.repeat),
     };
-    final phase = _player.playback.state.value.phase;
+    final PlaybackState(:phase, :speed) = _player.playback.state.value;
     final isPaused = phase == PlaybackPhase.paused || _music.hasFailed;
     return [
       if (_isSong)
@@ -163,6 +173,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           isOn: _side == _Side.lyrics,
           isFaint: !_hasLyrics,
           onSelect: _hasLyrics ? _toggleLyrics : () {},
+        ),
+      if (!_isSong && _player.chapters.value.length > 1)
+        TransportButton(
+          label: t('chapters'),
+          icon: AppIcons.chapters,
+          onSelect: () => unawaited(chooseChapter(context)),
         ),
       TransportButton(label: t('queue'), icon: AppIcons.queue, isOn: _hasQueue, onSelect: _toggleQueue),
       if (_isSong)
@@ -196,6 +212,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           icon: repeatIcon,
           isOn: queue.repeat != RepeatMode.repeatNone,
           onSelect: _changeRepeat,
+        ),
+      if (!_isSong && canChooseSpeed(context))
+        TransportButton(
+          label: speed == 1 ? t('speed') : '${t('speed')}  ·  ${describeSpeed(speed)}',
+          icon: AppIcons.speed,
+          isOn: speed != 1,
+          onSelect: () => unawaited(chooseSpeed(context)),
         ),
       TransportButton(
         label: t(_song.isFavorite ? 'favorite_remove' : 'favorite_add'),

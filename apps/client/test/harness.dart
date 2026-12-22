@@ -89,6 +89,7 @@ class FakeSession implements PlayerSession {
   final log = <String>[];
   final sink = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
+  bool canSetSpeed = true;
 
   @override
   Stream<PlayerEvent> get events => sink.stream;
@@ -117,7 +118,7 @@ class FakeSession implements PlayerSession {
   @override
   Future<bool> setSpeed(double speed) async {
     log.add('speed $speed');
-    return true;
+    return canSetSpeed;
   }
 
   @override

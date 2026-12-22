@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
@@ -12,13 +11,13 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
-import '../../theme.dart';
 import '../people_screen.dart';
 import '../remote/device_panel.dart';
 import '../remote/group_panel.dart';
 import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
 import '../subtitle_files.dart';
+import 'playing_choices.dart';
 import 'subtitle_timing.dart';
 
 typedef _Menu = Future<void> Function(BuildContext context);
@@ -77,7 +76,7 @@ class PlayerMenu {
       if (_state.subtitleStreams.isNotEmpty || _canSearch)
         RowAction(label: t('subtitles'), icon: AppIcons.subtitles, onSelect: () => open(_chooseSubtitles)),
       if (_player.chapters.value.length > 1)
-        RowAction(label: t('chapters'), icon: AppIcons.chapters, onSelect: () => open(_chooseChapter)),
+        RowAction(label: t('chapters'), icon: AppIcons.chapters, onSelect: () => open(chooseChapter)),
       if (queue.before != null)
         RowAction(label: t('previous'), icon: AppIcons.previous, onSelect: () => unawaited(_player.previous())),
       if (queue.after case final QueueEntry next)
@@ -174,35 +173,6 @@ class PlayerMenu {
     }
   }
 
-  Future<void> _chooseChapter(BuildContext context) async {
-    final chapters = _player.chapters.value;
-    const picture = Size(120, 68);
-    final choice = await showOptions(
-      context,
-      title: t('chapters'),
-      rowHeight: 84,
-      selected: chapters.indexAt(_playback.position.value),
-      options: [
-        for (final (index, chapter) in chapters.indexed)
-          Option(
-            value: index,
-            label: chapter.name,
-            detail: formatClock(chapter.start),
-            picture: ClipRRect(
-              borderRadius: BorderRadius.circular(Sizes.radius / 2),
-              child: SizedBox.fromSize(
-                size: picture,
-                child: ArtworkImage(artwork: chapter.picture, width: picture.width, icon: AppIcons.movie),
-              ),
-            ),
-          ),
-      ],
-    );
-    if (choice != null) {
-      await _player.seekTo(chapters[choice.value].start);
-    }
-  }
-
   Future<void> _showMore(BuildContext context) async {
     final state = _state;
     final versions = state.item?.mediaSources ?? const [];
@@ -219,8 +189,7 @@ class PlayerMenu {
         if (_policy?.enableVideoPlaybackTranscoding != false &&
             listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
           option(_chooseQuality, t('quality'), AppIcons.quality, describeQuality(state.maxBitrate)),
-        if (_capabilities.speeds.length > 1 && _player.canSetSpeed && !state.isLive)
-          option(_chooseSpeed, t('speed'), AppIcons.speed, _describeSpeed(state.speed)),
+        if (canChooseSpeed(context)) option(chooseSpeed, t('speed'), AppIcons.speed, describeSpeed(state.speed)),
         if (_capabilities.pictureShapes.length > 1)
           option(
             _choosePictureShape,
@@ -299,15 +268,6 @@ class PlayerMenu {
     }
   }
 
-  Future<void> _chooseSpeed(BuildContext context) => _choose(
-    context,
-    title: t('speed'),
-    choices: _capabilities.speeds,
-    current: _state.speed,
-    describe: _describeSpeed,
-    onSelect: (speed) => unawaited(_player.setSpeed(speed)),
-  );
-
   Future<void> _choosePictureShape(BuildContext context) => _choose(
     context,
     title: t('picture_size'),
@@ -350,8 +310,6 @@ class PlayerMenu {
       onSelect(choice.value);
     }
   }
-
-  static String _describeSpeed(double speed) => speed == 1 ? t('speed_normal') : '${formatShort(speed, decimals: 2)}×';
 
   static String _describeShape(PictureShape shape) => switch (shape) {
     PictureShape.fit => t('picture_fit'),

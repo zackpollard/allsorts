@@ -79,6 +79,9 @@ List<String?> _queue(TestContext ctx) => [
   for (final entry in ctx.session.player.queue.state.value.entries) entry.item.name,
 ];
 
+/// Fails when anything is asked of it.
+class _OtherDevice extends Fake implements PlaybackDirector {}
+
 void main() {
   testWidgets('opens with the music, and closes when it is over', (tester) async {
     final ctx = await _listen(tester, songs: 1);
@@ -132,11 +135,12 @@ void main() {
       'Previous',
       'Pause',
       'Next',
+      'Speed',
       'Add to favourites',
       'More',
     ]);
     expect(find.text('Song 1'), findsOneWidget);
-    await ctx.press([right, right, right, select]);
+    await ctx.press([right, right, right, right, select]);
     expect(find.text('Instant mix'), findsNothing);
     await ctx.choose('Stop');
 
@@ -151,7 +155,7 @@ void main() {
     await ctx.finishSong();
 
     expect(find.text('Song 2'), findsOneWidget);
-    expect(tester.widget<TransportRow>(find.byType(TransportRow)).buttons, hasLength(6));
+    expect(tester.widget<TransportRow>(find.byType(TransportRow)).buttons, hasLength(7));
     expect(_button(tester), 'Pause');
     await ctx.finish();
   });
@@ -180,6 +184,63 @@ void main() {
 
     expect(ctx.playing.log, contains('seek 40'));
     await ctx.finish();
+  });
+
+  group('an audiobook', () {
+    Map<String, Object?> newBook({int chapters = 3}) => {
+      ..._newPart(1),
+      'Chapters': [
+        for (var i = 0; i < chapters; i++)
+          {'Name': 'Part ${i + 1}', 'StartPositionTicks': Duration(minutes: i).inTicks},
+      ],
+    };
+
+    testWidgets('has its chapters, and goes to the chosen one', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': newBook()});
+      await ctx.playUntil(const Duration(seconds: 70));
+
+      await _use(ctx, -3);
+      expect(ctx.isHighlighted('Part 2'), isTrue);
+      expect(find.text('1:00'), findsOneWidget);
+      await ctx.press([down, select]);
+
+      expect(ctx.playing.log.last, 'seek 120');
+      await ctx.finish();
+    });
+
+    testWidgets('leaves chapters out when there is only one', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': newBook(chapters: 1)});
+
+      expect(find.bySemanticsLabel(t('chapters')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('plays faster, and says so when the device cannot', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': newBook()});
+
+      await _use(ctx, 2);
+      await ctx.press([down, select]);
+      expect(ctx.playing.log.last, 'speed 1.5');
+      expect(find.text('Speed  ·  1.5×'), findsOneWidget);
+
+      ctx.playing.canSetSpeed = false;
+      await ctx.press([select, down, select]);
+      expect(find.text(t('player_notice_speed')), findsOneWidget);
+      expect(find.text('Speed'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the speed alone where someone else decides about playing', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': newBook()});
+      expect(find.bySemanticsLabel(t('speed')), findsOneWidget);
+
+      ctx.session.player.director = _OtherDevice();
+      await _use(ctx, -2);
+
+      expect(find.byType(QueuePanel), findsOneWidget);
+      expect(find.bySemanticsLabel(t('speed')), findsNothing);
+      await ctx.finish();
+    });
   });
 
   testWidgets('marks a favourite', (tester) async {

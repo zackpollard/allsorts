@@ -394,8 +394,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - The files of one audiobook follow each other by themselves, each with its own place to carry on from.
 - The page of an audiobook lists its other files and its chapters. Choosing a chapter plays from there.
+- The screen of what is playing has the chapters too, when there are several, and the speed. An audiobook hands its speed on to the audiobooks after it, a video to the videos after it, and songs always play at the normal one.
 
-**Check:** play the second file of an audiobook to its end. Stop in the middle of a chapter, and carry on from the home screen.
+**Check:** play the second file of an audiobook to its end. Stop in the middle of a chapter, and carry on from the home screen. Go to another chapter while it plays, and make it faster. Play a film and a song after it.
 
 ## Around the titles
 

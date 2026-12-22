@@ -341,8 +341,8 @@ class QueuePlayer {
     }
   }
 
-  /// A [director] keeps everyone at the same place, and so at the same speed.
-  bool get canSetSpeed => director == null;
+  /// A [director] keeps everyone at the same place, and so at the same speed. A broadcast comes in no faster.
+  bool get canSetSpeed => director == null && !playback.state.value.isLive;
 
   Future<void> setSpeed(double speed) async => canSetSpeed ? await playback.setSpeed(speed) : null;
 

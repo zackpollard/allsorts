@@ -200,6 +200,9 @@ class Playback {
 
   /// What the player was last told, which starts at the normal speed.
   double _sessionSpeed = 1;
+
+  /// Whether the speed was last chosen for an audiobook.
+  bool _isSpeedForBook = false;
   String? _earlyFailure;
 
   /// Where the video last ended too early.
@@ -249,12 +252,13 @@ class Playback {
     _entryId = entryId;
     position.value = reach.value = from;
     subtitleOffset.value = Duration.zero;
+    final speed = _getSpeedFor(item);
     if (chosen == null) {
       state.value = PlaybackState(
         phase: PlaybackPhase.failed,
         item: item,
         problem: PlaybackProblem.unplayable,
-        speed: state.value.speed,
+        speed: speed,
       );
       return;
     }
@@ -266,7 +270,7 @@ class Playback {
       subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? chosen.defaultSubtitleStreamIndex),
       secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
       maxBitrate: maxBitrate,
-      speed: state.value.speed,
+      speed: speed,
     );
     await _open();
   }
@@ -491,7 +495,17 @@ class Playback {
     _showSubtitle();
   }
 
-  /// Stays for the videos after this one, also past music in between.
+  double _getSpeedFor(BaseItemDto item) {
+    final isBook = item.type == BaseItemKind.audioBook;
+    if (item.isSong || isBook == _isSpeedForBook) {
+      return state.value.speed;
+    }
+
+    _isSpeedForBook = isBook;
+    return 1;
+  }
+
+  /// Stays for the videos after this one, also past music in between. An audiobook hands it on to audiobooks only.
   Future<void> setSpeed(double speed) async {
     _set(speed: speed);
     if (_isStarted && !_isPauseWanted) {
@@ -1159,8 +1173,8 @@ class Playback {
     }
   }
 
-  /// Nobody can watch a broadcast faster than it comes in, and music has no control for it.
-  double get _pace => state.value.isLive || (state.value.item?.isHeard ?? false) ? 1 : state.value.speed;
+  /// Nobody can watch a broadcast faster than it comes in, and songs have no control for it.
+  double get _pace => state.value.isLive || (state.value.item?.isSong ?? false) ? 1 : state.value.speed;
 
   /// Players forget the speed with every new video, and some only take it while playing.
   Future<void> _applySpeed() async {

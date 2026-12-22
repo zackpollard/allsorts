@@ -1341,6 +1341,27 @@ void main() {
       expect(ctx.player.current.log, contains('speed 1.5'));
     });
 
+    test('for audiobooks is another than for videos, and holds for the next file of the book', () async {
+      final ctx = TestContext();
+      final book = BaseItemDto({...ctx.item.json, 'Type': 'AudioBook', 'MediaType': 'Audio'});
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.setSpeed(2);
+
+      await ctx.sut.start(book);
+      await ctx.settle();
+      expect(ctx.sut.state.value.speed, 1);
+      expect(ctx.player.current.log, isNot(contains(startsWith('speed'))));
+      await ctx.sut.setSpeed(1.5);
+      expect(ctx.player.current.log.last, 'speed 1.5');
+
+      await ctx.sut.start(book);
+      await ctx.settle();
+      expect(ctx.player.current.log, contains('speed 1.5'));
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.sut.state.value.speed, 1);
+    });
+
     test('waits for a paused video to go on', () async {
       final ctx = TestContext();
       await ctx.sut.start(ctx.item);
