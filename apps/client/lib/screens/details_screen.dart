@@ -262,7 +262,7 @@ class _DetailsViewState extends State<_DetailsView> {
           t('audio'),
           AppIcons.audio,
           selected: audioIndex ?? audio.first.index!,
-          options: _list(audio),
+          options: trackOptions(audio),
           onChoose: (index) => setState(() => _audioIndex = index),
         ),
       if (subtitles.isNotEmpty)
@@ -272,16 +272,12 @@ class _DetailsViewState extends State<_DetailsView> {
           selected: subtitleIndex,
           options: [
             Option(value: _noTrack, label: t('off')),
-            ..._list(subtitles),
+            ...trackOptions(subtitles),
           ],
           onChoose: (index) => setState(() => _subtitleIndex = index),
         ),
     ];
   }
-
-  List<Option<int>> _list(List<MediaStream> streams) => [
-    for (final stream in streams) Option(value: stream.index!, label: stream.displayTitle ?? stream.language ?? ''),
-  ];
 
   RowAction _choice<T>(
     String label,

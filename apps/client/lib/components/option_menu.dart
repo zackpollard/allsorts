@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../icons.dart';
@@ -82,6 +83,11 @@ Future<T?> showPanel<T>(BuildContext context, {required String title, required W
         ),
       ),
     );
+
+List<Option<int>> trackOptions(List<MediaStream> streams) => [
+  for (final stream in streams)
+    Option(value: stream.index!, label: stream.displayTitle ?? stream.language ?? '${stream.index}'),
+];
 
 /// Choices under each other, as one stop for the remote.
 class OptionList<T> extends StatefulWidget {

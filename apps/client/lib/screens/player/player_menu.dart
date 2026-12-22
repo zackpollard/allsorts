@@ -107,7 +107,7 @@ class PlayerMenu {
       context,
       title: t('audio'),
       selected: _state.audioIndex,
-      options: _trackOptions(_state.audioStreams),
+      options: trackOptions(_state.audioStreams),
     );
     if (choice != null) {
       await _playback.selectAudio(choice.value);
@@ -122,7 +122,7 @@ class PlayerMenu {
       selected: _state.subtitleIndex ?? noSubtitles,
       options: [
         Option(value: noSubtitles, label: t('off')),
-        ..._trackOptions(_state.subtitleStreams),
+        ...trackOptions(_state.subtitleStreams),
         if (second.isNotEmpty)
           Option(
             value: _SubtitleStep.second,
@@ -162,7 +162,7 @@ class PlayerMenu {
       selected: _state.secondSubtitleIndex ?? noSubtitles,
       options: [
         Option(value: noSubtitles, label: t('off')),
-        ..._trackOptions(_secondSubtitles),
+        ...trackOptions(_secondSubtitles),
       ],
     );
     if (choice != null) {
@@ -334,11 +334,6 @@ class PlayerMenu {
       onSelect(choice.value);
     }
   }
-
-  List<Option<int>> _trackOptions(List<MediaStream> streams) => [
-    for (final stream in streams)
-      Option(value: stream.index!, label: stream.displayTitle ?? stream.language ?? '${stream.index}'),
-  ];
 
   static String _describeSpeed(double speed) => speed == 1 ? t('speed_normal') : '${formatShort(speed, decimals: 2)}×';
 
