@@ -149,8 +149,10 @@ void main() {
     PlaybackCapabilities answering(
       Map<String, ({int width, int bits, Map<int, int> rates})> video, {
       List<String> sound = const ['AAC'],
+      int? panelWidth,
     }) => tizenCapabilities(
       TvFacts(
+        panelWidth: panelWidth,
         decoders: TvDecoders(
           video: {
             for (final question in videoQuestions)
@@ -175,10 +177,47 @@ void main() {
 
       final (hevc, h264) = (find(capabilities, 'hevc')!, find(capabilities, 'h264')!);
       expect((hevc.maxWidth, hevc.maxHeight, hevc.maxBitDepth), (4096, 2160, 10));
-      expect(hevc.rates, [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)]);
+      expect(hevc.rates, [(above: 0, perSecond: 120), (above: 3840, perSecond: 60)]);
       expect((h264.maxWidth, h264.maxHeight, h264.maxBitDepth), (3840, 2160, 8));
       expect(h264.rates, [(above: 0, perSecond: 60), (above: 1920, perSecond: 30)]);
       expect(capabilities.video, hasLength(2));
+    });
+
+    test('takes 4K at a high rate on a TV that does 8K at a lower one', () {
+      final capabilities = answering({
+        'HEVC': (width: 7680, bits: 10, rates: {1920: 120, 3840: 120, 4096: 120, 7680: 60}),
+      });
+
+      final hevc = find(capabilities, 'hevc')!;
+      expect(hevc.maxWidth, 7680);
+      expect(hevc.rates, [(above: 0, perSecond: 120), (above: 4096, perSecond: 60)]);
+    });
+
+    for (final (rate, level) in [(30, 51), (60, 52)]) {
+      test('takes level $level of H.264 on a TV that decodes $rate pictures a second in 4K', () {
+        final capabilities = answering({
+          'H264': (width: 4096, bits: 8, rates: {1920: 60, 3840: rate, 4096: 30}),
+        });
+
+        expect(find(capabilities, 'h264')!.maxLevel, level);
+      });
+    }
+
+    test('asks for no more than a TV without 4K shows, whatever its chip decodes', () {
+      final capabilities = answering({
+        'HEVC': (width: 4096, bits: 10, rates: {1920: 60, 3840: 60, 4096: 60}),
+      }, panelWidth: 1920);
+
+      final hevc = find(capabilities, 'hevc')!;
+      expect((hevc.maxWidth, hevc.maxHeight), (1920, 1080));
+      expect(hevc.rates, [(above: 0, perSecond: 60)]);
+    });
+
+    test('has HEVC in full colour converted, which it takes and does not show', () {
+      final capabilities = tizenCapabilities(const TvFacts());
+
+      expect(find(capabilities, 'hevc')!.profiles, ['Main', 'Main 10']);
+      expect(find(capabilities, 'h264')!.profiles, isEmpty);
     });
 
     test('keeps to the levels of a TV without 4K', () {

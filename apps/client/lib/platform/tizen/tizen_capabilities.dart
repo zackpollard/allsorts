@@ -24,6 +24,9 @@ const _sdr = [VideoRangeType.sdr];
 const _hdrInFiles = [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus, VideoRangeType.doviInvalid];
 const _doviTags = ['dvh1', 'dvhe'];
 
+/// HEVC with more colour than usual is taken, and then nothing is seen.
+const _hevcProfiles = ['Main', 'Main 10'];
+
 /// The TV's names for codecs. Any other spelling gets a no.
 const _videoNames = {
   'h264': 'H264',
@@ -87,9 +90,12 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
     ..._softwareSound,
   ];
   final hasHdr = !facts.isWithoutHdr;
+  // Chips are made for many TVs. Samsung promises no 4K on one that cannot show it.
+  final isFullHd = (facts.panelWidth ?? _uhd.width) <= _fullHd.width;
+  final sizes = isFullHd ? const [_fullHd] : _sizes;
   final video = decoders == null
-      ? _publishedVideo(isFullHd: (facts.panelWidth ?? _uhd.width) <= _fullHd.width, hasHdr: hasHdr)
-      : [for (final codec in _videoNames.keys) ?_decodedVideo(codec, decoders.video, hasHdr: hasHdr)];
+      ? _publishedVideo(isFullHd: isFullHd, hasHdr: hasHdr)
+      : [for (final codec in _videoNames.keys) ?_decodedVideo(codec, decoders.video, sizes: sizes, hasHdr: hasHdr)];
   final videoCodecs = {for (final support in video) support.codec};
   return PlaybackCapabilities(
     containers: const ['mkv', 'mp4', 'm4v', 'mov', 'ts', 'mpegts', 'm2ts', 'webm', 'avi'],
@@ -111,7 +117,12 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
 }
 
 /// Null when the TV decodes none of it.
-VideoSupport? _decodedVideo(String codec, Set<VideoQuestion> accepted, {required bool hasHdr}) {
+VideoSupport? _decodedVideo(
+  String codec,
+  Set<VideoQuestion> accepted, {
+  required List<({int width, int height})> sizes,
+  required bool hasHdr,
+}) {
   bool can(({int width, int height}) size, int bits, int perSecond) => accepted.contains((
     codec: _videoNames[codec]!,
     bits: bits,
@@ -120,24 +131,23 @@ VideoSupport? _decodedVideo(String codec, Set<VideoQuestion> accepted, {required
     perSecond: perSecond,
   ));
 
-  final size = _sizes.where((size) => can(size, _depths.last, _slowest)).firstOrNull;
+  final decoded = [...sizes.where((size) => can(size, _depths.last, _slowest))];
+  final size = decoded.firstOrNull;
   if (size == null) {
     return null;
   }
 
   final bits = _depths.firstWhere((bits) => can(size, bits, _slowest));
-  int fastest(({int width, int height}) size) =>
-      _rates.firstWhere((rate) => can(size, bits, rate), orElse: () => _slowest);
-  return _videoSupport(
-    codec,
-    size: size,
-    bits: bits,
-    hasHdr: hasHdr,
-    rates: [
-      (above: 0, perSecond: fastest(_fullHd)),
-      if (size.width > _fullHd.width) (above: _fullHd.width, perSecond: fastest(size)),
-    ],
-  );
+  final rates = <RateLimit>[];
+  var above = 0;
+  for (final size in decoded.reversed) {
+    final fastest = _rates.firstWhere((rate) => can(size, bits, rate), orElse: () => _slowest);
+    if (rates.lastOrNull?.perSecond != fastest) {
+      rates.add((above: above, perSecond: fastest));
+    }
+    above = size.width;
+  }
+  return _videoSupport(codec, size: size, bits: bits, hasHdr: hasHdr, rates: rates, isFast: can(_uhd, bits, 60));
 }
 
 List<VideoSupport> _publishedVideo({required bool isFullHd, required bool hasHdr}) => [
@@ -152,6 +162,7 @@ VideoSupport _videoSupport(
   required ({int width, int height}) size,
   required int bits,
   required bool hasHdr,
+  bool isFast = false,
   List<RateLimit> rates = const [],
 }) {
   final isHdr = hasHdr && bits > 8;
@@ -160,18 +171,20 @@ VideoSupport _videoSupport(
     maxWidth: size.width,
     maxHeight: size.height,
     maxBitDepth: bits,
-    maxLevel: _levelOf(codec, isFullHd: size.width <= _fullHd.width),
+    maxLevel: _levelOf(codec, isFullHd: size.width <= _fullHd.width, isFast: isFast),
     ranges: isHdr ? _hdr : _sdr,
     rangesInFiles: isHdr && codec == 'hevc' ? _hdrInFiles : const [],
     refusedTags: codec == 'hevc' ? _doviTags : const [],
+    profiles: codec == 'hevc' ? _hevcProfiles : const [],
     rates: rates,
   );
 }
 
-/// The highest level of its standard that a TV of this size has to decode. HEVC files often claim more than
-/// they need, so where the size is no concern, all of its levels are fine.
-int? _levelOf(String codec, {required bool isFullHd}) => switch (codec) {
-  'h264' => isFullHd ? 42 : 51,
+/// The highest level of its standard that a TV of this size has to decode, and one that is [isFast] in 4K. HEVC
+/// files often claim more than they need, so where the size is no concern, all of its levels are fine.
+int? _levelOf(String codec, {required bool isFullHd, required bool isFast}) => switch (codec) {
+  'h264' when isFullHd => 42,
+  'h264' => isFast ? 52 : 51,
   'hevc' => isFullHd ? 123 : 183,
   _ => null,
 };
