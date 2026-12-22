@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -38,6 +40,26 @@ void main() {
     expect((autoplay.value, section.value), (false, 'resume'));
     expect(sut.policy?.enableLiveTvManagement, isTrue);
     expect(sut.configured('SubtitleMode', initial: 'Default').value, 'Smart');
+  });
+
+  test('a change made while loading survives the older answer', () async {
+    final (sut, server, _) = newSut();
+    final held = Completer<Object?>();
+    final loaded = server.answers['GET $_preferences'];
+    server.answers['GET $_preferences'] = Sequence([held, loaded]);
+    final section = sut.custom('homesection0', initial: 'none');
+    final loading = sut.load();
+    await pumpEventQueue();
+
+    section.value = 'nextup';
+    await pumpEventQueue();
+    held.complete(loaded);
+    await loading;
+    expect(section.value, 'nextup');
+    await pumpEventQueue();
+
+    expect(section.value, 'nextup');
+    expect(server.requests.last.body, containsPair('CustomPrefs', containsPair('homesection0', 'nextup')));
   });
 
   test('loading does not write anything back', () async {

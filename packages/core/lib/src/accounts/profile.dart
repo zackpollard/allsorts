@@ -23,17 +23,18 @@ class Profile {
   final _custom = <String, _ServerSetting<Object?>>{};
   Map<String, Object?>? _customValues;
 
-  /// Changes go out one after another, because each replaces everything on the server.
-  Future<void> _writes = Future.value();
+  /// Requests go out one after another. Each change replaces everything on the server, and an answer
+  /// from before a change must not come in after it.
+  Future<void> _requests = Future.value();
   Future<void>? _loaded;
 
   UserPolicy? get policy => user.value?.policy;
 
   /// Asks the server once. Completes even when it cannot be reached.
-  Future<void> load() => _loaded ??= _load();
+  Future<void> load() => _loaded ?? reload();
 
   /// Asks again, such as after the server says this person was changed.
-  Future<void> reload() => _loaded = _load();
+  Future<void> reload() => _loaded = _requests = _requests.then((_) => _load());
 
   /// A field of the person's configuration, such as `EnableNextEpisodeAutoPlay`.
   Observable<T> configured<T extends Object?>(String field, {required T initial}) => _setting(
@@ -41,7 +42,7 @@ class Profile {
     field,
     initial: initial,
     current: () => user.value?.configuration?.json,
-    write: (value) => _enqueue(() => _writeConfiguration(field, value)),
+    write: (value) => _writeConfiguration(field, value),
   );
 
   /// One of the free-form settings the official apps share, such as `homesection0`. Always text.
@@ -50,7 +51,7 @@ class Profile {
     key,
     initial: initial,
     current: () => _customValues,
-    write: (value) => _enqueue(() => _writeCustom(key, value)),
+    write: (value) => _writeCustom(key, value),
   );
 
   Observable<T> _setting<T extends Object?>(
@@ -58,13 +59,14 @@ class Profile {
     String name, {
     required T initial,
     required Map<String, Object?>? Function() current,
-    required void Function(T value) write,
+    required Future<void> Function(T value) write,
   }) {
     if (settings[name] case final _ServerSetting<T> known) {
       return known;
     }
 
-    final setting = _ServerSetting<T>(name, initial, write)..receive(current());
+    final setting = _ServerSetting<T>(name, initial, (setting, value) => _enqueue(setting, () => write(value)))
+      ..receive(current());
     settings[name] = setting;
     return setting;
   }
@@ -121,24 +123,38 @@ class Profile {
   }
 
   /// A change the server did not take is undone on screen too, by asking what it has.
-  void _enqueue(Future<void> Function() write) {
-    _writes = _writes.then((_) => write()).onError<Exception>((error, stack) async {
-      _logger.error('Could not save the setting', error, stack);
-      await reload();
+  void _enqueue(_ServerSetting<Object?> setting, Future<void> Function() write) {
+    setting.changesUnderway++;
+    _requests = _requests.then((_) async {
+      try {
+        await write();
+        setting.changesUnderway--;
+      } on Exception catch (error, stack) {
+        setting.changesUnderway--;
+        _logger.error('Could not save the setting', error, stack);
+        await _load();
+      }
     });
   }
 }
 
 class _ServerSetting<T> extends Observable<T> {
-  _ServerSetting(this._name, this._initial, void Function(T value) write) : super(_initial) {
-    listen((value) => _isReceiving ? null : write(value));
+  _ServerSetting(this._name, this._initial, void Function(_ServerSetting<T> setting, T value) write) : super(_initial) {
+    listen((value) => _isReceiving ? null : write(this, value));
   }
 
   final String _name;
   final T _initial;
   bool _isReceiving = false;
 
+  /// While there are any, the choice made here is newer than what the server says.
+  int changesUnderway = 0;
+
   void receive(Map<String, Object?>? values) {
+    if (changesUnderway > 0) {
+      return;
+    }
+
     _isReceiving = true;
     final received = values?[_name];
     value = received is T ? received : _initial;
