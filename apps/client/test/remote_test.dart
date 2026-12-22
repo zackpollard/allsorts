@@ -7,6 +7,7 @@ import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -91,6 +92,7 @@ void main() {
       await obey(ctx, 'SendString', {'String': 'Déjà vu 2'});
 
       expect(find.text('Déjà vu 2'), findsOneWidget);
+      expect(HardwareKeyboard.instance.physicalKeysPressed, isEmpty);
       await ctx.finish();
     });
 

@@ -114,7 +114,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   void type(String text) {
     _services.idle.touch();
     for (var i = 0; i < _longestText; i++) {
-      final isUsed = _send(
+      final isUsed = _offer(
         const KeyDownEvent(
           physicalKey: PhysicalKeyboardKey.backspace,
           logicalKey: LogicalKeyboardKey.backspace,
@@ -126,7 +126,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
       }
     }
     for (final character in text.characters) {
-      _send(
+      _offer(
         KeyDownEvent(
           physicalKey: PhysicalKeyboardKey(0),
           logicalKey: LogicalKeyboardKey.unidentified,
@@ -137,13 +137,11 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     }
   }
 
-  /// Goes the way of a key on the remote: past those who see every key, then from what has focus outwards, until
-  /// something uses it.
-  bool _send(KeyEvent event) {
-    if (HardwareKeyboard.instance.handleKeyEvent(event)) {
-      return true;
-    }
+  /// Goes the way of a key on the remote, which some see before what has focus does.
+  bool _send(KeyEvent event) => HardwareKeyboard.instance.handleKeyEvent(event) || _offer(event);
 
+  /// From what has focus outwards, until something uses it.
+  bool _offer(KeyEvent event) {
     for (var node = FocusManager.instance.primaryFocus; node != null; node = node.parent) {
       if (node.onKeyEvent?.call(node, event) == KeyEventResult.handled) {
         return true;
