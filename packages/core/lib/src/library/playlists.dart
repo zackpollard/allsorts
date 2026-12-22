@@ -172,9 +172,23 @@ class Playlists {
     await _client.playlist.removeItemFromPlaylist(playlistId: id, entryIds: [itemId]);
     for (final (position, other) in ids.indexed) {
       if (other == itemId) {
-        await _client.playlist.addItemToPlaylist(playlistId: id, ids: [itemId], position: position, userId: _userId);
+        await _putBack(id, itemId, position);
       }
     }
+  }
+
+  /// Does not give up at once when the server is lost, because until this is done the entry is in no list at all.
+  Future<void> _putBack(String id, String itemId, int position) async {
+    Future<void> add() =>
+        _client.playlist.addItemToPlaylist(playlistId: id, ids: [itemId], position: position, userId: _userId);
+    for (final delay in reconnectDelays) {
+      try {
+        return await add();
+      } on ServerUnreachable {
+        await Future<void>.delayed(delay);
+      }
+    }
+    return add();
   }
 
   Future<_Order> _getOrder(String id) async {

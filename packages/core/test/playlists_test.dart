@@ -240,6 +240,24 @@ void main() {
       expect(server.changes, isEmpty);
     });
 
+    test('puts back what it took out once the server can be reached again', () async {
+      final playlist = _ServerPlaylist(['b', 'h', 'a', 'b']);
+      final answers = playlist.answers;
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final (sut, server, _) = newSut({...answers, 'POST /Playlists/p1/Items': const ServerUnreachable('')});
+        final removal = sut.remove('p1', itemId: 'b', index: 2);
+        await timers.elapse(Duration.zero);
+        expect(playlist.ids, ['h', 'a']);
+
+        server.answers['POST /Playlists/p1/Items'] = answers['POST /Playlists/p1/Items'];
+        await timers.elapse(reconnectDelays.first);
+        await removal;
+      });
+
+      expect(playlist.ids, ['b', 'h', 'a']);
+    });
+
     test('looks again when only half of a change was made', () async {
       final playlist = _ServerPlaylist(['b', 'h', 'a', 'b']);
       final (sut, _, library) = newSut({...playlist.answers, 'POST /Playlists/p1/Items': 500});
