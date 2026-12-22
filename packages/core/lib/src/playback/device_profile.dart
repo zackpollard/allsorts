@@ -12,6 +12,9 @@ const imageSubtitleCodecs = ['pgssub', 'dvdsub', 'dvbsub', 'xsub', 'hdmv_pgs_sub
 const styledSubtitleCodecs = ['ass', 'ssa'];
 const _plainSubtitleCodecs = ['subrip', 'srt', 'vtt', 'webvtt', 'mov_text', 'text', 'ttml'];
 
+/// Files are rarely exact about how many pictures a second they have.
+const _rateMargin = 1;
+
 /// What someone wants from a server that has to convert a video.
 class ConversionChoices {
   const ConversionChoices({
@@ -55,12 +58,10 @@ DeviceProfile mapDeviceProfile(
   bool isLive = false,
   ConversionChoices choices = const ConversionChoices(),
 }) {
-  ProfileCondition atMost(ProfileConditionValue property, int value) => ProfileCondition.of(
-    condition: ProfileConditionType.lessThanEqual,
-    property: property,
-    value: '$value',
-    isRequired: false,
-  );
+  ProfileCondition condition(ProfileConditionType type, ProfileConditionValue property, String value) =>
+      ProfileCondition.of(condition: type, property: property, value: value, isRequired: false);
+  ProfileCondition atMost(ProfileConditionValue property, int value) =>
+      condition(ProfileConditionType.lessThanEqual, property, '$value');
   List<String> preferring(String? codec, List<String> codecs) =>
       codecs.contains(codec) ? [codec!, ...codecs.where((other) => other != codec)] : codecs;
 
@@ -114,26 +115,39 @@ DeviceProfile mapDeviceProfile(
         ),
     ],
     codecProfiles: [
-      for (final video in capabilities.video)
-        CodecProfile.of(
-          type: CodecType.video,
-          codec: video.codec,
-          conditions: [
-            atMost(
-              ProfileConditionValue.width,
-              choices.isWidthForAll ? _least(video.maxWidth, maxWidth) : video.maxWidth,
-            ),
-            atMost(ProfileConditionValue.height, video.maxHeight),
-            atMost(ProfileConditionValue.videoBitDepth, video.maxBitDepth),
-            if (video.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
-            ProfileCondition.of(
-              condition: ProfileConditionType.equalsAny,
-              property: ProfileConditionValue.videoRangeType,
-              value: video.ranges.map((range) => range.value).join('|'),
-              isRequired: false,
-            ),
-          ],
-        ),
+      for (final video in capabilities.video) ...[
+        for (final (:containers, :ranges) in _splitByContainer(video, capabilities))
+          CodecProfile.of(
+            type: CodecType.video,
+            codec: video.codec,
+            container: containers?.join(','),
+            conditions: [
+              atMost(
+                ProfileConditionValue.width,
+                choices.isWidthForAll ? _least(video.maxWidth, maxWidth) : video.maxWidth,
+              ),
+              atMost(ProfileConditionValue.height, video.maxHeight),
+              atMost(ProfileConditionValue.videoBitDepth, video.maxBitDepth),
+              if (video.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
+              condition(
+                ProfileConditionType.equalsAny,
+                ProfileConditionValue.videoRangeType,
+                ranges.map((range) => range.value).join('|'),
+              ),
+              for (final tag in video.refusedTags)
+                condition(ProfileConditionType.notEquals, ProfileConditionValue.videoCodecTag, tag),
+            ],
+          ),
+        for (final rate in video.rates)
+          CodecProfile.of(
+            type: CodecType.video,
+            codec: video.codec,
+            applyConditions: [
+              condition(ProfileConditionType.greaterThanEqual, ProfileConditionValue.width, '${rate.above + 1}'),
+            ],
+            conditions: [atMost(ProfileConditionValue.videoFramerate, rate.perSecond + _rateMargin)],
+          ),
+      ],
       CodecProfile.of(
         type: CodecType.videoAudio,
         conditions: [atMost(ProfileConditionValue.audioChannels, maxAudioChannels)],
@@ -146,6 +160,25 @@ DeviceProfile mapDeviceProfile(
         SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.encode),
     ],
   );
+}
+
+/// The rules for a video depend on what it comes in, when some of it only plays from a file.
+List<({List<String>? containers, List<VideoRangeType> ranges})> _splitByContainer(
+  VideoSupport video,
+  PlaybackCapabilities capabilities,
+) {
+  if (video.rangesInFiles.isEmpty) {
+    return [(containers: null, ranges: video.ranges)];
+  }
+
+  final streamed = capabilities.segmentFormat.files;
+  return [
+    (
+      containers: [...capabilities.containers.where((container) => !streamed.contains(container))],
+      ranges: [...video.ranges, ...video.rangesInFiles],
+    ),
+    (containers: streamed, ranges: video.ranges),
+  ];
 }
 
 int _least(int limit, int? wish) => wish == null ? limit : min(limit, wish);

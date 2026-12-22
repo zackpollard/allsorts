@@ -3,13 +3,19 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'player.dart';
 
 enum SegmentFormat {
-  ts('ts'),
-  fmp4('mp4');
+  ts('ts', files: ['ts', 'mpegts', 'm2ts']),
+  fmp4('mp4', files: ['mp4', 'm4v', 'mov']);
 
-  const SegmentFormat(this.container);
+  const SegmentFormat(this.container, {required this.files});
 
   final String container;
+
+  /// Whole files of the same kind.
+  final List<String> files;
 }
+
+/// The most pictures a second, of videos wider than [above].
+typedef RateLimit = ({int above, int perSecond});
 
 class VideoSupport {
   const VideoSupport({
@@ -19,6 +25,9 @@ class VideoSupport {
     this.maxBitDepth = 8,
     this.maxLevel,
     this.ranges = const [VideoRangeType.sdr],
+    this.rangesInFiles = const [],
+    this.refusedTags = const [],
+    this.rates = const [],
   });
 
   final String codec;
@@ -27,6 +36,14 @@ class VideoSupport {
   final int maxBitDepth;
   final int? maxLevel;
   final List<VideoRangeType> ranges;
+
+  /// What plays as well as long as it is left as it is. Repackaged, the server has to take out what the device
+  /// does not understand, which it only does for ranges it was not told of.
+  final List<VideoRangeType> rangesInFiles;
+
+  /// Names for this codec in an MP4 that the player does not know. Repackaged, the same video plays.
+  final List<String> refusedTags;
+  final List<RateLimit> rates;
 }
 
 /// What a device can play. Each platform supplies one; shared code reads it

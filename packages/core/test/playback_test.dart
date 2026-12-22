@@ -1162,6 +1162,56 @@ void main() {
       expect(profile.containerProfiles.single.conditions.map(describe), ['NumStreams 32']);
     });
 
+    PlaybackCapabilities capable(VideoSupport video) => PlaybackCapabilities(
+      containers: const ['mkv', 'mp4', 'ts', 'm2ts'],
+      video: [video],
+      audioCodecs: const ['aac'],
+      segmentFormat: SegmentFormat.ts,
+      segmentVideoCodecs: const ['hevc'],
+      segmentAudioCodecs: const ['aac'],
+    );
+    List<CodecProfile> videoRules(VideoSupport video) => [
+      ...mapDeviceProfile(
+        capable(video),
+        maxBitrate: 8000000,
+      ).codecProfiles.where((rule) => rule.type == CodecType.video),
+    ];
+
+    test('asks for repackaged video without what only plays from a file', () {
+      const video = VideoSupport(
+        codec: 'hevc',
+        ranges: [VideoRangeType.sdr, VideoRangeType.hdr10],
+        rangesInFiles: [VideoRangeType.doviWithEL],
+      );
+
+      final rules = videoRules(video);
+
+      expect(rules.map((rule) => rule.container), ['mkv,mp4', 'ts,mpegts,m2ts']);
+      expect(rules.first.conditions.map(describe), contains('VideoRangeType SDR|HDR10|DOVIWithEL'));
+      expect(rules.last.conditions.map(describe), contains('VideoRangeType SDR|HDR10'));
+    });
+
+    test('has files repackaged whose name for the codec the player does not know', () {
+      final rule = videoRules(const VideoSupport(codec: 'hevc', refusedTags: ['dvh1', 'dvhe'])).single;
+
+      final tags = rule.conditions.where((condition) => condition.property == ProfileConditionValue.videoCodecTag);
+      expect(tags.map((condition) => (condition.condition, condition.value)), [
+        (ProfileConditionType.notEquals, 'dvh1'),
+        (ProfileConditionType.notEquals, 'dvhe'),
+      ]);
+    });
+
+    test('limits how many pictures a second by the size of the video', () {
+      const video = VideoSupport(codec: 'hevc', rates: [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)]);
+
+      final [_, small, large] = videoRules(video);
+
+      expect(small.applyConditions.map(describe), ['Width 1']);
+      expect(small.conditions.map(describe), ['VideoFramerate 121']);
+      expect(large.applyConditions.map(describe), ['Width 1921']);
+      expect(large.conditions.map(describe), ['VideoFramerate 61']);
+    });
+
     test('puts what someone prefers first, and leaves out what the device cannot play', () {
       const choices = ConversionChoices(videoCodec: 'av1', audioCodec: 'ac3', maxAudioChannels: 2, maxWidth: 1280);
       const capabilities = PlaybackCapabilities(
