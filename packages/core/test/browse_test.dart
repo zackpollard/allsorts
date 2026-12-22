@@ -68,6 +68,35 @@ void main() {
       expect(shelves.map((shelf) => shelf.id).toSet(), hasLength(4));
     });
 
+    test('shows what was marked among the recommendations, in the same place', () async {
+      final (sut, server) = newSut({
+        'GET /Movies/Recommendations': [
+          {
+            'Items': [
+              {'Id': '1'},
+              {'Id': '2'},
+            ],
+          },
+        ],
+        'GET /Items': newPage(const [
+          {
+            'Id': '2',
+            'UserData': {'Played': true},
+          },
+          {'Id': '1'},
+        ]),
+      });
+      final shelf = (await sut.getSuggestions(films)).last;
+      await shelf.ensure();
+
+      await shelf.refresh(const LibraryChange.marked({'3'}));
+      expect(server.to('/Items'), isEmpty);
+      await shelf.refresh(const LibraryChange.marked({'2'}));
+
+      expect(shelf.items.value!.map((item) => (item.id, item.isPlayed)), [('1', false), ('2', true)]);
+      expect(server.to('/Movies/Recommendations'), hasLength(1));
+    });
+
     test('does without recommendations when the server has none to give', () async {
       final (sut, _) = newSut({'GET /Movies/Recommendations': 500});
 
@@ -166,6 +195,7 @@ void main() {
       });
 
       final shelves = await sut.getUpcoming(series);
+      await Future.wait([for (final shelf in shelves) shelf.ensure()]);
 
       expect(shelves.map((shelf) => (shelf.day, shelf.items.value!.length)), [
         (DateTime(2026, 12, 22), 2),

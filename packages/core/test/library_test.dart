@@ -208,14 +208,20 @@ void main() {
     }
   });
 
-  test('setPlayed tells lists to reload', () async {
+  test('setPlayed tells lists to reload, those with the series of an episode too', () async {
     final (sut, _) = newSut({
-      'POST /UserPlayedItems/m1': {'Played': true},
+      'POST /UserPlayedItems/e1': {'Played': true, 'Key': '77001002'},
     });
 
-    await sut.setPlayed('m1', isPlayed: true);
+    await sut.setPlayed('e1', isPlayed: true);
 
     expect(sut.revision.value, 1);
+    const series = BaseItemDto({
+      'Id': 's1',
+      'Type': 'Series',
+      'UserData': {'Key': '77'},
+    });
+    expect(sut.change.isAbout(const [series]), isTrue);
   });
 
   group('PagedList', () {

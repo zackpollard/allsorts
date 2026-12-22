@@ -256,6 +256,30 @@ void main() {
       expect(sut.isContent, isFalse);
     });
 
+    group('is about a series', () {
+      BaseItemDto newSeries(String key, {String type = 'Series'}) => BaseItemDto({
+        'Id': 's1',
+        'Type': type,
+        'UserData': {'Key': key},
+      });
+      for (final (reason, series, isConcerned) in [
+        ('when one of its episodes was marked', newSeries('77'), true),
+        ('when it is the season of one', newSeries('77001', type: 'Season'), true),
+        ('but not when it was one of another', newSeries('7'), false),
+        ('but not when it is no series', newSeries('77', type: 'Movie'), false),
+      ]) {
+        test(reason, () {
+          final sut = LibraryChange.fromMarks(const {
+            'UserDataList': [
+              {'ItemId': 'e1', 'Key': '77001002'},
+            ],
+          });
+
+          expect(sut.isAbout([series]), isConcerned);
+        });
+      }
+    });
+
     test('reads which libraries changed, or takes it to be any', () {
       const films = BaseItemDto({'Id': 'films'});
       final named = LibraryChange.fromContent(const {

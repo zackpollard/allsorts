@@ -7,7 +7,7 @@ class LibraryChange {
   /// Something was watched or marked, and nobody knows yet what that changed.
   const LibraryChange.watched() : _marked = null, _libraries = const {};
 
-  /// These items were watched or marked.
+  /// These were watched or marked, by id or by [UserItemDataDto.key].
   const LibraryChange.marked(Set<String> this._marked) : _libraries = const {};
 
   /// These libraries gained or lost something.
@@ -18,7 +18,7 @@ class LibraryChange {
   factory LibraryChange.fromMarks(Object? data) => switch (data) {
     {'UserDataList': final List<Object?> marks} => LibraryChange.marked({
       for (final mark in marks)
-        if (mark case {'ItemId': final String id}) _normalize(id),
+        if (mark case {'ItemId': final String id}) ...[_normalize(id), if (mark case {'Key': final String key}) key],
     }),
     _ => const LibraryChange.anything(),
   };
@@ -35,6 +35,9 @@ class LibraryChange {
   final Set<String>? _marked;
   final Set<String>? _libraries;
 
+  /// Behind the key of a series come its season and episode, three digits each.
+  static final _isPartOf = RegExp(r'^\d{3}(\d{3})?$');
+
   static String _normalize(String id) => id.replaceAll('-', '');
 
   /// Whether nothing at all is known.
@@ -44,7 +47,16 @@ class LibraryChange {
 
   bool isIn(BaseItemDto library) => _libraries?.contains(library.id) ?? true;
 
-  bool isAbout(Iterable<BaseItemDto> items) => _marked == null || items.any((item) => _marked.contains(item.id));
+  /// A series counts too when it is about one of its episodes, because it says how many are left.
+  bool isAbout(Iterable<BaseItemDto> items) =>
+      _marked == null || items.any((item) => _marked.contains(item.id) || _hasPart(item, _marked));
+
+  static bool _hasPart(BaseItemDto item, Set<String> marked) {
+    final key = item.userData?.key;
+    return key != null &&
+        const {BaseItemKind.series, BaseItemKind.season}.contains(item.type) &&
+        marked.any((mark) => mark.startsWith(key) && _isPartOf.hasMatch(mark.substring(key.length)));
+  }
 
   LibraryChange operator +(LibraryChange other) =>
       LibraryChange._(_join(_marked, other._marked), _join(_libraries, other._libraries));

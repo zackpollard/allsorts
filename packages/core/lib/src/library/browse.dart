@@ -112,7 +112,7 @@ class Browse {
     }
     return [
       for (final MapEntry(key: day, value: items) in days.entries)
-        Shelf.of(items, id: day.toIso8601String(), kind: ShelfKind.day, day: day),
+        _shelf(ShelfKind.day, id: day.toIso8601String(), day: day, load: _source.keep(() async => items)),
     ];
   }
 
@@ -183,18 +183,18 @@ class Browse {
       );
       return [
         for (final (index, recommendation) in recommendations.indexed)
-          Shelf.of(
-            recommendation.items,
-            // Two can be about the same film.
-            id: 'recommendation $index',
-            name: recommendation.baselineItemName,
-            kind: switch (recommendation.recommendationType) {
+          _shelf(
+            switch (recommendation.recommendationType) {
               RecommendationType.similarToLikedItem => ShelfKind.becauseLiked,
               RecommendationType.hasDirectorFromRecentlyPlayed ||
               RecommendationType.hasLikedDirector => ShelfKind.directedBy,
               RecommendationType.hasActorFromRecentlyPlayed || RecommendationType.hasLikedActor => ShelfKind.starring,
               _ => ShelfKind.becauseWatched,
             },
+            // Two can be about the same film.
+            id: 'recommendation $index',
+            name: recommendation.baselineItemName,
+            load: _source.keep(() async => recommendation.items),
           ),
       ];
     } on Exception catch (error, stack) {
@@ -219,6 +219,7 @@ class Browse {
     BaseItemDto? view,
     ItemQuery? all,
     int? limit,
+    DateTime? day,
     bool isLazy = false,
   }) => Shelf(
     id: id ?? kind.name,
@@ -227,6 +228,7 @@ class Browse {
     view: view,
     all: all,
     limit: limit,
+    day: day,
     isLazy: isLazy,
     load: load,
     logger: _logger,

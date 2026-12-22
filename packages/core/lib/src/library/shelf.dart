@@ -48,17 +48,19 @@ class Shelf {
     this.all,
     this.programmes,
     this.limit,
+    this.day,
     this.isLazy = false,
   }) : _load = load,
        _logger = logger,
-       _given = null,
-       day = null;
+       _given = null;
 
-  /// For items that came with something else.
-  Shelf.of(List<BaseItemDto> items, {required this.id, required this.kind, this.name, this.day})
+  /// For items that someone else keeps up to date.
+  Shelf.of(List<BaseItemDto> items, {required this.id, required this.kind})
     : _load = null,
       _logger = null,
       _given = items,
+      name = null,
+      day = null,
       view = null,
       all = null,
       programmes = null,
@@ -155,7 +157,12 @@ class Shelf {
       ShelfKind.libraries || ShelfKind.libraryButtons => false,
       ShelfKind.onNow || ShelfKind.programmes => change.isAnything,
       ShelfKind.latest => isShown || change.isIn(view!),
-      ShelfKind.genre || ShelfKind.suggestions => isShown,
+      ShelfKind.genre ||
+      ShelfKind.suggestions ||
+      ShelfKind.becauseWatched ||
+      ShelfKind.becauseLiked ||
+      ShelfKind.directedBy ||
+      ShelfKind.starring => isShown,
       ShelfKind.itemKind when !all!.filters.contains(ItemFilter.isFavorite) => isShown || change.isContent,
       ShelfKind.recordings || ShelfKind.recorded || ShelfKind.day => isShown || change.isContent,
       ShelfKind.recordingFolders => change.isContent,
