@@ -53,6 +53,14 @@ namespace Runner
             {
                 facts["panelWidth"] = width;
             }
+            if (Information.TryGetValue("com.samsung/featureconf/hdr_support", out bool hasHdr))
+            {
+                facts["hasHdr"] = hasHdr;
+            }
+            if (Information.TryGetValue("com.samsung/featureconf/product.hdr10plus_support", out bool hasHdr10Plus))
+            {
+                facts["hasHdr10Plus"] = hasHdr10Plus;
+            }
             return facts;
         }
 

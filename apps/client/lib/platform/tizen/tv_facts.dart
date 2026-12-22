@@ -14,11 +14,22 @@ class TvDecoders {
 
 /// What a TV says about itself. Null means that it did not say.
 class TvFacts {
-  const TvFacts({this.platformVersion = '', this.panelWidth, this.decoders});
+  const TvFacts({this.platformVersion = '', this.panelWidth, this.hasHdr, this.hasHdr10Plus, this.decoders});
+
+  TvFacts.of(Map<String, Object?> description, {this.decoders})
+    : platformVersion = description['platformVersion'] as String? ?? '',
+      panelWidth = description['panelWidth'] as int?,
+      hasHdr = description['hasHdr'] as bool?,
+      hasHdr10Plus = description['hasHdr10Plus'] as bool?;
 
   final String platformVersion;
   final int? panelWidth;
+  final bool? hasHdr;
+  final bool? hasHdr10Plus;
   final TvDecoders? decoders;
+
+  /// Samsung's list says no to HDR where nobody filled it in, and then yes to HDR10+ all the same.
+  bool get isWithoutHdr => hasHdr == false && hasHdr10Plus != true;
 }
 
 /// The TV itself, reached through `tizen/App.cs`, because only the .NET side can ask it.

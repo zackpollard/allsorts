@@ -41,13 +41,7 @@ class TizenPlatform implements ClientPlatform {
     return TizenPlatform._(
       deviceName: 'Samsung TV $model'.trim(),
       store: store,
-      capabilities: tizenCapabilities(
-        TvFacts(
-          platformVersion: facts['platformVersion'] as String? ?? '',
-          panelWidth: facts['panelWidth'] as int?,
-          decoders: decoders,
-        ),
-      ),
+      capabilities: tizenCapabilities(TvFacts.of(facts, decoders: decoders)),
     );
   }
 

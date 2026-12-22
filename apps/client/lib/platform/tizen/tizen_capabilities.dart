@@ -16,6 +16,10 @@ const _hdr = [
   VideoRangeType.doviWithSDR,
 ];
 
+/// Nothing may stand beside it. As soon as there is a second one, the server hands out Dolby Vision as it is
+/// instead of converting it.
+const _sdr = [VideoRangeType.sdr];
+
 /// Here the TV passes over what it does not understand.
 const _hdrInFiles = [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus, VideoRangeType.doviInvalid];
 const _doviTags = ['dvh1', 'dvhe'];
@@ -82,9 +86,10 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
         if (decoders.sound.contains(name)) codec,
     ..._softwareSound,
   ];
+  final hasHdr = !facts.isWithoutHdr;
   final video = decoders == null
-      ? _publishedVideo(isFullHd: (facts.panelWidth ?? _uhd.width) <= _fullHd.width)
-      : [for (final codec in _videoNames.keys) ?_decodedVideo(codec, decoders.video)];
+      ? _publishedVideo(isFullHd: (facts.panelWidth ?? _uhd.width) <= _fullHd.width, hasHdr: hasHdr)
+      : [for (final codec in _videoNames.keys) ?_decodedVideo(codec, decoders.video, hasHdr: hasHdr)];
   final videoCodecs = {for (final support in video) support.codec};
   return PlaybackCapabilities(
     containers: const ['mkv', 'mp4', 'm4v', 'mov', 'ts', 'mpegts', 'm2ts', 'webm', 'avi'],
@@ -105,7 +110,7 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
 }
 
 /// Null when the TV decodes none of it.
-VideoSupport? _decodedVideo(String codec, Set<VideoQuestion> accepted) {
+VideoSupport? _decodedVideo(String codec, Set<VideoQuestion> accepted, {required bool hasHdr}) {
   bool can(({int width, int height}) size, int bits, int perSecond) => accepted.contains((
     codec: _videoNames[codec]!,
     bits: bits,
@@ -126,6 +131,7 @@ VideoSupport? _decodedVideo(String codec, Set<VideoQuestion> accepted) {
     codec,
     size: size,
     bits: bits,
+    hasHdr: hasHdr,
     rates: [
       (above: 0, perSecond: fastest(_fullHd)),
       if (size.width > _fullHd.width) (above: _fullHd.width, perSecond: fastest(size)),
@@ -133,28 +139,33 @@ VideoSupport? _decodedVideo(String codec, Set<VideoQuestion> accepted) {
   );
 }
 
-List<VideoSupport> _publishedVideo({required bool isFullHd}) => [
+List<VideoSupport> _publishedVideo({required bool isFullHd, required bool hasHdr}) => [
   for (final (codec, bits) in const [('h264', 8), ('hevc', 10), ('av1', 10), ('vp9', 10)])
-    _videoSupport(codec, size: isFullHd ? _fullHd : _uhd, bits: bits),
-  for (final codec in const ['mpeg2video', 'mpeg4', 'vc1']) _videoSupport(codec, size: _fullHd, bits: 8),
+    _videoSupport(codec, size: isFullHd ? _fullHd : _uhd, bits: bits, hasHdr: hasHdr),
+  for (final codec in const ['mpeg2video', 'mpeg4', 'vc1'])
+    _videoSupport(codec, size: _fullHd, bits: 8, hasHdr: hasHdr),
 ];
 
 VideoSupport _videoSupport(
   String codec, {
   required ({int width, int height}) size,
   required int bits,
+  required bool hasHdr,
   List<RateLimit> rates = const [],
-}) => VideoSupport(
-  codec: codec,
-  maxWidth: size.width,
-  maxHeight: size.height,
-  maxBitDepth: bits,
-  maxLevel: _levelOf(codec, isFullHd: size.width <= _fullHd.width),
-  ranges: bits > 8 ? _hdr : const [VideoRangeType.sdr],
-  rangesInFiles: codec == 'hevc' && bits > 8 ? _hdrInFiles : const [],
-  refusedTags: codec == 'hevc' ? _doviTags : const [],
-  rates: rates,
-);
+}) {
+  final isHdr = hasHdr && bits > 8;
+  return VideoSupport(
+    codec: codec,
+    maxWidth: size.width,
+    maxHeight: size.height,
+    maxBitDepth: bits,
+    maxLevel: _levelOf(codec, isFullHd: size.width <= _fullHd.width),
+    ranges: isHdr ? _hdr : _sdr,
+    rangesInFiles: isHdr && codec == 'hevc' ? _hdrInFiles : const [],
+    refusedTags: codec == 'hevc' ? _doviTags : const [],
+    rates: rates,
+  );
+}
 
 /// The highest level of its standard that a TV of this size has to decode. HEVC files often claim more than
 /// they need, so where the size is no concern, all of its levels are fine.

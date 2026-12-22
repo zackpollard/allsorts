@@ -207,6 +207,24 @@ void main() {
       expect(ranges, isNot(contains(VideoRangeType.dovi)));
     });
 
+    for (final (hdr, hdr10Plus, isTaken) in [
+      (true, null, true),
+      (null, null, true),
+      (false, true, true),
+      (false, null, false),
+      (false, false, false),
+    ]) {
+      test('${isTaken ? 'takes' : 'has converted'} HDR when the TV says $hdr to it and $hdr10Plus to HDR10+', () {
+        final capabilities = tizenCapabilities(TvFacts(hasHdr: hdr, hasHdr10Plus: hdr10Plus));
+
+        for (final codec in ['hevc', 'av1', 'vp9']) {
+          final video = find(capabilities, codec)!;
+          expect(video.ranges, isTaken ? contains(VideoRangeType.hdr10) : [VideoRangeType.sdr]);
+          expect(video.rangesInFiles, isTaken && codec == 'hevc' ? isNotEmpty : isEmpty);
+        }
+      });
+    }
+
     for (final (panel, width) in [(null, 3840), (3840, 3840), (7680, 3840), (1920, 1920), (1366, 1920)]) {
       test('goes by what Samsung publishes when a TV with a panel of $panel does not answer', () {
         final capabilities = tizenCapabilities(TvFacts(panelWidth: panel));
