@@ -37,6 +37,9 @@ class FakeSession implements PlayerSession {
 
   /// Where jumps really ended.
   final landings = <Duration>[];
+
+  /// While the player is on its way.
+  void Function()? onSeek;
   bool isClosed = false;
 
   bool get isConverted => uri.path.endsWith('.m3u8');
@@ -70,6 +73,7 @@ class FakeSession implements PlayerSession {
   @override
   Future<void> seek(Duration target) async {
     log.add('seek ${target.inSeconds}');
+    onSeek?.call();
     await holdSeek?.future;
     if (!canSeek) {
       throw const PlayerException('No answer from the player');

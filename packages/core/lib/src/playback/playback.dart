@@ -246,6 +246,9 @@ class Playback {
   bool _isTicking = false;
   DateTime? _movedAt;
 
+  /// When the player last said where it is, or got to where it was sent. Before that the picture may have stood still.
+  DateTime? _seenAt;
+
   /// How long the picture has moved since the player was opened, wherever that was in the video.
   Duration _watched = Duration.zero;
   DateTime? _reportedAt;
@@ -372,7 +375,7 @@ class Playback {
       return _open();
     }
 
-    _movedAt = _now();
+    _movedAt = _seenAt = _now();
     _set(phase: PlaybackPhase.playing);
     _showSubtitle();
     await _command((session) => session.play());
@@ -507,8 +510,14 @@ class Playback {
       _movedAt = _now();
       _noteJump(session!, to: next);
       final hasArrived = await _command((session) => session.seek(next));
+      if (session != _session) {
+        return;
+      }
+
       _logger.debug('Seek to $next took ${_now().difference(_movedAt!).inMilliseconds} ms');
-      if (!hasArrived && session == _session && _seekTarget == null) {
+      // On its way there the picture could not move.
+      _movedAt = _seenAt = _now();
+      if (!hasArrived && _seekTarget == null) {
         if (_canRepackage) {
           return _repackage('refuses to go to $next');
         }
@@ -549,8 +558,8 @@ class Playback {
     return _jump == null ? isBefore && !state.value.isGrowing : (isBefore || isAfter) && _canRepackage;
   }
 
-  /// How far the picture should have come since it was last seen to move.
-  Duration get _played => _now().difference(_movedAt!) * _pace;
+  /// How far the picture can have come since it was last seen.
+  Duration get _played => _now().difference(_seenAt!) * _pace;
 
   /// Whether a jump back ended at the next place where a picture can start, instead of the one before. In some videos
   /// those are ten seconds apart, and going back by ten again and again would lead nowhere.
@@ -919,7 +928,7 @@ class Playback {
     if (isNews && current != position.value) {
       _moved += current - position.value;
       position.value = current;
-      _watched += _now().difference(_movedAt!);
+      _watched += _now().difference(_seenAt!);
       _movedAt = _now();
       if (_jump case (:final watched, to: _, at: _, arrival: _) when _watched - watched >= landedAfter) {
         _jump = null;
@@ -931,6 +940,7 @@ class Playback {
       _showSubtitle(ahead > Duration.zero && ahead < subtitleLookahead ? _shownAt : current);
     }
     if (current != null) {
+      _seenAt = _now();
       unawaited(_checkLook(session));
       unawaited(_followRange(session));
     }
@@ -1136,7 +1146,7 @@ class Playback {
     }
 
     _isStarted = true;
-    _startedAt = _movedAt = _reportedAt = _now();
+    _startedAt = _movedAt = _seenAt = _reportedAt = _now();
     _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
     unawaited(_reporter.start(_snapshot(_plan!)));
     unawaited(_applySpeed());

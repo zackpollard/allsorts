@@ -132,6 +132,22 @@ void main() {
         });
       }
 
+      test('is made in a repackaged one when the picture moved for less time than the jump took', () async {
+        final ctx = await play();
+        ctx.player.current
+          ..arrival = (received: 0, buffered: null)
+          ..onSeek = () => ctx.now = ctx.now.add(const Duration(milliseconds: 900));
+        await ctx.sut.seekTo(_minute * 10);
+        ctx.player.current.position += const Duration(milliseconds: 40);
+
+        await ctx.advance(_moment, isMoving: false);
+        await ctx.advance(stallLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.player.current.isConverted, isTrue);
+        expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
+      });
+
       for (final (name, received, moved) in [
         ('the line is too slow', enough ~/ 2, Duration.zero),
         ('nobody knows what comes in', null, Duration.zero),
@@ -251,6 +267,37 @@ void main() {
       });
     }
 
+    test('gets further back with every press, also when each jump takes nine seconds', () async {
+      final ctx = await play();
+      await ctx.advance(const Duration(seconds: 42));
+      ctx.player.current.onSeek = () => ctx.now = ctx.now.add(const Duration(seconds: 9));
+
+      final places = <int>[];
+      for (var press = 0; press < 4; press++) {
+        await ctx.sut.seekBy(-const Duration(seconds: 10));
+        await settle(ctx);
+        places.add(ctx.player.current.landings.last.inSeconds);
+      }
+
+      expect(places, [30, 20, 10, 0]);
+    });
+
+    test('gets there too when the player shows the wanted place for a while before it moves', () async {
+      final ctx = await play();
+      await ctx.advance(const Duration(seconds: 42));
+      await ctx.sut.seekTo(const Duration(seconds: 32));
+      final landing = ctx.player.current.position;
+
+      ctx.player.current.position = const Duration(seconds: 32);
+      for (var tick = 0; tick < 16; tick++) {
+        await ctx.advance(_moment, isMoving: false);
+      }
+      ctx.player.current.position = landing;
+      await settle(ctx);
+
+      expect(ctx.player.current.landings.map((landing) => landing.inSeconds), [40, 30]);
+    });
+
     test('misses nothing of a video that goes on where someone stopped', () async {
       final ctx = await play(from: const Duration(seconds: 104));
 
@@ -269,6 +316,19 @@ void main() {
 
       expect(ctx.player.current.landings.map((landing) => landing.inSeconds), [60]);
     });
+  });
+
+  test('a jump that takes the server long is not taken for a picture that stands still', () async {
+    final ctx = TestContext(isDirect: false);
+    await ctx.sut.start(ctx.item);
+    await ctx.advance(_minute);
+    ctx.player.current.onSeek = () => ctx.now = ctx.now.add(const Duration(seconds: 20));
+
+    await ctx.sut.seekTo(_minute * 10);
+    await ctx.advance(_moment, isMoving: false);
+
+    expect(ctx.notices, isEmpty);
+    expect(ctx.player.sessions, hasLength(1));
   });
 
   test('a jump in a video that the server makes may end elsewhere', () async {
