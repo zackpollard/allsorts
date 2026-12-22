@@ -111,6 +111,10 @@ abstract final class AppIcons {
   static const playing = IconData(0xe2e3, fontFamily: _family);
   static const statistics = IconData(0xe083, fontFamily: _family);
   static const brightness = IconData(0xe10f, fontFamily: _family);
+  static const onItsWay = IconData(0xe095, fontFamily: _family);
+  static const partlyThere = IconData(0xf04d8, fontFamily: _family);
+  static const ticked = IconData(0xe157, fontFamily: _family);
+  static const unticked = IconData(0xe158, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }

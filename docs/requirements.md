@@ -457,6 +457,19 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** press the button of a film with a trailer on the server, and of one with a link only. Watch the second for two minutes as someone with a PIN, go back, and press a key. Press the button without the internet.
 
+## Finding what is not there
+
+With Seerr, which whoever runs the server sets up beside it, people ask for films and series that the library does not have. Clients call it "Discover" and "Requests"; the name Seerr appears only where it is connected.
+
+### REQ-8: seasons
+
+- Nothing is ticked beforehand. Seasons that are there, partly there or requested are marked and cannot be ticked. Specials come last and only where the server takes them.
+- The limit is kept while ticking, because Seerr refuses a request that is too large as a whole.
+- More seasons for a request that still waits are added to it.
+- From the page of a series in the library, the seasons that are missing can be requested.
+
+**Check:** request two seasons of a series that has five, with three left. Add another before it is approved, and see one request. Open a series of which the library has two seasons.
+
 ## Photos and books
 
 ### PHO-1: looking at photos
