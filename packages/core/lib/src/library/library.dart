@@ -134,7 +134,7 @@ class Library {
       return next.items.first;
     }
 
-    return (await _client.show.getEpisodes(seriesId: seriesId, limit: 1)).items.firstOrNull;
+    return (await _client.show.getEpisodes(seriesId: seriesId, isMissing: false, limit: 1)).items.firstOrNull;
   }
 
   /// What plays after an item that was started by itself: for an episode, the later ones.

@@ -160,6 +160,18 @@ void main() {
     });
   });
 
+  test('getSeriesNextUp offers the first episode there is a file of when nothing is next', () async {
+    final (sut, server) = newSut({
+      'GET /Shows/NextUp': newPage(const []),
+      'GET /Shows/s1/Episodes': newPage([
+        {'Id': 'e1'},
+      ]),
+    });
+
+    expect((await sut.getSeriesNextUp('s1'))?.id, 'e1');
+    expect(server.to('/Shows/s1/Episodes').single.uri.queryParameters['isMissing'], 'false');
+  });
+
   test('search does not ask the server about blank text', () async {
     final (sut, server) = newSut(const {});
 
