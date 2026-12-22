@@ -163,9 +163,13 @@ Measured with recordings of real channels, replayed at the speed they came in th
 | New Client Buffer 5 or 10 | 6.9 s | 8.1 s | 17.9 s |
 | Back within a Channel Shutdown Delay of 20 s, New Client Buffer 10 | 0.4 s | 0.3 s | 2.8 s |
 
+Real channels were played on the Frame afterwards, for over a minute each. The HD and the news channel never stood still. The film channel did twice in its first half minute, 5 seconds in all, because its video can only be cut every 10 seconds.
+
 Dispatcharr collects about 1 MB before it lets the first viewer in. With a New Client Buffer of 0 that viewer starts after it, and waits for as much again. A channel that is kept open uses one of the provider's connections for that long.
 
 ## Feature plan
+
+What is there already, compared with the official app: [parity.md](parity.md).
 
 Each phase ends with something usable on the TV.
 
