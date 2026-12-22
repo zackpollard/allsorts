@@ -205,6 +205,37 @@ void main() {
       expect(ctx.entries, ['e2']);
     });
 
+    test('goes on when someone looks at another page meanwhile', () async {
+      final ctx = await _newContext();
+      final slow = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = slow;
+
+      await ctx.play({
+        'ItemIds': ['e1'],
+      });
+      await ctx.obey('DisplayContent', {'ItemId': 'e3'});
+      slow.complete({
+        'Items': [ctx.server.answers['GET /Items/e1']],
+      });
+      await pumpEventQueue();
+
+      expect(ctx.playing.playing, 'e1');
+    });
+
+    test('is not followed by a page asked for before it', () async {
+      final ctx = await _newContext();
+      final film = ctx.server.answers['GET /Items/e3'];
+      final slow = Completer<Object?>();
+      ctx.server.answers['GET /Items/e3'] = slow;
+
+      await ctx.obey('DisplayContent', {'ItemId': 'e3'});
+      await ctx.obey('PlayTrailers', {'ItemId': 'e1'});
+      slow.complete(film);
+      await pumpEventQueue();
+
+      expect(ctx.screen.log, isNot(contains('show e3')));
+    });
+
     test('says so when the server cannot be asked', () async {
       final ctx = await _newContext();
       ctx.server.answers['GET /Items'] = const ServerUnreachable('');

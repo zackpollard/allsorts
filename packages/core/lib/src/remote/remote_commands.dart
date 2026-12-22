@@ -118,8 +118,9 @@ class RemoteCommands {
   RemoteScreen? _screen;
   List<void Function()> _stops = const [];
 
-  /// Counts what was asked for, so that a slow answer to an old wish does not replace a newer one.
-  int _wishes = 0;
+  /// Count what was asked for, so that a slow answer to an old wish does not replace a newer one.
+  int _plays = 0;
+  int _pages = 0;
   final _announcement = Retry();
 
   Playback get _playback => _player.playback;
@@ -194,12 +195,12 @@ class RemoteCommands {
   }
 
   Future<void> _playNow(PlayRequest request) async {
-    final wish = ++_wishes;
+    final play = ++_plays;
     final asked = request.itemIds;
     // Whole libraries can be sent, and the server spells them out.
     final (ids, wanted) = takeAround(asked, (request.startIndex ?? 0).clamp(0, asked.length - 1));
     final items = await _library.getItems(ids);
-    if (wish != _wishes) {
+    if (play != _plays) {
       return;
     }
 
@@ -328,15 +329,16 @@ class RemoteCommands {
     }
   }
 
-  /// Never in front of a video: whoever is browsing on the phone may not be the one watching.
+  /// Never in front of a video: whoever is browsing on the phone may not be the one watching. Nor in place of
+  /// what was asked to play since.
   Future<void> _show(String itemId) async {
     if (itemId.isEmpty || _isShowingVideo) {
       return;
     }
 
-    final wish = ++_wishes;
+    final wish = (++_pages, _plays);
     final item = await _library.getItem(itemId);
-    if (wish == _wishes && !_isShowingVideo) {
+    if (wish == (_pages, _plays) && !_isShowingVideo) {
       _screen?.show(item);
     }
   }
@@ -358,9 +360,9 @@ class RemoteCommands {
   }
 
   Future<void> _playTrailers(String itemId) async {
-    final wish = ++_wishes;
+    final play = ++_plays;
     final trailers = await _client.library.getLocalTrailers(itemId: itemId);
-    if (wish != _wishes) {
+    if (play != _plays) {
       return;
     }
 
