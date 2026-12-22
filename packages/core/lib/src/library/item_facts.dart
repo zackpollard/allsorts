@@ -111,6 +111,18 @@ extension ItemFacts on BaseItemDto {
 extension VersionFacts on MediaSourceInfo {
   MediaStream? get videoStream => mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
 
+  /// The width of the picture over its height, as it is meant to look, from what the server writes as "16:9" or
+  /// "2.40:1". Null when it does not say, and for a picture that is turned, where it means the one before turning.
+  double? get aspectRatio {
+    final video = videoStream;
+    final sides = [...?video?.aspectRatio?.split(':').map(double.tryParse)];
+    final isTurned = (video?.rotation ?? 0) % 180 != 0;
+    return switch (sides) {
+      [final double width, final double height] when width > 0 && height > 0 && !isTurned => width / height,
+      _ => null,
+    };
+  }
+
   /// Subtitles in files beside the video.
   List<MediaStream> get subtitleFiles => [
     ...mediaStreams.where((stream) => stream.type == MediaStreamType.subtitle && (stream.isExternal ?? false)),

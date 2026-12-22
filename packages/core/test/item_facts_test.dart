@@ -31,6 +31,30 @@ void main() {
     expect(const BaseItemDto({}).unplayedCount, 0);
   });
 
+  for (final (text, rotation, shape) in [
+    ('16:9', null, 16 / 9),
+    ('2.40:1', 0, 2.4),
+    ('1.85:1', 180, 1.85),
+    ('16:9', 90, null),
+    ('16:9', -90, null),
+    ('0:1', null, null),
+    ('4:0', null, null),
+    ('wide', null, null),
+    ('', null, null),
+    (null, null, null),
+  ]) {
+    test('the picture has the shape $shape when the server says "$text", turned by $rotation', () {
+      final source = MediaSourceInfo({
+        'MediaStreams': [
+          {'Type': 'Audio'},
+          {'Type': 'Video', 'AspectRatio': text, 'Rotation': rotation},
+        ],
+      });
+
+      expect(source.aspectRatio, shape);
+    });
+  }
+
   test('only an episode without a file is missing', () {
     expect(const BaseItemDto({'Type': 'Episode', 'LocationType': 'Virtual'}).isMissing, isTrue);
     expect(const BaseItemDto({'Type': 'Episode', 'LocationType': 'FileSystem'}).isMissing, isFalse);

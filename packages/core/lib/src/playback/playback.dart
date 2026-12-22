@@ -828,7 +828,7 @@ class Playback {
           return null;
         }
 
-        final opened = await _openPlayer(plan.uri);
+        final opened = await _openPlayer(plan);
         if (!isStale()) {
           return opened;
         }
@@ -923,19 +923,21 @@ class Playback {
     }
   }
 
-  Future<PlayerSession> _openPlayer(Uri uri) async {
+  Future<PlayerSession> _openPlayer(PlaybackPlan plan) async {
     _openedAt = position.value;
     final relay = _relay;
+    final aspectRatio = plan.source.aspectRatio;
     if (relay == null || !state.value.isGrowing) {
-      return _player.open(uri);
+      return _player.open(plan.uri, aspectRatio: aspectRatio);
     }
 
     return GrowingSession(
-      uri: uri,
+      uri: plan.uri,
       player: _player,
       relay: relay,
       canPlayerSeek: _planner.canSeekGrowing,
       piecesAhead: _planner.piecesAhead,
+      aspectRatio: aspectRatio,
       now: _now,
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
       from: state.value.isLive ? null : _openedAt,

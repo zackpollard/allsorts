@@ -21,6 +21,7 @@ class GrowingSession implements PlayerSession {
     required DateTime Function() now,
     this.canPlayerSeek = false,
     this.piecesAhead,
+    this.aspectRatio,
     Duration? from,
   }) : _uri = uri,
        _player = player,
@@ -38,6 +39,9 @@ class GrowingSession implements PlayerSession {
 
   /// See [PlaybackCapabilities.piecesAhead].
   final int? piecesAhead;
+
+  /// See [VideoPlayer.open].
+  final double? aspectRatio;
 
   /// Null joins in as the first piece comes.
   final Duration? _from;
@@ -366,7 +370,7 @@ class GrowingSession implements PlayerSession {
     unawaited(_innerEvents?.cancel());
     await old?.close();
     _requireOpen();
-    final inner = await _player.open(uri, startBuffer: growingStartBuffer);
+    final inner = await _player.open(uri, startBuffer: growingStartBuffer, aspectRatio: aspectRatio);
     if (_isClosed) {
       await inner.close();
       _requireOpen();

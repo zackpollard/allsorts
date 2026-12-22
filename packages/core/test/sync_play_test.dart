@@ -53,7 +53,7 @@ class _ClockPlayer implements VideoPlayer {
   _ClockSession get current => sessions.last;
 
   @override
-  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
     await _wait(openTime);
     if (isBroken) {
       throw const PlayerException('broken');

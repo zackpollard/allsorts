@@ -129,6 +129,7 @@ class FakePlayer implements VideoPlayer {
   int openFailures = 0;
   bool canSetSpeed = true;
   Duration? startBuffer;
+  double? aspectRatio;
   PictureShape shape = PictureShape.fit;
   VideoRangeType? shownRange;
 
@@ -138,13 +139,14 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
     if (openFailures > 0) {
       openFailures--;
       throw const PlayerException('No player');
     }
 
     this.startBuffer = startBuffer;
+    this.aspectRatio = aspectRatio;
     final session = FakeSession(uri, this)
       ..position = startsAt
       ..canSeek = canSeek;
@@ -293,6 +295,14 @@ void main() {
           containsPair('SubtitleStreamIndex', -1),
         ),
       );
+    });
+
+    test('tells the player which shape the picture is meant to have', () async {
+      final ctx = TestContext(video: const {'Codec': 'h264', 'AspectRatio': '16:9'});
+
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.player.aspectRatio, 16 / 9);
     });
 
     test('plays the version whose position it was given, not the one the server lists first', () async {

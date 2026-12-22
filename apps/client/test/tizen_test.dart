@@ -192,6 +192,16 @@ Inter-|   Receive                                                |  Transmit
     expect(player.log.where((entry) => entry.startsWith('picture')), hasLength(2));
   });
 
+  test('the picture gets the shape the server knows of, not that of its pixels', () async {
+    TizenPlayerSession(1, onPicture: (_) {}, shape: shape, aspectRatio: 16 / 9);
+
+    player.events.add(tizen.VideoEvent(eventType: tizen.VideoEventType.initialized, size: const Size(720, 576)));
+
+    final screen = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first.physicalSize;
+    final height = (screen.width * 9 / 16).round();
+    expect(player.log.last, 'picture 0 ${((screen.height - height) / 2).round()} ${screen.width.round()} $height');
+  });
+
   group('tizenCapabilities', () {
     for (final (version, limit) in [('5.5', 32), ('6.0', 32), ('6.5', null), ('10.0', null), ('', 32)]) {
       test('allows ${limit ?? 'any number of'} tracks on version "$version"', () {

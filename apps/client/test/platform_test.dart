@@ -218,6 +218,24 @@ void main() {
     });
   });
 
+  group('displaySize', () {
+    const wide = 16 / 9;
+    for (final (name, stored, aspectRatio, shown) in [
+      ('a DVD from Europe', const Size(720, 576), wide, const Size(1024, 576)),
+      ('a DVD from America', const Size(720, 480), wide, const Size(480 * wide, 480)),
+      ('an old programme', const Size(720, 576), 4 / 3, const Size(768, 576)),
+      ('an HD broadcast', const Size(1440, 1080), wide, const Size(1920, 1080)),
+      ('a DVD the server has converted', const Size(1024, 576), wide, const Size(1024, 576)),
+      ('a film whose shape is rounded', const Size(1920, 804), 2.4, const Size(1920, 804)),
+      ('a video of unknown shape', const Size(720, 576), null, const Size(720, 576)),
+      ('a video of unknown size', Size.zero, wide, Size.zero),
+    ]) {
+      test('is right for $name', () {
+        expect(displaySize(stored, aspectRatio: aspectRatio), within(distance: 0.01, from: shown));
+      });
+    }
+  });
+
   group('pictureArea', () {
     const screen = Size(1920, 1080);
     for (final (picture, area) in [

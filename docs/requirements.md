@@ -198,6 +198,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** in a dark room, play a film in HDR10 with white subtitles, and open the menu. Compare with an ordinary film. Change the brightness while the film plays.
 
+### PLY-10: the shape of the picture
+
+- The picture has the shape it was made for. The pixels of DVDs, of channels in standard definition and of some in HD are not square: 720 × 576 can mean 16:9 as well as 4:3.
+- Players and files count pixels. Where the server names another shape, and the two differ by more than 5 %, the server is right. Below that it is only rounding.
+- A stream the server has converted may have square pixels already, or not. Comparing with the size that the player reports gets both right.
+- This holds for files, channels and running recordings, in each of the picture sizes, and for the frame that is left free for the picture.
+
+**Check:** play a DVD in 16:9 and one in 4:3, a channel in standard definition, and a broadcast with 1440 × 1080 pixels. A circle has to be round in each, also at a lower quality. A film in 2.40:1 has bars above and below, and no thin line at its edges.
+
 ## Music
 
 ### MUS-1: music goes on while someone does something else

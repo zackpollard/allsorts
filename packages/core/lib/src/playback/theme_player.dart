@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../library/item_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
@@ -201,7 +202,7 @@ class ThemePlayer {
           return null;
         }
 
-        final opened = await _player.open(_uriOf(item));
+        final opened = await _player.open(_uriOf(item), aspectRatio: item.mediaSources.first.aspectRatio);
         if (!isStale()) {
           _ownerId = ownerId;
           _volume = 0;

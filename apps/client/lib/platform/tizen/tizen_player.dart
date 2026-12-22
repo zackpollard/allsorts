@@ -23,7 +23,7 @@ class TizenVideoPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
     _pictureSize.value = null;
     try {
       final id = await tizen.VideoPlayerPlatform.instance.create(
@@ -38,6 +38,7 @@ class TizenVideoPlayer implements VideoPlayer {
         id!,
         onPicture: (size) => _pictureSize.value = size,
         shape: _shape,
+        aspectRatio: aspectRatio,
         // Only what is still being made says how much to wait for. Of some channels, the first of it comes late.
         prepareLimit: startBuffer == null ? defaultPrepareLimit : growingWaitLimit,
       );
@@ -52,6 +53,7 @@ class TizenPlayerSession implements PlayerSession {
     this._id, {
     required ValueChanged<Size> onPicture,
     required ValueListenable<PictureShape> shape,
+    this.aspectRatio,
     this.prepareLimit = defaultPrepareLimit,
   }) : _onPicture = onPicture,
        _shape = shape {
@@ -64,6 +66,9 @@ class TizenPlayerSession implements PlayerSession {
   static const _seekTimeout = Duration(seconds: 20);
 
   final int _id;
+
+  /// See [VideoPlayer.open].
+  final double? aspectRatio;
 
   /// How long a video may take to be ready.
   final Duration prepareLimit;
@@ -210,7 +215,7 @@ class TizenPlayerSession implements PlayerSession {
   void _onEvent(tizen.VideoEvent event) {
     switch (event.eventType) {
       case tizen.VideoEventType.initialized:
-        _picture = event.size ?? Size.zero;
+        _picture = displaySize(event.size ?? Size.zero, aspectRatio: aspectRatio);
         _onPicture(_picture!);
         _placePicture();
         if (!_ready.isCompleted) {
@@ -245,6 +250,17 @@ class TizenPlayerSession implements PlayerSession {
       _player.setDisplayGeometry(_id, area.left.round(), area.top.round(), area.width.round(), area.height.round()),
     );
   }
+}
+
+/// How far apart two shapes have to be before they are different ones. The server rounds, by up to 4 %.
+const _shapeTolerance = 0.05;
+
+/// The size at which a picture has the right shape. The player counts pixels, and those of DVDs and of many broadcasts
+/// are not square. The server makes them square when it scales a video, and otherwise leaves them. So its
+/// [aspectRatio] only counts where the two differ.
+Size displaySize(Size stored, {required double? aspectRatio}) {
+  final isRight = aspectRatio == null || (stored.aspectRatio / aspectRatio - 1).abs() <= _shapeTolerance;
+  return stored.isEmpty || isRight ? stored : Size(stored.height * aspectRatio, stored.height);
 }
 
 /// Where the picture goes, centred. Zoomed in it reaches past the edges of the screen.
