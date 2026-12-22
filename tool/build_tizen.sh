@@ -1,11 +1,21 @@
 #!/usr/bin/env bash
-# Builds the TV app. Extra arguments go to the build, such as --dart-define=DEV_BRIDGE=http://<pc>:8787
+# Builds the TV app. Extra arguments go to the build.
+# DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one,
+# with settings of its own, that reports to tool/device/bridge.py.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 sdk=/home/builder/tizen-sdk
+manifest=$root/apps/client/tizen/tizen-manifest.xml
+used=$manifest
+if [[ -n ${DEV_BRIDGE:-} ]]; then
+  mkdir -p "$root/.toolchain"
+  used=$root/.toolchain/tizen-manifest.dev.xml
+  sed -E 's/(package|appid)="([^"]+)"/\1="\2.dev"/; s/<label>(.*)<\/label>/<label>\1 (dev)<\/label>/' "$manifest" >"$used"
+  set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
+fi
 docker run --rm --cap-add IPC_LOCK \
-  -v "$root:$root" -v "$FLUTTER_TIZEN_ROOT:$FLUTTER_TIZEN_ROOT" -v "$PUB_CACHE:$PUB_CACHE" \
+  -v "$root:$root" -v "$used:$manifest:ro" -v "$FLUTTER_TIZEN_ROOT:$FLUTTER_TIZEN_ROOT" -v "$PUB_CACHE:$PUB_CACHE" \
   -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true \
   -e PATH="$FLUTTER_TIZEN_ROOT/bin:$sdk/tools:$sdk/tools/ide/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/share/dotnet" \
   -w "$root/apps/client" "$tizen_image" bash "$root/tool/toolchain/package.sh" --release --target-arch arm "$@"
-ls -la "$root"/apps/client/build/tizen/tpk/*.tpk
+ls -lat "$root"/apps/client/build/tizen/tpk/*.tpk | head -1
