@@ -81,6 +81,18 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 **Check:** record one programme and one series, and see both in the schedule. Take one back in the web app, and see it go from the guide on the TV. Do it all as someone without the right to record.
 
+### LTV-7: see why a channel stops
+
+- The playback information of a channel or a running recording shows how much is coming in, how far the picture is behind live, and how much is in the buffer. Each is a number with one decimal and a graph of the last minute, new once a second.
+- "Behind live" goes from the picture to the newest there is on the server. For a healthy channel it stays the same. It shrinks when the channel reaches the server too slowly. When only the way from the server to the device is too slow, the buffer shrinks alone.
+- The newest there is on the server is the end of the last piece in its list, plus the time since that piece came. A piece came when it was due, as long after the one before as it is itself, unless the list shows otherwise. The list is read every 2 seconds. Once it shows that nothing has come for longer than the longest piece, the end stands still.
+- "Coming in" is an average over 12 seconds, because pieces come one at a time with nothing in between. A jump, another channel or a player that was opened again starts it afresh, without a leap.
+- The server only guesses the bitrate of a channel. The client learns the size of each new piece by asking for its first byte, and shows the real bitrate of the last half minute instead.
+- What is unknown for a while is a gap in the graph. What a device never says is left out.
+- While the information is closed, nothing is measured and nothing more is asked of the server.
+
+**Check:** open the information on a channel, pause for 15 seconds, and carry on for a minute: "Behind live" stays the same to within a second. Slow the channel down to a quarter on its way to the server: "Behind live" and the buffer both shrink. Put that right, and slow down the device instead: only the buffer shrinks, until the picture stops. Jump back, and see a gap instead of a leap. Open the information on a film, and see no graphs.
+
 ### How to rewind where the player cannot
 
 Some players cannot move around in a stream that is still growing. The platform reports whether its player can. If not, the client opens the stream again at the wanted point. The viewer sees the same time line and the same buttons either way.

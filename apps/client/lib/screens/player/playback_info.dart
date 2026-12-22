@@ -9,6 +9,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import 'live_graphs.dart';
 
 /// What is played and what the server does to it, for people who want to know why.
 class PlaybackInfo extends StatefulWidget {
@@ -21,13 +22,17 @@ class PlaybackInfo extends StatefulWidget {
 }
 
 class _PlaybackInfoState extends State<PlaybackInfo> {
+  static const _labelWidth = 130.0;
+
   late final VideoExtras _extras = VideoExtras(
     client: SessionScope.of(context).client,
     logger: ServicesScope.of(context).logger,
   );
   late final Timer _refresh;
+  late final Timer _looks;
   TranscodingInfo? _conversion;
   VideoRangeType? _shownRange;
+  int? _measuredBitrate;
   bool _isAsking = false;
 
   @override
@@ -35,11 +40,14 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     super.initState();
     _refresh = Timer.periodic(infoRefresh, (_) => unawaited(_ask()));
     unawaited(_ask());
+    _looks = Timer.periodic(liveStatsRefresh, (_) => unawaited(_look()));
+    unawaited(_look());
   }
 
   @override
   void dispose() {
     _refresh.cancel();
+    _looks.cancel();
     super.dispose();
   }
 
@@ -63,6 +71,16 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     }
   }
 
+  /// The graphs follow by themselves. What the video really needs also stands in one of the rows above them.
+  Future<void> _look() async {
+    final stats = widget.playback.liveStats;
+    await stats.measure();
+    final bitrate = stats.samples.value.lastOrNull?.bitrate;
+    if (mounted && bitrate != _measuredBitrate) {
+      setState(() => _measuredBitrate = bitrate);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.playback.state.value;
@@ -78,16 +96,25 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
           mainAxisSize: MainAxisSize.min,
           spacing: 5,
           children: [
-            for (final (label, value) in describePlayback(state, conversion, _shownRange))
+            for (final (label, value) in describePlayback(
+              state,
+              conversion,
+              _shownRange,
+              measuredBitrate: _measuredBitrate,
+            ))
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 130, child: Text(label, style: TextStyles.small)),
+                  SizedBox(
+                    width: _labelWidth,
+                    child: Text(label, style: TextStyles.small),
+                  ),
                   Expanded(
                     child: Text(value, style: TextStyles.small.copyWith(color: Palette.text)),
                   ),
                 ],
               ),
+            LiveGraphs(stats: widget.playback.liveStats, labelWidth: _labelWidth),
           ],
         ),
       ),
@@ -95,14 +122,17 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   }
 }
 
-/// Leaves out whatever is unknown.
+/// Leaves out whatever is unknown. Of a channel the server only guesses the bitrates. Once [measuredBitrate] is known,
+/// it takes their place wherever it is about the same thing.
 List<(String label, String value)> describePlayback(
   PlaybackState state,
   TranscodingInfo? conversion,
-  VideoRangeType? shownRange,
-) {
+  VideoRangeType? shownRange, {
+  int? measuredBitrate,
+}) {
   final source = state.source;
   final video = source?.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
+  final isPictureKept = conversion?.isVideoDirect ?? true;
   final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
   final rows = [
     (t('info_delivery'), [_describeDelivery(state.method, conversion)]),
@@ -111,7 +141,7 @@ List<(String label, String value)> describePlayback(
       [
         source?.container?.toUpperCase(),
         if (source?.size case final int size) formatSize(size),
-        if (source?.bitrate case final int bitrate) formatBitrate(bitrate),
+        if (source?.bitrate case final int bitrate when measuredBitrate == null) formatBitrate(bitrate),
       ],
     ),
     (
@@ -121,7 +151,7 @@ List<(String label, String value)> describePlayback(
         _describeSize(video?.width, video?.height),
         video?.videoRangeType?.value,
         if (video?.realFrameRate ?? video?.averageFrameRate case final double rate) _describeRate(rate),
-        if (video?.bitRate case final int bitrate) formatBitrate(bitrate),
+        if ((isPictureKept ? measuredBitrate : null) ?? video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
     ),
     (t('info_shown'), [shownRange?.value]),
@@ -142,7 +172,7 @@ List<(String label, String value)> describePlayback(
           conversion.videoCodec?.toUpperCase(),
           _describeSize(conversion.width, conversion.height),
           conversion.audioCodec?.toUpperCase(),
-          if (conversion.bitrate case final int bitrate) formatBitrate(bitrate),
+          if (measuredBitrate ?? conversion.bitrate case final int bitrate) formatBitrate(bitrate),
         ],
       ),
       (t('info_reason'), [...conversion.transcodeReasons.map((reason) => _splitWords(reason.value))]),

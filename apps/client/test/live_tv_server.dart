@@ -62,18 +62,27 @@ Map<String, Object?> newRecording(LiveTvServer server) => {
 
 /// Two minutes have come in so far.
 class FakeRelay implements PlaylistRelay {
-  @override
-  Future<String> read(Uri uri) async => uri.path.endsWith('master.m3u8')
-      ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
-      : [
-          '#EXTM3U',
-          '#EXT-X-TARGETDURATION:3',
-          for (var i = 0; i < 40; i++) ...['#EXTINF:3.0, nodesc', 'x$i.ts?x=1'],
-          '',
-        ].join('\n');
+  int pieces = 40;
+  int requests = 0;
 
   @override
-  Future<int?> getSize(Uri uri) async => 3000000;
+  Future<String> read(Uri uri) async {
+    requests++;
+    return uri.path.endsWith('master.m3u8')
+        ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
+        : [
+            '#EXTM3U',
+            '#EXT-X-TARGETDURATION:3',
+            for (var i = 0; i < pieces; i++) ...['#EXTINF:3.0, nodesc', 'x$i.ts?x=1'],
+            '',
+          ].join('\n');
+  }
+
+  @override
+  Future<int?> getSize(Uri uri) async {
+    requests++;
+    return 9000000;
+  }
 
   @override
   Future<Uri> offer(Future<String> Function() list) async => Uri.parse('http://127.0.0.1/list.m3u8');
