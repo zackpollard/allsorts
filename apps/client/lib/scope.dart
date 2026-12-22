@@ -20,7 +20,8 @@ class Services {
     required this.createClient,
     required this.socketConnector,
     required this.files,
-  }) {
+    ApiTransport? requestsTransport,
+  }) : requestsTransport = requestsTransport ?? transport {
     preferences = DevicePreferences(platform.store)..timeZone.listen(_setTimeZone);
     if (preferences.timeZone.value.isNotEmpty) {
       _setTimeZone(preferences.timeZone.value);
@@ -47,6 +48,9 @@ class Services {
   /// What a report to the server is made of.
   final Journal journal;
   final ApiTransport transport;
+
+  /// For the service that gets what is missing, whose clock may be another one than the server's.
+  final ApiTransport requestsTransport;
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
   final FileReader files;
@@ -66,6 +70,7 @@ class Services {
   late final ShownRanges shownRanges;
   late final RefusedFiles refusedFiles;
   late final subtitleShifts = SubtitleShifts(platform.store);
+  late final requestsStore = RequestsStore(platform.store);
   final toasts = Toasts();
 
   /// Whether the TV stands there with nobody using it.
@@ -73,8 +78,14 @@ class Services {
 
   DateTime now() => clock.now();
 
-  void _noteSecrets() =>
-      _secrets.addAll(accounts.all.value.map((account) => (host: account.baseUrl.host, token: account.token)));
+  void _noteSecrets() {
+    for (final account in accounts.all.value) {
+      _secrets.add((host: account.baseUrl.host, token: account.token));
+      if (requestsStore.addressOf(account.serverId) case final url?) {
+        _secrets.add((host: url.host, token: requestsStore.cookieOf(account.id, url: url)));
+      }
+    }
+  }
 
   /// Reports are passed on, and where someone lives on the network is their business too.
   Map<Pattern, String> _findSecrets() => {
@@ -91,6 +102,7 @@ class Services {
     final servers = _findServers();
     for (final gone in _servers.difference(servers)) {
       unawaited(pictures.removeServer(gone));
+      unawaited(requestsStore.forgetServer(gone));
     }
     _servers = servers;
   }
@@ -123,6 +135,7 @@ class Services {
             .onError<Exception>((error, _) => logger.debug('Server did not end the session: $error')),
       );
     }
+    endSeerrSession(account, transport: requestsTransport, store: requestsStore, logger: logger);
     await accounts.remove(account);
   }
 
@@ -197,6 +210,18 @@ class Session {
   late final preferences = PersonPreferences(settings, account.id);
 
   late final own = OwnAccount(client: client, userId: account.userId);
+
+  /// Where this person asks for what the library does not have.
+  late final seerr = SeerrConnection(
+    transport: _services.requestsTransport,
+    store: _services.requestsStore,
+    account: account,
+    client: client,
+    own: own,
+    profile: profile,
+    isKnown: () => _services.accounts.find(account.id) != null,
+    logger: _services.logger,
+  )..state.listen((_) => _services._noteSecrets());
 
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
@@ -368,6 +393,7 @@ class Session {
         unawaited(settings.sync());
       }
     });
+    seerr.start();
     await Future.wait([profile.load(), settings.sync()]);
   }
 

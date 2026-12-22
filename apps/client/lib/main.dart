@@ -61,6 +61,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
     logger: logger,
     journal: logger.journal,
     transport: transport,
+    requestsTransport: IoTransport(),
     socketConnector: const IoSocketConnector(),
     files: HttpFileReader(),
     createClient: (baseUrl, {token}) => JellyfinClient(

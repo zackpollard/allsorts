@@ -16,6 +16,8 @@ enum Refusal {
   invalidAddress,
   unreachable,
   notSeerr,
+  notTrusted,
+  clockUnset,
   otherKind,
   notSetUp,
 

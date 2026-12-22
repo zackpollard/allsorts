@@ -45,6 +45,13 @@ class Profile {
   /// Whether the server lets this person play anything. Assumed until it has said so.
   bool get canPlayMedia => policy?.enableMediaPlayback ?? true;
 
+  /// Whether some titles are kept from this person. Null until the server has said so.
+  bool? get hasAgeLimit => switch (policy) {
+    null => null,
+    UserPolicy(:final maxParentalRating, :final blockedTags, :final allowedTags, :final blockUnratedItems) =>
+      maxParentalRating != null || [blockedTags, allowedTags, blockUnratedItems].any((list) => list.isNotEmpty),
+  };
+
   /// Whether an episode under Continue watching and Next up has its own picture, which can give away
   /// what happens, or that of its series.
   Observable<bool> get showsEpisodePictures => customFlag('useEpisodeImagesInNextUpAndResume', initial: false);
