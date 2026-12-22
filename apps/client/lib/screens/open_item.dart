@@ -6,13 +6,17 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/item_card.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'details_screen.dart';
 import 'item_list_view.dart';
+import 'photos/photo_list.dart';
+import 'photos/photo_viewer.dart';
+import 'photos/photos_view.dart';
 
 /// Opens an item the way its kind asks for.
 void openItem(BuildContext context, BaseItemDto item) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(_screenFor(item))));
+    unawaited(Navigator.of(context).push(screenRoute<void>(_screenFor(context, item))));
 
 /// Opens any list as a page of its own, such as everything with one tag.
 void openList(
@@ -22,14 +26,17 @@ void openList(
   CardShape shape = CardShape.poster,
 }) => unawaited(Navigator.of(context).push(screenRoute<void>(_ListScreen(title: title, query: query, shape: shape))));
 
-Widget _screenFor(BaseItemDto item) => switch (item.type) {
+Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) {
   BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
   _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
+  BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),
+  BaseItemKind.photo => PhotoViewer(first: item, load: () => SessionScope.of(context).photos.reelAround(item)),
   _ => DetailsScreen(itemId: item.id!),
 };
 
 /// What a library shows under its tab.
 Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionType) {
+  CollectionType.homevideos => PhotosView(view: view, focusNode: focusNode),
   _ => ItemListView(query: ItemQuery.inside(view), focusNode: focusNode),
 };
 

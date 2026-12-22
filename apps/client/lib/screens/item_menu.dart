@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import 'open_item.dart';
+import 'photos/photo_info.dart';
 
 class ItemAction {
   const ItemAction({required this.label, required this.icon, required this.onSelect});
@@ -33,12 +34,17 @@ List<ItemAction> itemActions(BuildContext context, BaseItemDto item) {
       if (item.resumePosition > Duration.zero)
         ItemAction(label: t('play_from_start'), icon: AppIcons.replay, onSelect: () => player.play(item)),
     ],
-    ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openItem(context, item)),
     ItemAction(
-      label: t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
-      icon: AppIcons.check,
-      onSelect: () => library.setPlayed(item.id!, isPlayed: !item.isPlayed),
+      label: t('open_details'),
+      icon: AppIcons.info,
+      onSelect: () => item.type == BaseItemKind.photo ? showPhotoInfo(context, item) : openItem(context, item),
     ),
+    if (item.type != BaseItemKind.photo && item.type != BaseItemKind.photoAlbum)
+      ItemAction(
+        label: t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
+        icon: AppIcons.check,
+        onSelect: () => library.setPlayed(item.id!, isPlayed: !item.isPlayed),
+      ),
     ItemAction(
       label: t(item.isFavorite ? 'favorite_remove' : 'favorite_add'),
       icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,

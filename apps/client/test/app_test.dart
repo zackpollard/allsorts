@@ -621,6 +621,7 @@ void main() {
       for (final sort in ItemSort.values) 'sort_${keyOf(sort)}',
       for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
       for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',
+      for (final order in PhotoOrder.values) 'photo_order_${order.name}',
     };
 
     expect(strings.difference(used), isEmpty, reason: 'unused texts');

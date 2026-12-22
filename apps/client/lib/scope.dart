@@ -113,6 +113,12 @@ class Session {
     logger: _services.logger,
   );
 
+  late final photos = Photos(
+    client: client,
+    library: library,
+    preferences: PhotoPreferences(_services.platform.store, account.id),
+  );
+
   /// Loads the profile, again if the server could not be reached at first, and keeps the name and
   /// picture shown for this person up to date.
   Future<void> loadProfile() async {

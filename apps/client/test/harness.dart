@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -203,6 +204,55 @@ class FakeSocket implements ApiSocketConnector, ApiSocket {
   }
 }
 
+/// Answers every request for a picture with a small one, and remembers which were asked for.
+/// Decoding is real work outside the test's clock, so give it time with [TestContext.settlePictures].
+class PictureServer implements HttpClient {
+  static final _picture = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAEElEQVR4nGMwSJgARwzIHAByGgkBW9L7BQAAAABJRU5ErkJggg==',
+  );
+
+  final requests = <Uri>[];
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async {
+    requests.add(url);
+    return _PictureRequest();
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
+}
+
+class _PictureRequest implements HttpClientRequest {
+  @override
+  Future<HttpClientResponse> close() async => _PictureResponse();
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
+}
+
+class _PictureResponse extends Stream<List<int>> implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => PictureServer._picture.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) => Stream.value(PictureServer._picture).listen(onData, onError: onError, onDone: onDone);
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => null;
+}
+
 class TestContext {
   TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
     : server = FakeServer({...defaultAnswers, ...answers}),
@@ -273,6 +323,26 @@ class TestContext {
   Future<void> settle([Duration duration = const Duration(seconds: 1)]) async {
     for (var i = 0; i < 10; i++) {
       await tester.pump(duration ~/ 10);
+    }
+  }
+
+  /// Makes pictures load in this test. Otherwise they all fail.
+  PictureServer servePictures() {
+    final pictures = PictureServer();
+    debugNetworkImageHttpClientProvider = () => pictures;
+    addTearDown(() {
+      debugNetworkImageHttpClientProvider = null;
+      PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+    });
+    return pictures;
+  }
+
+  Future<void> settlePictures() async {
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
     }
   }
 

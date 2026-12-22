@@ -23,6 +23,16 @@ class Artwork {
       quality: 90,
     ),
   };
+
+  /// The whole picture, no larger than this either way. The server also turns photos upright.
+  Uri uriWithin(JellyfinClient client, {required int width, required int height}) => client.image.getItemImageUri(
+    itemId: itemId,
+    imageType: type,
+    tag: tag,
+    maxWidth: width,
+    maxHeight: height,
+    quality: 90,
+  );
 }
 
 /// Artwork from the item itself, or from its series where the item has none.
@@ -37,6 +47,8 @@ extension ItemArtwork on BaseItemDto {
 
   Artwork? get wide => switch (type) {
     BaseItemKind.episode ||
+    BaseItemKind.photo ||
+    BaseItemKind.photoAlbum ||
     BaseItemKind.video => _own(ImageType.primary) ?? _own(ImageType.thumb) ?? _inherited ?? backdrop,
     _ => _own(ImageType.thumb) ?? _inherited ?? backdrop ?? _own(ImageType.primary),
   };

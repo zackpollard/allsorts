@@ -121,6 +121,46 @@ void main() {
     });
   });
 
+  group('CameraFacts', () {
+    for (final (name, make, model, camera) in [
+      ('both', 'Fujifilm', 'X-T5', 'Fujifilm X-T5'),
+      ('a model with the maker in it', 'Canon', 'Canon EOS R5', 'Canon EOS R5'),
+      ('the model alone', null, 'Pixel 9', 'Pixel 9'),
+      ('nothing', ' ', null, null),
+    ]) {
+      test('names the camera from $name', () {
+        expect(BaseItemDto({'CameraMake': ?make, 'CameraModel': ?model}).camera, camera);
+      });
+    }
+
+    for (final (json, exposure) in <(Map<String, Object?>, String?)>[
+      (
+        {'ExposureTime': 0.004, 'Aperture': 4.97, 'IsoSpeedRating': 400, 'FocalLength': 35.0},
+        '1/250 s   f/5.6   ISO 400   35 mm',
+      ),
+      ({'ExposureTime': 2.5, 'Aperture': 2.0}, '2.5 s   f/2'),
+      ({'ExposureTime': 0.0}, null),
+      ({}, null),
+    ]) {
+      test('writes $exposure', () => expect(BaseItemDto(json).exposure, exposure));
+    }
+
+    test('writes size and place, when they are known', () {
+      const known = BaseItemDto({'Width': 4000, 'Height': 3000, 'Latitude': 63.38333, 'Longitude': -19.05});
+
+      expect((known.pictureSize, known.place), ('4000 × 3000', '63.3833° N, 19.0500° W'));
+      expect((const BaseItemDto({'Width': 0}).pictureSize, const BaseItemDto({'Latitude': 1}).place), (null, null));
+    });
+
+    test('knows when a picture was taken by the clock of the camera, wherever this device is', () {
+      DateTime? taken(String date) => BaseItemDto({'PremiereDate': date}).takenAt;
+
+      expect(taken('2025-07-01T14:21:00.0000000Z'), DateTime(2025, 7, 1, 14, 21));
+      expect(taken('0001-01-01T00:00:00.0000000Z'), isNull);
+      expect(const BaseItemDto({}).takenAt, isNull);
+    });
+  });
+
   group('Photos', () {
     late FakeServer server;
     late MemoryStore store;
@@ -203,9 +243,61 @@ void main() {
     test('looks through folders inside for a slideshow', () async {
       final sut = newSut();
 
-      await sut.reelOf(sut.query(parentId: 'library'), isRecursive: true).ensure();
+      final albums = sut.query(parentId: 'library', kinds: [BaseItemKind.photoAlbum]);
 
-      expect(server.requests.first.uri.queryParameters['recursive'], 'true');
+      final reel = await sut.reelOf(albums);
+      await reel.ensure();
+
+      final query = server.requests.first.uri.queryParametersAll;
+      expect(query['recursive'], ['true']);
+      expect(query['includeItemTypes'], ['Photo', 'Video']);
+      expect((reel.isShuffled, reel.position.value), (false, 0));
+    });
+
+    for (final (hasFolders, order, sort) in [
+      (false, PhotoOrder.name, 'SortName'),
+      (true, PhotoOrder.name, 'ProductionYear'),
+      (true, PhotoOrder.added, 'DateCreated'),
+    ]) {
+      test('shows ${hasFolders ? 'several folders' : 'one folder'} by $sort when the order is ${order.name}', () async {
+        final sut = newSut();
+        sut.preferences.order.value = order;
+
+        await (await sut.reelOf(sut.query(parentId: 'library'), hasFolders: hasFolders)).ensure();
+
+        expect(server.requests.first.uri.queryParametersAll['sortBy']?.first, sort);
+      });
+    }
+
+    test('says so when there is no list to shuffle', () async {
+      final sut = newSut();
+      server.answers['GET /Items'] = const ServerUnreachable('');
+
+      await expectLater(
+        sut.reelOf(sut.query(parentId: 'library'), isShuffled: true),
+        throwsA(isA<ServerUnreachable>()),
+      );
+    });
+
+    test('begins a shuffled slideshow anywhere', () async {
+      final sut = newSut();
+
+      final starts = {
+        for (var i = 0; i < 8; i++) (await sut.reelOf(sut.query(parentId: 'library'), isShuffled: true)).index,
+      };
+
+      expect(starts.length, greaterThan(1));
+    });
+
+    test('plays the videos of a list, or any of them', () async {
+      final sut = newSut(photos: 3);
+
+      expect(await sut.getVideos(sut.query(parentId: 'folder')), hasLength(3));
+      await sut.getVideos(sut.query(parentId: 'folder'), isShuffled: true);
+
+      final queries = server.requests.map((request) => request.uri.queryParameters);
+      expect(queries.map((query) => query['sortBy']), ['SortName', 'Random']);
+      expect(queries.map((query) => query['includeItemTypes']), ['Video', 'Video']);
     });
   });
 }

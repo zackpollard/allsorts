@@ -73,9 +73,14 @@ class PhotoReel {
 
   /// The picture shown stays, and every other one comes once after it.
   void shuffle() {
-    final shown = index;
-    _order = _shuffle(first: shown);
+    _order = _shuffle(first: index);
     position.value = 0;
+  }
+
+  /// Begins anywhere. The list has to be loaded, or there is nothing to choose from.
+  void shuffleAll() {
+    position.value = _random.nextInt(max(1, total));
+    shuffle();
   }
 
   void unshuffle() {

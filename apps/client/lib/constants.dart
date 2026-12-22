@@ -15,6 +15,12 @@ const screensaverFade = Duration(milliseconds: 1500);
 /// How long the screensaver waits before it asks an empty or silent server for pictures again.
 const screensaverRetry = Duration(minutes: 10);
 const spinnerDelay = Duration(milliseconds: 400);
+
+/// How long after the last press something counts as chosen rather than passed over.
+const restDelay = Duration(milliseconds: 250);
+
+/// How many repeats of a held key it takes to move in larger steps.
+const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
 
 /// How long to wait before trying a server that did not answer once more.

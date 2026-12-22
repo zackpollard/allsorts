@@ -1,0 +1,586 @@
+import 'dart:async';
+
+import 'package:client/icons.dart';
+import 'package:client/screens/photos/photo_controls.dart';
+import 'package:client/screens/photos/photo_grid.dart';
+import 'package:client/screens/photos/photo_page.dart';
+import 'package:client/screens/photos/photo_viewer.dart';
+import 'package:client/screens/player_screen.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+const total = 200;
+const playPause = LogicalKeyboardKey.mediaPlayPause;
+
+Map<String, Object?> newPhoto(int number, {String type = 'Photo'}) => {
+  'Id': 'p$number',
+  'Name': 'Photo $number',
+  'Type': type,
+  'MediaType': type == 'Video' ? 'Video' : 'Photo',
+  'ParentId': 'photos',
+  'Album': 'Summer',
+  'ImageTags': {'Primary': 'tag$number'},
+  if (type == 'Video') ...{
+    'RunTimeTicks': const Duration(minutes: 1).inTicks,
+    'MediaSources': newFilm(4)['MediaSources'],
+  },
+};
+
+/// Two folders, then photos, with a video in fourth place.
+class PhotoServer {
+  PhotoServer({this.folders = 2, this.photos = total});
+
+  final int folders;
+  int photos;
+
+  List<Map<String, Object?>> get _pictures => [
+    for (var i = 1; i <= photos; i++) newPhoto(i, type: i == 4 ? 'Video' : 'Photo'),
+  ];
+
+  Object? answer(ApiRequest request) {
+    final query = request.uri.queryParametersAll;
+    final kinds = query['includeItemTypes'] ?? const ['Folder', 'Photo', 'Video'];
+    final all = [
+      if (kinds.contains('Folder'))
+        for (var i = 1; i <= folders; i++) {'Id': 'f$i', 'Name': 'Folder $i', 'Type': 'Folder'},
+      ..._pictures.where((picture) => kinds.contains(picture['Type'])),
+    ];
+    if (query['filters']?.contains('IsFavorite') ?? false) {
+      return newPage(const []);
+    }
+
+    final start = int.parse(query['startIndex']?.single ?? '0');
+    return newPage([...all.skip(start).take(int.parse(query['limit']!.single))], total: all.length);
+  }
+
+  late final answers = <String, Object?>{
+    'GET /UserViews': newPage([
+      {'Id': 'photos', 'Name': 'Photos', 'Type': 'CollectionFolder', 'CollectionType': 'homevideos'},
+    ]),
+    'GET /Items': answer,
+    for (var i = 1; i <= 20; i++) 'GET /Items/p$i': newPhoto(i, type: i == 4 ? 'Video' : 'Photo'),
+    'POST /Items/p4/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': newFilm(4)['MediaSources']},
+  };
+}
+
+/// Opens the library and leaves the remote in the grid.
+Future<TestContext> openLibrary(
+  WidgetTester tester, {
+  PhotoServer? server,
+  Map<String, Object?> extra = const {},
+}) async {
+  final ctx = TestContext(tester, {...(server ?? PhotoServer()).answers, ...extra});
+  await ctx.start();
+  await ctx.press([up, right]);
+  await ctx.press([down]);
+  return ctx;
+}
+
+String? highlighted(WidgetTester tester) =>
+    tester.widgetList<PhotoTile>(find.byType(PhotoTile)).where((tile) => tile.isFocused).firstOrNull?.item?.name;
+
+String? shown(WidgetTester tester) => tester.widgetList<PhotoPage>(find.byType(PhotoPage)).lastOrNull?.item.name;
+
+/// Keeps a key down for a number of repeats, then lets it go.
+Future<void> keepDown(TestContext ctx, LogicalKeyboardKey key, {required int repeats}) async {
+  await ctx.tester.sendKeyDownEvent(key);
+  for (var i = 0; i < repeats; i++) {
+    await ctx.tester.sendKeyRepeatEvent(key);
+    await ctx.tester.pump(const Duration(milliseconds: 50));
+  }
+  await ctx.tester.sendKeyUpEvent(key);
+}
+
+Future<void> endVideo(TestContext ctx) async {
+  final session = ctx.platform.player.sessions.single..position = const Duration(minutes: 90);
+  await ctx.settle();
+  session.sink.add(const PlayerEnded());
+}
+
+void main() {
+  group('library', () {
+    testWidgets('shows folders first and opens them', (tester) async {
+      final ctx = await openLibrary(tester);
+      expect(highlighted(tester), 'Folder 1');
+
+      await ctx.press([select]);
+
+      expect(find.text('Folder 1'), findsWidgets);
+      expect(ctx.server.requests.last.uri.queryParameters['parentId'], 'f1');
+      await ctx.back();
+      expect(highlighted(tester), 'Folder 1');
+      await ctx.finish();
+    });
+
+    testWidgets('has tabs for photos, albums and videos wherever they are', (tester) async {
+      final ctx = await openLibrary(tester);
+
+      await ctx.press([up, up, right]);
+
+      final query = ctx.server.requests.last.uri.queryParameters;
+      expect((query['includeItemTypes'], query['recursive']), ('Photo', 'true'));
+      await ctx.finish();
+    });
+
+    testWidgets('starts on the tab chosen in the official app', (tester) async {
+      final ctx = await openLibrary(
+        tester,
+        extra: {
+          'GET /DisplayPreferences/usersettings': {
+            'CustomPrefs': {'landing-photos': 'videos'},
+          },
+        },
+      );
+
+      expect(highlighted(tester), 'Photo 4');
+      await ctx.finish();
+    });
+
+    testWidgets('plays all videos', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([up, up, right, right, right]);
+      await ctx.press([down, up, select]);
+
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the highlight through a reload, also when the list got shorter', (tester) async {
+      final server = PhotoServer();
+      final ctx = await openLibrary(tester, server: server);
+      await ctx.press([down, down, right]);
+      expect(highlighted(tester), 'Photo 12');
+
+      ctx.socket.emit(SessionMessageType.libraryChanged);
+      await ctx.settle(const Duration(seconds: 3));
+      expect(highlighted(tester), 'Photo 12');
+
+      server.photos = 5;
+      ctx.socket.emit(SessionMessageType.libraryChanged);
+      await ctx.settle(const Duration(seconds: 3));
+      expect(highlighted(tester), 'Photo 5');
+      await ctx.finish();
+    });
+
+    testWidgets('runs through a long list faster and faster while down is held', (tester) async {
+      final ctx = await openLibrary(tester);
+
+      await keepDown(ctx, down, repeats: 20);
+      await ctx.settle();
+
+      // The first one of the last row.
+      expect(highlighted(tester), 'Photo 197');
+      await keepDown(ctx, up, repeats: 30);
+      await ctx.settle();
+      expect(highlighted(tester), 'Folder 1');
+      await ctx.finish();
+    });
+
+    testWidgets('can show favourites only, and all again when there are none', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([up, right, right, right, select]);
+      expect(find.text('No favourites here yet'), findsOneWidget);
+
+      await ctx.press([down, up, select]);
+
+      expect(find.byType(PhotoTile), findsWidgets);
+      await ctx.finish();
+    });
+
+    testWidgets('remembers another order', (tester) async {
+      final ctx = await openLibrary(tester);
+
+      await ctx.press([up, right, right, select]);
+      await ctx.press([down, select]);
+
+      expect(find.text('Sort: Oldest first'), findsOneWidget);
+      expect(ctx.server.requests.last.uri.queryParametersAll['sortBy']?.first, 'IsFolder');
+      expect(ctx.server.requests.last.uri.queryParametersAll['sortBy'], contains('PremiereDate'));
+      await ctx.finish();
+    });
+
+    testWidgets('has a menu for a photo with its details, but no watched mark', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([right, right]);
+
+      await ctx.hold(select);
+
+      expect(find.text('Add to favourites'), findsOneWidget);
+      expect(find.text('Mark as watched'), findsNothing);
+
+      await ctx.press([select]);
+      expect(find.text('Summer'), findsOneWidget);
+      expect(find.byType(PhotoViewer), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('viewer', () {
+    testWidgets('starts at the chosen picture, and the highlight follows on the way back', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([right, right, select]);
+      expect(shown(tester), 'Photo 1');
+      expect(find.text('1 of 200'), findsOneWidget);
+
+      await ctx.press([right, right]);
+      expect(shown(tester), 'Photo 3');
+      await ctx.press([left, left, left]);
+      expect(shown(tester), 'Photo 1');
+      await ctx.press([right]);
+      await ctx.back();
+
+      expect(find.byType(PhotoViewer), findsNothing);
+      expect(highlighted(tester), 'Photo 2');
+      await ctx.finish();
+    });
+
+    testWidgets('opens a picture from anywhere among the others of its folder', (tester) async {
+      final ctx = TestContext(tester, {
+        ...PhotoServer().answers,
+        'GET /UserItems/Resume': newPage(const []),
+        'GET /Items/Latest': [
+          {...newPhoto(150)}..remove('ParentId'),
+        ],
+        'GET /Items/p150': newPhoto(150),
+      });
+      await ctx.start();
+
+      await ctx.press([select]);
+
+      expect(shown(tester), 'Photo 150');
+      expect(find.text('150 of 200'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('shows the chosen picture while the others are still being found', (tester) async {
+      final server = PhotoServer();
+      final ctx = await openLibrary(tester, server: server);
+      final held = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = held;
+
+      await ctx.press([right, right, select, right]);
+      expect(shown(tester), 'Photo 1');
+      expect(find.textContaining(' of '), findsNothing);
+
+      held.complete(server.answer(ctx.server.requests.last));
+      await ctx.settle();
+      expect(find.text('1 of 200'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('looks for the others again when the server was away', (tester) async {
+      final server = PhotoServer();
+      final ctx = await openLibrary(tester, server: server);
+      ctx.server.answers['GET /Items'] = const ServerUnreachable('');
+      await ctx.press([right, right, select]);
+      expect(shown(tester), 'Photo 1');
+
+      ctx.server.answers['GET /Items'] = server.answer;
+      await ctx.press([right]);
+      await ctx.press([right]);
+
+      expect(shown(tester), 'Photo 2');
+      await ctx.finish();
+    });
+
+    testWidgets('has buttons that come and go without losing the remote', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([right, right, select, down]);
+      expect(find.text('Zoom'), findsOneWidget);
+
+      await ctx.back();
+      expect(find.text('Zoom'), findsNothing);
+      expect(find.byType(PhotoViewer), findsOneWidget);
+
+      await ctx.press([up]);
+      await ctx.settle(const Duration(seconds: 6));
+      expect(find.text('Zoom'), findsNothing);
+      await ctx.press([right]);
+      expect(shown(tester), 'Photo 2');
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the buttons for as long as someone goes along them', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([right, right, select, down]);
+
+      for (final key in [right, right, left]) {
+        await ctx.settle(const Duration(seconds: 2));
+        await ctx.press([key]);
+      }
+
+      expect(find.text('Zoom'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('marks favourites, and takes it back when the server refuses', (tester) async {
+      final ctx = await openLibrary(tester, extra: {'POST /UserFavoriteItems/p1': <String, Object?>{}});
+      await ctx.press([right, right, select, down, right, right, select]);
+      expect(find.byIcon(AppIcons.favorite), findsOneWidget);
+
+      ctx.server.answers['DELETE /UserFavoriteItems/p1'] = 500;
+      await ctx.press([select]);
+
+      expect(find.byIcon(AppIcons.favorite), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('shows what the camera wrote down', (tester) async {
+      final ctx = await openLibrary(
+        tester,
+        extra: {
+          'GET /Items/p1': {
+            ...newPhoto(1),
+            'CameraMake': 'Fujifilm',
+            'CameraModel': 'X-T5',
+            'PremiereDate': '2025-07-01T14:21:00.0000000Z',
+          },
+        },
+      );
+      await ctx.press([right, right, select, down, right, right, right, right, right, select]);
+
+      expect(find.text('Fujifilm X-T5'), findsOneWidget);
+      expect(find.text('1 July 2025, 14:21'), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.text('Fujifilm X-T5'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('plays a video among the pictures and comes back to it', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([right, right, select, right, right, right]);
+      expect(shown(tester), 'Photo 4');
+
+      await ctx.press([select]);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await endVideo(ctx);
+      await ctx.settle();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(shown(tester), 'Photo 4');
+      await ctx.finish();
+    });
+  });
+
+  group('pictures', () {
+    testWidgets('are asked for at the size of the screen, and only those around the one shown', (tester) async {
+      final ctx = await openLibrary(tester);
+      final pictures = ctx.servePictures();
+      await ctx.press([right, right, select]);
+      await ctx.settlePictures();
+      await ctx.settlePictures();
+
+      final large = pictures.requests.where((uri) => uri.queryParameters['maxWidth'] == '1920');
+      expect(large.map((uri) => uri.pathSegments[1]).toSet(), {'p1', 'p2'});
+      expect(large.map((uri) => uri.queryParameters['maxHeight']).toSet(), {'1080'});
+      await ctx.finish();
+    });
+
+    testWidgets('that passed by are given back', (tester) async {
+      final ctx = await openLibrary(tester);
+      final pictures = ctx.servePictures();
+      await ctx.press([right, right, select]);
+      for (var i = 0; i < 12; i++) {
+        await ctx.press([right]);
+        await ctx.settlePictures();
+      }
+
+      final cache = PaintingBinding.instance.imageCache;
+      final large = pictures.requests.where((uri) => uri.queryParameters['maxWidth'] == '1920').toSet();
+      expect(large, hasLength(14));
+      expect(large.where((uri) => cache.containsKey(NetworkImage('$uri'))), hasLength(3));
+
+      await ctx.back();
+      await ctx.settle();
+      expect(large.where((uri) => cache.containsKey(NetworkImage('$uri'))), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('are not loaded while the key is held down', (tester) async {
+      final ctx = await openLibrary(tester);
+      final pictures = ctx.servePictures();
+      await ctx.press([right, right, select]);
+      await ctx.settlePictures();
+      pictures.requests.clear();
+
+      await keepDown(ctx, right, repeats: 12);
+      expect(pictures.requests.map((uri) => uri.pathSegments[1]).toSet().difference({'p3'}), isEmpty);
+      expect(find.byType(PhotoControls), findsOneWidget);
+      await ctx.settle();
+      await ctx.settlePictures();
+
+      // One, five more by one, then by threes and tens.
+      final number = int.parse(shown(tester)!.split(' ').last);
+      expect(number, greaterThan(15));
+      expect(pictures.requests.map((uri) => uri.pathSegments[1]), contains('p$number'));
+      await ctx.finish();
+    });
+
+    testWidgets('come closer when select is held, and Back shows all of it before leaving', (tester) async {
+      final ctx = await openLibrary(tester)
+        ..servePictures();
+      await ctx.press([right, right, select]);
+      await ctx.settlePictures();
+      PictureZoom? zoom() => tester.widget<PhotoPage>(find.byType(PhotoPage).last).zoom;
+
+      await ctx.hold(select);
+      expect(zoom()?.isClose, isTrue);
+      await ctx.press([right]);
+      expect(zoom()!.x, greaterThan(0));
+      expect(shown(tester), 'Photo 1');
+
+      await ctx.back();
+      expect(zoom()?.isClose, isFalse);
+      expect(find.byType(PhotoViewer), findsOneWidget);
+      await ctx.back();
+      expect(find.byType(PhotoViewer), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('slideshow', () {
+    /// Starts it from the buttons above the grid.
+    Future<TestContext> startShow(WidgetTester tester, {int steps = 0, PhotoServer? server}) async {
+      final ctx = await openLibrary(tester, server: server)
+        ..servePictures();
+      await ctx.press([up, for (var i = 0; i < steps; i++) right, select]);
+      await ctx.settlePictures();
+      await ctx.settlePictures();
+      return ctx;
+    }
+
+    Future<void> watch(TestContext ctx, Duration time) async {
+      await ctx.settle(time);
+      await ctx.settlePictures();
+      await ctx.settlePictures();
+    }
+
+    testWidgets('shows each picture for the time that was chosen', (tester) async {
+      final ctx = await startShow(tester);
+      expect(shown(tester), 'Photo 1');
+
+      await watch(ctx, const Duration(seconds: 3));
+      expect(shown(tester), 'Photo 1');
+      await watch(ctx, const Duration(milliseconds: 2500));
+      expect(shown(tester), 'Photo 2');
+      await watch(ctx, const Duration(milliseconds: 5500));
+      expect(shown(tester), 'Photo 3');
+      await ctx.finish();
+    });
+
+    testWidgets('pauses and goes on with one key, and moves by hand in between', (tester) async {
+      final ctx = await startShow(tester);
+      await ctx.press([playPause]);
+      await watch(ctx, const Duration(seconds: 12));
+      expect(shown(tester), 'Photo 1');
+
+      await ctx.press([right, playPause]);
+      await watch(ctx, const Duration(milliseconds: 5500));
+      expect(shown(tester), 'Photo 3');
+      await ctx.finish();
+    });
+
+    testWidgets('waits while a menu is open or the app is out of sight', (tester) async {
+      final ctx = await startShow(tester);
+      await ctx.press([down, right, right, right, right, select]);
+      expect(find.text('Time for each picture'), findsOneWidget);
+      await watch(ctx, const Duration(seconds: 12));
+      expect(shown(tester), 'Photo 1');
+
+      await ctx.back();
+      hideApp(tester);
+      await watch(ctx, const Duration(seconds: 12));
+      showApp(tester);
+      expect(shown(tester), 'Photo 1');
+      await watch(ctx, const Duration(seconds: 6));
+      expect(shown(tester), 'Photo 2');
+      await ctx.finish();
+    });
+
+    testWidgets('plays videos and goes on after them', (tester) async {
+      final ctx = await startShow(tester);
+      await ctx.press([right, right, right]);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await watch(ctx, const Duration(seconds: 8));
+      expect(find.byType(PlayerScreen), findsOneWidget);
+
+      await endVideo(ctx);
+      await watch(ctx, const Duration(seconds: 1));
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(shown(tester), 'Photo 5');
+      await watch(ctx, const Duration(milliseconds: 5500));
+      expect(shown(tester), 'Photo 6');
+      await ctx.finish();
+    });
+
+    testWidgets('ends when someone leaves a video in the middle', (tester) async {
+      final ctx = await startShow(tester);
+      await ctx.press([right, right, right]);
+      await ctx.settle(const Duration(seconds: 5));
+
+      await ctx.back();
+      await watch(ctx, const Duration(seconds: 12));
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(shown(tester), 'Photo 4');
+      await ctx.finish();
+    });
+
+    testWidgets('passes quickly over pictures that cannot be shown', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([up, select]);
+
+      await ctx.settle(const Duration(seconds: 2));
+
+      expect(shown(tester), isNot('Photo 1'));
+      await ctx.finish();
+    });
+
+    testWidgets('starts over after the last picture', (tester) async {
+      final ctx = await startShow(tester, server: PhotoServer(photos: 3));
+      await ctx.press([right, right]);
+      await watch(ctx, Duration.zero);
+      expect(shown(tester), 'Photo 3');
+
+      await watch(ctx, const Duration(milliseconds: 5500));
+
+      expect(shown(tester), 'Photo 1');
+      await ctx.finish();
+    });
+
+    testWidgets('shows all pictures in any order when shuffled', (tester) async {
+      final ctx = await startShow(tester, steps: 1, server: PhotoServer(photos: 3));
+      final seen = {shown(tester)};
+      for (var i = 0; i < 2; i++) {
+        await watch(ctx, const Duration(milliseconds: 5500));
+        seen.add(shown(tester));
+      }
+
+      expect(seen, {'Photo 1', 'Photo 2', 'Photo 3'});
+      await ctx.finish();
+    });
+
+    testWidgets('says so when there is nothing to show or the server is away', (tester) async {
+      final ctx = await openLibrary(tester, server: PhotoServer(photos: 0));
+      await ctx.press([up, select]);
+      expect(find.text('Nothing here yet'), findsOneWidget);
+      await ctx.back();
+
+      final answer = ctx.server.answers['GET /Items'];
+      ctx.server.answers['GET /Items'] = const ServerUnreachable('');
+      await ctx.press([select]);
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      ctx.server.answers['GET /Items'] = answer;
+      await ctx.press([select]);
+      expect(find.text('Nothing here yet'), findsOneWidget);
+      await ctx.back();
+      expect(find.byType(PhotoViewer), findsNothing);
+      await ctx.finish();
+    });
+  });
+}

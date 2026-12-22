@@ -68,6 +68,9 @@ String formatSize(int bytes) =>
 /// One decimal, but only where it says something.
 String _formatShort(double value) => formatNumber(value, decimals: value.toStringAsFixed(1).endsWith('0') ? 0 : 1);
 
+/// `14 July 2019, 15:42`.
+String formatDateTime(DateTime time) => t('date_time', {'date': formatDate(time), 'time': formatTime(time)});
+
 /// The short facts under a title, leaving out whatever is unknown.
 List<String> formatFacts(BaseItemDto item) {
   final video = item.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
