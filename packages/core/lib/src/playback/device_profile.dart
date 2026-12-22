@@ -51,6 +51,15 @@ class ConversionChoices {
   ];
 }
 
+/// Whether the device plays a track of a file without help, by the same rules as in the profile below.
+bool canPlaySound(
+  MediaStream audio,
+  PlaybackCapabilities capabilities, {
+  ConversionChoices choices = const ConversionChoices(),
+}) =>
+    capabilities.audioCodecs.contains(audio.codec?.toLowerCase()) &&
+    (audio.channels ?? 0) <= _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+
 /// Describes a device to the server, which then decides how to deliver a video.
 DeviceProfile mapDeviceProfile(
   PlaybackCapabilities capabilities, {

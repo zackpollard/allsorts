@@ -80,6 +80,8 @@ class PlaybackPlanner {
   bool isDrawnIn(MediaStream subtitle) =>
       subtitle.isTextSubtitleStream == false || _choices.drawnInCodecs.contains(subtitle.codec?.toLowerCase());
 
+  bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
+
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final isOriginal = request.delivery == Delivery.original;
     final isCopyAllowed = request.delivery != Delivery.converted;

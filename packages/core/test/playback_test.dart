@@ -143,6 +143,7 @@ class TestContext {
     PlayerTurns? turns,
     this.relay,
     Map<String, Object?> video = const {'Codec': 'h264'},
+    Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
     ShownRanges? ranges,
   }) {
     final source = {
@@ -157,7 +158,7 @@ class TestContext {
       'MediaStreams': [
         {'Type': 'Video', 'Index': 0, ...video},
         {'Type': 'Audio', 'Index': 1, 'Codec': 'aac'},
-        {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3'},
+        {'Type': 'Audio', 'Index': 2, ...secondAudio},
         {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
         {'Type': 'Subtitle', 'Index': 4, 'Codec': 'pgssub', 'IsTextSubtitleStream': false},
         {'Type': 'Subtitle', 'Index': 5, 'Codec': 'ass', 'IsTextSubtitleStream': true, 'Language': 'dan'},
@@ -778,6 +779,48 @@ void main() {
 
       expect(ctx.player.sessions, hasLength(1));
       expect(ctx.player.current.log, contains('audio 1'));
+    });
+
+    for (final (name, extra) in [
+      ('of a kind the device does not play', {'Codec': 'dts'}),
+      ('with more channels than the device has', {'Codec': 'ac3', 'Channels': 8}),
+    ]) {
+      test('has the server convert a track $name, although the file plays as it is', () async {
+        final ctx = TestContext(secondAudio: extra);
+        await ctx.sut.start(ctx.item);
+
+        await ctx.sut.selectAudio(2);
+
+        final request = ctx.bodies('/Items/item1/PlaybackInfo').last;
+        expect(ctx.player.sessions.first.log, isNot(contains('audio 1')));
+        expect(request, allOf(containsPair('AudioStreamIndex', 2), containsPair('EnableDirectPlay', true)));
+        expect(ctx.phase, PlaybackPhase.playing);
+      });
+    }
+
+    test('plays the file as it is when another track is chosen while it opens', () async {
+      final ctx = TestContext()..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item));
+      await ctx.settle();
+
+      unawaited(ctx.sut.selectAudio(2));
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.player.current.log, contains('audio 1'));
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('has the file repackaged when the player does not take the track after all', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      ctx.player.canSelectAudio = false;
+
+      await ctx.sut.selectAudio(2);
+
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('EnableDirectPlay', false));
     });
 
     test('asks the server for another track when converting', () async {

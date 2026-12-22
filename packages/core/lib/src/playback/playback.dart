@@ -406,22 +406,26 @@ class Playback {
     }
 
     _set(audioIndex: index);
-    final session = _session;
-    final isPicked = _plan?.method == PlayMethod.directPlay && _isStarted && await _pickAudioTrack(session!);
-    if (session != _session) {
-      return;
-    }
+    if (_isStarted && _plan?.method == PlayMethod.directPlay && _canPickSound(index)) {
+      final session = _session!;
+      final isPicked = await _pickAudioTrack(session);
+      if (session != _session) {
+        return;
+      }
 
-    if (isPicked) {
-      _reportProgress();
-      return;
-    }
+      if (isPicked) {
+        _reportProgress();
+        return;
+      }
 
-    if (_delivery == Delivery.original && _plan?.method == PlayMethod.directPlay) {
       _delivery = Delivery.repackaged;
     }
     await _open();
   }
+
+  /// The server let the file through for the track that was on, and not for all the others in it.
+  bool _canPickSound(int index) =>
+      state.value.audioStreams.any((stream) => stream.index == index && _planner.isPlayedAsIs(stream));
 
   /// Null turns subtitles off, and the second ones with them.
   Future<void> selectSubtitle(int? index) async {
