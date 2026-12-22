@@ -222,6 +222,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('asks for a PIN during the last of several videos that ran on for hours', (tester) async {
+      final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
+      await ctx.press([select]);
+      await ctx.type('1234');
+      for (var i = 0; i < 3; i++) {
+        await ctx.play(newFilm(1));
+        await ctx.settle(const Duration(minutes: 90));
+        ctx.platform.player.sessions.last.sink.add(const PlayerEnded());
+        await ctx.settle();
+      }
+      await ctx.play(newFilm(1));
+
+      await ctx.press([down]);
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('takes no PIN from someone with music on', (tester) async {
       final ctx = await _start(tester, [_newAccount('u1', 'Zed', pin: '1234')]);
       await ctx.press([select]);

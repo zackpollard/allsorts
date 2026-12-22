@@ -312,6 +312,26 @@ void main() {
         });
       }
 
+      const hour = Duration(hours: 1);
+      for (final (who, untouched, sincePlayed, isAsked) in [
+        ('goes on right after a film', hour * 2, moment, false),
+        ('asks for a PIN when nothing has played for a while either', hour * 2, visit, true),
+        ('asks for a PIN when the last of many episodes has just ended', hour * 4, Duration.zero, true),
+      ]) {
+        test(who, () async {
+          var now = DateTime(2026, 12, 22, 20);
+          final sut = AccountStore(MemoryStore(), now: () => now);
+          await sut.signIn(newAccount());
+          await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
+          sut.leave(Absence.idle);
+          now = now.add(untouched - sincePlayed);
+          sut.notePlayed();
+          now = now.add(sincePlayed);
+
+          expect(sut.comeBack(Absence.idle), isAsked);
+        });
+      }
+
       test('takes them for having been there while something played', () async {
         var now = DateTime(2026, 12, 22, 20);
         final sut = AccountStore(MemoryStore(), now: () => now);

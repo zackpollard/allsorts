@@ -103,6 +103,9 @@ class AccountStore {
   /// Since when nobody may be there.
   final _absences = <Absence, DateTime>{};
 
+  /// When something last stopped playing.
+  DateTime? _playedUntil;
+
   /// Whether who is watching is a question at all.
   bool get _isOneOfSeveral => _isAskingWho() && all.value.length > 1;
 
@@ -144,8 +147,11 @@ class AccountStore {
   /// Nobody may be there from now on.
   void leave(Absence absence) => _absences[absence] = _now();
 
+  /// Something has stopped playing. That says nothing about who is there, so it is no end of an [Absence].
+  void notePlayed() => _playedUntil = _now();
+
   /// Someone is there. After a while it may be someone else, so this asks who is watching, as at the start. Returns
-  /// whether it does. While something plays, whoever put it on is taken to be there for much longer.
+  /// whether it does. While something plays, and shortly after, whoever put it on is taken to be there for much longer.
   bool comeBack(Absence absence, {bool isPlaying = false}) {
     final since = _absences.remove(absence);
     final person = find(active.value?.id);
@@ -153,10 +159,12 @@ class AccountStore {
       return false;
     }
 
+    final played = _playedUntil;
+    final hasPlayed = isPlaying || (played != null && _now().difference(played) < visitLimit);
     final limit = switch (absence) {
       Absence.outOfSight when person.pin != null => lockedReturnLimit,
       Absence.outOfSight when _isOneOfSeveral => visitLimit,
-      Absence.idle when person.pin != null => isPlaying ? playingVisitLimit : visitLimit,
+      Absence.idle when person.pin != null => hasPlayed ? playingVisitLimit : visitLimit,
       _ => null,
     };
     // A clock that was set meanwhile says nothing about how long it was.

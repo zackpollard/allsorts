@@ -23,7 +23,7 @@ class Services {
   }) {
     preferences = DevicePreferences(platform.store);
     shownRanges = ShownRanges(platform.store, software: '${platform.software} $appVersion');
-    idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.leave(Absence.idle));
+    idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
     accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: now);
   }
 
