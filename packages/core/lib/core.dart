@@ -19,3 +19,4 @@ export 'src/playback/player.dart';
 export 'src/playback/queue_player.dart';
 export 'src/playback/reporter.dart';
 export 'src/playback/subtitles.dart';
+export 'src/realtime/server_events.dart';

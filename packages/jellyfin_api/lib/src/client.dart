@@ -34,6 +34,21 @@ abstract interface class ApiTransport {
   Future<ApiResponse> send(ApiRequest request);
 }
 
+/// An open line to the server, for things that happen without being asked about.
+abstract interface class ApiSocket {
+  /// Decoded messages. Ends when the line does.
+  Stream<Object?> get messages;
+
+  void send(Object message);
+
+  Future<void> close();
+}
+
+/// Throws [ServerUnreachable] when it cannot connect.
+abstract interface class ApiSocketConnector {
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers);
+}
+
 sealed class ApiException implements Exception {
   const ApiException();
 }
