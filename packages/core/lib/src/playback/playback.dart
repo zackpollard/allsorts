@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/item_facts.dart';
+import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'growing_session.dart';
@@ -476,7 +477,7 @@ class Playback {
     _showSubtitle();
   }
 
-  /// Stays for the videos after this one.
+  /// Stays for the videos after this one, also past music in between.
   Future<void> setSpeed(double speed) async {
     _set(speed: speed);
     if (_isStarted && !_isPauseWanted) {
@@ -1100,8 +1101,8 @@ class Playback {
     }
   }
 
-  /// Nobody can watch a broadcast faster than it comes in.
-  double get _pace => state.value.isLive ? 1 : state.value.speed;
+  /// Nobody can watch a broadcast faster than it comes in, and music has no control for it.
+  double get _pace => state.value.isLive || (state.value.item?.isHeard ?? false) ? 1 : state.value.speed;
 
   /// Players forget the speed with every new video, and some only take it while playing.
   Future<void> _applySpeed() async {

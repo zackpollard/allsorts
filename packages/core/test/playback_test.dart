@@ -486,15 +486,18 @@ void main() {
         expect(ctx.player.current.log, contains('seek ${(long - _minute * 8).inSeconds}'));
       });
 
-      test('is the end when it comes again at the same place, because the file may be wrong about its length', () async {
-        final ctx = await end(_minute * 8);
-        await ctx.advance(const Duration(seconds: 1));
+      test(
+        'is the end when it comes again at the same place, because the file may be wrong about its length',
+        () async {
+          final ctx = await end(_minute * 8);
+          await ctx.advance(const Duration(seconds: 1));
 
-        ctx.player.current.emit(const PlayerEnded());
-        await ctx.settle();
+          ctx.player.current.emit(const PlayerEnded());
+          await ctx.settle();
 
-        expect(ctx.phase, PlaybackPhase.ended);
-      });
+          expect(ctx.phase, PlaybackPhase.ended);
+        },
+      );
 
       test('is a failure again when it comes further on', () async {
         final ctx = await end(_minute * 8);
@@ -1182,6 +1185,20 @@ void main() {
 
       expect(ctx.player.sessions.map((session) => session.log.last), ['close', 'speed 1.5']);
       expect(ctx.sut.state.value.speed, 1.5);
+    });
+
+    test('is for videos, not for the music between them', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.setSpeed(1.5);
+
+      await ctx.sut.start(BaseItemDto({...ctx.item.json, 'Type': 'Audio', 'MediaType': 'Audio'}));
+      await ctx.settle();
+      expect(ctx.player.current.log, isNot(contains(startsWith('speed'))));
+      await ctx.sut.start(ctx.item);
+      await ctx.settle();
+
+      expect(ctx.player.current.log, contains('speed 1.5'));
     });
 
     test('waits for a paused video to go on', () async {
