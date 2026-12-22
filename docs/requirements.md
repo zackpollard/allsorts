@@ -25,6 +25,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - It starts at the **beginning** of the recording, not at live.
 - It can be opened from the recordings, from the programme in the guide, and from the channel that is showing it. A programme that is being recorded offers both "from the start" and "live".
 - A programme that has a recording planned counts as being recorded as soon as it is on. The server never says when a recording begins, and lists it only some seconds later. Until then the client keeps asking for up to 10 seconds. After that it says that this is live, and plays it live.
+- A film that was recorded before gets the new recording as another version of it. The server leaves that version out of its list of running recordings, and gives it no date. The client finds it by its timer, and it behaves like any other.
 - The time line covers the whole programme and marks how much has been recorded, which keeps growing. Right after opening, the server is still handing over what it recorded before, for up to half a minute. The line has its full length from the start all the same.
 - "Go to live" gets there during that half minute too. It goes as far as it can at once, and on to live when the rest is there.
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
@@ -32,7 +33,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - If the recording ends meanwhile, the video plays on to its end.
 - Leaving early does not mark it as watched. Playing on to its end does.
 
-**Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched.
+**Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched. Record the same film once more, and open that one from the start as well.
 
 ### LTV-3: pause and rewind a channel
 
