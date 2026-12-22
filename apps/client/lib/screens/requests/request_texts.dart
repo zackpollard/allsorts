@@ -1,0 +1,139 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../format.dart';
+import '../../i18n.dart';
+
+const _askedFor = {Standing.waiting, Standing.approved, Standing.loading};
+
+/// Null for someone without a limit.
+String? describeAllowance(Allowance allowance, {required bool isSeries}) => switch (allowance) {
+  Allowance(:final int limit, :final int left) => t('request_left', {
+    'left': formatNumber(left),
+    'what': _describeLimit(limit, isSeries: isSeries),
+  }),
+  _ => null,
+};
+
+String _describeLimit(int limit, {required bool isSeries}) =>
+    isSeries ? plural('season_count', limit) : plural('film_request_count', limit);
+
+/// The sentence above the buttons. [wasLoading] when the answer before this one still had a download.
+String describeStanding(
+  OutsideTitle title, {
+  required SeerrPerson me,
+  required Allowance allowance,
+  required bool canAsk,
+  required DateTime today,
+  bool wasLoading = false,
+}) {
+  final report = title.normal;
+  final isSeries = title.item.type == BaseItemKind.series;
+  String when(DateTime day) => describeWhen(day, today: today);
+  final waiting = report.requests.where((request) => request.status == RequestStatus.waiting);
+  final own = waiting.where((request) => request.askerId == me.id).firstOrNull;
+  final release = title.item.premiereDay;
+  final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
+  return switch (report.standing) {
+    _ when title.inLibrary != null => t('request_in_library'),
+    Standing.there || Standing.partlyThere => t(report.isNamed ? 'request_hidden_library' : 'request_arrived'),
+    Standing.blocked => t('request_blocked'),
+    Standing.loading => _describeDownload(report.download),
+    Standing.waiting when own != null && isSeries => t('request_seasons_wait', {
+      'seasons': describeSeasons(own.seasons),
+      'when': when(own.askedAt),
+    }),
+    Standing.waiting when own != null => t('request_own_waits', {'when': when(own.askedAt)}),
+    Standing.waiting when me.canDecide && waiting.isNotEmpty => t('request_by', {
+      'name': waiting.first.askerName,
+      'when': when(waiting.first.askedAt),
+    }),
+    Standing.waiting => t('request_other_waits'),
+    Standing.failed => [t('request_not_passed_on'), if (!me.canDecide) t('request_not_passed_on_detail')].join(' '),
+    Standing.approved when wasLoading => t('request_download_ended'),
+    Standing.approved when comesOut != null => t('request_approved_out_on', comesOut),
+    Standing.approved when isSeries && title.openSeasons(is4k: false).isEmpty => t('request_seasons_all'),
+    Standing.approved => t('request_approved'),
+    Standing.declined => t('request_declined', {
+      'when': when(report.requests.firstWhere((request) => request.status == RequestStatus.declined).changedAt),
+    }),
+    Standing.free when isSeries && !title.canBeFetched => t('request_no_number'),
+    Standing.free when canAsk && !allowance.allows(1) => _describeUsedUp(allowance, isSeries: isSeries, today: today),
+    Standing.free => _join([
+      t('not_in_library'),
+      if (canAsk) ?describeAllowance(allowance, isSeries: isSeries),
+      if (comesOut != null) t('comes_out_on', comesOut),
+      if (_askedFor.contains(title.in4k.standing)) t('request_4k_requested'),
+    ]),
+  };
+}
+
+/// Short texts, one after another.
+String _join(List<String> texts) => [for (final text in texts) text.endsWith('.') ? text : '$text.'].join(' ');
+
+String _describeDownload(Download? download) {
+  final progress = download?.progress;
+  if (download == null || progress == null) {
+    return t('request_on_its_way');
+  }
+
+  final (:episodes, :timeLeft, :isStuck, progress: _) = download;
+  final percent = {'percent': (progress * 100).round()};
+  return [
+    if (episodes > 0)
+      t('request_progress_episodes', {...percent, 'episodes': plural('episode_count', episodes)})
+    else if (timeLeft != null)
+      t('request_progress_time', {...percent, 'time': formatRuntime(timeLeft)})
+    else
+      t('request_progress', percent),
+    if (isStuck) t('request_stuck'),
+  ].join(' ');
+}
+
+String _describeUsedUp(Allowance allowance, {required bool isSeries, required DateTime today}) {
+  final what = {'what': _describeLimit(allowance.limit!, isSeries: isSeries)};
+  return switch (allowance.nextOn) {
+    final DateTime next => t('request_used_until', {...what, 'when': describeWhen(next, today: today)}),
+    null => t('request_used_for_good', what),
+  };
+}
+
+/// Such as `today`, `yesterday` or `on 12 December 2026`, within a sentence.
+String describeWhen(DateTime day, {required DateTime today}) {
+  final local = day.toLocal();
+  return switch (daysBetween(today, local)) {
+    -1 => t('when_yesterday'),
+    0 => t('when_today'),
+    1 => t('when_tomorrow'),
+    _ => t('when_on', {'date': formatDate(local)}),
+  };
+}
+
+/// Such as `Season 4` or `Seasons 1–3, 5`.
+String describeSeasons(List<int> numbers) {
+  final seasons = [...numbers.where((number) => number > 0)]..sort();
+  final runs = <(int first, int last)>[];
+  for (final number in seasons) {
+    if (runs.lastOrNull case (final first, final last) when last == number - 1) {
+      runs.last = (first, number);
+    } else {
+      runs.add((number, number));
+    }
+  }
+  return [
+    if (seasons.length == 1) t('season_named', {'number': seasons.single}),
+    if (seasons.length > 1)
+      t('seasons_named', {
+        'numbers': [for (final (first, last) in runs) first == last ? '$first' : '$first–$last'].join(', '),
+      }),
+    if (numbers.contains(0)) t('specials'),
+  ].join(', ');
+}
+
+/// What a card says about it. Null where there is nothing to say.
+String? describeProgress(Standing standing) => switch (standing) {
+  Standing.waiting || Standing.approved => t('requested'),
+  Standing.loading => t('on_its_way'),
+  Standing.partlyThere => t('partly_there'),
+  _ => null,
+};

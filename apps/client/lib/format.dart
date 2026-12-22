@@ -51,7 +51,7 @@ String formatDay(DateTime date) => switch (reading.value.dates) {
 };
 
 /// `Yesterday`, or `Wednesday 23 December`.
-String describeDay(DateTime day, {required DateTime today}) => switch (_daysBetween(today, day)) {
+String describeDay(DateTime day, {required DateTime today}) => switch (daysBetween(today, day)) {
   -1 => t('yesterday'),
   0 => t('today'),
   1 => t('tomorrow'),
@@ -59,7 +59,7 @@ String describeDay(DateTime day, {required DateTime today}) => switch (_daysBetw
 };
 
 /// Counts calendar days, whatever the time and also when the clocks change in between.
-int _daysBetween(DateTime from, DateTime to) =>
+int daysBetween(DateTime from, DateTime to) =>
     DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
 Map<String, Object> _partsOf(DateTime date) => {
@@ -101,7 +101,7 @@ String? formatAiring(BaseItemDto programme, {required DateTime now}) {
   }
 
   // One that began before midnight can still be on.
-  if (_daysBetween(now, start) != 0 && programme.airingProgress(now) == null) {
+  if (daysBetween(now, start) != 0 && programme.airingProgress(now) == null) {
     return t('day_and_time', {'day': t('weekday_${start.weekday}'), 'time': formatTime(start)});
   }
 
