@@ -152,6 +152,22 @@ void main() {
       expect(ctx.player.sessions, isEmpty);
     });
 
+    for (final (reason, chosen, expected) in [
+      ('by the name it was chosen by', {'Name': 'The Ferry'}, 'The Ferry'),
+      ('after its file when it has no other name', const <String, Object?>{}, 'The Ferry (1961) - 1'),
+    ]) {
+      test('calls a film that is recorded again $reason', () async {
+        final ctx = TestContext(type: 'Recording');
+        final recording = newItem('e1', type: 'Recording');
+        ctx.server.answers['GET /Items/e1'] = {...recording, 'Name': 'The Ferry (1961) - 1'};
+
+        await ctx.sut.play(BaseItemDto({...recording, ...chosen}));
+
+        expect(ctx.sut.state.value.item?.name, expected);
+        expect(ctx.sut.playback.state.value.item?.name, expected);
+      });
+    }
+
     test('says so when the item cannot be fetched, and tries that one again', () async {
       final ctx = TestContext();
       ctx.server.answers['GET /Items/e1'] = const Sequence([ServerUnreachable(''), 404]);

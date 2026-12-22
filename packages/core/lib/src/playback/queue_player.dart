@@ -575,7 +575,11 @@ class QueuePlayer {
     final intros = isFirst && from == Duration.zero ? _getIntros(entry.item) : null;
     final limits = _getLimit(isMusic: entry.item.isHeard);
     try {
-      final item = await _library.getItem(entry.item.id!);
+      final found = await _library.getItem(entry.item.id!);
+      // The server names a film that is recorded again after its file, so the name it was chosen by stays.
+      final item = found.type == BaseItemKind.recording
+          ? BaseItemDto({...found.json, 'Name': ?entry.item.name})
+          : found;
       final limit = await limits;
       final leadingUp = await intros;
       await stopped;
