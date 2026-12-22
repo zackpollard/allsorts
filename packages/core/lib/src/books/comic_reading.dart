@@ -104,8 +104,12 @@ class ComicReading {
 
   Future<void> _show(int page, {required int attempt, bool isFromBelow = false}) async {
     final size = await comic.getSize(page);
-    final isStrip = size != null && Comic.isStrip(size);
-    final width = isStrip ? _stripWidth : (_view == ComicView.width ? 1.0 : null);
+    final width = switch (size) {
+      // Nobody could tell how far down it goes.
+      null => null,
+      final size when Comic.isStrip(size) => _stripWidth,
+      _ => _view == ComicView.width ? 1.0 : null,
+    };
     final pages = _view == ComicView.spread ? await comic.getSpread(page) : [page];
     if (attempt != _attempt) {
       return;

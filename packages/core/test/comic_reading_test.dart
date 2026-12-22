@@ -120,6 +120,7 @@ void main() {
       tall,
     ], view: ComicView.width);
     await sut.open(0);
+    expect(sut.place.value!.width, isNull);
 
     await sut.turn(1);
 
