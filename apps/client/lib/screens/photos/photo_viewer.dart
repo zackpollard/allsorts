@@ -297,7 +297,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
   void _hideOverlay() {
     _hide?.cancel();
     setState(() => _overlay = _Overlay.none);
-    _screen.requestFocus();
+    // Else it may be on the button that tries again.
+    if (_buttons.hasFocus) {
+      _screen.requestFocus();
+    }
   }
 
   void _hideSoon() {
