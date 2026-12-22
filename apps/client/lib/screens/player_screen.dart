@@ -73,7 +73,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isScrubbing = false;
   Offer? _lastOffer;
   bool _wasBehind = false;
-  String? _channelId;
+  String? _watchedId;
   bool _wasCovered = false;
 
   QueuePhase get _queuePhase => _player.state.value.phase;
@@ -129,14 +129,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void initState() {
     super.initState();
-    _channelId = _session.watch.channel.value?.id;
+    _watchedId = _findWatchedId();
     _stops = [
       _playback.state.listen(_onPlayback),
       _player.state.listen(_onQueue),
       _player.queue.state.listen((_) => _refresh()),
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen(_onOffer),
-      _session.watch.channel.listen(_onChannel),
+      _session.watch.channel.listen((_) => _followWatched()),
       _session.watch.picks.listen((_) => _closeMenus()),
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
@@ -175,14 +175,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Whoever chose something else to watch wants to see it, wherever they did that: on a page over the video, or on
-  /// a phone.
-  void _onChannel(BaseItemDto? channel) {
-    if (channel?.id != _channelId) {
-      _channelId = channel?.id;
+  /// a phone. And tracks and chapters on a menu are those of the last video.
+  void _followWatched() {
+    final id = _findWatchedId();
+    if (id != _watchedId) {
+      _watchedId = id;
       _closeMenus();
     }
     _refresh();
   }
+
+  /// The channel someone goes to is known before the player gets there.
+  String? _findWatchedId() => _session.watch.channel.value?.id ?? _player.state.value.item?.id;
 
   /// Also for whatever comes to cover the video, which takes the remote.
   void _closeMenus() {
@@ -201,7 +205,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _onQueue(QueuePlayerState state) {
     _hasControls = _hasControls || state.phase == QueuePhase.loading;
-    _refresh();
+    _followWatched();
   }
 
   void _onOffer(Offer? offer) {

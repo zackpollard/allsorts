@@ -423,6 +423,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('go with the episode they belong to', (tester) async {
+      final ctx = await play(tester);
+      await ctx.settle(const Duration(seconds: 6));
+      await jump(ctx, const Duration(minutes: 28, seconds: 1));
+      await open(ctx, 0);
+      await jump(ctx, _length);
+      expect(find.text('French'), findsOneWidget);
+
+      ctx.platform.player.sessions.last.sink.add(const PlayerEnded());
+      await ctx.settle();
+
+      expect(ctx.session.player.playback.state.value.item?.id, 'e2');
+      expect(find.text('French'), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('show what is played until back is pressed', (tester) async {
       final ctx = await play(tester);
       await open(ctx, 5);
@@ -523,7 +539,6 @@ void main() {
     expect(ctx.session.player.state.value.item?.id, 'e2');
     await ctx.finish();
   });
-
 }
 
 Map<String, Object?> _newSegment(String type, {required Duration from, required Duration to}) => {
