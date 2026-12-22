@@ -103,7 +103,12 @@ class _ItemListViewState extends State<ItemListView> {
     return isLong && _query.term == null && _query.kinds.singleOrNull != BaseItemKind.episode;
   }
 
-  bool get _canPlay => _query.playable != null && (_items.total ?? 0) > 0 && _session.profile.canPlayMedia;
+  /// A folder of books has nothing to play.
+  bool get _canPlay =>
+      _query.playable != null &&
+      (_items.total ?? 0) > 0 &&
+      _items[0]?.type != BaseItemKind.book &&
+      _session.profile.canPlayMedia;
 
   /// Whether select does something in the grid. An empty list has nothing to highlight there.
   bool get _hasStop => _items.total != 0 || _items.failure != null || _canReset;

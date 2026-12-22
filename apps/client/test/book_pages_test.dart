@@ -1,4 +1,5 @@
 import 'package:client/components/item_card.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/books/book_screen.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/home_shell.dart';
@@ -173,7 +174,7 @@ void main() {
   });
 
   group('library', () {
-    Future<TestContext> openLibrary(WidgetTester tester, {bool isBusy = false}) async {
+    Future<TestContext> openLibrary(WidgetTester tester) async {
       final item = newBook('b1', ticks: textTicks(0.5));
       final ctx = TestContext(tester, {
         'GET /UserViews': newPage([
@@ -196,6 +197,13 @@ void main() {
 
       final cards = tester.widgetList<ItemCard>(find.byType(ItemCard));
       expect(cards.map((card) => captionAnywhere(card.item).detail), [null, 'Nine Winters']);
+      await ctx.finish();
+    });
+
+    testWidgets('has nothing to play in a folder of books', (tester) async {
+      final ctx = await openLibrary(tester);
+
+      expect(find.byIcon(AppIcons.shuffle), findsNothing);
       await ctx.finish();
     });
 
