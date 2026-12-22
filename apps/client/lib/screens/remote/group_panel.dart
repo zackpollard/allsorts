@@ -13,7 +13,7 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
-import '../../theme.dart';
+import 'panel_page.dart';
 
 /// What has to do with the group itself. The newest of these is the one that counts.
 const groupSubject = 'group';
@@ -37,31 +37,10 @@ String describeActivity(GroupStateType? activity) => switch (activity) {
 
 enum _Choice { join, create, comeBack, leave, settings }
 
-class _Groups extends StatefulWidget {
+class _Groups extends StatelessWidget {
   const _Groups();
 
-  @override
-  State<_Groups> createState() => _GroupsState();
-}
-
-class _GroupsState extends State<_Groups> {
-  /// The server does not tell when a group begins or ends.
-  final _looks = Observable(0);
-  late final Timer _refresh;
-
-  @override
-  void initState() {
-    super.initState();
-    _refresh = Timer.periodic(groupRefresh, (_) => _looks.value++);
-  }
-
-  @override
-  void dispose() {
-    _refresh.cancel();
-    super.dispose();
-  }
-
-  void _choose((_Choice, String?) choice) {
+  void _choose(BuildContext context, (_Choice, String?) choice) {
     final (what, groupId) = choice;
     if (what == _Choice.settings) {
       return _openSettings(context);
@@ -79,10 +58,10 @@ class _GroupsState extends State<_Groups> {
     final Session(:syncPlay) = SessionScope.of(context);
     return LoadView(
       load: syncPlay.getGroups,
-      reloadOn: _looks,
-      builder: (context, groups) => _Page(
+      interval: panelRefresh,
+      builder: (context, groups) => PanelPage(
         text: groups.isNotEmpty ? null : t(syncPlay.canCreate ? 'groups_none_yet' : 'groups_none'),
-        onSelect: _choose,
+        onSelect: (choice) => _choose(context, choice),
         options: [
           for (final group in groups)
             Option(
@@ -125,7 +104,7 @@ class _OwnGroup extends StatelessWidget {
     final Session(:syncPlay) = SessionScope.of(context);
     return Observe(
       syncPlay.isAside,
-      builder: (context, isAside) => _Page(
+      builder: (context, isAside) => PanelPage(
         heading: group.name,
         text: [
           group.members.join(', '),
@@ -175,42 +154,3 @@ List<SettingRow> _settingRows(GroupSettings settings) => [
   ),
   SettingRow.flag(settings.isWaitedFor, label: t('group_waits'), icon: AppIcons.pause),
 ];
-
-/// Something to read above the choices.
-class _Page<T> extends StatelessWidget {
-  const _Page({required this.options, required this.onSelect, this.heading, this.text});
-
-  final String? heading;
-  final String? text;
-  final List<Option<T>> options;
-  final ValueChanged<T> onSelect;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      if (heading != null || text != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: [
-              if (heading case final String heading)
-                Text(heading, style: TextStyles.heading, maxLines: 2, overflow: TextOverflow.ellipsis),
-              if (text case final String text)
-                Text(
-                  text,
-                  style: TextStyles.body.copyWith(color: Palette.textMuted),
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                ),
-            ],
-          ),
-        ),
-      Expanded(
-        child: OptionList(isAutofocused: true, options: options, onSelect: (option) => onSelect(option.value)),
-      ),
-    ],
-  );
-}

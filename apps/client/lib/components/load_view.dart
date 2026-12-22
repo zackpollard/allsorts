@@ -21,6 +21,7 @@ class LoadView<T> extends StatefulWidget {
     required this.load,
     required this.builder,
     this.reloadOn,
+    this.interval,
     this.focusNode,
     this.placeholder,
     this.onFailure,
@@ -29,6 +30,9 @@ class LoadView<T> extends StatefulWidget {
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
   final Observable<int>? reloadOn;
+
+  /// How often to load it again, for things the server does not tell about.
+  final Duration? interval;
 
   /// Where focus goes when loading fails.
   final FocusNode? focusNode;
@@ -50,11 +54,15 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   Object? _error;
   int _attempt = 0;
   Timer? _next;
+  Timer? _again;
 
   @override
   void initState() {
     super.initState();
     _stop = widget.reloadOn?.listen((_) => _load());
+    if (widget.interval case final Duration interval) {
+      _again = Timer.periodic(interval, (_) => _isLoaded ? _load() : null);
+    }
     _load();
   }
 
@@ -62,6 +70,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   void dispose() {
     _attempt++;
     _next?.cancel();
+    _again?.cancel();
     _stop?.call();
     super.dispose();
   }

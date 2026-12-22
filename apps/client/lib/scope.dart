@@ -188,6 +188,18 @@ class Session {
     logger: _services.logger,
   );
 
+  /// Playing on other devices from here.
+  late final devices = RemoteDevices(
+    client: client,
+    events: events,
+    player: player,
+    library: library,
+    syncPlay: syncPlay,
+    userId: account.userId,
+    steady: () => _sinceStart.elapsed,
+    logger: _services.logger,
+  );
+
   /// The TV corrects its time of day at odd moments, which this does not notice.
   final _sinceStart = Stopwatch()..start();
 

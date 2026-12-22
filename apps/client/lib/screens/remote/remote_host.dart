@@ -11,6 +11,8 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../open_item.dart';
+import 'control_screen.dart';
+import 'device_panel.dart';
 import 'group_panel.dart';
 
 /// Does on screen what others ask for from their phones, and shows what the server has to say.
@@ -44,6 +46,8 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   late final StreamSubscription<ServerNotice> _notices;
   late final StreamSubscription<GroupNotice> _groupNotices;
   late final void Function() _stopAside;
+  late final StreamSubscription<RemoteDeviceNotice> _deviceNotices;
+  late final StreamSubscription<void> _starts;
   final _messages = <RemoteMessage>[];
 
   /// The page opened last from afar. The next one takes its place, so that someone browsing on a
@@ -71,10 +75,16 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _groupNotices = _session.syncPlay.notices.listen(_onGroupNotice);
     _stopAside = _session.syncPlay.isAside.listen(_onAside);
     _session.syncPlay.start();
+    _deviceNotices = _session.devices.notices.listen(_onDeviceNotice);
+    _starts = _session.devices.started.listen((_) => openControls(_navigator));
+    _session.devices.start();
   }
 
   @override
   void dispose() {
+    _session.devices.stop();
+    unawaited(_deviceNotices.cancel());
+    unawaited(_starts.cancel());
     _stopAside();
     unawaited(_groupNotices.cancel());
     _session.syncPlay.stop();
@@ -245,6 +255,21 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
         },
         icon: AppIcons.group,
         subject: isAboutMember ? null : groupSubject,
+      ),
+    );
+  }
+
+  void _onDeviceNotice(RemoteDeviceNotice notice) {
+    final values = {'name': notice.name};
+    _toasts.show(
+      Toast(
+        switch (notice.problem) {
+          RemotePlayerProblem.gone => t('device_gone', values),
+          RemotePlayerProblem.notAllowed => t('device_not_allowed', values),
+          RemotePlayerProblem.failed => t('device_failed', values),
+        },
+        icon: AppIcons.cast,
+        subject: deviceSubject,
       ),
     );
   }

@@ -1,0 +1,385 @@
+import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/remote/control_screen.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+const _commands = [
+  'SetVolume',
+  'Mute',
+  'SetAudioStreamIndex',
+  'SetSubtitleStreamIndex',
+  'SetRepeatMode',
+  'MoveUp',
+  'MoveLeft',
+  'Select',
+  'Back',
+  'SendString',
+  'DisplayMessage',
+  'GoHome',
+];
+
+Map<String, Object?> _newDevice({
+  Map<String, Object?>? item,
+  Map<String, Object?> play = const {},
+  List<String> commands = _commands,
+}) => {
+  'Id': 's2',
+  'DeviceId': 'bedroom',
+  'DeviceName': 'Bedroom',
+  'Client': 'Jellyfin Web',
+  'UserId': 'u1',
+  'SupportsRemoteControl': true,
+  'SupportedCommands': commands,
+  'NowPlayingItem': ?item,
+  'PlayState': {
+    'PositionTicks': const Duration(minutes: 10).inTicks,
+    'CanSeek': true,
+    'IsPaused': false,
+    'IsMuted': false,
+    'VolumeLevel': 50,
+    ...play,
+  },
+};
+
+/// Like what a server sends about a film that plays: with its tracks, without its files.
+Map<String, Object?> _newPlaying(int number) => {
+  ...newFilm(number),
+  'MediaSources': const <Object>[],
+  'MediaStreams': [
+    {'Type': 'Audio', 'Index': 1, 'DisplayTitle': 'English'},
+    {'Type': 'Audio', 'Index': 2, 'DisplayTitle': 'French'},
+    {'Type': 'Subtitle', 'Index': 3, 'DisplayTitle': 'Dutch'},
+  ],
+};
+
+void main() {
+  Future<TestContext> newContext(WidgetTester tester, {List<Object>? devices}) async {
+    final ctx = TestContext(tester, {
+      'GET /Sessions': devices ?? [_newDevice()],
+      'POST /Sessions/s2/Playing': 204,
+      for (final command in ['Pause', 'Unpause', 'Stop', 'Seek', 'NextTrack', 'PreviousTrack'])
+        'POST /Sessions/s2/Playing/$command': 204,
+      'POST /Sessions/s2/Command': 204,
+      for (var i = 1; i <= 3; i++)
+        'GET /Items/m$i': newFilm(
+          i,
+          extra: {
+            'UserData': {'PlaybackPositionTicks': const Duration(minutes: 30).inTicks},
+          },
+        ),
+      'POST /UserFavoriteItems/m3': {'IsFavorite': true},
+    });
+    await ctx.start();
+    return ctx;
+  }
+
+  Future<void> say(TestContext ctx, Map<String, Object?> device) async {
+    ctx.server.answers['GET /Sessions'] = [device];
+    ctx.socket.emit(SessionMessageType.sessions, [device]);
+    await ctx.settle();
+  }
+
+  /// Goes down to an entry of the open menu.
+  Future<void> pick(TestContext ctx, String label) =>
+      ctx.press([...List.filled(ctx.choices.indexOf(label), down), select]);
+
+  /// From the first screen into the list of devices, and the first one there.
+  Future<void> choose(TestContext ctx) async {
+    await ctx.press([up, left, left, select]);
+    await pick(ctx, 'Play on another device');
+    await ctx.press([down, select]);
+  }
+
+  /// The controls of a device that plays a film.
+  Future<void> control(TestContext ctx, {List<String> commands = _commands}) async {
+    final playing = _newDevice(item: _newPlaying(3), commands: commands);
+    ctx.server.answers['GET /Sessions'] = [playing];
+    await choose(ctx);
+    await say(ctx, playing);
+    expect(find.byType(ControlScreen), findsOneWidget);
+  }
+
+  List<Object?> commandsTo(TestContext ctx) => [
+    for (final request in ctx.server.to('/Sessions/s2/Command')) request.body,
+  ];
+
+  Iterable<String> ordersTo(TestContext ctx) => ctx.server.requests
+      .where((request) => request.uri.path.startsWith('/Sessions/s2/Playing/'))
+      .map((request) => request.uri.pathSegments.last);
+
+  testWidgets('what someone plays goes to the device they chose, and the screen becomes its controls', (tester) async {
+    final ctx = await newContext(tester);
+
+    await choose(ctx);
+    expect(find.text('What you play now goes to Bedroom'), findsOneWidget);
+    await ctx.press([down, select]);
+    await ctx.press([select]);
+
+    final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
+    expect(sent['playCommand'], ['PlayNow']);
+    expect(sent['itemIds'], ['m1']);
+    expect(find.byType(ControlScreen), findsOneWidget);
+    expect(find.text('Film 1'), findsWidgets);
+    expect(ctx.platform.player.sessions, isEmpty);
+
+    await ctx.back();
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('says what to do when no other device is there', (tester) async {
+    final ctx = await newContext(tester, devices: const []);
+
+    await ctx.press([up, left, left, select]);
+    await ctx.press([select]);
+    expect(find.textContaining('No other device can play anything right now.'), findsOneWidget);
+    await ctx.press([select]);
+
+    expect(find.text('This TV'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a device appears in the list while it is open', (tester) async {
+    final ctx = await newContext(tester, devices: const []);
+    await ctx.press([up, left, left, select]);
+    await ctx.press([select]);
+
+    ctx.server.answers['GET /Sessions'] = [_newDevice(item: _newPlaying(3))];
+    await ctx.settle(const Duration(seconds: 6));
+
+    expect(find.text('Bedroom'), findsOneWidget);
+    expect(find.text('Jellyfin Web  ·  Film 3'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('one title is sent from its menu', (tester) async {
+    final ctx = await newContext(tester);
+    await ctx.hold(select);
+    await pick(ctx, 'Play on another device');
+    await ctx.press([down, select]);
+
+    final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
+    expect(sent['itemIds'], ['m1']);
+    expect(sent['startPositionTicks'], ['${const Duration(minutes: 30).inTicks}']);
+    expect(find.byType(ControlScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('what plays here moves there, and back again', (tester) async {
+    final ctx = await newContext(tester);
+    await ctx.play(newFilm(3), from: const Duration(minutes: 5));
+    ctx.platform.player.sessions.last.position = const Duration(minutes: 7);
+    await ctx.settle();
+
+    await tester.tap(find.text('More'));
+    await ctx.settle();
+    await pick(ctx, 'Play on another device');
+    await ctx.press([down, select]);
+
+    final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
+    expect(sent['startPositionTicks'], ['${const Duration(minutes: 7).inTicks}']);
+    expect(find.byType(PlayerScreen), findsNothing);
+    expect(find.byType(ControlScreen), findsOneWidget);
+
+    await say(ctx, _newDevice(item: _newPlaying(3), play: {'PositionTicks': const Duration(minutes: 20).inTicks}));
+    await ctx.press([down, down, down, select]);
+
+    expect(ordersTo(ctx), ['Stop']);
+    expect(find.byType(ControlScreen), findsNothing);
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(ctx.session.player.playback.position.value.inMinutes, 20);
+    await ctx.finish();
+  });
+
+  group('the controls', () {
+    testWidgets('pause and move along with the arrows and OK', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+      expect(find.text('Film 3'), findsWidgets);
+      expect(find.textContaining('10:0'), findsOneWidget);
+
+      await ctx.press([select]);
+      await ctx.press([right, right]);
+
+      expect(ordersTo(ctx), ['Pause', 'Seek']);
+      final place = int.parse(
+        ctx.server.to('/Sessions/s2/Playing/Seek').single.uri.queryParameters['seekPositionTicks']!,
+      ).ticks;
+      expect(place.inSeconds, inInclusiveRange(660, 665));
+
+      await ctx.press([down, select]);
+      await ctx.press([right, right, select]);
+      await ctx.press([right, right, right, select]);
+      expect(ordersTo(ctx).skip(2), ['PreviousTrack', 'Unpause', 'Stop']);
+      await ctx.finish();
+    });
+
+    testWidgets('obey the keys of the remote', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      await ctx.press([LogicalKeyboardKey.mediaPlay]);
+      await ctx.press([LogicalKeyboardKey.mediaFastForward]);
+
+      expect(ordersTo(ctx), ['Pause', 'Unpause', 'Seek']);
+      await ctx.finish();
+    });
+
+    testWidgets('leave out what the device cannot do', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx, commands: const []);
+
+      expect(find.textContaining('Volume'), findsNothing);
+      expect(find.text('Audio'), findsNothing);
+      expect(find.text('Subtitles'), findsNothing);
+      await ctx.press([down, down, right, select]);
+      expect(find.text('Repeat'), findsNothing);
+      expect(find.text('Send a message'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('change the tracks', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      await ctx.press([down, down, select]);
+      await ctx.press([down, select]);
+      await ctx.press([right, select]);
+      await ctx.press([down, select]);
+
+      expect(commandsTo(ctx), [
+        {
+          'Name': 'SetAudioStreamIndex',
+          'Arguments': {'Index': '2'},
+        },
+        {
+          'Name': 'SetSubtitleStreamIndex',
+          'Arguments': {'Index': '3'},
+        },
+      ]);
+      await ctx.finish();
+    });
+
+    testWidgets('mark what plays there as a favourite', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      await ctx.press([down, down, right, right, select]);
+
+      expect(ctx.server.to('/UserFavoriteItems/m3'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('go on with the next episode without starting over', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+      await ctx.press([down, right]);
+
+      await say(ctx, _newDevice());
+      await say(ctx, _newDevice(item: _newPlaying(2)));
+      expect(find.text('Film 2'), findsWidgets);
+      await ctx.press([select]);
+
+      expect(ordersTo(ctx), ['Seek']);
+      await ctx.finish();
+    });
+
+    testWidgets('start with the timeline when something begins to play', (tester) async {
+      final ctx = await newContext(tester);
+      await choose(ctx);
+      await ctx.press([right, select]);
+      expect(find.text('Nothing is playing there'), findsOneWidget);
+
+      await say(ctx, _newDevice(item: _newPlaying(3)));
+      await ctx.press([select]);
+
+      expect(ordersTo(ctx), ['Pause']);
+      await ctx.finish();
+    });
+
+    testWidgets('send a message with the name of the sender', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+      await ctx.press([down, down, right, right, right, select]);
+      await ctx.press([down, down, down, select]);
+      expect(find.text('Appears on Bedroom'), findsOneWidget);
+
+      await ctx.enter('hi');
+
+      expect(commandsTo(ctx), [
+        {
+          'Name': 'DisplayMessage',
+          'Arguments': {'Header': 'Message from Zed', 'Text': 'hi'},
+        },
+      ]);
+      await ctx.finish();
+    });
+
+    testWidgets('lend the arrows to the device until Back', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+      await ctx.press([down, down, right, right, right, select]);
+      await ctx.press([down, select]);
+
+      await ctx.press([up, left, select]);
+      await ctx.hold(select);
+      expect(commandsTo(ctx).map((body) => (body! as Map<String, Object?>)['Name']), [
+        'MoveUp',
+        'MoveLeft',
+        'Select',
+        'Back',
+      ]);
+
+      await ctx.back();
+      expect(find.text('Send a message'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('close when the device goes away, with whatever is open over them', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+      await ctx.press([down, down, right, right, right, select]);
+      expect(find.text('Send a message'), findsOneWidget);
+
+      ctx.server.answers['POST /Sessions/s2/Playing/Pause'] = 404;
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      await ctx.back();
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+      expect(find.byType(ControlScreen), findsNothing);
+      expect(find.text('Bedroom is no longer connected'), findsOneWidget);
+      expect(ctx.session.player.director, isNull);
+      await ctx.finish();
+    });
+
+    testWidgets('say so when the device may not do something', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      ctx.server.answers['POST /Sessions/s2/Playing/Pause'] = 403;
+      await ctx.press([select]);
+
+      expect(find.text("Bedroom isn't allowed to do that"), findsOneWidget);
+      expect(find.byType(ControlScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('end with the device left alone', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      await ctx.press([down, down, down, right, select]);
+
+      expect(find.byType(ControlScreen), findsNothing);
+      expect(ordersTo(ctx), isEmpty);
+      expect(ctx.session.devices.current.value, isNull);
+      await ctx.finish();
+    });
+  });
+}

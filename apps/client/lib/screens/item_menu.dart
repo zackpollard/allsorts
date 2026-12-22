@@ -16,6 +16,7 @@ import 'live_tv/live_tv_actions.dart';
 import 'open_item.dart';
 import 'photos/photo_info.dart';
 import 'play_item.dart';
+import 'remote/device_panel.dart';
 import 'subtitle_files.dart';
 
 class ItemAction {
@@ -47,6 +48,8 @@ List<ItemAction> itemActions(
     if (item.canMarkPlayed) playedAction(context, item),
     if (item.canFavorite) favoriteAction(context, item),
   ],
+  if (canPlayItem(context, item))
+    ItemAction(label: t('play_on'), icon: AppIcons.cast, onSelect: () => playOnDevice(context, item)),
   ..._listActions(context, item),
   ..._linkActions(context, item, pageId: pageId),
   ..._fileActions(context, item, isOwnPage: item.id == pageId),

@@ -77,7 +77,8 @@ void main() {
   testWidgets('someone can be added from the top bar', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
 
-    await ctx.press([up, left, left, select, select]);
+    await ctx.press([up, left, left, select]);
+    await ctx.press([down, select]);
 
     expect(find.byType(ConnectScreen), findsOneWidget);
     expect(find.text('Home'), findsWidgets);
@@ -119,7 +120,7 @@ void main() {
         'POST /Users/AuthenticateByName': answer,
       });
       await ctx.press([up, left, left, select]);
-      await ctx.press([down, select]);
+      await ctx.press([down, down, select]);
       await ctx.press([select]);
       expect(find.byType(SignInScreen), findsOneWidget);
       await ctx.press([select]);

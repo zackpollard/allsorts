@@ -149,7 +149,8 @@ void main() {
         nearby: const [_moved],
       );
       await ctx.start();
-      await ctx.press([up, left, left, select, select]);
+      await ctx.press([up, left, left, select]);
+      await ctx.press([down, select]);
       expect(find.byType(ConnectScreen), findsOneWidget);
 
       await ctx.press([select]);

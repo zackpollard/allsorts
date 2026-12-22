@@ -22,6 +22,8 @@ import 'favorites_view.dart';
 import 'home_view.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
+import 'remote/control_screen.dart';
+import 'remote/device_panel.dart';
 import 'remote/group_panel.dart';
 import 'search_view.dart';
 import 'settings/settings_view.dart';
@@ -80,7 +82,7 @@ class _Tab {
 
 /// The other people first, because switching is what this menu is for.
 Future<void> _openPeople(BuildContext context) async {
-  final Session(:syncPlay) = SessionScope.of(context);
+  final Session(:syncPlay, :devices) = SessionScope.of(context);
   final accounts = ServicesScope.of(context).accounts;
   final active = SessionScope.of(context).account;
   final others = accounts.all.value.where((account) => account.id != active.id);
@@ -102,6 +104,12 @@ Future<void> _openPeople(BuildContext context) async {
           detail: syncPlay.group.value?.name,
           icon: AppIcons.group,
         ),
+      Option(
+        value: () => unawaited(openDevices(context)),
+        label: t('play_on'),
+        detail: devices.current.value?.name,
+        icon: AppIcons.cast,
+      ),
       Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
       Option(value: () => unawaited(accounts.activate(null)), label: t('manage_people'), icon: AppIcons.person),
     ],
@@ -132,7 +140,7 @@ class _TabsState extends State<_Tabs> {
   Timer? _change;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
-  late final void Function() _stopGroup;
+  late final List<void Function()> _stops;
 
   int get _homeIndex => _indexOf(_homeId);
 
@@ -183,7 +191,10 @@ class _TabsState extends State<_Tabs> {
   @override
   void initState() {
     super.initState();
-    _stopGroup = _session.syncPlay.group.listen((_) => setState(() {}));
+    _stops = [
+      _session.syncPlay.group.listen((_) => setState(() {})),
+      _session.devices.current.listen((_) => setState(() {})),
+    ];
     _places = _session.places.stream.listen(
       (place) => _open(switch (place) {
         Place.search => 0,
@@ -196,7 +207,9 @@ class _TabsState extends State<_Tabs> {
   @override
   void dispose() {
     unawaited(_places.cancel());
-    _stopGroup();
+    for (final stop in _stops) {
+      stop();
+    }
     _change?.cancel();
     _navigation.dispose();
     _content.dispose();
@@ -233,6 +246,13 @@ class _TabsState extends State<_Tabs> {
         icon: AppIcons.group,
         isIconOnly: true,
         onSelect: () => unawaited(openGroups(context)),
+      ),
+    if (_session.devices.current.value case final RemotePlayer remote)
+      RowAction(
+        label: remote.name,
+        icon: AppIcons.cast,
+        isIconOnly: true,
+        onSelect: () => openControls(Navigator.of(context)),
       ),
   ];
 

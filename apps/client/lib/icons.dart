@@ -91,6 +91,17 @@ abstract final class AppIcons {
   static const now = IconData(0xe576, fontFamily: _family);
   static const recordSeries = IconData(0xe268, fontFamily: _family);
   static const lastChannel = IconData(0xe314, fontFamily: _family);
+  static const quieter = IconData(0xe6c2, fontFamily: _family);
+  static const rewind = IconData(0xe259, fontFamily: _family);
+  static const forward = IconData(0xe258, fontFamily: _family);
+  static const remote = IconData(0xe58f, fontFamily: _family);
+  static const keyboard = IconData(0xe351, fontFamily: _family);
+  static const message = IconData(0xe3e0, fontFamily: _family);
+  static const disconnect = IconData(0xe381, fontFamily: _family);
+  static const arrowUp = IconData(0xe356, fontFamily: _family);
+  static const arrowDown = IconData(0xe353, fontFamily: _family);
+  static const arrowLeft = IconData(0xe354, fontFamily: _family);
+  static const arrowRight = IconData(0xe355, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }
