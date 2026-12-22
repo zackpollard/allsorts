@@ -14,6 +14,7 @@ import '../playback/queue_player.dart';
 import '../playback/viewing_settings.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
+import '../retry.dart';
 
 enum RemoteButton { up, down, left, right, select, back, channelUp, channelDown }
 
@@ -119,13 +120,14 @@ class RemoteCommands {
 
   /// Counts what was asked for, so that a slow answer to an old wish does not replace a newer one.
   int _wishes = 0;
+  final _announcement = Retry();
 
   Playback get _playback => _player.playback;
 
   void start(RemoteScreen screen) {
     _screen = screen;
     _stops = [
-      _events.isConnected.listen((_) => unawaited(_announce())),
+      _events.isConnected.listen((_) => _announce()),
       for (final (type, handle) in [
         (SessionMessageType.play, (ServerEvent event) => _play(PlayRequest(event.fields))),
         (SessionMessageType.playstate, (ServerEvent event) => _control(PlaystateRequest(event.fields))),
@@ -133,7 +135,7 @@ class RemoteCommands {
       ])
         _listen(type, handle),
     ];
-    unawaited(_announce());
+    _announce();
   }
 
   void stop() {
@@ -141,6 +143,7 @@ class RemoteCommands {
     for (final stop in _stops) {
       stop();
     }
+    _announcement.cancel();
   }
 
   void Function() _listen(SessionMessageType type, Future<void> Function(ServerEvent) handle) {
@@ -155,12 +158,10 @@ class RemoteCommands {
     return () => unawaited(subscription.cancel());
   }
 
-  /// The server forgets this when it restarts.
-  Future<void> _announce() async {
-    if (!_events.isConnected.value) {
-      return;
-    }
+  /// The server forgets this when it restarts. Phones do not find this device before it knows.
+  void _announce() => _events.isConnected.value ? _announcement.begin(_tellAbilities) : _announcement.cancel();
 
+  Future<bool> _tellAbilities() async {
     try {
       await _client.session.postFullCapabilities(
         body: ClientCapabilitiesDto.of(
@@ -170,8 +171,10 @@ class RemoteCommands {
           supportsPersistentIdentifier: true,
         ),
       );
+      return true;
     } on Exception catch (error, stack) {
       _logger.error('Could not say what this device can do', error, stack);
+      return false;
     }
   }
 

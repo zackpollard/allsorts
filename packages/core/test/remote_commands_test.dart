@@ -112,6 +112,40 @@ void main() {
       expect(requests, hasLength(2));
       expect(requests.last.body, allOf(containsPair('SupportsMediaControl', true), contains('SupportedCommands')));
     });
+
+    test('is tried again while the line is up', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = _Context();
+        addTearDown(ctx.sut.stop);
+        ctx.server.answers['POST /Sessions/Capabilities/Full'] = const Sequence([503, ServerUnreachable(''), 204]);
+        Iterable<Object> announced() => ctx.server.to('/Sessions/Capabilities/Full');
+
+        await ctx.start();
+        expect(announced(), hasLength(1));
+        await timers.elapse(reconnectDelays[0]);
+        await timers.elapse(reconnectDelays[1]);
+        expect(announced(), hasLength(3));
+
+        await timers.elapse(reconnectDelays[2]);
+        expect(announced(), hasLength(3));
+      });
+    });
+
+    test('is not tried again without a line', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = _Context();
+        addTearDown(ctx.sut.stop);
+        ctx.server.answers['POST /Sessions/Capabilities/Full'] = 503;
+        await ctx.start();
+
+        ctx.line.drop();
+        await timers.elapse(reconnectDelays.last);
+
+        expect(ctx.server.to('/Sessions/Capabilities/Full'), hasLength(1));
+      });
+    });
   });
 
   group('play', () {
