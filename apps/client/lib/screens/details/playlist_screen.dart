@@ -163,9 +163,16 @@ class _PlaylistViewState extends State<_PlaylistView> {
     });
   }
 
-  void _lift(int index) => setState(() => _move ??= (from: index, to: index, isDropped: false));
+  /// Whether an entry can go elsewhere. Someone else may have changed the playlist while its menu was open.
+  bool _canMove(BaseItemDto entry) => _move == null && widget.entries[_index]?.id == entry.id;
 
-  Future<void> _send(int from, int to) => _move == null ? _place(from, to) : Future.value();
+  void _lift(BaseItemDto entry) {
+    if (_canMove(entry)) {
+      setState(() => _move = (from: _index, to: _index, isDropped: false));
+    }
+  }
+
+  Future<void> _send(BaseItemDto entry, {required int to}) => _canMove(entry) ? _place(_index, to) : Future.value();
 
   void _cancelMove() => setState(() {
     _index = _move?.from ?? _index;
@@ -221,11 +228,15 @@ class _PlaylistViewState extends State<_PlaylistView> {
           if (canPlayItem(context, entry))
             ItemAction(label: t('play_from_here'), icon: AppIcons.playlist, onSelect: () => _playFrom(index)),
           if (widget.access.canEdit) ...[
-            if (_total > 1) ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => _lift(index)),
+            if (_total > 1) ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => _lift(entry)),
             if (_total > _short && index > 0)
-              ItemAction(label: t('move_to_top'), icon: AppIcons.moveToTop, onSelect: () => _send(index, 0)),
+              ItemAction(label: t('move_to_top'), icon: AppIcons.moveToTop, onSelect: () => _send(entry, to: 0)),
             if (_total > _short && index < _total - 1)
-              ItemAction(label: t('move_to_end'), icon: AppIcons.moveToEnd, onSelect: () => _send(index, _total - 1)),
+              ItemAction(
+                label: t('move_to_end'),
+                icon: AppIcons.moveToEnd,
+                onSelect: () => _send(entry, to: _total - 1),
+              ),
             ItemAction(
               label: t('remove_from_playlist'),
               icon: AppIcons.playlistRemove,

@@ -106,6 +106,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('moves nothing when someone else changed the list meanwhile', (tester) async {
+    final films = [1, 2, 3];
+    final ctx = await _open(tester, films: films);
+    await ctx.hold(select);
+
+    films.remove(1);
+    ctx.socket.emit(SessionMessageType.libraryChanged, {
+      'ItemsUpdated': ['list'],
+    });
+    await ctx.settle(const Duration(seconds: 20));
+    expect(_titles(tester), ['Film 2', 'Film 3']);
+    await ctx.choose('Move');
+    await ctx.press([down, select]);
+
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(ctx.server.changes, isEmpty);
+    await ctx.finish();
+  });
+
   testWidgets('puts an entry back with Back, or when the server refuses', (tester) async {
     final ctx = await _open(tester, answers: {'POST /Playlists/list/Items/m1/Move/1': 403});
     await ctx.hold(select);
