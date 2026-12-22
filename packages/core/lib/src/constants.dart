@@ -480,3 +480,20 @@ const remoteLookInterval = Duration(seconds: 2);
 
 /// A device gone for this long will not be back in a moment.
 const remoteAbsenceLimit = Duration(seconds: 12);
+
+/// Where Seerr usually is.
+const seerrPort = 5055;
+
+/// How long to wait for it: when nobody knows whether it is there, for a search, for most things, and for what makes it
+/// ask others first. What changes something is only given up on when it surely got lost.
+const seerrLookTimeout = Duration(seconds: 3);
+const seerrSearchTimeout = Duration(seconds: 8);
+const seerrTimeout = Duration(seconds: 10);
+const seerrSlowTimeout = Duration(seconds: 20);
+const seerrActTimeout = Duration(seconds: 20);
+
+/// TMDB has no more pages of a list than this, whatever it says.
+const tmdbPageLimit = 500;
+
+/// How much of a cast the page of a title shows.
+const castLimit = 20;

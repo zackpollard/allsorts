@@ -1,0 +1,440 @@
+{
+ "requests-own": {
+  "status": 200,
+  "answer": {
+   "pageInfo": {
+    "pages": 1,
+    "pageSize": 20,
+    "results": 5,
+    "page": 1
+   },
+   "results": [
+    {
+     "id": 12,
+     "status": 1,
+     "createdAt": "2026-12-22T22:00:15.000Z",
+     "updatedAt": "2026-12-22T22:00:15.000Z",
+     "type": "movie",
+     "is4k": false,
+     "media": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 19,
+      "mediaType": "movie",
+      "tmdbId": 693134,
+      "tvdbId": null,
+      "status": 2,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     },
+     "seasons": [],
+     "requestedBy": {
+      "permissions": 32,
+      "id": 2,
+      "username": null,
+      "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+      "createdAt": "2026-12-22T21:59:53.000Z",
+      "updatedAt": "2026-12-22T22:04:51.000Z",
+      "displayName": "asker"
+     },
+     "seasonCount": 0
+    },
+    {
+     "id": 11,
+     "status": 1,
+     "createdAt": "2026-12-22T22:00:15.000Z",
+     "updatedAt": "2026-12-22T22:00:15.000Z",
+     "type": "tv",
+     "is4k": false,
+     "media": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 18,
+      "mediaType": "tv",
+      "tmdbId": 95396,
+      "tvdbId": 371980,
+      "status": 2,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     },
+     "seasons": [
+      {
+       "id": 5,
+       "seasonNumber": 1,
+       "status": 1,
+       "createdAt": "2026-12-22T22:00:15.000Z",
+       "updatedAt": "2026-12-22T22:00:15.000Z"
+      }
+     ],
+     "requestedBy": {
+      "permissions": 32,
+      "id": 2,
+      "username": null,
+      "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+      "createdAt": "2026-12-22T21:59:53.000Z",
+      "updatedAt": "2026-12-22T22:04:51.000Z",
+      "displayName": "asker"
+     },
+     "seasonCount": 1
+    },
+    {
+     "id": 4,
+     "status": 2,
+     "createdAt": "2026-12-22T22:00:14.000Z",
+     "updatedAt": "2026-12-22T22:00:14.000Z",
+     "type": "movie",
+     "is4k": false,
+     "media": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 12,
+      "mediaType": "movie",
+      "tmdbId": 872585,
+      "tvdbId": null,
+      "status": 3,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     },
+     "seasons": [],
+     "requestedBy": {
+      "permissions": 32,
+      "id": 2,
+      "username": null,
+      "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+      "createdAt": "2026-12-22T21:59:53.000Z",
+      "updatedAt": "2026-12-22T22:04:51.000Z",
+      "displayName": "asker"
+     },
+     "seasonCount": 0
+    },
+    {
+     "id": 2,
+     "status": 3,
+     "createdAt": "2026-12-22T22:00:14.000Z",
+     "updatedAt": "2026-12-22T22:00:14.000Z",
+     "type": "movie",
+     "is4k": false,
+     "media": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 10,
+      "mediaType": "movie",
+      "tmdbId": 536869,
+      "tvdbId": null,
+      "status": 1,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:14.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     },
+     "seasons": [],
+     "requestedBy": {
+      "permissions": 32,
+      "id": 2,
+      "username": null,
+      "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+      "createdAt": "2026-12-22T21:59:53.000Z",
+      "updatedAt": "2026-12-22T22:04:51.000Z",
+      "displayName": "asker"
+     },
+     "seasonCount": 0
+    },
+    {
+     "id": 1,
+     "status": 5,
+     "createdAt": "2026-12-22T22:00:14.000Z",
+     "updatedAt": "2026-12-22T22:00:22.000Z",
+     "type": "movie",
+     "is4k": false,
+     "media": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 9,
+      "mediaType": "movie",
+      "tmdbId": 238,
+      "tvdbId": null,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:22.000Z",
+      "jellyfinMediaId": "066567683e864d9d555876b9a53a6272",
+      "jellyfinMediaId4k": null
+     },
+     "seasons": [],
+     "requestedBy": {
+      "permissions": 32,
+      "id": 2,
+      "username": null,
+      "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+      "createdAt": "2026-12-22T21:59:53.000Z",
+      "updatedAt": "2026-12-22T22:04:51.000Z",
+      "displayName": "asker"
+     },
+     "seasonCount": 0
+    }
+   ]
+  }
+ },
+ "requests-count": {
+  "status": 200,
+  "answer": {
+   "total": 12,
+   "movie": 8,
+   "tv": 4,
+   "pending": 4,
+   "approved": 5,
+   "declined": 1,
+   "processing": 5,
+   "available": 0,
+   "completed": 1
+  }
+ },
+ "ask-film": {
+  "status": 201,
+  "answer": {
+   "type": "movie",
+   "media": {
+    "downloadStatus": [
+     {
+      "externalId": 1,
+      "mediaType": "movie",
+      "size": 4000000000,
+      "sizeLeft": 3600000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "Arrival.2016.1080p",
+      "downloadId": "radarr-1-0"
+     }
+    ],
+    "downloadStatus4k": [],
+    "id": 14,
+    "mediaType": "movie",
+    "tmdbId": 329865,
+    "tvdbId": null,
+    "status": 2,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:03:02.000Z",
+    "updatedAt": "2026-12-22T22:06:03.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": []
+   },
+   "requestedBy": {
+    "permissions": 32,
+    "id": 2,
+    "username": null,
+    "jellyfinUserId": "48f278ccc7c743abab64a424b1fca9c0",
+    "createdAt": "2026-12-22T21:41:28.000Z",
+    "updatedAt": "2026-12-22T22:03:51.000Z",
+    "displayName": "anna"
+   },
+   "status": 1,
+   "is4k": false,
+   "id": 24,
+   "createdAt": "2026-12-22T22:06:03.000Z",
+   "updatedAt": "2026-12-22T22:06:03.000Z"
+  }
+ },
+ "ask-seasons": {
+  "status": 201,
+  "answer": {
+   "type": "tv",
+   "media": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "tmdbId": 136315,
+    "tvdbId": 403294,
+    "status": 2,
+    "status4k": 1,
+    "mediaType": "tv",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "id": 19,
+    "createdAt": "2026-12-22T22:06:03.000Z",
+    "updatedAt": "2026-12-22T22:06:03.000Z"
+   },
+   "requestedBy": {
+    "permissions": 32,
+    "id": 2,
+    "username": null,
+    "jellyfinUserId": "48f278ccc7c743abab64a424b1fca9c0",
+    "createdAt": "2026-12-22T21:41:28.000Z",
+    "updatedAt": "2026-12-22T22:03:51.000Z",
+    "displayName": "anna"
+   },
+   "status": 1,
+   "is4k": false,
+   "seasons": [
+    {
+     "seasonNumber": 1,
+     "status": 1,
+     "id": 19,
+     "createdAt": "2026-12-22T22:06:03.000Z",
+     "updatedAt": "2026-12-22T22:06:03.000Z"
+    },
+    {
+     "seasonNumber": 2,
+     "status": 1,
+     "id": 20,
+     "createdAt": "2026-12-22T22:06:03.000Z",
+     "updatedAt": "2026-12-22T22:06:03.000Z"
+    }
+   ],
+   "id": 25,
+   "createdAt": "2026-12-22T22:06:03.000Z",
+   "updatedAt": "2026-12-22T22:06:03.000Z"
+  }
+ },
+ "withdraw": {
+  "status": 204,
+  "answer": null
+ },
+ "approve": {
+  "status": 200,
+  "answer": {
+   "id": 25,
+   "status": 2,
+   "createdAt": "2026-12-22T22:06:03.000Z",
+   "updatedAt": "2026-12-22T22:06:04.000Z",
+   "type": "tv",
+   "is4k": false,
+   "requestedBy": {
+    "permissions": 32,
+    "id": 2,
+    "username": null,
+    "jellyfinUserId": "48f278ccc7c743abab64a424b1fca9c0",
+    "createdAt": "2026-12-22T21:41:28.000Z",
+    "updatedAt": "2026-12-22T22:03:51.000Z",
+    "displayName": "anna"
+   },
+   "media": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 19,
+    "mediaType": "tv",
+    "tmdbId": 136315,
+    "tvdbId": 403294,
+    "status": 2,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:06:03.000Z",
+    "updatedAt": "2026-12-22T22:06:03.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "seasons": []
+   },
+   "seasons": [
+    {
+     "id": 20,
+     "seasonNumber": 2,
+     "status": 2,
+     "createdAt": "2026-12-22T22:06:03.000Z",
+     "updatedAt": "2026-12-22T22:06:04.000Z"
+    }
+   ],
+   "seasonCount": 1
+  }
+ },
+ "ask-not-allowed-film": {
+  "status": 403,
+  "answer": {
+   "message": "You do not have permission to make movie requests."
+  }
+ },
+ "ask-limit-films": {
+  "status": 403,
+  "answer": {
+   "message": "Movie Quota exceeded."
+  }
+ },
+ "ask-limit-seasons": {
+  "status": 403,
+  "answer": {
+   "message": "Series Quota exceeded."
+  }
+ },
+ "ask-blocked": {
+  "status": 403,
+  "answer": {
+   "message": "This media is blocklisted."
+  }
+ },
+ "ask-blocked-2.7.3": {
+  "status": 403,
+  "answer": {
+   "message": "This media is blacklisted."
+  }
+ },
+ "ask-already-asked": {
+  "status": 409,
+  "answer": {
+   "message": "Request for this media already exists."
+  }
+ },
+ "ask-nothing-left": {
+  "status": 202,
+  "answer": {
+   "message": "No seasons available to request"
+  }
+ },
+ "ask-unknown-film": {
+  "status": 500,
+  "answer": {
+   "message": "[TMDB] Failed to fetch movie details: Request failed with st"
+  }
+ },
+ "ask-session-ended": {
+  "status": 403,
+  "answer": {
+   "status": 403,
+   "error": "You do not have permission to access this endpoint"
+  }
+ },
+ "withdraw-too-late": {
+  "status": 401,
+  "answer": {
+   "message": "You do not have permission to delete this request."
+  }
+ },
+ "withdraw-unknown": {
+  "status": 404,
+  "answer": {
+   "message": "Request not found."
+  }
+ },
+ "approve-not-allowed": {
+  "status": 403,
+  "answer": {
+   "status": 403,
+   "error": "You do not have permission to access this endpoint"
+  }
+ },
+ "approve-too-late": {
+  "status": 409,
+  "answer": {
+   "message": "Only pending requests can be approved or declined."
+  }
+ },
+ "approve-unknown": {
+  "status": 404,
+  "answer": {
+   "message": "Request not found."
+  }
+ },
+ "retry-not-failed": {
+  "status": 409,
+  "answer": {
+   "message": "Only failed requests can be retried."
+  }
+ }
+}

@@ -1,0 +1,739 @@
+{
+ "trending": {
+  "status": 200,
+  "answer": {
+   "page": 1,
+   "totalPages": 500,
+   "totalResults": 10000,
+   "results": [
+    {
+     "id": 1003596,
+     "mediaType": "movie",
+     "originalTitle": "Avengers: Doomsday",
+     "overview": "Beloved heroes from three distinct universes are set on a de",
+     "releaseDate": "2026-12-16",
+     "title": "Avengers: Doomsday",
+     "voteAverage": 6.6,
+     "voteCount": 1111,
+     "backdropPath": "/tXNt66khUBZcusc22INKCeGRr4l.jpg",
+     "posterPath": "/3DSrNTHvf7Kiaz6yCqx1665pm9T.jpg"
+    },
+    {
+     "id": 1170608,
+     "mediaType": "movie",
+     "originalTitle": "Dune: Part Three",
+     "overview": "Nearly two decades after he seized control of the Imperium, ",
+     "releaseDate": "2026-12-15",
+     "title": "Dune: Part Three",
+     "voteAverage": 7.447,
+     "voteCount": 584,
+     "backdropPath": "/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg",
+     "posterPath": "/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg"
+    },
+    {
+     "id": 337372,
+     "firstAirDate": "2026-12-15",
+     "mediaType": "tv",
+     "name": "Eshref Tek",
+     "originalName": "Eşref Tek",
+     "overview": "Fleeing a bloody incident in Cyprus with his friend Kadir, E",
+     "voteAverage": 8.9,
+     "voteCount": 44,
+     "backdropPath": "/5cVCYkEhGyRCO7VuBttPY1q8BVl.jpg",
+     "posterPath": "/g7HLi8pEZR43E7wEXrJiAk8QzHx.jpg"
+    },
+    {
+     "id": 940009,
+     "mediaType": "movie",
+     "originalTitle": "Ray Gunn",
+     "overview": "In Metropia, a gigantic city in an alternate future as seen ",
+     "releaseDate": "2026-12-02",
+     "title": "Ray Gunn",
+     "voteAverage": 7.831,
+     "voteCount": 248,
+     "backdropPath": "/un5fEbM3dDqe4V5i0z7VjKX6kmA.jpg",
+     "posterPath": "/rpP29aOKpHy1FhX8OZQdUICEs2j.jpg"
+    },
+    {
+     "id": 1585239,
+     "mediaType": "movie",
+     "originalTitle": "Club Kid",
+     "overview": "A hard-partying New York City club promoter sees his whirlwi",
+     "releaseDate": "2026-11-04",
+     "title": "Club Kid",
+     "voteAverage": 8,
+     "voteCount": 115,
+     "backdropPath": "/767ZDrZk48YlKM4cmOvdQF9yFHn.jpg",
+     "posterPath": "/o1qMU0ZB5XDX8IXJFFu3AkhOqjh.jpg"
+    },
+    {
+     "id": 1177369,
+     "mediaType": "movie",
+     "originalTitle": "The Legend of Zelda",
+     "overview": "A live-action adaptation of Nintendo's Legend of Zelda video",
+     "releaseDate": "2027-04-28",
+     "title": "The Legend of Zelda",
+     "voteAverage": 0,
+     "voteCount": 0,
+     "backdropPath": "/r7oFHcqNHbedefw5fPh9ETfTZK5.jpg",
+     "posterPath": "/9qA9JEwEKbnkLuy03uPiRUpdHZ.jpg"
+    }
+   ]
+  }
+ },
+ "films-with-states": {
+  "status": 200,
+  "answer": {
+   "page": 1,
+   "totalPages": 1001,
+   "totalResults": 20001,
+   "results": [
+    {
+     "id": 157336,
+     "mediaType": "movie",
+     "originalTitle": "Interstellar",
+     "overview": "The adventures of a group of explorers who make use of a new",
+     "releaseDate": "2014-11-04",
+     "title": "Interstellar",
+     "voteAverage": 8.495,
+     "voteCount": 42366,
+     "backdropPath": "/8sNiAPPYU14PUepFNeSNGUTiHW.jpg",
+     "posterPath": "/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
+     "mediaInfo": {
+      "downloadStatus": [
+       {
+        "externalId": 3,
+        "mediaType": "movie",
+        "size": 4000000000,
+        "sizeLeft": 2400000000,
+        "status": "downloading",
+        "timeLeft": "00:12:00",
+        "title": "Interstellar.2014.1080p",
+        "downloadId": "radarr-3-0"
+       }
+      ],
+      "downloadStatus4k": [],
+      "id": 13,
+      "mediaType": "movie",
+      "tmdbId": 157336,
+      "tvdbId": null,
+      "status": 3,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:16.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     }
+    },
+    {
+     "id": 27205,
+     "mediaType": "movie",
+     "originalTitle": "Inception",
+     "overview": "Cobb, a skilled thief who commits corporate espionage by inf",
+     "releaseDate": "2010-07-15",
+     "title": "Inception",
+     "voteAverage": 8.373,
+     "voteCount": 41102,
+     "backdropPath": "/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg",
+     "posterPath": "/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg",
+     "mediaInfo": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 2,
+      "mediaType": "movie",
+      "tmdbId": 27205,
+      "tvdbId": null,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:54.000Z",
+      "updatedAt": "2026-12-22T21:59:54.000Z",
+      "jellyfinMediaId": "a93b47b065197ad916ef0f6b471c228c",
+      "jellyfinMediaId4k": null
+     }
+    },
+    {
+     "id": 24428,
+     "mediaType": "movie",
+     "originalTitle": "The Avengers",
+     "overview": "When an unexpected enemy emerges and threatens global safety",
+     "releaseDate": "2012-04-25",
+     "title": "The Avengers",
+     "voteAverage": 8.089,
+     "voteCount": 40797,
+     "backdropPath": "/9BBTo63ANSmhC4e6r62OJFuK2GL.jpg",
+     "posterPath": "/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg"
+    },
+    {
+     "id": 155,
+     "mediaType": "movie",
+     "originalTitle": "The Dark Knight",
+     "overview": "Batman raises the stakes in his war on crime. With the help ",
+     "releaseDate": "2008-07-16",
+     "title": "The Dark Knight",
+     "voteAverage": 8.542,
+     "voteCount": 37753,
+     "backdropPath": "/cfT29Im5VDvjE0RpyKOSdCKZal7.jpg",
+     "posterPath": "/qJ2tW6WMUDux911r6m7haRef0WH.jpg"
+    },
+    {
+     "id": 19995,
+     "mediaType": "movie",
+     "originalTitle": "Avatar",
+     "overview": "In the 22nd century, a paraplegic Marine is dispatched to th",
+     "releaseDate": "2009-12-16",
+     "title": "Avatar",
+     "voteAverage": 7.613,
+     "voteCount": 35274,
+     "backdropPath": "/vL5LR6WdxWPjLPFRLe133jXWsh5.jpg",
+     "posterPath": "/gKY6q7SjCkAU6FqvqWybDYgUKIF.jpg"
+    },
+    {
+     "id": 293660,
+     "mediaType": "movie",
+     "originalTitle": "Deadpool",
+     "overview": "The origin story of former Special Forces operative turned m",
+     "releaseDate": "2016-02-09",
+     "title": "Deadpool",
+     "voteAverage": 7.626,
+     "voteCount": 33876,
+     "backdropPath": "/en971MEXui9diirXlogOrPKmsEn.jpg",
+     "posterPath": "/3E53WEZJqP6aM84D8CckXx4pIHw.jpg"
+    }
+   ]
+  }
+ },
+ "search-mixed": {
+  "status": 200,
+  "answer": {
+   "page": 1,
+   "totalPages": 67,
+   "totalResults": 1333,
+   "results": [
+    {
+     "id": 438631,
+     "mediaType": "movie",
+     "originalTitle": "Dune",
+     "overview": "Paul Atreides, a brilliant and gifted young man born into a ",
+     "releaseDate": "2021-09-15",
+     "title": "Dune",
+     "voteAverage": 7.789,
+     "voteCount": 16401,
+     "backdropPath": "/fAccm71iLrz8MTZ5ite2hgWV7I4.jpg",
+     "posterPath": "/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg"
+    },
+    {
+     "id": 1170608,
+     "mediaType": "movie",
+     "originalTitle": "Dune: Part Three",
+     "overview": "Nearly two decades after he seized control of the Imperium, ",
+     "releaseDate": "2026-12-15",
+     "title": "Dune: Part Three",
+     "voteAverage": 7.446,
+     "voteCount": 583,
+     "backdropPath": "/Ab0xvjvnZIbqKUItfX08jf1qH17.jpg",
+     "posterPath": "/d43fvHQsIMa4kpyhKXw0haEJIvI.jpg"
+    },
+    {
+     "id": 693134,
+     "mediaType": "movie",
+     "originalTitle": "Dune: Part Two",
+     "overview": "Follow the mythic journey of Paul Atreides as he unites with",
+     "releaseDate": "2024-02-27",
+     "title": "Dune: Part Two",
+     "voteAverage": 8.144,
+     "voteCount": 9405,
+     "backdropPath": "/24Ov8wnusgnzXwjV1eDm0Lzo5da.jpg",
+     "posterPath": "/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg",
+     "mediaInfo": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 19,
+      "mediaType": "movie",
+      "tmdbId": 693134,
+      "tvdbId": null,
+      "status": 2,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     }
+    },
+    {
+     "id": 90228,
+     "firstAirDate": "2024-11-17",
+     "mediaType": "tv",
+     "name": "Dune: Prophecy",
+     "originalName": "Dune: Prophecy",
+     "overview": "Ten thousand years before the ascension of Paul Atreides, si",
+     "voteAverage": 7.22,
+     "voteCount": 722,
+     "backdropPath": "/lBoHzOgft2QfpjkVVvZCqeM4ttT.jpg",
+     "posterPath": "/oWVohNsxkxA3u92EzRo8fTuXIS0.jpg"
+    },
+    {
+     "id": 841,
+     "mediaType": "movie",
+     "originalTitle": "Dune",
+     "overview": "In the year 10,191, the most precious substance in the unive",
+     "releaseDate": "1984-12-14",
+     "title": "Dune",
+     "voteAverage": 6.201,
+     "voteCount": 3688,
+     "backdropPath": "/5wJ2tckpvwcxGCAgZiccodwEJpf.jpg",
+     "posterPath": "/4kJmUCE7mkVJjXa7A0g2rY4IGTm.jpg"
+    },
+    {
+     "id": 19566,
+     "firstAirDate": "2000-12-03",
+     "mediaType": "tv",
+     "name": "Frank Herbert's Dune",
+     "originalName": "Frank Herbert's Dune",
+     "overview": "In the year 10,191, the most precious substance in the unive",
+     "voteAverage": 6.8,
+     "voteCount": 402,
+     "backdropPath": "/rAJmWCqmEeRwlV5CxzbeQ3lSN5N.jpg",
+     "posterPath": "/iIf5XeuuBKPtG6H7MfWLirbJGrQ.jpg"
+    },
+    {
+     "id": 915935,
+     "mediaType": "movie",
+     "originalTitle": "Anatomie d'une chute",
+     "overview": "A woman is suspected of her husband's murder, and their blin",
+     "releaseDate": "2023-08-23",
+     "title": "Anatomy of a Fall",
+     "voteAverage": 7.508,
+     "voteCount": 3683,
+     "backdropPath": "/lDVl2jf6VB8ODl1olZ6FLvOV1gX.jpg",
+     "posterPath": "/1ho0d4LNZw3Y0voeKmSvPSgJOJ2.jpg"
+    },
+    {
+     "id": 697620,
+     "mediaType": "movie",
+     "originalTitle": "Dűne",
+     "overview": "Sounds as witnesses. They blurr into memories, half-dreams, ",
+     "releaseDate": "2020-06-15",
+     "title": "Dune",
+     "voteAverage": 7.4,
+     "voteCount": 37,
+     "backdropPath": "/vnd5yDWhO2KH4zsZQ88hxjtZwXt.jpg",
+     "posterPath": "/CecUPdnnP22wV1NoRFQaG231zj.jpg"
+    }
+   ]
+  }
+ },
+ "search-person": {
+  "status": 200,
+  "answer": {
+   "page": 1,
+   "totalPages": 1,
+   "totalResults": 8,
+   "results": [
+    {
+     "id": 6384,
+     "name": "Keanu Reeves",
+     "mediaType": "person",
+     "profilePath": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg",
+     "knownFor": [
+      {
+       "id": 603,
+       "mediaType": "movie",
+       "originalTitle": "The Matrix",
+       "overview": "The Matrix tells the story of a computer hacker who joins a ",
+       "releaseDate": "1999-03-31",
+       "title": "The Matrix",
+       "voteAverage": 8.268,
+       "voteCount": 29592,
+       "backdropPath": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg",
+       "posterPath": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg"
+      }
+     ]
+    },
+    {
+     "id": 1066975,
+     "mediaType": "movie",
+     "originalTitle": "Keanu Reeves, messie pop",
+     "overview": "Revealed in independant movies such as My Own Private Idaho,",
+     "releaseDate": "2022-12-17",
+     "title": "Keanu Reeves: Pop Messiah",
+     "voteAverage": 7.4,
+     "voteCount": 11,
+     "backdropPath": "/kDebOOeVYsRf6JqYxPyJ3TFtEMJ.jpg",
+     "posterPath": "/kvEqE5xzaoCwb7XjULY9pB5sRta.jpg"
+    }
+   ]
+  }
+ },
+ "search-blocked": {
+  "status": 200,
+  "answer": {
+   "page": 1,
+   "totalPages": 1,
+   "totalResults": 3,
+   "results": [
+    {
+     "id": 17473,
+     "mediaType": "movie",
+     "originalTitle": "The Room",
+     "overview": "Johnny is a successful banker with great respect for and ded",
+     "releaseDate": "2003-06-27",
+     "title": "The Room",
+     "voteAverage": 4.002,
+     "voteCount": 1637,
+     "backdropPath": "/fsyLxF8eIfZ2Z7DXmjD6n9vHmb8.jpg",
+     "posterPath": "/9QscHN4pXj6Ja1k7e1ZT4vWDGnr.jpg",
+     "mediaInfo": {
+      "downloadStatus": [],
+      "downloadStatus4k": [],
+      "id": 20,
+      "mediaType": "movie",
+      "tmdbId": 17473,
+      "tvdbId": null,
+      "status": 6,
+      "status4k": 6,
+      "createdAt": "2026-12-22T22:00:16.000Z",
+      "updatedAt": "2026-12-22T22:00:16.000Z",
+      "jellyfinMediaId": null,
+      "jellyfinMediaId4k": null
+     }
+    },
+    {
+     "id": 17473,
+     "firstAirDate": "1999-02-04",
+     "mediaType": "tv",
+     "name": "Insectia",
+     "originalName": "Insectia",
+     "overview": "Insectia is a nature documentary program on the Discovery Ch",
+     "voteAverage": 8,
+     "voteCount": 1,
+     "backdropPath": null,
+     "posterPath": "/5MqF9vJvcUMAZXJf1h5cMAxJdlC.jpg"
+    },
+    {
+     "id": 17473,
+     "name": "Christophe Bourreau",
+     "mediaType": "person",
+     "profilePath": null,
+     "knownFor": []
+    }
+   ]
+  }
+ },
+ "collection": {
+  "status": 200,
+  "answer": {
+   "id": 2344,
+   "name": "The Matrix Collection",
+   "overview": "The Matrix collection depicts a complex science fiction stor",
+   "posterPath": "/bV9qTVHTVf0gkW0j7p7M0ILD4pG.jpg",
+   "backdropPath": "/bRm2DEgUiYciDw3myHuYFInD7la.jpg",
+   "parts": [
+    {
+     "id": 603,
+     "mediaType": "movie",
+     "originalTitle": "The Matrix",
+     "overview": "The Matrix tells the story of a computer hacker who joins a ",
+     "releaseDate": "1999-03-31",
+     "title": "The Matrix",
+     "voteAverage": 8.268,
+     "voteCount": 29592,
+     "backdropPath": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg",
+     "posterPath": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+     "mediaInfo": {
+      "downloadStatus": [],
+      "downloadStatus4k": [
+       {
+        "externalId": 6,
+        "mediaType": "movie",
+        "size": 4000000000,
+        "sizeLeft": 3200000000,
+        "status": "downloading",
+        "timeLeft": "00:12:00",
+        "title": "The.Matrix.1999.2160p",
+        "downloadId": "radarr-4k-6-0"
+       }
+      ],
+      "id": 3,
+      "mediaType": "movie",
+      "tmdbId": 603,
+      "tvdbId": null,
+      "status": 5,
+      "status4k": 3,
+      "createdAt": "2026-12-22T21:59:54.000Z",
+      "updatedAt": "2026-12-22T22:00:16.000Z",
+      "jellyfinMediaId": "d3e8440e2dd7eecbfa502feacff3c6f1",
+      "jellyfinMediaId4k": null
+     }
+    },
+    {
+     "id": 604,
+     "mediaType": "movie",
+     "originalTitle": "The Matrix Reloaded",
+     "overview": "The Resistance builds in numbers as humans are freed from th",
+     "releaseDate": "2003-05-15",
+     "title": "The Matrix Reloaded",
+     "voteAverage": 7.09,
+     "voteCount": 12701,
+     "backdropPath": "/ihOJcrorpDQtHTzIOrobbOhpJsj.jpg",
+     "posterPath": "/8xEVAe84zlL9rkfYT6dZXero4KK.jpg"
+    },
+    {
+     "id": 605,
+     "mediaType": "movie",
+     "originalTitle": "The Matrix Revolutions",
+     "overview": "The human city of Zion defends itself against the massive in",
+     "releaseDate": "2003-11-05",
+     "title": "The Matrix Revolutions",
+     "voteAverage": 6.767,
+     "voteCount": 11469,
+     "backdropPath": "/533xAMhhVyjTy8hwMUFEt5TuDfR.jpg",
+     "posterPath": "/qEWiBXJGXK28jGBAm8oFKKTB0WD.jpg"
+    }
+   ]
+  }
+ },
+ "person": {
+  "status": 200,
+  "answer": {
+   "id": 6384,
+   "name": "Keanu Reeves",
+   "birthday": "1964-09-02",
+   "deathday": null,
+   "knownForDepartment": "Acting",
+   "biography": "Keanu Charles Reeves is a Canadian actor. Reeves is known fo",
+   "placeOfBirth": "Beirut, Lebanon",
+   "profilePath": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg"
+  }
+ },
+ "person-credits": {
+  "status": 200,
+  "answer": {
+   "cast": [
+    {
+     "id": 859,
+     "overview": "In 18th-century France, Marquise de Merteuil asks her ex-lov",
+     "voteCount": 1346,
+     "mediaType": "movie",
+     "backdropPath": "/xH9mjObdAatWoHpT912DDK8hEYG.jpg",
+     "voteAverage": 7.2,
+     "posterPath": "/7etDozwd9Pf5oCcyo4h1Hki6U13.jpg",
+     "originalTitle": "Dangerous Liaisons",
+     "title": "Dangerous Liaisons",
+     "releaseDate": "1988-12-21",
+     "character": "Le Chevalier Raphael Danceny"
+    },
+    {
+     "id": 468,
+     "overview": "Mike Waters is a hustler afflicted with narcolepsy. Scott Fa",
+     "voteCount": 1308,
+     "mediaType": "movie",
+     "backdropPath": "/stSaFz5CtMXwIj3r4MDjqxqWRot.jpg",
+     "voteAverage": 7.034,
+     "posterPath": "/p9TF90Pb5yg2MNb2UztzyXktMm4.jpg",
+     "originalTitle": "My Own Private Idaho",
+     "title": "My Own Private Idaho",
+     "releaseDate": "1991-02-01",
+     "character": "Scott Favor"
+    },
+    {
+     "id": 1089,
+     "overview": "In Los Angeles, a gang of bank robbers who call themselves T",
+     "voteCount": 4288,
+     "mediaType": "movie",
+     "backdropPath": "/yGOHbICOQwlJ20UjK8F2ChGJjvl.jpg",
+     "voteAverage": 7.152,
+     "posterPath": "/tlbERIghrQ4oofqlbF7H0K0EYnx.jpg",
+     "originalTitle": "Point Break",
+     "title": "Point Break",
+     "releaseDate": "1991-07-12",
+     "character": "Agent Johnny Utah"
+    }
+   ],
+   "crew": [
+    {
+     "id": 76544,
+     "overview": "In Beijing, a young martial artist's skill places him in pos",
+     "voteCount": 1053,
+     "mediaType": "movie",
+     "backdropPath": "/lk44IoTz31WJPKiMRZ5pFn9XdKN.jpg",
+     "voteAverage": 6.1,
+     "posterPath": "/wnuT1D0fsFu7chFLtcQqwPBaBVg.jpg",
+     "originalTitle": "Man of Tai Chi",
+     "title": "Man of Tai Chi",
+     "releaseDate": "2013-07-04",
+     "department": "Directing",
+     "job": "Director"
+    },
+    {
+     "id": 809167,
+     "overview": "A brutally epic saga about an immortal warrior’s 80,000 year",
+     "voteCount": 0,
+     "mediaType": "movie",
+     "backdropPath": null,
+     "voteAverage": 0,
+     "posterPath": null,
+     "originalTitle": "BRZRKR",
+     "title": "BRZRKR",
+     "releaseDate": "",
+     "department": "Production",
+     "job": "Producer"
+    }
+   ],
+   "id": 6384
+  }
+ },
+ "genres-of-films": {
+  "status": 200,
+  "answer": [
+   {
+    "id": 28,
+    "name": "Action"
+   },
+   {
+    "id": 12,
+    "name": "Adventure"
+   },
+   {
+    "id": 16,
+    "name": "Animation"
+   }
+  ]
+ },
+ "discover-rows": {
+  "status": 200,
+  "answer": [
+   {
+    "id": 1,
+    "type": 1,
+    "order": 0,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 2,
+    "type": 2,
+    "order": 1,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 3,
+    "type": 3,
+    "order": 2,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 4,
+    "type": 4,
+    "order": 3,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 5,
+    "type": 5,
+    "order": 4,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 6,
+    "type": 6,
+    "order": 5,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 7,
+    "type": 7,
+    "order": 6,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 8,
+    "type": 8,
+    "order": 7,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 9,
+    "type": 9,
+    "order": 8,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 10,
+    "type": 10,
+    "order": 9,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 11,
+    "type": 11,
+    "order": 10,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   },
+   {
+    "id": 12,
+    "type": 12,
+    "order": 11,
+    "isBuiltIn": true,
+    "enabled": true,
+    "title": null,
+    "data": null,
+    "createdAt": "2026-12-22T21:59:51.000Z",
+    "updatedAt": "2026-12-22T21:59:51.000Z"
+   }
+  ]
+ }
+}

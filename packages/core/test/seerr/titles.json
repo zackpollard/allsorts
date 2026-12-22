@@ -1,0 +1,4099 @@
+{
+ "film-4k-only": {
+  "status": 200,
+  "answer": {
+   "id": 335984,
+   "genres": [
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    },
+    {
+     "id": 18,
+     "name": "Drama"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "geFtxCSz8xI",
+     "name": "Official 4K Trailer",
+     "size": 2160,
+     "type": "Trailer"
+    },
+    {
+     "site": "YouTube",
+     "key": "xJstpxWEsSQ",
+     "name": "Full Movie Preview",
+     "size": 1080,
+     "type": "Clip"
+    }
+   ],
+   "originalTitle": "Blade Runner 2049",
+   "productionCompanies": [
+    {
+     "id": 1088,
+     "name": "Alcon Entertainment"
+    }
+   ],
+   "releaseDate": "2017-10-04",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "15",
+        "release_date": "2017-10-05T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "15",
+        "release_date": "2018-02-05T00:00:00.000Z",
+        "type": 5
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "R",
+        "release_date": "2017-10-06T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2017-10-03T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "R",
+        "release_date": "2018-01-16T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "R",
+        "release_date": "2017-12-26T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Blade Runner 2049",
+   "voteAverage": 7.618,
+   "voteCount": 16287,
+   "backdropPath": "/gNdLJU9TxrpGx4dkZidjys3fyy0.jpg",
+   "overview": "Thirty years after the events of the first film, a new blade",
+   "posterPath": "/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg",
+   "runtime": 164,
+   "tagline": "The key to the future is finally unearthed.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 14,
+      "character": "'K'",
+      "id": 30614,
+      "name": "Ryan Gosling",
+      "order": 0,
+      "profilePath": "/9VNFtyuhEe1yx2uG5ZIjF4EFbLS.jpg"
+     },
+     {
+      "castId": 16,
+      "character": "Rick Deckard",
+      "id": 3,
+      "name": "Harrison Ford",
+      "order": 1,
+      "profilePath": "/pjBMJVPpcZK23Vt1nzr1zEBTWrP.jpg"
+     },
+     {
+      "castId": 18,
+      "character": "Joi",
+      "id": 224513,
+      "name": "Ana de Armas",
+      "order": 2,
+      "profilePath": "/ngHnBOofQzCO3AvMyuW3UMRWg1B.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 137427,
+      "job": "Director",
+      "name": "Denis Villeneuve",
+      "profilePath": "/433lXlkdMGXzrpwnKM4Ul1sln15.jpg"
+     },
+     {
+      "department": "Writing",
+      "id": 583,
+      "job": "Screenplay",
+      "name": "Hampton Fancher",
+      "profilePath": "/qCvawbNUyrgLhaN2KqFqpy1IO2w.jpg"
+     }
+    ]
+   },
+   "collection": {
+    "id": 422837,
+    "name": "Blade Runner Collection",
+    "posterPath": "/qTcATCpiFDcgY8snQIfS2j0bFP7.jpg",
+    "backdropPath": "/li3buIx57ph3RX5XlbpMzJPewZ0.jpg"
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 1,
+    "mediaType": "movie",
+    "tmdbId": 335984,
+    "tvdbId": null,
+    "status": 1,
+    "status4k": 5,
+    "createdAt": "2026-12-22T21:59:54.000Z",
+    "updatedAt": "2026-12-22T21:59:54.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": "60de3d3dc922098d4420738149054890",
+    "requests": [],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-approved-nothing-loading": {
+  "status": 200,
+  "answer": {
+   "id": 872585,
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 36,
+     "name": "History"
+    },
+    {
+     "id": 10752,
+     "name": "War"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "O_hKC3gRvzw",
+     "name": "Wins Best Cinematography | 96th Oscars (2024)",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "YkPvQ2hqnMY",
+     "name": "Wins Best Film Editing | 96th Oscars (2024)",
+     "size": 1080,
+     "type": "Featurette"
+    }
+   ],
+   "originalTitle": "Oppenheimer",
+   "productionCompanies": [
+    {
+     "id": 9996,
+     "name": "Syncopy"
+    }
+   ],
+   "releaseDate": "2023-07-19",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "15",
+        "release_date": "2023-07-21T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "15",
+        "release_date": "2023-07-13T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "15",
+        "release_date": "2024-01-12T00:00:00.000Z",
+        "type": 2
+       },
+       {
+        "certification": "15",
+        "release_date": "2023-11-22T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "15",
+        "release_date": "2023-11-22T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "R",
+        "release_date": "2023-07-21T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "R",
+        "release_date": "2023-07-17T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "R",
+        "release_date": "2023-11-21T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "R",
+        "release_date": "2023-11-21T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "R",
+        "release_date": "2024-01-12T00:00:00.000Z",
+        "type": 2
+       },
+       {
+        "certification": "R",
+        "release_date": "2024-02-16T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "R",
+        "release_date": "2023-11-03T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "R",
+        "release_date": "2025-02-28T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "R",
+        "release_date": "2024-06-18T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Oppenheimer",
+   "voteAverage": 8.023,
+   "voteCount": 13218,
+   "backdropPath": "/neeNHeXjMF5fXoCJRsOmkNGC7q.jpg",
+   "overview": "The story of J. Robert Oppenheimer's role in the development",
+   "posterPath": "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+   "runtime": 181,
+   "tagline": "The world forever changes.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 3,
+      "character": "J. Robert Oppenheimer",
+      "id": 2037,
+      "name": "Cillian Murphy",
+      "order": 0,
+      "profilePath": "/llkbyWKwpfowZ6C8peBjIV9jj99.jpg"
+     },
+     {
+      "castId": 161,
+      "character": "Kitty Oppenheimer",
+      "id": 5081,
+      "name": "Emily Blunt",
+      "order": 1,
+      "profilePath": "/5nCSG5TL1bP1geD8aaBfaLnLLCD.jpg"
+     },
+     {
+      "castId": 108,
+      "character": "Leslie Groves",
+      "id": 1892,
+      "name": "Matt Damon",
+      "order": 2,
+      "profilePath": "/aCvBXTAR9B1qRjIRzMBYhhbm1fR.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 525,
+      "job": "Director",
+      "name": "Christopher Nolan",
+      "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"
+     },
+     {
+      "department": "Art",
+      "id": 1323106,
+      "job": "Set Decoration Buyer",
+      "name": "Andrew W. Bofinger",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 12,
+    "mediaType": "movie",
+    "tmdbId": 872585,
+    "tvdbId": null,
+    "status": 3,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:14.000Z",
+    "updatedAt": "2026-12-22T22:00:15.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 4,
+      "status": 2,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:14.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 32,
+       "id": 2,
+       "username": null,
+       "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:51.000Z",
+       "displayName": "asker"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-blocked": {
+  "status": 200,
+  "answer": {
+   "id": 17473,
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 10749,
+     "name": "Romance"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "cG_e8k9PILM",
+     "name": "The Room (2003) Official Trailer - Original by TommyWiseau",
+     "size": 1080,
+     "type": "Trailer"
+    },
+    {
+     "site": "YouTube",
+     "key": "4WJsSTCzo14",
+     "name": "The Room | June 27",
+     "size": 1080,
+     "type": "Teaser"
+    }
+   ],
+   "originalTitle": "The Room",
+   "productionCompanies": [
+    {
+     "id": 3330,
+     "name": "Chloe Productions"
+    }
+   ],
+   "releaseDate": "2003-06-27",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "18",
+        "release_date": "2009-08-18T00:00:00.000Z",
+        "type": 2
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "R",
+        "release_date": "2003-06-27T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2026-09-04T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "The Room",
+   "voteAverage": 4.002,
+   "voteCount": 1637,
+   "backdropPath": "/fsyLxF8eIfZ2Z7DXmjD6n9vHmb8.jpg",
+   "overview": "Johnny is a successful banker with great respect for and ded",
+   "posterPath": "/9QscHN4pXj6Ja1k7e1ZT4vWDGnr.jpg",
+   "runtime": 100,
+   "tagline": "Can you ever really trust anyone?",
+   "credits": {
+    "cast": [
+     {
+      "castId": 1,
+      "character": "Johnny",
+      "id": 81916,
+      "name": "Tommy Wiseau",
+      "order": 0,
+      "profilePath": "/yw5nAqkITwLEZFUKf2LDlfOnwXq.jpg"
+     },
+     {
+      "castId": 2,
+      "character": "Lisa",
+      "id": 81917,
+      "name": "Juliette Danielle",
+      "order": 1,
+      "profilePath": "/4dU5buOHyl02zERuJfrVFherRTr.jpg"
+     },
+     {
+      "castId": 3,
+      "character": "Mark",
+      "id": 81918,
+      "name": "Greg Sestero",
+      "order": 2,
+      "profilePath": "/ySLUoDUVQB1IjgsaX9ktPaz58Rh.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 81916,
+      "job": "Director",
+      "name": "Tommy Wiseau",
+      "profilePath": "/yw5nAqkITwLEZFUKf2LDlfOnwXq.jpg"
+     },
+     {
+      "department": "Art",
+      "id": 3140737,
+      "job": "Production Designer",
+      "name": "Mercedes Younger",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 20,
+    "mediaType": "movie",
+    "tmdbId": 17473,
+    "tvdbId": null,
+    "status": 6,
+    "status4k": 6,
+    "createdAt": "2026-12-22T22:00:16.000Z",
+    "updatedAt": "2026-12-22T22:00:16.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-declined": {
+  "status": 200,
+  "answer": {
+   "id": 536869,
+   "genres": [
+    {
+     "id": 14,
+     "name": "Fantasy"
+    },
+    {
+     "id": 35,
+     "name": "Comedy"
+    },
+    {
+     "id": 18,
+     "name": "Drama"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "Bj7JbjAYhDk",
+     "name": "Memory",
+     "size": 1080,
+     "type": "Clip"
+    },
+    {
+     "site": "YouTube",
+     "key": "AkHlhabtyyc",
+     "name": "The Old Gumbie Cat Extended Preview",
+     "size": 1080,
+     "type": "Clip"
+    }
+   ],
+   "originalTitle": "Cats",
+   "productionCompanies": [
+    {
+     "id": 33,
+     "name": "Universal Pictures"
+    }
+   ],
+   "releaseDate": "2019-12-19",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "U",
+        "release_date": "2019-12-20T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2020-06-01T00:00:00.000Z",
+        "type": 5
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG",
+        "release_date": "2019-12-20T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "PG",
+        "release_date": "2019-12-16T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "PG",
+        "release_date": "2020-03-17T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG",
+        "release_date": "2020-04-07T00:00:00.000Z",
+        "type": 5
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Cats",
+   "voteAverage": 4.068,
+   "voteCount": 1078,
+   "backdropPath": "/rXSDDbT43pcTjppu1qTxs1cOwla.jpg",
+   "overview": "A tribe of cats called the Jellicles must decide yearly whic",
+   "posterPath": "/aCNch5FmzT2WaUcY44925owIZXY.jpg",
+   "runtime": 110,
+   "tagline": "You will believe.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 20,
+      "character": "Victoria",
+      "id": 1712866,
+      "name": "Francesca Hayward",
+      "order": 0,
+      "profilePath": "/6stZxZAfoIxDzfgCZEAd00e4Bbv.jpg"
+     },
+     {
+      "castId": 13,
+      "character": "Old Deuteronomy",
+      "id": 5309,
+      "name": "Judi Dench",
+      "order": 1,
+      "profilePath": "/cpna5VGvAxuKuC31xJPBKy9zbnv.jpg"
+     },
+     {
+      "castId": 8,
+      "character": "Macavity",
+      "id": 17605,
+      "name": "Idris Elba",
+      "order": 2,
+      "profilePath": "/be1bVF7qGX91a6c5WeRPs5pKXln.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 70500,
+      "job": "Director",
+      "name": "Tom Hooper",
+      "profilePath": "/w9Z3dlJDtWBXo4rIxGI0XY896j2.jpg"
+     },
+     {
+      "department": "Crew",
+      "id": 1410143,
+      "job": "Dialect Coach",
+      "name": "Jane Karen",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 10,
+    "mediaType": "movie",
+    "tmdbId": 536869,
+    "tvdbId": null,
+    "status": 1,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:14.000Z",
+    "updatedAt": "2026-12-22T22:00:14.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 2,
+      "status": 3,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:14.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 32,
+       "id": 2,
+       "username": null,
+       "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:51.000Z",
+       "displayName": "asker"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-failed-2.7.3": {
+  "status": 200,
+  "answer": {
+   "id": 526896,
+   "genres": [
+    {
+     "id": 28,
+     "name": "Action"
+    },
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    },
+    {
+     "id": 14,
+     "name": "Fantasy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "tJyl8PWnpUo",
+     "name": "Q&A with Jared Leto",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "wG2TjtueeSU",
+     "name": "Retro Trailer",
+     "size": 1080,
+     "type": "Trailer"
+    }
+   ],
+   "originalTitle": "Morbius",
+   "productionCompanies": [
+    {
+     "id": 5,
+     "name": "Columbia Pictures"
+    }
+   ],
+   "releaseDate": "2022-03-30",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "15",
+        "release_date": "2022-03-31T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2022-04-01T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2022-05-17T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2022-06-14T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2022-09-07T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-03-01T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "R",
+        "release_date": "2024-03-20T00:00:00.000Z",
+        "type": 6
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Morbius",
+   "voteAverage": 5.883,
+   "voteCount": 5131,
+   "backdropPath": "/jzWT0zd8U77fqWg5WgUfYaMzSFz.jpg",
+   "overview": "Dangerously ill with a rare blood disorder, and determined t",
+   "posterPath": "/Av8Z2jZhEm1FLkFzMThzz9hndJF.jpg",
+   "runtime": 105,
+   "tagline": "A new Marvel legend arrives.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 16,
+      "character": "Dr. Michael Morbius",
+      "id": 7499,
+      "name": "Jared Leto",
+      "order": 0,
+      "profilePath": "/ca3x0OfIKbJppZh8S1Alx3GfUZO.jpg"
+     },
+     {
+      "castId": 18,
+      "character": "Milo",
+      "id": 136532,
+      "name": "Matt Smith",
+      "order": 1,
+      "profilePath": "/wxMdHj4UA6LgIU5MiA7CKySZeVU.jpg"
+     },
+     {
+      "castId": 17,
+      "character": "Martine Bancroft",
+      "id": 1371297,
+      "name": "Adria Arjona",
+      "order": 2,
+      "profilePath": "/xbYQ0I5rDY3g3Ra0NpJQVMacEG7.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 125738,
+      "job": "Director",
+      "name": "Daniel Espinosa",
+      "profilePath": "/rq6TkUBkSXvOrmKEjG5lt8kuhF4.jpg"
+     },
+     {
+      "department": "Editing",
+      "id": 950,
+      "job": "Editor",
+      "name": "Pietro Scalia",
+      "profilePath": "/cy4XviFjYDwyvfM4aqcxOV96MMq.jpg"
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 11,
+    "mediaType": "movie",
+    "tmdbId": 526896,
+    "tvdbId": null,
+    "status": 3,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:16.000Z",
+    "updatedAt": "2026-12-22T22:00:16.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 3,
+      "status": 4,
+      "createdAt": "2026-12-22T22:00:16.000Z",
+      "updatedAt": "2026-12-22T22:00:16.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 33952,
+       "id": 3,
+       "username": null,
+       "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30",
+       "createdAt": "2026-12-22T22:00:04.000Z",
+       "updatedAt": "2026-12-22T22:00:04.000Z",
+       "displayName": "trusted"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-failed": {
+  "status": 200,
+  "answer": {
+   "id": 526896,
+   "genres": [
+    {
+     "id": 28,
+     "name": "Action"
+    },
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    },
+    {
+     "id": 14,
+     "name": "Fantasy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "tJyl8PWnpUo",
+     "name": "Q&A with Jared Leto",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "wG2TjtueeSU",
+     "name": "Retro Trailer",
+     "size": 1080,
+     "type": "Trailer"
+    }
+   ],
+   "originalTitle": "Morbius",
+   "productionCompanies": [
+    {
+     "id": 5,
+     "name": "Columbia Pictures"
+    }
+   ],
+   "releaseDate": "2022-03-30",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "15",
+        "release_date": "2022-03-31T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2022-04-01T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2022-05-17T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2022-06-14T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2022-09-07T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-03-01T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "R",
+        "release_date": "2024-03-20T00:00:00.000Z",
+        "type": 6
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Morbius",
+   "voteAverage": 5.884,
+   "voteCount": 5130,
+   "backdropPath": "/jzWT0zd8U77fqWg5WgUfYaMzSFz.jpg",
+   "overview": "Dangerously ill with a rare blood disorder, and determined t",
+   "posterPath": "/Av8Z2jZhEm1FLkFzMThzz9hndJF.jpg",
+   "runtime": 105,
+   "tagline": "A new Marvel legend arrives.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 16,
+      "character": "Dr. Michael Morbius",
+      "id": 7499,
+      "name": "Jared Leto",
+      "order": 0,
+      "profilePath": "/ca3x0OfIKbJppZh8S1Alx3GfUZO.jpg"
+     },
+     {
+      "castId": 18,
+      "character": "Milo",
+      "id": 136532,
+      "name": "Matt Smith",
+      "order": 1,
+      "profilePath": "/wxMdHj4UA6LgIU5MiA7CKySZeVU.jpg"
+     },
+     {
+      "castId": 17,
+      "character": "Martine Bancroft",
+      "id": 1371297,
+      "name": "Adria Arjona",
+      "order": 2,
+      "profilePath": "/xbYQ0I5rDY3g3Ra0NpJQVMacEG7.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 125738,
+      "job": "Director",
+      "name": "Daniel Espinosa",
+      "profilePath": "/rq6TkUBkSXvOrmKEjG5lt8kuhF4.jpg"
+     },
+     {
+      "department": "Costume & Make-Up",
+      "id": 47294,
+      "job": "Costume Design",
+      "name": "Cindy Evans",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 11,
+    "mediaType": "movie",
+    "tmdbId": 526896,
+    "tvdbId": null,
+    "status": 1,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:14.000Z",
+    "updatedAt": "2026-12-22T22:00:49.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 3,
+      "status": 4,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 33952,
+       "id": 3,
+       "username": null,
+       "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:48.000Z",
+       "displayName": "trusted"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-loading": {
+  "status": 200,
+  "answer": {
+   "id": 157336,
+   "genres": [
+    {
+     "id": 12,
+     "name": "Adventure"
+    },
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "0srwuYOgXsk",
+     "name": "DON’T LET ME LEAVE MURPH",
+     "size": 1080,
+     "type": "Clip"
+    },
+    {
+     "site": "YouTube",
+     "key": "DVmckc2kIrs",
+     "name": "A young Timothée Chalamet stars alongside Matthew McConaughe",
+     "size": 1080,
+     "type": "Clip"
+    }
+   ],
+   "originalTitle": "Interstellar",
+   "productionCompanies": [
+    {
+     "id": 923,
+     "name": "Legendary Pictures"
+    }
+   ],
+   "releaseDate": "2014-11-04",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "12A",
+        "release_date": "2014-11-07T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2014-10-29T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "12",
+        "release_date": "2015-03-31T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "12A",
+        "release_date": "2024-09-20T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "12",
+        "release_date": "2024-12-09T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "12A",
+        "release_date": "2015-03-31T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2014-11-04T00:00:00.000Z",
+        "type": 2
+       },
+       {
+        "certification": "",
+        "release_date": "2014-10-26T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2014-11-07T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2015-03-31T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-12-06T00:00:00.000Z",
+        "type": 2
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2026-08-03T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2015-03-31T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2017-12-29T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "",
+        "release_date": "2014-10-22T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "",
+        "release_date": "2014-10-19T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2014-11-05T00:00:00.000Z",
+        "type": 2
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Interstellar",
+   "voteAverage": 8.495,
+   "voteCount": 42364,
+   "backdropPath": "/8sNiAPPYU14PUepFNeSNGUTiHW.jpg",
+   "overview": "The adventures of a group of explorers who make use of a new",
+   "posterPath": "/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
+   "runtime": 169,
+   "tagline": "Mankind was born on Earth. It was never meant to die here.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 9,
+      "character": "Cooper",
+      "id": 10297,
+      "name": "Matthew McConaughey",
+      "order": 0,
+      "profilePath": "/lCySuYjhXix3FzQdS4oceDDrXKI.jpg"
+     },
+     {
+      "castId": 169,
+      "character": "Brand",
+      "id": 1813,
+      "name": "Anne Hathaway",
+      "order": 1,
+      "profilePath": "/s6tflSD20MGz04ZR2R1lZvhmC4Y.jpg"
+     },
+     {
+      "castId": 18,
+      "character": "Professor Brand",
+      "id": 3895,
+      "name": "Michael Caine",
+      "order": 2,
+      "profilePath": "/hFyjoAH6Lxcc0nZo3w1fZe1uf1X.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 525,
+      "job": "Director",
+      "name": "Christopher Nolan",
+      "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"
+     },
+     {
+      "department": "Production",
+      "id": 525,
+      "job": "Producer",
+      "name": "Christopher Nolan",
+      "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [
+     {
+      "externalId": 3,
+      "mediaType": "movie",
+      "size": 4000000000,
+      "sizeLeft": 2400000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "Interstellar.2014.1080p",
+      "downloadId": "radarr-3-0"
+     }
+    ],
+    "downloadStatus4k": [],
+    "id": 13,
+    "mediaType": "movie",
+    "tmdbId": 157336,
+    "tvdbId": null,
+    "status": 3,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:14.000Z",
+    "updatedAt": "2026-12-22T22:00:16.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 5,
+      "status": 2,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:14.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 33952,
+       "id": 3,
+       "username": null,
+       "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:48.000Z",
+       "displayName": "trusted"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-missing": {
+  "status": 200,
+  "answer": {
+   "id": 329865,
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    },
+    {
+     "id": 9648,
+     "name": "Mystery"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "dyFa0tOwA1k",
+     "name": "The First Five Minutes",
+     "size": 1080,
+     "type": "Clip"
+    },
+    {
+     "site": "YouTube",
+     "key": "m8-H5j538oM",
+     "name": "Dr. Banks Decodes Heptapod Language - Full Scene",
+     "size": 1080,
+     "type": "Clip"
+    }
+   ],
+   "originalTitle": "Arrival",
+   "productionCompanies": [
+    {
+     "id": 7493,
+     "name": "FilmNation Entertainment"
+    }
+   ],
+   "releaseDate": "2016-11-10",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "12A",
+        "release_date": "2016-11-10T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "12",
+        "release_date": "2017-03-20T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "",
+        "release_date": "2016-10-10T00:00:00.000Z",
+        "type": 1
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2017-02-14T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "",
+        "release_date": "2016-09-02T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2016-11-11T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2016-09-22T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "",
+        "release_date": "2016-10-27T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "",
+        "release_date": "2016-10-28T00:00:00.000Z",
+        "type": 1
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Arrival",
+   "voteAverage": 7.64,
+   "voteCount": 20432,
+   "backdropPath": "/8MUZz7oPXQftFTslZpRP3CVMOoq.jpg",
+   "overview": "Taking place after alien crafts land around the world, an ex",
+   "posterPath": "/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg",
+   "runtime": 116,
+   "tagline": "Why are they here?",
+   "credits": {
+    "cast": [
+     {
+      "castId": 2,
+      "character": "Louise Banks",
+      "id": 9273,
+      "name": "Amy Adams",
+      "order": 0,
+      "profilePath": "/gn0K6c6d1L6qQrRc86iL8uyIqiF.jpg"
+     },
+     {
+      "castId": 3,
+      "character": "Ian Donnelly",
+      "id": 17604,
+      "name": "Jeremy Renner",
+      "order": 1,
+      "profilePath": "/yB84D1neTYXfWBaV0QOE9RF2VCu.jpg"
+     },
+     {
+      "castId": 4,
+      "character": "Colonel Weber",
+      "id": 2178,
+      "name": "Forest Whitaker",
+      "order": 2,
+      "profilePath": "/4w7l5JUwnwFNBy7J93ZwYN1nihm.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 137427,
+      "job": "Director",
+      "name": "Denis Villeneuve",
+      "profilePath": "/433lXlkdMGXzrpwnKM4Ul1sln15.jpg"
+     },
+     {
+      "department": "Art",
+      "id": 17613,
+      "job": "Art Direction",
+      "name": "Nicolas Lepage",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {},
+   "onUserWatchlist": false
+  }
+ },
+ "film-there-4k-on-its-way": {
+  "status": 200,
+  "answer": {
+   "id": 603,
+   "genres": [
+    {
+     "id": 28,
+     "name": "Action"
+    },
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "w-efbYj1YHA",
+     "name": "How KEANU REEVES prepared for THE MATRIX",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "CF5bBZ2t130",
+     "name": "Why The Wachowskis Invented \"Bullet Time” for 'The Matrix'",
+     "size": 1080,
+     "type": "Featurette"
+    }
+   ],
+   "originalTitle": "The Matrix",
+   "productionCompanies": [
+    {
+     "id": 79,
+     "name": "Village Roadshow Pictures"
+    }
+   ],
+   "releaseDate": "1999-03-31",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "15",
+        "release_date": "1999-06-11T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "15",
+        "release_date": "2021-12-03T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "R",
+        "release_date": "1999-03-31T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "R",
+        "release_date": "1999-03-24T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "R",
+        "release_date": "2018-05-22T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "R",
+        "release_date": "2024-03-20T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "R",
+        "release_date": "2020-07-15T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "The Matrix",
+   "voteAverage": 8.268,
+   "voteCount": 29594,
+   "backdropPath": "/bFrAd2tAgmuS81EOSrNobqZ0eks.jpg",
+   "overview": "The Matrix tells the story of a computer hacker who joins a ",
+   "posterPath": "/dXNAPwY7VrqMAo51EKhhCJfaGb5.jpg",
+   "runtime": 136,
+   "tagline": "Believe the unbelievable.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 34,
+      "character": "Neo",
+      "id": 6384,
+      "name": "Keanu Reeves",
+      "order": 0,
+      "profilePath": "/8RZLOyYGsoRe9p44q3xin9QkMHv.jpg"
+     },
+     {
+      "castId": 21,
+      "character": "Morpheus",
+      "id": 2975,
+      "name": "Laurence Fishburne",
+      "order": 1,
+      "profilePath": "/2GbXERENPpl5MmlqOLlPVaVtifD.jpg"
+     },
+     {
+      "castId": 22,
+      "character": "Trinity",
+      "id": 530,
+      "name": "Carrie-Anne Moss",
+      "order": 2,
+      "profilePath": "/9zya72vRZYBQILfetACsnmCBgdj.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 9340,
+      "job": "Director",
+      "name": "Lana Wachowski",
+      "profilePath": "/4nE4ttPQBuw1virOz0LYT08c1Vm.jpg"
+     },
+     {
+      "department": "Art",
+      "id": 9343,
+      "job": "Production Designer",
+      "name": "Owen Paterson",
+      "profilePath": null
+     }
+    ]
+   },
+   "collection": {
+    "id": 2344,
+    "name": "The Matrix Collection",
+    "posterPath": "/bV9qTVHTVf0gkW0j7p7M0ILD4pG.jpg",
+    "backdropPath": "/bRm2DEgUiYciDw3myHuYFInD7la.jpg"
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [
+     {
+      "externalId": 6,
+      "mediaType": "movie",
+      "size": 4000000000,
+      "sizeLeft": 3200000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "The.Matrix.1999.2160p",
+      "downloadId": "radarr-4k-6-0"
+     }
+    ],
+    "id": 3,
+    "mediaType": "movie",
+    "tmdbId": 603,
+    "tvdbId": null,
+    "status": 5,
+    "status4k": 3,
+    "createdAt": "2026-12-22T21:59:54.000Z",
+    "updatedAt": "2026-12-22T22:00:16.000Z",
+    "jellyfinMediaId": "d3e8440e2dd7eecbfa502feacff3c6f1",
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 8,
+      "status": 2,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "movie",
+      "is4k": true,
+      "requestedBy": {
+       "permissions": 33952,
+       "id": 3,
+       "username": null,
+       "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:48.000Z",
+       "displayName": "trusted"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-there-was-requested": {
+  "status": 200,
+  "answer": {
+   "id": 238,
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 80,
+     "name": "Crime"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "kbKCCV2EAqo",
+     "name": "Why This One Shot in ‘The Godfather’ Suddenly Feels Terrifyi",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "tlFyyzXVEMk",
+     "name": "Robert De Niro Auditioning for Sonny Corleone in The Godfath",
+     "size": 720,
+     "type": "Behind the Scenes"
+    }
+   ],
+   "originalTitle": "The Godfather",
+   "productionCompanies": [
+    {
+     "id": 4,
+     "name": "Paramount Pictures"
+    }
+   ],
+   "releaseDate": "1972-03-14",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "15",
+        "release_date": "1972-08-24T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "18",
+        "release_date": "2001-10-09T00:00:00.000Z",
+        "type": 5
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "R",
+        "release_date": "1972-03-14T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "R",
+        "release_date": "2022-02-25T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "R",
+        "release_date": "2022-03-22T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "R",
+        "release_date": "1972-03-24T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "The Godfather",
+   "voteAverage": 8.692,
+   "voteCount": 24243,
+   "backdropPath": "/tSPT36ZKlP2WVHJLM4cQPLSzv3b.jpg",
+   "overview": "Spanning the years 1945 to 1955, a chronicle of the fictiona",
+   "posterPath": "/3bhkrj58Vtu7enYsRolD1fZdja1.jpg",
+   "runtime": 175,
+   "tagline": "An offer you can't refuse.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 146,
+      "character": "Don Vito Corleone",
+      "id": 3084,
+      "name": "Marlon Brando",
+      "order": 0,
+      "profilePath": "/yIvLpf9U9NfAvC7fuAgOQ8tu51T.jpg"
+     },
+     {
+      "castId": 147,
+      "character": "Michael Corleone",
+      "id": 1158,
+      "name": "Al Pacino",
+      "order": 1,
+      "profilePath": "/m8HAAjq1T75JypKk0v1FFQn4ysZ.jpg"
+     },
+     {
+      "castId": 148,
+      "character": "Sonny Corleone",
+      "id": 3085,
+      "name": "James Caan",
+      "order": 2,
+      "profilePath": "/z2Lz3rtxZ7aJjzBUkCnExvo8stn.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 1776,
+      "job": "Director",
+      "name": "Francis Ford Coppola",
+      "profilePath": "/aKu99RyqE6Hoxu3d65YPqqG1fvW.jpg"
+     },
+     {
+      "department": "Writing",
+      "id": 3083,
+      "job": "Screenplay",
+      "name": "Mario Puzo",
+      "profilePath": "/fLgaNLzl5kEm6iSj9SXq6leqqsX.jpg"
+     }
+    ]
+   },
+   "collection": {
+    "id": 230,
+    "name": "The Godfather Collection",
+    "posterPath": "/kKjIYmvpBUIxcYJ0LL9YZwv4nrZ.jpg",
+    "backdropPath": "/28eqCQ51SuLfkbzhQE7jCmTfYfy.jpg"
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 9,
+    "mediaType": "movie",
+    "tmdbId": 238,
+    "tvdbId": null,
+    "status": 5,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:14.000Z",
+    "updatedAt": "2026-12-22T22:00:22.000Z",
+    "jellyfinMediaId": "066567683e864d9d555876b9a53a6272",
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 1,
+      "status": 5,
+      "createdAt": "2026-12-22T22:00:14.000Z",
+      "updatedAt": "2026-12-22T22:00:22.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 32,
+       "id": 2,
+       "username": null,
+       "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:51.000Z",
+       "displayName": "asker"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-there": {
+  "status": 200,
+  "answer": {
+   "id": 27205,
+   "genres": [
+    {
+     "id": 28,
+     "name": "Action"
+    },
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    },
+    {
+     "id": 80,
+     "name": "Crime"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "mpj9dL7swwk",
+     "name": "The Dream Sequence",
+     "size": 720,
+     "type": "Clip"
+    },
+    {
+     "site": "YouTube",
+     "key": "cdx31ak4KbQ",
+     "name": "35mm Theatrical Trailer #3",
+     "size": 2160,
+     "type": "Trailer"
+    }
+   ],
+   "originalTitle": "Inception",
+   "productionCompanies": [
+    {
+     "id": 174,
+     "name": "Warner Bros. Pictures"
+    }
+   ],
+   "releaseDate": "2010-07-15",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "12A",
+        "release_date": "2010-07-16T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2010-07-08T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "",
+        "release_date": "2020-08-12T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2010-07-16T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2010-07-13T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2010-12-07T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2020-08-21T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Inception",
+   "voteAverage": 8.373,
+   "voteCount": 41101,
+   "backdropPath": "/8ZTVqvKDQ8emSGUEMjsS4yHAwrp.jpg",
+   "overview": "Cobb, a skilled thief who commits corporate espionage by inf",
+   "posterPath": "/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg",
+   "runtime": 148,
+   "tagline": "Your mind is the scene of the crime.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 1,
+      "character": "Dom Cobb",
+      "id": 6193,
+      "name": "Leonardo DiCaprio",
+      "order": 0,
+      "profilePath": "/wo2hJpn04vbtmh0B9utCFdsQhxM.jpg"
+     },
+     {
+      "castId": 3,
+      "character": "Arthur",
+      "id": 24045,
+      "name": "Joseph Gordon-Levitt",
+      "order": 1,
+      "profilePath": "/dhv9f3AaozOjpvjAwVzOWlmmT2V.jpg"
+     },
+     {
+      "castId": 2,
+      "character": "Saito",
+      "id": 3899,
+      "name": "Ken Watanabe",
+      "order": 2,
+      "profilePath": "/AqK1DSCibb8VuMO6t5qH1LVMIYG.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 525,
+      "job": "Director",
+      "name": "Christopher Nolan",
+      "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"
+     },
+     {
+      "department": "Production",
+      "id": 525,
+      "job": "Producer",
+      "name": "Christopher Nolan",
+      "profilePath": "/xuAIuYSmsUzKlUMBFGVZaWsY3DZ.jpg"
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 2,
+    "mediaType": "movie",
+    "tmdbId": 27205,
+    "tvdbId": null,
+    "status": 5,
+    "status4k": 1,
+    "createdAt": "2026-12-22T21:59:54.000Z",
+    "updatedAt": "2026-12-22T21:59:54.000Z",
+    "jellyfinMediaId": "a93b47b065197ad916ef0f6b471c228c",
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-unknown": {
+  "status": 500,
+  "answer": {
+   "message": "Unable to retrieve movie."
+  }
+ },
+ "film-waiting-someone-else": {
+  "status": 200,
+  "answer": {
+   "id": 346698,
+   "genres": [
+    {
+     "id": 35,
+     "name": "Comedy"
+    },
+    {
+     "id": 12,
+     "name": "Adventure"
+    },
+    {
+     "id": 14,
+     "name": "Fantasy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "gXEZr-A08M0",
+     "name": "“This Is Actually Tidy for Us!” — Barbie’s Designers Show Of",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "IBzizInEK-I",
+     "name": "'Barbie’s Most Famous Set Was Ugly By Design",
+     "size": 1080,
+     "type": "Featurette"
+    }
+   ],
+   "originalTitle": "Barbie",
+   "productionCompanies": [
+    {
+     "id": 82968,
+     "name": "LuckyChap Entertainment"
+    }
+   ],
+   "releaseDate": "2023-07-19",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "12A",
+        "release_date": "2023-07-21T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "12A",
+        "release_date": "2023-07-12T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "12",
+        "release_date": "2023-10-23T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "12A",
+        "release_date": "2023-09-12T00:00:00.000Z",
+        "type": 4
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2023-07-21T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2023-07-09T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2023-09-12T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2023-09-22T00:00:00.000Z",
+        "type": 2
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2023-10-17T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2023-12-15T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2023-12-16T00:00:00.000Z",
+        "type": 6
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-01-26T00:00:00.000Z",
+        "type": 2
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Barbie",
+   "voteAverage": 6.9,
+   "voteCount": 12022,
+   "backdropPath": "/1esAE8sLJRWWFsLLeh5r3g2WanI.jpg",
+   "overview": "Barbie and Ken are having the time of their lives in the col",
+   "posterPath": "/iuFNMS8U5cb6xfzi51Dbkovj7vM.jpg",
+   "runtime": 114,
+   "tagline": "She's everything. He's just Ken.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 58,
+      "character": "Barbie",
+      "id": 234352,
+      "name": "Margot Robbie",
+      "order": 0,
+      "profilePath": "/rvkpaosyMm5tyVIs7mkmBNT0xx2.jpg"
+     },
+     {
+      "castId": 59,
+      "character": "Ken",
+      "id": 30614,
+      "name": "Ryan Gosling",
+      "order": 1,
+      "profilePath": "/9VNFtyuhEe1yx2uG5ZIjF4EFbLS.jpg"
+     },
+     {
+      "castId": 64,
+      "character": "Gloria",
+      "id": 59174,
+      "name": "America Ferrera",
+      "order": 2,
+      "profilePath": "/wbh7DIXy2ZOPcufeK2HUlYXP3YT.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 45400,
+      "job": "Director",
+      "name": "Greta Gerwig",
+      "profilePath": "/dxKAhpkz4XNwmRzMG5QOpXjPZ1N.jpg"
+     },
+     {
+      "department": "Art",
+      "id": 36656,
+      "job": "Production Designer",
+      "name": "Sarah Greenwood",
+      "profilePath": "/3mCY4fv9z7EdpVH09qcA2dflIcD.jpg"
+     }
+    ]
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 16,
+    "mediaType": "movie",
+    "tmdbId": 346698,
+    "tvdbId": null,
+    "status": 2,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:15.000Z",
+    "updatedAt": "2026-12-22T22:00:15.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 9,
+      "status": 1,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 32,
+       "id": 4,
+       "username": null,
+       "jellyfinUserId": "54ce46b52de74bcea96526a3826b82c2",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:50.000Z",
+       "displayName": "limited"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-waiting": {
+  "status": 200,
+  "answer": {
+   "id": 693134,
+   "genres": [
+    {
+     "id": 878,
+     "name": "Science Fiction"
+    },
+    {
+     "id": 12,
+     "name": "Adventure"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "rR9dVDPyY9o",
+     "name": "Denis Villeneuve introduces Dune: Part One and Dune: Part Tw",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "oOKHVtgPJ00",
+     "name": "In IMAX One Week Only - Tickets On Sale Now",
+     "size": 1080,
+     "type": "Teaser"
+    }
+   ],
+   "originalTitle": "Dune: Part Two",
+   "productionCompanies": [
+    {
+     "id": 923,
+     "name": "Legendary Pictures"
+    }
+   ],
+   "releaseDate": "2024-02-27",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "release_dates": [
+       {
+        "certification": "12A",
+        "release_date": "2024-03-01T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "",
+        "release_date": "2024-02-15T00:00:00.000Z",
+        "type": 1
+       },
+       {
+        "certification": "12",
+        "release_date": "2024-04-15T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "12",
+        "release_date": "2024-05-27T00:00:00.000Z",
+        "type": 5
+       }
+      ]
+     },
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "PG-13",
+        "release_date": "2024-03-01T00:00:00.000Z",
+        "type": 3
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-04-16T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-05-14T00:00:00.000Z",
+        "type": 5
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-05-21T00:00:00.000Z",
+        "type": 4
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2024-06-01T00:00:00.000Z",
+        "type": 6
+       },
+       {
+        "certification": "PG-13",
+        "release_date": "2026-11-13T00:00:00.000Z",
+        "type": 2
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Dune: Part Two",
+   "voteAverage": 8.144,
+   "voteCount": 9405,
+   "backdropPath": "/24Ov8wnusgnzXwjV1eDm0Lzo5da.jpg",
+   "overview": "Follow the mythic journey of Paul Atreides as he unites with",
+   "posterPath": "/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg",
+   "runtime": 167,
+   "tagline": "Long live the fighters.",
+   "credits": {
+    "cast": [
+     {
+      "castId": 2,
+      "character": "Paul Atreides",
+      "id": 1190668,
+      "name": "Timothée Chalamet",
+      "order": 0,
+      "profilePath": "/dFxpwRpmzpVfP1zjluH68DeQhyj.jpg"
+     },
+     {
+      "castId": 3,
+      "character": "Chani",
+      "id": 505710,
+      "name": "Zendaya",
+      "order": 1,
+      "profilePath": "/3WdOloHpjtjL96uVOhFRRCcYSwq.jpg"
+     },
+     {
+      "castId": 8,
+      "character": "Jessica",
+      "id": 933238,
+      "name": "Rebecca Ferguson",
+      "order": 2,
+      "profilePath": "/lJloTOheuQSirSLXNA3JHsrMNfH.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 137427,
+      "job": "Director",
+      "name": "Denis Villeneuve",
+      "profilePath": "/433lXlkdMGXzrpwnKM4Ul1sln15.jpg"
+     },
+     {
+      "department": "Art",
+      "id": 3345289,
+      "job": "Art Direction",
+      "name": "Adorjan Portik",
+      "profilePath": null
+     }
+    ]
+   },
+   "collection": {
+    "id": 726871,
+    "name": "Dune Collection",
+    "posterPath": "/lxIGYkpvYjLtYtZH684AQft0FhD.jpg",
+    "backdropPath": "/ygVSGv86R0BTOKJIb8RQ1sFxs4q.jpg"
+   },
+   "externalIds": {},
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 19,
+    "mediaType": "movie",
+    "tmdbId": 693134,
+    "tvdbId": null,
+    "status": 2,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:15.000Z",
+    "updatedAt": "2026-12-22T22:00:15.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 12,
+      "status": 1,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "movie",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 32,
+       "id": 2,
+       "username": null,
+       "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:51.000Z",
+       "displayName": "asker"
+      },
+      "seasons": [],
+      "seasonCount": 0
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "film-without-picture": {
+  "status": 200,
+  "answer": {
+   "id": 747119,
+   "genres": [
+    {
+     "id": 99,
+     "name": "Documentary"
+    }
+   ],
+   "relatedVideos": [],
+   "originalTitle": "Home Movie",
+   "productionCompanies": [],
+   "releaseDate": "1975-09-01",
+   "releases": {
+    "results": [
+     {
+      "iso_3166_1": "US",
+      "release_dates": [
+       {
+        "certification": "",
+        "release_date": "1975-09-01T00:00:00.000Z",
+        "type": 3
+       }
+      ]
+     }
+    ]
+   },
+   "status": "Released",
+   "title": "Home Movie",
+   "voteAverage": 0,
+   "voteCount": 0,
+   "backdropPath": null,
+   "overview": "In 1974, as part of the Family Folklore Program of the Festi",
+   "posterPath": null,
+   "runtime": 19,
+   "tagline": "",
+   "credits": {
+    "cast": [],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 2792960,
+      "job": "Director",
+      "name": "Steven Zeitlin",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {},
+   "onUserWatchlist": false
+  }
+ },
+ "series-bare": {
+  "status": 200,
+  "answer": {
+   "createdBy": [],
+   "episodeRunTime": [],
+   "firstAirDate": "",
+   "genres": [],
+   "relatedVideos": [],
+   "id": 47647,
+   "inProduction": false,
+   "lastAirDate": null,
+   "name": "Pauline Calf's Wedding Video",
+   "networks": [],
+   "numberOfEpisodes": 0,
+   "numberOfSeasons": 0,
+   "originalName": "Pauline Calf's Wedding Video",
+   "tagline": "",
+   "overview": "",
+   "productionCompanies": [],
+   "contentRatings": {
+    "results": []
+   },
+   "seasons": [],
+   "status": "Ended",
+   "type": "Scripted",
+   "voteAverage": 7,
+   "voteCount": 1,
+   "backdropPath": null,
+   "posterPath": null,
+   "credits": {
+    "cast": [],
+    "crew": []
+   },
+   "externalIds": {
+    "tvdbId": null
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-episodes-missing": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 12891,
+     "name": "Joss Whedon",
+     "profile_path": "/tAcIXWQWgGzoSsw2BUBuDbCGgii.jpg"
+    }
+   ],
+   "episodeRunTime": [],
+   "firstAirDate": "2002-09-20",
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 10759,
+     "name": "Action & Adventure"
+    },
+    {
+     "id": 10765,
+     "name": "Sci-Fi & Fantasy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "oBZrZij2-g8",
+     "name": "Firefly Season One Trailer",
+     "size": 720,
+     "type": "Trailer"
+    }
+   ],
+   "id": 1437,
+   "inProduction": false,
+   "lastAirDate": "2002-12-20",
+   "name": "Firefly",
+   "networks": [
+    {
+     "id": 19,
+     "name": "FOX"
+    }
+   ],
+   "numberOfEpisodes": 11,
+   "numberOfSeasons": 1,
+   "originalName": "Firefly",
+   "tagline": "You can't take the sky from me.",
+   "overview": "In the year 2517, the universe is a vast frontier where lawl",
+   "productionCompanies": [
+    {
+     "id": 10567,
+     "name": "Mutant Enemy Productions"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "rating": "12"
+     },
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-14"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2003-06-28",
+     "episodeCount": 12,
+     "id": 3847,
+     "name": "Specials",
+     "overview": "",
+     "seasonNumber": 0,
+     "posterPath": "/6GgGAyMB7KVocw6QoLi2Ke4kJZE.jpg"
+    },
+    {
+     "airDate": "2002-09-20",
+     "episodeCount": 11,
+     "id": 3846,
+     "name": "Season 1",
+     "overview": "",
+     "seasonNumber": 1,
+     "posterPath": "/qpjgUjjj3gQTzkQgcHXVBaP51Qf.jpg"
+    }
+   ],
+   "status": "Canceled",
+   "type": "Scripted",
+   "voteAverage": 8.358,
+   "voteCount": 2608,
+   "backdropPath": "/te4VJNMipsFQofCkiytuyswGDlV.jpg",
+   "posterPath": "/vZcKsy4sGAvWMVqLluwYuoi11Kj.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Mal Reynolds",
+      "id": 51797,
+      "name": "Nathan Fillion",
+      "order": 0,
+      "profilePath": "/aW6vCxkUZtwb6iH2Wf88Uq0XNVv.jpg"
+     },
+     {
+      "character": "Zoë Washburne",
+      "id": 9576,
+      "name": "Gina Torres",
+      "order": 1,
+      "profilePath": "/ukDNHgvEgdU95eaw6pngiAPucv4.jpg"
+     },
+     {
+      "character": "Hoban Washburne",
+      "id": 21088,
+      "name": "Alan Tudyk",
+      "order": 2,
+      "profilePath": "/jUuUbPuMGonFT5E2pcs4alfqaCN.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Art",
+      "id": 1407344,
+      "job": "Production Designer",
+      "name": "Carey Meyer",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 78874
+   },
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 6,
+    "mediaType": "tv",
+    "tmdbId": 1437,
+    "tvdbId": 78874,
+    "status": 4,
+    "status4k": 1,
+    "createdAt": "2026-12-22T21:59:58.000Z",
+    "updatedAt": "2026-12-22T21:59:58.000Z",
+    "jellyfinMediaId": "0d13040b0c814058be134e432295e349",
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": [
+     {
+      "id": 1,
+      "seasonNumber": 1,
+      "status": 4,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     }
+    ]
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-loading": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 3102407,
+     "name": "Rachel Kondo",
+     "profile_path": "/1W265VLdnqVzx5ZoWxtV6mv2uxM.jpg"
+    }
+   ],
+   "episodeRunTime": [],
+   "firstAirDate": "2024-02-27",
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 10768,
+     "name": "War & Politics"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "LX8BOLwDPfU",
+     "name": "Official Title Sequence",
+     "size": 1080,
+     "type": "Opening Credits"
+    },
+    {
+     "site": "YouTube",
+     "key": "m191PH7ohuk",
+     "name": "Teaser - Duty",
+     "size": 1080,
+     "type": "Teaser"
+    }
+   ],
+   "id": 126308,
+   "inProduction": true,
+   "lastAirDate": "2024-04-23",
+   "name": "Shōgun",
+   "networks": [
+    {
+     "id": 88,
+     "name": "FX"
+    },
+    {
+     "id": 453,
+     "name": "Hulu"
+    }
+   ],
+   "numberOfEpisodes": 10,
+   "numberOfSeasons": 1,
+   "originalName": "Shōgun",
+   "tagline": "An epic saga of war, passion, and power set in Feudal Japan.",
+   "overview": "In Japan in the year 1600, at the dawn of a century-defining",
+   "productionCompanies": [
+    {
+     "id": 15990,
+     "name": "FX Productions"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-MA"
+     },
+     {
+      "iso_3166_1": "GB",
+      "rating": "18"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2024-02-27",
+     "episodeCount": 10,
+     "id": 196786,
+     "name": "Season 1",
+     "overview": "In Japan in the year 1600, at the dawn of a century-defining",
+     "seasonNumber": 1,
+     "posterPath": "/7O4iVfOMQmdCSxhOg1WnzG1AgYT.jpg"
+    }
+   ],
+   "status": "Returning Series",
+   "type": "Scripted",
+   "voteAverage": 8.423,
+   "voteCount": 2040,
+   "backdropPath": "/bwSmgmd90hCWwqOKQYTEraeOZhJ.jpg",
+   "posterPath": "/7O4iVfOMQmdCSxhOg1WnzG1AgYT.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Yoshii Toranaga",
+      "id": 9195,
+      "name": "Hiroyuki Sanada",
+      "order": 0,
+      "profilePath": "/SOwDxhGnRccP2lAtssQ7TxCzOe.jpg"
+     },
+     {
+      "character": "John Blackthorne",
+      "id": 1363054,
+      "name": "Cosmo Jarvis",
+      "order": 1,
+      "profilePath": "/1kgghZ558CxZCJip5ufO6BAqUGp.jpg"
+     },
+     {
+      "character": "Toda Mariko",
+      "id": 1434487,
+      "name": "Anna Sawai",
+      "order": 2,
+      "profilePath": "/6uFaCOupDTPRnTiedveTUvjOikC.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Production",
+      "id": 78428,
+      "job": "Executive Producer",
+      "name": "Justin Marks",
+      "profilePath": "/dwUvMbNyljjafUzANkFWE64BNCu.jpg"
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 392573
+   },
+   "mediaInfo": {
+    "downloadStatus": [
+     {
+      "externalId": 4,
+      "mediaType": "tv",
+      "size": 9000000000,
+      "sizeLeft": 2250000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "Shōgun.S01.1080p",
+      "episode": {
+       "id": 401001,
+       "seasonNumber": 1,
+       "episodeNumber": 1,
+       "title": "Episode 1"
+      },
+      "downloadId": "sonarr-4-1"
+     },
+     {
+      "externalId": 4,
+      "mediaType": "tv",
+      "size": 9000000000,
+      "sizeLeft": 2250000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "Shōgun.S01.1080p",
+      "episode": {
+       "id": 401002,
+       "seasonNumber": 1,
+       "episodeNumber": 2,
+       "title": "Episode 2"
+      },
+      "downloadId": "sonarr-4-1"
+     }
+    ],
+    "downloadStatus4k": [],
+    "id": 14,
+    "mediaType": "tv",
+    "tmdbId": 126308,
+    "tvdbId": 392573,
+    "status": 3,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:15.000Z",
+    "updatedAt": "2026-12-22T22:00:16.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 6,
+      "status": 2,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "tv",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 33952,
+       "id": 3,
+       "username": null,
+       "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:48.000Z",
+       "displayName": "trusted"
+      },
+      "seasons": [
+       {
+        "id": 1,
+        "seasonNumber": 1,
+        "status": 2,
+        "createdAt": "2026-12-22T22:00:15.000Z",
+        "updatedAt": "2026-12-22T22:00:15.000Z"
+       }
+      ],
+      "seasonCount": 1
+     }
+    ],
+    "seasons": [
+     {
+      "id": 10,
+      "seasonNumber": 1,
+      "status": 3,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:49.000Z",
+      "updatedAt": "2026-12-22T22:00:49.000Z"
+     }
+    ]
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-missing": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 1057655,
+     "name": "Christopher Storer",
+     "profile_path": "/kG6I1GlaUtENJoJzrP7uxiJovy9.jpg"
+    }
+   ],
+   "episodeRunTime": [],
+   "firstAirDate": "2022-06-23",
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 35,
+     "name": "Comedy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "OeynEqKx5og",
+     "name": "Teaser - Doughnut",
+     "size": 1080,
+     "type": "Teaser"
+    },
+    {
+     "site": "YouTube",
+     "key": "0epknMyBj1I",
+     "name": "Teaser - Chicago",
+     "size": 1080,
+     "type": "Teaser"
+    }
+   ],
+   "id": 136315,
+   "inProduction": false,
+   "lastAirDate": "2026-06-25",
+   "name": "The Bear",
+   "networks": [
+    {
+     "id": 453,
+     "name": "Hulu"
+    }
+   ],
+   "numberOfEpisodes": 46,
+   "numberOfSeasons": 5,
+   "originalName": "The Bear",
+   "tagline": "Back for seconds.",
+   "overview": "Carmy, a young fine-dining chef, comes home to Chicago to ru",
+   "productionCompanies": [
+    {
+     "id": 15990,
+     "name": "FX Productions"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-MA"
+     },
+     {
+      "iso_3166_1": "GB",
+      "rating": "15"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2022-06-23",
+     "episodeCount": 8,
+     "id": 215540,
+     "name": "Season 1",
+     "overview": "",
+     "seasonNumber": 1,
+     "posterPath": "/i6sJI3O1874FBdDtM0jn6fpPE0x.jpg"
+    },
+    {
+     "airDate": "2023-06-22",
+     "episodeCount": 10,
+     "id": 332307,
+     "name": "Season 2",
+     "overview": "In season two, Carmen 'Carmy' Berzatto, Sydney Adamu and Ric",
+     "seasonNumber": 2,
+     "posterPath": "/3MVHF64rlvH1eofKefIoazXwOK0.jpg"
+    },
+    {
+     "airDate": "2024-06-26",
+     "episodeCount": 10,
+     "id": 392941,
+     "name": "Season 3",
+     "overview": "In season three, Carmen 'Carmy' Berzatto, Sydney Adamu, and ",
+     "seasonNumber": 3,
+     "posterPath": "/kmKOXOC6txne2tXjcnZPHNtsY9E.jpg"
+    },
+    {
+     "airDate": "2025-06-25",
+     "episodeCount": 10,
+     "id": 456296,
+     "name": "Season 4",
+     "overview": "Season four finds Carmen \"Carmy\" Berzatto, Sydney Adamu and ",
+     "seasonNumber": 4,
+     "posterPath": "/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg"
+    },
+    {
+     "airDate": "2026-06-25",
+     "episodeCount": 8,
+     "id": 515011,
+     "name": "Season 5",
+     "overview": "The fifth and final season picks up the morning after Sydney",
+     "seasonNumber": 5,
+     "posterPath": "/slheIKz2Xxw6ISUhRqlaT7q1Tpn.jpg"
+    }
+   ],
+   "status": "Ended",
+   "type": "Scripted",
+   "voteAverage": 8.145,
+   "voteCount": 2110,
+   "backdropPath": "/aJtG4txtmiRHwAAqENQHZvBs6kY.jpg",
+   "posterPath": "/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Carmen 'Carmy' Berzatto",
+      "id": 206905,
+      "name": "Jeremy Allen White",
+      "order": 0,
+      "profilePath": "/zKk4vmDeUexdevtt6wm8WdMQ1TG.jpg"
+     },
+     {
+      "character": "Richard 'Richie' Jerimovich",
+      "id": 21042,
+      "name": "Ebon Moss-Bachrach",
+      "order": 1,
+      "profilePath": "/bpynXAyo75U5c3nkPHAEGv37OXK.jpg"
+     },
+     {
+      "character": "Sydney Adamu",
+      "id": 2195140,
+      "name": "Ayo Edebiri",
+      "order": 2,
+      "profilePath": "/wrqYWaAmVPM2yueEEQUtMo6kCp2.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Costume & Make-Up",
+      "id": 4062457,
+      "job": "Hair Department Head",
+      "name": "Angela Brasington",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 403294
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-season-loading": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 149979,
+     "name": "Connie Booth",
+     "profile_path": "/8YqBfz3rAJlffD5f0BAAN29Yknp.jpg"
+    }
+   ],
+   "episodeRunTime": [
+    30
+   ],
+   "firstAirDate": "1975-09-19",
+   "genres": [
+    {
+     "id": 35,
+     "name": "Comedy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "KluNYgZsDLo",
+     "name": "Fawlty Towers: Reserving a table for dinner",
+     "size": 1080,
+     "type": "Clip"
+    },
+    {
+     "site": "YouTube",
+     "key": "mu1CAEiGEQg",
+     "name": "Fawlty Towers: Bloopers and outtakes",
+     "size": 1080,
+     "type": "Bloopers"
+    }
+   ],
+   "id": 2207,
+   "inProduction": false,
+   "lastAirDate": "1979-10-25",
+   "name": "Fawlty Towers",
+   "networks": [
+    {
+     "id": 332,
+     "name": "BBC Two"
+    }
+   ],
+   "numberOfEpisodes": 12,
+   "numberOfSeasons": 2,
+   "originalName": "Fawlty Towers",
+   "tagline": "Don’t mention the war!",
+   "overview": "Owner Basil Fawlty, his wife Sybil, a chambermaid Polly, and",
+   "productionCompanies": [
+    {
+     "id": 3324,
+     "name": "BBC"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-PG"
+     },
+     {
+      "iso_3166_1": "GB",
+      "rating": "12"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "1975-09-19",
+     "episodeCount": 6,
+     "id": 6770,
+     "name": "Series 1",
+     "overview": "",
+     "seasonNumber": 1,
+     "posterPath": "/cuJDQ53yDVJxMBwMdU067nbKV4A.jpg"
+    },
+    {
+     "airDate": "1979-02-19",
+     "episodeCount": 6,
+     "id": 6771,
+     "name": "Series 2",
+     "overview": "",
+     "seasonNumber": 2,
+     "posterPath": "/1RIQAbpF1eMYLjnwUDl3YjcE56R.jpg"
+    }
+   ],
+   "status": "Ended",
+   "type": "Scripted",
+   "voteAverage": 8.297,
+   "voteCount": 887,
+   "backdropPath": "/3G1uNDOGJWLNTOzjkdVphVlRmli.jpg",
+   "posterPath": "/tvTYIjujN87dcKAmSLqcvAahykH.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Basil Fawlty",
+      "id": 8930,
+      "name": "John Cleese",
+      "order": 0,
+      "profilePath": "/nQpBf77cStmR35V0XOinm2zZMWG.jpg"
+     },
+     {
+      "character": "Sybil Fawlty",
+      "id": 55643,
+      "name": "Prunella Scales",
+      "order": 1,
+      "profilePath": "/uNpr52AXTBnz3U1cZReK17hwe60.jpg"
+     },
+     {
+      "character": "Polly Sherman",
+      "id": 149979,
+      "name": "Connie Booth",
+      "order": 2,
+      "profilePath": "/8YqBfz3rAJlffD5f0BAAN29Yknp.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Directing",
+      "id": 67616,
+      "job": "Director",
+      "name": "John Howard Davies",
+      "profilePath": "/xe4IWezr7ZTqk3FPZMIsu3xGE4k.jpg"
+     },
+     {
+      "department": "Production",
+      "id": 1243648,
+      "job": "Producer",
+      "name": "Douglas Argent",
+      "profilePath": "/mU8xTbTf9HJLOqKQR2PkNE1zMnC.jpg"
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 75932
+   },
+   "mediaInfo": {
+    "downloadStatus": [
+     {
+      "externalId": 5,
+      "mediaType": "tv",
+      "size": 9000000000,
+      "sizeLeft": 3600000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "Fawlty.Towers.S02.1080p",
+      "episode": {
+       "id": 502001,
+       "seasonNumber": 2,
+       "episodeNumber": 1,
+       "title": "Episode 1"
+      },
+      "downloadId": "sonarr-5-2"
+     },
+     {
+      "externalId": 5,
+      "mediaType": "tv",
+      "size": 9000000000,
+      "sizeLeft": 3600000000,
+      "status": "downloading",
+      "timeLeft": "00:12:00",
+      "title": "Fawlty.Towers.S02.1080p",
+      "episode": {
+       "id": 502002,
+       "seasonNumber": 2,
+       "episodeNumber": 2,
+       "title": "Episode 2"
+      },
+      "downloadId": "sonarr-5-2"
+     }
+    ],
+    "downloadStatus4k": [],
+    "id": 15,
+    "mediaType": "tv",
+    "tmdbId": 2207,
+    "tvdbId": 75932,
+    "status": 4,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:15.000Z",
+    "updatedAt": "2026-12-22T22:00:26.000Z",
+    "jellyfinMediaId": "b1c04cdda0adcf4b00d8741d0d67f869",
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 7,
+      "status": 2,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "tv",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 33952,
+       "id": 3,
+       "username": null,
+       "jellyfinUserId": "6a9a8cef047d4d6da56023084bbcba30",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:48.000Z",
+       "displayName": "trusted"
+      },
+      "seasons": [
+       {
+        "id": 2,
+        "seasonNumber": 1,
+        "status": 5,
+        "createdAt": "2026-12-22T22:00:15.000Z",
+        "updatedAt": "2026-12-22T22:00:26.000Z"
+       },
+       {
+        "id": 3,
+        "seasonNumber": 2,
+        "status": 2,
+        "createdAt": "2026-12-22T22:00:15.000Z",
+        "updatedAt": "2026-12-22T22:00:15.000Z"
+       }
+      ],
+      "seasonCount": 2
+     }
+    ],
+    "seasons": [
+     {
+      "id": 8,
+      "seasonNumber": 1,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:26.000Z",
+      "updatedAt": "2026-12-22T22:00:26.000Z"
+     },
+     {
+      "id": 9,
+      "seasonNumber": 2,
+      "status": 1,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:26.000Z",
+      "updatedAt": "2026-12-22T22:05:04.000Z"
+     }
+    ]
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-season-missing-2.7.3": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 34546,
+     "name": "Mark Gatiss",
+     "profile_path": "/rkZKKDRbnGqqg2fjd5iPYDS4syy.jpg"
+    }
+   ],
+   "episodeRunTime": [
+    90
+   ],
+   "firstAirDate": "2010-07-25",
+   "genres": [
+    {
+     "id": 80,
+     "name": "Crime"
+    },
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 9648,
+     "name": "Mystery"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "gGqWqGOSTGQ",
+     "name": "Official Hulu Trailer",
+     "size": 1080,
+     "type": "Trailer"
+    }
+   ],
+   "id": 19885,
+   "inProduction": false,
+   "lastAirDate": "2017-01-15",
+   "name": "Sherlock",
+   "networks": [
+    {
+     "id": 4,
+     "name": "BBC One"
+    }
+   ],
+   "numberOfEpisodes": 12,
+   "numberOfSeasons": 4,
+   "originalName": "Sherlock",
+   "tagline": "A new sleuth for the 21st century.",
+   "overview": "A modern update finds the famous sleuth and his doctor partn",
+   "productionCompanies": [
+    {
+     "id": 9166,
+     "name": "Hartswood Films"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "rating": "15"
+     },
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-14"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2010-08-30",
+     "episodeCount": 9,
+     "id": 30120,
+     "name": "Specials",
+     "overview": "",
+     "seasonNumber": 0,
+     "posterPath": "/zTlz1py47FtTrlaaV82cq5WQhXT.jpg"
+    },
+    {
+     "airDate": "2010-07-25",
+     "episodeCount": 3,
+     "id": 30121,
+     "name": "Series 1",
+     "overview": "When a chance encounter brings soldier John Watson into Sher",
+     "seasonNumber": 1,
+     "posterPath": "/wQczbo7IKtHjmO49pVWTc2u5pSt.jpg"
+    },
+    {
+     "airDate": "2012-01-01",
+     "episodeCount": 3,
+     "id": 30122,
+     "name": "Series 2",
+     "overview": "A Royal scandal, a dazzling game of cat and mouse. The seduc",
+     "seasonNumber": 2,
+     "posterPath": "/hSf2frcLiEWAPUZ6wbOMTTNZ7b0.jpg"
+    },
+    {
+     "airDate": "2014-01-01",
+     "episodeCount": 3,
+     "id": 30123,
+     "name": "Series 3",
+     "overview": "Sherlock is back, but will things ever be the same again?",
+     "seasonNumber": 3,
+     "posterPath": "/z9ljxwZUQA2349ZBZAssBXpd0i6.jpg"
+    },
+    {
+     "airDate": "2017-01-01",
+     "episodeCount": 3,
+     "id": 62206,
+     "name": "Series 4",
+     "overview": "The fourth series begins with the nation’s favourite detecti",
+     "seasonNumber": 4,
+     "posterPath": "/yVaWUlLmln0xqUDxVFc8JBuzHzK.jpg"
+    }
+   ],
+   "status": "Ended",
+   "type": "Scripted",
+   "voteAverage": 8.505,
+   "voteCount": 6981,
+   "backdropPath": "/8rvLEmdI4gLrMO1rLqbNdnNcPFE.jpg",
+   "posterPath": "/7WTsnHkbA0FaG6R9twfFde0I9hl.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Sherlock Holmes",
+      "id": 71580,
+      "name": "Benedict Cumberbatch",
+      "order": 0,
+      "profilePath": "/wz3MRiMmoz6b5X3oSzMRC9nLxY1.jpg"
+     },
+     {
+      "character": "John Watson",
+      "id": 7060,
+      "name": "Martin Freeman",
+      "order": 1,
+      "profilePath": "/nrO54AzrxiNgCjBUOSz6ebyxDZY.jpg"
+     },
+     {
+      "character": "Mrs. Hudson",
+      "id": 1218303,
+      "name": "Una Stubbs",
+      "order": 2,
+      "profilePath": "/bz23ewpBlZNgSwCLqKPaa8ulKfQ.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Art",
+      "id": 4371557,
+      "job": "Standby Property Master",
+      "name": "Phil Bull",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 176941
+   },
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 8,
+    "mediaType": "tv",
+    "tmdbId": 19885,
+    "tvdbId": 176941,
+    "status": 4,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:09.000Z",
+    "updatedAt": "2026-12-22T22:00:09.000Z",
+    "jellyfinMediaId": "039f6a81010e7b290c576ddf535cbac0",
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": [
+     {
+      "id": 4,
+      "seasonNumber": 1,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:09.000Z",
+      "updatedAt": "2026-12-22T22:00:09.000Z"
+     },
+     {
+      "id": 5,
+      "seasonNumber": 2,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:09.000Z",
+      "updatedAt": "2026-12-22T22:00:09.000Z"
+     },
+     {
+      "id": 6,
+      "seasonNumber": 4,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T22:00:09.000Z",
+      "updatedAt": "2026-12-22T22:00:09.000Z"
+     }
+    ]
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-season-missing": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 34546,
+     "name": "Mark Gatiss",
+     "profile_path": "/rkZKKDRbnGqqg2fjd5iPYDS4syy.jpg"
+    }
+   ],
+   "episodeRunTime": [
+    90
+   ],
+   "firstAirDate": "2010-07-25",
+   "genres": [
+    {
+     "id": 80,
+     "name": "Crime"
+    },
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 9648,
+     "name": "Mystery"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "gGqWqGOSTGQ",
+     "name": "Official Hulu Trailer",
+     "size": 1080,
+     "type": "Trailer"
+    }
+   ],
+   "id": 19885,
+   "inProduction": false,
+   "lastAirDate": "2017-01-15",
+   "name": "Sherlock",
+   "networks": [
+    {
+     "id": 4,
+     "name": "BBC One"
+    }
+   ],
+   "numberOfEpisodes": 12,
+   "numberOfSeasons": 4,
+   "originalName": "Sherlock",
+   "tagline": "A new sleuth for the 21st century.",
+   "overview": "A modern update finds the famous sleuth and his doctor partn",
+   "productionCompanies": [
+    {
+     "id": 9166,
+     "name": "Hartswood Films"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "rating": "15"
+     },
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-14"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2010-08-30",
+     "episodeCount": 9,
+     "id": 30120,
+     "name": "Specials",
+     "overview": "",
+     "seasonNumber": 0,
+     "posterPath": "/zTlz1py47FtTrlaaV82cq5WQhXT.jpg"
+    },
+    {
+     "airDate": "2010-07-25",
+     "episodeCount": 3,
+     "id": 30121,
+     "name": "Series 1",
+     "overview": "When a chance encounter brings soldier John Watson into Sher",
+     "seasonNumber": 1,
+     "posterPath": "/wQczbo7IKtHjmO49pVWTc2u5pSt.jpg"
+    },
+    {
+     "airDate": "2012-01-01",
+     "episodeCount": 3,
+     "id": 30122,
+     "name": "Series 2",
+     "overview": "A Royal scandal, a dazzling game of cat and mouse. The seduc",
+     "seasonNumber": 2,
+     "posterPath": "/hSf2frcLiEWAPUZ6wbOMTTNZ7b0.jpg"
+    },
+    {
+     "airDate": "2014-01-01",
+     "episodeCount": 3,
+     "id": 30123,
+     "name": "Series 3",
+     "overview": "Sherlock is back, but will things ever be the same again?",
+     "seasonNumber": 3,
+     "posterPath": "/z9ljxwZUQA2349ZBZAssBXpd0i6.jpg"
+    },
+    {
+     "airDate": "2017-01-01",
+     "episodeCount": 3,
+     "id": 62206,
+     "name": "Series 4",
+     "overview": "The fourth series begins with the nation’s favourite detecti",
+     "seasonNumber": 4,
+     "posterPath": "/yVaWUlLmln0xqUDxVFc8JBuzHzK.jpg"
+    }
+   ],
+   "status": "Ended",
+   "type": "Scripted",
+   "voteAverage": 8.505,
+   "voteCount": 6981,
+   "backdropPath": "/8rvLEmdI4gLrMO1rLqbNdnNcPFE.jpg",
+   "posterPath": "/7WTsnHkbA0FaG6R9twfFde0I9hl.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Sherlock Holmes",
+      "id": 71580,
+      "name": "Benedict Cumberbatch",
+      "order": 0,
+      "profilePath": "/wz3MRiMmoz6b5X3oSzMRC9nLxY1.jpg"
+     },
+     {
+      "character": "John Watson",
+      "id": 7060,
+      "name": "Martin Freeman",
+      "order": 1,
+      "profilePath": "/nrO54AzrxiNgCjBUOSz6ebyxDZY.jpg"
+     },
+     {
+      "character": "Mrs. Hudson",
+      "id": 1218303,
+      "name": "Una Stubbs",
+      "order": 2,
+      "profilePath": "/bz23ewpBlZNgSwCLqKPaa8ulKfQ.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Art",
+      "id": 4371557,
+      "job": "Standby Property Master",
+      "name": "Phil Bull",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 176941
+   },
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 8,
+    "mediaType": "tv",
+    "tmdbId": 19885,
+    "tvdbId": 176941,
+    "status": 4,
+    "status4k": 1,
+    "createdAt": "2026-12-22T21:59:58.000Z",
+    "updatedAt": "2026-12-22T21:59:58.000Z",
+    "jellyfinMediaId": "039f6a81010e7b290c576ddf535cbac0",
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": [
+     {
+      "id": 4,
+      "seasonNumber": 1,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     },
+     {
+      "id": 5,
+      "seasonNumber": 2,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     },
+     {
+      "id": 6,
+      "seasonNumber": 3,
+      "status": 1,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     },
+     {
+      "id": 7,
+      "seasonNumber": 4,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     }
+    ]
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-there": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 1023483,
+     "name": "Phoebe Waller-Bridge",
+     "profile_path": "/cvwcrrtHeG441SB1jYpp4BjcG4.jpg"
+    }
+   ],
+   "episodeRunTime": [],
+   "firstAirDate": "2016-07-21",
+   "genres": [
+    {
+     "id": 35,
+     "name": "Comedy"
+    },
+    {
+     "id": 18,
+     "name": "Drama"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "Vimeo",
+     "key": "373876958",
+     "name": "Teaser",
+     "size": 1080,
+     "type": "Teaser"
+    },
+    {
+     "site": "YouTube",
+     "key": "aX2ViKQFL_k",
+     "name": "Fleabag Season 2 - Official Trailer | Prime Video",
+     "size": 1080,
+     "type": "Trailer"
+    }
+   ],
+   "id": 67070,
+   "inProduction": false,
+   "lastAirDate": "2019-04-08",
+   "name": "Fleabag",
+   "networks": [
+    {
+     "id": 4,
+     "name": "BBC One"
+    },
+    {
+     "id": 9599,
+     "name": "BBC Three (Online)"
+    }
+   ],
+   "numberOfEpisodes": 12,
+   "numberOfSeasons": 2,
+   "originalName": "Fleabag",
+   "tagline": "Hilarious and hurtful.",
+   "overview": "A portrait into the mind of a dry-witted, sexual, angry, por",
+   "productionCompanies": [
+    {
+     "id": 36609,
+     "name": "Two Brothers Pictures"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "GB",
+      "rating": "15"
+     },
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-MA"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2016-07-21",
+     "episodeCount": 6,
+     "id": 78415,
+     "name": "Series 1",
+     "overview": "A bittersweet portrait into the mind of a dry-witted, sexual",
+     "seasonNumber": 1,
+     "posterPath": "/ofRI7QqPX3iB7QEibL3PXxljP57.jpg"
+    },
+    {
+     "airDate": "2019-03-04",
+     "episodeCount": 6,
+     "id": 119212,
+     "name": "Series 2",
+     "overview": "Picking up one year after the end of the first series, while",
+     "seasonNumber": 2,
+     "posterPath": "/vFn0nLPcIggPH5LTWWaJ2hcsGlc.jpg"
+    }
+   ],
+   "status": "Ended",
+   "type": "Scripted",
+   "voteAverage": 8.274,
+   "voteCount": 2051,
+   "backdropPath": "/hXdQ4MWsEOX6qg6VydKrLb3YJ4g.jpg",
+   "posterPath": "/vFn0nLPcIggPH5LTWWaJ2hcsGlc.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Fleabag",
+      "id": 1023483,
+      "name": "Phoebe Waller-Bridge",
+      "order": 0,
+      "profilePath": "/cvwcrrtHeG441SB1jYpp4BjcG4.jpg"
+     },
+     {
+      "character": "Claire",
+      "id": 1648728,
+      "name": "Sian Clifford",
+      "order": 1,
+      "profilePath": "/rIqcwewXdkrDTMTwX56QPa7MNTC.jpg"
+     },
+     {
+      "character": "Boo",
+      "id": 1648727,
+      "name": "Jenny Rainsford",
+      "order": 2,
+      "profilePath": "/pVwR9hsEiHzVTo9giCjR3vIfa8W.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Production",
+      "id": 2149129,
+      "job": "Executive Producer",
+      "name": "Lydia Hampson",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 314614
+   },
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 7,
+    "mediaType": "tv",
+    "tmdbId": 67070,
+    "tvdbId": 314614,
+    "status": 5,
+    "status4k": 1,
+    "createdAt": "2026-12-22T21:59:58.000Z",
+    "updatedAt": "2026-12-22T21:59:58.000Z",
+    "jellyfinMediaId": "d7392fd13597835055a2e78f10767084",
+    "jellyfinMediaId4k": null,
+    "requests": [],
+    "seasons": [
+     {
+      "id": 2,
+      "seasonNumber": 1,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     },
+     {
+      "id": 3,
+      "seasonNumber": 2,
+      "status": 5,
+      "status4k": 1,
+      "createdAt": "2026-12-22T21:59:58.000Z",
+      "updatedAt": "2026-12-22T21:59:58.000Z"
+     }
+    ]
+   },
+   "onUserWatchlist": false
+  }
+ },
+ "series-waiting": {
+  "status": 200,
+  "answer": {
+   "createdBy": [
+    {
+     "id": 3442409,
+     "name": "Dan Erickson",
+     "profile_path": "/qzQ30V43kbVoMjJXRw6ydkicXEP.jpg"
+    }
+   ],
+   "episodeRunTime": [],
+   "firstAirDate": "2022-02-17",
+   "genres": [
+    {
+     "id": 18,
+     "name": "Drama"
+    },
+    {
+     "id": 9648,
+     "name": "Mystery"
+    },
+    {
+     "id": 10765,
+     "name": "Sci-Fi & Fantasy"
+    }
+   ],
+   "relatedVideos": [
+    {
+     "site": "YouTube",
+     "key": "ufaAnhgiERE",
+     "name": "Mark and Helly: A Love Story",
+     "size": 1080,
+     "type": "Featurette"
+    },
+    {
+     "site": "YouTube",
+     "key": "h61VI_62KYA",
+     "name": "Britt Lower's Casting Tape",
+     "size": 1080,
+     "type": "Behind the Scenes"
+    }
+   ],
+   "id": 95396,
+   "inProduction": true,
+   "lastAirDate": "2025-03-20",
+   "name": "Severance",
+   "networks": [
+    {
+     "id": 2552,
+     "name": "Apple TV"
+    }
+   ],
+   "numberOfEpisodes": 19,
+   "numberOfSeasons": 3,
+   "originalName": "Severance",
+   "tagline": "There's more to work than life.",
+   "overview": "Mark leads a team of office workers whose memories have been",
+   "productionCompanies": [
+    {
+     "id": 100640,
+     "name": "Endeavor Content"
+    }
+   ],
+   "contentRatings": {
+    "results": [
+     {
+      "iso_3166_1": "US",
+      "rating": "TV-MA"
+     },
+     {
+      "iso_3166_1": "GB",
+      "rating": "15"
+     }
+    ]
+   },
+   "seasons": [
+    {
+     "airDate": "2021-12-15",
+     "episodeCount": 1,
+     "id": 443382,
+     "name": "Specials",
+     "overview": "",
+     "seasonNumber": 0,
+     "posterPath": "/f3E2o8DbW9QSzu31yY3Q1av5JO7.jpg"
+    },
+    {
+     "airDate": "2022-02-17",
+     "episodeCount": 9,
+     "id": 135726,
+     "name": "Season 1",
+     "overview": "At Lumon Industries, employees undergo \"severance,\" a proced",
+     "seasonNumber": 1,
+     "posterPath": "/lFf6LLrQjYldcZItzOkGmMMigP7.jpg"
+    },
+    {
+     "airDate": "2025-01-16",
+     "episodeCount": 10,
+     "id": 401674,
+     "name": "Season 2",
+     "overview": "Mark and his friends learn the dire consequences of trifling",
+     "seasonNumber": 2,
+     "posterPath": "/Rb7sga832Cyqvafd7CqOzbwdK4.jpg"
+    },
+    {
+     "airDate": null,
+     "episodeCount": 0,
+     "id": 447475,
+     "name": "Season 3",
+     "overview": "",
+     "seasonNumber": 3,
+     "posterPath": null
+    }
+   ],
+   "status": "Returning Series",
+   "type": "Scripted",
+   "voteAverage": 8.385,
+   "voteCount": 3227,
+   "backdropPath": "/ixgFmf1X59PUZam2qbAfskx2gQr.jpg",
+   "posterPath": "/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+   "credits": {
+    "cast": [
+     {
+      "character": "Mark Scout",
+      "id": 36801,
+      "name": "Adam Scott",
+      "order": 0,
+      "profilePath": "/6FAkJAUfGSXoUFTkhZNItvQgrmj.jpg"
+     },
+     {
+      "character": "Helly Riggs",
+      "id": 973497,
+      "name": "Britt Lower",
+      "order": 1,
+      "profilePath": "/5XIcTMDSyj7hRICQAcnY9U83ujF.jpg"
+     },
+     {
+      "character": "Seth Milchick",
+      "id": 2028037,
+      "name": "Tramell Tillman",
+      "order": 2,
+      "profilePath": "/bEA15zMnkcXlRroYjKrFUWiiK7y.jpg"
+     }
+    ],
+    "crew": [
+     {
+      "department": "Production",
+      "id": 87364,
+      "job": "Executive Producer",
+      "name": "Mark Friedman",
+      "profilePath": null
+     }
+    ]
+   },
+   "externalIds": {
+    "tvdbId": 371980
+   },
+   "mediaInfo": {
+    "downloadStatus": [],
+    "downloadStatus4k": [],
+    "id": 18,
+    "mediaType": "tv",
+    "tmdbId": 95396,
+    "tvdbId": 371980,
+    "status": 2,
+    "status4k": 1,
+    "createdAt": "2026-12-22T22:00:15.000Z",
+    "updatedAt": "2026-12-22T22:00:15.000Z",
+    "jellyfinMediaId": null,
+    "jellyfinMediaId4k": null,
+    "requests": [
+     {
+      "id": 11,
+      "status": 1,
+      "createdAt": "2026-12-22T22:00:15.000Z",
+      "updatedAt": "2026-12-22T22:00:15.000Z",
+      "type": "tv",
+      "is4k": false,
+      "requestedBy": {
+       "permissions": 32,
+       "id": 2,
+       "username": null,
+       "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+       "createdAt": "2026-12-22T21:59:53.000Z",
+       "updatedAt": "2026-12-22T22:04:51.000Z",
+       "displayName": "asker"
+      },
+      "seasons": [
+       {
+        "id": 5,
+        "seasonNumber": 1,
+        "status": 1,
+        "createdAt": "2026-12-22T22:00:15.000Z",
+        "updatedAt": "2026-12-22T22:00:15.000Z"
+       }
+      ],
+      "seasonCount": 1
+     }
+    ],
+    "seasons": []
+   },
+   "onUserWatchlist": false
+  }
+ }
+}

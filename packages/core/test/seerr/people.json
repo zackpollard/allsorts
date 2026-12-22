@@ -1,0 +1,137 @@
+{
+ "settings-public": {
+  "status": 200,
+  "answer": {
+   "initialized": true,
+   "applicationTitle": "Seerr",
+   "hideAvailable": false,
+   "hideBlocklisted": false,
+   "hideRequested": false,
+   "localLogin": true,
+   "mediaServerLogin": true,
+   "movie4kEnabled": true,
+   "series4kEnabled": false,
+   "mediaServerType": 2,
+   "partialRequestsEnabled": true,
+   "enableSpecialEpisodes": false,
+   "cacheImages": false,
+   "locale": "en"
+  }
+ },
+ "settings-public-2.7.3": {
+  "status": 200,
+  "answer": {
+   "initialized": true,
+   "applicationTitle": "Jellyseerr",
+   "hideAvailable": false,
+   "hideBlacklisted": false,
+   "localLogin": true,
+   "mediaServerLogin": true,
+   "movie4kEnabled": true,
+   "series4kEnabled": false,
+   "mediaServerType": 2,
+   "partialRequestsEnabled": true,
+   "enableSpecialEpisodes": false,
+   "cacheImages": false,
+   "locale": "en"
+  }
+ },
+ "auth-me-asker": {
+  "status": 200,
+  "answer": {
+   "permissions": 32,
+   "id": 2,
+   "username": null,
+   "jellyfinUserId": "e78a92f53b2b433ea2699c3788d98911",
+   "createdAt": "2026-12-22T21:59:53.000Z",
+   "updatedAt": "2026-12-22T22:04:51.000Z",
+   "displayName": "asker"
+  }
+ },
+ "auth-me-without-cookie": {
+  "status": 401,
+  "answer": {
+   "message": "cookie 'connect.sid' required",
+   "errors": [
+    {
+     "path": "/api/v1/auth/me",
+     "message": "cookie 'connect.sid' required"
+    }
+   ]
+  }
+ },
+ "quota-none": {
+  "status": 200,
+  "answer": {
+   "movie": {
+    "used": 0,
+    "restricted": false
+   },
+   "tv": {
+    "used": 0,
+    "restricted": false
+   }
+  }
+ },
+ "quota-limited": {
+  "status": 200,
+  "answer": {
+   "movie": {
+    "days": 30,
+    "limit": 1,
+    "used": 1,
+    "remaining": 0,
+    "restricted": true
+   },
+   "tv": {
+    "days": 30,
+    "limit": 3,
+    "used": 1,
+    "remaining": 2,
+    "restricted": false
+   }
+  }
+ },
+ "initiate": {
+  "status": 200,
+  "answer": {
+   "code": "242149",
+   "secret": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789AB"
+  }
+ },
+ "initiate-2.7.3": {
+  "status": 404,
+  "answer": {
+   "message": "not found",
+   "errors": [
+    {
+     "path": "/api/v1/auth/jellyfin/quickconnect/initiate",
+     "message": "not found"
+    }
+   ]
+  }
+ },
+ "authenticate-new-person": {
+  "status": 200,
+  "answer": {
+   "permissions": 32,
+   "jellyfinUserId": "45856dbeaf3e45d7a88683679fc22d2c",
+   "username": null,
+   "id": 6,
+   "createdAt": "2026-12-22T22:06:05.000Z",
+   "updatedAt": "2026-12-22T22:06:05.000Z"
+  }
+ },
+ "authenticate-not-approved": {
+  "status": 404,
+  "answer": {
+   "message": "INVALID_CREDENTIALS"
+  }
+ },
+ "sign-in-wrong-password": {
+  "status": 401,
+  "answer": {
+   "message": "INVALID_CREDENTIALS"
+  }
+ }
+}
