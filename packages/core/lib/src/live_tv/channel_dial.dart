@@ -9,7 +9,7 @@ import 'live_tv.dart';
 
 /// What has been typed so far, and where it leads.
 class DialState {
-  const DialState({required this.text, this.matches, this.index = 0, this.isUnknown = false});
+  const DialState({required this.text, this.matches, this.index = 0, this.isUnknown = false, this.failure});
 
   final String text;
 
@@ -19,8 +19,14 @@ class DialState {
   /// The one that will be chosen.
   final int index;
 
-  /// Nothing has this number, and nothing more is waited for.
+  /// Nothing has this number.
   final bool isUnknown;
+
+  /// Why nobody can tell what has this number.
+  final Exception? failure;
+
+  /// Whether nothing more is waited for, so that the next digit begins another number.
+  bool get isOver => isUnknown || failure != null;
 
   BaseItemDto? get channel => matches?.elementAtOrNull(index);
 }
@@ -53,7 +59,6 @@ class ChannelDial {
     cancel();
     final choice = _choice = Completer();
     type(first);
-    unawaited(_load(choice));
     return choice.future;
   }
 
@@ -61,13 +66,16 @@ class ChannelDial {
   void type(String character) {
     final current = state.value;
     // After a wrong number, someone starts over.
-    final text = current == null || current.isUnknown ? '' : current.text;
+    final text = current == null || current.isOver ? '' : current.text;
     if (!isOpen || text.length >= dialLimit) {
       return;
     }
 
     _isConfirmed = false;
     state.value = DialState(text: '$text$character');
+    if (text.isEmpty) {
+      unawaited(_load(_choice!));
+    }
     _match();
   }
 
@@ -78,7 +86,7 @@ class ChannelDial {
       return;
     }
 
-    if (current.isUnknown || current.text.length < 2) {
+    if (current.isOver || current.text.length < 2) {
       cancel();
       return;
     }
@@ -117,8 +125,10 @@ class ChannelDial {
       }
     } on Exception catch (error, stack) {
       _logger.error('Could not load the channel numbers', error, stack);
-      if (choice == _choice) {
-        _finish(null);
+      // The numbers from before are most likely still right.
+      if (choice == _choice && _channels == null) {
+        state.value = DialState(text: state.value!.text, matches: const [], failure: error);
+        _wait();
       }
       return;
     }
@@ -130,7 +140,7 @@ class ChannelDial {
   void _match() {
     final current = state.value;
     final channels = _channels;
-    if (current == null || current.isUnknown || channels == null) {
+    if (current == null || channels == null) {
       return;
     }
 
@@ -172,7 +182,7 @@ class ChannelDial {
       return;
     }
 
-    if (current.isUnknown || current.channel != null) {
+    if (current.isOver || current.channel != null) {
       _finish(current.channel);
       return;
     }

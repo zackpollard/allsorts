@@ -74,6 +74,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('typing a number says so when the server does not answer', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
+      ctx.server.answers['GET /LiveTv/Channels'] = const ServerUnreachable('down');
+
+      await ctx.press(digits('5'));
+      expect(find.text(t('error_server_unreachable')), findsOneWidget);
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(find.text(t('error_server_unreachable')), findsNothing);
+      expect(highlighted(tester), 'Channel 1');
+      await ctx.finish();
+    });
+
     testWidgets('have a page with everything that is coming', (tester) async {
       final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
 

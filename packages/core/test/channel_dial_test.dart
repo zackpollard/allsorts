@@ -8,10 +8,13 @@ import 'live_tv_context.dart';
 
 void main() {
   late List<String?> found;
+  late LiveTvContext ctx;
+
+  void open(ChannelDial sut, String first) => unawaited(sut.open(first).then((channel) => found.add(channel?.name)));
 
   /// Channels are named by their numbers.
   Future<ChannelDial> typing(List<String> numbers, String text, {Object? answer}) async {
-    final ctx = LiveTvContext(
+    ctx = LiveTvContext(
       answers: {
         'GET /LiveTv/Channels':
             answer ??
@@ -25,7 +28,7 @@ void main() {
     );
     final sut = ChannelDial(liveTv: ctx.liveTv, logger: ctx.logger);
     found = [];
-    unawaited(sut.open(text[0]).then((channel) => found.add(channel?.name)));
+    open(sut, text[0]);
     text.substring(1).split('').forEach(sut.type);
     await pumpEventQueue();
     return sut;
@@ -172,10 +175,67 @@ void main() {
     expect(found, ['Channel 5']);
   });
 
-  test('gives up when the channels cannot be loaded', () async {
-    final sut = await typing(const [], '5', answer: const ServerUnreachable('down'));
+  group('when the server does not answer', () {
+    test('says so for a while', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typing(const [], '5', answer: const ServerUnreachable('down'));
+        expect(sut.state.value!.failure, isA<ServerUnreachable>());
+        expect(found, isEmpty);
 
-    expect(found, [null]);
-    expect(sut.isOpen, isFalse);
+        await timers.elapse(dialPause);
+
+        expect(found, [null]);
+        expect(sut.isOpen, isFalse);
+      });
+    });
+
+    test('asks again for another number', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typing(const [], '5', answer: const ServerUnreachable('down'));
+        ctx.server.answers['GET /LiveTv/Channels'] = {
+          'Items': [newChannel(5), newChannel(7)],
+        };
+
+        sut.type('7');
+        await pumpEventQueue();
+
+        expect(found, ['Channel 7']);
+      });
+    });
+
+    test('goes by the numbers it had', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typing(['5', '51'], '51');
+        found.clear();
+        ctx.now = ctx.now.add(guideLifetime);
+        ctx.server.answers['GET /LiveTv/Channels'] = const ServerUnreachable('down');
+
+        open(sut, '5');
+        await timers.elapse(dialPause);
+
+        expect(found, ['5']);
+      });
+    });
+  });
+
+  test('finds a channel that is new since the numbers were loaded', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final sut = await typing(['5'], '5');
+      found.clear();
+      ctx.now = ctx.now.add(guideLifetime);
+      ctx.server.answers['GET /LiveTv/Channels'] = {
+        'Items': [newChannel(5), newChannel(7)],
+      };
+
+      open(sut, '7');
+      expect(sut.state.value!.isUnknown, isTrue);
+      await pumpEventQueue();
+
+      expect(found, ['Channel 7']);
+    });
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/channel_logo.dart';
+import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/tv_keyboard.dart';
 import '../../constants.dart';
@@ -154,6 +155,7 @@ class _DialText extends StatelessWidget {
           child: switch (state) {
             null => Text(t('channel_number_type'), style: TextStyles.body),
             DialState(isUnknown: true) => Text(t('channel_number_unknown'), style: TextStyles.body),
+            DialState(:final Exception failure) => Text(describeError(failure), style: TextStyles.body),
             _ => Column(
               mainAxisSize: MainAxisSize.min,
               children: [
