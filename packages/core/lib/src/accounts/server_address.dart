@@ -2,8 +2,8 @@ import '../constants.dart';
 
 const _lastPort = 65535;
 
-/// The addresses worth trying for what someone typed, best first.
-List<Uri> addressCandidates(String input) {
+/// The addresses worth trying for what someone typed, best first. [port] is where the server usually is.
+List<Uri> addressCandidates(String input, {int port = defaultHttpPort}) {
   final typed = input.trim().replaceFirst(RegExp(r'/+$'), '');
   final match = RegExp(r'^(?:(https?)://)?([^/?#\s]+)(/[^/?#\s][^?#\s]*)?$', caseSensitive: false).firstMatch(typed);
   if (match == null) {
@@ -17,20 +17,20 @@ List<Uri> addressCandidates(String input) {
   }
 
   final host = authority.host;
-  final port = RegExp(r':\d+$').hasMatch(match[2]!) ? authority.port : null;
+  final typedPort = RegExp(r':\d+$').hasMatch(match[2]!) ? authority.port : null;
   Uri address(String scheme, [int? port]) => Uri(scheme: scheme, host: host, port: port, path: match[3] ?? '');
 
   if (scheme != null) {
-    return [address(scheme, port), if (port == null && scheme == 'http') address('http', defaultHttpPort)];
+    return [address(scheme, typedPort), if (typedPort == null && scheme == 'http') address('http', port)];
   }
 
-  if (port != null) {
-    return [address('http', port), address('https', port)];
+  if (typedPort != null) {
+    return [address('http', typedPort), address('https', typedPort)];
   }
 
   return _isLocal(host)
-      ? [address('http', defaultHttpPort), address('http'), address('https')]
-      : [address('https'), address('http', defaultHttpPort), address('http')];
+      ? [address('http', port), address('http'), address('https')]
+      : [address('https'), address('http', port), address('http')];
 }
 
 bool _isLocal(String host) =>

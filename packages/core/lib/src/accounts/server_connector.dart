@@ -101,7 +101,7 @@ class ServerConnector {
         id: id,
         name: name is String ? name : baseUrl.host,
         version: version,
-        baseUrl: _landed(baseUrl, response),
+        baseUrl: landedAt(baseUrl, response, _infoPath),
       ),
       null,
     );
@@ -112,21 +112,22 @@ class ServerConnector {
     CertificateNotTrusted() => ConnectFailure.notTrusted,
     _ => ConnectFailure.unreachable,
   };
+}
 
-  /// Follows a redirect for good, because sign-in is a POST and those are not redirected.
-  Uri _landed(Uri baseUrl, ApiResponse response) {
-    final landed = response.redirectedTo;
-    if (landed == null || !landed.path.endsWith(_infoPath)) {
-      return baseUrl;
-    }
-
-    return Uri(
-      scheme: landed.scheme,
-      host: landed.host,
-      port: landed.hasPort ? landed.port : null,
-      path: landed.path.substring(0, landed.path.length - _infoPath.length),
-    );
+/// Where a server is that was asked for [path] at [baseUrl]. Follows a redirect for good, because sign-in is a POST and
+/// those are not redirected.
+Uri landedAt(Uri baseUrl, ApiResponse response, String path) {
+  final landed = response.redirectedTo;
+  if (landed == null || !landed.path.endsWith(path)) {
+    return baseUrl;
   }
+
+  return Uri(
+    scheme: landed.scheme,
+    host: landed.host,
+    port: landed.hasPort ? landed.port : null,
+    path: landed.path.substring(0, landed.path.length - path.length),
+  );
 }
 
 bool isSupportedVersion(String version) {

@@ -11,13 +11,18 @@ import 'text_entry_screen.dart';
 
 enum _Answer { lookAgain, enterAddress, stay }
 
-/// Asks for the address of a server. Returns null when left with Back.
-Future<String?> enterAddress(BuildContext context, {String initial = '', String detail = ''}) => enterText(
+/// Asks for the address of a server, which usually has this [port]. Returns null when left with Back.
+Future<String?> enterAddress(
+  BuildContext context, {
+  String initial = '',
+  String detail = '',
+  int port = defaultHttpPort,
+}) => enterText(
   context,
   title: t('server_address'),
   detail: detail,
   initial: initial,
-  shortcuts: const ['https://', '192.168.', '.com', '.net', '.org', ':8096'],
+  shortcuts: ['https://', '192.168.', '.com', '.net', '.org', ':$port'],
 );
 
 /// Finds the server of [account] where it answers now. Servers move, because routers hand out new

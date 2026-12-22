@@ -48,6 +48,17 @@ void main() {
         expect(addressCandidates(entry['input']! as String).map((uri) => '$uri'), entry['expected']);
       });
     }
+
+    for (final (input, expected) in [
+      ('nas', ['http://nas:5055', 'http://nas', 'https://nas']),
+      ('ask.example.com', ['https://ask.example.com', 'http://ask.example.com:5055', 'http://ask.example.com']),
+      ('http://nas', ['http://nas', 'http://nas:5055']),
+      ('nas:8096', ['http://nas:8096', 'https://nas:8096']),
+    ]) {
+      test('expands "$input" for a server with another port', () {
+        expect(addressCandidates(input, port: 5055).map((uri) => '$uri'), expected);
+      });
+    }
   });
 
   group('ServerConnector', () {
