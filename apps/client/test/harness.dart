@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:client/app.dart';
+import 'package:client/components/option_menu.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/scope.dart';
@@ -26,6 +27,13 @@ class FakeServer implements ApiTransport, FileReader {
   final requests = <ApiRequest>[];
 
   Iterable<ApiRequest> to(String path) => requests.where((request) => request.uri.path == path);
+
+  /// What was asked to change, as `METHOD /path?query`, without what players and pages report by themselves.
+  List<String> get changes => [
+    for (final ApiRequest(:method, :uri) in requests)
+      if (method != 'GET' && !uri.path.startsWith('/Sessions') && !uri.path.endsWith('/PlaybackInfo'))
+        '$method ${uri.path}${uri.hasQuery ? '?${Uri.decodeQueryComponent(uri.query)}' : ''}',
+  ];
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
@@ -257,6 +265,22 @@ class _PictureResponse extends Stream<List<int>> implements HttpClientResponse {
 }
 
 class TestContext {
+  /// Signs in and opens the page of this item, from what is new on the home screen.
+  static Future<TestContext> onPageOf(
+    WidgetTester tester,
+    Map<String, Object?> item, [
+    Map<String, Object?> answers = const {},
+  ]) async {
+    final ctx = TestContext(tester, {
+      'GET /Items/Latest': [item],
+      'GET /Items/${item['Id']}': item,
+      ...answers,
+    });
+    await ctx.start();
+    await ctx.press([down, select]);
+    return ctx;
+  }
+
   TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
     : server = FakeServer({...defaultAnswers, ...answers}),
       platform = FakePlatform(nearby: nearby);
@@ -387,6 +411,20 @@ class TestContext {
   Future<void> enter(String text) async {
     await type(text);
     await press([down, down, down, down, right, right, right, right, select]);
+  }
+
+  /// What the open menu offers.
+  List<String> get choices => [for (final option in _menu.options) option.label];
+
+  /// Pages can have a list of their own below it.
+  OptionList<Object?> get _menu => tester.widget(find.byWidgetPredicate((widget) => widget is OptionList).last);
+
+  /// Goes to a choice in the open menu, and takes it.
+  Future<void> choose(String label) async {
+    final start = _menu.options.indexWhere((option) => option.value == _menu.selected);
+    final steps = choices.indexOf(label) - max(0, start);
+    expect(choices, contains(label));
+    await press([for (var i = 0; i < steps.abs(); i++) steps < 0 ? up : down, select]);
   }
 
   Future<void> back() async {

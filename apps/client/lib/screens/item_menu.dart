@@ -176,17 +176,30 @@ Future<void> showItemMenu(
       Option(value: action, label: action.label, icon: action.icon),
   ];
 
+  final known = list(item);
+  Future<List<Option<ItemAction>>> complete() async {
+    try {
+      final full = await library.getItem(item.id!);
+      return context.mounted ? list(full) : known;
+    } on Exception catch (error, stack) {
+      logger.error('The rest of the menu did not load', error, stack);
+      return known;
+    }
+  }
+
   final choice = await showOptions<ItemAction>(
     context,
     title: item.name ?? '',
-    options: list(item),
-    update: item.id == pageId
-        ? null
-        : library.getItem(item.id!).then((full) => context.mounted ? list(full) : const []),
+    options: known,
+    update: item.id == pageId ? null : complete(),
   );
+  if (choice == null || !context.mounted) {
+    return;
+  }
+
   try {
-    await choice?.value.onSelect();
+    await choice.value.onSelect();
   } on Exception catch (error, stack) {
-    logger.error('${choice?.value.label} failed', error, stack);
+    logger.error('${choice.value.label} failed', error, stack);
   }
 }
