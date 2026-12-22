@@ -13,6 +13,7 @@ const reports = {
   'POST /Sessions/Playing/Progress': 204,
   'POST /Sessions/Playing/Stopped': 204,
   'POST /UserItems/b1/UserData': <String, Object?>{},
+  'POST /UserPlayedItems/b1': <String, Object?>{},
 };
 
 BaseItemDto newBook({
@@ -120,6 +121,15 @@ void main() {
       expect(closed, 1);
     });
 
+    test('marks a book as read once it was finished', () async {
+      final sut = newSut()..moveTo(10);
+      await sut.close(isFinished: true);
+
+      expect(sent(server).skip(2), [('Stopped', 10), ('b1', null)]);
+      expect(server.requests.last.method, 'POST');
+      expect(closed, 1);
+    });
+
     test('sends only the newest place when pages turn faster than the server answers', () async {
       final slow = Completer<Object?>();
       final sut = newSut(answers: {...reports, 'POST /Sessions/Playing': slow})..moveTo(10);
@@ -220,8 +230,6 @@ void main() {
   });
 
   group('Books', () {
-    const library = BaseItemDto({'Id': 'lib', 'CollectionType': 'books'});
-
     (Books, FakeServer) newSut({
       Map<String, Object?> answers = const {},
       Map<String, List<int>> files = const {},
@@ -237,6 +245,7 @@ void main() {
             ..failure = failure,
           logger: MemoryLogger(),
           isPlayerBusy: () => false,
+          preferences: BookPreferences(MemoryStore(), 'me'),
         ),
         server,
       );
@@ -244,30 +253,14 @@ void main() {
 
     final comic = newZip({'1.png': newPicture(600, 900)});
 
-    for (final (path, bytes, format) in [
-      ('a.epub', const <int>[], BookFormat.text),
-      ('a.pdf', const <int>[], BookFormat.pdf),
-      ('a.mobi', const <int>[], BookFormat.other),
-      ('a.cbz', comic, BookFormat.comic),
-      // Comics are often named after the wrong way of packing.
-      ('a.cbr', comic, BookFormat.comic),
-      ('a.cbr', 'Rar!'.codeUnits, BookFormat.other),
-      ('a.cbz', 'Rar!'.codeUnits, BookFormat.other),
-      ('', const <int>[], BookFormat.other),
-    ]) {
-      test('identifies "$path" with ${bytes.length} bytes as ${format.name}', () async {
-        final (sut, _) = newSut(files: {'b1': bytes});
-
-        expect(await sut.identify(newBook(path: path)), format);
-      });
-    }
-
     test('opens books of text and comics', () async {
       final (sut, _) = newSut(files: {'b1': newZip(newNovel())});
       expect(await sut.open(newBook()), isA<OpenText>());
 
       final (other, _) = newSut(files: {'b1': comic});
       expect(await other.open(newBook(path: 'a.cbz')), isA<OpenComic>());
+      // Comics are often named after the wrong way of packing.
+      expect(await other.open(newBook(path: 'a.cbr')), isA<OpenComic>());
     });
 
     for (final (path, bytes, problem) in [
@@ -275,14 +268,12 @@ void main() {
       ('a.epub', const <int>[], BookProblem.damaged),
       ('a.cbr', 'Rar!'.codeUnits, BookProblem.unsupported),
       ('a.pdf', '%PDF'.codeUnits, BookProblem.unsupported),
+      ('', const <int>[], BookProblem.unsupported),
     ]) {
       test('says ${problem.name} about "$path" with ${bytes.length} bytes', () async {
         final (sut, _) = newSut(files: {'b1': bytes});
 
-        await expectLater(
-          sut.open(newBook(path: path)),
-          throwsA(isA<BookException>().having((error) => error.problem, 'problem', problem)),
-        );
+        await expectLater(sut.open(newBook(path: path)), throwsProblem(problem));
       });
     }
 
@@ -292,87 +283,22 @@ void main() {
       await expectLater(sut.open(newBook()), throwsA(isA<ServerUnreachable>()));
     });
 
-    test('finds the next book of the folder', () async {
-      const books = [
-        {'Id': 'b0'},
-        {'Id': 'b1'},
-        {'Id': 'b2'},
+    test('finds the next of a series', () async {
+      const comics = [
+        {'Id': 'b0', 'Type': 'Book', 'SeriesName': 'Cranes'},
+        {'Id': 'b1', 'Type': 'Book', 'SeriesName': 'Cranes'},
+        {'Id': 'b2', 'Type': 'Book', 'SeriesName': 'Cranes'},
       ];
       final (sut, _) = newSut(
         answers: {
-          'GET /Items': const {'Items': books, 'TotalRecordCount': 3},
+          'GET /Items': const {'Items': comics, 'TotalRecordCount': 3},
         },
       );
+      BaseItemDto comic(String id) => BaseItemDto({'Id': id, 'Type': 'Book', 'SeriesName': 'Cranes', 'ParentId': 'f'});
 
-      expect((await sut.getNext(newBook(extra: {'ParentId': 'f'})))?.id, 'b2');
-      expect(await sut.getNext(const BaseItemDto({'Id': 'b2', 'ParentId': 'f'})), isNull);
-      expect(await sut.getNext(newBook()), isNull);
-    });
-
-    test('gathers the files of one audiobook, and leaves a single one alone', () async {
-      const files = [
-        {'Id': 'a1', 'Album': 'Nine Winters'},
-        {'Id': 'a2', 'Album': 'Nine Winters'},
-        {'Id': 'x', 'Album': 'Another'},
-      ];
-      final (sut, _) = newSut(
-        answers: {
-          'GET /Items': const {'Items': files, 'TotalRecordCount': 3},
-        },
-      );
-      Future<List<String?>> parts(Map<String, Object?> json) async => [
-        for (final part in await sut.getParts(BaseItemDto(json))) part.id,
-      ];
-
-      expect(await parts({'Id': 'a2', 'Album': 'Nine Winters', 'ParentId': 'f'}), ['a1', 'a2']);
-      expect(await parts({'Id': 'a2', 'ParentId': 'f'}), ['a2']);
-      expect(await parts({'Id': 'a9', 'Album': 'Nine Winters', 'ParentId': 'f'}), ['a9']);
-    });
-
-    test('suggests what was started and what is new, without empty shelves', () async {
-      final (sut, server) = newSut(
-        answers: {
-          'GET /UserItems/Resume': const Sequence([
-            {
-              'Items': [
-                {'Id': 'b1'},
-              ],
-            },
-            {'Items': <Object?>[]},
-          ]),
-          'GET /Items/Latest': const [
-            {'Id': 'b2'},
-          ],
-        },
-      );
-
-      final shelves = await sut.getSuggestions(library);
-
-      expect(shelves.map((shelf) => (shelf.kind, shelf.items.single.id)), [
-        (BookShelfKind.continueReading, 'b1'),
-        (BookShelfKind.latest, 'b2'),
-      ]);
-      expect(server.to('/UserItems/Resume').map((request) => request.uri.queryParameters['mediaTypes']), [
-        'Book',
-        'Audio',
-      ]);
-    });
-
-    test('lists authors and genres of one library', () async {
-      const page = {
-        'Items': [
-          {'Id': 'p1'},
-        ],
-        'TotalRecordCount': 1,
-      };
-      final (sut, server) = newSut(answers: {'GET /Persons': page, 'GET /Genres': page});
-
-      final lists = [sut.getAuthors(library), sut.getGenres(library)];
-      await Future.wait([for (final list in lists) list.ensure(0)]);
-
-      expect(lists.map((list) => list[0]?.id), ['p1', 'p1']);
-      expect(server.requests.map((request) => request.uri.queryParameters['parentId']), ['lib', 'lib']);
-      expect(server.to('/Persons').single.uri.queryParameters['personTypes'], 'Author');
+      expect((await sut.getNext(comic('b1')))?.id, 'b2');
+      expect(await sut.getNext(comic('b2')), isNull);
+      expect(await sut.getNext(newBook(extra: {'ParentId': 'f'})), isNull);
     });
   });
 }

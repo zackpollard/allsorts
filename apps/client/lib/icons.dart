@@ -75,6 +75,8 @@ abstract final class AppIcons {
   static const descending = IconData(0xe097, fontFamily: _family);
   static const look = IconData(0xe2ea, fontFamily: _family);
   static const volume = IconData(0xe6c5, fontFamily: _family);
+  static const contents = IconData(0xe669, fontFamily: _family, matchTextDirection: true);
+  static const textSize = IconData(0xe2be, fontFamily: _family);
   static const muted = IconData(0xe6c4, fontFamily: _family);
   static const genre = IconData(0xe40f, fontFamily: _family);
   static const studio = IconData(0xe11b, fontFamily: _family);

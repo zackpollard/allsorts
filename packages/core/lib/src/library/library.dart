@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
@@ -86,6 +87,27 @@ class Library {
     }
 
     return (await _client.show.getEpisodes(seriesId: seriesId, isMissing: false, limit: 1)).items.firstOrNull;
+  }
+
+  /// All comics of a series, or all files of an audiobook, in order. Just [item] when it stands alone.
+  Future<List<BaseItemDto>> getVolumes(BaseItemDto item) async {
+    if (item.wholeName == null) {
+      return [item];
+    }
+
+    // Cards do not know which folder they are in.
+    final folderId = item.parentId ?? (await getItem(item.id!)).parentId;
+    final neighbours = await _client.library.getItems(
+      parentId: folderId,
+      includeItemTypes: [item.type!],
+      sortBy: const [ItemSortBy.parentIndexNumber, ItemSortBy.indexNumber, ItemSortBy.sortName],
+      fields: cardFields,
+      enableImageTypes: cardImages,
+      imageTypeLimit: 1,
+      limit: queueLimit,
+    );
+    final volumes = [...neighbours.items.where((other) => other.wholeName == item.wholeName)];
+    return volumes.any((volume) => volume.id == item.id) ? volumes : [item];
   }
 
   /// What plays after an item that was started by itself: for an episode, the later ones.

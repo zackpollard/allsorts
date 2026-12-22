@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -6,30 +7,11 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'archives.dart';
-
-Future<Epub> open(Map<String, Object> files) async => Epub.open(await ZipArchive.open(MemorySource(newZip(files))));
-
-Matcher throwsProblem(BookProblem problem) =>
-    throwsA(isA<BookException>().having((error) => error.problem, 'problem', problem));
-
-String newChapter(int length) => '<html><body><p>${'a' * length}</p></body></html>';
-
-/// A book whose chapters have these many characters.
-Map<String, Object> newBook(List<int> lengths) => newNovel(
-  extra: {
-    'OEBPS/book.opf':
-        '<package><manifest>'
-        '${[for (final (index, _) in lengths.indexed) '<item id="c$index" href="c$index.html" media-type="text/html"/>'].join()}'
-        '</manifest><spine>'
-        '${[for (final (index, _) in lengths.indexed) '<itemref idref="c$index"/>'].join()}'
-        '</spine></package>',
-    for (final (index, length) in lengths.indexed) 'OEBPS/c$index.html': newChapter(length),
-  },
-);
+import 'fakes.dart';
 
 void main() {
   test('reads chapters, contents, pictures and style', () async {
-    final sut = await open(newNovel());
+    final sut = await openEpub(newNovel());
 
     final chapter = await sut.getChapter(0);
 
@@ -50,7 +32,7 @@ void main() {
   });
 
   test('reads the index of older books', () async {
-    final sut = await open(
+    final sut = await openEpub(
       newNovel(
         extra: {
           'OEBPS/nav.xhtml': '',
@@ -77,7 +59,7 @@ void main() {
   });
 
   test('finds the list of files without being told where it is', () async {
-    final sut = await open({...newNovel()}..remove('META-INF/container.xml'));
+    final sut = await openEpub({...newNovel()}..remove('META-INF/container.xml'));
 
     expect(sut.chapterCount, 2);
   });
@@ -93,7 +75,7 @@ void main() {
   ]) {
     test('knows which way a book is read by $name', () async {
       const items = '<manifest><item id="one" href="text/one.xhtml" media-type="text/html"/></manifest>';
-      final sut = await open(newNovel(extra: {'OEBPS/book.opf': '<package>$items$opf</package>'}));
+      final sut = await openEpub(newNovel(extra: {'OEBPS/book.opf': '<package>$items$opf</package>'}));
 
       expect(sut.isRightToLeft, expected);
     });
@@ -105,10 +87,10 @@ void main() {
           '<encryption><EncryptedData><CipherData><CipherReference URI="$path"/></CipherData></EncryptedData></encryption>';
 
       await expectLater(
-        open(newNovel(extra: {'META-INF/encryption.xml': lock('OEBPS/text/one.xhtml')})),
+        openEpub(newNovel(extra: {'META-INF/encryption.xml': lock('OEBPS/text/one.xhtml')})),
         throwsProblem(BookProblem.protected),
       );
-      final sut = await open(newNovel(extra: {'META-INF/encryption.xml': lock('OEBPS/fonts/a.otf')}));
+      final sut = await openEpub(newNovel(extra: {'META-INF/encryption.xml': lock('OEBPS/fonts/a.otf')}));
       expect(sut.chapterCount, 2);
     });
 
@@ -116,7 +98,7 @@ void main() {
       ('without a list of its files', <String, Object>{'mimetype': 'application/epub+zip'}),
       ('without pages', newNovel(extra: {'OEBPS/book.opf': '<package><spine/></package>'})),
     ]) {
-      test('refuses a book $name', () async => expectLater(open(files), throwsProblem(BookProblem.damaged)));
+      test('refuses a book $name', () async => expectLater(openEpub(files), throwsProblem(BookProblem.damaged)));
     }
 
     test('survives damage anywhere', () async {
@@ -138,8 +120,18 @@ void main() {
       }
     });
 
+    test('reads on past a broken file', () async {
+      final bytes = newZip(newNovel(), isDeflated: false);
+      // The name stands in front of the file first, and later in the index.
+      bytes[latin1.decode(bytes).indexOf('OEBPS/text/one.xhtml') - 30] = 0;
+      final sut = await Epub.open(await ZipArchive.open(MemorySource(bytes)));
+
+      expect((await sut.getChapter(0)).blocks, isEmpty);
+      expect((await sut.getChapter(1)).blocks, isNotEmpty);
+    });
+
     test('says when a picture is missing', () async {
-      final sut = await open(newNovel());
+      final sut = await openEpub(newNovel());
 
       expect(await sut.measurePicture('nowhere.png'), isNull);
       await expectLater(sut.getPicture('nowhere.png'), throwsProblem(BookProblem.damaged));
@@ -149,7 +141,7 @@ void main() {
   group('places', () {
     test('are counted as the official app does', () async {
       // It counts steps of 1024 characters, starting anew in each file: 3, 1 and 2 here.
-      final sut = await open(newBook([2100, 10, 1500]));
+      final sut = await openEpub(newBookOf([2100, 10, 1500]));
 
       expect(sut.progressAt((chapter: 0, offset: 0)), 0);
       expect(sut.progressAt((chapter: 1, offset: 0)), closeTo(3 / 6, 1e-9));
@@ -157,7 +149,7 @@ void main() {
     });
 
     test('are found again after going through the server', () async {
-      final sut = await open(newBook([2100, 0, 10, 45000, 1500]));
+      final sut = await openEpub(newBookOf([2100, 0, 10, 45000, 1500]));
 
       for (final place in [
         (chapter: 0, offset: 0),
@@ -179,7 +171,7 @@ void main() {
     });
 
     test('at either end stay inside the book', () async {
-      final sut = await open(newBook([100, 100]));
+      final sut = await openEpub(newBookOf([100, 100]));
 
       expect(sut.placeAt(-1), (chapter: 0, offset: 0));
       expect(sut.placeAt(1), (chapter: 1, offset: 100));
@@ -187,7 +179,7 @@ void main() {
     });
 
     test('are all the start in a book without a word', () async {
-      final sut = await open(newBook([0]));
+      final sut = await openEpub(newBookOf([0]));
 
       expect(sut.progressAt((chapter: 0, offset: 0)), 0);
       expect(sut.placeAt(0.5), (chapter: 0, offset: 0));
@@ -195,16 +187,13 @@ void main() {
   });
 
   test('opens a long book away from this isolate', () async {
-    final sut = await open(newBook([for (var i = 0; i < 40; i++) 60000]));
+    final sut = await openEpub(newBookOf([for (var i = 0; i < 40; i++) 60000]));
 
     expect((await sut.getChapter(39)).length, 60000);
     expect(sut.placeAt(0.5).chapter, 20);
   });
 
   group('Comic', () {
-    Future<Comic> openComic(Map<String, Object> files) async =>
-        Comic.open(await ZipArchive.open(MemorySource(newZip(files))));
-
     test('puts its pages in the order people number them', () async {
       final sut = await openComic({
         'page 10.jpg': [10],

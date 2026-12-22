@@ -92,6 +92,37 @@ void main() {
     });
   });
 
+  group('getVolumes', () {
+    const files = {
+      'Items': [
+        {'Id': 'a1', 'Type': 'AudioBook', 'Album': 'Nine Winters'},
+        {'Id': 'a2', 'Type': 'AudioBook', 'Album': 'Nine Winters'},
+        {'Id': 'x', 'Type': 'AudioBook', 'Album': 'Another'},
+        {'Id': 'a3', 'Type': 'AudioBook', 'Album': 'Nine Winters'},
+      ],
+    };
+    BaseItemDto newFile(String id, {String? folder = 'f', String? album = 'Nine Winters'}) =>
+        BaseItemDto({'Id': id, 'Type': 'AudioBook', 'Name': id, 'Album': ?album, 'ParentId': ?folder});
+
+    for (final (name, file, volumes) in [
+      ('gathers the files of one audiobook', newFile('a2'), ['a1', 'a2', 'a3']),
+      ('leaves a file without an audiobook alone', newFile('a2', album: null), ['a2']),
+      ('leaves an audiobook of one file alone', newFile('Nine Winters'), ['Nine Winters']),
+      ('leaves a file alone that is not among the others', newFile('a9'), ['a9']),
+      ('finds the folder of a file from a list', newFile('a1', folder: null), ['a1', 'a2', 'a3']),
+    ]) {
+      test(name, () async {
+        final (sut, server) = newSut({
+          'GET /Items': files,
+          'GET /Items/a1': {'Id': 'a1', 'ParentId': 'f'},
+        });
+
+        expect((await sut.getVolumes(file)).map((volume) => volume.id), volumes);
+        expect(server.to('/Items').every((request) => request.uri.queryParameters['parentId'] == 'f'), isTrue);
+      });
+    }
+  });
+
   group('getFollowing', () {
     const episode = BaseItemDto({'Id': 'e1', 'Type': 'Episode', 'SeriesId': 's1'});
 

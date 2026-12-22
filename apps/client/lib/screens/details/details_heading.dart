@@ -143,7 +143,9 @@ List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItem
   final video = item.isMissing
       ? null
       : file.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
-  final runtime = item.isHolder || item.isMissing ? null : file.runtime;
+  // The server counts how far someone has read in time too, but a book takes as long as it takes.
+  final hasRuntime = !item.isHolder && !item.isMissing && item.type != BaseItemKind.book;
+  final runtime = hasRuntime ? file.runtime : null;
   final critics = item.criticRating ?? 0;
   return [
     if (item.episodeCode case final String code) ShortFact(code),

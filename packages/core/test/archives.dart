@@ -148,3 +148,23 @@ class FakeFiles implements FileReader {
           );
   }
 }
+
+String newChapter(int length) => '<html><body><p>${'a' * length}</p></body></html>';
+
+/// A book whose chapters have these many characters.
+Map<String, Object> newBookOf(List<int> lengths) => newNovel(
+  extra: {
+    'OEBPS/book.opf':
+        '<package><manifest>'
+        '${[for (final (index, _) in lengths.indexed) '<item id="c$index" href="c$index.html" media-type="text/html"/>'].join()}'
+        '</manifest><spine>'
+        '${[for (final (index, _) in lengths.indexed) '<itemref idref="c$index"/>'].join()}'
+        '</spine></package>',
+    for (final (index, length) in lengths.indexed) 'OEBPS/c$index.html': newChapter(length),
+  },
+);
+
+Future<Epub> openEpub(Map<String, Object> files) async => Epub.open(await ZipArchive.open(MemorySource(newZip(files))));
+
+Future<Comic> openComic(Map<String, Object> files) async =>
+    Comic.open(await ZipArchive.open(MemorySource(newZip(files))));

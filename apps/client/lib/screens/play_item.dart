@@ -8,6 +8,7 @@ import '../components/toasts.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import 'attempt.dart';
+import 'books/book_screen.dart';
 import 'live_tv/live_tv_actions.dart';
 
 /// Whether there is anything to play in it, for someone who may.
@@ -27,6 +28,11 @@ Future<void> playItem(BuildContext context, BaseItemDto item) {
 bool playWithKey(BuildContext context, BaseItemDto item) {
   if (!SessionScope.of(context).player.isIdle) {
     return false;
+  }
+
+  if (item.type == BaseItemKind.book) {
+    openBook(context, item);
+    return true;
   }
 
   if (playBroadcast(context, item)) {

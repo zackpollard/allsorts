@@ -45,10 +45,15 @@ class ReadingReport {
     _sending ??= _send().whenComplete(() => _sending = null);
   }
 
-  Future<void> close() async {
+  /// Marks the book as read when it [isFinished], which also takes it off the list of books to go on with.
+  /// The server never does that by itself.
+  Future<void> close({bool isFinished = false}) async {
     await _sending;
     if (_position case final int ticks) {
       await _try(() => _isStarted && !_isQuiet ? _reportStop(ticks) : _save(ticks));
+      if (isFinished) {
+        await _try(() => _client.userData.markPlayedItem(itemId: _item.id!));
+      }
       _onClosed?.call();
     }
   }

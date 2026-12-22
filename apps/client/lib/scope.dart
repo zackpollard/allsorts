@@ -166,6 +166,15 @@ class Session {
     preferences: PhotoPreferences(_services.platform.store, account.id),
   );
 
+  late final books = Books(
+    client: client,
+    library: library,
+    files: _services.files,
+    logger: _services.logger,
+    isPlayerBusy: () => !player.isIdle,
+    preferences: BookPreferences(_services.platform.store, account.id),
+  );
+
   /// What others do here from their phones.
   late final commands = RemoteCommands(
     client: client,

@@ -29,6 +29,13 @@ class BookPreferences {
   final Setting<bool> hasTwoColumns;
   final Setting<ComicView> comicView;
 
+  /// Large text needs the whole width of the screen.
+  static const _largestInColumns = TextSize.large;
+
+  bool get canHaveColumns => textSize.value.index <= _largestInColumns.index;
+
+  int get columns => hasTwoColumns.value && canHaveColumns ? 2 : 1;
+
   /// Which way a comic is read. Few say so themselves, so a choice counts for the whole series.
   Setting<ReadingDirection> directionOf(BaseItemDto item, {required ReadingDirection initial}) => Setting.choice(
     _store,

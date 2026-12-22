@@ -14,6 +14,7 @@ class Comic {
   /// Enough of a page's file to find its size.
   static const _pageStart = 48 * 1024;
   static const _facts = 'comicinfo.xml';
+  static const _stripRatio = 3;
 
   final ZipArchive _archive;
   final List<ZipEntry> _pages;
@@ -38,10 +39,10 @@ class Comic {
 
   Future<Uint8List> getPage(int index) => _archive.read(_pages[index]);
 
-  /// Which pages to show together from [index] on: two, unless one of them is wide or the cover.
+  /// Which pages to show together from [index] on: two, unless one of them stands alone, as the cover does.
   Future<List<int>> getSpread(int index) async {
     final next = index + 1;
-    final isAlone = index == 0 || next >= pageCount || await _isWide(index) || await _isWide(next);
+    final isAlone = index == 0 || next >= pageCount || await _standsAlone(index) || await _standsAlone(next);
     return [index, if (!isAlone) next];
   }
 
@@ -51,11 +52,17 @@ class Comic {
     return start > 0 && (await getSpread(start)).length > 1 ? start : (index - 1).clamp(0, pageCount);
   }
 
-  /// A page that already shows two, or that cannot be read, stands alone.
-  Future<bool> _isWide(int index) async {
-    final size = await (_sizes[index] ??= _measure(index));
-    return size == null || size.width > size.height;
+  /// Null when the file does not say, or cannot be fetched now.
+  Future<PictureSize?> getSize(int index) => _sizes[index] ??= _measure(index);
+
+  /// A page that already shows two, a long strip, or one that cannot be read.
+  Future<bool> _standsAlone(int index) async {
+    final size = await getSize(index);
+    return size == null || size.width > size.height || isStrip(size);
   }
+
+  /// Many panels under each other, made to be scrolled on a phone.
+  static bool isStrip(PictureSize size) => size.height > size.width * _stripRatio;
 
   Future<PictureSize?> _measure(int index) async {
     try {

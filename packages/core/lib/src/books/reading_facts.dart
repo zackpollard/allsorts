@@ -14,6 +14,20 @@ extension ReadingFacts on BaseItemDto {
     return position == 0 || !isKnown ? null : (position / total).clamp(0, 1);
   }
 
+  /// A book, whether someone reads it or has it read to them.
+  bool get isBook => type == BaseItemKind.book || type == BaseItemKind.audioBook;
+
+  /// What it is one of several of: the series of a comic, or the audiobook a file belongs to.
+  /// Null when it stands alone.
+  String? get wholeName {
+    final whole = switch (type) {
+      BaseItemKind.book => seriesName,
+      BaseItemKind.audioBook => album,
+      _ => null,
+    };
+    return whole == null || whole.isEmpty || whole == name ? null : whole;
+  }
+
   /// A book of pictures, whose position is a page and not a share of the whole.
   bool get isDrawn => const {'cbz', 'cbr', 'cb7', 'cbt', 'pdf'}.contains(fileExtension);
 

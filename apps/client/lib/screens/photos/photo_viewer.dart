@@ -11,6 +11,7 @@ import '../../components/option_menu.dart';
 import '../../components/page_turner.dart';
 import '../../components/spinner.dart';
 import '../../components/stay_awake.dart';
+import '../../components/zoom_hint.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -532,8 +533,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   Center(child: Text(t('library_empty'), style: TextStyles.heading))
                 else if (item == null && !_isRushing)
                   const Center(child: Spinner(size: 64)),
-                if (isClose && _overlay != _Overlay.none)
-                  const PhotoHint()
+                if (isClose)
+                  const ZoomHint()
                 else if (item != null && _overlay != _Overlay.none || _isRushing)
                   PhotoControls(
                     item: item,

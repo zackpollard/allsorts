@@ -618,6 +618,10 @@ void main() {
       for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
       for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',
       for (final order in PhotoOrder.values) 'photo_order_${order.name}',
+      for (final size in TextSize.values) 'text_size_${keyOf(size)}',
+      for (final colours in PageColours.values) 'page_colours_${keyOf(colours)}',
+      for (final view in ComicView.values) 'comic_pages_${keyOf(view)}',
+      for (final direction in ReadingDirection.values) 'reading_direction_${keyOf(direction)}',
     };
 
     expect(strings.difference(used), isEmpty, reason: 'unused texts');

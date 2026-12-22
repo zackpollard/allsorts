@@ -11,6 +11,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import 'attempt.dart';
+import 'books/book_screen.dart';
 import 'details/media_info_page.dart';
 import 'item_dialogs.dart';
 import 'live_tv/live_tv_actions.dart';
@@ -57,6 +58,22 @@ List<ItemAction> itemActions(
 ];
 
 List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
+  if (item.type == BaseItemKind.book) {
+    return [
+      ItemAction(
+        label: t(item.isStarted ? 'read_on' : 'read'),
+        icon: AppIcons.book,
+        onSelect: () => openBook(context, item),
+      ),
+      if (item.isStarted)
+        ItemAction(
+          label: t('read_from_start'),
+          icon: AppIcons.replay,
+          onSelect: () => openBook(context, item, isFromStart: true),
+        ),
+    ];
+  }
+
   if (!canPlayItem(context, item)) {
     return const [];
   }
@@ -78,7 +95,9 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
 ItemAction playedAction(BuildContext context, BaseItemDto item) {
   final library = SessionScope.of(context).library;
   return ItemAction(
-    label: t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
+    label: item.isBook
+        ? t(item.isPlayed ? 'mark_unfinished' : 'mark_finished')
+        : t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
     icon: item.isPlayed ? AppIcons.watched : AppIcons.check,
     onSelect: () => attempt(context, () => library.setPlayed(item.id!, isPlayed: !item.isPlayed)),
   );

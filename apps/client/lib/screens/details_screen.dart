@@ -17,6 +17,7 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'attempt.dart';
+import 'books/book_screen.dart';
 import 'details/about_page.dart';
 import 'details/details_heading.dart';
 import 'details/details_page.dart';
@@ -186,6 +187,19 @@ class _DetailsViewState extends State<_DetailsView> {
   List<RowAction> _actions() {
     final library = _session.library;
     return [
+      if (_item.type == BaseItemKind.book) ...[
+        RowAction(
+          label: t(_item.isStarted ? 'read_on' : 'read'),
+          icon: AppIcons.book,
+          onSelect: () => openBook(context, _item),
+        ),
+        if (_item.isStarted)
+          RowAction(
+            label: t('read_from_start'),
+            icon: AppIcons.replay,
+            onSelect: () => openBook(context, _item, isFromStart: true),
+          ),
+      ],
       if (_target case (:final item, :final position)) ...[
         RowAction(
           label: _playLabel(item, position),
@@ -206,7 +220,7 @@ class _DetailsViewState extends State<_DetailsView> {
         RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, _item))),
       if (_item.canMarkPlayed)
         RowAction(
-          label: t('watched'),
+          label: t(_item.isBook ? 'finished' : 'watched'),
           icon: _version.isPlayed ? AppIcons.watched : AppIcons.check,
           isOn: _version.isPlayed,
           onSelect: () =>
@@ -388,7 +402,8 @@ class _DetailsViewState extends State<_DetailsView> {
           onSelect: _playOne,
         ),
       ..._seasonSections(),
-      if (castAndCrew.isNotEmpty) creditSection(context, id: 'cast', title: t('cast_and_crew'), credits: castAndCrew),
+      if (castAndCrew.isNotEmpty)
+        creditSection(context, id: 'cast', title: t(_item.isBook ? 'people' : 'cast_and_crew'), credits: castAndCrew),
       if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
       // The server makes these pictures only when it is told to.
       if (_canPlay && _version.chapters.firstOrNull?.imageTag != null)

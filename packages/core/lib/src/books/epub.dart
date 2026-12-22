@@ -81,9 +81,11 @@ class Epub {
     );
   }
 
+  bool hasTextAfter(int chapter) => _lengths.skip(chapter + 1).any((length) => length > 0);
+
   Future<BookChapter> getChapter(int index) async {
     final entry = _chapters[index];
-    final packed = await _archive.readPacked(entry);
+    final packed = await _readPacked(_archive, entry);
     final style = _style;
     return runHeavy(packed.bytes.length, () => _read(packed, entry.name, style));
   }
@@ -131,6 +133,18 @@ class Epub {
 
   static int _steps(int length) => length == 0 ? 0 : length ~/ _step + 1;
 
+  /// A file that is broken counts as empty, so that the rest of the book can be read.
+  static Future<PackedEntry> _readPacked(ZipArchive archive, ZipEntry chapter) async {
+    try {
+      return await archive.readPacked(chapter);
+    } on BookException catch (error) {
+      if (error.problem == BookProblem.damaged) {
+        return PackedEntry(bytes: Uint8List(0), isDeflated: false);
+      }
+      rethrow;
+    }
+  }
+
   static BookChapter _read(PackedEntry packed, String path, BookStyle style) => readChapter(
     parseMarkup(decodeText(packed.unpack(limit: _chapterLimit))),
     path: path,
@@ -153,7 +167,7 @@ class Epub {
     }
 
     for (final chapter in chapters) {
-      final packed = await archive.readPacked(chapter);
+      final packed = await _readPacked(archive, chapter);
       batch.add((packed, chapter.name));
       size += packed.bytes.length;
       if (size > _measuredTogether) {

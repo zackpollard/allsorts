@@ -3,7 +3,7 @@ import 'dart:collection';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
-import 'package:test/test.dart' show pumpEventQueue;
+import 'package:test/test.dart';
 
 /// One answer per request, repeating the last.
 class Sequence {
@@ -138,3 +138,6 @@ class _HeldTimer implements Timer {
   @override
   void cancel() => isActive = false;
 }
+
+Matcher throwsProblem(BookProblem problem) =>
+    throwsA(isA<BookException>().having((error) => error.problem, 'problem', problem));

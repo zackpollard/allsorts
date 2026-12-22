@@ -91,19 +91,3 @@ class PhotoControls extends StatelessWidget {
     );
   }
 }
-
-/// Says what the keys do while looking closely.
-class PhotoHint extends StatelessWidget {
-  const PhotoHint({super.key});
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.bottomCenter,
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 30),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
-      child: Text(t('zoom_hint'), style: TextStyles.small.copyWith(color: Palette.text)),
-    ),
-  );
-}
