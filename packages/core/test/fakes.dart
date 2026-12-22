@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart' show pumpEventQueue;
 
 /// One answer per request, repeating the last.
 class Sequence {
@@ -75,40 +76,52 @@ class MemoryLogger implements Logger {
   void error(String message, [Object? error, StackTrace? stack]) => errors.add('$message $error');
 }
 
-/// Timers that go off when told to, so that tests need not wait. Work without a delay runs as usual.
+/// Timers that only go off when a test says so, so that tests need not wait. Work without a delay runs as usual.
 class HeldTimers {
   final _timers = <_HeldTimer>[];
+  Duration _elapsed = Duration.zero;
 
-  /// How long the ones still running were set for.
-  Iterable<Duration> get delays => _timers.where((timer) => timer.isActive).map((timer) => timer.delay);
+  /// How much longer the ones still running take.
+  Iterable<Duration> get delays => _timers.where((timer) => timer.isActive).map((timer) => timer.due - _elapsed);
 
   T run<T>(T Function() body) => runZoned(
     body,
     zoneSpecification: ZoneSpecification(
-      createTimer: (_, parent, zone, delay, callback) {
-        if (delay == Duration.zero) {
-          return parent.createTimer(zone, delay, callback);
+      createTimer: (_, parent, zone, duration, callback) {
+        if (duration == Duration.zero) {
+          return parent.createTimer(zone, duration, callback);
         }
 
-        _timers.add(_HeldTimer(delay, callback));
-        return _timers.last;
+        final timer = _HeldTimer(_elapsed + duration, zone.bindCallbackGuarded(callback));
+        _timers.add(timer);
+        return timer;
       },
     ),
   );
 
-  void fire() {
-    for (final timer in [..._timers.where((timer) => timer.isActive)]) {
-      timer
-        ..isActive = false
-        .._callback();
+  Future<void> elapse(Duration duration) async {
+    await pumpEventQueue();
+    _elapsed += duration;
+    _fireWhere((timer) => timer.due <= _elapsed);
+    await pumpEventQueue();
+  }
+
+  /// Sets off all of them, however long they still had to go.
+  void fire() => _fireWhere((_) => true);
+
+  void _fireWhere(bool Function(_HeldTimer timer) isDue) {
+    final due = [..._timers.where((timer) => timer.isActive && isDue(timer))];
+    _timers.removeWhere((timer) => due.contains(timer) || !timer.isActive);
+    for (final timer in due) {
+      timer.fire();
     }
   }
 }
 
 class _HeldTimer implements Timer {
-  _HeldTimer(this.delay, this._callback);
+  _HeldTimer(this.due, this._callback);
 
-  final Duration delay;
+  final Duration due;
   final void Function() _callback;
 
   @override
@@ -116,6 +129,11 @@ class _HeldTimer implements Timer {
 
   @override
   int get tick => 0;
+
+  void fire() {
+    isActive = false;
+    _callback();
+  }
 
   @override
   void cancel() => isActive = false;

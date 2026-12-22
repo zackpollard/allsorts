@@ -43,17 +43,10 @@ class LiveWatch {
   Playback get _playback => _player.playback;
 
   /// How long ago the picture on screen was broadcast.
-  Duration get behind {
-    if (!_playback.state.value.isGrowing) {
-      return Duration.zero;
-    }
-
-    final behind = _playback.reach.value - _playback.position.value;
-    return behind.isNegative ? Duration.zero : behind;
-  }
+  Duration get behind => _playback.behind;
 
   /// Whether there is anything newer worth going to.
-  bool get isBehind => behind > liveLag;
+  bool get isBehind => _playback.isBehind;
 
   /// The time that belongs to the picture on screen.
   DateTime get shownAt => _now().subtract(behind);
@@ -110,15 +103,7 @@ class LiveWatch {
   }
 
   /// Goes to what is broadcast now.
-  Future<void> catchUp() async {
-    if (_playback.canSeek) {
-      await _player.seekTo(_playback.reach.value);
-      return _player.unpause();
-    }
-
-    // Tuning in again is the only way there.
-    await _player.retry();
-  }
+  Future<void> catchUp() => _player.catchUp();
 
   void _onQueue(QueuePlayerState state) {
     final item = state.item;

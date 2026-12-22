@@ -2,63 +2,11 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
-import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'playback_test.dart' show FakePlayer, testCapabilities;
 
-/// Timers that only go off when a test says that time has passed.
-class HeldTimers {
-  final _timers = <_HeldTimer>[];
-  Duration _elapsed = Duration.zero;
-
-  Future<void> run(Future<void> Function() body) => runZoned(
-    body,
-    zoneSpecification: ZoneSpecification(
-      createTimer: (_, parent, zone, duration, callback) {
-        if (duration == Duration.zero) {
-          return parent.createTimer(zone, duration, callback);
-        }
-
-        final timer = _HeldTimer(_elapsed + duration, zone.bindCallbackGuarded(callback));
-        _timers.add(timer);
-        return timer;
-      },
-    ),
-  );
-
-  Future<void> elapse(Duration duration) async {
-    await pumpEventQueue();
-    _elapsed += duration;
-    final due = [..._timers.where((timer) => timer.isActive && timer.due <= _elapsed)];
-    _timers.removeWhere((timer) => due.contains(timer) || !timer.isActive);
-    for (final timer in due) {
-      timer.fire();
-    }
-    await pumpEventQueue();
-  }
-}
-
-class _HeldTimer implements Timer {
-  _HeldTimer(this.due, this._callback);
-
-  final Duration due;
-  final void Function() _callback;
-
-  @override
-  bool isActive = true;
-
-  @override
-  int get tick => 0;
-
-  void fire() {
-    isActive = false;
-    _callback();
-  }
-
-  @override
-  void cancel() => isActive = false;
-}
+export 'fakes.dart' show HeldTimers;
 
 /// Hands out a line to the server that tests can speak on.
 class FakeLine implements ApiSocketConnector, ApiSocket {

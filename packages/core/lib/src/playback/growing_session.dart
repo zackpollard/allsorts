@@ -63,6 +63,9 @@ class GrowingSession implements PlayerSession {
   @override
   Stream<PlayerEvent> get events => _events.stream;
 
+  /// Whether the last piece has come.
+  bool get isComplete => _list?.isComplete ?? false;
+
   /// How much there is of the video so far. Null until the server has said.
   Duration? get reach {
     final list = _list;

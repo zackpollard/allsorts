@@ -39,6 +39,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     session: _session,
     capabilities: _services.platform.capabilities,
     open: (menu) => unawaited(_openMenu(menu)),
+    onPanelGone: () => setState(() => _hasPanel = false),
     say: _say,
     toggleInfo: () => setState(() => _hasInfo = !_hasInfo),
     hasInfo: () => _hasInfo,
@@ -56,12 +57,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _offerEnd;
   bool _hasControls = true;
   bool _hasInfo = false;
-  bool _hasMenu = false;
+  bool _hasPanel = false;
 
   /// The offer has been there for a while, so it now only shows together with the controls.
   bool _isOfferOld = false;
   bool _isScrubbing = false;
   Offer? _lastOffer;
+  bool _wasBehind = false;
   String? _notice;
 
   QueuePhase get _queuePhase => _player.state.value.phase;
@@ -83,17 +85,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   double get _offerInset => _hasControls ? PlayerControls.height : Sizes.gutter;
 
-  /// Above whatever else is at the bottom. A button to skip fits beside the subtitles.
-  double get _subtitleInset {
-    if (_isOfferShown && _player.offer.value is NextOffer) {
-      return _offerInset + OfferView.cardHeight;
-    }
-
-    return _hasControls ? PlayerControls.height : SubtitleView.margin;
+  /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
+  EdgeInsets get _subtitleInsets {
+    final bottom = _isOfferShown && _player.offer.value is NextOffer
+        ? _offerInset + OfferView.cardHeight
+        : (_hasControls ? PlayerControls.height : SubtitleView.margin);
+    // Unlike this screen, menus follow the language.
+    return EdgeInsetsDirectional.only(
+      bottom: bottom,
+      end: _hasPanel ? panelWidth : 0,
+    ).resolve(reading.value.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr);
   }
 
   /// Where the remote is while the controls show, unless someone moves on.
-  FocusNode get _firstStop => _playback.state.value.isLive ? _buttons : _timeline;
+  FocusNode get _firstStop => _playback.canSeek ? _timeline : _buttons;
 
   /// Back first puts away what is over the video, then leaves.
   bool get _canLeave {
@@ -115,6 +120,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen(_onOffer),
       _scrubber.target.listen(_onScrub),
+      _playback.position.listen((_) => _followBroadcast()),
+      _playback.reach.listen((_) => _followBroadcast()),
     ];
     _notices = _playback.notices.listen(_onNotice);
     HardwareKeyboard.instance.addHandler(_onAnyKey);
@@ -178,6 +185,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
     }
     _refresh();
+  }
+
+  /// The way back to live comes and goes with the distance to it.
+  void _followBroadcast() {
+    if (_playback.isBehind != _wasBehind) {
+      _wasBehind = _playback.isBehind;
+      _refresh();
+    }
   }
 
   void _onScrub(Duration? target) {
@@ -257,10 +272,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   });
 
   Future<void> _openMenu(Future<void> Function(BuildContext context) menu) async {
-    setState(() => _hasMenu = true);
+    setState(() => _hasPanel = true);
     await menu(context);
     if (mounted) {
-      _hasMenu = false;
+      _hasPanel = false;
       _hideSoon();
       _refresh();
     }
@@ -366,12 +381,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (_isReady && !_isCovered && !_isScrubbing)
               Observe(
                 _playback.subtitle,
-                builder: (context, text) => SubtitleView(
-                  text: text,
-                  preferences: _session.preferences,
-                  bottomInset: _subtitleInset,
-                  rightInset: _hasMenu ? panelWidth : 0,
-                ),
+                builder: (context, text) =>
+                    SubtitleView(text: text, preferences: _session.preferences, insets: _subtitleInsets),
               ),
             if (_isOfferShown)
               Positioned(

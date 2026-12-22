@@ -272,6 +272,21 @@ class Playback {
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
 
+  /// Whether there is still more coming of a video that was being made when it was opened.
+  bool get isComingIn => switch (_session) {
+    final GrowingSession session => !session.isComplete,
+    _ => state.value.isGrowing,
+  };
+
+  /// How long ago the picture on screen was broadcast.
+  Duration get behind {
+    final behind = reach.value - position.value;
+    return behind.isNegative || !isComingIn ? Duration.zero : behind;
+  }
+
+  /// Whether there is anything newer worth going to.
+  bool get isBehind => behind > liveLag;
+
   /// False only for broadcasts on devices that cannot keep up with one.
   bool get canSeek => !state.value.isGrowing || _relay != null;
 
@@ -936,14 +951,17 @@ class Playback {
 
     final next = changes.reduce((a, b) => a < b ? a : b) - offset;
     if (next - position.value < subtitleLookahead) {
-      _subtitleTurn = Timer((next - _shownAt) * (1 / state.value.speed), () => _showSubtitle(next));
+      _subtitleTurn = Timer((next - _shownAt) * (1 / _pace), () => _showSubtitle(next));
     }
   }
+
+  /// Nobody can watch a broadcast faster than it comes in.
+  double get _pace => state.value.isLive ? 1 : state.value.speed;
 
   /// Players forget the speed with every new video, and some only take it while playing.
   Future<void> _applySpeed() async {
     final session = _session;
-    final speed = state.value.speed;
+    final speed = _pace;
     if (session == null || _isPauseWanted || speed == _sessionSpeed) {
       return;
     }
@@ -951,7 +969,7 @@ class Playback {
     _sessionSpeed = speed;
     var isObeyed = false;
     await _command((session) async => isObeyed = await session.setSpeed(speed));
-    if (!isObeyed && session == _session && speed == state.value.speed) {
+    if (!isObeyed && session == _session && speed == _pace) {
       _sessionSpeed = 1;
       _set(speed: 1);
       _notices.add(PlaybackNotice.speedRefused);

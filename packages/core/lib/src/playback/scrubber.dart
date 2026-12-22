@@ -3,6 +3,7 @@ import 'dart:async';
 import '../accounts/profile.dart';
 import '../constants.dart';
 import '../observable.dart';
+import 'playback.dart';
 import 'queue_player.dart';
 import 'viewing_settings.dart';
 
@@ -16,23 +17,35 @@ class Scrubber {
   /// Where the mark is. Null while it is not being moved.
   final target = Observable<Duration?>(null);
   Timer? _settling;
+
+  /// Whether the mark is at the end of a video that is still coming in. That end moves on while the hand rests.
+  bool get isAtLive => _isAtLive && target.value != null;
+  bool _isAtLive = false;
   String? _itemId;
   int _repeats = 0;
 
   /// Goes one way, 1 or -1. Holding the key covers ground faster and faster.
   void move(int direction, {bool isRepeat = false}) {
-    final playing = _player.playback.state.value;
-    final duration = playing.duration;
+    final playback = _player.playback;
+    final PlaybackState(:duration, :isGrowing, :item) = playback.state.value;
     final skip = direction > 0 ? _profile.skipForwardLength : _profile.skipBackLength;
-    if (duration == Duration.zero) {
+    if (!playback.canSeek) {
+      return;
+    }
+
+    if (duration == Duration.zero && !isGrowing) {
       unawaited(_player.seekBy(skip * direction));
       return;
     }
 
     _repeats = isRepeat ? _repeats + 1 : 0;
-    _itemId = playing.item?.id;
-    final from = target.value ?? _player.playback.position.value;
-    target.value = _clamp(from + (isRepeat ? _speedUp(skip, duration) : skip) * direction, duration);
+    _itemId = item?.id;
+    final length = isGrowing ? playback.reach.value : duration;
+    final last = playback.isComingIn ? length : length - scrubMargin;
+    final from = target.value ?? playback.position.value;
+    final place = from + (isRepeat ? _speedUp(skip, length) : skip) * direction;
+    _isAtLive = playback.isComingIn && direction > 0 && last - place <= liveLag;
+    target.value = _isAtLive ? last : _clamp(place, last);
     _settling?.cancel();
     _settling = Timer(isRepeat ? heldScrubDelay : scrubDelay, confirm);
   }
@@ -40,11 +53,19 @@ class Scrubber {
   /// Goes to the mark without waiting for the hand to rest.
   void confirm() {
     final place = target.value;
-    // The next video may have started meanwhile.
-    if (place != null && _player.playback.state.value.item?.id == _itemId) {
-      unawaited(_player.seekTo(place));
-    }
+    final playback = _player.playback;
+    final isLive = isAtLive;
     cancel();
+    // The next video may have started meanwhile.
+    if (place == null || playback.state.value.item?.id != _itemId) {
+      return;
+    }
+
+    if (!isLive) {
+      unawaited(_player.seekTo(place));
+    } else if (playback.isBehind) {
+      unawaited(_player.catchUp());
+    }
   }
 
   void cancel() {
@@ -59,8 +80,7 @@ class Scrubber {
     return fast < limit ? fast : limit;
   }
 
-  Duration _clamp(Duration place, Duration duration) {
-    final last = duration - scrubMargin;
+  Duration _clamp(Duration place, Duration last) {
     if (place > last) {
       return last.isNegative ? Duration.zero : last;
     }

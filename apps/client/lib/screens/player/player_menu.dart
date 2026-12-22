@@ -31,6 +31,7 @@ class PlayerMenu {
     required Session session,
     required PlaybackCapabilities capabilities,
     required this.open,
+    required this.onPanelGone,
     required this.say,
     required this.toggleInfo,
     required this.hasInfo,
@@ -42,6 +43,9 @@ class PlayerMenu {
 
   /// Shows a menu, and picks up the controls again afterwards.
   final void Function(_Menu menu) open;
+
+  /// Called when what follows leaves the side of the screen free.
+  final VoidCallback onPanelGone;
 
   /// Shows a short message over the video.
   final void Function(String text) say;
@@ -65,6 +69,8 @@ class PlayerMenu {
     final queue = _player.queue.state.value;
     final item = _state.item;
     return [
+      if (_playback.isBehind)
+        RowAction(label: t('go_to_live'), icon: AppIcons.liveTv, onSelect: () => unawaited(_player.catchUp())),
       if (_state.audioStreams.length > 1)
         RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => open(_chooseAudio)),
       if (_state.subtitleStreams.isNotEmpty || _canSearch)
@@ -274,7 +280,7 @@ class PlayerMenu {
           ),
         if (canShift)
           option(
-            (context) => adjustSubtitleTiming(context, _playback),
+            _adjustTiming,
             t('subtitle_timing'),
             AppIcons.timer,
             describeSubtitleOffset(_playback.subtitleOffset.value),
@@ -288,6 +294,11 @@ class PlayerMenu {
     if (choice != null && context.mounted) {
       await choice.value(context);
     }
+  }
+
+  Future<void> _adjustTiming(BuildContext context) {
+    onPanelGone();
+    return adjustSubtitleTiming(context, _playback);
   }
 
   Future<void> _switchInfo(BuildContext context) async => toggleInfo();
@@ -381,8 +392,7 @@ class PlayerMenu {
       Option(value: stream.index!, label: stream.displayTitle ?? stream.language ?? '${stream.index}'),
   ];
 
-  static String _describeSpeed(double speed) =>
-      speed == 1 ? t('speed_normal') : '${speed.toString().replaceFirst(RegExp(r'\.0$'), '')}×';
+  static String _describeSpeed(double speed) => speed == 1 ? t('speed_normal') : '${formatShort(speed, decimals: 2)}×';
 
   static String _describeShape(PictureShape shape) => switch (shape) {
     PictureShape.fit => t('picture_fit'),

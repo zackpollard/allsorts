@@ -239,6 +239,17 @@ class QueuePlayer {
 
   Future<void> seekBy(Duration offset) => seekTo(playback.position.value + offset);
 
+  /// Goes to what is broadcast now.
+  Future<void> catchUp() async {
+    if (!playback.canSeek) {
+      // Tuning in again is the only way there.
+      return retry();
+    }
+
+    await seekTo(playback.reach.value);
+    await unpause();
+  }
+
   Future<void> next() {
     if (state.value.isAskingToGoOn) {
       _stillWatching.begin();

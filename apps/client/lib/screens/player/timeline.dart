@@ -6,18 +6,25 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
 import '../../format.dart';
+import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
+import '../../scope.dart';
 import '../../theme.dart';
 import 'seek_preview.dart';
 
 /// Where the video is. With focus on it, the remote moves the mark along it.
+///
+/// Of a video that is still being made it shows how much there is so far, within the length it will have.
 class Timeline extends StatefulWidget {
-  const Timeline({super.key, required this.player, required this.scrubber, required this.focusNode});
+  const Timeline({super.key, required this.player, required this.scrubber, required this.focusNode, this.programme});
 
   final QueuePlayer player;
   final Scrubber scrubber;
   final FocusNode focusNode;
+
+  /// The one on screen on a channel. The line then goes by the clock, from its beginning to its end.
+  final ProgrammeTimes? programme;
 
   @override
   State<Timeline> createState() => _TimelineState();
@@ -40,32 +47,44 @@ class _TimelineState extends State<Timeline> {
       onPress: (_) => false,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       child: ObserveAll(
-        [_playback.position, widget.scrubber.target, widget.player.chapters],
+        [_playback.position, _playback.reach, widget.scrubber.target, widget.player.chapters],
         builder: (context) {
+          final now = ServicesScope.of(context).now();
           final target = widget.scrubber.target.value;
-          final shown = target ?? _playback.position.value;
-          final left = state.duration - shown;
+          final programme = widget.programme;
           final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
+          final (:text, :isLive) = programme == null
+              ? _describeRest(target)
+              : (text: formatTime(programme.end), isLive: false);
           return Row(
             spacing: 18,
             children: [
               Icon(state.phase == PlaybackPhase.paused ? AppIcons.pause : AppIcons.play, size: 26, color: Palette.text),
-              SizedBox(width: 74, child: Text(formatClock(shown), style: style)),
+              SizedBox(
+                width: 74,
+                child: Text(
+                  programme == null ? formatClock(target ?? _playback.position.value) : formatTime(programme.start),
+                  style: style,
+                ),
+              ),
               Expanded(
                 child: _Track(
-                  duration: state.duration,
+                  span: TimelineSpan.of(_playback, now: now, programme: programme),
                   position: _playback.position.value,
+                  reach: _playback.isComingIn ? _playback.reach.value : null,
                   target: target,
                   chapters: widget.player.chapters.value,
-                  previews: previews,
                   hasFocus: _hasFocus,
+                  bubble: target == null
+                      ? null
+                      : _Bubble(text: _describePlace(target, now), position: target, previews: previews),
                 ),
               ),
               SizedBox(
                 width: 82,
                 child: Text(
-                  state.duration == Duration.zero ? '' : '-${formatClock(left.isNegative ? Duration.zero : left)}',
-                  style: style,
+                  text,
+                  style: isLive ? style.copyWith(color: Palette.accent) : style,
                   textAlign: TextAlign.right,
                 ),
               ),
@@ -76,33 +95,62 @@ class _TimelineState extends State<Timeline> {
     );
   }
 
+  /// How much is left, or how far behind the broadcast it is.
+  ({String text, bool isLive}) _describeRest(Duration? target) {
+    final shown = target ?? _playback.position.value;
+    final isLive = target == null ? !_playback.isBehind : widget.scrubber.isAtLive;
+    if (_playback.isComingIn && isLive) {
+      return (text: t('live'), isLive: true);
+    }
+
+    final state = _playback.state.value;
+    final end = state.isGrowing ? _playback.reach.value : state.duration;
+    final left = end - shown;
+    return (text: end == Duration.zero ? '' : '-${formatClock(left.isNegative ? Duration.zero : left)}', isLive: false);
+  }
+
+  String _describePlace(Duration target, DateTime now) {
+    if (widget.scrubber.isAtLive) {
+      return t('live');
+    }
+
+    final chapters = widget.player.chapters.value;
+    return [
+      widget.programme == null ? formatClock(target) : formatTime(now.subtract(_playback.reach.value - target)),
+      ?chapters.elementAtOrNull(max(0, chapters.indexAt(target)))?.name,
+    ].join('   ');
+  }
+
   /// A little more than is shown still beats stretching the next size down.
   int _previewPixels(BuildContext context) => (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).ceil();
 }
 
 class _Track extends StatelessWidget {
   const _Track({
-    required this.duration,
+    required this.span,
     required this.position,
+    required this.reach,
     required this.target,
     required this.chapters,
-    required this.previews,
     required this.hasFocus,
+    required this.bubble,
   });
 
   static const _height = 26.0;
 
-  final Duration duration;
+  final TimelineSpan span;
   final Duration position;
+
+  /// How much there is so far. Null when all of it is there.
+  final Duration? reach;
 
   /// Where the mark is while it is being moved.
   final Duration? target;
   final List<Chapter> chapters;
-  final SeekPreviews? previews;
   final bool hasFocus;
 
-  double _share(Duration place) =>
-      duration == Duration.zero ? 0 : (place.inMilliseconds / duration.inMilliseconds).clamp(0, 1);
+  /// What stands above the mark while it is being moved.
+  final Widget? bubble;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -114,22 +162,24 @@ class _Track extends StatelessWidget {
           Positioned.fill(
             child: CustomPaint(
               painter: _TrackPainter(
-                progress: _share(position),
-                mark: _share(target ?? position),
+                first: span.shareOf(Duration.zero),
+                last: reach == null ? 1 : span.shareOf(reach!),
+                progress: span.shareOf(position),
+                mark: span.shareOf(target ?? position),
                 cuts: [
                   for (final chapter in chapters)
-                    if (chapter.start > Duration.zero) _share(chapter.start),
+                    if (chapter.start > Duration.zero) span.shareOf(chapter.start),
                 ],
                 hasFocus: hasFocus || target != null,
               ),
             ),
           ),
-          if (target case final Duration target)
+          if (bubble case final Widget bubble)
             Positioned(
               bottom: _height + 10,
-              left: _placeBubble(_share(target) * constraints.maxWidth, constraints.maxWidth),
+              left: _placeBubble(span.shareOf(target ?? position) * constraints.maxWidth, constraints.maxWidth),
               width: SeekPreviewImage.width,
-              child: _Bubble(position: target, previews: previews, chapters: chapters),
+              child: bubble,
             ),
         ],
       ),
@@ -142,9 +192,20 @@ class _Track extends StatelessWidget {
 }
 
 class _TrackPainter extends CustomPainter {
-  const _TrackPainter({required this.progress, required this.mark, required this.cuts, required this.hasFocus});
+  const _TrackPainter({
+    required this.first,
+    required this.last,
+    required this.progress,
+    required this.mark,
+    required this.cuts,
+    required this.hasFocus,
+  });
 
   static const _cutWidth = 3.0;
+
+  /// Between these there is something to watch.
+  final double first;
+  final double last;
 
   final double progress;
   final double mark;
@@ -158,7 +219,8 @@ class _TrackPainter extends CustomPainter {
     final thickness = hasFocus ? 9.0 : 7.0;
     final middle = size.height / 2;
     final line = Rect.fromLTWH(0, middle - thickness / 2, size.width, thickness);
-    Rect upTo(double share) => Rect.fromLTWH(0, line.top, size.width * share, thickness);
+    Rect between(double from, double to) =>
+        Rect.fromLTRB(size.width * from, line.top, size.width * max(from, to), line.bottom);
 
     canvas
       ..save()
@@ -168,9 +230,10 @@ class _TrackPainter extends CustomPainter {
       canvas.clipRect(Rect.fromLTWH(x - _cutWidth / 2, line.top, _cutWidth, thickness), clipOp: ui.ClipOp.difference);
     }
     canvas
-      ..drawRect(line, Paint()..color = const Color(0x66FFFFFF))
-      ..drawRect(upTo(max(progress, mark)), Paint()..color = Palette.accent.withValues(alpha: 0.45))
-      ..drawRect(upTo(min(progress, mark)), Paint()..color = Palette.accent)
+      ..drawRect(line, Paint()..color = const Color(0x33FFFFFF))
+      ..drawRect(between(first, last), Paint()..color = const Color(0x4DFFFFFF))
+      ..drawRect(between(first, max(progress, mark)), Paint()..color = Palette.accent.withValues(alpha: 0.45))
+      ..drawRect(between(first, min(progress, mark)), Paint()..color = Palette.accent)
       ..restore();
     if (hasFocus) {
       canvas.drawCircle(Offset(size.width * mark, middle), 11, Paint()..color = Palette.focus);
@@ -179,16 +242,21 @@ class _TrackPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrackPainter old) =>
-      old.progress != progress || old.mark != mark || old.hasFocus != hasFocus || old.cuts.length != cuts.length;
+      old.first != first ||
+      old.last != last ||
+      old.progress != progress ||
+      old.mark != mark ||
+      old.hasFocus != hasFocus ||
+      old.cuts.length != cuts.length;
 }
 
-/// What is at the mark: a picture when there is one, the time, and the chapter.
+/// What is at the mark: a picture when there is one, and [text].
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.position, required this.previews, required this.chapters});
+  const _Bubble({required this.text, required this.position, required this.previews});
 
+  final String text;
   final Duration position;
   final SeekPreviews? previews;
-  final List<Chapter> chapters;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -204,12 +272,7 @@ class _Bubble extends StatelessWidget {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-        child: Text(
-          [formatClock(position), ?chapters.elementAtOrNull(max(0, chapters.indexAt(position)))?.name].join('   '),
-          style: TextStyles.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        child: Text(text, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     ],
   );

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:client/app.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
+import 'package:client/platform/shared/playlist_relay.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/scope.dart';
 import 'package:client/screens/home_shell.dart';
@@ -49,7 +50,7 @@ class _PrintLogger implements Logger {
 
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
-/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 open:<item id> shot:films"
+/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 open:<item id> play:<item id>"
 /// `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs.
 void main() {
@@ -134,6 +135,9 @@ void main() {
         case 'run':
           final result = await Process.run('sh', ['-c', environment[rest.first]!]);
           stdout.write('${result.stdout}${result.stderr}');
+        case 'play':
+          final session = tester.widget<SessionScope>(find.byType(SessionScope)).session;
+          await session.player.play(await session.library.getItem(rest.first));
         case 'texts':
           stdout.writeln(tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).join(' | '));
         case _:
@@ -150,6 +154,9 @@ void main() {
 }
 
 class LookPlatform extends FakePlatform {
+  @override
+  final PlaylistRelay relay = LoopbackRelay();
+
   @override
   final player = _ClockPlayer();
 

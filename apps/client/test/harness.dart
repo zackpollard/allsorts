@@ -322,6 +322,15 @@ class TestContext {
     await tester.runAsync(() => saveScreen('$folder/$name.png'));
   }
 
+  Session get session => tester.widget<SessionScope>(find.byType(SessionScope)).session;
+
+  /// Plays something without looking for it first.
+  Future<void> play(Map<String, Object?> item, {Duration from = Duration.zero}) async {
+    server.answers.putIfAbsent('GET /Items/${item['Id']}', () => item);
+    unawaited(session.player.play(BaseItemDto(item), from: from));
+    await settle();
+  }
+
   /// Long enough for the delays in our own code, without waiting for endless spinners.
   Future<void> settle([Duration duration = const Duration(seconds: 1)]) async {
     for (var i = 0; i < 10; i++) {

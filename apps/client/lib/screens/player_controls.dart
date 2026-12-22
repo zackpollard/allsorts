@@ -66,7 +66,7 @@ class PlayerControls extends StatelessWidget {
           ),
           SizedBox(
             height: _timelineRoom,
-            child: isReady && !player.playback.state.value.isLive
+            child: isReady && player.playback.canSeek
                 ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode)
                 : null,
           ),
@@ -135,7 +135,7 @@ class _ClockState extends State<_Clock> {
     builder: (context, position) {
       final state = widget.playback.state.value;
       final now = ServicesScope.of(context).now();
-      final left = state.duration - position;
+      final left = state.isLive ? Duration.zero : TimelineSpan.of(widget.playback, now: now).end - position;
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(

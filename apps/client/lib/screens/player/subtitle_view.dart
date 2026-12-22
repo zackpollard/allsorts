@@ -10,8 +10,7 @@ class SubtitleView extends StatelessWidget {
     super.key,
     required this.text,
     required this.preferences,
-    this.bottomInset = margin,
-    this.rightInset = 0,
+    this.insets = const EdgeInsets.only(bottom: margin),
   });
 
   /// Room between the words and the edge of the screen.
@@ -22,11 +21,8 @@ class SubtitleView extends StatelessWidget {
   final SubtitleText text;
   final PersonPreferences preferences;
 
-  /// Room taken by whatever else is at the bottom.
-  final double bottomInset;
-
-  /// Room taken by a menu at the side.
-  final double rightInset;
+  /// Room taken by whatever else is at the bottom, and by a menu at the side.
+  final EdgeInsets insets;
 
   @override
   Widget build(BuildContext context) => ObserveAll(
@@ -41,9 +37,9 @@ class SubtitleView extends StatelessWidget {
     builder: (context) {
       final style = subtitleStyle(preferences);
       final background = preferences.subtitleBackground.value;
-      final sides = rightInset == 0 ? _sides : _sidesBesideMenu;
+      final sides = insets.horizontal == 0 ? _sides : _sidesBesideMenu;
       return Padding(
-        padding: EdgeInsets.fromLTRB(sides, margin, sides + rightInset, bottomInset),
+        padding: insets + EdgeInsets.fromLTRB(sides, margin, sides, 0),
         child: Stack(
           fit: StackFit.expand,
           children: [

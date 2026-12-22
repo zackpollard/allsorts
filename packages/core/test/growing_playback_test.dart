@@ -4,8 +4,8 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
-import 'live_tv_context.dart' show HeldTimers;
 import 'playback_test.dart' show TestContext;
 
 const _growing = {
@@ -61,6 +61,17 @@ void main() {
 
     expect(ctx.player.current.uri.host, 'server');
     expect(ctx.sut.state.value.isLive, isTrue);
+  });
+
+  test('shows a channel at the normal speed, whatever was chosen for the video before', () async {
+    final ctx = newContext();
+    await ctx.sut.setSpeed(1.5);
+
+    await ctx.sut.start(_channel);
+    await ctx.advance(at(1));
+
+    expect(ctx.player.current.log, isNot(contains(startsWith('speed'))));
+    expect(ctx.sut.state.value.speed, 1.5);
   });
 
   test('jumps to where there is something, and no further', () async {

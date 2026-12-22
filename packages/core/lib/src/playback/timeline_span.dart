@@ -1,0 +1,48 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'playback.dart';
+
+/// When a broadcast begins and ends.
+typedef ProgrammeTimes = ({DateTime start, DateTime end});
+
+/// The time a timeline covers, counted from the start of the video. For a broadcast that is as long as the
+/// programme takes, whatever there is of it so far.
+class TimelineSpan {
+  const TimelineSpan({this.start = Duration.zero, required this.end});
+
+  /// Of the video that plays. [programme] is the one the picture belongs to, and is only needed for a channel.
+  factory TimelineSpan.of(Playback playback, {required DateTime now, ProgrammeTimes? programme}) {
+    final state = playback.state.value;
+    final reach = playback.reach.value;
+    if (!state.isGrowing) {
+      return TimelineSpan(end: state.duration);
+    }
+
+    final times = programme ?? (state.isLive ? null : _timesOf(state.item));
+    if (times == null || !playback.isComingIn || reach == Duration.zero) {
+      return TimelineSpan(end: reach);
+    }
+
+    // When the video was started, which may have been before or during the programme.
+    final startedAt = now.subtract(reach);
+    final end = times.end.difference(startedAt);
+    return state.isLive
+        ? TimelineSpan(start: times.start.difference(startedAt), end: end)
+        // What a recording missed at first never comes. The end may move, when a programme runs late.
+        : TimelineSpan(end: end > reach ? end : reach);
+  }
+
+  static ProgrammeTimes? _timesOf(BaseItemDto? item) => switch (item) {
+    BaseItemDto(startDate: final DateTime start, endDate: final DateTime end) => (start: start, end: end),
+    _ => null,
+  };
+
+  final Duration start;
+  final Duration end;
+
+  /// How far along the line something is, from 0 to 1.
+  double shareOf(Duration position) {
+    final length = end - start;
+    return length <= Duration.zero ? 0 : ((position - start).inMilliseconds / length.inMilliseconds).clamp(0, 1);
+  }
+}

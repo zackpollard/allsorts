@@ -3,12 +3,15 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'growing_session_test.dart' show FakeRelay;
+import 'live_tv_context.dart' show LiveTvContext, newChannel;
 import 'queue_player_test.dart' show TestContext, newItem;
 
 void main() {
   late TestContext ctx;
   late HeldTimers timers;
   late Scrubber sut;
+  late Playback playback;
   setUp(() async {
     ctx = TestContext();
     timers = HeldTimers();
@@ -100,5 +103,73 @@ void main() {
 
     expect(ctx.playing, 'e2');
     expect(ctx.player.current.log, isNot(contains(startsWith('seek'))));
+  });
+
+  group('in a video that is still coming in', () {
+    /// Five minutes have come in, and someone is [behind] what is broadcast now.
+    Future<void> tuneIn({required Duration behind, PlaylistRelay? relay}) async {
+      final live = LiveTvContext(relay: relay);
+      sut = Scrubber(player: live.queuePlayer, profile: live.profile);
+      await live.queuePlayer.play(BaseItemDto(newChannel(1)));
+      await live.queuePlayer.tick();
+      live.player.current.position = const Duration(minutes: 5) - behind;
+      await live.queuePlayer.tick();
+      live.player.current.log.clear();
+      playback = live.queuePlayer.playback;
+    }
+
+    FakeRelay newRelay() => FakeRelay()..seconds = List.filled(100, 3);
+
+    test('stops at what is broadcast now, and says so', () async {
+      await timers.run(() async {
+        await tuneIn(behind: const Duration(minutes: 1), relay: newRelay());
+
+        sut.move(1);
+        expect((seconds(), sut.isAtLive), (4 * 60 + 30, false));
+        sut
+          ..move(1)
+          ..move(1);
+
+        expect((seconds(), sut.isAtLive), (5 * 60, true));
+        sut.move(-1);
+        expect((seconds(), sut.isAtLive), (4 * 60 + 50, false));
+      });
+    });
+
+    test('goes to what is broadcast by the time the hand rests', () async {
+      await timers.run(() async {
+        await tuneIn(behind: const Duration(minutes: 1), relay: newRelay());
+        sut
+          ..move(1)
+          ..move(1);
+        playback.reach.value += const Duration(seconds: 9);
+
+        sut.confirm();
+
+        expect(playback.position.value, const Duration(minutes: 5, seconds: 9));
+      });
+    });
+
+    test('leaves the picture alone when that is what it shows already', () async {
+      await timers.run(() async {
+        await tuneIn(behind: const Duration(seconds: 12), relay: newRelay());
+
+        sut.move(1);
+        expect(sut.isAtLive, isTrue);
+        sut.confirm();
+
+        expect(playback.position.value, const Duration(minutes: 4, seconds: 48));
+      });
+    });
+
+    test('goes nowhere on a device that cannot follow', () async {
+      await timers.run(() async {
+        await tuneIn(behind: const Duration(minutes: 1));
+
+        sut.move(-1);
+
+        expect(sut.target.value, isNull);
+      });
+    });
   });
 }

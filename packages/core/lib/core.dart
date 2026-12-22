@@ -80,6 +80,7 @@ export 'src/playback/still_watching.dart';
 export 'src/playback/subtitle_search.dart';
 export 'src/playback/subtitles.dart';
 export 'src/playback/theme_player.dart';
+export 'src/playback/timeline_span.dart';
 export 'src/playback/track_memory.dart';
 export 'src/playback/video_extras.dart';
 export 'src/playback/viewing_settings.dart';
