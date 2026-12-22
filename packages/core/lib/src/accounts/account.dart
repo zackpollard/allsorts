@@ -145,18 +145,18 @@ class AccountStore {
   void leave(Absence absence) => _absences[absence] = _now();
 
   /// Someone is there. After a while it may be someone else, so this asks who is watching, as at the start. Returns
-  /// whether it does. While something plays, whoever put it on was there all along.
+  /// whether it does. While something plays, whoever put it on is taken to be there for much longer.
   bool comeBack(Absence absence, {bool isPlaying = false}) {
     final since = _absences.remove(absence);
     final person = find(active.value?.id);
-    if (since == null || person == null || isPlaying) {
+    if (since == null || person == null) {
       return false;
     }
 
     final limit = switch (absence) {
       Absence.outOfSight when person.pin != null => lockedReturnLimit,
       Absence.outOfSight when _isOneOfSeveral => visitLimit,
-      Absence.idle when person.pin != null => visitLimit,
+      Absence.idle when person.pin != null => isPlaying ? playingVisitLimit : visitLimit,
       _ => null,
     };
     // A clock that was set meanwhile says nothing about how long it was.

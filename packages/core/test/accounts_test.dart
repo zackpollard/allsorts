@@ -318,9 +318,21 @@ void main() {
         await sut.signIn(newAccount());
         await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
         sut.leave(Absence.idle);
-        now = now.add(visit);
+        now = now.add(const Duration(hours: 3));
 
         expect(sut.comeBack(Absence.idle, isPlaying: true), isFalse);
+      });
+
+      test('asks for a PIN in the morning when the music went on all night', () async {
+        var now = DateTime(2026, 12, 22, 23);
+        final sut = AccountStore(MemoryStore(), now: () => now);
+        await sut.signIn(newAccount());
+        await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
+        sut.leave(Absence.idle);
+        now = now.add(const Duration(hours: 9));
+
+        expect(sut.comeBack(Absence.idle, isPlaying: true), isTrue);
+        expect(sut.active.value, isNull);
       });
     });
 
