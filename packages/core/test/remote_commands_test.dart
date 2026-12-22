@@ -267,6 +267,18 @@ void main() {
         expect(ctx.playing.playing, 'e1');
       });
 
+      test('$command says so when nothing of it may be played', () async {
+        final ctx = await _newContext();
+        ctx.server.answers['GET /Items'] = {'Items': <Object>[]};
+
+        await ctx.play({
+          'ItemIds': ['hidden'],
+          'PlayCommand': command,
+        });
+
+        expect(ctx.screen.log, ['explain notAllowed']);
+      });
+
       test('$command plays when nothing does', () async {
         final ctx = await _newContext();
 

@@ -225,6 +225,11 @@ class RemoteCommands {
 
   Future<void> _add(List<String> ids, {required bool isNext}) async {
     final items = await _library.getItems([...ids.take(queueLimit)]);
+    if (items.isEmpty) {
+      _screen?.explain(RemoteProblem.notAllowed);
+      return;
+    }
+
     if (_player.isIdle && _player.director == null) {
       return _player.playAll(items);
     }
