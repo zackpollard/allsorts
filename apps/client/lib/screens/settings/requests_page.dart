@@ -100,12 +100,14 @@ class _RequestsPageState extends State<RequestsPage> {
   }
 
   Future<_Content> _describeConnection(Uri url) async {
+    // Whoever asked may have left by the time it does not answer.
+    final logger = ServicesScope.of(context).logger;
     final connected = t('requests_connected', {'name': _name, 'address': _describeAddress(url)});
     try {
       await _seerr.refreshPerson();
       return (detail: null, text: [connected, ...await _describeRights()].join('\n'), rows: [_leaveRow]);
     } on Exception catch (error) {
-      ServicesScope.of(context).logger.debug('Requests do not answer: $error');
+      logger.debug('Requests do not answer: $error');
       return (
         detail: null,
         text: '$connected\n${describeError(error)}.',

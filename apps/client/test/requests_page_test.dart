@@ -215,6 +215,19 @@ void main() {
       });
     }
 
+    testWidgets('someone can leave before it has turned out to be away', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await start(tester, answers: {_public: answer});
+
+      await ctx.back();
+      answer.completeError(const ServerUnreachable('silent'));
+      await ctx.settle();
+
+      expect(find.byType(RequestsPage), findsNothing);
+      expect(tester.takeException(), isNull);
+      await ctx.finish();
+    });
+
     testWidgets('says that it is away, tries again, and takes another address', (tester) async {
       final ctx = await start(tester, answers: {_public: const ServerUnreachable('silent')});
 
