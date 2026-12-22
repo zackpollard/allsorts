@@ -44,15 +44,14 @@ class ShownRanges {
     }
 
     final (:bright, :pale) = _seen.value;
-    _seen.value = isBright
-        ? (bright: {...bright, kind}, pale: pale)
-        : (
-            bright: bright,
-            pale: {
-              ...pale,
-              kind: {...?pale[kind], source.id!},
-            },
-          );
+    final others = {...?pale[kind]}..remove(source.id);
+    _seen.value = (
+      bright: isBright ? {...bright, kind} : bright,
+      pale: {
+        ...pale,
+        kind: {...others, if (!isBright) source.id!},
+      },
+    );
   }
 
   /// Null for a video without HDR.

@@ -15,6 +15,7 @@ import 'reporter.dart';
 import 'shown_ranges.dart';
 import 'subtitles.dart';
 import 'track_memory.dart';
+import 'video_extras.dart';
 
 enum PlaybackPhase { loading, playing, paused, ended, failed, stopped }
 
@@ -23,6 +24,9 @@ enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesSlow, subtitlesF
 /// What is known about a video in HDR on this screen.
 enum _HdrLook {
   unknown,
+
+  /// Without HDR so far. A screen can take a moment to change, so it is asked again before that is believed.
+  doubtful,
   asMade,
 
   /// Without HDR, so the server converts it.
@@ -165,6 +169,12 @@ class Playback {
 
   Delivery _delivery = Delivery.original;
   _HdrLook _look = _HdrLook.unknown;
+
+  /// How much of the video was seen since it was opened, last moved, or last checked for HDR.
+  Duration _moved = Duration.zero;
+
+  /// Versions the server could not convert, so that nobody waits for that again.
+  final _keptPale = <String?>{};
   Duration _openedAt = Duration.zero;
   DateTime? _startedAt;
   Duration? _seekTarget;
@@ -273,7 +283,7 @@ class Playback {
   /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
   Delivery _firstDelivery(BaseItemDto? item, MediaSourceInfo? source) {
     if (_look == _HdrLook.unknown && (_ranges?.isPale(source) ?? false)) {
-      _look = _HdrLook.converted;
+      _look = _keptPale.contains(source?.id) ? _HdrLook.accepted : _HdrLook.converted;
     }
     if (_look == _HdrLook.converted) {
       return Delivery.converted;
@@ -358,6 +368,7 @@ class Playback {
     final isKnown = isLive || last > Duration.zero;
     final clamped = target < Duration.zero ? Duration.zero : (isKnown && target > last ? last : target);
     position.value = clamped;
+    _moved = Duration.zero;
     _seeks++;
     _showSubtitle();
     if (!_isStarted) {
@@ -513,6 +524,9 @@ class Playback {
   Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
     _measuredBitrate = measuredBitrate;
     _set(maxBitrate: () => maxBitrate);
+    if (_look == _HdrLook.asMade) {
+      _look = _HdrLook.unknown;
+    }
     _beginAtBest(state.value.item, state.value.source);
     return _open();
   }
@@ -616,6 +630,7 @@ class Playback {
     }
 
     if (current != null && seeks == _seeks && current != position.value) {
+      _moved += current - position.value;
       position.value = current;
       _watched += _now().difference(_movedAt!);
       _movedAt = _now();
@@ -637,29 +652,51 @@ class Playback {
   /// Has the video converted when it is in HDR but the screen is not. The server knows how to make that look right.
   Future<void> _checkLook(PlayerSession session) async {
     final source = state.value.source;
-    final isDue = _now().difference(_startedAt!) >= rangeCheckAfter;
-    final isAsMade = _plan?.method == PlayMethod.directPlay;
-    if (_ranges == null || _look != _HdrLook.unknown || !isDue || !isAsMade || !ShownRanges.isHdr(source)) {
+    final isOpen = _look == _HdrLook.unknown || _look == _HdrLook.doubtful;
+    if (_ranges == null || !isOpen || _moved < rangeCheckAfter || !ShownRanges.isHdr(source)) {
+      return;
+    }
+
+    _moved = Duration.zero;
+    final shown = await session.getShownRange();
+    if (session != _session) {
+      return;
+    }
+
+    if (shown != VideoRangeType.sdr) {
+      _look = _HdrLook.asMade;
+      if (shown != null) {
+        _ranges.learn(source!, isBright: true);
+      }
+      return;
+    }
+
+    if (_look == _HdrLook.unknown) {
+      _look = _HdrLook.doubtful;
       return;
     }
 
     _look = _HdrLook.asMade;
-    final shown = await session.getShownRange();
-    if (shown == null || session != _session) {
+    if (!await _isPictureKept() || session != _session) {
       return;
     }
 
-    final isBright = shown != VideoRangeType.sdr;
-    _ranges.learn(source!, isBright: isBright);
-    if (isBright) {
-      return;
-    }
-
+    _ranges.learn(source!, isBright: false);
     _logger.debug('Shown without HDR, so the server converts it');
     _look = _HdrLook.converted;
     _delivery = Delivery.converted;
     _notices.add(PlaybackNotice.deliveryChanged);
     await _open();
+  }
+
+  /// Whether the server leaves the picture alone. It does while it only changes the sound or the wrapping.
+  Future<bool> _isPictureKept() async {
+    if (_plan?.method == PlayMethod.directPlay) {
+      return true;
+    }
+
+    final conversion = await VideoExtras(client: _client, logger: _logger).getConversion();
+    return conversion?.isVideoDirect ?? false;
   }
 
   /// A pale picture is better than none.
@@ -668,6 +705,7 @@ class Playback {
       return false;
     }
 
+    _keptPale.add(state.value.source?.id);
     _look = _HdrLook.accepted;
     _delivery = _firstDelivery(state.value.item, state.value.source);
     return true;
@@ -951,7 +989,7 @@ class Playback {
     _plan = null;
     _events = null;
     _isStarted = false;
-    _watched = Duration.zero;
+    _watched = _moved = Duration.zero;
     _seekTarget = null;
     _isCatchingUp = false;
     isSeeking.value = false;
@@ -1001,6 +1039,13 @@ class Playback {
     final patience = _watched >= provenAfter ? stallLimit : _patience;
     if (stoodStill < patience) {
       return;
+    }
+
+    // A smaller picture may be within the reach of a slow server. If not, it is no help.
+    if (_stallBitrate != null && _acceptLook()) {
+      _stallBitrate = null;
+      _notices.add(PlaybackNotice.deliveryChanged);
+      return _open();
     }
 
     final lower = _findLowerQuality();

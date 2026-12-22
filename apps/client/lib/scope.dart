@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'components/toasts.dart';
+import 'constants.dart';
 import 'i18n.dart';
 import 'icons.dart';
 import 'platform/platform.dart';
@@ -21,7 +22,7 @@ class Services {
     this.now = DateTime.now,
   }) {
     preferences = DevicePreferences(platform.store);
-    shownRanges = ShownRanges(platform.store, software: platform.software);
+    shownRanges = ShownRanges(platform.store, software: '${platform.software} $appVersion');
     idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.leave(Absence.idle));
     accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: now);
   }

@@ -540,20 +540,32 @@ void main() {
     late MemoryStore store;
     setUp(() => store = MemoryStore());
 
-    TestContext given({VideoRangeType? shown, Map<String, Object?> video = vp9, String software = '1'}) => TestContext(
+    TestContext given({
+      VideoRangeType? shown,
+      Map<String, Object?> video = vp9,
+      String software = '1',
+      bool isDirect = true,
+    }) => TestContext(
       video: video,
+      isDirect: isDirect,
       ranges: ShownRanges(store, software: software),
     )..player.shownRange = shown;
+
+    /// Long enough for the screen to be asked twice.
+    Future<void> watch(TestContext ctx) async {
+      await ctx.advance(const Duration(seconds: 2));
+      await ctx.advance(const Duration(seconds: 2));
+    }
 
     test('is converted from where it was when the screen shows it without HDR', () async {
       final ctx = given(shown: VideoRangeType.sdr);
       await ctx.sut.start(ctx.item, from: _minute);
 
-      await ctx.advance(const Duration(seconds: 2));
+      await watch(ctx);
 
       expect(ctx.player.sessions, hasLength(2));
       expect(ctx.player.current.isConverted, isTrue);
-      expect(ctx.player.current.log, contains('seek 62'));
+      expect(ctx.player.current.log, contains('seek 64'));
       expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('AllowVideoStreamCopy', false));
       expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
     });
@@ -567,8 +579,7 @@ void main() {
         final ctx = given(shown: shown, video: video);
         await ctx.sut.start(ctx.item);
 
-        await ctx.advance(const Duration(seconds: 2));
-        await ctx.advance(const Duration(seconds: 2));
+        await watch(ctx);
 
         expect(ctx.player.sessions, hasLength(1));
         expect(ctx.notices, isEmpty);
@@ -578,7 +589,7 @@ void main() {
     test('is converted at once the next time', () async {
       final first = given(shown: VideoRangeType.sdr);
       await first.sut.start(first.item);
-      await first.advance(const Duration(seconds: 2));
+      await watch(first);
 
       final ctx = given(shown: VideoRangeType.sdr);
       await ctx.sut.start(ctx.item);
@@ -589,11 +600,11 @@ void main() {
     test('is tried again after an update of the device', () async {
       final first = given(shown: VideoRangeType.sdr);
       await first.sut.start(first.item);
-      await first.advance(const Duration(seconds: 2));
+      await watch(first);
 
       final ctx = given(shown: VideoRangeType.hdr10, software: '2');
       await ctx.sut.start(ctx.item);
-      await ctx.advance(const Duration(seconds: 2));
+      await watch(ctx);
 
       expect(ctx.player.sessions.single.isConverted, isFalse);
     });
@@ -607,8 +618,8 @@ void main() {
       ]);
       await ctx.sut.start(ctx.item);
 
-      await ctx.advance(const Duration(seconds: 2));
-      await ctx.advance(const Duration(seconds: 2));
+      await watch(ctx);
+      await watch(ctx);
 
       expect(ctx.phase, PlaybackPhase.playing);
       expect(ctx.player.sessions, hasLength(2));
@@ -620,11 +631,132 @@ void main() {
       await ctx.sut.start(ctx.item);
       ctx.player.failures.add('Not supported format');
 
-      await ctx.advance(const Duration(seconds: 2));
+      await watch(ctx);
       await ctx.settle();
 
       expect(ctx.phase, PlaybackPhase.playing);
       expect(ctx.player.current.isConverted, isFalse);
+    });
+
+    group('is not taken for pale', () {
+      const still = Duration(seconds: 2);
+      const moment = Duration(milliseconds: 100);
+
+      for (final (name, begin) in <(String, Future<void> Function(TestContext))>[
+        (
+          'while the picture has yet to move',
+          (ctx) async {
+            await ctx.advance(still, isMoving: false);
+            await ctx.advance(still, isMoving: false);
+          },
+        ),
+        (
+          'when it has only just moved after that',
+          (ctx) async {
+            await ctx.advance(still, isMoving: false);
+            await ctx.advance(moment);
+            await ctx.advance(still, isMoving: false);
+          },
+        ),
+        (
+          'right after a pause at the start',
+          (ctx) async {
+            await ctx.sut.pause();
+            ctx.now = ctx.now.add(still);
+            await ctx.sut.play();
+            await ctx.advance(moment);
+            await ctx.advance(moment);
+          },
+        ),
+        (
+          'right after a jump',
+          (ctx) async {
+            await ctx.advance(moment * 9);
+            await ctx.sut.seekTo(_minute);
+            await ctx.advance(moment);
+            await ctx.advance(moment);
+          },
+        ),
+      ]) {
+        test(name, () async {
+          final ctx = given(shown: VideoRangeType.sdr);
+          await ctx.sut.start(ctx.item);
+
+          await begin(ctx);
+
+          expect(ctx.player.sessions, hasLength(1));
+          expect(store.values, isEmpty);
+        });
+      }
+
+      test('when the screen takes a moment to change', () async {
+        final ctx = given(shown: VideoRangeType.sdr);
+        await ctx.sut.start(ctx.item);
+        await ctx.advance(still);
+        ctx.player.shownRange = VideoRangeType.hdr10;
+
+        await watch(ctx);
+
+        expect(ctx.player.sessions, hasLength(1));
+        expect(ShownRanges(store, software: '1').isPale(ctx.sut.state.value.source), isFalse);
+      });
+    });
+
+    for (final (what, isCopied) in [('is converted', true), ('stays as it is', false)]) {
+      test('$what when the server ${isCopied ? 'only repackaged' : 'already converted'} it', () async {
+        final ctx = given(shown: VideoRangeType.sdr, isDirect: false);
+        ctx.server.answers['GET /Sessions'] = [
+          {
+            'TranscodingInfo': {'IsVideoDirect': isCopied},
+          },
+        ];
+        await ctx.sut.start(ctx.item);
+
+        await watch(ctx);
+
+        expect(ctx.player.sessions, hasLength(isCopied ? 2 : 1));
+        expect(store.values, isCopied ? isNotEmpty : isEmpty);
+      });
+    }
+
+    test('is checked again at another quality', () async {
+      final ctx = given(shown: VideoRangeType.sdr, isDirect: false);
+      ctx.server.answers['GET /Sessions'] = [
+        {
+          'TranscodingInfo': {'IsVideoDirect': false},
+        },
+      ];
+      await ctx.sut.start(ctx.item);
+      await watch(ctx);
+
+      ctx.server.answers['GET /Sessions'] = [
+        {
+          'TranscodingInfo': {'IsVideoDirect': true},
+        },
+      ];
+      await ctx.sut.setMaxBitrate(null);
+      await watch(ctx);
+
+      expect(ctx.player.sessions, hasLength(3));
+      expect(store.values, isNotEmpty);
+    });
+
+    test('goes back to how it was made when the server is too slow to convert it, and stays so', () async {
+      final ctx = given(shown: VideoRangeType.sdr);
+      await ctx.sut.start(ctx.item);
+      await watch(ctx);
+
+      await ctx.advance(stallLimit, isMoving: false);
+      expect(ctx.player.current.isConverted, isTrue, reason: 'a smaller picture may do');
+      await ctx.advance(stallLimit, isMoving: false);
+      expect(ctx.player.current.isConverted, isFalse);
+
+      await watch(ctx);
+      await ctx.sut.start(ctx.item);
+      await watch(ctx);
+
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.player.sessions, hasLength(5));
     });
   });
 
@@ -654,6 +786,14 @@ void main() {
         ..learn(source('c'), isBright: true);
 
       expect((sut.isPale(source('a')), sut.isPale(source('d'))), (true, false));
+    });
+
+    test('takes back what it learnt about a video that has HDR after all', () {
+      sut
+        ..learn(source('a'), isBright: false)
+        ..learn(source('a'), isBright: true);
+
+      expect(sut.isPale(source('a')), isFalse);
     });
   });
 

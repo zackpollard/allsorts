@@ -120,7 +120,7 @@ These libraries are not part of the public API, so nothing depends on them:
 
 - The answers count only when the library knows HEVC and AAC and refuses a codec that does not exist.
 - If the app does not survive asking twice, it stops asking until the TV's software changes.
-- Without answers the app goes by what Samsung publishes for all TVs since 2021, limited by the width of the screen, and assumes HDR. The check while playing then finds what was wrong.
+- Without answers the app goes by what Samsung publishes for all TVs since 2021, limited by the width of the screen, and assumes HDR. A Full HD screen is sent Full HD. The check while playing then finds what was wrong.
 
 A few things cannot be asked for, or the TV answers them wrongly. They are fixed in `tizen_capabilities.dart`:
 
@@ -130,8 +130,8 @@ A few things cannot be asked for, or the TV answers them wrongly. They are fixed
 | Dolby Vision 5 is accepted and shown with wrong colours, in HEVC and AV1. Samsung TVs have no Dolby Vision | Always converted |
 | Dolby Vision 7, 8, 10.1 and 10.4 show their HDR10, HDR10+ or HLG part | Played as they are |
 | MP4 files labelled `dvh1` or `dvhe` are refused | The server repackages them and leaves the video alone |
-| HDR10 in VP9 plays in pale, ordinary colours | Found while playing and converted. This may be different on other models |
-| HEVC with full colour (4:4:4) is accepted and does not play | The app steps down as for any failure |
+| HDR10 in VP9 plays in pale, ordinary colours | Found while playing and converted. The screen is asked twice, a second of video apart. This may be different on other models |
+| HEVC with full colour (4:4:4) is accepted and does not play | Always converted |
 | Containers | The list Samsung publishes |
 
 The server converts HDR to ordinary colours well only when tone mapping is turned on for its graphics chip. It is off by default there, and Dolby Vision 5 then comes out in green and purple. When the server converts Dolby Vision 5 it marks the picture as full range, which the TV overlooks: the contrast is slightly too strong.
@@ -226,7 +226,7 @@ HDR and live TV were checked the same day, with the whole app and, for the kinds
 | Check | Result |
 | --- | --- |
 | HDR10, HDR10+ and HLG in HEVC and AV1, Dolby Vision 7, 8, 10.1 and 10.4 | Played untouched, and the TV reports the right kind of HDR |
-| HDR10 in VP9 | Noticed as pale after a second and converted. The second time it is converted at once |
+| HDR10 in VP9 | Noticed as pale within 2 to 3 seconds and converted. The second time it is converted at once |
 | Dolby Vision 5 | Converted, in the right colours |
 | Dolby Vision 7 with TrueHD | Only the sound is converted |
 | Typing 3 and 10-2 over a channel, and 5 in the guide | Goes to channels 3, 10.2 and 5. The keys were sent by the PC |
