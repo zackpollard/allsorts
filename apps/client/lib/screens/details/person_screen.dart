@@ -8,6 +8,7 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/reading_page.dart';
 import '../../components/section_column.dart';
 import '../../format.dart';
@@ -42,11 +43,15 @@ class PersonScreen extends StatelessWidget {
         builder: (context, person) => LoadView(
           reloadOn: revision,
           load: () => session.people.getWork(personId),
-          placeholder: _PersonView(person: person, work: const []),
+          placeholder: _PersonView(
+            person: person,
+            work: const [],
+            instead: (node) => LoadingPanel(focusNode: node),
+          ),
           onFailure: (_, error, retry) => _PersonView(
             person: person,
             work: const [],
-            failure: _failureSection(error, onRetry: retry),
+            instead: (node) => ErrorPanel(message: describeError(error), focusNode: node, onRetry: retry),
           ),
           builder: (_, work) => _PersonView(person: person, work: work),
         ),
@@ -55,20 +60,14 @@ class PersonScreen extends StatelessWidget {
   }
 }
 
-/// Below who they are, in the place of what they are in.
-Section _failureSection(Object error, {required VoidCallback onRetry}) => Section(
-  id: 'failure',
-  height: 200,
-  builder: (node, {required isAutofocused}) =>
-      ErrorPanel(message: describeError(error), focusNode: node, onRetry: onRetry),
-);
-
 class _PersonView extends StatelessWidget {
-  const _PersonView({required this.person, required this.work, this.failure});
+  const _PersonView({required this.person, required this.work, this.instead});
 
   final BaseItemDto person;
   final List<Work> work;
-  final Section? failure;
+
+  /// In the place of what they are in, as long as that is not known.
+  final Widget Function(FocusNode node)? instead;
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +86,11 @@ class _PersonView extends StatelessWidget {
           ),
         ?moreAction(context, person),
       ],
-      sections: [?failure, for (final part in work) _section(context, part)],
+      sections: [
+        if (instead case final build?)
+          Section(id: 'instead', height: 200, builder: (node, {required isAutofocused}) => build(node)),
+        for (final part in work) _section(context, part),
+      ],
     );
   }
 

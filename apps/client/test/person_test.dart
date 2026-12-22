@@ -88,6 +88,29 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('keeps the remote in the place of their films while it tries again', (tester) async {
+    final ctx = await _open(tester);
+    ctx.server.answers['GET /Items'] = 500;
+    await ctx.press([select]);
+    await ctx.press([down]);
+    Future<Completer<Object?>> tryAgain() async {
+      final slow = ctx.server.answers['GET /Items'] = Completer<Object?>();
+      await ctx.press([select]);
+      expect(find.text('Try again'), findsNothing);
+      return slow;
+    }
+
+    (await tryAgain()).completeError(const RequestRejected(500, ''));
+    await ctx.settle();
+    expect(ctx.isHighlighted('Try again'), isTrue);
+    (await tryAgain()).complete(newPage([newFilm(1)]));
+    await ctx.settle();
+
+    final focused = tester.widgetList<ItemCard>(find.byType(ItemCard)).where((card) => card.isFocused);
+    expect(focused.single.item.id, 'm1');
+    await ctx.finish();
+  });
+
   testWidgets('is there at once, and stays on the button when their films are found', (tester) async {
     final ctx = await _open(tester);
     final slow = ctx.server.answers['GET /Items'] = Completer<Object?>();
