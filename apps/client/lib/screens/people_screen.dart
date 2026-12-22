@@ -162,7 +162,8 @@ class _PeopleScreenState extends State<PeopleScreen> {
         : await _isAllowed(account);
     if (isSure && mounted) {
       _people.requestFocus();
-      await ServicesScope.of(context).signOut(account);
+      final session = SessionScope.maybeOf(context);
+      await (session?.account.id == account.id ? session!.signOut() : ServicesScope.of(context).signOut(account));
     }
   }
 

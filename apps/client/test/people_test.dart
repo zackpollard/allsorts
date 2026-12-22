@@ -263,6 +263,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('tells the server where it stopped before someone is removed', (tester) async {
+      final ctx = await start(tester);
+      await ctx.choose('Manage people');
+
+      await ctx.press([down, right, select, select]);
+      expect(ctx.services.accounts.all.value.single.userName, 'Amy');
+
+      final told = [for (final request in ctx.server.requests) request.uri.path];
+      expect(told, contains('/Sessions/Playing/Stopped'));
+      expect(told.indexOf('/Sessions/Playing/Stopped'), lessThan(told.indexOf('/Sessions/Logout')));
+      await ctx.finish();
+    });
+
     testWidgets('leads back to it from managing people', (tester) async {
       final ctx = await start(tester);
 
