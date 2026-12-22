@@ -200,6 +200,14 @@ Future<void> _deleteAndLeave(BuildContext context, BaseItemDto item) async {
   }
 }
 
+/// The heart on a page about [item], which loads again once the server has taken the change.
+RowAction favoriteButton(BuildContext context, BaseItemDto item) => RowAction(
+  label: t('favorite'),
+  icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+  isOn: item.isFavorite,
+  onSelect: favoriteAction(context, item).onSelect,
+);
+
 /// The button that opens the menu of a page about [item]. Null when there would be nothing in it.
 RowAction? moreAction(BuildContext context, BaseItemDto item, {List<ItemAction> special = const []}) =>
     itemActions(context, item, special: special, pageId: item.id).isEmpty

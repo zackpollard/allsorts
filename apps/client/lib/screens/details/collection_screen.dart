@@ -97,14 +97,7 @@ class _CollectionView extends StatelessWidget {
             onSelect: () =>
                 unawaited(attempt(context, () => library.setPlayed(collection.id!, isPlayed: !collection.isPlayed))),
           ),
-        RowAction(
-          label: t('favorite'),
-          icon: collection.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-          isOn: collection.isFavorite,
-          onSelect: () => unawaited(
-            attempt(context, () => library.setFavorite(collection.id!, isFavorite: !collection.isFavorite)),
-          ),
-        ),
+        favoriteButton(context, collection),
         ?moreAction(context, collection),
       ],
       sections: [

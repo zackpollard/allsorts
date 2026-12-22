@@ -224,14 +224,7 @@ class _DetailsViewState extends State<_DetailsView> {
           onSelect: () =>
               unawaited(attempt(context, () => library.setPlayed(_version.id!, isPlayed: !_version.isPlayed))),
         ),
-      if (_item.canFavorite)
-        RowAction(
-          label: t('favorite'),
-          icon: _version.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-          isOn: _version.isFavorite,
-          onSelect: () =>
-              unawaited(attempt(context, () => library.setFavorite(_version.id!, isFavorite: !_version.isFavorite))),
-        ),
+      if (_item.canFavorite) favoriteButton(context, _version),
       ?moreAction(context, _version),
     ];
   }

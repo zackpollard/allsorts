@@ -15,7 +15,6 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
-import '../attempt.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
@@ -60,20 +59,13 @@ class _PersonView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final library = SessionScope.of(context).library;
     return DetailsPage(
       // People have none. Their portrait would be blown up to a chin.
       backdrop: work.expand((part) => part.items).map((item) => item.backdrop).nonNulls.firstOrNull,
       heading: (node) => _Heading(person: person, focusNode: node),
       canOpenHeading: person.overview?.isNotEmpty ?? false,
       actions: [
-        RowAction(
-          label: t('favorite'),
-          icon: person.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-          isOn: person.isFavorite,
-          onSelect: () =>
-              unawaited(attempt(context, () => library.setFavorite(person.id!, isFavorite: !person.isFavorite))),
-        ),
+        favoriteButton(context, person),
         if (work.isNotEmpty && canPlayItem(context, person))
           RowAction(
             label: t('shuffle'),
