@@ -301,12 +301,47 @@ class LiveTv {
     },
   );
 
-  Future<List<BaseItemDto>> getRunningRecordings() async => (await _client.liveTv.getRecordings(
-    isInProgress: true,
-    enableImageTypes: _cardImages,
-    imageTypeLimit: 1,
-    enableTotalRecordCount: false,
-  )).items;
+  Future<List<BaseItemDto>> getRunningRecordings() async {
+    final listed = await _client.liveTv.getRecordings(
+      isInProgress: true,
+      enableImageTypes: _cardImages,
+      imageTypeLimit: 1,
+      enableTotalRecordCount: false,
+    );
+    final timers = await _client.liveTv.getTimers(isActive: true);
+    final timerIds = {for (final recording in listed.items) recording.timerId};
+    final missing = timers.items.where(
+      (timer) => timer.status == RecordingStatus.inProgress && !timerIds.contains(timer.id),
+    );
+    return [...listed.items, ...(await Future.wait(missing.map(_findHiddenRecording))).nonNulls];
+  }
+
+  /// Recording the same film twice gives one title with two versions, and then the server lists only the first. Null
+  /// when the recording has only just begun.
+  Future<BaseItemDto?> _findHiddenRecording(TimerInfoDto timer) async {
+    final titles = await _client.library.getItems(
+      searchTerm: timer.name,
+      recursive: true,
+      mediaTypes: const [MediaType.video],
+      fields: const [ItemFields.mediaSources],
+      enableImages: false,
+      enableTotalRecordCount: false,
+      limit: pageSize,
+    );
+    for (final title in titles.items) {
+      for (final MediaSourceInfo(:id, :runTimeTicks) in title.mediaSources) {
+        if (id == null || id == title.id || runTimeTicks != null) {
+          continue;
+        }
+
+        final version = await _client.library.getItem(itemId: id);
+        if (version.timerId == timer.id) {
+          return version;
+        }
+      }
+    }
+    return null;
+  }
 
   /// The recording that is being made of [programme]. Null when there is none, not yet or not any more, or when it is
   /// not for this person to see.

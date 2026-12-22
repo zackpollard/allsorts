@@ -274,6 +274,38 @@ void main() {
       });
     }
 
+    test('of running recordings have one that the server hides, because the same was recorded before', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Recordings': {'Items': <Object>[]},
+          'GET /LiveTv/Timers': {
+            'Items': [
+              {'Id': 't1', 'Name': 'The Ferry', 'Status': 'InProgress'},
+              {'Id': 't2', 'Name': 'The News', 'Status': 'New'},
+            ],
+          },
+          'GET /Items': {
+            'Items': [
+              {
+                'Id': 'r1',
+                'Type': 'Movie',
+                'MediaSources': [
+                  {'Id': 'r1', 'RunTimeTicks': 6000000000},
+                  {'Id': 'r2'},
+                ],
+              },
+            ],
+          },
+          'GET /Items/r2': {'Id': 'r2', 'Type': 'Recording', 'Status': 'InProgress', 'TimerId': 't1'},
+        },
+      );
+
+      final running = await ctx.liveTv.getRunningRecordings();
+
+      expect(running.map((recording) => recording.id), ['r2']);
+      expect(ctx.server.to('/Items').single.uri.queryParameters, containsPair('searchTerm', 'The Ferry'));
+    });
+
     test('of finished recordings leave out those that are still being made', () async {
       final ctx = LiveTvContext(
         answers: {

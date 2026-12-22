@@ -81,6 +81,7 @@ class LiveTvContext {
         },
       },
       'POST /LiveTv/Programs': {'Items': <Object>[]},
+      'GET /LiveTv/Timers': {'Items': <Object>[]},
       'POST /Sessions/Playing': 204,
       'POST /Sessions/Playing/Progress': 204,
       'POST /Sessions/Playing/Stopped': 204,
