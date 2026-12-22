@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../accounts/profile.dart';
+import '../constants.dart';
+import '../library/paged_list.dart';
+import '../observable.dart';
+import '../ports.dart';
+import '../realtime/server_events.dart';
+import 'guide_settings.dart';
+import 'programme_query.dart';
+
+/// Channels, programmes and recordings, as the server has them.
+class LiveTv {
+  LiveTv({
+    required JellyfinClient client,
+    required String userId,
+    required Profile profile,
+    required ServerEvents events,
+    required Logger logger,
+    DateTime Function()? now,
+  }) : _client = client,
+       _userId = userId,
+       _profile = profile,
+       _logger = logger,
+       _now = now ?? DateTime.now,
+       settings = GuideSettings(profile) {
+    events.all.where((event) => _timerEvents.contains(event.type)).listen((_) => _changeSoon());
+    // Whatever was said while the line was down is lost.
+    events.isConnected.listen((isConnected) => isConnected ? _changeSoon() : null);
+  }
+
+  static const _timerEvents = {
+    SessionMessageType.timerCreated,
+    SessionMessageType.timerCancelled,
+    SessionMessageType.seriesTimerCreated,
+    SessionMessageType.seriesTimerCancelled,
+  };
+  static const _cardImages = [ImageType.primary, ImageType.thumb, ImageType.backdrop];
+  static const _cardFields = [ItemFields.channelInfo, ItemFields.channelImage];
+
+  final JellyfinClient _client;
+  final String _userId;
+  final Profile _profile;
+  final Logger _logger;
+  final DateTime Function() _now;
+  final GuideSettings settings;
+
+  /// Changes whenever something else may be recorded than before, so lists know to reload.
+  final revision = Observable(0);
+  Timer? _change;
+
+  /// How far this device's clock is behind the server's.
+  Duration _behind = Duration.zero;
+
+  bool get canRecord => _profile.policy?.enableLiveTvManagement ?? false;
+
+  /// The time on the server, which is what the guide goes by.
+  DateTime now() => _now().add(_behind);
+
+  /// The server only names what changed by numbers nobody else knows, and one rule for a series brings
+  /// hundreds of messages. So wait until it is quiet, then look again.
+  void _changeSoon() {
+    _change?.cancel();
+    _change = Timer(timerQuiet, markChanged);
+  }
+
+  void markChanged() => revision.value++;
+
+  /// How far ahead there can be a guide. Sets [now] by the server's clock too.
+  Future<DateTime> getGuideEnd() async {
+    final info = await _client.liveTv.getGuideInfo();
+    final offset = (info.startDate ?? now()).difference(_now());
+    _behind = offset.abs() < clockTolerance ? Duration.zero : offset;
+    return info.endDate ?? now().add(const Duration(days: 1));
+  }
+
+  PagedList<BaseItemDto> listChannels({ChannelFilter filter = ChannelFilter.all}) {
+    bool? only(ChannelFilter wanted) => filter == wanted ? true : null;
+    return PagedList(
+      pageSize: channelPageSize,
+      load: (start, limit) async {
+        final page = await _client.liveTv.getLiveTvChannels(
+          isFavorite: only(ChannelFilter.favorites),
+          isMovie: only(ChannelFilter.movies),
+          isSeries: only(ChannelFilter.series),
+          isSports: only(ChannelFilter.sports),
+          isKids: only(ChannelFilter.kids),
+          isNews: only(ChannelFilter.news),
+          enableFavoriteSorting: settings.hasFavoritesFirst.value,
+          sortBy: settings.order.value.sortBy,
+          sortOrder: settings.order.value.sortBy == null ? null : SortOrder.descending,
+          addCurrentProgram: false,
+          enableImageTypes: const [ImageType.primary],
+          imageTypeLimit: 1,
+          startIndex: start,
+          limit: limit,
+        );
+        return (items: page.items, total: page.totalRecordCount ?? page.items.length);
+      },
+    );
+  }
+
+  Future<BaseItemDto> getChannel(String id) => _client.liveTv.getChannel(channelId: id);
+
+  /// Everything that is on somewhere between [from] and [to], also when it runs over an edge.
+  Future<List<BaseItemDto>> getGuide(
+    List<String> channelIds, {
+    required DateTime from,
+    required DateTime to,
+    List<ItemFields>? fields,
+  }) async => (await _client.liveTv.getPrograms(
+    // In an address, three hundred channels are too long for the server.
+    body: GetProgramsDto.of(
+      userId: _userId,
+      channelIds: channelIds,
+      minEndDate: from.add(const Duration(seconds: 1)),
+      maxStartDate: to.subtract(const Duration(seconds: 1)),
+      sortBy: const [ItemSortBy.startDate],
+      enableImages: false,
+      enableUserData: false,
+      enableTotalRecordCount: false,
+      fields: fields ?? [if (settings.isHdShown.value) ItemFields.isHD],
+    ),
+  )).items;
+
+  /// Everything about one programme. Fails once it has left the guide.
+  Future<BaseItemDto> getProgramme(String id) => _client.liveTv.getProgram(programId: id);
+
+  /// The start of a list of programmes. Later ones are left out, because the server takes long to find them.
+  Future<List<BaseItemDto>> getShelf(ProgrammeShelf shelf) async => shelf == ProgrammeShelf.onNow
+      ? _getOnNow(limit: shelfLimit)
+      : (await _findProgrammes(
+          ProgrammeQuery(shelf: shelf, from: now(), to: now().add(shelfReach)),
+          start: 0,
+          limit: shelfLimit,
+        )).items;
+
+  /// The whole list behind a shelf.
+  PagedList<BaseItemDto> listProgrammes(ProgrammeQuery query) => PagedList(
+    pageSize: query.shelf == ProgrammeShelf.onNow ? onNowLimit : pageSize,
+    load: (start, limit) async {
+      if (query.shelf == ProgrammeShelf.onNow) {
+        // The server has no second page of these. It would send the first one again.
+        final items = await _getOnNow(limit: limit);
+        return (items: items, total: items.length);
+      }
+
+      final page = await _findProgrammes(query, start: start, limit: limit, isCounted: true);
+      return (items: page.items, total: page.totalRecordCount ?? page.items.length);
+    },
+  );
+
+  /// The server cannot list the genres of programmes, so these come from the programmes themselves.
+  Future<List<String>> getGenres(ProgrammeQuery query) async {
+    final page = await _findProgrammes(
+      query.copyWith(genre: () => null),
+      start: 0,
+      limit: genreSample,
+      fields: const [ItemFields.genres],
+    );
+    return {for (final item in page.items) ...item.genres}.toList()..sort();
+  }
+
+  /// Live, new, favourite and often watched ones come first.
+  Future<List<BaseItemDto>> _getOnNow({required int limit}) async => (await _client.liveTv.getRecommendedPrograms(
+    isAiring: true,
+    limit: limit,
+    fields: _cardFields,
+    enableImageTypes: _cardImages,
+    imageTypeLimit: 1,
+    enableUserData: false,
+    enableTotalRecordCount: false,
+  )).items;
+
+  Future<BaseItemDtoQueryResult> _findProgrammes(
+    ProgrammeQuery query, {
+    required int start,
+    required int limit,
+    bool isCounted = false,
+    List<ItemFields>? fields,
+  }) => _client.liveTv.getLiveTvPrograms(
+    hasAired: false,
+    minEndDate: query.from,
+    maxStartDate: query.to,
+    isMovie: query.shelf.isMovie,
+    isSports: query.shelf.isSports,
+    isKids: query.shelf.isKids,
+    isNews: query.shelf.isNews,
+    isSeries: query.shelf.isSeries,
+    genres: query.genre == null ? null : [query.genre!],
+    sortBy: query.sort.fields,
+    sortOrder: [query.sort.order],
+    fields: fields ?? _cardFields,
+    enableImages: fields == null,
+    enableImageTypes: _cardImages,
+    imageTypeLimit: 1,
+    enableUserData: false,
+    enableTotalRecordCount: isCounted,
+    startIndex: start,
+    limit: limit,
+  );
+
+  /// Upcoming programmes of a series in the library.
+  Future<List<BaseItemDto>> getUpcoming(String seriesId) async => (await _client.liveTv.getLiveTvPrograms(
+    librarySeriesId: seriesId,
+    hasAired: false,
+    sortBy: const [ItemSortBy.startDate],
+    fields: _cardFields,
+    enableImageTypes: _cardImages,
+    imageTypeLimit: 1,
+    enableUserData: false,
+    enableTotalRecordCount: false,
+    limit: upcomingLimit,
+  )).items;
+
+  Future<List<BaseItemDto>> getRunningRecordings() async => (await _client.liveTv.getRecordings(
+    isInProgress: true,
+    enableImageTypes: _cardImages,
+    imageTypeLimit: 1,
+    enableTotalRecordCount: false,
+  )).items;
+
+  /// Finished ones, newest first.
+  PagedList<BaseItemDto> listRecordings() => PagedList(
+    pageSize: pageSize,
+    load: (start, limit) async {
+      final page = await _client.liveTv.getRecordings(
+        isInProgress: false,
+        enableImageTypes: _cardImages,
+        imageTypeLimit: 1,
+        startIndex: start,
+        limit: limit,
+      );
+      return (items: page.items, total: page.totalRecordCount ?? page.items.length);
+    },
+  );
+
+  Future<List<BaseItemDto>> getRecordingFolders() async => (await _client.liveTv.getRecordingFolders()).items;
+
+  /// What will be recorded, soonest first. Without the filters the server adds everything that was called off.
+  Future<List<TimerInfoDto>> getSchedule({String? seriesTimerId}) async => _bySoonest(
+    (await _client.liveTv.getTimers(isActive: false, isScheduled: true, seriesTimerId: seriesTimerId)).items,
+  );
+
+  /// What is being recorded now.
+  Future<List<TimerInfoDto>> getRunningTimers() async =>
+      _bySoonest((await _client.liveTv.getTimers(isActive: true)).items);
+
+  Future<List<SeriesTimerInfoDto>> getSeriesRules() async =>
+      (await _client.liveTv.getSeriesTimers(sortBy: 'SortName', sortOrder: SortOrder.ascending)).items;
+
+  Future<SeriesTimerInfoDto> getSeriesRule(String id) => _client.liveTv.getSeriesTimer(timerId: id);
+
+  Future<TimerInfoDto> getTimer(String id) => _client.liveTv.getTimer(timerId: id);
+
+  /// Records one showing. One that is on now starts at once.
+  Future<void> record(String programmeId) => _changing(() async {
+    final defaults = await _client.liveTv.getDefaultTimer(programId: programmeId);
+    await _client.liveTv.createTimer(body: TimerInfoDto(defaults.json));
+  });
+
+  Future<void> recordSeries(String programmeId) => _changing(() async {
+    final defaults = await _client.liveTv.getDefaultTimer(programId: programmeId);
+    await _client.liveTv.createSeriesTimer(body: defaults);
+  });
+
+  /// Calls one recording off. What was recorded so far is kept.
+  Future<void> cancelTimer(String id) => _changing(() => _client.liveTv.cancelTimer(timerId: id));
+
+  /// Calls off everything a rule would record. What was recorded so far is kept.
+  Future<void> cancelSeriesRule(String id) => _changing(() => _client.liveTv.cancelSeriesTimer(timerId: id));
+
+  /// Takes the whole timer, because the server replaces what it has.
+  Future<void> saveTimer(TimerInfoDto timer) =>
+      _changing(() => _client.liveTv.updateTimer(timerId: timer.id!, body: timer));
+
+  Future<void> saveSeriesRule(SeriesTimerInfoDto rule) =>
+      _changing(() => _client.liveTv.updateSeriesTimer(timerId: rule.id!, body: rule));
+
+  /// Also looks again after a failure, which often means that things were not as they seemed.
+  Future<void> _changing(Future<void> Function() change) async {
+    try {
+      await change();
+    } on RequestRejected catch (error) {
+      _logger.debug('The server refused: $error');
+      rethrow;
+    } finally {
+      markChanged();
+    }
+  }
+
+  List<TimerInfoDto> _bySoonest(List<TimerInfoDto> timers) {
+    DateTime start(TimerInfoDto timer) => timer.startDate ?? timer.programInfo?.startDate ?? now();
+    return [...timers]..sort((a, b) => start(a).compareTo(start(b)));
+  }
+}

@@ -45,3 +45,30 @@ const followingLimit = 100;
 const provenAfter = Duration(seconds: 20);
 
 const qualitySteps = [120000000, 60000000, 40000000, 25000000, 15000000, 8000000, 4000000, 2000000];
+
+/// How long the server has to be quiet about recordings before they are looked at again.
+const timerQuiet = Duration(milliseconds: 500);
+
+/// A clock that is off by more than this is set by the server's.
+const clockTolerance = Duration(minutes: 1);
+
+/// How far ahead a shelf of programmes looks. Without a limit the server searches the whole guide for seconds.
+const shelfReach = Duration(hours: 24);
+const channelPageSize = 100;
+const onNowLimit = 500;
+const genreSample = 500;
+const upcomingLimit = 50;
+
+/// The guide is asked for in pieces this long. For the server, longer ones cost more than more channels.
+const guideBlock = Duration(hours: 4);
+
+/// How long someone can jump over at once where a channel has no guide.
+const guideGapStep = Duration(hours: 2);
+
+/// How long the guide is taken to be right.
+const guideLifetime = Duration(minutes: 15);
+const guideRetryDelay = Duration(seconds: 10);
+const guideRequestLimit = 3;
+
+/// Pieces kept in memory. A screen needs about sixty.
+const guideBlockLimit = 600;

@@ -1,0 +1,274 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'live_tv_context.dart';
+
+void main() {
+  group('recording', () {
+    const defaults = {'Type': 'SeriesTimer', 'ProgramId': 'p1', 'ExternalProgramId': 'x', 'PrePaddingSeconds': 60};
+
+    for (final (name, start, path) in [
+      ('one showing', (LiveTv sut) => sut.record('p1'), '/LiveTv/Timers'),
+      ('a series', (LiveTv sut) => sut.recordSeries('p1'), '/LiveTv/SeriesTimers'),
+    ]) {
+      test('$name sends back everything the server proposed', () async {
+        final ctx = LiveTvContext(answers: {'GET /LiveTv/Timers/Defaults': defaults, 'POST $path': 204});
+
+        await start(ctx.liveTv);
+
+        expect(ctx.bodies(path).single, defaults);
+        expect(ctx.liveTv.revision.value, 1);
+      });
+    }
+
+    test('looks again when the server refuses, because something was not as it seemed', () async {
+      final ctx = LiveTvContext(answers: {'DELETE /LiveTv/Timers/t1': 404});
+
+      await expectLater(ctx.liveTv.cancelTimer('t1'), throwsA(isA<RequestRejected>()));
+
+      expect(ctx.liveTv.revision.value, 1);
+    });
+  });
+
+  group('messages about recordings', () {
+    test('make lists reload once after a burst', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = LiveTvContext();
+        ctx.liveTv;
+        ctx.events.open();
+        await timers.elapse(timerQuiet);
+        final before = ctx.liveTv.revision.value;
+
+        for (var i = 0; i < 200; i++) {
+          ctx.line.say(SessionMessageType.timerCreated);
+        }
+        await timers.elapse(timerQuiet ~/ 2);
+        ctx.line.say(SessionMessageType.seriesTimerCreated);
+        await pumpEventQueue();
+        await timers.elapse(timerQuiet ~/ 2);
+        expect(ctx.liveTv.revision.value, before);
+        await timers.elapse(timerQuiet);
+
+        expect(ctx.liveTv.revision.value, before + 1);
+        await ctx.events.close();
+      });
+    });
+
+    test('are caught up with after the line was down', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = LiveTvContext();
+        final before = ctx.liveTv.revision.value;
+
+        ctx.events.open();
+        await timers.elapse(timerQuiet);
+
+        expect(ctx.liveTv.revision.value, before + 1);
+        await ctx.events.close();
+      });
+    });
+  });
+
+  group('the clock', () {
+    for (final (name, server, expected) in [
+      ('follows the server when it is far off', DateTime.utc(2026, 5, 1, 13), DateTime.utc(2026, 5, 1, 13)),
+      ('is left alone when it is nearly right', DateTime.utc(2026, 5, 1, 12, 10, 20), DateTime.utc(2026, 5, 1, 12, 10)),
+    ]) {
+      test(name, () async {
+        final ctx = LiveTvContext(
+          answers: {
+            'GET /LiveTv/GuideInfo': {
+              'StartDate': server.toIso8601String(),
+              'EndDate': server.add(const Duration(days: 7)).toIso8601String(),
+            },
+          },
+        );
+
+        final end = await ctx.liveTv.getGuideEnd();
+
+        expect(ctx.liveTv.now(), expected);
+        expect(end, server.add(const Duration(days: 7)));
+      });
+    }
+  });
+
+  group('lists', () {
+    test('of what is on now have one page, because the server repeats the first one', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Programs/Recommended': {
+            'Items': [
+              for (var i = 0; i < 70; i++) newProgramme('$i', start: DateTime.utc(2026), end: DateTime.utc(2027)),
+            ],
+          },
+        },
+      );
+      final sut = ctx.liveTv.listProgrammes(const ProgrammeQuery(shelf: ProgrammeShelf.onNow));
+
+      await sut.ensure(0);
+      await sut.ensure(69);
+
+      expect((sut.total, sut[69]!.id), (70, '69'));
+      expect(ctx.server.requests, hasLength(1));
+    });
+
+    test('of a shelf look no further than a day, or the server takes seconds', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Programs': {'Items': <Object>[]},
+        },
+      );
+
+      await ctx.liveTv.getShelf(ProgrammeShelf.movies);
+
+      final query = ctx.server.requests.single.uri.queryParameters;
+      expect(DateTime.parse(query['maxStartDate']!), ctx.now.add(shelfReach));
+      expect((query['isMovie'], query.containsKey('isSeries')), ('true', false));
+    });
+
+    test('of channels follow the settings shared with the official apps', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed'},
+          'GET /DisplayPreferences/usersettings': {
+            'CustomPrefs': {'livetv-channelorder': 'DatePlayed', 'livetv-favoritechannelsattop': 'false'},
+          },
+        },
+      );
+      await ctx.profile.load();
+
+      await ctx.liveTv.listChannels(filter: ChannelFilter.sports).ensure(0);
+
+      final query = ctx.server.requests.last.uri.queryParameters;
+      expect(query, containsPair('sortBy', 'DatePlayed'));
+      expect(query, containsPair('sortOrder', 'Descending'));
+      expect(query, containsPair('enableFavoriteSorting', 'false'));
+      expect(query, containsPair('isSports', 'true'));
+      expect(query.keys, isNot(contains('isNews')));
+    });
+
+    test('of what is planned come soonest first and leave out what was called off', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Timers': {
+            'Items': [
+              {'Id': 'late', 'StartDate': '2026-05-02T10:00:00Z'},
+              {'Id': 'soon', 'StartDate': '2026-05-01T10:00:00Z'},
+            ],
+          },
+        },
+      );
+
+      final schedule = await ctx.liveTv.getSchedule();
+
+      expect(schedule.map((timer) => timer.id), ['soon', 'late']);
+      expect(ctx.server.requests.single.uri.queryParameters, {'isActive': 'false', 'isScheduled': 'true'});
+    });
+  });
+
+  group('GuideSettings', () {
+    test('writes what the official apps can read', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /DisplayPreferences/usersettings': {'CustomPrefs': <String, Object?>{}},
+          'POST /DisplayPreferences/usersettings': 204,
+        },
+      );
+      final sut = ctx.liveTv.settings;
+      expect((sut.isNewShown.value, sut.isRepeatShown.value), (true, false));
+
+      sut.isNewShown.value = false;
+      sut.order.value = ChannelOrder.recent;
+      await pumpEventQueue();
+
+      expect(ctx.bodies('/DisplayPreferences/usersettings').last['CustomPrefs'], {'livetv-channelorder': 'DatePlayed'});
+    });
+  });
+
+  group('recordingActions', () {
+    final start = DateTime.utc(2026, 5, 1, 12);
+    Programme programme({bool isSeries = true, String? timer, String? rule, bool isRecording = false}) => Programme(
+      id: 'p',
+      channelId: 'c',
+      name: 'p',
+      start: start,
+      end: start.add(const Duration(hours: 1)),
+      isSeries: isSeries,
+      timerId: timer,
+      seriesTimerId: rule,
+      isRecording: isRecording,
+    );
+
+    for (final (name, item, isOver, expected) in [
+      ('a film', programme(isSeries: false), false, [RecordingAction.record]),
+      ('an episode', programme(), false, [RecordingAction.record, RecordingAction.recordSeries]),
+      ('an episode that is over', programme(), true, <RecordingAction>[]),
+      (
+        'a planned episode',
+        programme(timer: 't'),
+        false,
+        [RecordingAction.cancel, RecordingAction.options, RecordingAction.recordSeries],
+      ),
+      (
+        'a film being recorded',
+        programme(isSeries: false, timer: 't', isRecording: true),
+        false,
+        [RecordingAction.stop],
+      ),
+      (
+        'an episode of a recorded series',
+        programme(timer: 't', rule: 's'),
+        false,
+        [RecordingAction.cancel, RecordingAction.options, RecordingAction.seriesOptions, RecordingAction.cancelSeries],
+      ),
+      (
+        'an episode that its rule leaves out',
+        programme(rule: 's'),
+        false,
+        [RecordingAction.record, RecordingAction.seriesOptions, RecordingAction.cancelSeries],
+      ),
+    ]) {
+      test('for $name', () {
+        final now = start.add(isOver ? const Duration(hours: 1) : Duration.zero);
+
+        expect(recordingActions(item, now: now, canRecord: true), expected);
+        expect(recordingActions(item, now: now, canRecord: false), isEmpty);
+      });
+    }
+  });
+
+  group('Programme', () {
+    final start = DateTime.utc(2026, 5, 1, 12);
+    final end = DateTime.utc(2026, 5, 1, 13);
+
+    test('leaves out entries without usable times', () {
+      expect(Programme.of(BaseItemDto(newProgramme('p', start: start, end: start))), isNull);
+      expect(Programme.of(const BaseItemDto({'Id': 'p', 'StartDate': '2026-05-01T12:00:00Z'})), isNull);
+    });
+
+    test('belongs to the first kind that fits', () {
+      final item = newProgramme('p', start: start, end: end, extra: {'IsNews': true, 'IsSports': true});
+
+      expect(Programme.of(BaseItemDto(item))!.kind, ProgrammeKind.sports);
+    });
+
+    test('of a timer takes the times of the timer and the rest from the guide', () {
+      final sut = Programme.ofTimer(
+        TimerInfoDto({
+          'Id': 't1',
+          'ProgramId': 'p',
+          'ChannelName': 'One',
+          'StartDate': start.toIso8601String(),
+          'EndDate': end.toIso8601String(),
+          'Status': 'InProgress',
+          'ProgramInfo': {'Id': 'p', 'Name': 'News', 'IsNews': true, 'EpisodeTitle': 'Late'},
+        }),
+      )!;
+
+      expect((sut.id, sut.timerId, sut.name, sut.channelName), ('p', 't1', 'News', 'One'));
+      expect((sut.start, sut.isRecording, sut.kind, sut.episodeTitle), (start, true, ProgrammeKind.news, 'Late'));
+    });
+  });
+}
