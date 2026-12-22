@@ -255,6 +255,97 @@ void main() {
     });
   });
 
+  group('with something pinned', () {
+    const christmas = BaseItemDto({'Id': 'set', 'Name': 'Christmas', 'Type': 'BoxSet'});
+    const party = BaseItemDto({'Id': 'list', 'Name': 'Party', 'Type': 'Playlist'});
+    const drama = BaseItemDto({'Id': 'drama', 'Name': 'Drama', 'Type': 'Genre'});
+    final answers = {
+      for (final item in [christmas, party, drama]) 'GET /Items/${item.id}': item.json,
+      'GET /Items': newPage([
+        {'Id': 'inside'},
+      ]),
+      'GET /Playlists/list/Items': newPage([
+        {'Id': 'song', 'Type': 'Audio'},
+      ]),
+    };
+
+    test('shows it where it was put, with the names of the rows', () async {
+      final context = newContext(
+        sections: const {'homesection0': 'nextup', 'homesection4': 'resume'},
+        answers: answers,
+      );
+      context.sut.rows
+        ..pin(christmas)
+        ..pin(party)
+        ..move(context.sut.rows.all.whereType<PinnedRow>().last, under: const HomeSlot(0));
+
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      expect(kinds(context.sut), [ShelfKind.nextUp, ShelfKind.pinned, ShelfKind.continueWatching, ShelfKind.pinned]);
+      final shelves = context.sut.shelves.visible.value!;
+      expect((shelves[1].name, shelves[1].items.value!.single.id), ('Party', 'song'));
+      expect((shelves[3].name, shelves[3].items.value!.single.id), ('Christmas', 'inside'));
+      final asked = context.server.to('/Items').single.uri.queryParameters;
+      // The order of the collection itself.
+      expect((asked['parentId'], asked.containsKey('sortBy')), ('set', false));
+    });
+
+    test('picks from a genre at random, and keeps the pick when something in it changes', () async {
+      final context = newContext(answers: answers);
+      context.sut.rows.pin(drama);
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      context.library.markChanged(const LibraryChange.marked({'inside'}));
+      await pumpEventQueue();
+
+      final asked = context.server.to('/Items').map((request) => request.uri.queryParameters).toList();
+      expect((asked.first['genreIds'], asked.first['sortBy']), ('drama', 'Random'));
+      expect(asked.last['ids'], 'inside');
+    });
+
+    test('drops what was deleted, instead of showing everything', () async {
+      final context = newContext(
+        sections: const {'homesection0': 'nextup'},
+        answers: {...answers, 'GET /Items/set': 404},
+      );
+      context.sut.rows.pin(christmas);
+
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      expect(kinds(context.sut), [ShelfKind.nextUp]);
+      expect(context.server.to('/Items'), isEmpty);
+      expect(context.sut.rows.has(christmas), isFalse);
+    });
+
+    test('keeps what the server only fails to give', () async {
+      final context = newContext(answers: {...answers, 'GET /Items/set': 500});
+      context.sut.rows.pin(christmas);
+
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      expect(context.sut.rows.has(christmas), isTrue);
+    });
+
+    test('takes the new name of a collection', () async {
+      final context = newContext(
+        answers: {
+          ...answers,
+          'GET /Items/set': {...christmas.json, 'Name': 'New Year'},
+        },
+      );
+      context.sut.rows.pin(christmas);
+
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+
+      expect(context.sut.shelves.visible.value!.single.name, 'New Year');
+    });
+  });
+
   test('loads only the rows that a change is about', () async {
     final context = newContext(sections: const {'homesection0': 'nextup', 'homesection1': 'latestmedia'});
     await context.sut.show(const [films, series]);

@@ -237,6 +237,24 @@ void main() {
     });
   });
 
+  testWidgets('a playlist goes on the home screen, and off it again', (tester) async {
+    final ctx = await _openMenu(tester, _list, {
+      'GET /Playlists/list/Items': newPage([newFilm(5), newFilm(6)]),
+    });
+
+    await ctx.choose('Show on the home screen');
+    expect(find.textContaining('Now at the bottom'), findsOneWidget);
+    await ctx.press([down]);
+    expect(find.text('Sunday'), findsWidgets);
+    expect(ctx.session.home.shelves.visible.value!.last.name, 'Sunday');
+
+    await ctx.press([up]);
+    await ctx.hold(select);
+    await ctx.choose('Remove from the home screen');
+    expect(ctx.session.home.shelves.visible.value!.last.name, isNot('Sunday'));
+    await ctx.finish();
+  });
+
   testWidgets('adding to a collection makes a new one', (tester) async {
     final ctx = await _openMenu(tester, newFilm(1), {
       'GET /Users/Me': _admin,

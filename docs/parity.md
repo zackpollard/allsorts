@@ -38,7 +38,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | --- | --- |
 | Films, series, collections, playlists, music videos, mixed libraries, folders | Yes |
 | Sorting, filters, letters, picture shapes, first tab of each library | Yes |
-| Home screen with the rows someone chose | Yes |
+| Home screen with the rows someone chose | Yes, also one with a collection, playlist or genre |
 | Suggestions, upcoming, genres, studios, people, favourites, search | Yes |
 | Making and changing playlists and collections | Yes, except renaming a collection |
 | Selecting several titles at once | No, awkward with a remote |

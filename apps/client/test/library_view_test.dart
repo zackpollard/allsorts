@@ -130,6 +130,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('hold their menu on that card, which puts them on the home screen', (tester) async {
+      final ctx = await open(tester, {
+        ...genres,
+        'GET /Items/g0': {'Id': 'g0', 'Name': 'Genre 0', 'Type': 'Genre'},
+      });
+      await ctx.press([...toTabs, right, right, right, right, down, left]);
+
+      await ctx.hold(select);
+      expect(ctx.choices, contains('Show on the home screen'));
+      await ctx.choose('Show on the home screen');
+
+      expect(ctx.session.home.rows.has(const BaseItemDto({'Id': 'g0'})), isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('say when there are none, and keep the remote', (tester) async {
       final ctx = await open(tester, {'GET /Genres': newPage(const [])});
 

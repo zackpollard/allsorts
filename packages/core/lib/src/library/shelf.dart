@@ -33,6 +33,9 @@ enum ShelfKind {
   starring,
   suggestions,
   genre,
+
+  /// What someone put on their home screen. [Shelf.subject] says what it is.
+  pinned,
   day,
 
   /// All of one kind, such as films. [Shelf.all] says which.
@@ -48,6 +51,7 @@ class Shelf {
     required Logger logger,
     this.name,
     this.view,
+    this.subject,
     this.all,
     this.programmes,
     this.limit,
@@ -65,6 +69,7 @@ class Shelf {
       name = null,
       day = null,
       view = null,
+      subject = null,
       all = null,
       programmes = null,
       limit = null,
@@ -78,6 +83,9 @@ class Shelf {
 
   /// The library it belongs to.
   final BaseItemDto? view;
+
+  /// The genre, collection or playlist that everything in it belongs to.
+  final BaseItemDto? subject;
 
   /// The whole list this row shows the start of.
   final ItemQuery? all;
@@ -176,7 +184,7 @@ class Shelf {
       ShelfKind.directedBy ||
       ShelfKind.starring => isShown,
       ShelfKind.itemKind when !all!.filters.contains(ItemFilter.isFavorite) => isShown || change.isContent,
-      ShelfKind.recordings || ShelfKind.recorded || ShelfKind.day => isShown || change.isContent,
+      ShelfKind.recordings || ShelfKind.recorded || ShelfKind.day || ShelfKind.pinned => isShown || change.isContent,
       ShelfKind.recordingFolders => change.isContent,
       // Anything watched or marked could belong here now.
       _ => true,

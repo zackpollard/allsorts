@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'accounts/following_settings.dart';
 import 'constants.dart';
 import 'language/language.dart';
+import 'library/home_rows.dart';
 import 'library/item_filters.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
@@ -211,6 +212,13 @@ class PersonPreferences {
       nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
       isRewatching = Setting.flag(store, '$accountId/rewatching', initial: false),
       isNextUpMerged = Setting.flag(store, '$accountId/merged_next_up', initial: false),
+      pinnedRows = Setting.json(
+        store,
+        '$accountId/pinned_rows',
+        initial: const [],
+        read: PinnedRow.readAll,
+        write: (rows) => [for (final row in rows) row.toJson()],
+      ),
       searches = Setting.json(
         store,
         '$accountId/searches',
@@ -304,6 +312,9 @@ class PersonPreferences {
 
   /// Whether Next up stands in one row with Continue watching. Only here, because the official apps cannot do that.
   final Setting<bool> isNextUpMerged;
+
+  /// See [HomeRows].
+  final Setting<List<PinnedRow>> pinnedRows;
 
   /// What was searched for, the last one first.
   final Setting<List<String>> searches;

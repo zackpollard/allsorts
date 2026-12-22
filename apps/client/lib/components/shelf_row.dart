@@ -32,6 +32,7 @@ class ShelfRow extends StatelessWidget {
     this.artwork,
     this.isCountingNew = false,
     this.onShowAll,
+    this.onHoldAll,
     this.showAll = ShowAll.last,
     this.failure,
     this.onRetry,
@@ -72,6 +73,9 @@ class ShelfRow extends StatelessWidget {
 
   /// Adds a card that opens the whole list.
   final VoidCallback? onShowAll;
+
+  /// For when select is held down on that card.
+  final VoidCallback? onHoldAll;
   final ShowAll showAll;
 
   /// Why there are no items.
@@ -99,11 +103,13 @@ class ShelfRow extends StatelessWidget {
     item == null ? onShowAll?.call() : onSelect(item);
   }
 
-  ValueChanged<int>? _onItem(ValueChanged<BaseItemDto>? onItem) => onItem == null
+  ValueChanged<int>? _onItem(ValueChanged<BaseItemDto>? onItem, {VoidCallback? onAll}) => onItem == null
       ? null
       : (index) {
           if (_itemAt(index) case final BaseItemDto item) {
             onItem(item);
+          } else if (items != null) {
+            onAll?.call();
           }
         };
 
@@ -125,7 +131,7 @@ class ShelfRow extends StatelessWidget {
     idOf: (index) => _itemAt(index)?.id,
     heirOf: heirOf,
     onSelect: _onSelect,
-    onHold: _onItem(onHold),
+    onHold: _onItem(onHold, onAll: onHoldAll),
     onPlay: _onPlay,
     onHighlight: _onItem(onHighlight),
     builder: _card,

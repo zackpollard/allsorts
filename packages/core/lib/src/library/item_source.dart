@@ -33,9 +33,10 @@ const _videoTypes = {
 
 /// Turns an [ItemQuery] into requests.
 class ItemSource {
-  const ItemSource(this._client);
+  const ItemSource(this._client, {List<ItemFields> fields = cardFields}) : _fields = fields;
 
   final JellyfinClient _client;
+  final List<ItemFields> _fields;
 
   PageLoader<BaseItemDto> pages(ItemQuery query) =>
       query.sort == ItemSort.random ? _shuffled(query) : (start, limit) => _getPage(query, start: start, limit: limit);
@@ -79,7 +80,7 @@ class ItemSource {
       for (var start = 0; start < ids.length; start += idsPerRequest)
         _client.library.getItems(
           ids: [...ids.skip(start).take(idsPerRequest)],
-          fields: cardFields,
+          fields: _fields,
           enableImageTypes: cardImages,
           imageTypeLimit: 1,
           enableTotalRecordCount: false,
@@ -204,7 +205,7 @@ class ItemSource {
       artistIds: _unlessEmpty(query.artistIds),
       albumArtistIds: _unlessEmpty(query.albumArtistIds),
       collapseBoxSetItems: query.isAboutSubject ? false : null,
-      fields: isBare ? null : cardFields,
+      fields: isBare ? null : _fields,
       enableImages: isBare ? false : null,
       enableUserData: isBare ? false : null,
       enableImageTypes: isBare ? null : cardImages,

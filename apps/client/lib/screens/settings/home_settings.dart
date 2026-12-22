@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
 import '../../components/load_view.dart';
+import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
@@ -27,7 +29,11 @@ class HomeSettings extends StatelessWidget {
     return SettingsPage(
       title: t('home'),
       rows: [
-        SettingRow(label: t('home_rows'), icon: AppIcons.look, onSelect: _openRows),
+        SettingRow(
+          label: t('home_rows'),
+          icon: AppIcons.look,
+          onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _RowsPage())),
+        ),
         SettingRow(
           label: t('libraries'),
           detail: () => t('libraries_detail'),
@@ -58,27 +64,53 @@ class HomeSettings extends StatelessWidget {
       ],
     );
   }
+}
 
-  void _openRows(BuildContext context) {
-    final home = SessionScope.of(context).home;
-    openSettings(
-      context,
-      title: t('home_rows'),
-      rows: [
-        for (final (index, slot) in home.slots.indexed)
-          SettingRow(
-            label: t('home_row', {'number': index + 1}),
-            setting: slot,
-            detail: () => _describe(Home.sectionAt(index, slot.value)),
-            onSelect: (context) => unawaited(_choose(context, index)),
-          ),
-      ],
+/// All rows of the home screen from the top: those of the official apps with what is in them, and what someone pinned.
+class _RowsPage extends StatelessWidget {
+  const _RowsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final Session(:home, :preferences) = SessionScope.of(context);
+    return Observe(
+      preferences.pinnedRows,
+      builder: (context, _) => SettingsPage(
+        title: t('home_rows'),
+        rows: [
+          for (final row in home.rows.all)
+            switch (row) {
+              HomeSlot(:final index) => SettingRow(
+                label: _nameOf(row),
+                setting: home.slots[index],
+                detail: () => _describe(home.sectionIn(index)),
+                onSelect: (context) => unawaited(_choose(context, index)),
+              ),
+              PinnedRow() => SettingRow(
+                label: row.name,
+                detail: () => _describeKind(row.type),
+                onSelect: (context) => unawaited(_move(context, row)),
+              ),
+            },
+        ],
+      ),
     );
   }
 
+  static String _nameOf(HomeRow row) => switch (row) {
+    HomeSlot(:final index) => t('home_row', {'number': index + 1}),
+    PinnedRow(:final name) => name,
+  };
+
+  static String _describeKind(BaseItemKind type) => switch (type) {
+    BaseItemKind.boxSet => t('collection'),
+    BaseItemKind.playlist => t('playlist'),
+    _ => t('genre'),
+  };
+
   Future<void> _choose(BuildContext context, int slot) async {
     final Session(:home, :profile) = SessionScope.of(context);
-    final current = Home.sectionAt(slot, home.slots[slot].value);
+    final current = home.sectionIn(slot);
     final chosen = await showOptions(
       context,
       title: t('home_row', {'number': slot + 1}),
@@ -93,6 +125,36 @@ class HomeSettings extends StatelessWidget {
       home.place(slot, chosen.value);
     }
   }
+
+  /// Offers every place under a row with something in it.
+  Future<void> _move(BuildContext context, PinnedRow row) async {
+    final Session(:home) = SessionScope.of(context);
+    final rows = home.rows;
+    final chosen = await showOptions<VoidCallback>(
+      context,
+      title: row.name,
+      options: [
+        Option(value: () => rows.move(row, under: null), label: t('home_place_top'), icon: AppIcons.moveToTop),
+        for (final other in rows.all)
+          if (_contentOf(home, other) case final String content when other != row)
+            Option(
+              value: () => rows.move(row, under: other),
+              label: t('home_place', {'row': content}),
+              icon: AppIcons.move,
+            ),
+        Option(value: () => rows.remove(row.id), label: t('home_unpin'), icon: AppIcons.delete),
+      ],
+    );
+    chosen?.value();
+  }
+
+  static String? _contentOf(Home home, HomeRow row) => switch (row) {
+    PinnedRow(:final name) => name,
+    HomeSlot(:final index) => switch (home.sectionIn(index)) {
+      HomeSection.none => null,
+      final section => _describe(section),
+    },
+  };
 
   static String _describe(HomeSection section) => switch (section) {
     HomeSection.libraries => t('home_row_tiles'),

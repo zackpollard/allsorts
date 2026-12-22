@@ -9,6 +9,8 @@ import '../live_tv/programme_query.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
+import 'home_rows.dart';
+import 'item_query.dart';
 import 'item_source.dart';
 import 'keep_watching.dart';
 import 'library.dart';
@@ -88,7 +90,9 @@ class Home {
     for (final setting in [preferences.nextUpDays, preferences.isRewatching]) {
       setting.listen((_) => shelves.reload(const {ShelfKind.nextUp, ShelfKind.keepWatching}));
     }
-    preferences.isNextUpMerged.listen((_) => _arrangeSoon());
+    for (final setting in [preferences.isNextUpMerged, preferences.pinnedRows]) {
+      setting.listen((_) => _arrangeSoon());
+    }
   }
 
   final JellyfinClient _client;
@@ -98,6 +102,7 @@ class Home {
   final Logger _logger;
   final LiveTv _liveTv;
   final shelves = Shelves();
+  late final _source = ItemSource(_client, fields: _fields);
 
   /// Changes when there may be other libraries, or in another order.
   final viewsRevision = Observable(0);
@@ -108,6 +113,9 @@ class Home {
       _profile.custom('homesection$index', initial: section.stored),
   ];
 
+  /// Those in [slots] and what someone pinned between them.
+  late final rows = HomeRows(preferences: _preferences, slots: slots.length);
+
   List<BaseItemDto>? _views;
   String? _arrangement;
   bool _isDue = false;
@@ -115,15 +123,16 @@ class Home {
   /// These can stand in one row, in the place of the first of them.
   static const _merged = {HomeSection.continueWatching, HomeSection.nextUp};
 
-  /// What a stored value stands for. Old versions wrote `folders` for the first default.
-  static HomeSection sectionAt(int slot, String stored) =>
-      HomeSection.values.where((section) => section.stored == stored).firstOrNull ?? HomeSection.defaults[slot];
+  /// What a slot holds now. Old versions wrote `folders` for the first default.
+  HomeSection sectionIn(int slot) =>
+      HomeSection.values.where((section) => section.stored == slots[slot].value).firstOrNull ??
+      HomeSection.defaults[slot];
 
   /// Puts something in a row. If it was in another one, the two change places.
   void place(int slot, HomeSection section) {
     final before = slots[slot].value;
     for (final (index, other) in slots.indexed) {
-      if (index != slot && section != HomeSection.none && sectionAt(index, other.value) == section) {
+      if (index != slot && section != HomeSection.none && sectionIn(index) == section) {
         other.value = before;
       }
     }
@@ -193,11 +202,20 @@ class Home {
     }
 
     // Twice the same row helps nobody.
-    final sections = {for (final (index, slot) in slots.indexed) sectionAt(index, slot.value)};
-    if (_preferences.isNextUpMerged.value) {
-      sections.remove(sections.where(_merged.contains).skip(1).firstOrNull);
-    }
-    shelves.show([for (final section in sections) ..._shelvesFor(section, views)]);
+    final seen = <HomeSection>{};
+    bool isNew(HomeSection section) =>
+        !(_preferences.isNextUpMerged.value && _merged.contains(section) && seen.any(_merged.contains)) &&
+        seen.add(section);
+    shelves.show([
+      for (final row in rows.all)
+        ...switch (row) {
+          PinnedRow() => [_pinned(row)],
+          HomeSlot(:final index) => switch (sectionIn(index)) {
+            final section when isNew(section) => _shelvesFor(section, views),
+            _ => const [],
+          },
+        },
+    ]);
   }
 
   List<Shelf> _shelvesFor(HomeSection section, List<BaseItemDto> views) => switch (section) {
@@ -230,6 +248,69 @@ class Home {
     ProgrammeShelf? programmes,
     int? limit,
   }) => Shelf(id: section.name, kind: section.kind!, programmes: programmes, limit: limit, load: load, logger: _logger);
+
+  Shelf _pinned(PinnedRow row) {
+    final PinnedRow(:id, :type, :name) = row;
+    ItemQuery random(ItemQuery query) => query.copyWith(sort: ItemSort.random);
+    final load = switch (type) {
+      BaseItemKind.genre => _source.keep(
+        () => _source.getFirst(random(ItemQuery.about(row.item)), limit: genreShelfLimit),
+      ),
+      BaseItemKind.musicGenre => _source.keep(
+        () => _source.getFirst(
+          random(ItemQuery(kinds: const [BaseItemKind.musicAlbum], genreIds: [id])),
+          limit: genreShelfLimit,
+        ),
+      ),
+      BaseItemKind.playlist => () => _getEntries(id),
+      _ => () => _getContents(id),
+    };
+    return Shelf(
+      id: '${ShelfKind.pinned.name} $id $name',
+      kind: ShelfKind.pinned,
+      name: name,
+      subject: row.item,
+      limit: type == BaseItemKind.genre || type == BaseItemKind.musicGenre ? genreShelfLimit : shelfLimit,
+      load: () async => await _isStillThere(row) ? await load() : const [],
+      logger: _logger,
+    );
+  }
+
+  /// Asked for what is in something that was deleted, the server answers with everything it has.
+  Future<bool> _isStillThere(PinnedRow row) async {
+    try {
+      final BaseItemDto(:name) = await _library.getItem(row.id);
+      if (name != null && name != row.name) {
+        rows.rename(row.id, name);
+      }
+      return true;
+    } on RequestRejected catch (error) {
+      if (error.statusCode != 404) {
+        rethrow;
+      }
+
+      rows.remove(row.id);
+      return false;
+    }
+  }
+
+  /// Without an order in the request, the server answers in the collection's own.
+  Future<List<BaseItemDto>> _getContents(String collectionId) async => (await _client.library.getItems(
+    parentId: collectionId,
+    limit: shelfLimit,
+    fields: _fields,
+    enableImageTypes: cardImages,
+    imageTypeLimit: 1,
+    enableTotalRecordCount: false,
+  )).items;
+
+  Future<List<BaseItemDto>> _getEntries(String playlistId) async => (await _client.playlist.getPlaylistItems(
+    playlistId: playlistId,
+    limit: shelfLimit,
+    fields: _fields,
+    enableImageTypes: cardImages,
+    imageTypeLimit: 1,
+  )).items;
 
   Shelf _latest(BaseItemDto view) => Shelf(
     id: '${HomeSection.latest.name} ${view.id} ${view.name}',

@@ -104,6 +104,35 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a pinned collection is moved and removed among the rows', (tester) async {
+    const christmas = BaseItemDto({'Id': 'set', 'Name': 'Christmas', 'Type': 'BoxSet'});
+    final ctx = await open(tester);
+    ctx.server.answers['GET /Items/set'] = christmas.json;
+    ctx.session.home.rows.pin(christmas);
+    await ctx.choose('Rows');
+
+    await ctx.choose('Christmas');
+    expect(ctx.choices, [
+      'At the top',
+      'Under Continue watching',
+      'Under What is new, one row for each library',
+      'Remove from the home screen',
+    ]);
+    await ctx.choose('Under Continue watching');
+    expect(ctx.isHighlighted('Christmas'), isTrue);
+    await ctx.shoot('pinned-settings');
+    await ctx.back();
+    await ctx.back();
+    await ctx.back();
+    await ctx.press([for (var i = 0; i < 5; i++) left, down]);
+    expect(titles(tester), ['Continue watching', 'Christmas', 'New in Films', 'New in Series']);
+
+    ctx.session.home.rows.remove('set');
+    await ctx.settle();
+    expect(titles(tester), ['Continue watching', 'New in Films', 'New in Series']);
+    await ctx.finish();
+  });
+
   testWidgets('live TV is only offered to those who may watch it', (tester) async {
     final ctx = await open(tester, page: 'Rows');
 

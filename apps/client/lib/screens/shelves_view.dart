@@ -103,6 +103,17 @@ class _ShelvesViewState extends State<ShelvesView> {
     openItem(context, item);
   }
 
+  /// A song in a playlist starts the playlist there. Everywhere else it is where a mix starts.
+  void _openIn(Shelf shelf, BaseItemDto item) {
+    final playlist = shelf.subject?.type == BaseItemKind.playlist ? shelf.subject : null;
+    if (playlist == null || !item.isSong) {
+      return _open(item);
+    }
+
+    final index = shelf.items.value?.indexOf(item) ?? 0;
+    unawaited(playLineup(context, SessionScope.of(context).lineups.inPlaylist(playlist.id!, index: index)));
+  }
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
@@ -162,7 +173,7 @@ class _ShelvesViewState extends State<ShelvesView> {
             isAutofocused: isAutofocused,
             artwork: shapeOf(shelf) == CardShape.wide ? widget.wideArtwork : null,
             onHighlight: widget.onHighlight,
-            onSelect: _open,
+            onSelect: (item) => _openIn(shelf, item),
             onShowAll: () => widget.onOpen?.call(),
           ),
         );
@@ -248,6 +259,10 @@ class _ShelfViewState extends State<_ShelfView> {
         onPlay: (item) => playWithKey(context, item),
         showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
         onShowAll: _showAll,
+        onHoldAll: switch (widget.shelf.subject) {
+          final BaseItemDto subject => () => unawaited(showItemMenu(context, subject)),
+          null => null,
+        },
       ),
     ),
   );
@@ -263,6 +278,7 @@ class _ShelfViewState extends State<_ShelfView> {
       Shelf(:final ItemQuery all) => () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf)),
       Shelf(:final ProgrammeShelf programmes) => () => openProgrammeList(context, programmes),
       Shelf(kind: ShelfKind.recorded) => () => openRecordingList(context),
+      Shelf(:final BaseItemDto subject) => () => openItem(context, subject),
       _ => null,
     };
     return open == null
@@ -310,7 +326,7 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
     ShelfKind.directedBy => t('directed_by', {'names': shelf.name ?? ''}),
     ShelfKind.starring => t('starring', name),
     ShelfKind.suggestions => t('suggestions'),
-    ShelfKind.genre => shelf.name ?? '',
+    ShelfKind.genre || ShelfKind.pinned => shelf.name ?? '',
     ShelfKind.day => describeDay(shelf.day!, today: today),
     ShelfKind.itemKind => describeKind(shelf.all!.kinds.first),
   };
@@ -355,6 +371,11 @@ CardShape shapeOf(Shelf shelf) => switch (shelf.kind) {
     _ => CardShape.poster,
   },
   ShelfKind.itemKind => _shapeOfKind(shelf.all!.kinds.first),
+  // It is only shown once there is something in it.
+  ShelfKind.pinned => switch (shelf.items.value?.firstOrNull?.type) {
+    final BaseItemKind kind => _shapeOfKind(kind),
+    null => CardShape.poster,
+  },
   _ => CardShape.wide,
 };
 

@@ -84,6 +84,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('plays from the song that is selected on the home screen', (tester) async {
+    final ctx = TestContext(tester, {
+      ...MusicServer().all(),
+      'GET /Items/Latest': const <Object?>[],
+      'GET /Items/list': _playlist,
+      'GET /Playlists/list/Items': newPage([for (var i = 1; i <= 3; i++) newSong(i)]),
+    });
+    await ctx.start();
+    ctx.session.home.rows.pin(const BaseItemDto(_playlist));
+    await ctx.settle();
+
+    await ctx.press([down, left, right, select]);
+
+    final QueueState(:entries, :index) = ctx.session.player.queue.state.value;
+    expect([for (final entry in entries) entry.item.id], ['s1', 's2', 's3']);
+    expect(index, 1);
+    await ctx.finish();
+  });
+
   testWidgets('plays from the start with the play key on the buttons', (tester) async {
     final ctx = await _open(tester);
 

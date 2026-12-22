@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
 import '../components/option_menu.dart';
+import '../components/toasts.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -138,6 +139,7 @@ ItemAction favoriteAction(BuildContext context, BaseItemDto item, {FutureOr<void
 List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
   return [
+    if (PinnedRow.canBe(item)) _pinAction(context, item),
     if (item.canPlay && !item.isHolder && item.isInProgress)
       ItemAction(
         label: t('remove_from_continue'),
@@ -153,6 +155,21 @@ List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
         onSelect: () => addToCollection(context, item),
       ),
   ];
+}
+
+ItemAction _pinAction(BuildContext context, BaseItemDto item) {
+  final rows = SessionScope.of(context).home.rows;
+  final toasts = ServicesScope.of(context).toasts;
+  return rows.has(item)
+      ? ItemAction(label: t('home_unpin'), icon: AppIcons.home, onSelect: () => rows.remove(item.id!))
+      : ItemAction(
+          label: t('home_pin'),
+          icon: AppIcons.home,
+          onSelect: () {
+            rows.pin(item);
+            toasts.show(Toast(t('home_pinned'), icon: AppIcons.home, subject: 'home'));
+          },
+        );
 }
 
 /// The way to whatever the item is part of.
