@@ -137,6 +137,9 @@ class RemoteDevices {
       }
 
       await _player.stop();
+      if (choice != _choices) {
+        return false;
+      }
     }
     _follow(remote);
     if (isHandedOver) {

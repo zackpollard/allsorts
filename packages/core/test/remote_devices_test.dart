@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -206,6 +208,26 @@ void main() {
       expect(ctx.player.director, isNull);
       expect(ctx.player.isIdle, isFalse);
     });
+
+    for (final (what, act) in <(String, void Function(_Context ctx))>[
+      ('something is sent here', (ctx) => ctx.sut.release()),
+      ('another person takes over', (ctx) => ctx.sut.stop()),
+    ]) {
+      _check('is over when $what while playing here still ends', (ctx) async {
+        await ctx.player.play(BaseItemDto(ctx.server.answers['GET /Items/e1']! as Map<String, Object?>));
+        await ctx.time.settle();
+        final close = ctx.playing.player.current.holdClose = Completer();
+
+        final choosing = ctx.sut.choose(SessionInfoDto(_device()));
+        await ctx.time.settle();
+        act(ctx);
+        close.complete();
+
+        expect(await choosing, isFalse);
+        expect(ctx.sut.current.value, isNull);
+        expect(ctx.player.director, isNull);
+      });
+    }
 
     _check('sends no more than fits in one request', (ctx) async {
       await ctx.choose();
