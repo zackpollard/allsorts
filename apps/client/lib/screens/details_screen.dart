@@ -96,6 +96,10 @@ class _DetailsViewState extends State<_DetailsView> {
   String? _seasonId;
   String? _highlightedSeasonId;
   Timer? _seasonChange;
+  late final void Function() _stop;
+
+  /// Since this page was opened.
+  LastPlayed? _lastPlayed;
 
   BaseItemDto get _item => widget.details.item;
 
@@ -110,6 +114,7 @@ class _DetailsViewState extends State<_DetailsView> {
   @override
   void initState() {
     super.initState();
+    _stop = _session.player.lastPlayed.listen(_onPlayed);
     unawaited(_loadRelated());
   }
 
@@ -136,8 +141,20 @@ class _DetailsViewState extends State<_DetailsView> {
     unawaited(_loadRelated());
   }
 
+  /// Both the button and the row of episodes move on, whichever the remote is on.
+  void _onPlayed(LastPlayed? last) => setState(() {
+    _lastPlayed = last;
+    if (_isInSeries(last?.upNext)) {
+      _seasonId = last?.upNext?.seasonId ?? _seasonId;
+    }
+  });
+
+  bool _isInSeries(BaseItemDto? episode) =>
+      episode?.seriesId != null && episode?.seriesId == (_isSeries ? _item.id : _item.seriesId);
+
   @override
   void dispose() {
+    _stop();
     _seasonChange?.cancel();
     _retry?.cancel();
     super.dispose();
@@ -163,19 +180,20 @@ class _DetailsViewState extends State<_DetailsView> {
     _session.player.play(
       target,
       from: from,
-      tracks: _isSeries
-          ? const TrackChoice()
-          : TrackChoice(
+      // Another episode is another file.
+      tracks: target.id == _item.id
+          ? TrackChoice(
               sourceId: _hasVersions ? _version.id : null,
               audioIndex: _audioIndex,
               subtitleIndex: _subtitleIndex,
-            ),
+            )
+          : const TrackChoice(),
     ),
   );
 
-  /// The same as the button to play.
+  /// The same as the button to play, or the one for the next episode once this one was played.
   bool _onPlayKey() {
-    final target = _target;
+    final target = _playedOn ?? _target;
     if (target == null || !_session.player.isIdle) {
       return playWithKey(context, _item);
     }
@@ -199,6 +217,22 @@ class _DetailsViewState extends State<_DetailsView> {
 
     return _item.isHolder ? null : (item: _item, position: _version.resumePosition);
   }
+
+  /// Where to go on in the series after playing from the page of one of its episodes.
+  ({BaseItemDto item, Duration position})? get _playedOn {
+    final last = _lastPlayed;
+    final upNext = last?.upNext;
+    final isOther = _item.type == BaseItemKind.episode && _isInSeries(upNext) && upNext?.id != _item.id;
+    return isOther ? (item: upNext!, position: last!.position) : null;
+  }
+
+  /// What comes after an episode that was watched, here or before.
+  ({BaseItemDto item, Duration position})? get _following => switch (widget.details.following) {
+    _ when !_canPlay => null,
+    _ when _playedOn != null => _playedOn,
+    final BaseItemDto next => (item: next, position: next.resumePosition),
+    null => null,
+  };
 
   List<RowAction> _actions() {
     final library = _session.library;
@@ -230,6 +264,13 @@ class _DetailsViewState extends State<_DetailsView> {
           ),
       ] else if (_canPlay && _item.isHolder && !_isSeries)
         RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, _item))),
+      if (_following case (:final item, :final position))
+        RowAction(
+          label: _playLabel(item, position),
+          icon: AppIcons.next,
+          summons: _playedOn == null ? null : _lastPlayed,
+          onSelect: () => _play(item, from: position),
+        ),
       if (_session.profile.canPlayMedia && (_item.localTrailerCount ?? 0) > 0)
         RowAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: () => unawaited(_playTrailers())),
       if (_canPlay && _item.isHolder)
@@ -251,7 +292,7 @@ class _DetailsViewState extends State<_DetailsView> {
   String _playLabel(BaseItemDto target, Duration position) {
     final isResuming = position > Duration.zero;
     final code = target.episodeCode;
-    if (_isSeries && code != null) {
+    if (target.id != _item.id && code != null) {
       return t(isResuming ? 'resume_episode' : 'play_episode', {'episode': code});
     }
 
@@ -386,6 +427,7 @@ class _DetailsViewState extends State<_DetailsView> {
           seriesId: seriesId,
           seasonId: seasonId,
           currentId: widget.details.nextUp?.id ?? _item.id,
+          lastPlayed: _lastPlayed,
           pageId: _item.id,
           focusNode: node,
           // From one episode to the next, Back still leads out of the series in one step.

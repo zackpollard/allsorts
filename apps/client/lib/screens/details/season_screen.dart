@@ -59,12 +59,21 @@ class _SeasonViewState extends State<_SeasonView> {
 
   final _actionsNode = FocusNode();
   final _rowsNode = FocusNode();
+  late final void Function() _stop;
   late int _index = _firstUnwatched;
 
   int get _firstUnwatched {
     final index = widget.episodes.indexWhere((episode) => !episode.isPlayed && !episode.isMissing);
     return index < 0 ? 0 : index;
   }
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = SessionScope.of(context).player.lastPlayed.listen(_onPlayed);
+  }
+
+  void _onPlayed(LastPlayed? last) => setState(() => _index = last?.placeIn(widget.episodes) ?? _index);
 
   @override
   void didUpdateWidget(_SeasonView old) {
@@ -76,6 +85,7 @@ class _SeasonViewState extends State<_SeasonView> {
 
   @override
   void dispose() {
+    _stop();
     _actionsNode.dispose();
     _rowsNode.dispose();
     super.dispose();

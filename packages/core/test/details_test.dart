@@ -38,6 +38,39 @@ void main() {
       'UserData': {'PlaybackPositionTicks': 100},
     };
 
+    group('of an episode', () {
+      Map<String, Object?> episode(Map<String, Object?> marks) => {
+        'Id': 'e1',
+        'Type': 'Episode',
+        'SeriesId': 's1',
+        'UserData': marks,
+      };
+      final episodes = newPage([
+        {'Id': 'e1'},
+        {'Id': 'e2'},
+      ]);
+
+      for (final (reason, marks, following) in [
+        ('finds the one after it, once watched', {'Played': true}, 'e2'),
+        ('leaves the others alone while it was not watched', {'Played': false}, null),
+        ('leaves the others alone while it is watched again', {'Played': true, 'PlaybackPositionTicks': 100}, null),
+      ]) {
+        test(reason, () async {
+          final (sut, _, _) = newSut({'GET /Items/e1': episode(marks), 'GET /Shows/s1/Episodes': episodes});
+
+          expect((await sut.load('e1')).following?.id, following);
+        });
+      }
+
+      test('does without the next one when it does not come', () async {
+        final (sut, _, _) = newSut({
+          'GET /Items/e1': episode({'Played': true}),
+        });
+
+        expect((await sut.load('e1')).following, isNull);
+      });
+    });
+
     test('starts with the version the server puts first', () async {
       final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other});
 

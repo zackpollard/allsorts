@@ -133,8 +133,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Whoever did not get an offer sees which episode is next for 8 seconds before it starts. The parts of one film, and songs, go on without that. The keys for play and next start it at once, pause makes it wait.
 - With "play the next episode by itself" off, it waits until someone asks for it.
 - After two and a half hours without a key press, on the remote or on a phone, the client asks whether anyone is still watching, instead of starting another episode. How long that takes can be chosen, also never.
+- When the video closes, the page behind it is ready for what comes next. The page of the episode has a button for the next one beside "Play", with the highlight on it, and the play key starts that one too. The list of a season, a row of episodes and the rows of the home screen stand on it. After several in a row it is the one after the last. An episode that was left halfway is the next one itself.
+- An episode counts as watched here with less than a tenth of it left, as on the server.
+- The page of an episode that was watched before has the same button, but the highlight starts on "Play". Marking something as watched by hand, or watching it on another device, moves no highlight.
 
-**Check:** play the last minute of an episode with credits, of one without, and of one with playing on turned off. Set asking to the shortest time and touch nothing for that long.
+**Check:** play the last minute of an episode with credits, of one without, and of one with playing on turned off. Set asking to the shortest time and touch nothing for that long. Open an episode from its season, watch three in a row, leave the fourth halfway, and press OK without looking. Go back to the season. Mark the one with the highlight as watched, and see that it stays there.
 
 ### PLY-4: what was chosen goes for the next episode
 
@@ -297,7 +300,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### NAV-3: the highlight is always somewhere
 
-- There is always something highlighted, also while a page loads, when it is empty, and when loading failed. Coming back to a page puts it on what was opened from there.
+- There is always something highlighted, also while a page loads, when it is empty, and when loading failed. Coming back to a page puts it on what was opened from there. After an episode that was played, that is the one to go on with (PLY-3).
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - Back never closes the client by itself. Where there is nothing left to go back to, it asks first.

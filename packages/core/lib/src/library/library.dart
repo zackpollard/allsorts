@@ -143,7 +143,7 @@ class Library {
   }
 
   /// What plays after an item that was started by itself: for an episode or a file of an audiobook, the later ones.
-  Future<List<BaseItemDto>> getFollowing(BaseItemDto item) async {
+  Future<List<BaseItemDto>> getFollowing(BaseItemDto item, {int limit = followingLimit}) async {
     if (item.type == BaseItemKind.audioBook) {
       final files = await getVolumes(item);
       return files.sublist(files.indexWhere((file) => file.id == item.id) + 1);
@@ -157,7 +157,8 @@ class Library {
       seriesId: item.seriesId!,
       startItemId: item.id,
       isMissing: false,
-      limit: followingLimit,
+      // The first one is the item itself.
+      limit: limit + 1,
     );
     return [...episodes.items.where((episode) => episode.id != item.id)];
   }

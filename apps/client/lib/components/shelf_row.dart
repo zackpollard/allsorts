@@ -26,6 +26,8 @@ class ShelfRow extends StatelessWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.initialIndex = 0,
+    this.restartOn,
+    this.heirOf,
     this.caption = captionAnywhere,
     this.artwork,
     this.isCountingNew = false,
@@ -56,6 +58,12 @@ class ShelfRow extends StatelessWidget {
 
   /// See [CardRow.initialIndex].
   final int initialIndex;
+
+  /// See [CardRow.restartOn].
+  final Object? restartOn;
+
+  /// See [CardRow.heirOf].
+  final Object? Function(Object id)? heirOf;
   final Captioner caption;
   final ArtworkPicker? artwork;
 
@@ -113,7 +121,9 @@ class ShelfRow extends StatelessWidget {
     focusNode: focusNode,
     isAutofocused: isAutofocused,
     initialIndex: initialIndex,
+    restartOn: restartOn,
     idOf: (index) => _itemAt(index)?.id,
+    heirOf: heirOf,
     onSelect: _onSelect,
     onHold: _onItem(onHold),
     onPlay: _onPlay,
@@ -153,10 +163,12 @@ class CardShelf extends StatefulWidget {
     this.onPlay,
     this.onHighlight,
     this.idOf,
+    this.heirOf,
     this.note,
     this.focusNode,
     this.isAutofocused = false,
     this.initialIndex = 0,
+    this.restartOn,
   });
 
   static const _bottomSpace = 14.0;
@@ -179,9 +191,13 @@ class CardShelf extends StatefulWidget {
 
   /// See [CardRow.idOf].
   final Object? Function(int index)? idOf;
+
+  /// See [CardRow.heirOf].
+  final Object? Function(Object id)? heirOf;
   final FocusNode? focusNode;
   final bool isAutofocused;
   final int initialIndex;
+  final Object? restartOn;
 
   @override
   State<CardShelf> createState() => _CardShelfState();
@@ -202,7 +218,9 @@ class _CardShelfState extends State<CardShelf> {
         focusNode: widget.focusNode,
         isAutofocused: widget.isAutofocused,
         initialIndex: widget.initialIndex,
+        restartOn: widget.restartOn,
         idOf: widget.idOf,
+        heirOf: widget.heirOf,
         onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
         onSelect: widget.onSelect,
         onHold: widget.onHold,

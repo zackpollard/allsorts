@@ -7,7 +7,14 @@ import 'harness.dart';
 
 void main() {
   /// Shows cards with the numbers in [cards], where null is one that is still loading.
-  Future<void> show(WidgetTester tester, List<int?> cards, {int initialIndex = 0, FocusNode? node, Key? key}) async {
+  Future<void> show(
+    WidgetTester tester,
+    List<int?> cards, {
+    int initialIndex = 0,
+    Object? restartOn,
+    FocusNode? node,
+    Key? key,
+  }) async {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -19,6 +26,8 @@ void main() {
           focusNode: node,
           isAutofocused: true,
           initialIndex: initialIndex,
+          restartOn: restartOn,
+          heirOf: (id) => id == 2 ? 9 : null,
           idOf: (index) => cards[index],
           onSelect: (_) {},
           onPlay: (index) => index == 1,
@@ -46,6 +55,26 @@ void main() {
     await show(tester, [1, 2, 3, 4], initialIndex: 3);
 
     expect(find.text('[2]'), findsOneWidget);
+  });
+
+  testWidgets('starts anew when told to', (tester) async {
+    await show(tester, [1, 2, 3, 4], restartOn: 'once');
+    await tester.sendKeyEvent(right);
+
+    await show(tester, [1, 2, 3, 4], initialIndex: 3, restartOn: 'again');
+    expect(find.text('[4]'), findsOneWidget);
+    await show(tester, [1, 2, 3, 4], restartOn: 'again');
+
+    expect(find.text('[4]'), findsOneWidget);
+  });
+
+  testWidgets('goes to what takes the place of a card that has left', (tester) async {
+    await show(tester, [1, 2, 3]);
+    await tester.sendKeyEvent(right);
+
+    await show(tester, [9, 1, 3]);
+
+    expect(find.text('[9]'), findsOneWidget);
   });
 
   testWidgets('stays on the card with the focus when another comes before it', (tester) async {

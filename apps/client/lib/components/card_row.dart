@@ -20,14 +20,19 @@ class CardRow extends StatefulWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.initialIndex = 0,
+    this.restartOn,
     this.isCentred = false,
     this.idOf,
+    this.heirOf,
   });
 
   final int count;
 
   /// Lets the highlight stay on the same card when others come or go before it. Null for one that is still loading.
   final Object? Function(int index)? idOf;
+
+  /// Which card has the highlight after one that has left the row. Without one it stays in the same place.
+  final Object? Function(Object id)? heirOf;
 
   /// Width of one card with the gap after it.
   final double extent;
@@ -48,6 +53,9 @@ class CardRow extends StatefulWidget {
   /// Where the highlight starts. May change when the cards arrive in place of those that were loading.
   final int initialIndex;
 
+  /// Sends the highlight to [initialIndex] once more each time this changes.
+  final Object? restartOn;
+
   /// Puts a row that is shorter than the screen in the middle.
   final bool isCentred;
 
@@ -59,7 +67,7 @@ class _CardRowState extends State<CardRow> {
   /// Where the remote was before the row scrolled out of sight, among rows that are built only when needed.
   late final PageStorageBucket? _places = PageStorage.maybeOf(context);
   late int _index = _clamp(switch (_places?.readState(context)) {
-    final int place => place,
+    (final int place, final Object? since) when since == widget.restartOn => place,
     _ => widget.initialIndex,
   });
   late final _scroll = ScrollController(initialScrollOffset: _index * widget.extent, keepScrollOffset: false);
@@ -80,7 +88,8 @@ class _CardRowState extends State<CardRow> {
   @override
   void didUpdateWidget(CardRow old) {
     super.didUpdateWidget(old);
-    if (widget.idOf != null && _id == null && old.initialIndex != widget.initialIndex) {
+    final isLate = widget.idOf != null && _id == null && old.initialIndex != widget.initialIndex;
+    if (isLate || old.restartOn != widget.restartOn) {
       _start();
     }
     _follow();
@@ -90,7 +99,8 @@ class _CardRowState extends State<CardRow> {
   }
 
   void _start() {
-    _index = widget.initialIndex;
+    _index = _clamp(widget.initialIndex);
+    _id = widget.count == 0 ? null : widget.idOf?.call(_index);
     WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
   }
 
@@ -100,8 +110,9 @@ class _CardRowState extends State<CardRow> {
     _index = _clamp(_index);
     final idOf = widget.idOf;
     if (idOf != null && _isUsed && _id != null && (widget.count == 0 || idOf(_index) != _id)) {
-      final moved = Iterable<int>.generate(widget.count).where((index) => idOf(index) == _id).firstOrNull;
-      _index = moved ?? _index;
+      int? find(Object? id) =>
+          id == null ? null : Iterable<int>.generate(widget.count).where((index) => idOf(index) == id).firstOrNull;
+      _index = find(_id) ?? find(widget.heirOf?.call(_id!)) ?? _index;
     }
     _id = widget.count == 0 ? _id : idOf?.call(_index);
     if (_index != before) {
@@ -148,7 +159,7 @@ class _CardRowState extends State<CardRow> {
     setState(() => _index = index);
     _id = widget.idOf?.call(index);
     _isUsed = true;
-    _places?.writeState(context, index);
+    _places?.writeState(context, (index, widget.restartOn));
     _scroll.animateTo(
       (index * widget.extent).clamp(0, _scroll.position.maxScrollExtent),
       duration: scrollDuration,

@@ -241,6 +241,7 @@ class _ShelfViewState extends State<_ShelfView> {
         isAutofocused: widget.isAutofocused,
         isCountingNew: widget.shelf.kind == ShelfKind.latest,
         artwork: widget.artwork,
+        heirOf: (id) => SessionScope.of(context).player.lastPlayed.value?.heirOf(id),
         onHighlight: widget.onHighlight,
         onSelect: widget.onSelect,
         onHold: (item) => unawaited(showItemMenu(context, item)),

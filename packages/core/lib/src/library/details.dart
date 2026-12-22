@@ -5,11 +5,12 @@ import '../constants.dart';
 import '../ports.dart';
 import 'collections.dart';
 import 'item_abilities.dart';
+import 'item_facts.dart';
 import 'library.dart';
 
 /// One item, as its page shows it.
 class ItemDetails {
-  const ItemDetails({required this.item, required this.version, this.nextUp});
+  const ItemDetails({required this.item, required this.version, this.nextUp, this.following});
 
   final BaseItemDto item;
 
@@ -19,6 +20,9 @@ class ItemDetails {
 
   /// For a series, the episode its play button starts.
   final BaseItemDto? nextUp;
+
+  /// For an episode that was watched, the one after it.
+  final BaseItemDto? following;
 
   MediaSourceInfo? get source =>
       version.mediaSources.where((source) => source.id == version.id).firstOrNull ?? version.mediaSources.firstOrNull;
@@ -101,11 +105,13 @@ class DetailsLoader {
     final item = await _library.getItem(id);
     // The server puts the version watched last first.
     final wanted = versionId ?? (item.mediaSources.length > 1 ? item.mediaSources.first.id : null) ?? id;
-    final (version, nextUp) = await (
+    final isWatchedEpisode = item.type == BaseItemKind.episode && item.isPlayed && !item.isStarted;
+    final (version, nextUp, following) = await (
       wanted == item.id ? Future.value(item) : _optional(_library.getItem(wanted), item),
       item.type == BaseItemKind.series ? _optional(_library.getSeriesNextUp(id), null) : Future.value(null),
+      isWatchedEpisode ? _optional(_library.getFollowing(item, limit: 1), const []) : Future.value(const []),
     ).wait;
-    return ItemDetails(item: item, version: version, nextUp: nextUp);
+    return ItemDetails(item: item, version: version, nextUp: nextUp, following: following.firstOrNull);
   }
 
   /// The page is useful without these, so whatever fails stays as it is [known].

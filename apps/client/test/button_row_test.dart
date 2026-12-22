@@ -78,6 +78,28 @@ void main() {
     expect(highlighted(tester), 'Play');
   });
 
+  testWidgets('a button brings the highlight to itself once for each reason', (tester) async {
+    Widget newRow(Object? reason) => ButtonRow(
+      isAutofocused: true,
+      actions: [
+        newAction('Play'),
+        RowAction(label: 'Next', summons: reason, onSelect: () {}),
+      ],
+    );
+    await show(tester, newRow(null));
+    expect(highlighted(tester), 'Play');
+
+    await show(tester, newRow('first end'));
+    expect(highlighted(tester), 'Next');
+
+    await press(tester, left);
+    await show(tester, newRow('first end'));
+    expect(highlighted(tester), 'Play');
+
+    await show(tester, newRow('second end'));
+    expect(highlighted(tester), 'Next');
+  });
+
   testWidgets('a row nobody has been to yet begins with its first button', (tester) async {
     final other = FocusNode();
     addTearDown(other.dispose);

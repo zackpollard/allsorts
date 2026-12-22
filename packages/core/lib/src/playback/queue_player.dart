@@ -14,6 +14,7 @@ import '../ports.dart';
 import '../preferences.dart';
 import 'chapters.dart';
 import 'connection.dart';
+import 'last_played.dart';
 import 'offers.dart';
 import 'play_queue.dart';
 import 'playback.dart';
@@ -114,6 +115,9 @@ class QueuePlayer {
 
   /// What could be passed over right now, such as the intro. Taking it up is [acceptOffer].
   final offer = Observable<Offer?>(null);
+
+  /// What was on when playing last stopped.
+  final lastPlayed = Observable<LastPlayed?>(null);
 
   /// Of the version that plays.
   final chapters = Observable<List<Chapter>>(const []);
@@ -467,6 +471,7 @@ class QueuePlayer {
   }
 
   Future<void> _end() async {
+    lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
     _attempt++;
     offer.value = null;
     chapters.value = const [];
@@ -476,6 +481,27 @@ class QueuePlayer {
     await playback.stop();
     // Someone with only the TV's own remote could not undo what a phone did to the sound.
     playback.volume.value = const PlaybackVolume();
+  }
+
+  LastPlayed? _findLastPlayed() {
+    final QueueState(:current, :after, :index, :entries) = queue.state.value;
+    if (current == null || isIdle) {
+      return null;
+    }
+
+    // While the next one loads, the player still says how the one before ended.
+    final isOpen = state.value.phase == QueuePhase.open;
+    final PlaybackState(:phase, :duration) = playback.state.value;
+    final position = isOpen ? playback.position.value : Duration.zero;
+    final isWatched = duration > Duration.zero && position >= duration * watchedShare;
+    final isFinished =
+        state.value.phase == QueuePhase.upNext || (isOpen && (phase == PlaybackPhase.ended || isWatched));
+    return LastPlayed(
+      item: current.item,
+      upNext: isFinished ? after?.item : current.item,
+      position: isFinished ? after?.item.resumePosition ?? Duration.zero : position,
+      played: {for (final entry in entries.take(index + 1)) entry.item.id!},
+    );
   }
 
   /// For when this person is no longer the one here. What they asked for just before stays silent too.

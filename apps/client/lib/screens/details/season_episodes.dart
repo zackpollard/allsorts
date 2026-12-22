@@ -20,6 +20,7 @@ class SeasonEpisodes extends StatelessWidget {
     required this.seriesId,
     required this.seasonId,
     required this.currentId,
+    required this.lastPlayed,
     required this.pageId,
     required this.focusNode,
     required this.onSelect,
@@ -30,6 +31,9 @@ class SeasonEpisodes extends StatelessWidget {
   final String seriesId;
   final String seasonId;
   final String? currentId;
+
+  /// What was played while the page was open. The highlight goes to what comes next.
+  final LastPlayed? lastPlayed;
 
   /// What the page around it is about.
   final String? pageId;
@@ -51,7 +55,8 @@ class SeasonEpisodes extends StatelessWidget {
 
   Widget _row(BuildContext context, List<BaseItemDto>? episodes) {
     final now = ServicesScope.of(context).now();
-    final current = episodes?.indexWhere((episode) => episode.id == currentId) ?? 0;
+    final current =
+        lastPlayed?.placeIn(episodes ?? const []) ?? episodes?.indexWhere((episode) => episode.id == currentId) ?? 0;
     return ShelfRow(
       title: t('episodes'),
       items: episodes,
@@ -59,6 +64,7 @@ class SeasonEpisodes extends StatelessWidget {
       caption: (episode) => captionEpisode(episode, now),
       focusNode: focusNode,
       initialIndex: current < 0 ? 0 : current,
+      restartOn: lastPlayed,
       onSelect: onSelect,
       onPlay: (item) => playWithKey(context, item),
       onHold: (item) => unawaited(showItemMenu(context, item, pageId: pageId)),

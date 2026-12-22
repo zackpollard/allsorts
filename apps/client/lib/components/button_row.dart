@@ -16,6 +16,7 @@ class RowAction {
     this.picture,
     this.isOn = false,
     this.isIconOnly = false,
+    this.summons,
   });
 
   final String label;
@@ -30,6 +31,9 @@ class RowAction {
 
   /// Shows just the icon. The label is still read aloud.
   final bool isIconOnly;
+
+  /// Brings the highlight here each time it is a new one, such as the end of the episode before this.
+  final Object? summons;
 }
 
 /// Buttons side by side, as one stop for the remote.
@@ -101,6 +105,15 @@ class _ButtonRowState extends State<ButtonRow> {
     final (index, count) = (_index, old.actions.length);
     if (old.actions.length != widget.actions.length) {
       _keys = _newKeys();
+    }
+
+    final summoned = widget.actions.indexWhere(
+      (action) => action.summons != null && !old.actions.any((other) => other.summons == action.summons),
+    );
+    if (summoned >= 0) {
+      _index = summoned;
+      _wasReached = true;
+      return _revealAfterLayout();
     }
 
     final isOtherOpen = _openIn(old)?.label != _openIn(widget)?.label;
