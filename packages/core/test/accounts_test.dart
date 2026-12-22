@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -149,9 +150,17 @@ void main() {
       test('never walks into a profile with a PIN', () async {
         final store = await newStore([newAccount()]);
         final first = AccountStore(store);
-        await first.update(first.last!.copyWith(pin: () => '1234'));
+        await first.update(first.last!, (account) => account.copyWith(pin: () => '1234'));
 
         expect(AccountStore(store).active.value, isNull);
+      });
+
+      test('goes on with the one who is left when the last one was removed', () async {
+        final store = await newStore([newAccount(), newAccount(userId: 'u2')]);
+        final first = AccountStore(store);
+        await first.remove(first.last!);
+
+        expect(AccountStore(store, isAskingWho: true).active.value?.userId, 'u1');
       });
     });
 
@@ -159,12 +168,47 @@ void main() {
       final sut = AccountStore(MemoryStore());
       await sut.signIn(newAccount());
       await sut.signIn(newAccount(userId: 'u2'));
-      await sut.update(sut.all.value.first.copyWith(pin: () => '1234'));
+      await sut.update(sut.all.value.first, (account) => account.copyWith(pin: () => '1234'));
 
-      await sut.signIn(newAccount(token: 't2'));
+      await sut.signIn(newAccount(token: 't2'), isProven: true);
 
       expect(sut.all.value.map((account) => account.userId), ['u1', 'u2']);
       expect(sut.active.value?.pin, isNull);
+    });
+
+    test('still asks for the PIN of someone who signs in without a password', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.update(sut.active.value!, (account) => account.copyWith(pin: () => '1234'));
+      await sut.signIn(newAccount(userId: 'u2'));
+
+      await sut.signIn(newAccount(token: 't2'));
+
+      expect(sut.active.value, isNull);
+      expect((sut.last?.userId, sut.last?.token, sut.last?.pin), ('u1', 't2', '1234'));
+    });
+
+    test('does not bring back someone who was signed out meanwhile', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(userId: 'u2'));
+      final removed = sut.all.value.first;
+      await sut.remove(removed);
+
+      await sut.activate(removed);
+
+      expect(sut.active.value?.userId, 'u2');
+    });
+
+    test('changes one fact without undoing a newer sign-in', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      final old = sut.active.value!;
+      await sut.signIn(newAccount(token: 't2'));
+
+      await sut.update(old, (account) => account.copyWith(userName: 'Zoe'));
+
+      expect((sut.all.value.single.token, sut.all.value.single.userName), ('t2', 'Zoe'));
     });
   });
 
@@ -192,6 +236,42 @@ void main() {
 
       expect(accounts.active.value?.token, 't1');
       expect(transport.requests.single.body, {'Username': 'zed', 'Pw': 'pw'});
+    });
+
+    group('that was given up before the answer came', () {
+      const answer = {
+        'User': {'Id': 'u1', 'Name': 'Zed'},
+        'AccessToken': 't2',
+      };
+
+      test('does not take over from whoever is watching now', () async {
+        final held = Completer<Object?>();
+        final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': held});
+        await accounts.signIn(newAccount(userId: 'u2'));
+        final result = sut.withPassword(username: 'zed', password: 'pw');
+
+        sut.cancel();
+        held.complete(answer);
+
+        expect(await result, isNull);
+        expect(accounts.active.value?.userId, 'u2');
+        expect(accounts.all.value, hasLength(1));
+      });
+
+      test('still keeps the new token of someone known, because the server ended the old one', () async {
+        final held = Completer<Object?>();
+        final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': held});
+        await accounts.signIn(newAccount());
+        await accounts.signIn(newAccount(userId: 'u2'));
+        final result = sut.withPassword(username: 'zed', password: 'pw');
+
+        sut.cancel();
+        held.complete(answer);
+        await result;
+
+        expect(accounts.active.value?.userId, 'u2');
+        expect(accounts.all.value.first.token, 't2');
+      });
     });
 
     test('keeps nobody signed in after a wrong password', () async {
@@ -239,18 +319,18 @@ void main() {
     });
 
     test('does not sign in when cancelled at the last moment', () async {
-      late final QuickConnect attempt;
+      late final void Function() cancel;
       final (sut, accounts, _) = newSut({
         'POST /QuickConnect/Initiate': {'Code': '123456', 'Secret': 'x'},
         'GET /QuickConnect/Connect': {'Authenticated': true},
         'POST /Users/AuthenticateWithQuickConnect': () {
-          attempt.cancel();
+          cancel();
           return session;
         },
       });
-      attempt = sut.quickConnect(onCode: (_) {});
+      cancel = sut.cancel;
 
-      expect(await attempt.run(), isNull);
+      expect(await sut.quickConnect(onCode: (_) {}).run(), isNull);
       expect(accounts.active.value, isNull);
     });
 
@@ -259,10 +339,8 @@ void main() {
         'POST /QuickConnect/Initiate': {'Code': '123456', 'Secret': 'x'},
         'GET /QuickConnect/Connect': {'Authenticated': true},
       });
-      late final QuickConnect attempt;
-      attempt = sut.quickConnect(onCode: (_) => attempt.cancel());
 
-      expect(await attempt.run(), isNull);
+      expect(await sut.quickConnect(onCode: (_) => sut.cancel()).run(), isNull);
       expect(accounts.active.value, isNull);
       expect(transport.to('/Users/AuthenticateWithQuickConnect'), isEmpty);
     });

@@ -64,13 +64,13 @@ class _PeopleScreenState extends State<PeopleScreen> {
 
     final repeated = await enterPin(context, title: t('pin_repeat'), accepts: (typed) => typed == pin);
     if (repeated != null) {
-      await _accounts.update(account.copyWith(pin: () => pin));
+      await _accounts.update(account, (known) => known.copyWith(pin: () => pin));
     }
   }
 
   Future<void> _clearPin(Account account) async {
     if (await _isAllowed(account)) {
-      await _accounts.update(account.copyWith(pin: () => null));
+      await _accounts.update(account, (known) => known.copyWith(pin: () => null));
     }
   }
 

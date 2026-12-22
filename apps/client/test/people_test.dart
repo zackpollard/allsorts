@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:client/components/card_row.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/pin_screen.dart';
+import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +27,7 @@ Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool is
   final store = AccountStore(ctx.platform.store);
   for (final account in accounts) {
     await store.signIn(account);
+    await store.update(account, (known) => known.copyWith(pin: () => account.pin));
   }
   DevicePreferences(ctx.platform.store).isAskingWho.value = isAskingWho;
   await ctx.start(isSignedIn: false);
@@ -100,6 +104,60 @@ void main() {
 
     expect(ctx.services.accounts.active.value?.userName, 'Zed');
     await ctx.finish();
+  });
+
+  group('signing in from the profile menu', () {
+    const publicPerson = {'Id': 'u1', 'Name': 'Zed', 'HasPassword': false};
+    const signedIn = {
+      'User': {'Id': 'u1', 'Name': 'Zed'},
+      'AccessToken': 't2',
+    };
+    const info = {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
+
+    /// Amy is watching, and someone picks Zed from the list of the server.
+    Future<TestContext> pickZed(WidgetTester tester, Object answer) async {
+      final ctx = await _start(tester, [
+        _newAccount('u1', 'Zed', pin: '1234'),
+        _newAccount('u2', 'Amy'),
+      ], isAskingWho: false);
+      ctx.server.answers.addAll({
+        'GET /System/Info/Public': info,
+        'GET /Users/Public': [publicPerson],
+        'GET /QuickConnect/Enabled': false,
+        'POST /Users/AuthenticateByName': answer,
+      });
+      await ctx.press([up, left, left, select]);
+      await ctx.press([down, select]);
+      await ctx.press([select]);
+      expect(find.byType(SignInScreen), findsOneWidget);
+      await ctx.press([select]);
+      return ctx;
+    }
+
+    testWidgets('does not get around a PIN when there is no password', (tester) async {
+      final ctx = await pickZed(tester, signedIn);
+
+      expect(ctx.services.accounts.active.value, isNull);
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.byType(PinScreen), findsOneWidget);
+      await _typePin(tester, ctx, '1234');
+
+      expect(ctx.services.accounts.active.value?.token, 't2');
+      await ctx.finish();
+    });
+
+    testWidgets('leaves whoever is watching alone after going back', (tester) async {
+      final held = Completer<Object?>();
+      final ctx = await pickZed(tester, held);
+
+      await ctx.back();
+      held.complete(signedIn);
+      await ctx.settle();
+
+      expect(ctx.services.accounts.active.value?.userName, 'Amy');
+      await ctx.finish();
+    });
   });
 
   testWidgets('a PIN is set by entering it twice, and removed by entering it once', (tester) async {

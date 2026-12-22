@@ -30,7 +30,6 @@ class _SignInScreenState extends State<SignInScreen> {
     client: _services.createClient(widget.server.baseUrl),
     accounts: _services.accounts,
   );
-  QuickConnect? _quickConnect;
   List<UserDto> _people = const [];
   String? _code;
   bool _hasCode = true;
@@ -46,7 +45,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   void dispose() {
-    _quickConnect?.cancel();
+    _signIn.cancel();
     super.dispose();
   }
 
@@ -59,8 +58,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
       setState(() => _hasCode = isEnabled);
       if (isEnabled) {
-        _quickConnect = _signIn.quickConnect(onCode: (code) => setState(() => _code = code));
-        await _quickConnect!.run();
+        await _signIn.quickConnect(onCode: (code) => setState(() => _code = code)).run();
       }
     } on Exception catch (error, stack) {
       _services.logger.error('Quick Connect failed', error, stack);
@@ -106,6 +104,10 @@ class _SignInScreenState extends State<SignInScreen> {
     });
     try {
       await _signIn.withPassword(username: name, password: password);
+      if (mounted) {
+        // Someone with a PIN still has to enter it, on the first screen.
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     } on Exception catch (error) {
       final isRefused = error is RequestRejected && error.isUnauthorized;
       if (mounted) {

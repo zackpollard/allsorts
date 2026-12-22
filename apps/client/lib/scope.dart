@@ -74,9 +74,14 @@ class Session {
   /// Loads the profile, and keeps the name and picture shown for this person up to date.
   Future<void> loadProfile() async {
     profile.user.listen((user) {
-      final known = _services.accounts.all.value.where((other) => other.id == account.id).firstOrNull;
+      final known = _services.accounts.find(account.id);
       if (user != null && known != null && (known.userName != user.name || known.imageTag != user.primaryImageTag)) {
-        unawaited(_services.accounts.update(known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag)));
+        unawaited(
+          _services.accounts.update(
+            account,
+            (known) => known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag),
+          ),
+        );
       }
     });
     await profile.load();

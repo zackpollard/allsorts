@@ -16,20 +16,26 @@ class SignIn {
   final JellyfinClient _client;
   final AccountStore _accounts;
   final Wait _wait;
+  bool _isCancelled = false;
+
+  /// Leaves whoever is watching alone, even when an answer still comes in.
+  void cancel() => _isCancelled = true;
 
   Future<List<UserDto>> getPublicUsers() => _client.user.getPublicUsers();
 
   Future<bool> isQuickConnectEnabled() => _client.authentication.getQuickConnectEnabled();
 
-  Future<Account> withPassword({required String username, required String password}) async => _finish(
+  /// Returns null when cancelled.
+  Future<Account?> withPassword({required String username, required String password}) async => _finish(
     await _client.authentication.authenticateUserByName(
       body: AuthenticateUserByName.of(username: username, pw: password),
     ),
+    isProven: password.isNotEmpty,
   );
 
   QuickConnect quickConnect({required void Function(String code) onCode}) => QuickConnect._(this, onCode);
 
-  Future<Account> _finish(AuthenticationResult result) async {
+  Future<Account?> _finish(AuthenticationResult result, {required bool isProven}) async {
     final user = result.user;
     final token = result.accessToken;
     if (user?.id == null || token == null) {
@@ -45,7 +51,13 @@ class SignIn {
       token: token,
       imageTag: user.primaryImageTag,
     );
-    await _accounts.signIn(account);
+    if (_isCancelled) {
+      // The server has already ended an earlier sign-in of the same person here.
+      await _accounts.update(account, (known) => known.copyWith(token: account.token));
+      return null;
+    }
+
+    await _accounts.signIn(account, isProven: isProven);
     return account;
   }
 }
@@ -56,9 +68,8 @@ class QuickConnect {
 
   final SignIn _signIn;
   final void Function(String code) _onCode;
-  bool _isCancelled = false;
 
-  void cancel() => _isCancelled = true;
+  bool get _isCancelled => _signIn._isCancelled;
 
   /// Returns null when cancelled. A code that expires is replaced by a new one.
   Future<Account?> run() async {
@@ -72,7 +83,7 @@ class QuickConnect {
       _onCode(pending.code ?? '');
       if (await _isApproved(pending.secret ?? '')) {
         final result = await api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: pending.secret));
-        return _isCancelled ? null : _signIn._finish(result);
+        return _signIn._finish(result, isProven: true);
       }
     }
     return null;

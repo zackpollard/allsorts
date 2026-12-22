@@ -41,13 +41,13 @@ class Account {
 
   String get id => '$serverId/$userId';
 
-  Account copyWith({String? userName, String? Function()? imageTag, String? Function()? pin}) => Account(
+  Account copyWith({String? userName, String? token, String? Function()? imageTag, String? Function()? pin}) => Account(
     serverId: serverId,
     serverName: serverName,
     baseUrl: baseUrl,
     userId: userId,
     userName: userName ?? this.userName,
-    token: token,
+    token: token ?? this.token,
     imageTag: imageTag == null ? this.imageTag : imageTag(),
     pin: pin == null ? this.pin : pin(),
   );
@@ -80,28 +80,39 @@ class AccountStore {
   final Observable<Account?> active;
   late final Observable<List<Account>> all;
 
-  /// Who used the app most recently, if they are still signed in.
-  Account? get last => all.value.where((account) => account.id == _store.read(_lastKey)).firstOrNull;
+  /// Who used the app most recently, if they are still signed in. Else the only one there is.
+  Account? get last => find(_store.read(_lastKey)) ?? (all.value.length == 1 ? all.value.single : null);
+
+  Account? find(String? id) => all.value.where((account) => account.id == id).firstOrNull;
 
   /// Replaces an earlier sign-in of the same person, whose token the server has revoked.
-  /// Signing in proves who someone is, so it also clears a PIN they forgot.
-  Future<void> signIn(Account account) async {
-    final isKnown = all.value.any((other) => other.id == account.id);
-    await _setAll([for (final other in all.value) other.id == account.id ? account : other, if (!isKnown) account]);
-    await activate(account);
+  ///
+  /// [isProven] says a password or an approved code showed who this is, which also clears a PIN they
+  /// forgot. Anyone can sign in without a password, so then the PIN stays and is asked for.
+  Future<void> signIn(Account account, {bool isProven = false}) async {
+    final known = find(account.id);
+    final kept = isProven ? account : account.copyWith(pin: () => known?.pin);
+    await _setAll([for (final other in all.value) other.id == account.id ? kept : other, if (known == null) kept]);
+    await _store.write(_lastKey, kept.id);
+    active.value = kept.pin == null ? kept : null;
   }
 
-  /// Null asks who is watching.
+  /// Null asks who is watching. Ignores someone who was signed out while they entered their PIN.
   Future<void> activate(Account? account) async {
-    if (account != null) {
-      await _store.write(_lastKey, account.id);
+    final known = find(account?.id);
+    if (account != null && known == null) {
+      return;
     }
-    active.value = account;
+
+    if (known != null) {
+      await _store.write(_lastKey, known.id);
+    }
+    active.value = known;
   }
 
-  /// Keeps new facts about someone signed in, without signing them in again.
-  Future<void> update(Account account) =>
-      _setAll([for (final other in all.value) other.id == account.id ? account : other]);
+  /// Keeps new facts about someone signed in. Works on what is known now, not on the older [account].
+  Future<void> update(Account account, Account Function(Account account) change) =>
+      _setAll([for (final other in all.value) other.id == account.id ? change(other) : other]);
 
   Future<void> remove(Account account) async {
     await _setAll([...all.value.where((other) => other.id != account.id)]);
