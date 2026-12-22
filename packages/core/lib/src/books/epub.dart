@@ -29,6 +29,7 @@ class Epub {
     required ZipArchive archive,
     required this.title,
     required this.isRightToLeft,
+    required this.isTextRightToLeft,
     required this.contents,
     required List<ZipEntry> chapters,
     required BookStyle style,
@@ -46,8 +47,11 @@ class Epub {
   final ZipArchive _archive;
   final String? title;
 
-  /// The pages go from right to left, as in Arabic and Hebrew books.
+  /// The pages go from right to left, as in Arabic, Hebrew and many Japanese books.
   final bool isRightToLeft;
+
+  /// The lines do as well, unless a chapter says otherwise. Those of a Japanese book do not.
+  final bool isTextRightToLeft;
   final List<ContentsEntry> contents;
   final List<ZipEntry> _chapters;
   final BookStyle _style;
@@ -71,6 +75,7 @@ class Epub {
       archive: archive,
       title: package.title,
       isRightToLeft: package.isRightToLeft,
+      isTextRightToLeft: package.isTextRightToLeft,
       contents: await _readContents(archive, package, chapters),
       chapters: chapters,
       style: style,
@@ -219,11 +224,17 @@ class Epub {
             when _pages.contains(item['media-type']))
           ?resolve(item['href']),
     ];
-    final language = document.first('language')?.text.toLowerCase() ?? '';
-    final direction = spine?.attributes['page-progression-direction'];
+    final language = document.first('language')?.text.toLowerCase().split('-').first ?? '';
+    final isWrittenRightToLeft = _rightToLeft.contains(language);
+    final isRightToLeft = switch (spine?.attributes['page-progression-direction']) {
+      'rtl' => true,
+      'ltr' => false,
+      _ => isWrittenRightToLeft,
+    };
     return _Package(
       title: document.first('title')?.text,
-      isRightToLeft: direction == 'rtl' || direction != 'ltr' && _rightToLeft.contains(language.split('-').first),
+      isRightToLeft: isRightToLeft,
+      isTextRightToLeft: _unknown.contains(language) ? isRightToLeft : isWrittenRightToLeft,
       spine: order,
       styles: [
         for (final item in items.values)
@@ -240,6 +251,9 @@ class Epub {
   }
 
   static const _rightToLeft = {'ar', 'he', 'fa', 'ur', 'yi'};
+
+  /// What programs write that do not know the language.
+  static const _unknown = {'', 'und'};
 
   /// Shops lock the text. Many books only scramble their fonts, which we do not use.
   static Future<void> _checkLocks(ZipArchive archive, Set<String> chapters) async {
@@ -329,6 +343,7 @@ class _Package {
   const _Package({
     required this.title,
     required this.isRightToLeft,
+    required this.isTextRightToLeft,
     required this.spine,
     required this.styles,
     required this.navigation,
@@ -337,6 +352,7 @@ class _Package {
 
   final String? title;
   final bool isRightToLeft;
+  final bool isTextRightToLeft;
 
   /// The files to read, in order.
   final List<String> spine;

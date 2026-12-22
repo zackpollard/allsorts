@@ -226,7 +226,7 @@ class TextReading<P extends TextPage> {
       make: () async => _Part(
         key: key,
         isLastOfChapter: index == parts.length - 1,
-        pages: await _make(parts[index], isRightToLeft: chapter.isRightToLeft ?? book.isRightToLeft),
+        pages: await _make(parts[index], isRightToLeft: chapter.isRightToLeft ?? book.isTextRightToLeft),
       ),
     );
   }

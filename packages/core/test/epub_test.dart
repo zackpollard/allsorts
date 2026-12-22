@@ -63,20 +63,29 @@ void main() {
     expect(sut.chapterCount, 2);
   });
 
-  for (final (name, opf, expected) in [
-    ('its direction', '<spine page-progression-direction="rtl"><itemref idref="one"/></spine>', true),
-    ('its language', '<metadata><language>he-IL</language></metadata><spine><itemref idref="one"/></spine>', true),
-    (
-      'its direction rather than its language',
-      '<metadata><language>ar</language></metadata><spine page-progression-direction="ltr"><itemref idref="one"/></spine>',
-      false,
-    ),
+  for (final (language, direction, pages, letters) in [
+    (null, null, false, false),
+    ('en', null, false, false),
+    ('he-IL', null, true, true),
+    ('ar', 'ltr', false, true),
+    // A novel from Japan goes from right to left, but its lines do not.
+    ('ja', 'rtl', true, false),
+    (null, 'rtl', true, true),
+    ('und', 'rtl', true, true),
   ]) {
-    test('knows which way a book is read by $name', () async {
-      const items = '<manifest><item id="one" href="text/one.xhtml" media-type="text/html"/></manifest>';
-      final sut = await openEpub(newNovel(extra: {'OEBPS/book.opf': '<package>$items$opf</package>'}));
+    test('knows which way a book in $language is read when its pages go $direction', () async {
+      final sut = await openEpub(
+        newNovel(
+          extra: {
+            'OEBPS/book.opf':
+                '<package><metadata>${language == null ? '' : '<language>$language</language>'}</metadata>'
+                '<manifest><item id="one" href="text/one.xhtml" media-type="text/html"/></manifest>'
+                '<spine ${direction == null ? '' : 'page-progression-direction="$direction"'}><itemref idref="one"/></spine></package>',
+          },
+        ),
+      );
 
-      expect(sut.isRightToLeft, expected);
+      expect((sut.isRightToLeft, sut.isTextRightToLeft), (pages, letters));
     });
   }
 

@@ -126,6 +126,34 @@ void main() {
     expect((sut.place.offset, sut.heading?.label), (12, 'Middle'));
   });
 
+  test('lays out the lines of a book by its language, and by what a chapter says of itself', () async {
+    Future<bool> direction(String chapter) async {
+      late bool isTextRightToLeft;
+      final sut = TextReading<FakePage>(
+        await openEpub(
+          newNovel(
+            extra: {
+              'OEBPS/book.opf':
+                  '<package><metadata><language>ja</language></metadata>'
+                  '<manifest><item id="one" href="text/one.xhtml" media-type="text/html"/></manifest>'
+                  '<spine page-progression-direction="rtl"><itemref idref="one"/></spine></package>',
+              'OEBPS/text/one.xhtml': chapter,
+            },
+          ),
+        ),
+        make: (blocks, {required isRightToLeft}) async {
+          isTextRightToLeft = isRightToLeft;
+          return const [FakePage(0, 1)];
+        },
+      );
+      await sut.open((chapter: 0, offset: 0));
+      return isTextRightToLeft;
+    }
+
+    expect(await direction('<html><body>x</body></html>'), isFalse);
+    expect(await direction('<html dir="rtl"><body>x</body></html>'), isTrue);
+  });
+
   test('takes one press at a time while a page is on its way', () async {
     final sut = await newSut([100, 100, 100]);
     await sut.open((chapter: 0, offset: 0));
