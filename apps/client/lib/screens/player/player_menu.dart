@@ -14,6 +14,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../remote/group_panel.dart';
 import '../settings/language_choice.dart';
 import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
@@ -288,6 +289,8 @@ class PlayerMenu {
         option(_changeSubtitleLook, t('subtitle_look'), AppIcons.subtitles),
         if (!state.isLive)
           option(_chooseRepeat, t('repeat'), AppIcons.repeat, _describeRepeat(_player.queue.state.value.repeat)),
+        if (_session.syncPlay.canJoin)
+          option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
         option(_switchInfo, t('playback_info'), AppIcons.info, t(hasInfo() ? 'on' : 'off')),
       ],
     );

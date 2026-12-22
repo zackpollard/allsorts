@@ -22,6 +22,7 @@ import 'favorites_view.dart';
 import 'home_view.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
+import 'remote/group_panel.dart';
 import 'search_view.dart';
 import 'settings/settings_view.dart';
 
@@ -79,6 +80,7 @@ class _Tab {
 
 /// The other people first, because switching is what this menu is for.
 Future<void> _openPeople(BuildContext context) async {
+  final Session(:syncPlay) = SessionScope.of(context);
   final accounts = ServicesScope.of(context).accounts;
   final active = SessionScope.of(context).account;
   final others = accounts.all.value.where((account) => account.id != active.id);
@@ -93,8 +95,15 @@ Future<void> _openPeople(BuildContext context) async {
           detail: account.isSignedOut ? t('signed_out') : account.serverName,
           picture: Avatar(account: account, size: 38),
         ),
+      if (syncPlay.canJoin)
+        Option(
+          value: () => unawaited(openGroups(context)),
+          label: t('watch_together'),
+          detail: syncPlay.group.value?.name,
+          icon: AppIcons.group,
+        ),
       Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),
-      Option(value: () => unawaited(accounts.activate(null)), label: t('manage_people'), icon: AppIcons.group),
+      Option(value: () => unawaited(accounts.activate(null)), label: t('manage_people'), icon: AppIcons.person),
     ],
   );
   if (context.mounted) {
@@ -115,9 +124,6 @@ class _TabsState extends State<_Tabs> {
   /// Where you start.
   static const _homeId = 'home';
 
-  /// The profile picture stands before the tabs and opens a menu instead of a page.
-  static const _tabsStart = 1;
-
   final _navigation = FocusNode();
   final _content = FocusNode();
   late List<_Tab> _tabs = _newTabs();
@@ -125,6 +131,8 @@ class _TabsState extends State<_Tabs> {
   late int _highlighted = _index;
   Timer? _change;
   late final StreamSubscription<Place> _places;
+  late final Session _session = SessionScope.of(context);
+  late final void Function() _stopGroup;
 
   int get _homeIndex => _indexOf(_homeId);
 
@@ -175,7 +183,8 @@ class _TabsState extends State<_Tabs> {
   @override
   void initState() {
     super.initState();
-    _places = SessionScope.of(context).places.stream.listen(
+    _stopGroup = _session.syncPlay.group.listen((_) => setState(() {}));
+    _places = _session.places.stream.listen(
       (place) => _open(switch (place) {
         Place.search => 0,
         Place.home => _homeIndex,
@@ -187,6 +196,7 @@ class _TabsState extends State<_Tabs> {
   @override
   void dispose() {
     unawaited(_places.cancel());
+    _stopGroup();
     _change?.cancel();
     _navigation.dispose();
     _content.dispose();
@@ -196,7 +206,7 @@ class _TabsState extends State<_Tabs> {
   /// Waits for the highlight to rest, so passing over a library does not load it.
   void _onHighlight(int button) {
     _change?.cancel();
-    final index = button - _tabsStart;
+    final index = button - _menus.length;
     if (index < 0) {
       _highlighted = _index;
       return;
@@ -206,9 +216,29 @@ class _TabsState extends State<_Tabs> {
     _change = Timer(backdropDelay, () => setState(() => _index = _highlighted));
   }
 
+  /// These stand before the tabs, and open a menu instead of a page.
+  List<RowAction> get _menus => [
+    RowAction(
+      label: t('switch_person'),
+      picture: Observe(
+        ServicesScope.of(context).accounts.all,
+        builder: (context, accounts) => Avatar(account: _newest(accounts), size: 30),
+      ),
+      isIconOnly: true,
+      onSelect: () => unawaited(_openPeople(context)),
+    ),
+    if (_session.syncPlay.group.value != null)
+      RowAction(
+        label: t('watch_together'),
+        icon: AppIcons.group,
+        isIconOnly: true,
+        onSelect: () => unawaited(openGroups(context)),
+      ),
+  ];
+
   /// The picture and name may have changed since signing in.
   Account _newest(List<Account> accounts) {
-    final account = SessionScope.of(context).account;
+    final account = _session.account;
     return accounts.where((other) => other.id == account.id).firstOrNull ?? account;
   }
 
@@ -273,15 +303,7 @@ class _TabsState extends State<_Tabs> {
                         return press.key == RemoteKey.down;
                       },
                       actions: [
-                        RowAction(
-                          label: t('switch_person'),
-                          picture: Observe(
-                            ServicesScope.of(context).accounts.all,
-                            builder: (context, accounts) => Avatar(account: _newest(accounts), size: 30),
-                          ),
-                          isIconOnly: true,
-                          onSelect: () => unawaited(_openPeople(context)),
-                        ),
+                        ..._menus,
                         for (final (index, tab) in _tabs.indexed)
                           RowAction(
                             label: tab.label,

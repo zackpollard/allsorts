@@ -20,6 +20,7 @@ import 'player/playback_info.dart';
 import 'player/player_menu.dart';
 import 'player/subtitle_view.dart';
 import 'player_controls.dart';
+import 'remote/group_badge.dart';
 
 /// Shows whatever video the player has, and lets the remote control it.
 class PlayerScreen extends StatefulWidget {
@@ -367,7 +368,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
             // Nothing may be painted under this: the video is behind the app.
             _services.platform.buildVideo(context),
             if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
-            if (_hasInfo && _isReady && !_isCovered) PlaybackInfo(playback: _playback),
+            if (_hasInfo && _isReady && !_isCovered)
+              PlaybackInfo(playback: _playback)
+            else
+              GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
             if (queue.item case final BaseItemDto item when _hasControls && !_isCovered)
               PlayerControls(
                 item: item,

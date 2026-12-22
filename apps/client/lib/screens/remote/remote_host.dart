@@ -11,6 +11,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../open_item.dart';
+import 'group_panel.dart';
 
 /// Does on screen what others ask for from their phones, and shows what the server has to say.
 class RemoteHost extends StatefulWidget {
@@ -41,6 +42,8 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   late final Services _services = ServicesScope.of(context);
   late final Toasts _toasts = _services.toasts;
   late final StreamSubscription<ServerNotice> _notices;
+  late final StreamSubscription<GroupNotice> _groupNotices;
+  late final void Function() _stopAside;
   final _messages = <RemoteMessage>[];
 
   /// The page opened last from afar. The next one takes its place, so that someone browsing on a
@@ -65,10 +68,16 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _notices = _session.notices.all.listen(_onNotice);
     _session.notices.start();
     _session.commands.start(this);
+    _groupNotices = _session.syncPlay.notices.listen(_onGroupNotice);
+    _stopAside = _session.syncPlay.isAside.listen(_onAside);
+    _session.syncPlay.start();
   }
 
   @override
   void dispose() {
+    _stopAside();
+    unawaited(_groupNotices.cancel());
+    _session.syncPlay.stop();
     _session.commands.stop();
     _session.notices.stop();
     unawaited(_notices.cancel());
@@ -215,6 +224,36 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
         subject: 'server ${notice.name}',
       ),
     );
+  }
+
+  void _onGroupNotice(GroupNotice notice) {
+    final values = {'name': notice.name};
+    final isAboutMember = notice.kind == GroupNoticeKind.memberJoined || notice.kind == GroupNoticeKind.memberLeft;
+    _toasts.show(
+      Toast(
+        switch (notice.kind) {
+          GroupNoticeKind.joined => t('group_joined', values),
+          GroupNoticeKind.returned => t('group_returned', values),
+          GroupNoticeKind.left => t('group_left', values),
+          GroupNoticeKind.memberJoined => t('group_member_joined', values),
+          GroupNoticeKind.memberLeft => t('group_member_left', values),
+          GroupNoticeKind.over => t('group_over'),
+          GroupNoticeKind.notAllowed => t('group_not_allowed'),
+          GroupNoticeKind.refused => t('group_refused'),
+          GroupNoticeKind.failed => t('group_failed'),
+          GroupNoticeKind.lost => t('group_lost'),
+        },
+        icon: AppIcons.group,
+        subject: isAboutMember ? null : groupSubject,
+      ),
+    );
+  }
+
+  /// Leaving a video usually ends it, and this time it does not.
+  void _onAside(bool isAside) {
+    if (isAside && _session.syncPlay.group.value?.isLost == false) {
+      _toasts.show(Toast(t('group_aside'), icon: AppIcons.group, subject: groupSubject));
+    }
   }
 
   @override

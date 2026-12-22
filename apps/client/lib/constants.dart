@@ -22,6 +22,7 @@ const restDelay = Duration(milliseconds: 250);
 /// How many repeats of a held key it takes to move in larger steps.
 const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
+const groupRefresh = Duration(seconds: 5);
 
 /// How long to wait before trying a server that did not answer once more.
 const retryDelay = Duration(seconds: 5);

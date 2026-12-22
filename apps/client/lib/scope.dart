@@ -163,6 +163,21 @@ class Session {
     logger: _services.logger,
   );
 
+  /// Watching together with others.
+  late final syncPlay = SyncPlay(
+    client: client,
+    events: events,
+    player: player,
+    library: library,
+    profile: profile,
+    settings: GroupSettings(_services.platform.store),
+    steady: () => _sinceStart.elapsed,
+    logger: _services.logger,
+  );
+
+  /// The TV corrects its time of day at odd moments, which this does not notice.
+  final _sinceStart = Stopwatch()..start();
+
   late final notices = ServerNotices(
     events: events,
     profile: profile,
