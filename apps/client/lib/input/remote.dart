@@ -58,6 +58,21 @@ final _keys = {
   LogicalKeyboardKey.pageDown: RemoteKey.channelDown,
 };
 
+/// What channel numbers are typed with.
+final _numbers = {
+  for (var digit = 0; digit <= 9; digit++) ...{
+    LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + digit): '$digit',
+    LogicalKeyboardKey(LogicalKeyboardKey.numpad0.keyId + digit): '$digit',
+  },
+  for (final key in [
+    LogicalKeyboardKey.minus,
+    LogicalKeyboardKey.period,
+    LogicalKeyboardKey.numpadSubtract,
+    LogicalKeyboardKey.numpadDecimal,
+  ])
+    key: '-',
+};
+
 /// A part of the screen that can hold focus and react to the remote.
 ///
 /// A whole shelf or grid is one area that moves its own highlight. That keeps
@@ -74,6 +89,7 @@ class RemoteArea extends StatefulWidget {
     this.onFocusChange,
     this.onCharacter,
     this.onErase,
+    this.onNumber,
   });
 
   /// Returns whether the press was used. Unused presses go to the area around this one.
@@ -90,6 +106,9 @@ class RemoteArea extends StatefulWidget {
   /// Typing on a real keyboard.
   final ValueChanged<String>? onCharacter;
   final VoidCallback? onErase;
+
+  /// The digits of a remote, and the dash or point between them, which always comes as a dash.
+  final ValueChanged<String>? onNumber;
 
   @override
   State<RemoteArea> createState() => _RemoteAreaState();
@@ -150,6 +169,13 @@ class _RemoteAreaState extends State<RemoteArea> {
 
     if (event.logicalKey == LogicalKeyboardKey.backspace && widget.onErase != null) {
       widget.onErase!();
+      return true;
+    }
+
+    if (widget.onNumber != null && _numbers[event.logicalKey] != null) {
+      if (event is KeyDownEvent) {
+        widget.onNumber!(_numbers[event.logicalKey]!);
+      }
       return true;
     }
 
