@@ -54,7 +54,8 @@ class _PrintLogger implements Logger {
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
 /// `hide` and `show` leave the app and come back to it.
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
-/// The player pretends: it opens anything, shows no picture, and its clock runs.
+/// The player pretends: it opens anything, shows no picture, and its clock runs. Of a channel it loads the pieces like
+/// a real one, at most LINE megabits a second.
 void main() {
   final binding = LiveTestWidgetsFlutterBinding.ensureInitialized()
     ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -184,12 +185,57 @@ class _ClockPlayer extends FakePlayer {
   @override
   Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
     stdout.writeln('PLAYER opens $uri');
-    return _ClockSession();
+    return _ClockSession(uri);
   }
 }
 
 class _ClockSession extends FakeSession {
+  _ClockSession(this._uri);
+
+  final Uri _uri;
   final _clock = Stopwatch();
+  final _line = double.tryParse(Platform.environment['LINE'] ?? '');
+  bool _isClosed = false;
+  int _received = 0;
+  Duration _loaded = Duration.zero;
+  Duration _askedAt = Duration.zero;
+
+  bool get _isLoading => _uri.path.endsWith('master.m3u8');
+
+  @override
+  Future<void> prepare() async {
+    if (_isLoading) {
+      unawaited(_load().onError<Exception>((error, _) => stdout.writeln('PLAYER stops loading: $error')));
+    }
+  }
+
+  Future<void> _load() async {
+    final (relay, http) = (LoopbackRelay(), HttpClient());
+    final versions = const LineSplitter().convert(await relay.read(_uri));
+    final list = GrowingList(_uri.resolve(versions.firstWhere((line) => line.isNotEmpty && !line.startsWith('#'))));
+    for (; !_isClosed; await Future<void>.delayed(const Duration(seconds: 1))) {
+      list.read(await relay.read(list.uri));
+      for (final piece in list.newest(list.length - _loaded).toList().reversed) {
+        final response = await (await http.getUrl(piece.uri)).close();
+        await for (final chunk in response) {
+          _received += chunk.length;
+          if (_line case final double line) {
+            await Future<void>.delayed(Duration(microseconds: chunk.length * 8 ~/ line));
+          }
+        }
+        _loaded = piece.end;
+      }
+    }
+  }
+
+  @override
+  Future<Arrival> getArrival() async {
+    final left = _loaded - await getPosition();
+    return (received: _received, buffered: left.isNegative ? Duration.zero : left);
+  }
+
+  @override
+  Future<void> close() async => _isClosed = true;
 
   @override
   Future<void> play() async => _clock.start();
@@ -200,9 +246,14 @@ class _ClockSession extends FakeSession {
   @override
   Future<void> seek(Duration target) async {
     position = target;
-    _clock.reset();
+    _askedAt = _clock.elapsed;
   }
 
+  /// The picture stands still where nothing is there yet.
   @override
-  Future<Duration> getPosition() async => position + _clock.elapsed;
+  Future<Duration> getPosition() async {
+    final next = position + _clock.elapsed - _askedAt;
+    _askedAt = _clock.elapsed;
+    return position = _isLoading && next > _loaded ? _loaded : next;
+  }
 }
