@@ -201,8 +201,9 @@ const shortestNextOffer = Duration(seconds: 20);
 /// A request that took this long was given up on, while the server may still be at it.
 const busyServerDelay = Duration(seconds: 20);
 
-/// How often to ask for subtitles that the server is still digging up. Each try takes half a minute.
-const subtitleTries = 12;
+/// How often to ask for subtitles that the server is still digging up. Each try takes 20 to 30 seconds, and the server
+/// reads the whole file for them, which for the largest films takes a quarter of an hour.
+const subtitleTries = 60;
 
 /// How far the subtitles may run ahead of the last known position.
 const subtitleLookahead = Duration(seconds: 1);
