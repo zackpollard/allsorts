@@ -304,11 +304,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### TTL-5: playlists
 
 - Playing starts at the chosen entry and goes on in the order of the list.
-- The same title can be in a list more than once. Moving or removing one of them leaves the others alone. The server cannot tell them apart, so the client writes the whole list in that case.
+- The same title can be in a list more than once. Moving or removing one of them leaves the others alone. The server cannot tell them apart, so the client takes all of them out and puts each one that stays in its place again.
+- A list can hold titles that the person changing it may not see. They stay in it, for everyone who can see them. So the client never writes a whole list: the server would delete what is hidden from the person who writes it.
 - Entries are moved with the arrow keys. Back puts the entry where it came from.
 - Someone who can see a list but not change it is not offered any changes. Only its maker can share it with people one by one.
 
-**Check:** put a song in a list twice, move the second one to the top and remove the first. Share a private list with one person, let them change it, then take that back.
+**Check:** put a song in a list twice, move the second one to the top and remove the first. Share a private list with one person, let them change it, then take that back. Do the first again as someone with an age limit, in a list with a film above it between the two, and see as its maker that the film is still there.
 
 ### TTL-6: collections
 

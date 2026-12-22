@@ -24,6 +24,12 @@ class FakeServer implements ApiTransport {
 
   Iterable<ApiRequest> to(String path) => requests.where((request) => request.uri.path == path);
 
+  /// What was asked for that was not a question.
+  Iterable<String> get changes => [
+    for (final ApiRequest(:method, :uri) in requests)
+      if (method != 'GET') '$method ${uri.path}',
+  ];
+
   JellyfinClient client({String? token = 'token'}) => JellyfinClient(
     baseUrl: Uri.parse('http://server'),
     identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
@@ -45,6 +51,7 @@ class FakeServer implements ApiTransport {
       final int status => ApiResponse(status),
       final ApiResponse response => response,
       final Object? Function() answer => ApiResponse(200, answer()),
+      final Object? Function(ApiRequest request) answer => ApiResponse(200, answer(request)),
       final Completer<Object?> held => ApiResponse(200, await held.future),
       null => const ApiResponse(404),
       _ => ApiResponse(200, answer),

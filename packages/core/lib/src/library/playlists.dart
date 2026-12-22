@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -94,7 +96,7 @@ class Playlists {
   }
 
   Future<void> add(String id, List<String> itemIds) =>
-      _change(_client.playlist.addItemToPlaylist(playlistId: id, ids: itemIds, userId: _userId));
+      _change(() => _client.playlist.addItemToPlaylist(playlistId: id, ids: itemIds, userId: _userId));
 
   Future<void> rename(String id, String name) => _update(id, UpdatePlaylistDto.of(name: name));
 
@@ -121,44 +123,85 @@ class Playlists {
   }
 
   /// Takes out the entry at [index], which holds this item.
-  Future<void> remove(String id, {required String itemId, required int index}) async {
-    final ids = await _duplicated(id, itemId);
-    if (ids == null) {
-      return _change(_client.playlist.removeItemFromPlaylist(playlistId: id, entryIds: [itemId]));
+  Future<void> remove(String id, {required String itemId, required int index}) => _change(() async {
+    final order = await _getOrder(id);
+    if (order.isOnce(itemId)) {
+      return _client.playlist.removeItemFromPlaylist(playlistId: id, entryIds: [itemId]);
     }
 
-    return _update(id, UpdatePlaylistDto.of(ids: ids..removeAt(_position(ids, itemId, index))));
-  }
+    if (order.find(itemId, near: index) case final int found) {
+      await _putAgain(id, itemId, order, [...order.ids]..removeAt(order.seen[found]));
+    }
+  });
 
-  Future<void> move(String id, {required String itemId, required int from, required int to}) async {
-    final ids = await _duplicated(id, itemId);
-    if (ids == null) {
-      return _change(_client.playlist.moveItem(playlistId: id, itemId: itemId, newIndex: to));
+  /// The server names entries after their item. It takes the first one with that name for the one to move, and
+  /// also for the one to put it behind. Where that is wrong, the entry is put in again instead.
+  Future<void> move(String id, {required String itemId, required int from, required int to}) => _change(() async {
+    final order = await _getOrder(id);
+    final found = order.find(itemId, near: from);
+    final target = min(to, order.seen.length - 1);
+    if (found == null || found == target) {
+      return;
     }
 
-    ids.removeAt(_position(ids, itemId, from));
-    return _update(id, UpdatePlaylistDto.of(ids: ids..insert(to.clamp(0, ids.length), itemId)));
+    final neighbour = order.seen[max(target - 1, 0)];
+    if (!order.isOnce(itemId) || order.ids.indexOf(order.ids[neighbour]) != neighbour) {
+      final ids = [...order.ids]
+        ..removeAt(order.seen[found])
+        ..insert(order.seen[target], itemId);
+      return _putAgain(id, itemId, order, ids);
+    }
+
+    // On its way down past hidden entries, each request brings it past only one of them.
+    final steps = target > found ? order.seen[target] - neighbour : 1;
+    for (var step = 0; step < steps; step++) {
+      await _client.playlist.moveItem(playlistId: id, itemId: itemId, newIndex: target);
+    }
+  });
+
+  /// Takes out every copy of an item, and puts each in again where it is in [ids]. Never writes the whole list:
+  /// from that the server deletes, for everyone, what is hidden from the person who writes it.
+  ///
+  /// Jellyfin 10.11 puts everything at the end, but there a playlist cannot hold the same title twice either.
+  Future<void> _putAgain(String id, String itemId, _Order order, List<String> ids) async {
+    // With nothing left in it that they may see, the playlist is gone for them, and nothing could be put in again.
+    if (order.hasHidden && order.seen.every((place) => order.ids[place] == itemId)) {
+      throw const RequestRejected(403, 'the only title someone sees');
+    }
+
+    await _client.playlist.removeItemFromPlaylist(playlistId: id, entryIds: [itemId]);
+    for (final (position, other) in ids.indexed) {
+      if (other == itemId) {
+        await _client.playlist.addItemToPlaylist(playlistId: id, ids: [itemId], position: position, userId: _userId);
+      }
+    }
   }
 
-  /// The server names entries after their item. When the same song is in a playlist twice, it would remove
-  /// both, and move the wrong one. Then the whole list has to be written anew. Null when that is not needed.
-  Future<List<String>?> _duplicated(String id, String itemId) async {
+  Future<_Order> _getOrder(String id) async {
     final ids = (await _client.playlist.getPlaylist(playlistId: id)).itemIds;
-    return ids.where((other) => other == itemId).length > 1 ? ids : null;
-  }
+    final count = (await _client.playlist.getPlaylistItems(playlistId: id, limit: 0)).totalRecordCount;
+    if (count == ids.length) {
+      return _Order(ids, [for (var place = 0; place < ids.length; place++) place]);
+    }
 
-  /// Entries this person may not see are in the full list too, so theirs can be further down.
-  int _position(List<String> ids, String itemId, int index) {
-    final position = ids.indexOf(itemId, index.clamp(0, ids.length));
-    return position < 0 ? ids.lastIndexOf(itemId) : position;
+    final page = await _client.playlist.getPlaylistItems(playlistId: id, enableImages: false, enableUserData: false);
+    final visible = {for (final entry in page.items) entry.id};
+    return _Order(ids, [
+      for (final (place, itemId) in ids.indexed)
+        if (visible.contains(itemId)) place,
+    ]);
   }
 
   Future<void> _update(String id, UpdatePlaylistDto change) =>
-      _change(_client.playlist.updatePlaylist(playlistId: id, body: change));
+      _change(() => _client.playlist.updatePlaylist(playlistId: id, body: change));
 
-  Future<void> _change(Future<void> request) async {
-    await request;
-    _library.markChanged();
+  /// Also looks again after a failure, which can come after half of the change.
+  Future<void> _change(Future<void> Function() change) async {
+    try {
+      await change();
+    } finally {
+      _library.markChanged();
+    }
   }
 
   /// Not found means that the playlist can be seen but not changed.
@@ -177,5 +220,31 @@ class Playlists {
     } on RequestRejected {
       return false;
     }
+  }
+}
+
+/// Everything in a playlist, also what this person may not see. The lists they get leave that out without a word.
+class _Order {
+  const _Order(this.ids, this.seen);
+
+  final List<String> ids;
+
+  /// Where in [ids] the entries are that they see.
+  final List<int> seen;
+
+  bool get hasHidden => seen.length < ids.length;
+
+  bool isOnce(String itemId) => ids.indexOf(itemId) == ids.lastIndexOf(itemId);
+
+  /// Which of the entries they see is this one. The one closest to where it was, as someone else may have changed
+  /// the list meanwhile. Null when it is gone.
+  int? find(String itemId, {required int near}) {
+    int? found;
+    for (final (index, place) in seen.indexed) {
+      if (ids[place] == itemId && (found == null || (index - near).abs() < (found - near).abs())) {
+        found = index;
+      }
+    }
+    return found;
   }
 }
