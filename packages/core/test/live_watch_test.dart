@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'growing_session_test.dart' show FakeRelay;
 import 'live_tv_context.dart';
 
 void main() {
-  Future<LiveTvContext> watching(HeldTimers timers, {int channel = 1, int channels = 5}) async {
-    final ctx = LiveTvContext(channels: channels);
+  Future<LiveTvContext> watching(HeldTimers timers, {int channel = 1, int channels = 5, PlaylistRelay? relay}) async {
+    final ctx = LiveTvContext(channels: channels, relay: relay);
     ctx.watch;
     await ctx.queuePlayer.play(BaseItemDto(newChannel(channel)));
     return ctx;
@@ -131,6 +134,7 @@ void main() {
         await ctx.watch.goTo(BaseItemDto(newChannel(1)));
 
         expect(opened(ctx), ['c1']);
+        expect(ctx.watch.picks.value, 1);
       });
     });
   });
@@ -140,29 +144,49 @@ void main() {
       final timers = HeldTimers();
       await timers.run(() async {
         final ctx = await watching(timers);
-        await play(ctx, const Duration(hours: 9));
-        expect(ctx.watch.behind, Duration.zero);
+        await play(ctx, const Duration(seconds: 3));
+        expect((ctx.watch.behind, ctx.watch.isBehind), (Duration.zero, false));
 
-        await ctx.queuePlayer.playback.pause();
+        await ctx.queuePlayer.pause();
         ctx.now = ctx.now.add(const Duration(minutes: 5));
-        await pumpEventQueue();
+        await ctx.queuePlayer.tick();
 
-        expect(ctx.watch.behind, const Duration(minutes: 5));
-        expect(ctx.watch.shownAt, ctx.now.subtract(const Duration(minutes: 5)));
+        expect((ctx.watch.behind, ctx.watch.isBehind), (const Duration(minutes: 4, seconds: 57), true));
+        expect(ctx.watch.shownAt, ctx.now.subtract(ctx.watch.behind));
       });
     });
 
-    test('is over after tuning in again', () async {
+    test('is over after tuning in again, where that is the only way', () async {
       final timers = HeldTimers();
       await timers.run(() async {
         final ctx = await watching(timers);
-        await play(ctx, const Duration(seconds: 3));
+        await ctx.queuePlayer.pause();
         ctx.now = ctx.now.add(const Duration(minutes: 5));
+        await ctx.queuePlayer.tick();
 
         await ctx.watch.catchUp();
 
         expect(ctx.watch.behind, Duration.zero);
         expect(opened(ctx), ['c1', 'c1']);
+      });
+    });
+
+    test('is over after a jump to the end, without letting go of the tuner', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await watching(timers, relay: FakeRelay()..seconds = List.filled(100, 3));
+        await ctx.queuePlayer.tick();
+        await ctx.queuePlayer.pause();
+        await ctx.queuePlayer.tick();
+        expect(ctx.watch.behind, const Duration(minutes: 5));
+
+        unawaited(ctx.watch.catchUp());
+        ctx.now = ctx.now.add(growingSeekRest);
+        await timers.elapse(growingSeekRest);
+
+        expect(ctx.watch.isBehind, isFalse);
+        expect(ctx.queuePlayer.playback.state.value.phase, PlaybackPhase.playing);
+        expect(opened(ctx), ['c1']);
       });
     });
   });

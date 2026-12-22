@@ -107,7 +107,7 @@ Map<String, Object?> newProgramme(
 };
 
 class LiveTvContext {
-  LiveTvContext({int channels = 5, Map<String, Object?> answers = const {}}) {
+  LiveTvContext({int channels = 5, Map<String, Object?> answers = const {}, this.relay}) {
     server.answers.addAll({
       'GET /LiveTv/Channels': () {
         final query = server.requests.last.uri.queryParameters;
@@ -140,6 +140,7 @@ class LiveTvContext {
     });
   }
 
+  final PlaylistRelay? relay;
   final server = FakeServer();
   final logger = MemoryLogger();
   final line = FakeLine();
@@ -175,6 +176,7 @@ class LiveTvContext {
         planner: PlaybackPlanner(client: _client, capabilities: testCapabilities),
         reporter: PlaybackReporter(client: _client, logger: logger, queue: queue),
         logger: logger,
+        relay: relay,
         now: () => now,
       ),
     );

@@ -16,7 +16,6 @@ class LiveWatch {
       _now = now {
     player.state.listen(_onQueue);
     player.playback.state.listen(_onPlayback);
-    player.playback.position.listen(_onPosition);
     _onQueue(player.state.value);
   }
 
@@ -28,6 +27,9 @@ class LiveWatch {
   final channel = Observable<BaseItemDto?>(null);
   BaseItemDto? _tuned;
 
+  /// Grows whenever a channel is picked, also when it is the one that is on already.
+  final picks = Observable<int>(0);
+
   /// The one watched before this one.
   BaseItemDto? get previous => _previous;
   BaseItemDto? _previous;
@@ -36,22 +38,22 @@ class LiveWatch {
   int _steps = 0;
   bool _isStepping = false;
 
-  /// When something was on screen, by the clock and by the player.
-  ({DateTime at, Duration position})? _start;
   Timer? _pauseLimit;
 
   Playback get _playback => _player.playback;
 
   /// How long ago the picture on screen was broadcast.
   Duration get behind {
-    final start = _start;
-    if (start == null) {
+    if (!_playback.state.value.isGrowing) {
       return Duration.zero;
     }
 
-    final behind = _now().difference(start.at) - (_playback.position.value - start.position);
+    final behind = _playback.reach.value - _playback.position.value;
     return behind.isNegative ? Duration.zero : behind;
   }
+
+  /// Whether there is anything newer worth going to.
+  bool get isBehind => behind > liveLag;
 
   /// The time that belongs to the picture on screen.
   DateTime get shownAt => _now().subtract(behind);
@@ -93,6 +95,7 @@ class LiveWatch {
   Future<void> goTo(BaseItemDto next) async {
     _tune?.cancel();
     channel.value = next;
+    picks.value++;
     final hasFailed =
         _player.state.value.phase == QueuePhase.failed || _playback.state.value.phase == PlaybackPhase.failed;
     if (_player.state.value.item?.id != next.id || hasFailed) {
@@ -106,8 +109,16 @@ class LiveWatch {
     }
   }
 
-  /// Leaves out what was missed while paused. The server has no newer picture for us until we tune in again.
-  Future<void> catchUp() => _player.retry();
+  /// Goes to what is broadcast now.
+  Future<void> catchUp() async {
+    if (_playback.canSeek) {
+      await _player.seekTo(_playback.reach.value);
+      return _player.unpause();
+    }
+
+    // Tuning in again is the only way there.
+    await _player.retry();
+  }
 
   void _onQueue(QueuePlayerState state) {
     final item = state.item;
@@ -129,26 +140,9 @@ class LiveWatch {
 
   void _onPlayback(PlaybackState state) {
     _pauseLimit?.cancel();
-    if (!state.isLive || (state.phase != PlaybackPhase.playing && state.phase != PlaybackPhase.paused)) {
-      _start = null;
-      return;
+    if (state.isLive && state.phase == PlaybackPhase.paused) {
+      // While paused, the server keeps the tuner and writes everything to its disk.
+      _pauseLimit = Timer(livePauseLimit, () => unawaited(_playback.suspend()));
     }
-
-    if (state.phase == PlaybackPhase.paused) {
-      _pauseLimit = Timer(livePauseLimit, _letGo);
-    }
-  }
-
-  /// Broadcasts have a clock of their own, so only the first position tells where we came in.
-  void _onPosition(Duration position) {
-    if (_playback.state.value.isLive && _playback.state.value.phase == PlaybackPhase.playing) {
-      _start ??= (at: _now(), position: position);
-    }
-  }
-
-  /// While paused, the server keeps the tuner and writes everything to its disk.
-  Future<void> _letGo() async {
-    _start = null;
-    await _playback.suspend();
   }
 }

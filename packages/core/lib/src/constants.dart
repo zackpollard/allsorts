@@ -94,6 +94,9 @@ const guideBlockLimit = 600;
 /// How long someone has to stay on a channel before it is tuned in, so that passing over one does not.
 const channelRest = Duration(milliseconds: 400);
 
+/// Players stay about this far behind a broadcast. Less than this is live.
+const liveLag = Duration(seconds: 20);
+
 /// How long a channel can be paused before its tuner goes back.
 const livePauseLimit = Duration(hours: 1);
 
