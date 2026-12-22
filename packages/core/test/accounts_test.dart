@@ -360,6 +360,35 @@ void main() {
         expect(sut.comeBack(Absence.outOfSight), isTrue);
       });
 
+      for (final (who, goAway) in <(String, void Function(AccountStore sut))>[
+        (
+          'asks for a PIN after a trailer that did not open',
+          (sut) => sut
+            ..sendAway()
+            ..keepHere()
+            ..leave(Absence.outOfSight),
+        ),
+        (
+          'asks for a PIN also when they left before that was known',
+          (sut) => sut
+            ..sendAway()
+            ..leave(Absence.outOfSight)
+            ..keepHere(),
+        ),
+      ]) {
+        test(who, () async {
+          var now = DateTime(2026, 12, 22, 20);
+          final sut = AccountStore(MemoryStore(), now: () => now);
+          await sut.signIn(newAccount());
+          await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
+
+          goAway(sut);
+          now = now.add(locked);
+
+          expect(sut.comeBack(Absence.outOfSight), isTrue);
+        });
+      }
+
       const hour = Duration(hours: 1);
       for (final (who, untouched, sincePlayed, isAsked) in [
         ('goes on right after a film', hour * 2, moment, false),

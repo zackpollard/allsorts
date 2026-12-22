@@ -225,6 +225,7 @@ class _DetailsViewState extends State<_DetailsView> {
   Future<void> _openTrailer(OtherApps apps, YouTubeVideo trailer) async {
     final Services(:accounts, :toasts) = _services..accounts.sendAway();
     if (!await apps.open(trailer.page)) {
+      accounts.keepHere();
       toasts.show(Toast(t('trailer_failed', {'address': trailer.shortAddress}), subject: 'trailer'));
     }
   }

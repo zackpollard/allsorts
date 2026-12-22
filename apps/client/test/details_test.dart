@@ -451,6 +451,21 @@ void main() {
         await ctx.finish();
       });
 
+      testWidgets('takes a PIN from whoever comes back when it did not open', (tester) async {
+        final ctx = await open(tester, FakeApps()..canOpen = false);
+        final accounts = ctx.services.accounts;
+        await accounts.update(accounts.active.value!, (known) => known.copyWith(pin: () => '1234'));
+
+        await ctx.press([right, select]);
+        hideApp(tester);
+        await ctx.settle(const Duration(minutes: 2));
+        showApp(tester);
+        await ctx.settle();
+
+        expect(accounts.active.value, isNull);
+        await ctx.finish();
+      });
+
       testWidgets('plays the one on the server instead', (tester) async {
         final apps = FakeApps();
         final ctx = await open(tester, apps, extra: const {'LocalTrailerCount': 1});

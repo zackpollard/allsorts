@@ -161,6 +161,12 @@ class AccountStore {
   /// This app opens another one now, for whoever is watching. They come back from there.
   void sendAway() => _sentAway = _now();
 
+  /// The other app did not open, so whoever leaves now, or has left meanwhile, went by themselves.
+  void keepHere() {
+    _sentAway = null;
+    _isOnErrand = false;
+  }
+
   /// Something has stopped playing. That says nothing about who is there, so it is no end of an [Absence].
   void notePlayed() => _playedUntil = _now();
 
