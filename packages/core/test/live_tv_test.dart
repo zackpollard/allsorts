@@ -260,15 +260,18 @@ void main() {
           'Id': 't1',
           'ProgramId': 'p',
           'ChannelName': 'One',
+          'ChannelId': 'c1',
+          'ChannelPrimaryImageTag': 'logo',
           'StartDate': start.toIso8601String(),
           'EndDate': end.toIso8601String(),
           'Status': 'InProgress',
-          'ProgramInfo': {'Id': 'p', 'Name': 'News', 'IsNews': true, 'EpisodeTitle': 'Late'},
+          'ProgramInfo': {'Id': 'p', 'Name': 'News', 'IsNews': true, 'EpisodeTitle': 'Late', 'IndexNumber': 3},
         }),
       )!;
 
       expect((sut.id, sut.timerId, sut.name, sut.channelName), ('p', 't1', 'News', 'One'));
       expect((sut.start, sut.isRecording, sut.kind, sut.episodeTitle), (start, true, ProgrammeKind.news, 'Late'));
+      expect((sut.channelLogo!.itemId, sut.channelLogo!.tag, sut.episodeCode), ('c1', 'logo', 'E3'));
     });
   });
 }

@@ -46,6 +46,21 @@ void main() {
       expect((await sut.getHome([films])).map((shelf) => shelf.kind), [ShelfKind.nextUp, ShelfKind.latest]);
     });
 
+    test('has no shelf of what is new on television', () async {
+      final (sut, server) = newSut({
+        'GET /UserItems/Resume': newPage(const []),
+        'GET /Shows/NextUp': newPage(const []),
+        'GET /Items/Latest': <Object>[],
+      });
+
+      await sut.getHome(const [
+        films,
+        BaseItemDto({'Id': 'tv', 'CollectionType': 'livetv'}),
+      ]);
+
+      expect(server.to('/Items/Latest').map((request) => request.uri.queryParameters['parentId']), ['films']);
+    });
+
     test('fails when nothing could be loaded', () {
       final (sut, _) = newSut(const {
         'GET /UserItems/Resume': ServerUnreachable(''),

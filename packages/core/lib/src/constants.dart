@@ -78,3 +78,7 @@ const channelRest = Duration(milliseconds: 400);
 
 /// How long a channel can be paused before its tuner goes back.
 const livePauseLimit = Duration(hours: 1);
+
+/// How long to wait for another digit of a channel number.
+const dialPause = Duration(seconds: 2);
+const dialLimit = 6;

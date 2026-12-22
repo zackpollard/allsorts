@@ -12,6 +12,7 @@ export 'src/library/item_facts.dart';
 export 'src/library/item_query.dart';
 export 'src/library/library.dart';
 export 'src/library/paged_list.dart';
+export 'src/live_tv/channel_dial.dart';
 export 'src/live_tv/guide.dart';
 export 'src/live_tv/guide_cells.dart';
 export 'src/live_tv/guide_settings.dart';

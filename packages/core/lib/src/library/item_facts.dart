@@ -46,7 +46,11 @@ extension ItemFacts on BaseItemDto {
 
   /// `S1 E2`, or null for anything that is not a numbered episode.
   String? get episodeCode {
-    if (type != BaseItemKind.episode || indexNumber == null) {
+    final canBeEpisode = switch (type) {
+      BaseItemKind.episode || BaseItemKind.program || BaseItemKind.recording => true,
+      _ => false,
+    };
+    if (!canBeEpisode || indexNumber == null) {
       return null;
     }
 

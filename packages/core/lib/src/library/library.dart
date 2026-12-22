@@ -25,7 +25,7 @@ class Library {
   static const _notALetter = '#';
   static const _titleKinds = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.boxSet];
 
-  /// Libraries this version can show. Music, books, photos and live TV follow later.
+  /// Libraries this version can show. Music, books and photos follow later.
   static const _collections = {
     CollectionType.movies,
     CollectionType.tvshows,
@@ -33,6 +33,7 @@ class Library {
     CollectionType.homevideos,
     CollectionType.musicvideos,
     CollectionType.folders,
+    CollectionType.livetv,
     CollectionType.unknown,
     null,
   };
@@ -55,7 +56,10 @@ class Library {
     final requests = [
       (kind: ShelfKind.continueWatching, view: null, load: _getResume),
       (kind: ShelfKind.nextUp, view: null, load: _getNextUp),
-      for (final view in views) (kind: ShelfKind.latest, view: view, load: () => _getLatest(view)),
+      for (final view in views)
+        // What is new on television is only new to the guide.
+        if (view.collectionType != CollectionType.livetv)
+          (kind: ShelfKind.latest, view: view, load: () => _getLatest(view)),
     ];
     Object? failure;
     final shelves = await Future.wait([

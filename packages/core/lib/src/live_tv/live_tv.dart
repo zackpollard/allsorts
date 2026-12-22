@@ -102,6 +102,14 @@ class LiveTv {
     );
   }
 
+  /// Every channel at once, with little about each, to look one up by its number.
+  Future<List<BaseItemDto>> getNumberedChannels() async => (await _client.liveTv.getLiveTvChannels(
+    addCurrentProgram: false,
+    enableUserData: false,
+    enableImageTypes: const [ImageType.primary],
+    imageTypeLimit: 1,
+  )).items;
+
   Future<BaseItemDto> getChannel(String id) => _client.liveTv.getChannel(channelId: id);
 
   /// Everything that is on somewhere between [from] and [to], also when it runs over an edge.

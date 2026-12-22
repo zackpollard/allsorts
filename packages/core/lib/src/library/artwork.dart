@@ -33,6 +33,11 @@ extension ItemArtwork on BaseItemDto {
 
   Artwork? get logo => _own(ImageType.logo) ?? _artwork(parentLogoItemId, ImageType.logo, parentLogoImageTag);
 
+  /// The logo of a channel, or of the channel that something is on.
+  Artwork? get channelLogo => type == BaseItemKind.tvChannel
+      ? _own(ImageType.primary)
+      : _artwork(channelId, ImageType.primary, channelPrimaryImageTag);
+
   Artwork? get _inherited => _artwork(parentThumbItemId, ImageType.thumb, parentThumbImageTag);
 
   Artwork? _own(ImageType type) => _artwork(id, type, imageTags?[type.value] as String?);

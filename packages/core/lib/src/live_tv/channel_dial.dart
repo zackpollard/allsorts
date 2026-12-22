@@ -1,0 +1,188 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../observable.dart';
+import '../ports.dart';
+import 'live_tv.dart';
+
+/// What has been typed so far, and where it leads.
+class DialState {
+  const DialState({required this.text, this.matches, this.index = 0, this.isUnknown = false});
+
+  final String text;
+
+  /// The channels with this number, best one first. Null while the channels are still loading.
+  final List<BaseItemDto>? matches;
+
+  /// The one that will be chosen.
+  final int index;
+
+  /// Nothing has this number, and nothing more is waited for.
+  final bool isUnknown;
+
+  BaseItemDto? get channel => matches?.elementAtOrNull(index);
+}
+
+/// Getting to a channel by typing its number.
+///
+/// Numbers like `10-2` can also be typed as `102`, because few remotes have a dash.
+class ChannelDial {
+  ChannelDial({required LiveTv liveTv, required Logger logger}) : _liveTv = liveTv, _logger = logger;
+
+  static const _dash = '-';
+
+  final LiveTv _liveTv;
+  final Logger _logger;
+
+  /// Null when nobody is typing.
+  final state = Observable<DialState?>(null);
+
+  Completer<BaseItemDto?>? _choice;
+  Timer? _pause;
+  bool _isConfirmed = false;
+
+  List<BaseItemDto>? _channels;
+  DateTime? _channelsAt;
+
+  bool get isOpen => _choice != null;
+
+  /// Starts a number. Completes with the channel, or with null when there is none or the person changed their mind.
+  Future<BaseItemDto?> open(String first) {
+    cancel();
+    final choice = _choice = Completer();
+    type(first);
+    unawaited(_load(choice));
+    return choice.future;
+  }
+
+  /// Adds a digit or a dash.
+  void type(String character) {
+    final current = state.value;
+    // After a wrong number, someone starts over.
+    final text = current == null || current.isUnknown ? '' : current.text;
+    if (!isOpen || text.length >= dialLimit) {
+      return;
+    }
+
+    _isConfirmed = false;
+    state.value = DialState(text: '$text$character');
+    _match();
+  }
+
+  /// Picks another one of several channels with the same number.
+  void move(int by) {
+    final current = state.value;
+    final matches = current?.matches ?? const [];
+    if (matches.length < 2) {
+      return;
+    }
+
+    state.value = DialState(text: current!.text, matches: matches, index: (current.index + by) % matches.length);
+    _wait();
+  }
+
+  /// Goes there now, or as soon as the channels are known.
+  void confirm() {
+    _isConfirmed = true;
+    _settle();
+  }
+
+  void cancel() => _finish(null);
+
+  Future<void> _load(Completer<BaseItemDto?> choice) async {
+    try {
+      final now = _liveTv.now();
+      if (_channels == null || now.difference(_channelsAt!) >= guideLifetime) {
+        _channels = await _liveTv.getNumberedChannels();
+        _channelsAt = now;
+      }
+    } on Exception catch (error, stack) {
+      _logger.error('Could not load the channel numbers', error, stack);
+      if (choice == _choice) {
+        _finish(null);
+      }
+      return;
+    }
+    if (choice == _choice) {
+      _match();
+    }
+  }
+
+  void _match() {
+    final current = state.value;
+    final channels = _channels;
+    if (current == null || current.isUnknown || channels == null) {
+      return;
+    }
+
+    final typed = _ChannelNumber(current.text);
+    final hasDash = current.text.contains(_dash);
+    // The dash that was typed last is not part of the number yet.
+    final start = current.text.endsWith(_dash) ? '${typed.text}$_dash' : typed.text;
+    final exact = <BaseItemDto>[];
+    final glued = <BaseItemDto>[];
+    var canGrow = false;
+    for (final channel in channels) {
+      final number = _ChannelNumber(channel.channelNumber ?? '');
+      if (number.text.isEmpty) {
+        continue;
+      }
+
+      if (number.text == start) {
+        exact.add(channel);
+      } else if (!hasDash && number.digits == start) {
+        glued.add(channel);
+      } else {
+        canGrow = canGrow || start == '0' || (hasDash ? number.text : number.digits).startsWith(start);
+      }
+    }
+    state.value = DialState(text: current.text, matches: [...exact, ...glued]);
+
+    final isClear = !canGrow && exact.length + glued.length <= 1;
+    isClear || _isConfirmed ? _settle() : _wait();
+  }
+
+  void _wait() {
+    _pause?.cancel();
+    _pause = Timer(dialPause, _settle);
+  }
+
+  void _settle() {
+    final current = state.value;
+    if (current == null || current.matches == null) {
+      return;
+    }
+
+    if (current.isUnknown || current.channel != null) {
+      _finish(current.channel);
+      return;
+    }
+
+    state.value = DialState(text: current.text, matches: const [], isUnknown: true);
+    _wait();
+  }
+
+  void _finish(BaseItemDto? channel) {
+    _pause?.cancel();
+    _isConfirmed = false;
+    final choice = _choice;
+    _choice = null;
+    state.value = null;
+    choice?.complete(channel);
+  }
+}
+
+/// A channel number without leading zeros, and with one kind of dash.
+class _ChannelNumber {
+  _ChannelNumber(String written)
+    : text = _numbers.allMatches(written).map((match) => match[0]!.replaceFirst(_leadingZeros, '')).join('-');
+
+  static final _numbers = RegExp(r'\d+');
+  static final _leadingZeros = RegExp(r'^0+(?=\d)');
+
+  final String text;
+
+  late final digits = text.replaceAll('-', '');
+}

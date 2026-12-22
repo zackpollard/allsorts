@@ -1,5 +1,8 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../library/artwork.dart';
+import '../library/item_facts.dart';
+
 /// What a programme is about. The first one that fits counts.
 enum ProgrammeKind { kids, sports, news, movie, other }
 
@@ -26,7 +29,9 @@ class Programme {
     required this.start,
     required this.end,
     this.channelName,
+    this.channelLogo,
     this.episodeTitle,
+    this.episodeCode,
     this.kind = ProgrammeKind.other,
     this.isSeries = false,
     this.isLive = false,
@@ -53,7 +58,9 @@ class Programme {
       start: start,
       end: end,
       channelName: item.channelName,
+      channelLogo: item.channelLogo,
       episodeTitle: item.episodeTitle,
+      episodeCode: item.episodeCode,
       kind: switch (item) {
         BaseItemDto(isKids: true) => ProgrammeKind.kids,
         BaseItemDto(isSports: true) => ProgrammeKind.sports,
@@ -80,6 +87,8 @@ class Programme {
       'Name': ?timer.name,
       'ChannelId': ?timer.channelId,
       'ChannelName': ?timer.channelName,
+      'ChannelPrimaryImageTag': ?timer.channelPrimaryImageTag,
+      'Type': BaseItemKind.program.value,
       'StartDate': ?timer.json['StartDate'],
       'EndDate': ?timer.json['EndDate'],
       'TimerId': timer.id,
@@ -96,7 +105,9 @@ class Programme {
 
   /// Left out where the channel is clear, as in the guide.
   final String? channelName;
+  final Artwork? channelLogo;
   final String? episodeTitle;
+  final String? episodeCode;
   final ProgrammeKind kind;
   final bool isSeries;
 
