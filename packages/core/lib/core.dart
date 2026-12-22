@@ -26,6 +26,7 @@ export 'src/constants.dart';
 export 'src/observable.dart';
 export 'src/ports.dart';
 export 'src/preferences.dart';
+export 'src/qr_code.dart';
 export 'src/report.dart';
 export 'src/language/language.dart';
 export 'src/language/language_codes.dart';

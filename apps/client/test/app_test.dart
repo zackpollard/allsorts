@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:client/components/clock.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/qr_view.dart';
 import 'package:client/format.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
@@ -51,7 +52,9 @@ void main() {
       await ctx.start(isSignedIn: false);
 
       await ctx.press([select]);
-      expect(find.text('482913'), findsOneWidget);
+      expect(find.text('482 913'), findsOneWidget);
+      expect(tester.widget<QrView>(find.byType(QrView)).address, 'http://10.0.0.2:8096/web/#/quickconnect?code=482913');
+      await ctx.shoot('sign_in');
       isApproved = true;
       await ctx.settle(const Duration(seconds: 4));
 

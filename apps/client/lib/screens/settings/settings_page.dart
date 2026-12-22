@@ -12,12 +12,20 @@ void openSettings(BuildContext context, {required String title, required List<Se
 
 /// A page of settings, or of anything else that is set from a list.
 class SettingsPage extends StatelessWidget {
-  SettingsPage({super.key, required this.title, required List<SettingRow> rows, this.detail, this.picture, this.text})
-    : child = SettingList(rows: rows);
+  SettingsPage({
+    super.key,
+    required this.title,
+    required List<SettingRow> rows,
+    this.detail,
+    this.picture,
+    this.text,
+    this.aside,
+  }) : child = SettingList(rows: rows);
 
   const SettingsPage.of({super.key, required this.title, required this.child, this.text})
     : detail = null,
-      picture = null;
+      picture = null,
+      aside = null;
 
   static const width = 680.0;
 
@@ -29,6 +37,9 @@ class SettingsPage extends StatelessWidget {
 
   /// Something to read above the settings.
   final String? text;
+
+  /// Stands beside the [text].
+  final Widget? aside;
   final Widget child;
 
   @override
@@ -61,7 +72,16 @@ class SettingsPage extends StatelessWidget {
             if (text case final String text)
               Padding(
                 padding: const EdgeInsets.only(bottom: 24),
-                child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 40,
+                  children: [
+                    Expanded(
+                      child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                    ),
+                    ?aside,
+                  ],
+                ),
               ),
             Expanded(child: child),
           ],

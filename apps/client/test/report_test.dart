@@ -1,3 +1,5 @@
+import 'package:client/components/qr_view.dart';
+import 'package:client/constants.dart';
 import 'package:client/logger.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +38,7 @@ void main() {
     await ctx.shoot('report_sent');
     await ctx.press([select]);
     expect(find.text('Licences'), findsOneWidget);
+    expect(tester.widget<QrView>(find.byType(QrView)).address, 'https://$sourceAddress');
     await ctx.shoot('about');
     await ctx.finish();
   });

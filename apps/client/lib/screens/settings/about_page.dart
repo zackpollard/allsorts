@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
 import '../../components/load_view.dart';
+import '../../components/qr_view.dart';
 import '../../components/reading_page.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
@@ -24,6 +25,7 @@ class AboutPage extends StatelessWidget {
     title: appName,
     detail: t('about_version', {'version': appVersion, 'device': ServicesScope.of(context).platform.deviceName}),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
+    aside: const QrView('https://$sourceAddress', size: 180),
     rows: [
       SettingRow(
         label: t('report_send'),

@@ -333,6 +333,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** change the size of the subtitles and the clock on one TV, then start the app on another where the same person is signed in: both are there. Change one of them there, bring the app back into view on the first TV, and see it change. Take the second TV off the network, change something, connect it again: the first TV has it the next time the app comes into view. Remove the app, install it and sign in: everything is as it was.
 
+### PPL-6: signing in with a phone
+
+- Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code of `<server>/web/#/quickconnect?code=<number>`. On a phone that opens Jellyfin in the browser with the number filled in, after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
+- The number stays in sight. The phone may not reach the server at the address the TV uses, the server may have no web client, and people with the app on their phone enter the number there.
+- A number that has expired is replaced, and so is the QR code.
+- The same kind of QR code stands in About, for the source code.
+
+**Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number.
+
 ## Getting around
 
 ### NAV-1: every library can be reached

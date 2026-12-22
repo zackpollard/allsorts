@@ -158,7 +158,7 @@ void main() {
     await ctx.press([select]);
     await ctx.settle(_delay * 2);
 
-    expect(find.text('482913'), findsOneWidget);
+    expect(find.text('482 913'), findsOneWidget);
     expect(_screensaver, findsNothing);
     await ctx.finish();
   });

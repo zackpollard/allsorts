@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/dialog.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
+import '../components/qr_view.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
 import '../i18n.dart';
@@ -238,14 +239,26 @@ class _SignInScreenState extends State<SignInScreen> {
     children: [
       Text(t('sign_in_code_title'), style: TextStyles.heading),
       const SizedBox(height: 26),
-      SizedBox(
-        height: 84,
-        child: _code == null ? const Spinner() : Text(_code!, style: TextStyles.code.copyWith(color: Palette.accent)),
-      ),
-      const SizedBox(height: 26),
-      Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+      if (_code case final String code) ...[
+        Text(_group(code), style: TextStyles.code.copyWith(color: Palette.accent)),
+        const SizedBox(height: 26),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 28,
+          children: [
+            QrView('${widget.server.baseUrl}/web/#/quickconnect?code=$code', size: 230),
+            Expanded(
+              child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+            ),
+          ],
+        ),
+      ] else
+        const Spinner(),
     ],
   );
+
+  /// `123456` as `123 456`, which is easier to carry over to a phone.
+  static String _group(String code) => code.replaceAllMapped(RegExp('...(?=.)'), (part) => '${part[0]} ');
 
   Widget _peoplePanel() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
