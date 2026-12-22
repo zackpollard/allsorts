@@ -369,12 +369,14 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### TTL-1: choose before playing
 
-- A film or episode with several versions, audio tracks or subtitles offers them on its page. What nobody chose is left to the server, which knows the languages of the person. The page of an episode shows what was chosen for its series (PLY-4).
+- A film or episode with several versions, audio tracks or subtitles offers them on its page. What nobody chose is left to the server, which knows the languages of the person, but for the two points below. The page of an episode shows what was chosen for its series (PLY-4).
 - In a list of tracks, here and during the video, those in the languages of this person and in the language that is on come first. None is hidden. Audio that the server has to convert says so, and so do subtitles that it draws into the picture.
 - Each version has tracks and a resume point of its own. Choosing another one forgets the tracks that were chosen, and "Resume" goes on where that version was left.
 - The page starts with the version that was watched last.
+- When nobody chose the audio, and the server's own choice is surround sound that it has to convert, a track in the same language with as much surround sound that this device plays by itself comes first. The page shows it from the start. A commentary or a description is never taken, and neither is a track without a language. What someone picked for this video before stays.
+- When nobody chose a version and none was left halfway, and this device cannot show the picture of the main one, the largest version it can show comes first. It has to be the same film: another cut, or one in 3D, is never taken.
 
-**Check:** take a film in two versions with several tracks each. Choose a track, then the other version, and play. Leave it halfway, open the page again, and see that both the version and the place are right. Take a film with 30 subtitles and one with DTS or TrueHD, and look at the lists.
+**Check:** take a film in two versions with several tracks each. Choose a track, then the other version, and play. Leave it halfway, open the page again, and see that both the version and the place are right. Take a film with 30 subtitles and one with DTS or TrueHD, and look at the lists. Take one that has TrueHD first and Dolby in the same language, and see that Dolby is shown and heard. On a TV without 4K, open a film in 4K and 1080p, and see that it starts with 1080p.
 
 ### TTL-2: the menu of a title
 

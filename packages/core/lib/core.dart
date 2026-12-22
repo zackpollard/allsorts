@@ -104,6 +104,7 @@ export 'src/playback/theme_player.dart';
 export 'src/playback/timeline_span.dart';
 export 'src/playback/track_memory.dart';
 export 'src/playback/video_extras.dart';
+export 'src/playback/untouched.dart';
 export 'src/playback/viewing_settings.dart';
 export 'src/realtime/server_events.dart';
 export 'src/realtime/server_notices.dart';

@@ -4,7 +4,10 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 
-(DetailsLoader, FakeServer, MemoryLogger) newSut(Map<String, Object?> answers) {
+(DetailsLoader, FakeServer, MemoryLogger) newSut(
+  Map<String, Object?> answers, {
+  MediaSourceInfo? Function(BaseItemDto item)? findVersion,
+}) {
   final server = FakeServer(answers);
   final client = server.client();
   final logger = MemoryLogger();
@@ -15,6 +18,7 @@ import 'fakes.dart';
       library: library,
       collections: Collections(client: client, library: library),
       logger: logger,
+      findVersion: findVersion,
     ),
     server,
     logger,
@@ -78,6 +82,14 @@ void main() {
 
       expect((details.item.id, details.version.id), ('m1', 'm1-4k'));
       expect(details.version.isInProgress, isTrue);
+    });
+
+    test('starts with the version this device plays best', () async {
+      MediaSourceInfo? findOwn(BaseItemDto item) => item.mediaSources.last;
+      final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other}, findVersion: findOwn);
+
+      expect((await sut.load('m1')).version.id, 'm1');
+      expect((await sut.load('m1', versionId: 'm1-4k')).version.id, 'm1-4k');
     });
 
     test('asks once when the wanted version is the item itself', () async {

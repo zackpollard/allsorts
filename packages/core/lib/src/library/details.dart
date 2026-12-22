@@ -79,10 +79,12 @@ class DetailsLoader {
     required Library library,
     required Collections collections,
     required Logger logger,
+    MediaSourceInfo? Function(BaseItemDto item)? findVersion,
   }) : _client = client,
        _library = library,
        _collections = collections,
-       _logger = logger;
+       _logger = logger,
+       _findVersion = findVersion;
 
   /// The server finds nothing like the others, or takes long to say so.
   static const _comparable = {
@@ -100,11 +102,15 @@ class DetailsLoader {
   final Collections _collections;
   final Logger _logger;
 
+  /// Finds the version this device plays best.
+  final MediaSourceInfo? Function(BaseItemDto item)? _findVersion;
+
   /// Starts with the version watched last, unless another is asked for.
   Future<ItemDetails> load(String id, {String? versionId}) async {
     final item = await _library.getItem(id);
     // The server puts the version watched last first.
-    final wanted = versionId ?? (item.mediaSources.length > 1 ? item.mediaSources.first.id : null) ?? id;
+    final first = item.mediaSources.length > 1 ? _findVersion?.call(item) ?? item.mediaSources.first : null;
+    final wanted = versionId ?? first?.id ?? id;
     final isWatchedEpisode = item.type == BaseItemKind.episode && item.isPlayed && !item.isStarted;
     final (version, nextUp, following) = await (
       wanted == item.id ? Future.value(item) : _optional(_library.getItem(wanted), item),

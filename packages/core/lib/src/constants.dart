@@ -84,6 +84,11 @@ const seekLimit = Duration(seconds: 10);
 /// The same for a video that the server makes while it is watched. For a place it has not got to yet, it starts anew.
 const convertedSeekLimit = Duration(seconds: 30);
 
+/// Two versions of a video whose lengths are further apart than this are not the same film.
+const sameCutLimit = Duration(minutes: 1);
+
+const stereoChannels = 2;
+
 /// This far from where it should be, a player is somewhere else. After a jump the picture has to move for this long
 /// before the jump counts as made.
 const strayLimit = Duration(seconds: 15);

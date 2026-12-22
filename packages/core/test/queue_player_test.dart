@@ -763,6 +763,64 @@ void main() {
     });
   });
 
+  group('what nobody chose', () {
+    Map<String, Object?> newVersion(String id, {required int width}) => {
+      ...(newItem('e1')['MediaSources']! as List<Map<String, Object?>>).single,
+      'Id': id,
+      'DefaultAudioStreamIndex': 1,
+      'MediaStreams': [
+        {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': width},
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'truehd', 'Channels': 8, 'Language': 'eng'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3', 'Channels': 6, 'Language': 'eng'},
+      ],
+    };
+
+    TestContext newContext({Map<String, Object?> marks = const {}}) {
+      final sources = [newVersion('e1', width: 7680), newVersion('hd', width: 1920)];
+      return TestContext()
+        ..server.answers['GET /Items/e1'] = {...newItem('e1'), 'MediaSources': sources, 'UserData': marks}
+        ..server.answers['POST /Items/e1/PlaybackInfo'] = {'PlaySessionId': 'e1', 'MediaSources': sources};
+    }
+
+    (String?, int?) playing(TestContext ctx) {
+      final PlaybackState(:source, :audioIndex) = ctx.sut.playback.state.value;
+      return (source?.id, audioIndex);
+    }
+
+    test('is what the device plays without help', () async {
+      final ctx = newContext();
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      expect(playing(ctx), ('hd', 2));
+    });
+
+    test('never comes before what someone chose', () async {
+      final ctx = newContext();
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(sourceId: 'e1', audioIndex: 1));
+
+      expect(playing(ctx), ('e1', 1));
+    });
+
+    test('is the version someone stopped in, with the sound it had', () async {
+      final ctx = newContext(marks: {'PlaybackPositionTicks': 6000000000, 'LastPlayedDate': '2026-01-01T00:00:00Z'});
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      expect(playing(ctx), ('e1', 1));
+    });
+
+    test('is not taken for a choice someone made before, when the server remembers none', () async {
+      final ctx = newContext(marks: {'LastPlayedDate': '2026-01-01T00:00:00Z'});
+      ctx.profile.isAudioRemembered.value = false;
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      expect(playing(ctx), ('hd', 2));
+    });
+  });
+
   group('what someone chose for a series', () {
     const tracks = [
       {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng'},

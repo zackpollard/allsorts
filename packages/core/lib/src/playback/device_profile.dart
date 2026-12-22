@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
+import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 
@@ -11,8 +13,6 @@ const imageSubtitleCodecs = ['pgssub', 'dvdsub', 'dvbsub', 'xsub', 'hdmv_pgs_sub
 /// Text that comes with positions, colours and movement, which only the server draws faithfully.
 const styledSubtitleCodecs = ['ass', 'ssa'];
 const _plainSubtitleCodecs = ['subrip', 'srt', 'vtt', 'webvtt', 'mov_text', 'text', 'ttml'];
-
-const _stereo = 2;
 
 /// Files are rarely exact about how many pictures a second they have.
 const _rateMargin = 1;
@@ -58,12 +58,26 @@ bool canPlaySound(
   MediaStream audio,
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
-}) =>
-    isKnownSound(audio, capabilities) &&
-    (audio.channels ?? 0) <= _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+}) => isKnownSound(audio, capabilities) && (audio.channels ?? 0) <= findMaxChannels(capabilities, choices);
+
+/// How many channels the device gets at most.
+int findMaxChannels(PlaybackCapabilities capabilities, ConversionChoices choices) =>
+    _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
 
 bool isKnownSound(MediaStream audio, PlaybackCapabilities capabilities) =>
     capabilities.audioCodecs.contains(audio.codec?.toLowerCase());
+
+/// Whether the picture of a version is shown without converting it. Packaging it anew leaves it as it is.
+bool canPlayPicture(
+  MediaSourceInfo version,
+  PlaybackCapabilities capabilities, {
+  ConversionChoices choices = const ConversionChoices(),
+}) {
+  final video = version.videoStream;
+  final maxWidth = choices.isWidthForAll ? choices.maxWidth : null;
+  return video == null ||
+      (_canPlayPicture(video, capabilities) && (maxWidth == null || (video.width ?? 0) <= maxWidth));
+}
 
 /// Whether the device plays a video as it is, by the same rules as in the profile below. What the video does not
 /// say about itself is taken to be fine, as the server does.
@@ -106,11 +120,11 @@ DeviceProfile mapDeviceProfile(
   List<String> preferring(String? codec, List<String> codecs) =>
       codecs.contains(codec) ? [codec!, ...codecs.where((other) => other != codec)] : codecs;
 
-  final maxAudioChannels = _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+  final maxAudioChannels = findMaxChannels(capabilities, choices);
   final maxStreams = capabilities.maxStreams;
   final maxWidth = choices.maxWidth;
   final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
-  final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > _stereo;
+  final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > stereoChannels;
   final soundToConvertTo = [
     choices.audioCodec,
     if (isSurround) capabilities.surroundCodec,
@@ -164,7 +178,7 @@ DeviceProfile mapDeviceProfile(
         protocol: MediaStreamProtocol.hls,
         container: capabilities.segmentFormat.container,
         audioCodec: capabilities.segmentAudioCodecs.first,
-        maxAudioChannels: '$_stereo',
+        maxAudioChannels: '$stereoChannels',
       ),
     ],
     containerProfiles: [

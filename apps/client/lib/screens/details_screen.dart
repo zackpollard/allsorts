@@ -326,7 +326,8 @@ class _DetailsViewState extends State<_DetailsView> {
     final subtitles = widget.details.tracks(MediaStreamType.subtitle);
     final source = widget.details.source;
     final recalled = source == null ? const TrackChoice() : _session.player.recallTracks(_item, source);
-    final audioIndex = _audioIndex ?? recalled.audioIndex ?? source?.defaultAudioStreamIndex;
+    final given = source == null ? null : _session.player.findSound(_item, source) ?? source.defaultAudioStreamIndex;
+    final audioIndex = _audioIndex ?? recalled.audioIndex ?? given;
     final subtitleIndex = _subtitleIndex ?? recalled.subtitleIndex ?? source?.defaultSubtitleStreamIndex ?? noSubtitles;
     return [
       if (_hasVersions)

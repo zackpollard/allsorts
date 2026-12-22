@@ -173,6 +173,37 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('shows from the start which audio plays without converting it', (tester) async {
+      final source = {
+        ..._newSource('m1', name: 'one'),
+        'DefaultAudioStreamIndex': 1,
+        'MediaStreams': [
+          {'Type': 'Audio', 'Index': 1, 'Codec': 'truehd', 'Channels': 8, 'Language': 'eng', 'DisplayTitle': 'Atmos'},
+          {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'Channels': 6, 'Language': 'eng', 'DisplayTitle': 'AAC'},
+        ],
+      };
+      final ctx = await TestContext.onPageOf(
+        tester,
+        newFilm(
+          1,
+          extra: {
+            'MediaSources': [source],
+          },
+        ),
+        {
+          'POST /Items/m1/PlaybackInfo': {
+            'MediaSources': [source],
+          },
+        },
+      );
+
+      expect(find.text('Audio: AAC'), findsOneWidget);
+      await ctx.press([select]);
+
+      expect(_lastPlan(ctx, 'm1'), containsPair('AudioStreamIndex', 2));
+      await ctx.finish();
+    });
+
     testWidgets('forgets the tracks when another version is chosen, and goes on where that was left', (tester) async {
       final sources = [_newSource('m1', name: 'HD'), _newSource('big', name: '4K')];
       final film = newFilm(1, extra: {'MediaSources': sources});

@@ -444,6 +444,13 @@ class QueuePlayer {
     );
   }
 
+  /// The audio to start with where nobody chose any. Null for what the server decides, which may be what someone chose
+  /// for this video before.
+  int? findSound(BaseItemDto item, MediaSourceInfo source) {
+    final isKept = _profile.isAudioRemembered.value && item.userData?.lastPlayedDate != null;
+    return isKept ? null : playback.findSound(source);
+  }
+
   /// Holds from now on, wherever this device is now. Null plays the best that gets through.
   Future<void> setQuality(int? maxBitrate) async {
     if (_isHeard) {
@@ -747,7 +754,8 @@ class QueuePlayer {
     }
   }
 
-  /// What was picked for this video comes first, then what was chosen for its series, then what the last video had.
+  /// What was picked for this video comes first, then what was chosen for its series, then what the last video had, and
+  /// in the end what the server has least work with.
   TrackChoice _findTracks(BaseItemDto item, {required TrackChoice picked, PlaybackState? previous}) {
     final other = previous == null ? picked : _carryTracks(previous, item);
     final source = _findVersion(item, other.sourceId);
@@ -758,19 +766,21 @@ class QueuePlayer {
     final recalled = recallTracks(item, source);
     final hasSubtitle = picked.subtitleIndex == null && recalled.subtitleIndex != null;
     return TrackChoice(
-      sourceId: other.sourceId,
-      audioIndex: picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex,
+      sourceId: source.id,
+      audioIndex: picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source),
       subtitleIndex: hasSubtitle ? recalled.subtitleIndex : other.subtitleIndex,
       secondSubtitleIndex: hasSubtitle ? recalled.secondSubtitleIndex : other.secondSubtitleIndex,
     );
   }
 
-  static MediaSourceInfo? _findVersion(BaseItemDto item, String? sourceId) =>
-      item.mediaSources.where((source) => source.id == sourceId).firstOrNull ?? findOwnVersion(item);
+  MediaSourceInfo? _findVersion(BaseItemDto item, [String? sourceId]) =>
+      item.mediaSources.where((source) => source.id == sourceId).firstOrNull ??
+      playback.findVersion(item) ??
+      findOwnVersion(item);
 
   /// What was chosen for the last video goes for this one too, as far as the person's settings say so.
   TrackChoice _carryTracks(PlaybackState previous, BaseItemDto item) {
-    final next = findSameVersion(previous.source, item) ?? findOwnVersion(item);
+    final next = findSameVersion(previous.source, item) ?? _findVersion(item);
     return previous.source == null || next == null
         ? const TrackChoice()
         : carryTracks(

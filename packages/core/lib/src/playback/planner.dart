@@ -5,6 +5,7 @@ import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 import 'device_profile.dart';
+import 'untouched.dart';
 
 /// How far the server may go in converting a video. Playback steps down on failure.
 enum Delivery {
@@ -84,6 +85,14 @@ class PlaybackPlanner {
       subtitle.isTextSubtitleStream == false || _choices.drawnInCodecs.contains(subtitle.codec?.toLowerCase());
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
+
+  /// The version to start with where nobody chose one. Null leaves it to the server.
+  MediaSourceInfo? findVersion(BaseItemDto item) =>
+      findUntouchedVersion(item, isShownAsIs: (version) => canPlayPicture(version, _capabilities, choices: _choices));
+
+  /// The same for the sound of a version.
+  int? findSound(MediaSourceInfo version) =>
+      findUntouchedSound(version, isPlayedAsIs: isPlayedAsIs, maxChannels: findMaxChannels(_capabilities, _choices));
 
   /// Whether the device plays this kind of sound at all, with however many channels.
   bool knowsSound(MediaStream audio) => isKnownSound(audio, _capabilities);

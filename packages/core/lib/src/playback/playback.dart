@@ -654,6 +654,12 @@ class Playback {
   /// Whether a second subtitle can be shown with this one.
   bool canPair(MediaStream subtitle) => !_planner.isDrawnIn(subtitle);
 
+  /// See [PlaybackPlanner.findVersion].
+  MediaSourceInfo? findVersion(BaseItemDto item) => _planner.findVersion(item);
+
+  /// See [PlaybackPlanner.findSound].
+  int? findSound(MediaSourceInfo version) => _planner.findSound(version);
+
   /// Whether this track is more work for the server: sound it has to convert, or subtitles it draws into the picture.
   bool isConverted(MediaStream track) =>
       track.type == MediaStreamType.subtitle ? _planner.isDrawnIn(track) : !_planner.isPlayedAsIs(track);
