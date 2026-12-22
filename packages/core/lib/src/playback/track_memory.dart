@@ -1,9 +1,8 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../language/language_codes.dart';
 import 'playback.dart';
-
-const _unknownLanguage = 'und';
 
 /// What tells a track from the others in another file as well, where its number means nothing.
 class TrackTraits {
@@ -132,6 +131,13 @@ TrackChoice carryTracks({
   );
 }
 
+/// The order to choose from: tracks in one of [languages] first, because a film can have thirty of them.
+List<MediaStream> sortTracks(List<MediaStream> tracks, {required Iterable<String?> languages}) {
+  final own = {for (final language in languages) ?shortLanguage(language)};
+  bool isOwn(MediaStream track) => own.contains(shortLanguage(track.language));
+  return [...tracks.where(isOwn), ...tracks.where((track) => !isOwn(track))];
+}
+
 /// The new number of a track after the server read the same file again. Files beside the video come
 /// first, so each one that is added or removed renumbers the rest.
 int? findRenumbered(int? index, {required MediaSourceInfo before, required MediaSourceInfo after}) {
@@ -157,11 +163,12 @@ int? _findAlike(TrackTraits? wanted, List<MediaStream> tracks) {
     return null;
   }
 
-  final TrackTraits(:language, :title, :codec, :place) = wanted;
+  final TrackTraits(:title, :codec, :place) = wanted;
+  final language = shortLanguage(wanted.language);
   int? best;
   var bestScore = 0;
   for (final (otherPlace, other) in tracks.indexed) {
-    final isSameLanguage = language != null && language != _unknownLanguage && language == other.language;
+    final isSameLanguage = language != null && language == shortLanguage(other.language);
     final isSameTitle = title != null && title == other.displayTitle;
     if (!isSameLanguage && !isSameTitle) {
       // Whatever else is the same, it is not the same kind of track.

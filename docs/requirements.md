@@ -330,10 +330,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### TTL-1: choose before playing
 
 - A film or episode with several versions, audio tracks or subtitles offers them on its page. What nobody chose is left to the server, which knows the languages of the person. The page of an episode shows what was chosen for its series (PLY-4).
+- In a list of tracks, here and during the video, those in the languages of this person and in the language that is on come first. None is hidden. Audio that the server has to convert says so, and so do subtitles that it draws into the picture.
 - Each version has tracks and a resume point of its own. Choosing another one forgets the tracks that were chosen, and "Resume" goes on where that version was left.
 - The page starts with the version that was watched last.
 
-**Check:** take a film in two versions with several tracks each. Choose a track, then the other version, and play. Leave it halfway, open the page again, and see that both the version and the place are right.
+**Check:** take a film in two versions with several tracks each. Choose a track, then the other version, and play. Leave it halfway, open the page again, and see that both the version and the place are right. Take a film with 30 subtitles and one with DTS or TrueHD, and look at the lists.
 
 ### TTL-2: the menu of a title
 

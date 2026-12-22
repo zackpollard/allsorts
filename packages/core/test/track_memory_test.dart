@@ -33,7 +33,7 @@ void main() {
     test('finds the language in another place and another format', () {
       final previous = PlaybackState(source: _source([...audio, ...subtitles]), audioIndex: 2, subtitleIndex: 4);
       final next = _source([
-        _audio(1, language: 'dan', codec: 'eac3'),
+        _audio(1, language: 'da', codec: 'eac3'),
         _audio(2, language: 'eng', codec: 'ac3'),
         _subtitle(3, language: 'dan', codec: 'ass'),
         _subtitle(4, language: 'eng'),
@@ -90,6 +90,18 @@ void main() {
 
       expect((tracks.audioIndex, tracks.subtitleIndex), (null, null));
     });
+  });
+
+  test('sortTracks puts the languages of someone first, and leaves out none', () {
+    final tracks = [
+      _subtitle(1, language: 'ara'),
+      _subtitle(2),
+      _subtitle(3, language: 'deu'),
+      _subtitle(4, language: 'eng'),
+      _subtitle(5, language: 'ger'),
+    ];
+
+    expect(sortTracks(tracks, languages: ['ger', 'en', null, 'und']).map((track) => track.index), [3, 4, 5, 1, 2]);
   });
 
   group('findRenumbered', () {

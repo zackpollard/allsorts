@@ -17,6 +17,7 @@ import '../remote/group_panel.dart';
 import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
 import '../subtitle_files.dart';
+import '../track_options.dart';
 import 'playing_choices.dart';
 import 'subtitle_timing.dart';
 
@@ -110,7 +111,7 @@ class PlayerMenu {
       context,
       title: t('audio'),
       selected: _state.audioIndex,
-      options: trackOptions(_state.audioStreams),
+      options: trackOptions(_session, _state.audioStreams, selected: _state.audioIndex),
     );
     if (choice != null) {
       await _player.selectAudio(choice.value);
@@ -125,7 +126,7 @@ class PlayerMenu {
       selected: _state.subtitleIndex ?? noSubtitles,
       options: [
         Option(value: noSubtitles, label: t('off')),
-        ...trackOptions(_state.subtitleStreams),
+        ...trackOptions(_session, _state.subtitleStreams, selected: _state.subtitleIndex),
         if (second.isNotEmpty)
           Option(
             value: _SubtitleStep.second,
@@ -165,7 +166,7 @@ class PlayerMenu {
       selected: _state.secondSubtitleIndex ?? noSubtitles,
       options: [
         Option(value: noSubtitles, label: t('off')),
-        ...trackOptions(_secondSubtitles),
+        ...trackOptions(_session, _secondSubtitles, selected: _state.secondSubtitleIndex),
       ],
     );
     if (choice != null) {

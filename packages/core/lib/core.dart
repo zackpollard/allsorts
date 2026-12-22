@@ -26,6 +26,7 @@ export 'src/observable.dart';
 export 'src/ports.dart';
 export 'src/preferences.dart';
 export 'src/language/language.dart';
+export 'src/language/language_codes.dart';
 export 'src/language/plural_form.dart';
 export 'src/library/artwork.dart';
 export 'src/library/browse.dart';

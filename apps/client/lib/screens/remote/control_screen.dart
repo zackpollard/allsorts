@@ -19,6 +19,7 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
+import '../track_options.dart';
 import 'control_menu.dart';
 import 'control_timeline.dart';
 
@@ -254,7 +255,12 @@ class _ControlsState extends State<_Controls> {
       context,
       title: t('audio'),
       selected: _remote.playState.audioStreamIndex,
-      options: trackOptions(_remote.audioStreams),
+      options: trackOptions(
+        _session,
+        _remote.audioStreams,
+        selected: _remote.playState.audioStreamIndex,
+        isElsewhere: true,
+      ),
     );
     if (choice != null) {
       await _remote.selectAudio(choice.value);
@@ -268,7 +274,12 @@ class _ControlsState extends State<_Controls> {
       selected: _remote.playState.subtitleStreamIndex ?? noSubtitles,
       options: [
         Option(value: noSubtitles, label: t('off')),
-        ...trackOptions(_remote.subtitleStreams),
+        ...trackOptions(
+          _session,
+          _remote.subtitleStreams,
+          selected: _remote.playState.subtitleStreamIndex,
+          isElsewhere: true,
+        ),
       ],
     );
     if (choice != null) {

@@ -27,6 +27,7 @@ import 'details/season_episodes.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
+import 'track_options.dart';
 
 /// One film, episode, series or anything else without a page of its own kind.
 class DetailsScreen extends StatefulWidget {
@@ -325,7 +326,7 @@ class _DetailsViewState extends State<_DetailsView> {
           t('audio'),
           AppIcons.audio,
           selected: audioIndex ?? audio.first.index!,
-          options: trackOptions(audio),
+          options: trackOptions(_session, audio, selected: audioIndex),
           onChoose: (index) => setState(() => _audioIndex = index),
         ),
       if (subtitles.isNotEmpty)
@@ -335,7 +336,7 @@ class _DetailsViewState extends State<_DetailsView> {
           selected: subtitleIndex,
           options: [
             Option(value: noSubtitles, label: t('off')),
-            ...trackOptions(subtitles),
+            ...trackOptions(_session, subtitles, selected: subtitleIndex),
           ],
           onChoose: (index) => setState(() => _subtitleIndex = index),
         ),
