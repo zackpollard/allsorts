@@ -176,6 +176,9 @@ class Playback {
   bool _isCatchingUp = false;
   bool _isTicking = false;
   DateTime? _movedAt;
+
+  /// How long the picture has moved since the player was opened, wherever that was in the video.
+  Duration _watched = Duration.zero;
   DateTime? _reportedAt;
   Subtitles? _subtitles;
   Subtitles? _secondSubtitles;
@@ -591,6 +594,7 @@ class Playback {
 
     if (current != null && seeks == _seeks && current != position.value) {
       position.value = current;
+      _watched += _now().difference(_movedAt!);
       _movedAt = _now();
       _setStalled(false);
       // A line that was shown on time must not flicker because the player's clock runs in steps.
@@ -881,9 +885,8 @@ class Playback {
 
   /// Tries the same delivery again if it had been working, else the next one down.
   Future<void> _recover(String reason) async {
-    final isProven = _isStarted && position.value - _openedAt >= provenAfter;
     _logger.error('Player failed as ${_delivery.name}', reason);
-    if (!isProven) {
+    if (_watched < provenAfter) {
       final next = _delivery.next;
       if (next == null) {
         return _acceptLook() ? _open() : _fail(PlayerException(reason));
@@ -918,6 +921,7 @@ class Playback {
     _plan = null;
     _events = null;
     _isStarted = false;
+    _watched = Duration.zero;
     _seekTarget = null;
     _isCatchingUp = false;
     isSeeking.value = false;

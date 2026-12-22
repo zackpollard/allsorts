@@ -412,6 +412,32 @@ void main() {
       expect(ctx.notices, isEmpty);
     });
 
+    test('tries the same delivery again when it had been playing well further back than where it began', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute * 60);
+      await ctx.sut.seekTo(_minute * 40);
+      await ctx.advance(_minute);
+
+      ctx.player.current.emit(const PlayerFailed('connection lost'));
+      await ctx.settle();
+
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.player.current.log, contains('seek ${41 * 60}'));
+      expect(ctx.notices, isEmpty);
+    });
+
+    test('does not take a jump ahead for having played well', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.seekTo(_minute * 40);
+      await ctx.advance(const Duration(seconds: 1));
+
+      ctx.player.current.emit(const PlayerFailed('Not supported'));
+      await ctx.settle();
+
+      expect(ctx.player.current.isConverted, isTrue);
+    });
+
     test('acts on a failure that arrives while the video is getting ready', () async {
       final ctx = TestContext()..player.holdPrepare = Completer();
       unawaited(ctx.sut.start(ctx.item));
