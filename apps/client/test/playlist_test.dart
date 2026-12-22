@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:client/components/row_list.dart';
 import 'package:client/screens/details/playlist_screen.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 const _playlist = <String, Object?>{'Id': 'list', 'Name': 'Sunday', 'Type': 'Playlist', 'CanDelete': true};
 
@@ -46,6 +50,37 @@ void main() {
 
     expect(find.byType(PlayerScreen), findsOneWidget);
     expect((ctx.server.to('/Sessions/Playing').single.body! as Map<String, Object?>)['ItemId'], 'm2');
+    await ctx.finish();
+  });
+
+  testWidgets('goes back to the entry before the one that was selected', (tester) async {
+    final ctx = await _open(tester);
+
+    await ctx.press([down, select]);
+    await ctx.press([LogicalKeyboardKey.mediaTrackPrevious]);
+
+    expect((ctx.server.to('/Sessions/Playing').last.body! as Map<String, Object?>)['ItemId'], 'm1');
+    await ctx.finish();
+  });
+
+  testWidgets('plays a song at once, with those around it in the queue', (tester) async {
+    final rest = Completer<Object?>();
+    final playlist = {..._playlist, 'MediaType': 'Audio'};
+    final ctx = await TestContext.onPageOf(tester, playlist, {
+      ...MusicServer(songs: 5).all()..remove('GET /Items/Latest'),
+      'GET /Playlists/list/Items': (ApiRequest request) =>
+          newPage([for (var i = 1; i <= 60; i++) newSong(i)], total: 90),
+    });
+    ctx.server.answers['GET /Playlists/list/Items'] = rest;
+
+    await ctx.press([down, down, select]);
+
+    expect(ctx.session.music.song.value?.id, 's3');
+    rest.complete(newPage([for (var i = 61; i <= 90; i++) newSong(i)], total: 90));
+    await ctx.settle();
+    final QueueState(:entries, :index) = ctx.session.player.queue.state.value;
+    expect([for (final entry in entries) entry.item.id], [for (var i = 1; i <= 90; i++) 's$i']);
+    expect(index, 2);
     await ctx.finish();
   });
 

@@ -42,8 +42,6 @@ class MusicPlayer {
     events.where((event) => event.type == SessionMessageType.userDataChanged).listen(_onUserData);
   }
 
-  /// Songs before the chosen one that go into the queue with it, to go back to.
-  static const _songsBefore = 50;
   static const _rememberedSongs = 100;
 
   final QueuePlayer _player;
@@ -134,7 +132,7 @@ class MusicPlayer {
     }
 
     var first = index;
-    while (index - first < _songsBefore && list[first - 1] != null) {
+    while (index - first < entriesBefore && list[first - 1] != null) {
       first--;
     }
     if (_player.director != null) {

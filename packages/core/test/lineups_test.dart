@@ -147,15 +147,29 @@ void main() {
     });
   });
 
-  test('inPlaylist starts at the chosen entry, where it was left', () async {
-    final (sut, server) = newSut({
-      'GET /Playlists/p1/Items': newPage([newEpisode('e7', position: const Duration(minutes: 5)), newEpisode('e8')]),
+  group('inPlaylist', () {
+    test('starts at the chosen entry, where it was left, with those before it to go back to', () async {
+      final (sut, server) = newSut({
+        'GET /Playlists/p1/Items': newPage([
+          for (var i = 0; i < entriesBefore; i++) newEpisode('b$i'),
+          newEpisode('e7', position: const Duration(minutes: 5)),
+          newEpisode('e8'),
+        ]),
+      });
+
+      final lineup = await sut.inPlaylist('p1', index: entriesBefore + 6);
+
+      expect(lineup.items[lineup.start].id, 'e7');
+      expect(lineup.from, const Duration(minutes: 5));
+      expect(server.requests.single.uri.queryParameters, containsPair('startIndex', '6'));
     });
 
-    final lineup = await sut.inPlaylist('p1', index: 6);
+    test('has nothing to play when the entry is gone', () async {
+      final (sut, _) = newSut({
+        'GET /Playlists/p1/Items': newPage([newEpisode('e1')]),
+      });
 
-    expect(idsOf(lineup), ['e7', 'e8']);
-    expect((lineup.start, lineup.from), (0, const Duration(minutes: 5)));
-    expect(server.requests.single.uri.queryParameters, containsPair('startIndex', '6'));
+      expect((await sut.inPlaylist('p1', index: 1)).items, isEmpty);
+    });
   });
 }

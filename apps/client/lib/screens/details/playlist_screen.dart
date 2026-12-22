@@ -201,8 +201,12 @@ class _PlaylistViewState extends State<_PlaylistView> {
 
   void _onSelect(int index) => _isMoving ? unawaited(_drop()) : _playFrom(index);
 
-  void _playFrom(int index) =>
-      unawaited(playLineup(context, SessionScope.of(context).lineups.inPlaylist(_id, index: index)));
+  void _playFrom(int index) {
+    final Session(:music, :lineups) = SessionScope.of(context);
+    unawaited(
+      _isMusic ? music.playFrom(widget.entries, index) : playLineup(context, lineups.inPlaylist(_id, index: index)),
+    );
+  }
 
   bool _onPlayKey(int index) {
     if (_isMoving || !SessionScope.of(context).player.isIdle) {

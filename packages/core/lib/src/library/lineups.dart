@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -55,10 +57,12 @@ class Lineups {
     _ => _list(item, isRandom: true),
   };
 
-  /// Starts at the entry with this [index], where it was left.
+  /// Starts at the entry with this [index], where it was left. Nothing when it is gone.
   Future<Lineup> inPlaylist(String id, {int index = 0}) async {
-    final page = await _client.playlist.getPlaylistItems(playlistId: id, startIndex: index, limit: queueLimit);
-    return Lineup(page.items, from: page.items.firstOrNull?.resumePosition ?? Duration.zero);
+    final first = max(0, index - entriesBefore);
+    final page = await _client.playlist.getPlaylistItems(playlistId: id, startIndex: first, limit: queueLimit);
+    final chosen = page.items.elementAtOrNull(index - first);
+    return chosen == null ? const Lineup([]) : Lineup(page.items, start: index - first, from: chosen.resumePosition);
   }
 
   Future<Lineup> _fromNextUp(BaseItemDto series) async {

@@ -139,6 +139,9 @@ const specialsSeason = 0;
 
 /// Most items one press of Play puts in the queue.
 const queueLimit = 300;
+
+/// Entries before the chosen one that go into the queue with it, to go back to.
+const entriesBefore = 50;
 const followingLimit = 100;
 
 /// Songs in one instant mix.
