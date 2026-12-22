@@ -1,6 +1,5 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../library/artwork.dart';
 import '../library/item_facts.dart';
 import '../ports.dart';
 import 'chapters.dart';
@@ -45,17 +44,7 @@ class VideoExtras {
   /// The chapters of one version of an item. Other versions than the item's own keep theirs to themselves.
   Future<List<Chapter>> getChapters(BaseItemDto item, MediaSourceInfo source) => _orNothing('chapters', () async {
     final isOwn = source.id == item.id || item.mediaSources.length < 2;
-    final owner = isOwn ? item : await _client.library.getItem(itemId: source.id!);
-    return [
-      for (final (index, chapter) in owner.chapters.indexed)
-        Chapter(
-          name: chapter.name ?? '${index + 1}',
-          start: (chapter.startPositionTicks ?? 0).ticks,
-          picture: chapter.imageTag == null
-              ? null
-              : Artwork(itemId: owner.id!, type: ImageType.chapter, tag: chapter.imageTag!, index: index),
-        ),
-    ];
+    return mapChapters(isOwn ? item : await _client.library.getItem(itemId: source.id!));
   });
 
   /// What the server does to the video this device plays. Null when it sends the file as it is.
