@@ -133,6 +133,8 @@ class Session {
     now: _services.now,
   );
 
+  late final arrangement = LibraryArrangement(client: client, profile: profile);
+
   Search newSearch([BaseItemDto? library]) =>
       Search(client: client, logger: _services.logger, now: _services.now, library: library);
 

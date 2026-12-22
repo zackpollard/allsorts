@@ -189,6 +189,21 @@ void main() {
     expect(context.server.to('/Shows/NextUp'), hasLength(1));
   });
 
+  test('lets two rows change places', () async {
+    final context = newContext(sections: const {'homesection0': 'resume', 'homesection1': 'nextup'});
+    context.server.answers['POST $_settings'] = () {
+      context.server.answers['GET $_settings'] = context.server.requests.last.body;
+    };
+    await context.sut.show(const [films]);
+
+    context.sut.place(0, HomeSection.nextUp);
+    context.sut.place(2, HomeSection.none);
+    await pumpEventQueue();
+
+    expect(context.sut.slots.take(3).map((slot) => slot.value), ['nextup', 'resume', 'none']);
+    expect(kinds(context.sut), [ShelfKind.nextUp, ShelfKind.continueWatching]);
+  });
+
   test('looks at the libraries again once the server knows about another order', () async {
     final context = newContext(
       sections: const {'homesection0': 'latestmedia'},

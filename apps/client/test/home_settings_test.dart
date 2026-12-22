@@ -1,0 +1,174 @@
+import 'package:client/components/row_list.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+import 'home_view_test.dart' show titles;
+
+const _films = {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'};
+const _series = {'Id': 'series', 'Name': 'Series', 'Type': 'CollectionFolder', 'CollectionType': 'tvshows'};
+const _sets = {'Id': 'sets', 'Name': 'Sets', 'Type': 'CollectionFolder', 'CollectionType': 'boxsets'};
+
+/// Keeps the settings of a person the way the server does.
+Map<String, Object?> _newAnswers({bool canChange = true}) {
+  var configuration = <String, Object?>{'HidePlayedInLatest': true};
+  var settings = <String, Object?>{
+    'CustomPrefs': {
+      'homesection0': 'resume',
+      'homesection1': 'latestmedia',
+      for (var i = 2; i < 10; i++) 'homesection$i': 'none',
+    },
+  };
+  List<Object?> idsOf(String field) => configuration[field] as List<Object?>? ?? const [];
+  return {
+    'GET /Users/Me': (ApiRequest _) => {
+      'Id': 'u1',
+      'Policy': {'EnableUserPreferenceAccess': canChange},
+      'Configuration': configuration,
+    },
+    'POST /Users/Configuration': (ApiRequest request) {
+      configuration = request.body! as Map<String, Object?>;
+      return null;
+    },
+    'GET /DisplayPreferences/usersettings': (ApiRequest _) => settings,
+    'POST /DisplayPreferences/usersettings': (ApiRequest request) {
+      settings = request.body! as Map<String, Object?>;
+      return null;
+    },
+    'GET /UserViews': (ApiRequest request) {
+      final order = idsOf('OrderedViews');
+      final isAll = request.uri.queryParameters['includeHidden'] == 'true';
+      return newPage(
+        [
+          for (final view in const [_films, _series, _sets])
+            if (isAll || !idsOf('MyMediaExcludes').contains(view['Id'])) view,
+        ]..sort((a, b) => order.indexOf(a['Id']).compareTo(order.indexOf(b['Id']))),
+      );
+    },
+    'GET /UserViews/GroupingOptions': [
+      {'Id': 'films', 'Name': 'Films'},
+      {'Id': 'more', 'Name': 'More films'},
+    ],
+  };
+}
+
+void main() {
+  /// Goes to the settings, past [libraries] in the row above, and to the page about home.
+  Future<TestContext> open(WidgetTester tester, {bool canChange = true, String? page}) async {
+    final ctx = TestContext(tester, _newAnswers(canChange: canChange));
+    await ctx.start();
+    await ctx.press([up, for (var i = 0; i < 5; i++) right, down]);
+    await ctx.choose('Home');
+    if (page != null) {
+      await ctx.choose(page);
+    }
+    return ctx;
+  }
+
+  List<String> rows(WidgetTester tester) =>
+      tester.widgetList<PictureRow>(find.byType(PictureRow)).map((row) => row.title).toList();
+
+  String? detailOf(WidgetTester tester, String library) =>
+      tester.widgetList<PictureRow>(find.byType(PictureRow)).singleWhere((row) => row.title == library).detail;
+
+  testWidgets('a row takes what someone chooses, and gives what it had to the row that lost it', (tester) async {
+    final ctx = await open(tester, page: 'Rows');
+
+    await ctx.press([select]);
+    await ctx.choose('What is new, one row for each library');
+    await ctx.back();
+    await ctx.back();
+    await ctx.back();
+    await ctx.press([for (var i = 0; i < 5; i++) left, down]);
+
+    expect(titles(tester), ['New in Films', 'New in Series', 'Continue watching']);
+    await ctx.finish();
+  });
+
+  testWidgets('live TV is only offered to those who may watch it', (tester) async {
+    final ctx = await open(tester, page: 'Rows');
+
+    await ctx.press([select]);
+
+    expect(find.text('Next up'), findsOneWidget);
+    expect(find.text('On now'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a library is moved with up and down, and Back puts it where it was', (tester) async {
+    final ctx = await open(tester, page: 'Libraries');
+    expect(rows(tester), ['Films', 'Series', 'Sets']);
+
+    await ctx.press([select]);
+    await ctx.choose('Move');
+    await ctx.press([down]);
+    expect(rows(tester), ['Series', 'Films', 'Sets']);
+    await ctx.back();
+    expect(rows(tester), ['Films', 'Series', 'Sets']);
+
+    await ctx.press([select]);
+    await ctx.choose('Move');
+    await ctx.press([down, down, select]);
+
+    expect(rows(tester), ['Series', 'Sets', 'Films']);
+    final saved = ctx.server.to('/Users/Configuration').single.body! as Map<String, Object?>;
+    expect(saved['OrderedViews'], ['series', 'sets', 'films']);
+    await ctx.finish();
+  });
+
+  testWidgets('a hidden library leaves the row above, and can be shown again from here', (tester) async {
+    final ctx = await open(tester, page: 'Libraries');
+
+    await ctx.press([down, down, select]);
+    expect(find.text('Leave it out of the rows on the home screen'), findsNothing);
+    await ctx.choose('Hide this library');
+    await ctx.back();
+    expect(detailOf(tester, 'Sets'), 'Hidden');
+    await ctx.back();
+    await ctx.back();
+    expect(find.text('Sets'), findsNothing);
+
+    await ctx.press([select]);
+    await ctx.press([down, select]);
+    expect(rows(tester), ['Films', 'Series', 'Sets']);
+    await ctx.finish();
+  });
+
+  testWidgets('a library opens on the tab chosen for it', (tester) async {
+    final ctx = await open(tester, page: 'Libraries');
+
+    await ctx.press([select]);
+    await ctx.choose('Opens on');
+    await ctx.choose('Genres');
+    await ctx.back();
+
+    expect(detailOf(tester, 'Films'), 'Opens on Genres');
+    final saved = ctx.server.requests.lastWhere((request) => request.method == 'POST').body! as Map<String, Object?>;
+    expect((saved['CustomPrefs']! as Map)['landing-films'], 'genres');
+    await ctx.finish();
+  });
+
+  testWidgets('libraries can become one', (tester) async {
+    final ctx = await open(tester, page: 'Combine libraries');
+
+    await ctx.choose('More films');
+
+    final saved = ctx.server.to('/Users/Configuration').single.body! as Map<String, Object?>;
+    expect(saved['GroupedFolders'], ['more']);
+    await ctx.finish();
+  });
+
+  testWidgets('without permission only what belongs to this app and the start of each library is left', (tester) async {
+    final ctx = await open(tester, canChange: false);
+    expect(find.text('Combine libraries'), findsNothing);
+    expect(find.text("Leave out what I've watched from what is new"), findsNothing);
+
+    await ctx.choose('Libraries');
+    await ctx.press([select]);
+
+    expect(find.text('Opens on'), findsOneWidget);
+    expect(find.text('Move'), findsNothing);
+    expect(find.text('Hide this library'), findsNothing);
+    await ctx.finish();
+  });
+}

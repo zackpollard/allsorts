@@ -235,7 +235,7 @@ void main() {
   testWidgets('can be shown at once, and the press that did it does not end it', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
-    await ctx.press([up, right, right, right, down, down, down, down, down, select]);
+    await ctx.press([up, right, right, right, down, down, down, down, down, down, select]);
     expect(find.text('Show it now'), findsOneWidget);
     expect(find.text('5 minutes'), findsOneWidget);
     expect(find.text('30 seconds'), findsOneWidget);
@@ -254,7 +254,7 @@ void main() {
   testWidgets('can be turned off, and its other settings with it', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
-    await ctx.press([up, right, right, right, down, down, down, down, down, select, select, down, down, select]);
+    await ctx.press([up, right, right, right, down, down, down, down, down, down, select, select, down, down, select]);
 
     expect(find.text('Nothing, leave it to the TV'), findsOneWidget);
     expect(find.text('Starts after'), findsNothing);

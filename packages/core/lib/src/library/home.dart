@@ -29,6 +29,9 @@ enum HomeSection {
   final String stored;
   final ShelfKind? kind;
 
+  /// Only for those who may watch live TV.
+  bool get isLiveTv => this == onNow || this == recordings;
+
   /// What someone gets who never chose. The official apps start with the libraries, which here always stand above
   /// the rows already.
   static const defaults = [
@@ -45,13 +48,11 @@ enum HomeSection {
   ];
 }
 
-/// Collections and the like have nothing new in them, only things that are new elsewhere.
-const _withoutLatest = {
-  CollectionType.playlists,
-  CollectionType.livetv,
-  CollectionType.boxsets,
-  CollectionType.folders,
-};
+const _withoutNews = {CollectionType.playlists, CollectionType.livetv, CollectionType.boxsets, CollectionType.folders};
+
+/// Whether something can be new in a library. In collections and the like are only things that are new elsewhere.
+bool hasNews(BaseItemDto library) =>
+    library.type != BaseItemKind.channel && !_withoutNews.contains(library.collectionType);
 
 /// The highlighted item is described above the rows.
 const _fields = [...cardFields, ItemFields.overview];
@@ -108,6 +109,17 @@ class Home {
   /// What a stored value stands for. Old versions wrote `folders` for the first default.
   static HomeSection sectionAt(int slot, String stored) =>
       HomeSection.values.where((section) => section.stored == stored).firstOrNull ?? HomeSection.defaults[slot];
+
+  /// Puts something in a row. If it was in another one, the two change places.
+  void place(int slot, HomeSection section) {
+    final before = slots[slot].value;
+    for (final (index, other) in slots.indexed) {
+      if (index != slot && section != HomeSection.none && sectionAt(index, other.value) == section) {
+        other.value = before;
+      }
+    }
+    slots[slot].value = section.stored;
+  }
 
   /// Shows rows for these libraries, once it is known which rows.
   Future<void> show(List<BaseItemDto> views) async {
@@ -192,12 +204,12 @@ class Home {
 
   List<Shelf> _shelvesFor(HomeSection section, List<BaseItemDto> views) => switch (section) {
     HomeSection.none => const [],
+    _ when section.isLiveTv && !(_profile.policy?.enableLiveTvAccess ?? false) => const [],
     HomeSection.libraries || HomeSection.libraryButtons => [Shelf.of(views, id: section.name, kind: section.kind!)],
     HomeSection.latest => [
       for (final view in views)
         if (_hasLatest(view)) _latest(view),
     ],
-    HomeSection.onNow when !(_profile.policy?.enableLiveTvAccess ?? false) => const [],
     HomeSection.continueWatching => [_shelf(section, () => _getResume(MediaType.video))],
     HomeSection.continueListening => [_shelf(section, () => _getResume(MediaType.audio))],
     HomeSection.continueReading => [_shelf(section, () => _getResume(MediaType.book))],
@@ -208,9 +220,7 @@ class Home {
 
   bool _hasLatest(BaseItemDto view) {
     final excluded = _profile.user.value?.configuration?.latestItemsExcludes ?? const [];
-    return view.type != BaseItemKind.channel &&
-        !_withoutLatest.contains(view.collectionType) &&
-        !excluded.any((id) => id.replaceAll('-', '') == view.id);
+    return hasNews(view) && !excluded.any((id) => id.replaceAll('-', '') == view.id);
   }
 
   Shelf _shelf(HomeSection section, Future<List<BaseItemDto>> Function() load) =>

@@ -22,6 +22,7 @@ class Profile {
   final _configured = <String, _ServerSetting<Object?>>{};
   final _custom = <String, _ServerSetting<Object?>>{};
   final _customFlags = <String, Observable<bool>>{};
+  final _listed = <String, Observable<bool>>{};
   Map<String, Object?>? _customValues;
 
   /// Requests go out one after another. Each change replaces everything on the server, and an answer
@@ -76,6 +77,20 @@ class Profile {
     final flag = Observable(text.value == 'true');
     text.listen((value) => flag.value = value == 'true');
     flag.listen((value) => text.value = '$value');
+    return flag;
+  });
+
+  /// Whether a list of IDs in the configuration, such as `LatestItemsExcludes`, has this one.
+  Observable<bool> listed(String field, String id) => _listed.putIfAbsent('$field $id', () {
+    final ids = configured<List<Object?>>(field, initial: const []);
+    bool isThis(Object? other) => other is String && other.replaceAll('-', '') == id;
+    final flag = Observable(ids.value.any(isThis));
+    ids.listen((value) => flag.value = value.any(isThis));
+    flag.listen((isListed) {
+      if (ids.value.any(isThis) != isListed) {
+        ids.value = [...ids.value.where((other) => !isThis(other)), if (isListed) id];
+      }
+    });
     return flag;
   });
 

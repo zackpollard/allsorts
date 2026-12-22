@@ -36,6 +36,7 @@ export 'src/library/item_facts.dart';
 export 'src/library/item_filters.dart';
 export 'src/library/item_query.dart';
 export 'src/library/library.dart';
+export 'src/library/library_arrangement.dart';
 export 'src/library/library_change.dart';
 export 'src/library/library_section.dart';
 export 'src/library/lineups.dart';

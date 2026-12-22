@@ -8,6 +8,7 @@ import '../../icons.dart';
 import '../../scope.dart';
 import 'about_page.dart';
 import 'display_page.dart';
+import 'home_settings.dart';
 import 'playback_settings.dart';
 import 'profile_page.dart';
 import 'screensaver_page.dart';
@@ -45,6 +46,12 @@ class SettingsView extends StatelessWidget {
               detail: () => t('display_detail'),
               icon: AppIcons.display,
               onSelect: openDisplaySettings,
+            ),
+            SettingRow(
+              label: t('home'),
+              detail: () => t('home_detail'),
+              icon: AppIcons.home,
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const HomeSettings())),
             ),
             SettingRow(
               label: t('playback'),
