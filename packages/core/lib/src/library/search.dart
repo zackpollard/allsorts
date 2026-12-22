@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../once.dart';
 import '../ports.dart';
 import 'item_query.dart';
 import 'item_source.dart';
@@ -45,7 +46,7 @@ class Search {
   final Logger _logger;
   final DateTime Function() _now;
   final ItemSource _source;
-  Future<Set<BaseItemKind>>? _kinds;
+  late final _kinds = Once(_findKinds);
 
   /// Something to pick without typing: favourites first, then whatever comes up.
   Future<List<Shelf>> getSuggestions() async {
@@ -101,9 +102,8 @@ class Search {
   /// Without an answer it looks for everything, and asks again next time.
   Future<Set<BaseItemKind>> _getKinds() async {
     try {
-      return await (_kinds ??= _findKinds());
+      return await _kinds.get();
     } on Exception catch (error, stack) {
-      _kinds = null;
       _logger.error('Could not get the libraries to search', error, stack);
       return {for (final row in _rows) ...row};
     }
