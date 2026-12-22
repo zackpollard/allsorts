@@ -27,7 +27,7 @@ class PagedList<T> {
   /// Pages that are shown until their new version arrives.
   final _stale = <int>{};
   final _loading = <int, Future<void>>{};
-  final _failed = <int>{};
+  final _failed = <int, Exception>{};
 
   /// Answers from before the last [refresh] come too late. Whoever waits for one gets the new version.
   int _version = 0;
@@ -67,7 +67,7 @@ class PagedList<T> {
 
     _touch(page);
     final isKnown = _pages.containsKey(page) && !_stale.contains(page);
-    return isKnown || _failed.contains(page) ? _done : _loading[page] ??= _loadPage(page, _version);
+    return isKnown || _failed.containsKey(page) ? _done : _loading[page] ??= _loadPage(page, _version);
   }
 
   Future<void> _loadPage(int page, int version) async {
@@ -83,8 +83,7 @@ class PagedList<T> {
         return ensure(page * _pageSize);
       }
 
-      _failure = error;
-      _failed.add(page);
+      _failure = _failed[page] = error;
     }
     unawaited(_loading.remove(page));
     revision.value++;
@@ -98,9 +97,15 @@ class PagedList<T> {
   /// The first [count], or all of them when there are fewer. Loads what is missing.
   Future<List<T>> take(int count) async {
     for (var start = 0; start < count && start < (_total ?? count); start += _pageSize) {
+      final page = start ~/ _pageSize;
       await retry(start);
-      if (_pages[start ~/ _pageSize] == null && _failure != null) {
-        throw _failure!;
+      // The answer comes to nothing when the list changed meanwhile.
+      while (!_pages.containsKey(page) && start < (_total ?? count)) {
+        if (_failed[page] case final Exception failure) {
+          throw failure;
+        }
+
+        await ensure(start);
       }
     }
     return [for (var i = 0; i < count && i < (_total ?? 0); i++) ?this[i]];

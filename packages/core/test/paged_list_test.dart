@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -68,6 +69,54 @@ void main() {
 
     expect(sut[0], 0);
     expect(loaded, [0]);
+  });
+
+  group('take', () {
+    test('asks again for what was on its way when the list changed', () async {
+      final answers = <Completer<void>>[];
+      final sut = PagedList<int>(
+        pageSize: 10,
+        load: (start, limit) async {
+          final answer = Completer<void>();
+          answers.add(answer);
+          await answer.future;
+          return (items: [for (var i = start; i < start + limit; i++) i], total: 30);
+        },
+      );
+      final taken = sut.take(30);
+      answers.last.complete();
+      await pumpEventQueue();
+
+      sut.refresh();
+      for (var i = 1; i < 5; i++) {
+        answers.last.isCompleted ? null : answers.last.complete();
+        await pumpEventQueue();
+      }
+
+      expect(await taken, [for (var i = 0; i < 30; i++) i]);
+    });
+
+    test('is not put off by a page that failed elsewhere', () async {
+      Completer<void>? hold;
+      final sut = PagedList<int>(
+        pageSize: 10,
+        load: (start, limit) async {
+          await hold?.future;
+          return start == 20 ? throw const RequestRejected(500, '') : (items: List.filled(limit, start), total: 30);
+        },
+      );
+      await sut.ensure(0);
+      await sut.ensure(20);
+      final before = hold = Completer();
+      final taken = sut.take(20);
+      await pumpEventQueue();
+
+      sut.refresh();
+      hold = null;
+      before.complete();
+
+      expect(await taken, hasLength(20));
+    });
   });
 
   test('of has everything from the start', () {
