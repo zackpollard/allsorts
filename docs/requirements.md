@@ -185,6 +185,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** open "What this TV can play" and compare it with the maker's specifications. Play one video each of HDR10, HDR10+, HLG and Dolby Vision 5, 7 and 8, in HEVC and AV1, and HDR10 in VP9, and compare "On screen" with the file. Play a film with DTS or TrueHD and see that only the sound is converted. In a film with TrueHD, Dolby and a commentary, pick each of them and listen.
 
+### PLY-9: not blinding anyone in HDR
+
+- While the screen shows HDR, everything the client draws is darker: subtitles, controls, menus and messages. White there would be as bright as the brightest light in the film.
+- What counts is what the screen shows, not what the file is. A film the server converts to ordinary colours keeps ordinary white.
+- The colours get darker, not see-through. Letters that overlap, as in Arabic, would show through each other.
+- How bright is one choice, beside the look of the subtitles. It starts at 60 % and only shows on devices with HDR.
+
+**Check:** in a dark room, play a film in HDR10 with white subtitles, and open the menu. Compare with an ordinary film. Change the brightness while the film plays.
+
 ## Music
 
 ### MUS-1: music goes on while someone does something else

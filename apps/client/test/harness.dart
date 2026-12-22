@@ -376,6 +376,31 @@ class TestContext {
     await tester.runAsync(() => saveScreen('$folder/$name.png'));
   }
 
+  /// The brightest pixel that is drawn in a part of the screen. Clear where nothing is.
+  Future<Color> brightestIn(Rect area) async {
+    final boundary = rootBoundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final (image, bytes) = (await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      return (image, (await image.toByteData(format: ImageByteFormat.rawStraightRgba))!);
+    }))!;
+    var brightest = const Color(0x00000000);
+    for (var y = area.top.ceil(); y < min(area.bottom.floor(), image.height); y++) {
+      for (var x = area.left.ceil(); x < min(area.right.floor(), image.width); x++) {
+        final at = (y * image.width + x) * 4;
+        final pixel = Color.fromARGB(
+          bytes.getUint8(at + 3),
+          bytes.getUint8(at),
+          bytes.getUint8(at + 1),
+          bytes.getUint8(at + 2),
+        );
+        if (pixel.a > 0 && (brightest.a == 0 || pixel.computeLuminance() > brightest.computeLuminance())) {
+          brightest = pixel;
+        }
+      }
+    }
+    return brightest;
+  }
+
   Session get session => tester.widget<SessionScope>(find.byType(SessionScope)).session;
 
   /// Plays something without looking for it first.

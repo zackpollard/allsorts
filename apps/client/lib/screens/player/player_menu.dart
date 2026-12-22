@@ -289,7 +289,7 @@ class PlayerMenu {
   Future<void> _changeSubtitleLook(BuildContext context) => showPanel<void>(
     context,
     title: t('subtitle_look'),
-    builder: (_) => SettingList(rows: subtitleLookRows(_session.preferences)),
+    builder: (_) => SettingList(rows: subtitleLookRows(_session.preferences, _capabilities)),
   );
 
   Future<void> _choose<T extends Object>(

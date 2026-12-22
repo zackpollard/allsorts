@@ -100,4 +100,6 @@ class PlaybackCapabilities {
 
   /// Whether the device said so itself. If not, this is what its maker publishes.
   final bool isReported;
+
+  bool get canShowHdr => video.any((support) => support.ranges.any((range) => range != VideoRangeType.sdr));
 }

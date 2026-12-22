@@ -157,6 +157,9 @@ class Playback {
   /// The player is on its way to where someone wanted to be.
   final isSeeking = Observable(false);
 
+  /// Whether the screen is in HDR for this video. White is then far brighter than anywhere else in the app.
+  final isInHdr = Observable(false);
+
   /// How a channel or a running recording comes in, for someone who looks.
   late final liveStats = LiveStats(
     find: () => (
@@ -696,6 +699,7 @@ class Playback {
     }
     if (current != null) {
       unawaited(_checkLook(session));
+      unawaited(_followRange(session));
     }
     await _checkForStall();
     _reportProgressWhenDue();
@@ -703,6 +707,18 @@ class Playback {
 
   /// What the screen shows right now. Null when nothing plays, or the device does not say.
   Future<VideoRangeType?> getShownRange() async => _session?.getShownRange();
+
+  /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the file itself.
+  Future<void> _followRange(PlayerSession session) async {
+    if (!ShownRanges.isHdr(state.value.source)) {
+      return;
+    }
+
+    final shown = await session.getShownRange();
+    if (session == _session) {
+      isInHdr.value = shown == null ? _plan?.method == PlayMethod.directPlay : shown != VideoRangeType.sdr;
+    }
+  }
 
   /// Has the video converted when it is in HDR but the screen is not. The server knows how to make that look right.
   Future<void> _checkLook(PlayerSession session) async {
@@ -1068,7 +1084,7 @@ class Playback {
     _watched = _moved = Duration.zero;
     _seekTarget = null;
     _isCatchingUp = false;
-    isSeeking.value = false;
+    isSeeking.value = isInHdr.value = false;
     _sessionSpeed = 1;
     _earlyFailure = null;
     _clearSubtitles();

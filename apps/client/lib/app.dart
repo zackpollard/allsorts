@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import 'components/hdr_shade.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
 import 'components/toasts.dart';
@@ -140,23 +141,26 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             behavior: const ScrollBehavior().copyWith(scrollbars: false),
             child: Directionality(
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
-              child: TvCanvas(
-                child: ToastHost(
-                  toasts: widget.services.toasts,
-                  child: ScreensaverHost(
-                    session: session,
-                    child: session == null
-                        ? _navigate(
-                            widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen(),
-                          )
-                        : SessionScope(
-                            session: session,
-                            child: SessionHost(
-                              key: ObjectKey(session),
-                              navigator: _navigator,
-                              child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+              child: HdrShade(
+                session: session,
+                child: TvCanvas(
+                  child: ToastHost(
+                    toasts: widget.services.toasts,
+                    child: ScreensaverHost(
+                      session: session,
+                      child: session == null
+                          ? _navigate(
+                              widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen(),
+                            )
+                          : SessionScope(
+                              session: session,
+                              child: SessionHost(
+                                key: ObjectKey(session),
+                                navigator: _navigator,
+                                child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
               ),

@@ -17,7 +17,8 @@ class SubtitleSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final device = ServicesScope.of(context).preferences;
+    final services = ServicesScope.of(context);
+    final device = services.preferences;
     final Session(:profile, preferences: person) = SessionScope.of(context);
     return ColoredBox(
       color: Palette.background,
@@ -62,7 +63,7 @@ class SubtitleSettings extends StatelessWidget {
                               icon: AppIcons.replay,
                             ),
                           ],
-                          ...subtitleLookRows(person),
+                          ...subtitleLookRows(person, services.platform.capabilities),
                           if (profile.policy?.enableVideoPlaybackTranscoding != false)
                             SettingRow.choice(
                               device.drawnInSubtitles,
@@ -100,7 +101,7 @@ class SubtitleSettings extends StatelessWidget {
 }
 
 /// How subtitles look, for the page of settings as well as during a video.
-List<SettingRow> subtitleLookRows(PersonPreferences person) => [
+List<SettingRow> subtitleLookRows(PersonPreferences person, PlaybackCapabilities capabilities) => [
   SettingRow.choice(
     person.subtitleSize,
     label: t('subtitle_size'),
@@ -158,6 +159,14 @@ List<SettingRow> subtitleLookRows(PersonPreferences person) => [
       _ => t('position_higher', {'percent': height}),
     },
   ),
+  if (capabilities.canShowHdr)
+    SettingRow.choice(
+      person.hdrBrightness,
+      label: t('hdr_brightness'),
+      icon: AppIcons.brightness,
+      choices: const [100, 80, 60, 45, 30],
+      describe: (brightness) => '$brightness %',
+    ),
 ];
 
 /// A small TV with a line of subtitles, just as they will be on the large one.

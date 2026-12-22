@@ -723,6 +723,46 @@ void main() {
       });
     });
 
+    group('brightens the screen', () {
+      Future<TestContext> play({VideoRangeType? shown, bool isDirect = true, Map<String, Object?> video = vp9}) async {
+        final ctx = given(shown: shown, isDirect: isDirect, video: video);
+        await ctx.sut.start(ctx.item);
+        expect(ctx.sut.isInHdr.value, isFalse, reason: 'nothing was seen yet');
+        await ctx.advance(const Duration(milliseconds: 500));
+        return ctx;
+      }
+
+      for (final (name, shown, isDirect, isBright) in [
+        ('when the device says so', VideoRangeType.hlg, false, true),
+        ('not when the device shows ordinary colours', VideoRangeType.sdr, true, false),
+        ('when the device says nothing and plays the file itself', null, true, true),
+        ('not when the device says nothing and the server may have converted it', null, false, false),
+      ]) {
+        test(name, () async {
+          final ctx = await play(shown: shown, isDirect: isDirect);
+
+          expect(ctx.sut.isInHdr.value, isBright);
+        });
+      }
+
+      test('not without HDR in the video', () async {
+        final ctx = await play(video: const {'Codec': 'h264', 'VideoRange': 'SDR', 'VideoRangeType': 'SDR'});
+
+        expect(ctx.sut.isInHdr.value, isFalse);
+      });
+
+      test('also while paused, until the player is closed', () async {
+        final ctx = await play(shown: VideoRangeType.hdr10);
+        await ctx.sut.pause();
+        await ctx.advance(_minute, isMoving: false);
+        expect(ctx.sut.isInHdr.value, isTrue);
+
+        await ctx.sut.stop();
+
+        expect(ctx.sut.isInHdr.value, isFalse);
+      });
+    });
+
     for (final (what, isCopied) in [('is converted', true), ('stays as it is', false)]) {
       test('$what when the server ${isCopied ? 'only repackaged' : 'already converted'} it', () async {
         final ctx = given(shown: VideoRangeType.sdr, isDirect: false);

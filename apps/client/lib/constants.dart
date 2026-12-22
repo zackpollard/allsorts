@@ -12,6 +12,7 @@ const startLimit = Duration(seconds: 30);
 const focusDuration = Duration(milliseconds: 130);
 const scrollDuration = Duration(milliseconds: 220);
 const routeDuration = Duration(milliseconds: 180);
+const shadeDuration = Duration(milliseconds: 400);
 const backdropDelay = Duration(milliseconds: 300);
 const backdropFade = Duration(milliseconds: 400);
 const screensaverFade = Duration(milliseconds: 1500);
