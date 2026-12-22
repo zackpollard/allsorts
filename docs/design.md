@@ -96,6 +96,11 @@ Measured on the Frame unless a source is named.
 | The player stretches the picture over whatever area it is given | We work out the right shape and paint the black bars ourselves |
 | Seeks take about a second, but one in roughly sixty never finished | After 10 seconds the video is opened again at the target, at the same quality |
 | The interface follows the TV's current screen mode, 50 or 60 frames per second | Judge smoothness by dropped frames, not by a fixed rate |
+| It can pause and seek in an HLS stream that is still growing, in 0.35 to 1 second | Channels and running recordings are rewound by the player itself |
+| Told to play a growing stream, it stands still for 6 seconds. Told to seek straight after, it starts in 0.4 seconds | Always play, then seek, also to the very beginning |
+| A growing stream with more than a few pieces opens 12 seconds before its end, whatever the playlist asks for | A running recording is moved to its beginning explicitly |
+| It wants about 9 seconds of video before it shows a picture. Channels with a key frame every 10 seconds need 20 to 30 seconds | Such a channel is given a minute to open |
+| An endless MPEG-TS stream took 15 seconds to start | Channels are asked for as HLS |
 
 **Fallback:** a converter inside the app can read a live HLS stream and hand the player one continuous stream over loopback. It works on the Frame. Native HLS works too, so this stays in reserve for older or newer models that behave differently.
 
@@ -108,6 +113,8 @@ Text subtitles (SRT, WebVTT) are drawn by the app. Image subtitles (PGS) and sty
 Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
 
 - The playback answer ignores the chosen audio track unless the media source is named too, and then promises direct play of audio the TV cannot decode.
+- Opening a channel can take minutes with the server's default settings, because it may examine up to 1 GB of the stream. The app keeps waiting and says so. The server setting `FFmpeg:probesize` (environment variable `JELLYFIN_FFmpeg__probesize=10M`) brought one such channel down to 7 seconds.
+- Hanging up while a channel is being opened does not stop the server. The late answer is still needed to give the tuner back.
 - Signing in again as the same person on the same device revokes the earlier token.
 - Reporting that playback stopped is also what ends a conversion. For a video that never started, the report is marked as failed, which leaves the watch history alone.
 - Servers may announce themselves on the network with an address that has no `https://`, so announced addresses go through the same steps as typed ones.
