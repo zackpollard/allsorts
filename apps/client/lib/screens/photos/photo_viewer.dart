@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../components/page_turner.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -49,7 +50,7 @@ class PhotoViewer extends StatefulWidget {
 /// What lies over the picture.
 enum _Overlay { none, caption, buttons }
 
-class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStateMixin {
+class _PhotoViewerState extends State<PhotoViewer> {
   /// How long a picture that cannot be shown holds up a slideshow.
   static const _brokenTime = Duration(seconds: 1);
 
@@ -60,7 +61,6 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
   late final Photos _photos = _session.photos;
   late final Logger _logger = ServicesScope.of(context).logger;
   late final _loader = PhotoLoader(_session.client);
-  late final _slide = AnimationController(vsync: this, duration: scrollDuration, value: 1);
   late final void Function() _stopPlayer;
   final _screen = FocusNode();
   final _buttons = FocusNode();
@@ -75,8 +75,6 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
   bool _isFinding = false;
   Exception? _failure;
 
-  /// The picture that slides out.
-  BaseItemDto? _leaving;
   int _direction = 1;
   PictureZoom? _zoom;
   _Overlay _overlay = _Overlay.caption;
@@ -109,11 +107,6 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
   void initState() {
     super.initState();
     _stopPlayer = _session.player.state.listen(_onPlayer);
-    _slide.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        setState(() => _leaving = null);
-      }
-    });
     _hideSoon();
     unawaited(_find());
   }
@@ -125,7 +118,6 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
     _hide?.cancel();
     _next?.cancel();
     _rest?.cancel();
-    _slide.dispose();
     _screen.dispose();
     _buttons.dispose();
     _tryAgain.dispose();
@@ -232,9 +224,8 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
       return;
     }
 
-    final leaving = _item;
     reel.advance();
-    _change(leaving, direction: 1);
+    _change(direction: 1);
   }
 
   void _move(int direction, RemotePress press) {
@@ -247,7 +238,6 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
 
     _held = press.isRepeat ? _held + 1 : 0;
     final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
-    final leaving = _item;
     final before = reel.position.value;
     reel.move(direction * stride);
     if (reel.position.value == before) {
@@ -256,19 +246,17 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
     } else if (press.isRepeat) {
       _rush();
     } else {
-      _change(leaving, direction: direction);
+      _change(direction: direction);
     }
   }
 
-  void _change(BaseItemDto? leaving, {required int direction}) {
+  void _change({required int direction}) {
     _rest?.cancel();
     setState(() {
-      _leaving = leaving?.id == _item?.id ? null : leaving;
       _direction = direction;
       _isRushing = false;
       _zoom = null;
     });
-    unawaited(_slide.forward(from: 0));
     unawaited(_arrive());
   }
 
@@ -276,9 +264,7 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
   void _rush() {
     _attempt++;
     _next?.cancel();
-    _slide.value = 1;
     setState(() {
-      _leaving = null;
       _isRushing = true;
       _zoom = null;
     });
@@ -507,13 +493,6 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
   /// Back first ends what was begun here, then leaves.
   void _onBack() => (_zoom?.isClose ?? false) ? _zoomOut() : _hideOverlay();
 
-  /// The new picture pushes the old one out.
-  Animation<Offset> _slideFor(BaseItemDto shown) {
-    final aside = Offset(_direction.toDouble(), 0);
-    final way = shown.id == _item?.id ? Tween(begin: aside, end: Offset.zero) : Tween(begin: Offset.zero, end: -aside);
-    return _slide.drive(way.chain(CurveTween(curve: Curves.easeOutCubic)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final item = _item;
@@ -531,14 +510,16 @@ class _PhotoViewerState extends State<PhotoViewer> with SingleTickerProviderStat
           child: Stack(
             fit: StackFit.expand,
             children: [
-              for (final shown in [?_leaving, ?item])
-                SlideTransition(
-                  key: ValueKey(shown.id),
-                  position: _slideFor(shown),
+              if (item != null)
+                PageTurner(
+                  direction: _direction,
+                  textDirection: Directionality.of(context),
+                  isAnimated: !_isRushing,
                   child: PhotoPage(
-                    item: shown,
+                    key: ValueKey(item.id),
+                    item: item,
                     loader: _loader,
-                    zoom: shown.id == item?.id ? _zoom : null,
+                    zoom: _zoom,
                     isRushing: _isRushing,
                   ),
                 ),
