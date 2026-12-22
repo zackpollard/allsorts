@@ -1,5 +1,6 @@
 import 'package:client/components/card_row.dart';
 import 'package:client/components/section_column.dart';
+import 'package:client/input/remote.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -257,6 +258,18 @@ void main() {
 
       expect(highlighted(tester), 'A');
     });
+  });
+
+  testWidgets('takes over from what had the remote before it', (tester) async {
+    await tester.pumpWidget(
+      RemoteArea(focusNode: node, isAutofocused: true, onPress: (_) => false, child: const SizedBox()),
+    );
+    await tester.pumpAndSettle();
+    expect(node.hasPrimaryFocus, isTrue);
+
+    await show(tester);
+
+    expect(highlighted(tester), 'A C1');
   });
 
   testWidgets('does not take the focus unless asked to', (tester) async {

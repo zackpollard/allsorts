@@ -76,6 +76,8 @@ class _SectionColumnState extends State<SectionColumn> {
     super.initState();
     _node.addListener(_forward);
     _addNodes();
+    // What takes the place of something with focus has it from the start, and is not told.
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _forward() : null);
   }
 
   @override
