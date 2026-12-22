@@ -171,13 +171,8 @@ class AccountStore {
       _setAll([for (final other in all.value) other.id == account.id ? change(other) : other]);
 
   /// Remembers that the server has ended a sign-in, unless there is a newer one.
-  Future<void> expire(String token) async {
-    final wasActive = active.value?.token == token;
-    await _setAll([for (final other in all.value) other.token == token ? other.copyWith(token: () => null) : other]);
-    if (wasActive) {
-      await activate(null);
-    }
-  }
+  Future<void> expire(String token) =>
+      _setAll([for (final other in all.value) other.token == token ? other.copyWith(token: () => null) : other]);
 
   /// Everyone on [server] reaches it at its new address from now on. Whoever is watching starts over.
   Future<void> moveServer(ServerInfo server) async {
@@ -190,16 +185,16 @@ class AccountStore {
     }
   }
 
-  Future<void> remove(Account account) async {
-    await _setAll([...all.value.where((other) => other.id != account.id)]);
-    if (active.value?.id == account.id) {
-      await activate(null);
-    }
-  }
+  Future<void> remove(Account account) => _setAll([...all.value.where((other) => other.id != account.id)]);
 
-  Future<void> _setAll(List<Account> accounts) async {
+  /// Whoever is watching starts over with another sign-in, and leaves without one.
+  Future<void> _setAll(List<Account> accounts) {
     all.value = List.unmodifiable(accounts);
-    await _store.write(_accountsKey, jsonEncode(accounts));
+    final known = find(active.value?.id);
+    if (known?.token != active.value?.token) {
+      active.value = (known?.isSignedOut ?? true) ? null : known;
+    }
+    return _store.write(_accountsKey, jsonEncode(accounts));
   }
 
   List<Account> _readAccounts() {

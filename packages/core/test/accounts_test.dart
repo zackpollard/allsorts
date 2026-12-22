@@ -496,6 +496,34 @@ void main() {
         expect(accounts.active.value?.userId, 'u2');
         expect(accounts.all.value.first.token, 't2');
       });
+
+      test('goes on with the new token when it was whoever is watching', () async {
+        final held = Completer<Object?>();
+        final (sut, accounts, server) = newSut({'POST /Users/AuthenticateByName': held});
+        await accounts.signIn(newAccount());
+        final result = sut.withPassword(username: 'zed', password: 'pw');
+
+        sut.cancel();
+        held.complete(answer);
+        await result;
+
+        expect(accounts.active.value?.token, 't2');
+        expect(server.to('/Sessions/Logout'), isEmpty);
+      });
+
+      test('ends the sign-in of someone who was never here', () async {
+        final held = Completer<Object?>();
+        final (sut, accounts, server) = newSut({'POST /Users/AuthenticateByName': held, 'POST /Sessions/Logout': 500});
+        final result = sut.withPassword(username: 'zed', password: 'pw');
+
+        sut.cancel();
+        held.complete(answer);
+        await result;
+        await pumpEventQueue();
+
+        expect(accounts.all.value, isEmpty);
+        expect(server.to('/Sessions/Logout').single.headers['Authorization'], contains('t2'));
+      });
     });
 
     test('keeps nobody signed in after a wrong password', () async {

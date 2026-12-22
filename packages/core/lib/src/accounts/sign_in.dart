@@ -76,8 +76,11 @@ class SignIn {
       imageTag: user.primaryImageTag,
     );
     if (_isCancelled) {
+      if (_accounts.find(account.id) == null) {
+        await _client.withToken(token).session.reportSessionEnded().onError<ApiException>((_, _) {});
+      }
       // The server has already ended an earlier sign-in of the same person here.
-      await _accounts.update(account, (known) => known.copyWith(token: () => account.token));
+      await _accounts.update(account, (known) => known.copyWith(token: () => token));
       return null;
     }
 
