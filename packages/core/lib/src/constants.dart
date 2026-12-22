@@ -164,6 +164,9 @@ const watchedShare = 0.9;
 const shortestSkip = Duration(seconds: 1);
 const shortestOffer = Duration(seconds: 3);
 
+/// A chapter called "Intro" that is longer than this is a part of the story.
+const longestNamedPart = Duration(minutes: 3);
+
 /// Credits that end this close to the end of a video are the last thing in it.
 const closingMargin = Duration(seconds: 3);
 

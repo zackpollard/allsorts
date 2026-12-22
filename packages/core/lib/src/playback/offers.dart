@@ -5,11 +5,14 @@ import '../preferences.dart';
 
 /// A stretch of a video with a purpose, such as the intro.
 class Segment {
-  const Segment({required this.type, required this.start, required this.end});
+  const Segment({required this.type, required this.start, required this.end, this.isGuessed = false});
 
   final MediaSegmentType type;
   final Duration start;
   final Duration end;
+
+  /// Only the name of a chapter says so, which can mean something else. Nothing is passed over for that unasked.
+  final bool isGuessed;
 
   bool contains(Duration position) => start <= position && position < end;
 
@@ -80,8 +83,13 @@ class OfferWatch {
         continue;
       }
 
-      final Segment(:type, :start, :end) = joined[same];
-      joined[same] = Segment(type: type, start: start, end: end > segment.end ? end : segment.end);
+      final Segment(:type, :start, :end, :isGuessed) = joined[same];
+      joined[same] = Segment(
+        type: type,
+        start: start,
+        end: end > segment.end ? end : segment.end,
+        isGuessed: isGuessed,
+      );
     }
     return joined;
   }
@@ -107,7 +115,8 @@ class OfferWatch {
     _last = position;
 
     final action = found == null ? SegmentAction.none : _person.segmentAction(found.type).value;
-    if (hasEntered && !isShared && action == SegmentAction.skip && found.end - found.start >= shortestSkip) {
+    final isSkipped = action == SegmentAction.skip && !found!.isGuessed && found.end - found.start >= shortestSkip;
+    if (hasEntered && !isShared && isSkipped) {
       return (offer: null, skipped: found);
     }
 

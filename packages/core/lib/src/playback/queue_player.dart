@@ -810,7 +810,20 @@ class QueuePlayer {
   Future<void> _loadExtras() async {
     if (!_hasExtras && playback.state.value.phase != PlaybackPhase.failed) {
       _hasExtras = true;
-      await Future.wait([_loadSegments(), _loadChapters()]);
+      final attempt = _attempt;
+      final PlaybackState(:item, :source, :duration) = playback.state.value;
+      final (segments, _) = await (_getSegments(source), _loadChapters()).wait;
+      if (attempt != _attempt || source?.id != playback.state.value.source?.id) {
+        return;
+      }
+
+      final known = {for (final segment in segments) segment.type};
+      final named = findNamedParts(
+        chapters.value,
+        duration: duration,
+        isEpisode: item?.type == BaseItemKind.episode,
+      ).where((part) => !known.contains(part.type));
+      _offers.begin([...segments, ...named]);
     }
   }
 
@@ -827,21 +840,13 @@ class QueuePlayer {
     }
   }
 
-  Future<void> _loadSegments() async {
-    final attempt = _attempt;
-    final source = playback.state.value.source;
+  Future<List<Segment>> _getSegments(MediaSourceInfo? source) async {
     final types = [
       for (final type in PersonPreferences.segmentTypes)
         if (_person.segmentAction(type).value != SegmentAction.none) type,
     ];
-    if (source == null || source.hasSegments != true || types.isEmpty) {
-      return;
-    }
-
-    final segments = await _extras.getSegments(source.id!, types: types);
-    if (attempt == _attempt && source.id == playback.state.value.source?.id) {
-      _offers.begin(segments);
-    }
+    final hasSegments = source?.hasSegments ?? false;
+    return hasSegments && types.isNotEmpty ? _extras.getSegments(source!.id!, types: types) : const [];
   }
 
   void _followOffers() {

@@ -157,6 +157,47 @@ void main() {
     });
   });
 
+  group('findNamedParts', () {
+    /// Chapters by their minute, in a video of 20 minutes, as the parts found: what, from and to.
+    List<String> find(Map<double, String> chapters, {bool isEpisode = true}) => [
+      for (final part in findNamedParts(
+        [
+          for (final MapEntry(key: minute, value: name) in chapters.entries)
+            Chapter(
+              name: name,
+              start: Duration(seconds: (minute * 60).round()),
+            ),
+        ],
+        duration: const Duration(minutes: 20),
+        isEpisode: isEpisode,
+      ))
+        '${part.type.value} ${part.start.inSeconds}-${part.end.inSeconds}',
+    ];
+
+    for (final (what, chapters, parts) in [
+      (
+        'an anime',
+        {0.0: 'Prologue', 1.0: 'OP', 2.5: 'Part A', 18.0: 'ED', 19.5: 'Preview'},
+        ['Intro 60-150', 'Outro 1080-1170', 'Preview 1170-1200'],
+      ),
+      ('numbers and other letters', {0.0: ' Recap: ', 1.0: 'opening 2', 2.0: 'Story'}, ['Recap 0-60', 'Intro 60-120']),
+      ('long credits at the end', {0.0: 'Story', 14.0: 'End Credits'}, ['Outro 840-1200']),
+      ('credits with a story in them', {0.0: 'Story', 10.0: 'Credits', 15.0: 'Later'}, <String>[]),
+      ('an intro that is a part of the story', {0.0: 'Intro', 4.0: 'Story'}, <String>[]),
+      ('names that only contain a word', {0.0: 'The Opening Night', 1.0: 'Ed', 2.0: 'Where is Ed?'}, <String>[]),
+      ('chapters without names', {0.0: 'Chapter 1', 19.0: 'Chapter 2'}, <String>[]),
+      ('two that start at once', {0.0: 'Intro', 0.001: 'Story'}, <String>[]),
+    ]) {
+      test('goes by the whole names of $what', () => expect(find(chapters), parts));
+    }
+
+    test('leaves out names that mean a part of the story in a film', () {
+      final chapters = {0.0: 'Opening', 1.0: 'Main Titles', 2.0: 'Story', 17.0: 'Ending', 19.0: 'Credits'};
+
+      expect(find(chapters, isEpisode: false), ['Intro 60-120', 'Outro 1140-1200']);
+    });
+  });
+
   group('QueuePlayer', () {
     TestContext newContext(List<Map<String, Object?>> segments) {
       final ctx = TestContext();
@@ -194,6 +235,51 @@ void main() {
       await ctx.sut.acceptOffer();
 
       expect(ctx.player.current.log, contains('seek 60'));
+    });
+
+    group('with chapters named after what they are', () {
+      TestContext newContextWithChapters(List<Map<String, Object?>> segments) {
+        final ctx = newContext(segments);
+        final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+        ctx.server.answers['GET /Items/e1'] = {
+          ...item,
+          'Chapters': [
+            {'Name': 'Opening', 'StartPositionTicks': 0},
+            {'Name': 'Part A', 'StartPositionTicks': _at(1, 30).inTicks},
+            {'Name': 'Ending', 'StartPositionTicks': _at(18, 30).inTicks},
+          ],
+        };
+        return ctx;
+      }
+
+      test('offers to pass over the intro, but does not without being asked', () async {
+        final ctx = newContextWithChapters(const []);
+        ctx.person.segmentAction(MediaSegmentType.intro).value = SegmentAction.skip;
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        await ctx.wait(Duration.zero);
+
+        expect(ctx.sut.offer.value, isA<SkipOffer>().having((offer) => offer.segment.end, 'end', _at(1, 30)));
+        expect(ctx.player.current.log, isNot(contains('seek 90')));
+      });
+
+      test('offers the next episode when the credits start', () async {
+        final ctx = newContextWithChapters(const []);
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        await ctx.playUpTo(_at(18, 31));
+
+        expect(ctx.sut.offer.value, isA<NextOffer>());
+      });
+
+      test('believes the server about the kinds it found', () async {
+        final ctx = newContextWithChapters([intro]);
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        await ctx.wait(Duration.zero);
+
+        expect(ctx.sut.offer.value, isA<SkipOffer>().having((offer) => offer.segment.end, 'end', _at(1)));
+      });
     });
 
     test('jumps by itself when told to', () async {

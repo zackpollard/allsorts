@@ -125,9 +125,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Each kind has a choice of its own: ask, skip or nothing. Asking shows a button while that part is on. Back takes it away for this part only.
 - A part that is skipped by itself is shown to someone who goes back into it.
 - Credits up to the end of a video end it, so that it counts as watched and the next one starts.
+- Two parts of the same kind that overlap count as one, because servers can have two detectors that disagree about a second.
+- What the server did not find is looked for in the names of the chapters: a chapter of an episode called "Intro", "OP", "Ending" and the like, and in a film only names such as "End credits" that mean nothing else. Only whole names count, and only up to 3 minutes, except for credits at the very end. Such a part is only offered, never skipped by itself.
 - Nothing is skipped by itself while people watch together.
 
-**Check:** set intros to skip and credits to ask. Play an episode, go back into its intro, and watch it through.
+**Check:** set intros to skip and credits to ask. Play an episode, go back into its intro, and watch it through. Play an episode without an intro on the server that has a chapter called "Intro".
 
 ### PLY-3: the next episode
 
