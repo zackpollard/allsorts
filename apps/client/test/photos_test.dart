@@ -422,6 +422,33 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has details longer than the screen, moved with up and down', (tester) async {
+      final ctx = await openLibrary(
+        tester,
+        extra: {
+          'GET /Items/p1': {
+            ...newPhoto(1),
+            'CameraMake': 'Fujifilm',
+            'Software': 'Darktable',
+            'Path': '/photos/${'IMG_0001_' * 10}.jpg',
+            'Tags': [for (var i = 0; i < 20; i++) 'Harbour $i'],
+            'Overview': '${'We walked along the harbour. ' * 20}The end.',
+          },
+        },
+      );
+      await ctx.press([right, right, select, down, right, right, right, right, right, select]);
+      final bottom = tester.getBottomLeft(find.byType(PhotoViewer)).dy;
+      final note = find.textContaining('The end.');
+      expect(tester.getBottomLeft(note).dy, greaterThan(bottom));
+
+      await ctx.press([for (var i = 0; i < 12; i++) down]);
+
+      expect(tester.getBottomLeft(note).dy, lessThan(bottom));
+      await ctx.press([up]);
+      expect(tester.getBottomLeft(note).dy, greaterThan(bottom));
+      await ctx.finish();
+    });
+
     testWidgets('plays a video among the pictures and comes back to it', (tester) async {
       final ctx = await openLibrary(tester);
       await ctx.press([right, right, select, right, right, right]);

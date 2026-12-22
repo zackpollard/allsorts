@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../input/remote.dart';
@@ -14,21 +17,67 @@ import '../../theme.dart';
 Future<void> showPhotoInfo(BuildContext context, BaseItemDto item) => showPanel(
   context,
   title: item.name ?? '',
-  builder: (context) => RemoteArea(
-    isAutofocused: true,
-    onPress: (press) {
-      final isDone = press.key == RemoteKey.select && !press.isRepeat;
-      if (isDone) {
-        Navigator.of(context).pop();
-      }
-      return isDone;
-    },
-    child: LoadView(
-      load: () => SessionScope.of(context).library.getItem(item.id!),
-      builder: (context, photo) => _Facts(photo: photo),
-    ),
-  ),
+  builder: (_) => _PhotoInfo(item: item),
 );
+
+class _PhotoInfo extends StatefulWidget {
+  const _PhotoInfo({required this.item});
+
+  final BaseItemDto item;
+
+  @override
+  State<_PhotoInfo> createState() => _PhotoInfoState();
+}
+
+class _PhotoInfoState extends State<_PhotoInfo> {
+  static const _step = 160.0;
+
+  final _scroll = ScrollController();
+  double _target = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.select when !press.isRepeat:
+        Navigator.of(context).pop();
+      case RemoteKey.up:
+        _move(-_step);
+      case RemoteKey.down:
+        _move(_step);
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  /// Presses that come while it still moves count too.
+  void _move(double by) {
+    if (!_scroll.hasClients) {
+      return;
+    }
+
+    _target = (_target + by).clamp(0, _scroll.position.maxScrollExtent);
+    unawaited(_scroll.animateTo(_target, duration: scrollDuration, curve: Curves.easeOutCubic));
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    isAutofocused: true,
+    onPress: _onPress,
+    child: LoadView(
+      load: () => SessionScope.of(context).library.getItem(widget.item.id!),
+      builder: (context, photo) => SingleChildScrollView(
+        controller: _scroll,
+        child: _Facts(photo: photo),
+      ),
+    ),
+  );
+}
 
 class _Facts extends StatelessWidget {
   const _Facts({required this.photo});
@@ -61,7 +110,7 @@ class _Facts extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(label, style: TextStyles.small),
-                  Text(value, style: TextStyles.label, maxLines: 3, overflow: TextOverflow.ellipsis),
+                  Text(value, style: TextStyles.label),
                 ],
               ),
         ],
