@@ -77,9 +77,10 @@ class _ButtonRowState extends State<ButtonRow> {
     if (old.actions.length != widget.actions.length) {
       _keys = _newKeys();
     }
-    if (!_hasFocus && widget.isQuiet) {
-      _index = _firstOn;
-    }
+    // The same button may have moved along.
+    final highlighted = old.actions.elementAtOrNull(_index)?.label;
+    final moved = widget.actions.indexWhere((action) => action.label == highlighted);
+    _index = !_hasFocus && widget.isQuiet ? _firstOn : (moved < 0 ? _index : moved);
     _index = _index.clamp(0, widget.actions.isEmpty ? 0 : widget.actions.length - 1);
   }
 
@@ -107,9 +108,16 @@ class _ButtonRowState extends State<ButtonRow> {
 
   void _highlight(int index) {
     setState(() => _index = index);
-    // Rows longer than the screen follow the highlight.
+    // Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
     if (_keys[index].currentContext case final BuildContext button) {
-      unawaited(Scrollable.ensureVisible(button, alignment: 0.5, duration: scrollDuration, curve: Curves.easeOutCubic));
+      unawaited(
+        Scrollable.of(button).position.ensureVisible(
+          button.findRenderObject()!,
+          alignment: 0.5,
+          duration: scrollDuration,
+          curve: Curves.easeOutCubic,
+        ),
+      );
     }
     widget.onHighlight?.call(index);
   }

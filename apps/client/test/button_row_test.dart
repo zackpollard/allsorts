@@ -1,0 +1,80 @@
+import 'package:client/components/button_row.dart';
+import 'package:client/components/section_column.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+RowAction newAction(String label) => RowAction(label: label, onSelect: () {});
+
+/// The button the remote is on.
+String? highlighted(WidgetTester tester) {
+  final row = tester.widget<ButtonRow>(find.byType(ButtonRow));
+  for (final action in row.actions) {
+    final box = tester.widget<Container>(find.ancestor(of: find.text(action.label), matching: find.byType(Container)));
+    if ((box.decoration! as BoxDecoration).color == const Color(0xFFFFFFFF)) {
+      return action.label;
+    }
+  }
+  return null;
+}
+
+void main() {
+  Future<void> show(WidgetTester tester, Widget child) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(data: const MediaQueryData(), child: child),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+    await tester.sendKeyEvent(key);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('moving along a row leaves the page where it is', (tester) async {
+    await show(
+      tester,
+      SectionColumn(
+        sections: [
+          Section(
+            height: 500,
+            builder: (node, {required isAutofocused}) => Align(
+              alignment: Alignment.bottomLeft,
+              child: ButtonRow(
+                focusNode: node,
+                isAutofocused: isAutofocused,
+                actions: [newAction('one'), newAction('two')],
+              ),
+            ),
+          ),
+          Section(height: 900, builder: (node, {required isAutofocused}) => const SizedBox()),
+        ],
+      ),
+    );
+    final top = tester.getTopLeft(find.text('one')).dy;
+
+    await press(tester, right);
+
+    expect(tester.getTopLeft(find.text('one')).dy, top);
+  });
+
+  testWidgets('the highlight stays on its button when others come and go', (tester) async {
+    Widget newRow(List<String> labels) =>
+        ButtonRow(isAutofocused: true, actions: [for (final label in labels) newAction(label)]);
+    await show(tester, newRow(['Resume', 'From the start', 'Watched', 'Favourite']));
+    await press(tester, right);
+    await press(tester, right);
+    expect(highlighted(tester), 'Watched');
+
+    await show(tester, newRow(['Play', 'Watched', 'Favourite']));
+    expect(highlighted(tester), 'Watched');
+
+    await show(tester, newRow(['Play']));
+    expect(highlighted(tester), 'Play');
+  });
+}
