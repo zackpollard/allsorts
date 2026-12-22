@@ -66,6 +66,14 @@ void main() {
     expect(await sut.getPosition(), Duration.zero);
   });
 
+  test('shows a picture without waiting for much of the video', () async {
+    final ctx = _Context();
+
+    await ctx.session(canPlayerSeek: true).prepare();
+
+    expect(ctx.player.startBuffer, growingStartBuffer);
+  });
+
   test('starts at the beginning on a list that does not show its end yet', () async {
     final ctx = _Context();
     final sut = ctx.session(from: Duration.zero);

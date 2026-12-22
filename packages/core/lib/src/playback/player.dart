@@ -76,7 +76,8 @@ enum PictureShape {
 
 /// The device's own video player. Each platform supplies one.
 abstract interface class VideoPlayer {
-  Future<PlayerSession> open(Uri uri);
+  /// [startBuffer] is how much of the video has to be there before the picture comes. Null leaves that to the player.
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer});
 
   /// Holds for the video that plays now and all that follow.
   void setPictureShape(PictureShape shape);

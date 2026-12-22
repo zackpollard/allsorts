@@ -252,7 +252,7 @@ class GrowingSession implements PlayerSession {
     unawaited(_innerEvents?.cancel());
     await old?.close();
     _requireOpen();
-    final inner = await _player.open(uri);
+    final inner = await _player.open(uri, startBuffer: growingStartBuffer);
     if (_isClosed) {
       await inner.close();
       _requireOpen();

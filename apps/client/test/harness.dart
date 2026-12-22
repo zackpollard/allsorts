@@ -123,7 +123,7 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
     sessions.add(FakeSession());
     return sessions.last;
   }

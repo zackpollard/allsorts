@@ -17,7 +17,7 @@ class TizenVideoPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
     _pictureSize.value = null;
     try {
       final id = await tizen.VideoPlayerPlatform.instance.create(
@@ -25,6 +25,7 @@ class TizenVideoPlayer implements VideoPlayer {
           sourceType: tizen.DataSourceType.network,
           uri: '$uri',
           formatHint: uri.path.endsWith('.m3u8') ? tizen.VideoFormat.hls : null,
+          playerOptions: {'prebufferMs': ?startBuffer?.inMilliseconds},
         ),
       );
       return TizenPlayerSession(id!, onPicture: (size) => _pictureSize.value = size, shape: _shape);

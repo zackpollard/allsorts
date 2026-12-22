@@ -95,6 +95,18 @@ int64_t MediaPlayer::Create(const std::string &uri,
     return -1;
   }
 
+  int64_t prebuffer_ms = flutter_common::GetValue(
+      create_message.player_options(), "prebufferMs", (int64_t)0);
+  if (prebuffer_ms > 0) {
+    ret = player_set_streaming_buffering_time(player_, prebuffer_ms,
+                                              prebuffer_ms);
+    if (ret != PLAYER_ERROR_NONE) {
+      LOG_ERROR(
+          "[MediaPlayer] player_set_streaming_buffering_time failed: %s.",
+          get_error_message(ret));
+    }
+  }
+
   std::string cookie = flutter_common::GetValue(create_message.http_headers(),
                                                 "Cookie", std::string());
   if (!cookie.empty()) {

@@ -166,7 +166,7 @@ class LookPlatform extends FakePlatform {
 
 class _ClockPlayer extends FakePlayer {
   @override
-  Future<PlayerSession> open(Uri uri) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
     stdout.writeln('PLAYER opens $uri');
     return _ClockSession();
   }

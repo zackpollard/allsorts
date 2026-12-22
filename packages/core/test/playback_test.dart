@@ -109,6 +109,7 @@ class FakePlayer implements VideoPlayer {
   /// How many times opening fails before it works.
   int openFailures = 0;
   bool canSetSpeed = true;
+  Duration? startBuffer;
   PictureShape shape = PictureShape.fit;
 
   FakeSession get current => sessions.last;
@@ -117,12 +118,13 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri) async {
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer}) async {
     if (openFailures > 0) {
       openFailures--;
       throw const PlayerException('No player');
     }
 
+    this.startBuffer = startBuffer;
     final session = FakeSession(uri, this)..position = startsAt;
     sessions.add(session);
     return session;

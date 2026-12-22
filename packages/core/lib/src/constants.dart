@@ -60,6 +60,10 @@ const growingListQuickLifetime = Duration(seconds: 2);
 /// How long the server may take to get to a point in such a video.
 const growingWaitLimit = Duration(seconds: 30);
 
+/// Such a video comes in no faster than it is watched, so players that first want a lot of it keep people waiting.
+/// With 2 seconds, a news channel stood still now and then.
+const growingStartBuffer = Duration(seconds: 3);
+
 /// With this many pieces a player starts without running dry. It sees no more of them for the first moment.
 const growingStartPieces = 3;
 const growingHoldBack = Duration(seconds: 4);
