@@ -264,10 +264,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### NAV-3: the highlight is always somewhere
 
 - There is always something highlighted, also while a page loads, when it is empty, and when loading failed. Coming back to a page puts it on what was opened from there.
-- Whatever failed to load says why, and OK tries again. Rows try again by themselves while the server cannot be reached.
+- What loads or changes behind another page, a menu or a question never takes the highlight from it.
+- Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - Back never closes the client by itself. Where there is nothing left to go back to, it asks first.
 
-**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Press back on every screen until it asks, also on "Who's watching?".
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. Press back on every screen until it asks, also on "Who's watching?".
 
 ### NAV-4: the search
 
@@ -306,9 +307,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### TTL-4: episodes that are not there
 
 - Missing episodes are marked, with the day they come out when that is still to come. They cannot be played, and are skipped when a series plays on.
-- A series whose first episodes are missing starts at the first one that is there.
+- A series whose first episodes are missing starts at the first one that is there. One that was watched to its end starts there again, and at a special only when it has nothing else.
 
-**Check:** open a series with a gap in a season and an episode that has not aired yet. Play the episode before the gap to its end.
+**Check:** open a series with a gap in a season and an episode that has not aired yet. Play the episode before the gap to its end. Mark a whole series with specials as watched, and press play.
 
 ### TTL-5: playlists
 
