@@ -15,6 +15,7 @@ class ServerInfo {
   final Uri baseUrl;
 }
 
+/// Those that say more about the server come later.
 enum ConnectFailure { invalidAddress, unreachable, notJellyfin, notReady, tooOld, notSetUp }
 
 class ConnectException implements Exception {
@@ -46,7 +47,7 @@ class ServerConnector {
       switch (await attempt) {
         case (final ServerInfo info, _):
           return info;
-        case (_, final ConnectFailure reason) when reason != ConnectFailure.unreachable:
+        case (_, final ConnectFailure reason) when reason.index > failure.index:
           failure = reason;
         case _:
       }

@@ -102,6 +102,15 @@ void main() {
       );
     });
 
+    test('says what is wrong with the server rather than with the website next to it', () {
+      final result = connect({
+        'GET http://nas:8096/System/Info/Public': {..._info, 'Version': '10.10.7'},
+        'GET http://nas/System/Info/Public': 404,
+      }, 'nas');
+
+      expect(result, failsWith(ConnectFailure.tooOld));
+    });
+
     for (final (state, answers) in [
       ('answers nothing yet', const {'GET /System/Info/Public': 503}),
       (
