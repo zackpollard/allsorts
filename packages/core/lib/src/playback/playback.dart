@@ -155,7 +155,7 @@ class Playback {
         sources.where((source) => source.id == (tracks.sourceId ?? item.id)).firstOrNull ??
         sources.firstOrNull ??
         (item.type == BaseItemKind.tvChannel ? MediaSourceInfo.of(isInfiniteStream: true) : null);
-    _delivery = Delivery.original;
+    _delivery = _firstDelivery(item);
     _stallBitrate = null;
     _canLowerQuality = true;
     _isPauseWanted = false;
@@ -175,6 +175,10 @@ class Playback {
     );
     await _open();
   }
+
+  /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
+  Delivery _firstDelivery(BaseItemDto? item) =>
+      item?.type == BaseItemKind.tvChannel ? Delivery.repackaged : Delivery.original;
 
   Future<void> play() async {
     _isPauseWanted = false;
@@ -301,7 +305,7 @@ class Playback {
   /// Null plays the best the device can.
   Future<void> setMaxBitrate(int? maxBitrate) {
     _set(maxBitrate: () => maxBitrate);
-    _delivery = Delivery.original;
+    _delivery = _firstDelivery(state.value.item);
     _stallBitrate = null;
     _canLowerQuality = true;
     return _open();

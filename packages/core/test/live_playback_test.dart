@@ -56,7 +56,7 @@ void main() {
 
   test('has the picture and the sound converted when a channel cannot be played as it is sent', () async {
     final ctx = TestContext(playbackInfo: _opened);
-    ctx.player.failures.addAll(['unsupported', 'unsupported']);
+    ctx.player.failures.add('unsupported');
 
     await ctx.sut.start(_channel);
 
@@ -65,5 +65,28 @@ void main() {
       ctx.player.current.uri.queryParameters,
       allOf(containsPair('allowVideoStreamCopy', 'false'), containsPair('allowAudioStreamCopy', 'false')),
     );
+  });
+
+  test('asks for a stream that can be paused, starting with its first piece', () async {
+    final ctx = TestContext(playbackInfo: _opened);
+
+    await ctx.sut.start(_channel);
+
+    final request = PlaybackInfoDto(ctx.bodies('/Items/item1/PlaybackInfo').single);
+    expect(request.enableDirectPlay, isFalse);
+    expect(request.allowVideoStreamCopy, isTrue);
+    expect(request.deviceProfile!.transcodingProfiles.first.minSegments, 1);
+    expect(ctx.player.current.uri.path, '/videos/item1/live.m3u8');
+  });
+
+  test('goes back to the untouched picture when another quality is chosen', () async {
+    final ctx = TestContext(playbackInfo: _opened);
+    ctx.player.failures.add('unsupported');
+    await ctx.sut.start(_channel);
+
+    await ctx.sut.setMaxBitrate(8000000);
+
+    final request = PlaybackInfoDto(ctx.bodies('/Items/item1/PlaybackInfo').last);
+    expect((request.enableDirectPlay, request.allowVideoStreamCopy), (false, true));
   });
 }

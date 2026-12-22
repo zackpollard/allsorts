@@ -68,7 +68,11 @@ class PlaybackPlanner {
     final answer = await _client.mediaInfo.getPostedPlaybackInfo(
       itemId: request.itemId,
       body: PlaybackInfoDto.of(
-        deviceProfile: mapDeviceProfile(_capabilities, maxBitrate: request.maxBitrate),
+        deviceProfile: mapDeviceProfile(
+          _capabilities,
+          maxBitrate: request.maxBitrate,
+          isLive: request.source.isInfiniteStream ?? false,
+        ),
         maxStreamingBitrate: request.maxBitrate,
         // The server ignores the track choice, and may promise direct play of
         // audio the device cannot decode, unless the source is named too.

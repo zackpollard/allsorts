@@ -6,7 +6,7 @@ import 'capabilities.dart';
 const imageSubtitleCodecs = ['pgssub', 'dvdsub', 'dvbsub', 'xsub', 'hdmv_pgs_subtitle', 'dvd_subtitle', 'dvb_subtitle'];
 
 /// Describes a device to the server, which then decides how to deliver a video.
-DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int maxBitrate}) {
+DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int maxBitrate, bool isLive = false}) {
   ProfileCondition atMost(ProfileConditionValue property, int value) => ProfileCondition.of(
     condition: ProfileConditionType.lessThanEqual,
     property: property,
@@ -40,6 +40,8 @@ DeviceProfile mapDeviceProfile(PlaybackCapabilities capabilities, {required int 
         audioCodec: capabilities.segmentAudioCodecs.join(','),
         maxAudioChannels: '${capabilities.maxAudioChannels}',
         breakOnNonKeyFrames: false,
+        // A broadcast comes in no faster than it is watched, so waiting for three pieces takes nine seconds.
+        minSegments: isLive ? 1 : null,
       ),
       TranscodingProfile.of(
         type: DlnaProfileType.audio,
