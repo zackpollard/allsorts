@@ -1,5 +1,6 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
+import 'package:client/components/tabbed_view.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -41,6 +42,38 @@ void main() {
     expect(highlighted(tester), 'Film 1');
     await ctx.finish();
   });
+
+  for (final (kind, start) in [
+    ('movies', 'suggestions'),
+    ('livetv', 'schedule'),
+    ('homevideos', 'photoalbums'),
+    ('playlists', 'favorites'),
+  ]) {
+    testWidgets('a library of $kind opens from its picture as it does from the row above', (tester) async {
+      final ctx = TestContext(tester, {
+        'GET /UserViews': newPage([
+          {'Id': 'one', 'Name': 'The library', 'Type': 'CollectionFolder', 'CollectionType': kind},
+        ]),
+        _settings: {
+          'CustomPrefs': {
+            ...newSections(const ['smalllibrarytiles'])['CustomPrefs']! as Map<String, Object?>,
+            kind == 'livetv' ? 'landing-livetv' : 'landing-one': start,
+          },
+        },
+      });
+      await ctx.start();
+
+      await ctx.press([select]);
+
+      final view = tester.widget<TabbedView>(find.byType(TabbedView));
+      expect((view.initialId, view.tabs.length > 1), (start, true));
+      expect(find.text('The library'), findsOneWidget);
+      expect(view.focusNode!.hasFocus, isTrue);
+      await ctx.back();
+      expect(highlighted(tester), 'The library');
+      await ctx.finish();
+    });
+  }
 
   testWidgets('says so when there is nothing, and still lets the remote out', (tester) async {
     final ctx = TestContext(tester, {_settings: newSections(const [])});

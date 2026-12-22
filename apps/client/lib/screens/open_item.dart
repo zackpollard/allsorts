@@ -46,6 +46,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
   BaseItemKind.season => SeasonScreen(seasonId: item.id!),
   BaseItemKind.person => PersonScreen(personId: item.id!),
   BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
+  BaseItemKind.collectionFolder || BaseItemKind.userView => _LibraryScreen(view: item),
   _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
   BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),
   BaseItemKind.photo => PhotoViewer(first: item, load: () => SessionScope.of(context).photos.reelAround(item)),
@@ -65,6 +66,43 @@ Map<String, String> describeTabs(BaseItemDto view) => switch (view.collectionTyp
   CollectionType.homevideos => describePhotoTabs(),
   _ => {for (final section in LibrarySection.of(view)) section.stored: describeSection(section, view)},
 };
+
+/// A library as a page of its own, with its name where the navigation otherwise is.
+class _LibraryScreen extends StatefulWidget {
+  const _LibraryScreen({required this.view});
+
+  final BaseItemDto view;
+
+  @override
+  State<_LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<_LibraryScreen> {
+  /// Focus waits here until what is in the library has loaded.
+  final _content = FocusNode()..requestFocus();
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: Stack(
+      children: [
+        Positioned.fill(child: tabFor(widget.view, _content)),
+        PositionedDirectional(
+          start: Sizes.gutter,
+          end: Sizes.gutter,
+          top: 32,
+          child: Text(widget.view.name ?? '', style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    ),
+  );
+}
 
 class _ListScreen extends StatelessWidget {
   const _ListScreen({required this.title, required this.query, this.shape = CardShape.poster});
