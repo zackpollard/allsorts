@@ -31,6 +31,9 @@ class FakeSession implements PlayerSession {
   Completer<Duration>? holdPosition;
   Completer<void>? holdClose;
   bool canSeek = true;
+
+  /// Says yes to every jump and stays where it is.
+  bool isIgnoringSeeks = false;
   bool isClosed = false;
 
   bool get isConverted => uri.path.endsWith('.m3u8');
@@ -69,7 +72,7 @@ class FakeSession implements PlayerSession {
       throw const PlayerException('No answer from the player');
     }
 
-    position = target;
+    position = isIgnoringSeeks ? position : target;
   }
 
   @override
@@ -123,6 +126,7 @@ class FakePlayer implements VideoPlayer {
   /// How many of the next players never finish a seek.
   int stuckSeeks = 0;
   bool canSeek = true;
+  bool isIgnoringSeeks = false;
   Duration startsAt = Duration.zero;
 
   /// How many times opening fails before it works.
@@ -149,7 +153,8 @@ class FakePlayer implements VideoPlayer {
     this.aspectRatio = aspectRatio;
     final session = FakeSession(uri, this)
       ..position = startsAt
-      ..canSeek = canSeek;
+      ..canSeek = canSeek
+      ..isIgnoringSeeks = isIgnoringSeeks;
     if (stuckSeeks > 0) {
       stuckSeeks--;
       session.holdSeek = Completer();
@@ -162,6 +167,7 @@ class FakePlayer implements VideoPlayer {
 class TestContext {
   TestContext({
     this.isDirect = true,
+    bool canConvert = true,
     int bitrate = 20000000,
     Duration length = _length,
     Object? playbackInfo,
@@ -183,6 +189,7 @@ class TestContext {
       'DefaultAudioStreamIndex': 1,
       'DefaultSubtitleStreamIndex': -1,
       'SupportsDirectPlay': isDirect,
+      'SupportsTranscoding': canConvert,
       'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
       'MediaStreams': [
         {'Type': 'Video', 'Index': 0, ...video},
@@ -965,19 +972,24 @@ void main() {
       );
 
       test(
-        'give a slow server longer the second time, and then try another way',
+        'try another way after the second time, which a slow server gets longer for',
         () => timers.run(() async {
-          ctx.player.stuckSeeks = 2;
+          ctx.player.stuckSeeks = 3;
           unawaited(ctx.sut.start(ctx.item, from: _minute));
           await timers.elapse(seekLimit);
+          expect(ctx.player.current.isConverted, isFalse);
 
           await timers.elapse(seekLimit);
-          expect(ctx.player.sessions, hasLength(2));
-          ctx.player.current.holdSeek!.completeError(const PlayerException('No answer from the player'));
-          await ctx.settle();
+          expect(ctx.player.sessions, hasLength(3));
+          expect(ctx.player.current.isConverted, isTrue);
+          expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
+
+          await timers.elapse(convertedSeekLimit - const Duration(seconds: 1));
+          expect(ctx.player.sessions, hasLength(3));
+          await timers.elapse(const Duration(seconds: 1));
 
           expect(ctx.phase, PlaybackPhase.playing);
-          expect(ctx.player.current.isConverted, isTrue);
+          expect(ctx.player.sessions, hasLength(4));
         }),
       );
     });
@@ -1134,8 +1146,8 @@ void main() {
       expect(ctx.sut.position.value, _minute);
     });
 
-    test('goes back to the real position when the player refuses', () async {
-      final ctx = TestContext();
+    test('goes back to the real position when the player refuses, and there is no other way', () async {
+      final ctx = TestContext(isDirect: false);
       await ctx.sut.start(ctx.item);
       await ctx.advance(const Duration(seconds: 5));
       ctx.player.current.canSeek = false;
@@ -1148,7 +1160,7 @@ void main() {
     });
 
     test('keeps a newer target that arrives while a refusal is being handled', () async {
-      final ctx = TestContext();
+      final ctx = TestContext(isDirect: false);
       await ctx.sut.start(ctx.item);
       ctx.player.current.canSeek = false;
       final hold = ctx.player.current.holdPosition = Completer();

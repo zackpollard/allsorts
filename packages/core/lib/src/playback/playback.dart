@@ -202,6 +202,14 @@ class Playback {
   /// Counts seeks, so that a position read before one is not taken for the one after.
   int _seeks = 0;
 
+  /// The last jump, until the picture moves there: when it was, how long the picture had moved before, and what had
+  /// come in by then.
+  ({DateTime at, Duration watched, Future<Arrival> arrival})? _jump;
+
+  /// The player says that it is far from where it should be. Only the second time in a row counts, because it may say
+  /// so for a moment while it loads.
+  bool _isAstray = false;
+
   /// See [catchUp].
   bool _isCatchingUp = false;
   bool _isTicking = false;
@@ -440,9 +448,14 @@ class Playback {
 
       _seekTarget = null;
       _movedAt = _now();
+      _noteJump(session!);
       final hasArrived = await _command((session) => session.seek(next));
       _logger.debug('Seek to $next took ${_now().difference(_movedAt!).inMilliseconds} ms');
       if (!hasArrived && session == _session && _seekTarget == null) {
+        if (_canRepackage) {
+          return _repackage('refuses to go to $next');
+        }
+
         await locate();
       }
     }
@@ -453,6 +466,48 @@ class Playback {
     isSeeking.value = false;
     _showSubtitle();
     _reportProgress();
+  }
+
+  void _noteJump(PlayerSession session) {
+    _isAstray = false;
+    _jump = (at: _now(), watched: _watched, arrival: session.getArrival());
+  }
+
+  /// Whether the server could hand out the video another way, with the picture as it is.
+  bool get _canRepackage =>
+      _plan?.method == PlayMethod.directPlay && !state.value.isGrowing && (_plan?.source.supportsTranscoding ?? true);
+
+  /// In some files a player does not find its way. In what the server makes of them it does.
+  Future<void> _repackage(String reason) {
+    _logger.debug('The player $reason, so the server repackages the video');
+    _delivery = Delivery.repackaged;
+    _notices.add(PlaybackNotice.deliveryChanged);
+    return _open();
+  }
+
+  /// Whether the player is where nobody sent it. Where the server makes the video, a jump may end elsewhere.
+  bool _isFarOff(Duration current) {
+    final played = _now().difference(_movedAt!) * _pace;
+    final isBefore = current < position.value - strayLimit;
+    final isAfter = current > position.value + played + strayLimit;
+    return _jump == null ? isBefore && !state.value.isGrowing : (isBefore || isAfter) && _canRepackage;
+  }
+
+  /// Whether a picture that stands still since a jump would move if it was up to the line.
+  Future<bool> _isStuckAfterJump(PlayerSession session) async {
+    final jump = _jump;
+    if (jump == null || !_canRepackage) {
+      return false;
+    }
+
+    final (:received, buffered: _) = await session.getArrival();
+    final (received: before, buffered: _) = await jump.arrival;
+    if (received == null || before == null) {
+      return false;
+    }
+
+    final rate = (received - before) * 8000 / max(1, _now().difference(jump.at).inMilliseconds);
+    return rate <= restingRate || rate >= (state.value.source?.bitrate ?? double.infinity);
   }
 
   /// Each jump opens the player again there, so only the last of several is worth it.
@@ -665,7 +720,7 @@ class Playback {
     }
     if (isSeeking.value && _now().difference(_movedAt!) >= _seekLimit) {
       _logger.debug('Seek got stuck, opening again');
-      return _open();
+      return _open(isSecondTry: true);
     }
 
     if (phase == PlaybackPhase.paused) {
@@ -691,11 +746,28 @@ class Playback {
       return;
     }
 
-    if (current != null && seeks == _seeks && current != position.value) {
+    final isNews = current != null && seeks == _seeks;
+    if (isNews) {
+      final wasAstray = _isAstray;
+      _isAstray = _isFarOff(current);
+      if (_isAstray && wasAstray) {
+        final reason = 'is at $current instead of ${position.value}';
+        return _jump == null ? _recover(reason) : _repackage(reason);
+      }
+
+      if (_isAstray) {
+        return;
+      }
+    }
+
+    if (isNews && current != position.value) {
       _moved += current - position.value;
       position.value = current;
       _watched += _now().difference(_movedAt!);
       _movedAt = _now();
+      if (_jump case (:final watched, at: _, arrival: _) when _watched - watched >= landedAfter) {
+        _jump = null;
+      }
       _setStalled(false);
       // A line that was shown on time must not flicker because the player's clock runs in steps.
       final ahead = _shownAt - current;
@@ -860,11 +932,19 @@ class Playback {
         return await _open();
       }
 
+      if (position.value > Duration.zero) {
+        _noteJump(session);
+      }
       final beginning = _begin(session, isStale).then((_) => true);
-      // The second time only the player gives up, because some servers need long to get to a place.
-      final hasBegun = await (isSecondTry ? beginning : beginning.timeout(_seekLimit, onTimeout: () => false));
+      // A video that is still being made plays on from somewhere else in the end.
+      final isPatient = isSecondTry && current.isGrowing;
+      final hasBegun = await (isPatient ? beginning : beginning.timeout(_seekLimit, onTimeout: () => false));
       if (isStale()) {
         return;
+      }
+
+      if (!hasBegun && isSecondTry) {
+        throw const PlayerException('No answer to the first seek');
       }
 
       if (!hasBegun) {
@@ -1095,6 +1175,8 @@ class Playback {
     _isStarted = false;
     _watched = _moved = Duration.zero;
     _seekTarget = null;
+    _jump = null;
+    _isAstray = false;
     _isCatchingUp = false;
     isSeeking.value = isInHdr.value = false;
     _sessionSpeed = 1;
@@ -1147,6 +1229,16 @@ class Playback {
     final patience = _watched >= provenAfter ? stallLimit : _patience;
     if (stoodStill < patience) {
       return;
+    }
+
+    final session = _session!;
+    final isStuck = await _isStuckAfterJump(session);
+    if (session != _session) {
+      return;
+    }
+
+    if (isStuck) {
+      return _repackage('stands still after a jump');
     }
 
     // A smaller picture may be within the reach of a slow server. If not, it is no help.

@@ -71,6 +71,11 @@ const seekLimit = Duration(seconds: 10);
 /// The same for a video that the server makes while it is watched. For a place it has not got to yet, it starts anew.
 const convertedSeekLimit = Duration(seconds: 30);
 
+/// This far from where it should be, a player is somewhere else. After a jump the picture has to move for this long
+/// before the jump counts as made.
+const strayLimit = Duration(seconds: 15);
+const landedAfter = Duration(seconds: 1);
+
 /// How often to ask for a server that went away while something played, and for how long. Later than that, nobody
 /// expects a picture or a sound.
 const outageCheckInterval = Duration(seconds: 5);

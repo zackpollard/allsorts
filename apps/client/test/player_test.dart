@@ -466,7 +466,7 @@ void main() {
     // A picture that stood still for so long would count as stuck.
     const step = Duration(seconds: 4);
     for (var watched = Duration.zero; watched < StillWatchingLimit.short.duration; watched += step) {
-      session.position = Duration(seconds: watched.inSeconds % 1500);
+      session.position = Duration(seconds: watched.inSeconds % 8);
       await tester.pump(step);
     }
     await jump(ctx, _length);

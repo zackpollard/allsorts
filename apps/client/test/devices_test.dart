@@ -195,7 +195,8 @@ void main() {
   testWidgets('what plays here moves there, and back again', (tester) async {
     final ctx = await newContext(tester);
     await ctx.play(newFilm(3), from: const Duration(minutes: 5));
-    ctx.platform.player.sessions.last.position = const Duration(minutes: 7);
+    const place = Duration(minutes: 5, seconds: 10);
+    ctx.platform.player.sessions.last.position = place;
     await ctx.settle();
 
     await tester.tap(find.text('More'));
@@ -204,7 +205,7 @@ void main() {
     await ctx.press([down, select]);
 
     final sent = ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll;
-    expect(sent['startPositionTicks'], ['${const Duration(minutes: 7).inTicks}']);
+    expect(sent['startPositionTicks'], ['${place.inTicks}']);
     expect(find.byType(PlayerScreen), findsNothing);
     expect(find.byType(ControlScreen), findsOneWidget);
 

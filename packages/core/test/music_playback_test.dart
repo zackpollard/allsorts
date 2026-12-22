@@ -82,6 +82,7 @@ class MusicContext {
   List<String?> get queued => [for (final entry in queue.state.value.entries) entry.item.id];
 
   Future<void> finishSong() async {
+    now = now.add(_length);
     device.current.position = _length;
     await player.tick();
     device.current.emit(const PlayerEnded());

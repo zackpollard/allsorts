@@ -172,10 +172,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - When the picture stands still for 15 seconds, the video goes on at a lower quality from the same place, and the client says so.
 - "Quality" is kept apart for at home and away.
-- A player that never comes back from a seek is opened again at the place that was asked for: after 10 seconds, or after 30 in a video that the server converts, because the server may have to start anew at that place.
+- A player that never comes back from a seek is opened again at the place that was asked for: after 10 seconds, or after 30 in a video that the server converts, because the server may have to start anew at that place. When it hangs there again, the client goes one step further: an original file is repackaged by the server, which leaves its picture as it is.
+- Some players do not find their way in some files. A jump in an original file goes to a repackaged one instead when the player refuses it, or when it is more than 15 seconds from where it should be, twice in a row. The same goes for a picture that stands still after a jump, unless the line is what is too slow: then something came in, but less than the video needs.
+- A player that goes back to the start by itself, as some do when the network was gone for a moment, is opened again at the last good place. The server never hears of the start, because that would wipe out where someone was.
 - When the server or the network goes away, a video or a song says so and waits. As soon as the server answers again it goes on by itself from the same place, in the quality it had before. When someone pressed pause meanwhile, it stays paused. Trying again by hand plays. After ten minutes it waits for a key press instead, because nobody expects a picture or a sound any more.
 
-**Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row. Press pause straight after a seek and see that the picture stands still. Take the network away for a minute during a film, and during a song, and touch nothing.
+**Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row. Press pause straight after a seek and see that the picture stands still. In a film that the server repackages after a jump, jump again and see that it stays at that place with the full picture. Take the network away for a minute during a film, and during a song, and touch nothing.
 
 ### PLY-8: what this device can play
 
