@@ -64,7 +64,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   late final Photos _photos = _session.photos;
   late final Logger _logger = ServicesScope.of(context).logger;
   late final _loader = PhotoLoader(_session.client);
-  late final void Function() _stopPlayer;
+  late final List<void Function()> _stops;
   final _screen = FocusNode();
   final _buttons = FocusNode();
   final _tryAgain = FocusNode();
@@ -92,6 +92,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
   /// The slideshow goes on once the video is over.
   bool _isVideoPartOfShow = false;
 
+  /// Videos in a row that could not be played.
+  int _failedVideos = 0;
+
   /// Pictures pass by faster than they load, so only their number is shown.
   bool _isRushing = false;
   int _held = 0;
@@ -107,8 +110,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   bool get _isVideo => _item?.type == BaseItemKind.video;
 
+  bool get _canPlay => _isVideo && _session.profile.canPlayMedia;
+
   /// A slideshow does not send its videos to another device or a group. There it shows just their picture.
-  bool get _isShownVideo => _isVideo && _session.player.director == null;
+  bool get _isShownVideo => _canPlay && _session.player.director == null;
 
   /// No menu or video is over it, and the app is in view.
   bool get _isInFront {
@@ -119,7 +124,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
   @override
   void initState() {
     super.initState();
-    _stopPlayer = _session.player.state.listen(_onPlayer);
+    final player = _session.player;
+    _stops = [player.state.listen((_) => _onPlayer()), player.playback.state.listen((_) => _onPlayer())];
     _hideSoon();
     unawaited(_find());
   }
@@ -127,7 +133,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
   @override
   void dispose() {
     _attempt++;
-    _stopPlayer();
+    for (final stop in _stops) {
+      stop();
+    }
     _hide?.cancel();
     _next?.cancel();
     _again?.cancel();
@@ -204,6 +212,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
       return;
     }
 
+    _failedVideos = 0;
     setState(() {
       _problem = problem;
       _isHeldUp = problem != null;
@@ -390,16 +399,35 @@ class _PhotoViewerState extends State<PhotoViewer> {
     unawaited(_session.player.play(item, from: isPartOfShow ? Duration.zero : item.resumePosition));
   }
 
-  void _onPlayer(QueuePlayerState state) {
-    if (state.phase != QueuePhase.idle || !_isVideoPartOfShow) {
+  void _onPlayer() {
+    if (!_isVideoPartOfShow) {
       return;
     }
 
+    final player = _session.player.state.value;
+    final playback = _session.player.playback.state.value;
+    switch (player.phase) {
+      case QueuePhase.idle:
+        _isVideoPartOfShow = false;
+        _failedVideos = 0;
+        // Whoever leaves a video in the middle wants to do something else.
+        playback.phase == PlaybackPhase.ended ? unawaited(_advance()) : _setRunning(isRunning: false);
+      // The player itself waits for a server that is away.
+      case QueuePhase.failed when player.failure is! ServerUnreachable:
+      case QueuePhase.open
+          when playback.phase == PlaybackPhase.failed && playback.problem != PlaybackProblem.serverUnreachable:
+        _passOverVideo();
+      case _:
+    }
+  }
+
+  /// Like any other picture that cannot be shown, unless there is nothing but such videos.
+  void _passOverVideo() {
     _isVideoPartOfShow = false;
-    // Whoever leaves a video in the middle wants to do something else.
-    final isOver = _session.player.playback.state.value.phase == PlaybackPhase.ended;
-    if (isOver) {
-      unawaited(_advance());
+    // Not at once, because the player is still telling others about it.
+    scheduleMicrotask(() => unawaited(_session.player.stop()));
+    if (++_failedVideos < _reel!.total) {
+      _advanceSoon(isBroken: true);
     } else {
       _setRunning(isRunning: false);
     }
@@ -480,7 +508,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   }
 
   List<RowAction> _actions(BaseItemDto item) => [
-    if (_isVideo) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _play),
+    if (_canPlay) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _play),
     if ((_reel?.total ?? 0) > 1)
       RowAction(
         label: t(_isRunning ? 'pause' : 'slideshow'),
@@ -526,7 +554,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
         _move(1, press);
       case RemoteKey.up when _overlay == _Overlay.buttons:
         _hideOverlay();
-      case RemoteKey.select when _isVideo && !press.isRepeat:
+      case RemoteKey.select when _canPlay && !press.isRepeat:
         _play();
       case RemoteKey.up || RemoteKey.down || RemoteKey.select when _item != null:
         _showButtons();

@@ -353,6 +353,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - The time for each photo is a choice. When the next one is slow to load, the one before it stays until it is there.
 - Videos play to their end, and the slideshow goes on after them. Leaving a video in the middle ends the slideshow.
+- A photo that is broken or a video that cannot be played is passed over after a second. Someone who may not play videos sees their picture instead.
 - Shuffled, every photo comes once before any comes again.
 - It waits while a menu is open, while the client is out of sight and while the server is away. The photo on screen stays until then.
 

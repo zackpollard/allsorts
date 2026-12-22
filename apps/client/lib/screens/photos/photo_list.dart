@@ -191,8 +191,10 @@ class _PhotoListState extends State<PhotoList> {
 
   List<RowAction> _actions() => [
     if (_isVideos) ...[
-      RowAction(label: t('play_all'), icon: AppIcons.play, onSelect: _playVideos),
-      RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => _playVideos(isShuffled: true)),
+      if (_session.profile.canPlayMedia) ...[
+        RowAction(label: t('play_all'), icon: AppIcons.play, onSelect: _playVideos),
+        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => _playVideos(isShuffled: true)),
+      ],
     ] else ...[
       RowAction(label: t('slideshow'), icon: AppIcons.slideshow, onSelect: _startShow),
       RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => _startShow(isShuffled: true)),

@@ -35,14 +35,15 @@ Map<String, Object?> newPhoto(int number, {String type = 'Photo'}) => {
 
 /// Two folders, then photos, with a video in fourth place.
 class PhotoServer {
-  PhotoServer({this.folders = 2, this.photos = total});
+  PhotoServer({this.folders = 2, this.photos = total, this.videos = const {4}});
 
   final int folders;
   int photos;
+  final Set<int> videos;
 
-  List<Map<String, Object?>> get _pictures => [
-    for (var i = 1; i <= photos; i++) newPhoto(i, type: i == 4 ? 'Video' : 'Photo'),
-  ];
+  List<Map<String, Object?>> get _pictures => [for (var i = 1; i <= photos; i++) _newPicture(i)];
+
+  Map<String, Object?> _newPicture(int number) => newPhoto(number, type: videos.contains(number) ? 'Video' : 'Photo');
 
   Object? answer(ApiRequest request) {
     final query = request.uri.queryParametersAll;
@@ -65,8 +66,9 @@ class PhotoServer {
       {'Id': 'photos', 'Name': 'Photos', 'Type': 'CollectionFolder', 'CollectionType': 'homevideos'},
     ]),
     'GET /Items': answer,
-    for (var i = 1; i <= 20; i++) 'GET /Items/p$i': newPhoto(i, type: i == 4 ? 'Video' : 'Photo'),
-    'POST /Items/p4/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': newFilm(4)['MediaSources']},
+    for (var i = 1; i <= 20; i++) 'GET /Items/p$i': _newPicture(i),
+    for (final i in videos)
+      'POST /Items/p$i/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': newFilm(4)['MediaSources']},
   };
 }
 
@@ -106,6 +108,13 @@ Future<void> endVideo(TestContext ctx) async {
 
 /// Fails when anything is asked of it.
 class _OtherDevice extends Fake implements PlaybackDirector {}
+
+const _notAllowedToPlay = {
+  'GET /Users/Me': {
+    'Id': 'u1',
+    'Policy': {'EnableMediaPlayback': false},
+  },
+};
 
 void main() {
   group('library', () {
@@ -169,6 +178,16 @@ void main() {
       await ctx.press([down, up, select]);
 
       expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('does not offer to play videos to someone who may not', (tester) async {
+      final ctx = await openLibrary(tester, extra: _notAllowedToPlay);
+
+      await ctx.press([up, up, right, right, right]);
+
+      expect(find.text('Play all'), findsNothing);
+      expect(find.text('Shuffle'), findsNothing);
       await ctx.finish();
     });
 
@@ -541,8 +560,13 @@ void main() {
 
   group('slideshow', () {
     /// Starts it from the buttons above the grid.
-    Future<TestContext> startShow(WidgetTester tester, {int steps = 0, PhotoServer? server}) async {
-      final ctx = await openLibrary(tester, server: server)
+    Future<TestContext> startShow(
+      WidgetTester tester, {
+      int steps = 0,
+      PhotoServer? server,
+      Map<String, Object?> extra = const {},
+    }) async {
+      final ctx = await openLibrary(tester, server: server, extra: extra)
         ..servePictures();
       await ctx.press([up, for (var i = 0; i < steps; i++) right, select]);
       await ctx.settlePictures();
@@ -664,6 +688,73 @@ void main() {
       expect(shown(tester), 'Photo 5');
       await watch(ctx, const Duration(milliseconds: 5500));
       expect(shown(tester), 'Photo 6');
+      await ctx.finish();
+    });
+
+    testWidgets('goes on after a video that cannot be played', (tester) async {
+      final ctx = await startShow(tester);
+      ctx.server.answers['POST /Items/p4/PlaybackInfo'] = {'ErrorCode': 'NoCompatibleStream'};
+      await ctx.press([right, right, right]);
+
+      await watch(ctx, const Duration(milliseconds: 1500));
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(shown(tester), 'Photo 5');
+      await watch(ctx, const Duration(milliseconds: 5500));
+      expect(shown(tester), 'Photo 6');
+      await ctx.finish();
+    });
+
+    testWidgets('waits with a video for a server that is away', (tester) async {
+      final ctx = await startShow(tester);
+      final answer = ctx.server.answers['POST /Items/p4/PlaybackInfo'];
+      ctx.server.answers['POST /Items/p4/PlaybackInfo'] = const ServerUnreachable('');
+      await ctx.press([right, right, right]);
+      await watch(ctx, const Duration(seconds: 3));
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(ctx.platform.player.sessions, isEmpty);
+
+      ctx.server.answers['POST /Items/p4/PlaybackInfo'] = answer;
+      for (var i = 0; i < 4; i++) {
+        await watch(ctx, const Duration(seconds: 3));
+      }
+      expect(ctx.platform.player.sessions, hasLength(1));
+      await endVideo(ctx);
+      await watch(ctx, const Duration(seconds: 1));
+
+      expect(shown(tester), 'Photo 5');
+      await ctx.finish();
+    });
+
+    testWidgets('ends when none of the videos can be played', (tester) async {
+      final server = PhotoServer(photos: 3, videos: {1, 2, 3});
+      final ctx = await openLibrary(tester, server: server);
+      for (final i in server.videos) {
+        ctx.server.answers['POST /Items/p$i/PlaybackInfo'] = {'ErrorCode': 'NoCompatibleStream'};
+      }
+      await ctx.press([up, select]);
+      for (var i = 0; i < 6; i++) {
+        await watch(ctx, const Duration(milliseconds: 1500));
+      }
+
+      expect(ctx.server.requests.where((request) => request.uri.path.endsWith('/PlaybackInfo')), hasLength(3));
+      expect(shown(tester), 'Photo 3');
+      await ctx.finish();
+    });
+
+    testWidgets('passes by videos someone may not play, and offers nothing to play them with', (tester) async {
+      final ctx = await startShow(tester, extra: _notAllowedToPlay);
+      await ctx.press([right, right, right]);
+      await watch(ctx, Duration.zero);
+      expect(shown(tester), 'Photo 4');
+      await ctx.press([select]);
+      expect(find.text('Play'), findsNothing);
+      await ctx.back();
+
+      await watch(ctx, const Duration(milliseconds: 5500));
+
+      expect(shown(tester), 'Photo 5');
+      expect(ctx.platform.player.sessions, isEmpty);
       await ctx.finish();
     });
 
