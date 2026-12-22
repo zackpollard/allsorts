@@ -47,6 +47,7 @@ class RelatedItems {
     this.programs = const [],
     this.collections = const [],
     this.similar = const [],
+    this.isComplete = true,
   });
 
   final List<BaseItemDto> seasons;
@@ -62,6 +63,9 @@ class RelatedItems {
   final List<BaseItemDto> programs;
   final List<BaseItemDto> collections;
   final List<BaseItemDto> similar;
+
+  /// Whether the server could be reached for all of it.
+  final bool isComplete;
 }
 
 /// Loads what the page about one item shows.
@@ -104,22 +108,40 @@ class DetailsLoader {
     return ItemDetails(item: item, version: version, nextUp: nextUp);
   }
 
-  /// The page is useful without these, so whatever fails is left out.
-  Future<RelatedItems> loadRelated(BaseItemDto item, {bool hasLiveTv = false}) async {
+  /// The page is useful without these, so whatever fails stays as it is [known].
+  Future<RelatedItems> loadRelated(
+    BaseItemDto item, {
+    bool hasLiveTv = false,
+    RelatedItems known = const RelatedItems(),
+  }) async {
     final id = item.id!;
     final isSeries = item.type == BaseItemKind.series;
     final seriesId = isSeries ? id : item.seriesId;
-    Future<List<BaseItemDto>> load(Future<List<BaseItemDto>> Function() request, {required bool when}) =>
-        when ? _optional(request(), const []) : Future.value(const []);
+    var isComplete = true;
+    Future<List<BaseItemDto>> load(
+      List<BaseItemDto> known,
+      Future<List<BaseItemDto>> Function() request, {
+      required bool when,
+    }) => when
+        ? _optional(request(), known, onFailure: (error) => isComplete &= error is! ServerUnreachable)
+        : Future.value(const []);
 
     final [seasons, parts, volumes, extras, programs, collections, similar] = await Future.wait([
-      load(() => _library.getSeasons(seriesId!), when: seriesId != null),
-      load(() async => (await _client.video.getAdditionalPart(itemId: id)).items, when: (item.partCount ?? 1) > 1),
-      load(() => _library.getVolumes(item), when: item.wholeName != null),
-      load(() => _client.library.getSpecialFeatures(itemId: id), when: (item.specialFeatureCount ?? 0) > 0),
-      load(() => _getPrograms(id), when: isSeries && hasLiveTv),
-      load(() => _collections.getContaining(item), when: item.canJoinCollection),
-      load(() => _library.getSimilar(id), when: _comparable.contains(item.type)),
+      load(known.seasons, () => _library.getSeasons(seriesId!), when: seriesId != null),
+      load(
+        known.parts,
+        () async => (await _client.video.getAdditionalPart(itemId: id)).items,
+        when: (item.partCount ?? 1) > 1,
+      ),
+      load(known.volumes, () => _library.getVolumes(item), when: item.wholeName != null),
+      load(
+        known.extras,
+        () => _client.library.getSpecialFeatures(itemId: id),
+        when: (item.specialFeatureCount ?? 0) > 0,
+      ),
+      load(known.programs, () => _getPrograms(id), when: isSeries && hasLiveTv),
+      load(known.collections, () => _collections.getContaining(item), when: item.canJoinCollection),
+      load(known.similar, () => _library.getSimilar(id), when: _comparable.contains(item.type)),
     ]);
     return RelatedItems(
       seasons: seasons,
@@ -129,6 +151,7 @@ class DetailsLoader {
       programs: programs,
       collections: collections,
       similar: similar,
+      isComplete: isComplete,
     );
   }
 
@@ -142,8 +165,10 @@ class DetailsLoader {
     limit: shelfLimit,
   )).items;
 
-  Future<T> _optional<T>(Future<T> request, T fallback) => request.onError<Exception>((error, stack) {
-    _logger.error('Part of the page failed', error, stack);
-    return fallback;
-  });
+  Future<T> _optional<T>(Future<T> request, T fallback, {void Function(Exception error)? onFailure}) =>
+      request.onError<Exception>((error, stack) {
+        _logger.error('Part of the page failed', error, stack);
+        onFailure?.call(error);
+        return fallback;
+      });
 }

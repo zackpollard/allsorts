@@ -88,6 +88,7 @@ class _DetailsViewState extends State<_DetailsView> {
   late final Session _session = SessionScope.of(context);
   RelatedItems _related = const RelatedItems();
   int _request = 0;
+  Timer? _retry;
 
   /// Null leaves the choice to the server, which knows this person's languages.
   int? _audioIndex;
@@ -138,15 +139,23 @@ class _DetailsViewState extends State<_DetailsView> {
   @override
   void dispose() {
     _seasonChange?.cancel();
+    _retry?.cancel();
     super.dispose();
   }
 
+  /// While the server cannot be reached, this tries again by itself.
   Future<void> _loadRelated() async {
     final request = ++_request;
+    _retry?.cancel();
     final hasLiveTv = _session.profile.policy?.enableLiveTvAccess ?? false;
-    final related = await _session.details.loadRelated(_item, hasLiveTv: hasLiveTv);
-    if (mounted && request == _request) {
-      setState(() => _related = related);
+    final related = await _session.details.loadRelated(_item, hasLiveTv: hasLiveTv, known: _related);
+    if (!mounted || request != _request) {
+      return;
+    }
+
+    setState(() => _related = related);
+    if (!related.isComplete) {
+      _retry = Timer(retryDelay, () => unawaited(_loadRelated()));
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:client/screens/details/details_heading.dart';
 import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/scope.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -390,6 +391,36 @@ void main() {
       await ctx.press([down, down]);
 
       expect(_focusedCard(tester), 'e12');
+      await ctx.finish();
+    });
+
+    testWidgets('gets its seasons later when the server is lost halfway', (tester) async {
+      final ctx = await TestContext.onPageOf(tester, _series, {
+        ..._seriesAnswers,
+        'GET /Shows/series/Seasons': const ServerUnreachable(''),
+      });
+      expect(find.text('Season 2'), findsNothing);
+
+      ctx.server.answers['GET /Shows/series/Seasons'] = _seriesAnswers['GET /Shows/series/Seasons'];
+      await tester.pump(retryDelay);
+      await ctx.settle();
+
+      expect(find.text('Season 2'), findsOneWidget);
+      final requests = ctx.server.to('/Shows/series/Seasons').length;
+      await tester.pump(retryDelay);
+      expect(ctx.server.to('/Shows/series/Seasons'), hasLength(requests));
+      await ctx.finish();
+    });
+
+    testWidgets('keeps its seasons when they do not come a second time', (tester) async {
+      final ctx = await TestContext.onPageOf(tester, _series, {..._seriesAnswers});
+      ctx.server.answers['GET /Shows/series/Seasons'] = const ServerUnreachable('');
+
+      await ctx.press([down]);
+      SessionScope.of(tester.element(find.byType(DetailsScreen))).library.markChanged();
+      await ctx.settle();
+
+      expect(find.text('Season 2'), findsOneWidget);
       await ctx.finish();
     });
 

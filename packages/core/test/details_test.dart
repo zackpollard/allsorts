@@ -120,6 +120,36 @@ void main() {
       expect(server.requests, hasLength(3));
     });
 
+    test('keeps what was known of what fails, and says when the server was lost', () async {
+      for (final (failure, isComplete) in [(const ServerUnreachable(''), false), (404, true)]) {
+        final (sut, _, _) = newSut({
+          'GET /Shows/s1/Seasons': failure,
+          'GET /Items/s1/Collections': newPage(const [
+            {'Id': 'c1'},
+          ]),
+          'GET /Items/s1/Similar': newPage(const [
+            {'Id': 's2'},
+          ]),
+        });
+
+        final related = await sut.loadRelated(
+          const BaseItemDto({'Id': 's1', 'Type': 'Series'}),
+          known: const RelatedItems(
+            seasons: [
+              BaseItemDto({'Id': 'season'}),
+            ],
+            similar: [
+              BaseItemDto({'Id': 's3'}),
+            ],
+          ),
+        );
+
+        expect(related.seasons.single.id, 'season');
+        expect(related.similar.single.id, 's2');
+        expect(related.isComplete, isComplete);
+      }
+    });
+
     for (final hasLiveTv in [true, false]) {
       test('${hasLiveTv ? 'asks' : 'does not ask'} when a series is on TV', () async {
         final (sut, server, _) = newSut({
