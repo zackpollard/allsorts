@@ -67,6 +67,12 @@ void main() {
     expect(sut.longest, const Duration(seconds: 4));
   });
 
+  test('counts on pieces of a second at least, whatever the server rounds to', () {
+    final sut = newSut([0.3])..read(newList([0.3]).replaceFirst('TARGETDURATION:1', 'TARGETDURATION:0'));
+
+    expect(sut.longest, const Duration(seconds: 1));
+  });
+
   test('writes a list that starts later, with whole addresses', () {
     final text = newSut([3, 3.2, 4]).write(first: 1);
 

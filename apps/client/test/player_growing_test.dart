@@ -69,9 +69,10 @@ void main() {
 
     // Above the mark, and at the end of the line.
     expect(find.text('Live'), findsNWidgets(2));
-    expect(find.textContaining('2:0'), findsOneWidget);
+    expect(find.textContaining('1:5'), findsOneWidget);
     await ctx.settle(const Duration(seconds: 2));
     expect(find.text('Live'), findsOneWidget);
+    expect(find.textContaining('1:5'), findsOneWidget);
     await ctx.finish();
   });
 

@@ -372,6 +372,28 @@ class Playback {
     return seek;
   }
 
+  /// Where a jump to [target] ends up. A player needs some of the video ahead of it, so in one that is still coming in
+  /// a jump gets only close to the end. Someone who is closer to it stays there.
+  Duration landingFor(Duration target) {
+    if (target < Duration.zero) {
+      return Duration.zero;
+    }
+
+    final PlaybackState(:isGrowing, :isLive, :duration) = state.value;
+    final known = switch (_session) {
+      final GrowingSession session => session.farthest,
+      _ => null,
+    };
+    final last = known ?? (isGrowing ? reach.value : duration);
+    final isKnown = known != null || isLive || last > Duration.zero;
+    if (!isKnown || target <= last) {
+      return target;
+    }
+
+    final isCloser = isGrowing && target > position.value && position.value > last;
+    return isCloser ? position.value : last;
+  }
+
   /// Moves at once on screen. Quick repeated seeks end at the last one.
   Future<void> seekTo(Duration target) async {
     _isCatchingUp = false;
@@ -379,11 +401,12 @@ class Playback {
       return;
     }
 
-    final PlaybackState(:isGrowing, :isLive, :duration) = state.value;
-    final last = isGrowing ? reach.value : duration;
-    final isKnown = isLive || last > Duration.zero;
-    final clamped = target < Duration.zero ? Duration.zero : (isKnown && target > last ? last : target);
-    position.value = clamped;
+    final landing = landingFor(target);
+    if (state.value.isGrowing && target > landing && landing == position.value) {
+      return;
+    }
+
+    position.value = landing;
     _moved = Duration.zero;
     _seeks++;
     _showSubtitle();
@@ -391,7 +414,7 @@ class Playback {
       return;
     }
 
-    _seekTarget = clamped;
+    _seekTarget = landing;
     _soughtAt = _now();
     if (isSeeking.value) {
       return;

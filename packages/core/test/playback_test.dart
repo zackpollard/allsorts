@@ -156,6 +156,7 @@ class TestContext {
     OpenStreams? streams,
     String address = 'http://server',
     this.relay,
+    PlaybackCapabilities capabilities = testCapabilities,
     Map<String, Object?> video = const {'Codec': 'h264'},
     Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
     ShownRanges? ranges,
@@ -211,7 +212,7 @@ class TestContext {
     sut = Playback(
       client: client,
       player: player,
-      planner: PlaybackPlanner(client: client, capabilities: testCapabilities),
+      planner: PlaybackPlanner(client: client, capabilities: capabilities),
       reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: () => stops++),
       logger: logger,
       turns: turns,

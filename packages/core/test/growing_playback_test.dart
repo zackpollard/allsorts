@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
-import 'playback_test.dart' show TestContext;
+import 'playback_test.dart' show TestContext, testCapabilities;
 
 const _growing = {
   'PlaySessionId': 'session1',
@@ -29,12 +29,27 @@ BaseItemDto _newItem(BaseItemKind type, {bool isPlayed = false}) => BaseItemDto(
 final _recording = _newItem(BaseItemKind.recording);
 final _channel = _newItem(BaseItemKind.tvChannel);
 
+/// Like the TV.
+const _seekingCapabilities = PlaybackCapabilities(
+  containers: [],
+  video: [VideoSupport(codec: 'h264', maxLevel: 51)],
+  audioCodecs: ['aac'],
+  segmentFormat: SegmentFormat.ts,
+  segmentVideoCodecs: ['h264'],
+  segmentAudioCodecs: ['aac'],
+  canSeekGrowing: true,
+);
+
 void main() {
   Duration at(int seconds) => Duration(seconds: seconds);
 
   /// Has two minutes of video so far.
-  TestContext newContext({Object? playbackInfo = _growing}) =>
-      TestContext(playbackInfo: playbackInfo, relay: FakeRelay()..seconds = List.filled(40, 3));
+  TestContext newContext({Object? playbackInfo = _growing, PlaybackCapabilities capabilities = testCapabilities}) =>
+      TestContext(
+        playbackInfo: playbackInfo,
+        relay: FakeRelay()..seconds = List.filled(40, 3),
+        capabilities: capabilities,
+      );
 
   /// Jumps, and waits until the player is there.
   Future<void> jump(TestContext ctx, HeldTimers timers, Duration to, {Duration rest = growingSeekRest}) async {
@@ -74,21 +89,96 @@ void main() {
     expect(ctx.sut.state.value.speed, 1.5);
   });
 
-  test('jumps to where there is something, and no further', () async {
-    final timers = HeldTimers();
-    await timers.run(() async {
-      final ctx = newContext();
-      await ctx.sut.start(_channel);
-      await ctx.advance(at(1));
-      await ctx.advance(at(1));
+  for (final (name, capabilities, last) in [
+    ('that is opened again for every jump', testCapabilities, 111),
+    ('that can move around by itself', _seekingCapabilities, 108),
+  ]) {
+    group('with a player $name', () {
+      /// Has watched a channel for two seconds, and nothing new has come in since.
+      Future<TestContext> tuneIn() async {
+        final ctx = newContext(capabilities: capabilities);
+        await ctx.sut.start(_channel);
+        await ctx.advance(at(1));
+        await ctx.advance(at(1));
+        return ctx;
+      }
 
-      await jump(ctx, timers, at(60));
-      await ctx.advance(at(1));
-      expect(ctx.sut.position.value, at(61));
-      unawaited(ctx.sut.seekTo(at(9999)));
+      test('shows at once how close to live a jump gets, and stays there', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = await tuneIn();
+          await jump(ctx, timers, at(60));
+          await ctx.advance(at(1));
+          expect(ctx.sut.position.value, at(61));
 
-      expect(ctx.sut.position.value, ctx.sut.reach.value);
+          unawaited(ctx.sut.seekTo(at(9999)));
+
+          expect(ctx.sut.position.value, at(last));
+          ctx.now = ctx.now.add(growingSeekRest);
+          await timers.elapse(growingSeekRest);
+          await ctx.advance(at(1));
+          expect(ctx.sut.position.value, at(last + 1));
+          expect(ctx.sut.isAtLive, isTrue);
+        });
+      });
+
+      test('counts the pieces that must have come since the last look', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = await tuneIn();
+          (ctx.relay! as FakeRelay).seconds = List.filled(42, 3);
+          await ctx.advance(at(7));
+
+          unawaited(ctx.sut.seekTo(at(9999)));
+
+          expect(ctx.sut.position.value, at(last + 6));
+          ctx.now = ctx.now.add(growingSeekRest);
+          await timers.elapse(growingSeekRest);
+          await ctx.advance(Duration.zero);
+          expect(ctx.sut.position.value, at(last + 6));
+        });
+      });
+
+      test('expects nothing more of a channel that has stopped', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = await tuneIn();
+          await ctx.advance(at(11));
+          await ctx.advance(at(8));
+
+          unawaited(ctx.sut.seekTo(at(9999)));
+
+          expect(ctx.sut.position.value, at(last));
+        });
+      });
+
+      test('stays where it is when that is closer to live than a jump gets', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = await tuneIn();
+          await ctx.advance(at(1));
+          ctx.player.current.position = at(115);
+          await ctx.advance(Duration.zero);
+
+          unawaited(ctx.sut.seekTo(at(9999)));
+
+          expect((ctx.sut.position.value, ctx.sut.isSeeking.value), (at(115), false));
+          unawaited(ctx.sut.seekTo(at(114)));
+          expect(ctx.sut.position.value, at(last));
+        });
+      });
     });
+  }
+
+  test('goes nowhere in a recording that has only just begun', () async {
+    final ctx = newContext(capabilities: _seekingCapabilities);
+    (ctx.relay! as FakeRelay).seconds = List.filled(3, 3);
+    await ctx.sut.start(_recording);
+    await ctx.advance(at(1));
+
+    await ctx.sut.seekTo(at(8));
+
+    expect((ctx.sut.position.value, ctx.sut.reach.value), (at(1), at(10)));
   });
 
   group('catchUp', () {

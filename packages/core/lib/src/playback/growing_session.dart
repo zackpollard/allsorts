@@ -91,6 +91,23 @@ class GrowingSession implements PlayerSession {
     return _reach = _longest(_reach, list.length + grown);
   }
 
+  /// How far ahead a jump gets, going by when the next pieces are due. Null until the server has said what there is.
+  Duration? get farthest {
+    final list = _list;
+    if (list == null || list.count == 0) {
+      return null;
+    }
+
+    final last = canPlayerSeek ? _keepOffEnd(list.length) : list.startOf(_lastStart(list));
+    if (list.isComplete || _isLate(list)) {
+      return last;
+    }
+
+    final sinceGrown = _now().difference(_grewAt!);
+    final waited = sinceGrown < growingListLifetime ? sinceGrown : growingListLifetime;
+    return last + list.longest * (waited.inSeconds ~/ list.longest.inSeconds);
+  }
+
   /// The newest there is on the server. Where [reach] goes on for the timeline, this stands still as soon as the
   /// channel does. Null when nobody knows, and once nothing more will come. Being asked for it, the list is read
   /// more often.
@@ -106,11 +123,12 @@ class GrowingSession implements PlayerSession {
       return null;
     }
 
-    // What came since the last look at the list is not known yet, so only what that look showed counts as late. And
-    // when the piece before came is a guess, as far off as two looks are apart.
-    final isLate = _readAt!.difference(grewAt) > list.longest + growingListQuickLifetime;
-    return list.length + (isLate ? list.longest : _now().difference(grewAt));
+    return list.length + (_isLate(list) ? list.longest : _now().difference(grewAt));
   }
+
+  /// Whether the next piece should have come by now. What came since the last look at the list is not known yet, so
+  /// only what that look showed counts. And when the piece before came is a guess, as far off as two looks are apart.
+  bool _isLate(GrowingList list) => _readAt!.difference(_grewAt!) > list.longest + growingListQuickLifetime;
 
   /// The pieces that make up the last [span] of what there is, the newest first.
   Iterable<VideoPiece> newest(Duration span) => _list?.newest(span) ?? const [];
@@ -239,8 +257,7 @@ class GrowingSession implements PlayerSession {
   Future<void> _openAt(Duration position) async {
     await _waitFor(position);
     final list = _list!;
-    // Starting on the very last piece, the picture would stop and wait at once.
-    final last = max(0, list.count - growingStartPieces);
+    final last = _lastStart(list);
     var first = min(list.nearest(position), last);
     // A jump ahead has to get somewhere, however long the pieces are.
     if (position > _position && list.startOf(first) <= _position && first < last) {
@@ -256,6 +273,9 @@ class GrowingSession implements PlayerSession {
     });
     await _open(uri, base: list.startOf(first));
   }
+
+  /// Starting on the very last piece, the picture would stop and wait at once.
+  int _lastStart(GrowingList list) => max(0, list.count - growingStartPieces);
 
   /// After opening, the server needs a moment to get to where the video is by now.
   Future<void> _waitFor(Duration position) async {

@@ -11,6 +11,7 @@ void main() {
   late TestContext ctx;
   late HeldTimers timers;
   late Scrubber sut;
+  late LiveTvContext live;
   late Playback playback;
   setUp(() async {
     ctx = TestContext();
@@ -108,7 +109,7 @@ void main() {
   group('in a video that is still coming in', () {
     /// Five minutes have come in, and someone is [behind] what is broadcast now.
     Future<void> tuneIn({required Duration behind, PlaylistRelay? relay}) async {
-      final live = LiveTvContext(relay: relay);
+      live = LiveTvContext(relay: relay);
       sut = Scrubber(player: live.queuePlayer, profile: live.profile);
       await live.queuePlayer.play(BaseItemDto(newChannel(1)));
       await live.queuePlayer.tick();
@@ -120,7 +121,7 @@ void main() {
 
     FakeRelay newRelay() => FakeRelay()..seconds = List.filled(100, 3);
 
-    test('stops at what is broadcast now, and says so', () async {
+    test('stops as close to what is broadcast now as a jump gets, and says so', () async {
       await timers.run(() async {
         await tuneIn(behind: const Duration(minutes: 1), relay: newRelay());
 
@@ -130,9 +131,9 @@ void main() {
           ..move(1)
           ..move(1);
 
-        expect((seconds(), sut.isAtLive), (5 * 60, true));
+        expect((seconds(), sut.isAtLive), (4 * 60 + 51, true));
         sut.move(-1);
-        expect((seconds(), sut.isAtLive), (4 * 60 + 50, false));
+        expect((seconds(), sut.isAtLive), (4 * 60 + 41, false));
       });
     });
 
@@ -142,11 +143,11 @@ void main() {
         sut
           ..move(1)
           ..move(1);
-        playback.reach.value += const Duration(seconds: 9);
+        live.now = live.now.add(const Duration(seconds: 9));
 
         sut.confirm();
 
-        expect(playback.position.value, const Duration(minutes: 5, seconds: 9));
+        expect(playback.position.value, const Duration(minutes: 5));
       });
     });
 

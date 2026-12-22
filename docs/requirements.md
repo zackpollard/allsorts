@@ -30,10 +30,11 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - "Go to live" gets there during that half minute too. It goes as far as it can at once, and on to live when the rest is there.
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.
+- A player needs some of the video ahead of it, so a jump ends a few seconds before the end of what there is. The clock and the mark show that place at once, and never one further on that they then fall back from. Someone who is closer to the end already stays there.
 - If the recording ends meanwhile, the video plays on to its end.
 - Leaving early does not mark it as watched. Playing on to its end does.
 
-**Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched. Record the same film once more, and open that one from the start as well.
+**Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live, where the clock goes on from what the mark said. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched. Record the same film once more, and open that one from the start as well.
 
 ### LTV-3: pause and rewind a channel
 

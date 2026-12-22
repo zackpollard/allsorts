@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// One piece of a video, as listed by the server.
 class VideoPiece {
   const VideoPiece({required this.start, required this.length, required this.uri});
@@ -41,7 +43,7 @@ class GrowingList {
 
   void read(String text) {
     _isComplete = text.contains(_endMark);
-    _longestSeconds = int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds');
+    _longestSeconds = max(1, int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds'));
     final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
     var pieceLength = Duration.zero;
     for (final line in text.substring(known < 0 ? 0 : known + _lastName!.length).split('\n')) {

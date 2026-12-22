@@ -45,7 +45,7 @@ class Scrubber {
     final from = target.value ?? playback.position.value;
     final place = from + (isRepeat ? _speedUp(skip, length) : skip) * direction;
     _isAtLive = playback.isComingIn && direction > 0 && last - place <= liveLag;
-    target.value = _isAtLive ? last : _clamp(place, last);
+    target.value = playback.landingFor(_isAtLive ? last : _clamp(place, last));
     _settling?.cancel();
     _settling = Timer(isRepeat ? heldScrubDelay : scrubDelay, confirm);
   }
