@@ -124,22 +124,27 @@ class LiveRemote {
     final navigator = Navigator.of(context);
     final player = _session.player;
     final playing = player.state.value.item?.id;
-    void close() => navigator.popUntil((route) => route == video);
+    final guide = screenRoute<void>(
+      ColoredBox(
+        color: Palette.background,
+        child: Padding(
+          padding: const EdgeInsets.only(top: Sizes.titleTop),
+          child: _WithFocus(builder: (node) => GuideView(focusNode: node)),
+        ),
+      ),
+    );
+    void close() {
+      // Both are gone already when the video was stopped from elsewhere.
+      if (guide.isActive) {
+        navigator.popUntil((route) => route == video);
+      }
+    }
+
     final stops = [
       _watch.picks.listen((_) => close()),
       player.state.listen((state) => state.item?.id == playing ? null : close()),
     ];
-    await navigator.push(
-      screenRoute<void>(
-        ColoredBox(
-          color: Palette.background,
-          child: Padding(
-            padding: const EdgeInsets.only(top: Sizes.titleTop),
-            child: _WithFocus(builder: (node) => GuideView(focusNode: node)),
-          ),
-        ),
-      ),
-    );
+    await navigator.push(guide);
     for (final stop in stops) {
       stop();
     }

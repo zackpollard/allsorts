@@ -201,6 +201,16 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('goes away with the video, and nothing else does', (tester) async {
+      final ctx = await openGuide(tester);
+
+      await ctx.session.player.stop();
+      await ctx.settle();
+
+      expect(find.text(t('programmes')), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('leaves the channel on when someone goes back', (tester) async {
       final ctx = await openGuide(tester);
 
