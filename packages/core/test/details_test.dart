@@ -1,0 +1,164 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+
+(DetailsLoader, FakeServer, MemoryLogger) newSut(Map<String, Object?> answers) {
+  final server = FakeServer(answers);
+  final client = server.client();
+  final logger = MemoryLogger();
+  final library = Library(client: client, logger: logger);
+  return (
+    DetailsLoader(
+      client: client,
+      library: library,
+      collections: Collections(client: client, library: library),
+      logger: logger,
+    ),
+    server,
+    logger,
+  );
+}
+
+Map<String, Object?> newPage(List<Map<String, Object?>> items) => {'Items': items, 'TotalRecordCount': items.length};
+
+void main() {
+  group('load', () {
+    const film = {
+      'Id': 'm1',
+      'Type': 'Movie',
+      'MediaSources': [
+        {'Id': 'm1-4k'},
+        {'Id': 'm1'},
+      ],
+    };
+    const other = {
+      'Id': 'm1-4k',
+      'UserData': {'PlaybackPositionTicks': 100},
+    };
+
+    test('starts with the version the server puts first', () async {
+      final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other});
+
+      final details = await sut.load('m1');
+
+      expect((details.item.id, details.version.id), ('m1', 'm1-4k'));
+      expect(details.version.isInProgress, isTrue);
+    });
+
+    test('asks once when the wanted version is the item itself', () async {
+      final (sut, server, _) = newSut({'GET /Items/m1': film});
+
+      expect((await sut.load('m1', versionId: 'm1')).version.id, 'm1');
+      expect(server.requests, hasLength(1));
+    });
+
+    test('shows the item when the version cannot be read', () async {
+      final (sut, _, logger) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': 404});
+
+      expect((await sut.load('m1')).version.id, 'm1');
+      expect(logger.errors, hasLength(1));
+    });
+
+    test('finds the next episode of a series', () async {
+      final (sut, _, _) = newSut({
+        'GET /Items/s1': {'Id': 's1', 'Type': 'Series'},
+        'GET /Shows/NextUp': newPage(const [
+          {'Id': 'e2'},
+        ]),
+      });
+
+      expect((await sut.load('s1')).nextUp?.id, 'e2');
+    });
+  });
+
+  test('tracks puts what is in the file first, then forced and default ones', () {
+    const item = BaseItemDto({
+      'Id': 'm1',
+      'MediaSources': [
+        {
+          'Id': 'm1',
+          'MediaStreams': [
+            {'Index': 0, 'Type': 'Subtitle', 'IsExternal': true, 'IsDefault': true},
+            {'Index': 1, 'Type': 'Video'},
+            {'Index': 2, 'Type': 'Subtitle'},
+            {'Index': 3, 'Type': 'Subtitle', 'IsDefault': true},
+            {'Index': 4, 'Type': 'Subtitle', 'IsForced': true},
+            {'Index': 5, 'Type': 'Subtitle'},
+          ],
+        },
+      ],
+    });
+    const sut = ItemDetails(item: item, version: item);
+
+    expect(sut.tracks(MediaStreamType.subtitle).map((stream) => stream.index), [4, 3, 2, 5, 0]);
+    expect(sut.tracks(MediaStreamType.audio), isEmpty);
+  });
+
+  group('loadRelated', () {
+    test('asks for what a film can have, and leaves out what fails', () async {
+      final (sut, server, logger) = newSut({
+        'GET /Items/m1/SpecialFeatures': 500,
+        'GET /Items/m1/Collections': newPage(const [
+          {'Id': 'c1'},
+        ]),
+        'GET /Items/m1/Similar': newPage(const [
+          {'Id': 'm2'},
+        ]),
+      });
+
+      final related = await sut.loadRelated(
+        const BaseItemDto({'Id': 'm1', 'Type': 'Movie', 'SpecialFeatureCount': 2}),
+        hasLiveTv: true,
+      );
+
+      expect(related.collections.single.id, 'c1');
+      expect(related.similar.single.id, 'm2');
+      expect([...related.extras, ...related.seasons, ...related.programs], isEmpty);
+      expect(logger.errors, hasLength(1));
+      expect(server.requests, hasLength(3));
+    });
+
+    for (final hasLiveTv in [true, false]) {
+      test('${hasLiveTv ? 'asks' : 'does not ask'} when a series is on TV', () async {
+        final (sut, server, _) = newSut({
+          'GET /Shows/s1/Seasons': newPage(const [
+            {'Id': 'season'},
+          ]),
+          'GET /LiveTv/Programs': newPage(const [
+            {'Id': 'p1'},
+          ]),
+        });
+
+        final related = await sut.loadRelated(const BaseItemDto({'Id': 's1', 'Type': 'Series'}), hasLiveTv: hasLiveTv);
+
+        expect(related.seasons.single.id, 'season');
+        expect(related.programs, hasLength(hasLiveTv ? 1 : 0));
+        expect(server.to('/LiveTv/Programs'), hasLength(hasLiveTv ? 1 : 0));
+      });
+    }
+
+    test('finds the seasons next to an episode', () async {
+      final (sut, _, _) = newSut({
+        'GET /Shows/s1/Seasons': newPage(const [
+          {'Id': 'season'},
+        ]),
+      });
+
+      final related = await sut.loadRelated(const BaseItemDto({'Id': 'e1', 'Type': 'Episode', 'SeriesId': 's1'}));
+
+      expect(related.seasons.single.id, 'season');
+    });
+  });
+
+  test('getTrailers asks for the ones on the server', () async {
+    final (sut, _, _) = newSut({
+      'GET /Items/m1/LocalTrailers': const <Object?>[
+        {'Id': 't1'},
+      ],
+    });
+
+    expect((await sut.getTrailers('m1')).single.id, 't1');
+  });
+}

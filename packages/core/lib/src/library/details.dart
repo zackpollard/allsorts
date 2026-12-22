@@ -1,0 +1,142 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../ports.dart';
+import 'collections.dart';
+import 'item_abilities.dart';
+import 'library.dart';
+
+/// One item, as its page shows it.
+class ItemDetails {
+  const ItemDetails({required this.item, required this.version, this.nextUp});
+
+  final BaseItemDto item;
+
+  /// The version of the film or episode in question. The server keeps each as an item of its own,
+  /// with its own resume point. The same as [item] when there is only one.
+  final BaseItemDto version;
+
+  /// For a series, the episode its play button starts.
+  final BaseItemDto? nextUp;
+
+  MediaSourceInfo? get source =>
+      version.mediaSources.where((source) => source.id == version.id).firstOrNull ?? version.mediaSources.firstOrNull;
+
+  /// Tracks, in the order to choose from: what is in the file comes first, then forced and default ones.
+  List<MediaStream> tracks(MediaStreamType type) {
+    int rank(MediaStream stream) => [
+      stream.isExternal ?? false,
+      !(stream.isForced ?? false),
+      !(stream.isDefault ?? false),
+    ].fold(0, (rank, isLater) => rank * 2 + (isLater ? 1 : 0));
+    return [...?source?.mediaStreams.where((stream) => stream.type == type)]..sort((a, b) {
+      final byRank = rank(a).compareTo(rank(b));
+      return byRank == 0 ? (a.index ?? 0).compareTo(b.index ?? 0) : byRank;
+    });
+  }
+}
+
+/// What belongs to an item, shown below it.
+class RelatedItems {
+  const RelatedItems({
+    this.seasons = const [],
+    this.parts = const [],
+    this.extras = const [],
+    this.programs = const [],
+    this.collections = const [],
+    this.similar = const [],
+  });
+
+  final List<BaseItemDto> seasons;
+
+  /// The rest of a film that comes in several files.
+  final List<BaseItemDto> parts;
+  final List<BaseItemDto> extras;
+
+  /// When a series is on TV.
+  final List<BaseItemDto> programs;
+  final List<BaseItemDto> collections;
+  final List<BaseItemDto> similar;
+}
+
+/// Loads what the page about one item shows.
+class DetailsLoader {
+  DetailsLoader({
+    required JellyfinClient client,
+    required Library library,
+    required Collections collections,
+    required Logger logger,
+  }) : _client = client,
+       _library = library,
+       _collections = collections,
+       _logger = logger;
+
+  /// The server finds nothing like the others, or takes long to say so.
+  static const _comparable = {
+    BaseItemKind.movie,
+    BaseItemKind.series,
+    BaseItemKind.trailer,
+    BaseItemKind.playlist,
+    BaseItemKind.musicAlbum,
+    BaseItemKind.musicArtist,
+    BaseItemKind.audio,
+  };
+
+  final JellyfinClient _client;
+  final Library _library;
+  final Collections _collections;
+  final Logger _logger;
+
+  /// Starts with the version watched last, unless another is asked for.
+  Future<ItemDetails> load(String id, {String? versionId}) async {
+    final item = await _library.getItem(id);
+    // The server puts the version watched last first.
+    final wanted = versionId ?? (item.mediaSources.length > 1 ? item.mediaSources.first.id : null) ?? id;
+    final (version, nextUp) = await (
+      wanted == item.id ? Future.value(item) : _optional(_library.getItem(wanted), item),
+      item.type == BaseItemKind.series ? _optional(_library.getSeriesNextUp(id), null) : Future.value(null),
+    ).wait;
+    return ItemDetails(item: item, version: version, nextUp: nextUp);
+  }
+
+  /// The page is useful without these, so whatever fails is left out.
+  Future<RelatedItems> loadRelated(BaseItemDto item, {bool hasLiveTv = false}) async {
+    final id = item.id!;
+    final isSeries = item.type == BaseItemKind.series;
+    final seriesId = isSeries ? id : item.seriesId;
+    Future<List<BaseItemDto>> load(Future<List<BaseItemDto>> Function() request, {required bool when}) =>
+        when ? _optional(request(), const []) : Future.value(const []);
+
+    final [seasons, parts, extras, programs, collections, similar] = await Future.wait([
+      load(() => _library.getSeasons(seriesId!), when: seriesId != null),
+      load(() async => (await _client.video.getAdditionalPart(itemId: id)).items, when: (item.partCount ?? 1) > 1),
+      load(() => _client.library.getSpecialFeatures(itemId: id), when: (item.specialFeatureCount ?? 0) > 0),
+      load(() => _getPrograms(id), when: isSeries && hasLiveTv),
+      load(() => _collections.getContaining(item), when: item.canJoinCollection),
+      load(() => _library.getSimilar(id), when: _comparable.contains(item.type)),
+    ]);
+    return RelatedItems(
+      seasons: seasons,
+      parts: parts,
+      extras: extras,
+      programs: programs,
+      collections: collections,
+      similar: similar,
+    );
+  }
+
+  /// The ones on the server. Links to trailers elsewhere are on the item.
+  Future<List<BaseItemDto>> getTrailers(String id) => _client.library.getLocalTrailers(itemId: id);
+
+  Future<List<BaseItemDto>> _getPrograms(String seriesId) async => (await _client.liveTv.getLiveTvPrograms(
+    librarySeriesId: seriesId,
+    hasAired: false,
+    sortBy: [ItemSortBy.startDate],
+    limit: shelfLimit,
+  )).items;
+
+  Future<T> _optional<T>(Future<T> request, T fallback) => request.onError<Exception>((error, stack) {
+    _logger.error('Part of the page failed', error, stack);
+    return fallback;
+  });
+}
