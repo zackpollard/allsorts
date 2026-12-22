@@ -73,6 +73,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isScrubbing = false;
   Offer? _lastOffer;
   bool _wasBehind = false;
+  bool _wasCovered = false;
 
   QueuePhase get _queuePhase => _player.state.value.phase;
 
@@ -162,14 +163,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _refresh() {
-    if (_isCovered) {
+    if (_isCovered && !_wasCovered) {
       _closeMenus();
     }
+    _wasCovered = _isCovered;
     setState(() {});
     _settleFocus();
   }
 
-  /// Whatever covers the video takes the remote, which a menu in front of it would hide.
+  /// Whatever comes to cover the video takes the remote, which a menu in front of it would hide.
   void _closeMenus() {
     final route = ModalRoute.of(context);
     if (route != null && route.isActive && !route.isCurrent) {

@@ -4,6 +4,7 @@ import 'package:client/screens/live_tv/live_controls.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
@@ -228,6 +229,22 @@ void main() {
     await ctx.settle();
     expect(opened(ctx, 3), 1);
     expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+    await ctx.finish();
+  });
+
+  testWidgets('the channels opened over one that failed stay until something is chosen', (tester) async {
+    final server = LiveTvServer(tester, answers: const {'POST /Items/c2/PlaybackInfo': 500});
+    final ctx = await watch(server);
+    await ctx.press([channelUp]);
+    await ctx.settle(const Duration(seconds: 5));
+    expect(find.text(t('try_again')), findsOneWidget);
+
+    await ctx.press([down]);
+    expect(highlighted(tester), 'Channel 2');
+    ctx.session.player.queue.setRepeat(RepeatMode.repeatAll);
+    await ctx.settle();
+
+    expect(highlighted(tester), 'Channel 2');
     await ctx.finish();
   });
 }
