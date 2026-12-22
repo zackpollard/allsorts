@@ -104,7 +104,7 @@ class _TimelineState extends State<Timeline> {
   /// How much is left, or how far behind the broadcast it is.
   ({String text, bool isLive}) _describeRest(Duration? target) {
     final shown = target ?? _playback.position.value;
-    final isLive = target == null ? !_playback.isBehind : widget.scrubber.isAtLive;
+    final isLive = target == null ? _playback.isAtLive : widget.scrubber.isAtLive;
     if (_playback.isComingIn && isLive) {
       return (text: t('live'), isLive: true);
     }

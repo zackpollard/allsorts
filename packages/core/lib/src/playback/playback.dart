@@ -154,6 +154,9 @@ class Playback {
 
   /// Counts seeks, so that a position read before one is not taken for the one after.
   int _seeks = 0;
+
+  /// See [catchUp].
+  bool _isCatchingUp = false;
   bool _isTicking = false;
   DateTime? _movedAt;
   DateTime? _reportedAt;
@@ -258,6 +261,7 @@ class Playback {
 
   Future<void> pause() async {
     _isPauseWanted = true;
+    _isCatchingUp = false;
     if (state.value.phase != PlaybackPhase.playing) {
       return;
     }
@@ -284,14 +288,26 @@ class Playback {
     return behind.isNegative || !isComingIn ? Duration.zero : behind;
   }
 
-  /// Whether there is anything newer worth going to.
-  bool get isBehind => behind > liveLag;
+  /// Whether there is nothing newer worth going to.
+  bool get isAtLive => behind <= liveLag;
+
+  /// Whether to offer the way to live. Someone who is on it already needs no other.
+  bool get isBehind => !isAtLive && !_isCatchingUp;
 
   /// False only for broadcasts on devices that cannot keep up with one.
   bool get canSeek => !state.value.isGrowing || _relay != null;
 
+  /// Goes to the newest there is. Of a recording that was only just opened, the server is still handing over what
+  /// it recorded before. There this goes on to the end once all of that is there.
+  Future<void> catchUp() {
+    final seek = seekTo(reach.value);
+    _isCatchingUp = true;
+    return seek;
+  }
+
   /// Moves at once on screen. Quick repeated seeks end at the last one.
   Future<void> seekTo(Duration target) async {
+    _isCatchingUp = false;
     if (!canSeek) {
       return;
     }
@@ -508,6 +524,12 @@ class Playback {
     }
 
     _updateReach();
+    if (_isCatchingUp && !(session is GrowingSession && session.isCatchingUp)) {
+      _isCatchingUp = false;
+      if (isBehind) {
+        unawaited(seekTo(reach.value));
+      }
+    }
     if (phase == PlaybackPhase.paused) {
       _reportProgressWhenDue();
       return;
@@ -797,6 +819,7 @@ class Playback {
     _events = null;
     _isStarted = false;
     _seekTarget = null;
+    _isCatchingUp = false;
     isSeeking.value = false;
     _sessionSpeed = 1;
     _earlyFailure = null;

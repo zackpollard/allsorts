@@ -245,7 +245,7 @@ class QueuePlayer {
       return retry();
     }
 
-    await seekTo(playback.reach.value);
+    await (director?.seekTo(playback.reach.value) ?? playback.catchUp());
     await unpause();
   }
 

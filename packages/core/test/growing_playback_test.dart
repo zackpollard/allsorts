@@ -91,6 +91,73 @@ void main() {
     });
   });
 
+  group('catchUp', () {
+    /// Goes to live while the server is still handing over what it recorded before.
+    Future<TestContext> catchUp(HeldTimers timers) async {
+      final ctx = newContext();
+      final relay = ctx.relay! as FakeRelay;
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(1));
+      unawaited(ctx.sut.catchUp());
+      relay.seconds = List.filled(80, 3);
+      ctx.now = ctx.now.add(growingSeekRest);
+      await timers.elapse(growingSeekRest);
+      relay.seconds = List.filled(200, 3);
+      await ctx.advance(growingListQuickLifetime);
+      await ctx.advance(at(1));
+      expect((ctx.sut.isAtLive, ctx.sut.isBehind), (false, false));
+      return ctx;
+    }
+
+    /// Nothing new, so the server is done.
+    Future<void> settle(TestContext ctx, HeldTimers timers) async {
+      await ctx.advance(growingListQuickLifetime);
+      await ctx.advance(at(1));
+      ctx.now = ctx.now.add(growingSeekRest);
+      await timers.elapse(growingSeekRest);
+      await ctx.advance(at(1));
+    }
+
+    test('goes on to live once everything recorded before is there', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await catchUp(timers);
+
+        await settle(ctx, timers);
+
+        expect(ctx.sut.isAtLive, isTrue);
+        expect(ctx.sut.position.value, greaterThan(at(580)));
+      });
+    });
+
+    test('leaves someone alone who went elsewhere meanwhile', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await catchUp(timers);
+        await jump(ctx, timers, at(30));
+
+        await settle(ctx, timers);
+
+        expect(ctx.sut.position.value, lessThan(at(60)));
+      });
+    });
+
+    test('leaves someone alone who paused meanwhile', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await catchUp(timers);
+        await ctx.sut.pause();
+        final place = ctx.sut.position.value;
+
+        await settle(ctx, timers);
+        await ctx.sut.play();
+        await settle(ctx, timers);
+
+        expect(ctx.sut.position.value, lessThan(place + at(30)));
+      });
+    });
+  });
+
   test('opens the player once for several quick jumps', () async {
     final timers = HeldTimers();
     await timers.run(() async {

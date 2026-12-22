@@ -58,6 +58,9 @@ class GrowingSession implements PlayerSession {
   DateTime? _readAt;
   DateTime? _triedAt;
   bool _isCatchingUp = true;
+
+  /// Whether the server is still handing over what there was before the video was opened.
+  bool get isCatchingUp => _isCatchingUp && !isComplete;
   Duration _reach = Duration.zero;
 
   @override
