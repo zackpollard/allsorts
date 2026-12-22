@@ -84,10 +84,11 @@ class Library {
   /// The episode to offer on a series page: the one in progress, else the next, else the first.
   Future<BaseItemDto?> getSeriesNextUp(String seriesId) async {
     final next = await _client.show.getNextUp(seriesId: seriesId, limit: 1, enableResumable: true);
-    if (next.items.isNotEmpty) {
-      return next.items.first;
-    }
+    return next.items.firstOrNull ?? await getFirstEpisode(seriesId);
+  }
 
+  /// Where a series starts, which is at a special only when it has nothing else.
+  Future<BaseItemDto?> getFirstEpisode(String seriesId) async {
     // Asked for everything, the server puts the specials first, however many there are.
     BaseItemDto? special;
     for (final season in const [1, null]) {

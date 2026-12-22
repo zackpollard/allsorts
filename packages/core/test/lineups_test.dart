@@ -94,6 +94,22 @@ void main() {
       expect(idsOf(await sut.of(collection)), ['m2', 'e1', 'm3', 'm1']);
     });
 
+    test('starts a series in a collection with its first episode, however many specials come before it', () async {
+      final (sut, _) = newSut({
+        'GET /Items': newPage(const [
+          {'Id': 's1', 'Type': 'Series'},
+        ]),
+        'GET /Shows/s1/Episodes': (ApiRequest request) => switch (request.uri.queryParameters) {
+          {'season': '1'} || {'startItemId': 'e1'} => newPage([newEpisode('e1'), newEpisode('e2')]),
+          _ => newPage([
+            for (var i = 0; i < followingLimit; i++) {...newEpisode('special$i'), 'ParentIndexNumber': 0},
+          ]),
+        },
+      });
+
+      expect(idsOf(await sut.of(collection)), ['e1', 'e2']);
+    });
+
     for (final (type, name, sort) in [
       ('MusicArtist', 'artistIds', 'Album'),
       ('MusicGenre', 'genreIds', 'Album'),

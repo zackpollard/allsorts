@@ -67,12 +67,11 @@ class Lineups {
 
   Future<Lineup> _fromNextUp(BaseItemDto series) async {
     final next = await _library.getSeriesNextUp(series.id!);
-    if (next == null) {
-      return const Lineup([]);
-    }
-
-    return Lineup([next, ...await _library.getFollowing(next)], from: next.resumePosition);
+    return Lineup(await _startingAt(next), from: next?.resumePosition ?? Duration.zero);
   }
+
+  Future<List<BaseItemDto>> _startingAt(BaseItemDto? episode) async =>
+      episode == null ? const [] : [episode, ...await _library.getFollowing(episode)];
 
   Future<Lineup> _fromFirstUnwatched(BaseItemDto season) async {
     final episodes = (await _episodes(season.seriesId!, seasonId: season.id)).items;
@@ -102,7 +101,7 @@ class Lineups {
       }
 
       if (item.type == BaseItemKind.series) {
-        items.addAll((await _episodes(item.id!)).items);
+        items.addAll(await _startingAt(await _library.getFirstEpisode(item.id!)));
       } else if (item.isHolder) {
         items.addAll((await _list(item)).items);
       } else if (item.canPlay) {
