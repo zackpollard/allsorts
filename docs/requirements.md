@@ -241,7 +241,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - In the last minute it asks, with "10 more minutes" under the remote. Putting the question away changes nothing about the end. Whoever listens to music on another page is only told.
 - Stopping by itself is the same as pressing stop: the place is kept, and a channel gives its tuner back.
 - The time runs on when someone starts something else, and a pause does not stop it. "At the end of this episode" ends with the episode: the next one is not announced, but whoever chooses it by hand still gets it, and then it stops after that one. Trailers and the parts of one film count as one.
-- When the TV was off as the time came, it is forgotten.
+- When the TV was off as the time came, or nothing played, it is forgotten. What someone starts then is not stopped.
 
 **Check:** set 30 minutes during an episode, wait for the question, take ten more minutes, and let it run out. Resume the episode at the same place. Choose the end of the episode and watch it through. Do both with music, and with a channel.
 

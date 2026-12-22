@@ -202,12 +202,9 @@ class QueuePlayer {
   }
 
   int ask() {
-    _forgetEnd();
+    sleep.forgetPast();
     return ++asked.value;
   }
-
-  /// "This episode" was the one that is not on any more.
-  void _forgetEnd() => sleep.isAfterThis ? sleep.cancel() : null;
 
   /// Plays an item, followed by whatever belongs after it, such as later episodes.
   Future<void> play(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
@@ -582,7 +579,7 @@ class QueuePlayer {
 
   Future<void> _end() async {
     lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
-    _forgetEnd();
+    sleep.forgetPast();
     _attempt++;
     offer.value = null;
     chapters.value = const [];

@@ -175,6 +175,20 @@ void main() {
       expect(ctx.sut.offer.value, isNull);
     });
 
+    test('is forgotten when nothing played as the time came', () async {
+      final ctx = await play();
+      ctx.sut.sleep.stopIn(const Duration(minutes: 30));
+      await ctx.wait(const Duration(minutes: 29, seconds: 40));
+      await ctx.sut.stop();
+      ctx.now = ctx.now.add(const Duration(seconds: 40));
+
+      await ctx.sut.play(BaseItemDto(newItem('e2')));
+      await ctx.wait(Duration.zero);
+
+      expect(ctx.phase, QueuePhase.open);
+      expect(ctx.sut.sleep.plan.value, isNull);
+    });
+
     test('goes on for whatever is started next, until the time is up', () async {
       final ctx = await play();
       ctx.sut.sleep.stopIn(const Duration(minutes: 30));

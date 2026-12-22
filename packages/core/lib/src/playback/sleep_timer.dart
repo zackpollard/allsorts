@@ -56,15 +56,23 @@ class SleepTimer {
 
   void cancel() => plan.value = null;
 
-  /// Whether to stop now, which it says once. When the TV was off as the time came, or nothing played, whoever is there
-  /// now is awake.
+  bool get _isOver => switch (left) {
+    final Duration left => left <= Duration.zero,
+    null => false,
+  };
+
+  /// For when someone starts or stops something. "This" was what is not on any more, and when the time came while
+  /// nothing played, whoever is there now is awake.
+  void forgetPast() => isAfterThis || _isOver ? cancel() : null;
+
+  /// Whether to stop now, which it says once. When the TV was off as the time came, whoever is there now is awake.
   bool takeDue() {
-    final left = this.left;
-    if (left == null || left > Duration.zero) {
+    if (!_isOver) {
       return false;
     }
 
+    final isRecent = left! > -sleepGrace;
     cancel();
-    return left > -sleepGrace;
+    return isRecent;
   }
 }
