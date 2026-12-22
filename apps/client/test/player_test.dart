@@ -1,4 +1,5 @@
 import 'package:client/screens/player/playback_info.dart';
+import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -537,6 +538,23 @@ void main() {
     await ctx.hold(LogicalKeyboardKey.mediaTrackNext);
 
     expect(ctx.session.player.state.value.item?.id, 'e2');
+    await ctx.finish();
+  });
+
+  testWidgets('shows that it is paused when someone comes back to the app', (tester) async {
+    final ctx = await play(tester);
+    await ctx.settle(const Duration(seconds: 6));
+    expect(find.byType(PlayerControls), findsNothing);
+
+    hideApp(tester);
+    await ctx.settle();
+    showApp(tester);
+    await ctx.settle();
+
+    expect(find.byType(PlayerControls), findsOneWidget);
+    await ctx.shoot('paused_after_return');
+    await ctx.press([select]);
+    expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
     await ctx.finish();
   });
 }

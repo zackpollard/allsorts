@@ -197,6 +197,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onPlayback(PlaybackState state) {
+    // Paused from elsewhere, or by leaving the app, which takes the picture away as well.
+    _hasControls = _hasControls || state.phase == PlaybackPhase.paused;
     _refresh();
     if (state.phase == PlaybackPhase.playing) {
       _hideSoon();
