@@ -1,0 +1,60 @@
+import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
+import '../theme.dart';
+import 'button_row.dart';
+
+/// Asks something over whatever is on screen. Returns null when dismissed.
+Future<T?> askQuestion<T>(
+  BuildContext context, {
+  required String title,
+  required List<(String label, T value)> answers,
+  String? detail,
+}) => Navigator.of(context).push<T>(
+  PageRouteBuilder(
+    opaque: false,
+    transitionDuration: routeDuration,
+    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+    pageBuilder: (context, _, _) => ColoredBox(
+      color: Palette.scrim,
+      child: Center(
+        child: SizedBox(
+          width: _width,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: TextStyles.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (detail != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Text(
+                    detail,
+                    style: TextStyles.body,
+                    textAlign: TextAlign.center,
+                    maxLines: 14,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              const SizedBox(height: 30),
+              ButtonRow(
+                isAutofocused: true,
+                actions: [
+                  for (final (label, value) in answers)
+                    RowAction(label: label, onSelect: () => Navigator.of(context).pop(value)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
+const _width = 820.0;
