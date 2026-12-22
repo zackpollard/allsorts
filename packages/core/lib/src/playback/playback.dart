@@ -440,8 +440,8 @@ class Playback {
       return _open();
     }
 
-    await _loadSubtitles();
     _reportProgress();
+    await _loadSubtitles();
   }
 
   /// Only subtitles that the app draws can be shown together.

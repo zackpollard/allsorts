@@ -958,6 +958,17 @@ void main() {
       expect(ctx.notices, [PlaybackNotice.subtitlesSlow]);
     });
 
+    test('are known to others before they have come', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      ctx.server.answers['GET /Videos/item1/source1/Subtitles/3/0/Stream.js'] = Completer<Object?>();
+
+      unawaited(ctx.sut.selectSubtitle(3));
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Progress').last, containsPair('SubtitleStreamIndex', 3));
+    });
+
     test('are given up on at once when the server cannot be reached', () async {
       final ctx = TestContext();
       ctx.server.answers['GET /Videos/item1/source1/Subtitles/3/0/Stream.js'] = const ServerUnreachable('');
