@@ -300,6 +300,28 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('name the artist and the album of a song', (tester) async {
+      final ctx = await newContext(tester);
+      final playing = _newDevice(
+        item: {
+          'Id': 'm3',
+          'Name': 'Lamp',
+          'Type': 'Audio',
+          'MediaType': 'Audio',
+          'Artists': ['Mara Quill', 'Kilo Parade'],
+          'Album': 'Borrowed Light',
+        },
+      );
+      ctx.server.answers
+        ..['GET /Sessions'] = [playing]
+        ..remove('GET /Items/m3');
+      await choose(ctx);
+      await say(ctx, playing);
+
+      expect(find.text('Mara Quill, Kilo Parade  ·  Borrowed Light'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('mark what plays there as a favourite', (tester) async {
       final ctx = await newContext(tester);
       await control(ctx);

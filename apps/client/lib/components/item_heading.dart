@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -15,7 +16,11 @@ class ItemHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEpisode = item.type == BaseItemKind.episode;
-    final episode = isEpisode ? item.name : item.episodeTitle;
+    final second = isEpisode
+        ? item.name
+        : item.isMusic
+        ? [item.artistLine, if (item.isSong) ?item.album].where((part) => part.isNotEmpty).join('  ·  ')
+        : item.episodeTitle;
     final facts = [
       if (item.type == BaseItemKind.program) ...[
         if (formatAiring(item, now: ServicesScope.of(context).now()) case final String time) ShortFact(time),
@@ -32,9 +37,9 @@ class ItemHeading extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        if (episode != null) ...[
+        if (second != null && second.isNotEmpty) ...[
           const SizedBox(height: 4),
-          Text(episode, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(second, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
         const SizedBox(height: 12),
         if (facts.isNotEmpty) FactsLine(facts: facts),
