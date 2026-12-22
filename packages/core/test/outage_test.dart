@@ -47,15 +47,34 @@ void main() {
     expect(ctx.lastLimit, qualitySteps.first);
   });
 
-  test('stays paused when it was', () async {
+  test('stays paused when it was, also the next time', () async {
+    final ctx = TestContext();
+    await ctx.loseServer();
+    await ctx.sut.pause();
+    ctx.setServer(isUp: true);
+    await ctx.wait(outageCheckInterval);
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+
+    await ctx.wait(outageLimit);
+    ctx.setServer(isUp: false);
+    ctx.player.current.emit(const PlayerFailed('gone'));
+    await pumpEventQueue();
+    await ctx.wait(outageCheckInterval);
+    ctx.setServer(isUp: true);
+    await ctx.wait(outageCheckInterval);
+
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+  });
+
+  test('plays when someone presses play before the server is back, whatever they pressed before', () async {
     final ctx = TestContext();
     await ctx.loseServer();
     await ctx.sut.pause();
 
     ctx.setServer(isUp: true);
-    await ctx.wait(outageCheckInterval);
+    await ctx.sut.unpause();
 
-    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
   });
 
   test('an episode that could not be fetched still comes', () async {

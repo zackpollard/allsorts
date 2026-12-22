@@ -253,13 +253,20 @@ class QueuePlayer {
 
   // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
   // what the viewer asked for.
+
   /// Goes on with whatever waits: a video that is paused, the next episode, or what failed.
-  Future<void> unpause() {
+  Future<void> unpause() async {
     if (state.value.phase == QueuePhase.upNext) {
       return next();
     }
 
-    return hasFailed ? retry() : director?.unpause() ?? playback.play();
+    if (hasFailed) {
+      // It would open paused after a press on pause since.
+      await playback.play();
+      return retry();
+    }
+
+    await (director?.unpause() ?? playback.play());
   }
 
   /// The next episode then waits to be asked.
@@ -765,7 +772,7 @@ class QueuePlayer {
     switch (playing.phase) {
       case PlaybackPhase.ended:
         _onEnded();
-      case PlaybackPhase.playing:
+      case PlaybackPhase.playing || PlaybackPhase.paused:
         _brokenSongs = 0;
         _outage = null;
       case PlaybackPhase.failed when _isIntro(queue.state.value.current):
