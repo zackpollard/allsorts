@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/facts_line.dart';
+import '../../components/server_picture.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
@@ -118,12 +119,12 @@ class _DetailsHeadingState extends State<DetailsHeading> {
         : SizedBox(
             height: 110,
             width: 400,
-            child: Image(
+            child: ServerPicture(
               image: artworkProvider(context, artwork, 400),
               fit: BoxFit.contain,
               alignment: AlignmentDirectional.bottomStart,
-              semanticLabel: _name,
-              errorBuilder: (_, _, _) => text,
+              label: _name,
+              fallback: text,
             ),
           );
   }

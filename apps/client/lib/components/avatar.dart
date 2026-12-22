@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../scope.dart';
 import '../theme.dart';
+import 'server_picture.dart';
 
 /// Someone's profile picture, or their initial on a colour of their own.
 class Avatar extends StatelessWidget {
@@ -23,7 +24,7 @@ class Avatar extends StatelessWidget {
       child: ClipOval(
         child: tag == null
             ? fallback
-            : Image(
+            : ServerPicture(
                 image: ResizeImage(
                   NetworkImage(
                     '${ServicesScope.of(context).createClient(account.baseUrl).image.getUserImageUri(userId: account.userId, tag: tag)}',
@@ -31,9 +32,7 @@ class Avatar extends StatelessWidget {
                   width: (size * _pixels).round(),
                 ),
                 fit: BoxFit.cover,
-                gaplessPlayback: true,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) => fallback,
+                fallback: fallback,
               ),
       ),
     );

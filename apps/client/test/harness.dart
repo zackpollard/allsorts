@@ -233,10 +233,15 @@ class PictureServer implements HttpClient {
   );
 
   final requests = <Uri>[];
+  bool isDown = false;
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
     requests.add(url);
+    if (isDown) {
+      throw const SocketException('');
+    }
+
     return _PictureRequest();
   }
 

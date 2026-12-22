@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
 import '../theme.dart';
+import 'server_picture.dart';
 
 /// Rounded up, so that nearly equal sizes share one download.
 const _widthStep = 80;
@@ -29,16 +30,15 @@ class ArtworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final artwork = this.artwork;
+    final fallback = _Fallback(width: width, name: name, icon: icon);
     if (artwork == null) {
-      return _Fallback(width: width, name: name, icon: icon);
+      return fallback;
     }
 
-    final image = Image(
+    final image = ServerPicture(
       image: artworkProvider(context, artwork, width),
       fit: isWhole ? BoxFit.contain : BoxFit.cover,
-      gaplessPlayback: true,
-      excludeFromSemantics: true,
-      errorBuilder: (_, _, _) => _Fallback(width: width, name: name, icon: icon),
+      fallback: fallback,
     );
     return isWhole
         ? ColoredBox(
