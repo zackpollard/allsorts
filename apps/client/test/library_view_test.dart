@@ -1,6 +1,8 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
+import 'package:client/theme.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -94,9 +96,13 @@ void main() {
     testWidgets('say when there are none, and keep the remote', (tester) async {
       final ctx = await open(tester, {'GET /Genres': newPage(const [])});
 
-      await ctx.press([...toTabs, right, right, right, right, down]);
+      Color? shade() => tester.widget<Text>(find.text('Nothing here yet')).style?.color;
 
-      expect(find.text('Nothing here yet'), findsOneWidget);
+      await ctx.press([...toTabs, right, right, right, right]);
+      await ctx.settle();
+      expect(shade(), Palette.textMuted);
+      await ctx.press([down]);
+      expect(shade(), Palette.text);
       await ctx.press([up, left, left, left, left, down]);
       expect(highlighted(tester), 'Film 0');
       await ctx.finish();

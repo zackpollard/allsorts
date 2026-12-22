@@ -81,6 +81,7 @@ class _ItemListViewState extends State<ItemListView> {
   final _letterNode = FocusNode();
   late ItemQuery _query = _settings?.restore(widget.query) ?? widget.query;
   late PagedList<BaseItemDto> _items = _library.list(_query);
+  late void Function() _stopItems;
   bool _isGathering = false;
   Exception? _playFailure;
 
@@ -104,6 +105,9 @@ class _ItemListViewState extends State<ItemListView> {
 
   bool get _canPlay => _query.playable != null && (_items.total ?? 0) > 0 && _session.profile.canPlayMedia;
 
+  /// Whether select does something in the grid. An empty list has nothing to highlight there.
+  bool get _hasStop => _items.total != 0 || _items.failure != null || _canReset;
+
   bool get _canReset => !_query.choices.isEmpty || _query.startsWith != null;
 
   @override
@@ -114,6 +118,8 @@ class _ItemListViewState extends State<ItemListView> {
       _isWide.listen((isWide) => setState(() => _settings?.isWide = isWide)),
       _hasTitles.listen((_) => setState(() {})),
     ];
+    _stopItems = _listenToItems();
+    _gridNode.addListener(_leaveEmptyGrid);
   }
 
   @override
@@ -121,6 +127,8 @@ class _ItemListViewState extends State<ItemListView> {
     for (final stop in _stops) {
       stop();
     }
+    _stopItems();
+    _gridNode.removeListener(_leaveEmptyGrid);
     _highlighted.dispose();
     _ownGridNode.dispose();
     _barNode.dispose();
@@ -128,11 +136,23 @@ class _ItemListViewState extends State<ItemListView> {
     super.dispose();
   }
 
-  void _show(ItemQuery query) => setState(() {
-    _query = query;
-    _items = _library.list(query);
-    _playFailure = null;
-  });
+  void Function() _listenToItems() => _items.revision.listen((_) => _leaveEmptyGrid());
+
+  void _leaveEmptyGrid() {
+    if (_gridNode.hasFocus && !_hasStop) {
+      _barNode.requestFocus();
+    }
+  }
+
+  void _show(ItemQuery query) {
+    _stopItems();
+    setState(() {
+      _query = query;
+      _items = _library.list(query);
+      _playFailure = null;
+    });
+    _stopItems = _listenToItems();
+  }
 
   void _filter(FilterChoices choices) {
     _show(_query.copyWith(choices: choices));
@@ -230,7 +250,9 @@ class _ItemListViewState extends State<ItemListView> {
       case RemoteKey.up when _gridNode.hasFocus || _letterNode.hasFocus:
         _barNode.requestFocus();
       case RemoteKey.down when _barNode.hasFocus:
-        _gridNode.requestFocus();
+        if (_hasStop) {
+          _gridNode.requestFocus();
+        }
       case RemoteKey.right when _gridNode.hasFocus && _hasLetters:
         _letterNode.requestFocus();
       case RemoteKey.left when _letterNode.hasFocus:

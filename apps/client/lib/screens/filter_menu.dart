@@ -105,7 +105,8 @@ class _FilterGroupListState extends State<_FilterGroupList> {
   Widget build(BuildContext context) => widget.group.isFromServer
       ? LoadView(
           load: () => widget.options.get(widget.group),
-          builder: (context, options) => options.isEmpty ? MessagePanel(message: t('filter_nothing')) : _list(options),
+          builder: (context, options) =>
+              options.isEmpty ? MessagePanel(message: t('filter_nothing'), isFocused: true) : _list(options),
         )
       : _list([
           for (final choice in FilterChoice.of(widget.group))

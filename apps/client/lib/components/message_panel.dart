@@ -22,7 +22,14 @@ class MessagePanel extends StatelessWidget {
         spacing: 20,
         children: [
           if (icon != null) Icon(icon, size: 52, color: Palette.textMuted),
-          Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+          // With nothing to do here, the message itself shows whether the remote is on it.
+          Text(
+            message,
+            style: isFocused || action != null
+                ? TextStyles.heading
+                : TextStyles.heading.copyWith(color: Palette.textMuted),
+            textAlign: TextAlign.center,
+          ),
           if (action case final String action)
             Semantics(
               button: true,

@@ -139,6 +139,26 @@ void main() {
     });
   });
 
+  testWidgets('puts the remote on the buttons above when there is nothing in it', (tester) async {
+    var items = <Object?>[];
+    final ctx = await open(tester, {
+      'GET /Items': (ApiRequest _) => {'Items': items, 'TotalRecordCount': items.length},
+    });
+
+    expect(find.text('Nothing here yet'), findsOneWidget);
+    await ctx.press([down, select]);
+    expect(find.text('Sort'), findsOneWidget);
+    await ctx.back();
+
+    items = [
+      {'Id': 'one', 'Name': 'One', 'Type': 'Movie'},
+    ];
+    await ctx.press([select, down, select]);
+    await ctx.press([down]);
+    expect(highlighted(tester), 'One');
+    await ctx.finish();
+  });
+
   group('letters', () {
     final toLastColumn = [for (var i = 0; i < 6; i++) right];
 

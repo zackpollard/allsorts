@@ -143,7 +143,7 @@ class _ShelvesViewState extends State<ShelvesView> {
 
     final failure = widget.shelves.failure;
     return failure == null
-        ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'))
+        ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'), isFocused: _hasFocus)
         : MessagePanel(
             icon: AppIcons.error,
             message: describeError(failure),
