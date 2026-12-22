@@ -149,6 +149,7 @@ class PlaybackSettings extends StatelessWidget {
             final int channels => '${channels - 1}.1',
           },
         ),
+        SettingRow.flag(device.areChannelsForAll, label: t('audio_channels_for_all')),
         codecRow(device.convertedVideoCodec, capabilities.segmentVideoCodecs, label: t('converted_video')),
         codecRow(device.convertedAudioCodec, capabilities.segmentAudioCodecs, label: t('converted_audio')),
       ],

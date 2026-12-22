@@ -80,6 +80,7 @@ class DevicePreferences {
       maxBitrateAway = Setting.limit(store, 'max_bitrate_away'),
       pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
       maxAudioChannels = Setting.limit(store, 'max_audio_channels'),
+      areChannelsForAll = Setting.flag(store, 'max_audio_channels_for_all', initial: false),
       maxConvertedWidth = Setting.limit(store, 'max_converted_width'),
       isWidthForAll = Setting.flag(store, 'max_width_for_all', initial: false),
       convertedVideoCodec = Setting.text(store, 'converted_video_codec'),
@@ -110,6 +111,9 @@ class DevicePreferences {
 
   /// Null for as many as the device can handle.
   final Setting<int?> maxAudioChannels;
+
+  /// Whether [maxAudioChannels] also holds for sound that would not need converting.
+  final Setting<bool> areChannelsForAll;
 
   /// Null leaves the size as it is.
   final Setting<int?> maxConvertedWidth;

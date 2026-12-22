@@ -21,6 +21,7 @@ const _rateMargin = 1;
 class ConversionChoices {
   const ConversionChoices({
     this.maxAudioChannels,
+    this.areChannelsForAll = false,
     this.maxWidth,
     this.isWidthForAll = false,
     this.videoCodec,
@@ -30,6 +31,7 @@ class ConversionChoices {
 
   ConversionChoices.of(DevicePreferences device)
     : maxAudioChannels = device.maxAudioChannels.value,
+      areChannelsForAll = device.areChannelsForAll.value,
       maxWidth = device.maxConvertedWidth.value,
       isWidthForAll = device.isWidthForAll.value,
       videoCodec = device.convertedVideoCodec.value,
@@ -37,6 +39,9 @@ class ConversionChoices {
       drawnIn = device.drawnInSubtitles.value;
 
   final int? maxAudioChannels;
+
+  /// Whether sound with more channels is converted as well, instead of only keeping converted sound below the limit.
+  final bool areChannelsForAll;
   final int? maxWidth;
 
   /// Whether wider files are converted as well, instead of only keeping converted ones below the limit.
@@ -58,11 +63,14 @@ bool canPlaySound(
   MediaStream audio,
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
-}) => isKnownSound(audio, capabilities) && (audio.channels ?? 0) <= findMaxChannels(capabilities, choices);
+}) => isKnownSound(audio, capabilities) && (audio.channels ?? 0) <= _findMaxChannelsAsIs(capabilities, choices);
 
-/// How many channels the device gets at most.
+/// How many channels the sound has at most that the server converts.
 int findMaxChannels(PlaybackCapabilities capabilities, ConversionChoices choices) =>
     _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+
+int _findMaxChannelsAsIs(PlaybackCapabilities capabilities, ConversionChoices choices) =>
+    choices.areChannelsForAll ? findMaxChannels(capabilities, choices) : capabilities.maxAudioChannels;
 
 bool isKnownSound(MediaStream audio, PlaybackCapabilities capabilities) =>
     capabilities.audioCodecs.contains(audio.codec?.toLowerCase());
@@ -236,7 +244,7 @@ DeviceProfile mapDeviceProfile(
       ],
       CodecProfile.of(
         type: CodecType.videoAudio,
-        conditions: [atMost(ProfileConditionValue.audioChannels, maxAudioChannels)],
+        conditions: [atMost(ProfileConditionValue.audioChannels, _findMaxChannelsAsIs(capabilities, choices))],
       ),
     ],
     subtitleProfiles: [

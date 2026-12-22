@@ -48,6 +48,7 @@
   "ask_who": "Ask who is watching at the start",
   "audio": "Audio",
   "audio_channels": "Audio channels",
+  "audio_channels_for_all": "Convert sound with more channels too",
   "audio_language": "Preferred audio language",
   "audiobooks": "Audiobooks",
   "authors": "Authors",

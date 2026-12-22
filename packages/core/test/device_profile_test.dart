@@ -37,4 +37,23 @@ void main() {
       expect((music.audioCodec, music.maxAudioChannels), ('aac', '2'));
     });
   }
+
+  for (final (name, choices, isPlayed, limit) in [
+    ('a limit for converted sound leaves the rest alone', const ConversionChoices(maxAudioChannels: 2), true, '6'),
+    (
+      'a limit for all sound has it converted',
+      const ConversionChoices(maxAudioChannels: 2, areChannelsForAll: true),
+      false,
+      '2',
+    ),
+    ('without a limit there is nothing to hold for all', const ConversionChoices(areChannelsForAll: true), true, '6'),
+  ]) {
+    test(name, () {
+      final profile = mapDeviceProfile(_capabilities, maxBitrate: 8000000, choices: choices);
+
+      final rule = profile.codecProfiles.singleWhere((rule) => rule.type == CodecType.videoAudio);
+      expect(rule.conditions.single.value, limit);
+      expect(canPlaySound(_sound(codec: 'ac3', channels: 6), _capabilities, choices: choices), isPlayed);
+    });
+  }
 }

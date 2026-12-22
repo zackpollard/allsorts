@@ -111,8 +111,10 @@ void main() {
       await ctx.shoot('converting');
       await ctx.choose('Largest picture');
       await ctx.choose('1080p');
+      await ctx.choose('Convert sound with more channels too');
 
       expect(ctx.services.preferences.maxConvertedWidth.value, 1920);
+      expect(ctx.services.preferences.areChannelsForAll.value, isTrue);
       await ctx.finish();
     });
   });
