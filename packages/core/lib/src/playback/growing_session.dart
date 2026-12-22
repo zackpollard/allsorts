@@ -113,9 +113,8 @@ class GrowingSession implements PlayerSession {
       return last;
     }
 
-    final sinceGrown = _now().difference(_arrivals.last.at);
-    final waited = sinceGrown < growingListLifetime ? sinceGrown : growingListLifetime;
-    return last + list.longest * (waited.inSeconds ~/ list.longest.inSeconds);
+    final waited = _now().difference(_arrivals.last.at).inSeconds.clamp(0, growingListLifetime.inSeconds);
+    return last + list.longest * (waited ~/ list.longest.inSeconds);
   }
 
   /// The newest there is on the server. Where [reach] goes on for the timeline, this stands still as soon as the
@@ -129,7 +128,7 @@ class GrowingSession implements PlayerSession {
     }
 
     _readOnceOlderThan(growingListQuickLifetime);
-    if (list == null || newest == null || _now().difference(_readAt!) > growingListLifetime) {
+    if (list == null || newest == null || _isOver(growingListLifetime, since: _readAt)) {
       return null;
     }
 
@@ -324,8 +323,10 @@ class GrowingSession implements PlayerSession {
       final since = askedAt ??= _now();
       await _readQuietly();
       // Players may start near the end of what they see at first, so they do not see all of it at first.
-      final isNew = _now().difference(since) < growingHoldBack;
-      return list.write(first: first, limit: isNew ? growingStartPieces : null);
+      return list.write(
+        first: first,
+        limit: _isOver(growingHoldBack, since: since) ? null : growingStartPieces,
+      );
     });
     await _open(uri, base: list.startOf(first));
   }
@@ -397,9 +398,15 @@ class GrowingSession implements PlayerSession {
   }
 
   void _readOnceOlderThan(Duration age) {
-    if (_triedAt == null || _now().difference(_triedAt!) >= age) {
+    if (_isOver(age, since: _triedAt)) {
       unawaited(_readQuietly());
     }
+  }
+
+  /// Also once the clock of the device was put back, because then nobody knows how long ago anything was.
+  bool _isOver(Duration span, {required DateTime? since}) {
+    final now = _now();
+    return since == null || since.isAfter(now) || now.difference(since) >= span;
   }
 
   Future<void> _read() => _reading ??= _readList().whenComplete(() => _reading = null);
@@ -411,11 +418,16 @@ class GrowingSession implements PlayerSession {
     _triedAt = _now();
     final list = _list ??= GrowingList(_findList(await _relay.read(_uri)));
     final before = list.length;
-    final since = _readAt;
+    final last = _readAt;
     list.read(await _relay.read(list.uri));
     final now = _readAt = _now();
+    // After the clock was put back, everything starts anew, with what is there as if it had just come.
+    final since = last != null && last.isAfter(now) ? null : last;
+    if (since == null) {
+      _arrivals.clear();
+    }
     final grown = list.length - before;
-    if (grown > Duration.zero) {
+    if (grown > Duration.zero || (since == null && list.count > 0)) {
       _arrivals.add((at: _guessArrival(grown, after: since, before: now), length: list.length));
       while (_arrivals.length > 1 && now.difference(_arrivals[1].at) > growingPaceSpan) {
         _arrivals.removeAt(0);

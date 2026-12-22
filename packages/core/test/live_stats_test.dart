@@ -360,6 +360,22 @@ void main() {
       expect(ctx.last.behindLive, isNull);
     });
 
+    test('carries on when the clock of the device is put back', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(60);
+      final before = ctx.behind.last;
+
+      ctx.now = ctx.now.subtract(const Duration(hours: 1));
+      await ctx.look();
+      expect(ctx.last.behindLive, isNull);
+      await ctx.lookFor(30);
+      expect(ctx.behind, everyElement(closeTo(before, 3)));
+      await ctx.lookFor(20, comesIn: 0);
+
+      expect(ctx.behind.last, 0);
+    });
+
     test('is unknown once nothing more will come', () async {
       final ctx = _Context()..relay.isComplete = true;
       await ctx.start();

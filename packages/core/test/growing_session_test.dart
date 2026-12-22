@@ -99,6 +99,18 @@ void main() {
     expect(await ctx.listed(), [for (var i = 0; i < 40; i++) i]);
   });
 
+  test('does not hide the end again when the clock of the device is put back', () async {
+    final ctx = _Context();
+    await ctx.session(from: Duration.zero).prepare();
+    await ctx.listed();
+    ctx.now = ctx.now.add(growingHoldBack);
+    expect(await ctx.listed(), hasLength(40));
+
+    ctx.now = ctx.now.subtract(const Duration(hours: 1));
+
+    expect(await ctx.listed(), hasLength(40));
+  });
+
   test('goes to another point with a new player, and counts on from there', () async {
     final ctx = _Context();
     final sut = ctx.session();
@@ -200,6 +212,17 @@ void main() {
         expect(ctx.player.current.log, expected);
       });
     }
+
+    test('knows how far a jump gets when the clock of the device was put back', () async {
+      final ctx = _Context();
+      final sut = await playing(ctx);
+      await sut.seek(at(60));
+      expect(sut.farthest, at(108));
+
+      ctx.now = ctx.now.subtract(const Duration(hours: 1));
+
+      expect(sut.farthest, at(108));
+    });
 
     test('goes back to the end after a jump while paused', () async {
       final ctx = _Context();
