@@ -12,6 +12,7 @@ import 'i18n.dart';
 import 'input/front_screen.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
+import 'screens/exit_dialog.dart';
 import 'screens/home_shell.dart';
 import 'screens/music/music_sign.dart';
 import 'screens/people_screen.dart';
@@ -117,8 +118,9 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
       return true;
     }
 
-    if (!await _navigator.currentState!.maybePop()) {
-      unawaited(widget.services.platform.exit());
+    final navigator = _navigator.currentState!;
+    if (!await navigator.maybePop() && navigator.mounted) {
+      unawaited(confirmExit(navigator.context));
     }
     return true;
   }

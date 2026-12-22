@@ -171,6 +171,39 @@ void main() {
     });
   });
 
+  group('Back asks before closing', () {
+    Future<void> expectQuestion(TestContext ctx) async {
+      await ctx.back();
+      expect(find.text('Close Allsorts?'), findsOneWidget);
+      expect(ctx.platform.exits, 0);
+      await ctx.back();
+      expect(find.text('Close Allsorts?'), findsNothing);
+      expect(ctx.platform.exits, 0);
+      await ctx.finish();
+    }
+
+    testWidgets('while the first screen still loads', (tester) async {
+      final ctx = TestContext(tester, {'GET /UserViews': Completer<Object?>()});
+      await ctx.start();
+
+      await expectQuestion(ctx);
+    });
+
+    testWidgets('when the server is away', (tester) async {
+      final ctx = TestContext(tester, {'GET /UserViews': const ServerUnreachable('')});
+      await ctx.start();
+
+      await expectQuestion(ctx);
+    });
+
+    testWidgets('where a server is chosen', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(isSignedIn: false);
+
+      await expectQuestion(ctx);
+    });
+  });
+
   group('library', () {
     testWidgets('loads further pages while moving down', (tester) async {
       final ctx = TestContext(tester, const {});

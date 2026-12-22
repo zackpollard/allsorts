@@ -258,8 +258,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - There is always something highlighted, also while a page loads, when it is empty, and when loading failed. Coming back to a page puts it on what was opened from there.
 - Whatever failed to load says why, and OK tries again. Rows try again by themselves while the server cannot be reached.
+- Back never closes the client by itself. Where there is nothing left to go back to, it asks first.
 
-**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back.
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Press back on every screen until it asks, also on "Who's watching?".
 
 ### NAV-4: the search
 
