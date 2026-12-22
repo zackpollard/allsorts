@@ -16,6 +16,7 @@ import 'chapters.dart';
 import 'connection.dart';
 import 'last_played.dart';
 import 'offers.dart';
+import 'planner.dart';
 import 'play_queue.dart';
 import 'playback.dart';
 import 'playback_director.dart';
@@ -465,6 +466,21 @@ class QueuePlayer {
       await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured);
     }
   }
+
+  /// The ways someone can choose from for this video. Empty when there is only one. The broadcast itself cannot be
+  /// paused, so of that the server always makes something.
+  List<Delivery> get deliveries {
+    final policy = _profile.policy;
+    final isFile = !playback.state.value.isGrowing;
+    final helped = [
+      if (isFile && policy?.enablePlaybackRemuxing != false) Delivery.repackaged,
+      if (policy?.enableVideoPlaybackTranscoding != false) Delivery.converted,
+    ];
+    return [if (isFile && helped.isNotEmpty) Delivery.original, ...helped];
+  }
+
+  /// Null has it played in the best way again.
+  Future<void> selectDelivery(Delivery? delivery) => playback.selectDelivery(delivery);
 
   /// A [director] keeps everyone at the same place, and so at the same speed. A broadcast comes in no faster.
   bool get canSetSpeed => director == null && !playback.state.value.isLive;

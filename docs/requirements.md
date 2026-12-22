@@ -195,9 +195,10 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Files of older kinds play as they are too where the device decodes them: DVD copies, Windows Media, Flash and DivX. What the device is known to refuse goes to the server at once, instead of failing first.
 - Sound with more than two channels is converted to Dolby Digital where the device plays that, because soundbars and receivers often get only stereo from AAC. Music and stereo become AAC. Whoever chose a kind of sound in the settings gets that.
 - The audio track someone picks is the one they hear, also in a file with tracks that the device cannot play.
+- A video that plays badly without an error, such as without sound or in wrong colours, or that does not play at all, can be played another way: "How it is played" under "More", and a button where a failure is explained, offer the original file, repackaged by the server, or converted. That goes for this video only. The original file is then played even when the device should not know it. When a video does not play in the chosen way, it goes on as always. A channel can only be converted, and nobody sees what they may not do.
 - Settings shows what the device said. The playback information shows what the video is and what is on the screen.
 
-**Check:** open "What this TV can play" and compare it with the maker's specifications. Play one video each of HDR10, HDR10+, HLG and Dolby Vision 5, 7 and 8, in HEVC and AV1, and HDR10 in VP9, and compare "On screen" with the file. Play a film with DTS or TrueHD and see that only the sound is converted. In a film with TrueHD, Dolby and a commentary, pick each of them and listen.
+**Check:** open "What this TV can play" and compare it with the maker's specifications. Play one video each of HDR10, HDR10+, HLG and Dolby Vision 5, 7 and 8, in HEVC and AV1, and HDR10 in VP9, and compare "On screen" with the file. Play a film with DTS or TrueHD and see that only the sound is converted. In a film with TrueHD, Dolby and a commentary, pick each of them and listen. During a film, have it repackaged, converted, and played as the original file again, and see each time that it goes on from the same place and that the playback information says so.
 
 ### PLY-9: not blinding anyone in HDR
 

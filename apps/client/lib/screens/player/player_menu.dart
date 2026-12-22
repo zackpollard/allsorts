@@ -215,6 +215,8 @@ class PlayerMenu {
         if (_session.syncPlay.canJoin)
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
         option(_switchPerson, t('switch_person'), AppIcons.switchPerson, _session.account.userName),
+        if (_player.deliveries.isNotEmpty)
+          option(chooseDelivery, t('how_played'), AppIcons.server, _describeDelivery(_playback.chosenDelivery)),
         option(_switchInfo, t('playback_info'), AppIcons.statistics, t(hasInfo() ? 'on' : 'off')),
       ],
     );
@@ -282,6 +284,37 @@ class PlayerMenu {
       await _player.setQuality(choice.value);
     }
   }
+
+  /// For a video that plays badly, or not at all.
+  Future<void> chooseDelivery(BuildContext context) async {
+    final choice = await showOptions(
+      context,
+      title: t('how_played'),
+      selected: (way: _playback.chosenDelivery),
+      options: [
+        for (final way in [null, ..._player.deliveries])
+          Option(
+            value: (way: way),
+            label: _describeDelivery(way),
+            detail: switch (way) {
+              Delivery.repackaged => t('repackaged_detail'),
+              Delivery.converted => t('converted_detail'),
+              _ => null,
+            },
+          ),
+      ],
+    );
+    if (choice != null) {
+      await _player.selectDelivery(choice.value.way);
+    }
+  }
+
+  static String _describeDelivery(Delivery? way) => switch (way) {
+    null => t('automatic'),
+    Delivery.original => t('info_original'),
+    Delivery.repackaged => t('info_repackaged'),
+    Delivery.converted => t('music_converted'),
+  };
 
   Future<void> _choosePictureShape(BuildContext context) => _choose(
     context,

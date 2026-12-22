@@ -24,6 +24,7 @@ class PlaybackRequest {
     required this.subtitleIndex,
     required this.maxBitrate,
     required this.delivery,
+    this.isForced = false,
     this.kind = MediaType.video,
   });
 
@@ -34,6 +35,9 @@ class PlaybackRequest {
   final int? subtitleIndex;
   final int maxBitrate;
   final Delivery delivery;
+
+  /// Whether the original file is played even when the server knows better.
+  final bool isForced;
 }
 
 class PlaybackPlan {
@@ -131,7 +135,7 @@ class PlaybackPlanner {
       throw NoPlayableStream(answer.errorCode);
     }
 
-    if (isOriginal && (source.supportsDirectPlay ?? false)) {
+    if (isOriginal && (request.isForced || (source.supportsDirectPlay ?? false))) {
       final folder = request.kind == MediaType.audio ? 'Audio' : 'Videos';
       return PlaybackPlan(
         uri: _client.resolveWithToken('/$folder/${request.itemId}/stream.${_extension(source)}', {

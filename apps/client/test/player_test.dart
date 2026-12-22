@@ -433,6 +433,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('have the server help with a video that plays badly', (tester) async {
+      final ctx = await play(tester);
+      await open(ctx, 5);
+
+      await ctx.choose('How it is played');
+      await ctx.shoot('how_played');
+      await ctx.choose('Converted by your server');
+
+      final body = ctx.server.to('/Items/e1/PlaybackInfo').last.body! as Map<String, Object?>;
+      expect(body, containsPair('AllowVideoStreamCopy', false));
+      expect(ctx.session.player.playback.chosenDelivery, Delivery.converted);
+      await ctx.finish();
+    });
+
     testWidgets('choose another version, from the same place', (tester) async {
       final other = {
         ...(_newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
@@ -535,6 +549,35 @@ void main() {
 
     expect(find.byType(PlayerScreen), findsNothing);
     expect(ctx.platform.player.sessions, isEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('offers another way to play a video that does not play', (tester) async {
+    final source = {
+      ...(_newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
+      'TranscodingUrl': '/videos/e1/master.m3u8',
+    };
+    final ctx = await play(
+      tester,
+      answers: {
+        'POST /Items/e1/PlaybackInfo': {
+          'PlaySessionId': 'p',
+          'MediaSources': [source],
+        },
+      },
+    );
+    for (var way = 0; way < Delivery.values.length; way++) {
+      ctx.platform.player.sessions.last.sink.add(const PlayerFailed('no'));
+      await ctx.settle();
+    }
+    expect(find.text("This video can't be played"), findsOneWidget);
+    await ctx.shoot('unplayable');
+
+    await ctx.press([right, select]);
+    await ctx.choose('Repackaged by your server');
+
+    expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+    expect(ctx.session.player.playback.chosenDelivery, Delivery.repackaged);
     await ctx.finish();
   });
 

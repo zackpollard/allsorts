@@ -193,6 +193,9 @@ class Playback {
   bool _isPauseWanted = false;
 
   Delivery _delivery = Delivery.original;
+
+  /// How someone wants to have this video played. Null for whatever plays best.
+  Delivery? _wanted;
   _HdrLook _look = _HdrLook.unknown;
 
   /// How much of the video was seen since it was opened, last moved, or last checked for HDR.
@@ -281,6 +284,7 @@ class Playback {
         findOwnVersion(item) ??
         (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
     _look = _HdrLook.unknown;
+    _wanted = null;
     _beginAtBest(item, chosen);
     _measuredBitrate = measuredBitrate;
     _cutAt = null;
@@ -322,6 +326,10 @@ class Playback {
 
   /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
   Delivery _firstDelivery(BaseItemDto? item, MediaSourceInfo? source) {
+    if (_wanted case final Delivery wanted) {
+      return wanted;
+    }
+
     if (_look == _HdrLook.unknown && (_ranges?.isPale(source) ?? false)) {
       _look = _keptPale.contains(source?.id) ? _HdrLook.accepted : _HdrLook.converted;
     }
@@ -721,10 +729,25 @@ class Playback {
   /// How a picture that is not as wide as the screen is shown, now and in the videos that follow.
   void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
 
+  /// How someone chose to have this video played. Null when nobody did, and when it did not play that way.
+  Delivery? get chosenDelivery => _delivery == _wanted ? _wanted : null;
+
+  /// Has this video played in one way from the same place, or in whatever way is best. Where that fails, it goes on as
+  /// always.
+  Future<void> selectDelivery(Delivery? delivery) {
+    _wanted = delivery;
+    // Whoever chooses for themselves gets the colours that come with it.
+    _look = delivery == null ? _HdrLook.unknown : _HdrLook.accepted;
+    _beginAtBest(state.value.item, state.value.source);
+    return _open();
+  }
+
   /// Null plays the best the device can, or else the [measuredBitrate] of the line.
   Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
     _measuredBitrate = measuredBitrate;
     _set(maxBitrate: () => maxBitrate);
+    // The file has the quality it has.
+    _wanted = _wanted == Delivery.original ? null : _wanted;
     if (_look == _HdrLook.asMade) {
       _look = _HdrLook.unknown;
     }
@@ -978,6 +1001,7 @@ class Playback {
           subtitleIndex: current.subtitleIndex,
           maxBitrate: _bitrateLimit,
           delivery: _delivery,
+          isForced: chosenDelivery == Delivery.original,
         ),
         isStale,
       );

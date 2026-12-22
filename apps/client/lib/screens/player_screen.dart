@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../components/button_row.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
@@ -470,6 +471,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           message: _describe(state.problem),
           onRetry: () => unawaited(_player.unpause()),
           isOdd: state.problem == PlaybackProblem.unplayable,
+          otherActions: [
+            if (state.problem == PlaybackProblem.unplayable && _player.deliveries.isNotEmpty)
+              RowAction(label: t('play_another_way'), onSelect: () => unawaited(_openMenu(_menu.chooseDelivery))),
+          ],
         ),
       );
     }

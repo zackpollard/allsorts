@@ -1963,6 +1963,96 @@ void main() {
     });
   });
 
+  group('selectDelivery', () {
+    Future<TestContext> play({bool isDirect = true}) async {
+      final ctx = TestContext(isDirect: isDirect);
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+      return ctx;
+    }
+
+    for (final (delivery, isCopied) in [(Delivery.repackaged, true), (Delivery.converted, false)]) {
+      test('has the server make it ${delivery.name}, from the same place', () async {
+        final ctx = await play();
+
+        await ctx.sut.selectDelivery(delivery);
+
+        expect(ctx.player.current.isConverted, isTrue);
+        expect(ctx.player.current.log, contains('seek 60'));
+        expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('AllowVideoStreamCopy', isCopied));
+        expect(ctx.sut.chosenDelivery, delivery);
+        expect(ctx.notices, isEmpty);
+      });
+    }
+
+    test('plays the original file whatever the server says about it', () async {
+      final ctx = await play(isDirect: false);
+      expect(ctx.player.current.isConverted, isTrue);
+
+      await ctx.sut.selectDelivery(Delivery.original);
+
+      expect(ctx.player.current.uri.path, '/Videos/item1/stream.mov');
+      expect(ctx.sut.state.value.method, PlayMethod.directPlay);
+    });
+
+    test('goes on as always when it does not play that way, and says so', () async {
+      final ctx = await play();
+      ctx.player.failures.add('no');
+
+      await ctx.sut.selectDelivery(Delivery.original);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.sut.chosenDelivery, isNull);
+      expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
+    });
+
+    test('goes back to what is best', () async {
+      final ctx = await play();
+      await ctx.sut.selectDelivery(Delivery.converted);
+
+      await ctx.sut.selectDelivery(null);
+
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.sut.chosenDelivery, isNull);
+    });
+
+    test('holds for this video only', () async {
+      final ctx = await play();
+      await ctx.sut.selectDelivery(Delivery.converted);
+
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.player.current.isConverted, isFalse);
+    });
+
+    test('gives way to a quality, which the original file does not have', () async {
+      final ctx = await play(isDirect: false);
+      await ctx.sut.selectDelivery(Delivery.original);
+
+      await ctx.sut.setMaxBitrate(4000000);
+
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.sut.chosenDelivery, isNull);
+    });
+
+    test('keeps the pale colours of a file that someone wants as it is', () async {
+      final ctx = TestContext(
+        ranges: ShownRanges(MemoryStore(), software: '1'),
+        video: const {'Codec': 'h264', 'VideoRange': 'HDR', 'VideoRangeType': 'HDR10'},
+      );
+      ctx.player.shownRange = VideoRangeType.sdr;
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.selectDelivery(Delivery.original);
+      for (var second = 0; second < 5; second++) {
+        await ctx.advance(const Duration(seconds: 1));
+      }
+
+      expect(ctx.player.current.isConverted, isFalse);
+    });
+  });
+
   group('mapDeviceProfile', () {
     test('converts into the segments and limits the device can play', () {
       final profile = mapDeviceProfile(testCapabilities, maxBitrate: 8000000);

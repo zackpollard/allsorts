@@ -950,6 +950,29 @@ void main() {
     });
   });
 
+  group('the ways to play a video', () {
+    for (final (name, policy, ways) in [
+      ('are all of them', const <String, Object?>{}, Delivery.values),
+      (
+        'leave out what someone may not have converted',
+        const {'EnableVideoPlaybackTranscoding': false},
+        [Delivery.original, Delivery.repackaged],
+      ),
+      (
+        'are none when only the file is left',
+        const {'EnableVideoPlaybackTranscoding': false, 'EnablePlaybackRemuxing': false},
+        const <Delivery>[],
+      ),
+    ]) {
+      test(name, () async {
+        final ctx = TestContext()..profile.user.value = UserDto({'Policy': policy});
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(ctx.sut.deliveries, ways);
+      });
+    }
+  });
+
   group('the quality', () {
     test('holds from now on, for where this device is', () async {
       final ctx = TestContext();
