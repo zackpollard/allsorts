@@ -70,6 +70,34 @@ void main() {
     expect(chosen, ['new', 'a']);
   });
 
+  testWidgets('stays on the choice in force when others come before it, and in view', (tester) async {
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final page = GlobalKey();
+    String? kept;
+    Widget newList(List<String> labels) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: OptionList(
+        key: page,
+        isAutofocused: true,
+        selected: 'comedy',
+        options: [for (final label in labels) Option(value: label, label: label)],
+        onSelect: (option) => kept = option.value,
+      ),
+    );
+    await tester.pumpWidget(newList(['all', 'comedy']));
+    await tester.pump();
+
+    await tester.pumpWidget(newList(['all', for (var i = 0; i < 30; i++) 'a$i', 'comedy']));
+    await tester.pump();
+    expect(find.text('comedy').hitTestable(), findsOneWidget);
+    await tester.sendKeyEvent(select);
+
+    expect(kept, 'comedy');
+  });
+
   testWidgets('keeps the choices it has when the request fails', (tester) async {
     final update = Completer<List<Option<int>>>();
     final (_, choice) = await open(tester, update.future);

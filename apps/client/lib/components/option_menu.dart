@@ -140,12 +140,18 @@ class _OptionListState<T> extends State<OptionList<T>> {
   @override
   void didUpdateWidget(OptionList<T> old) {
     super.didUpdateWidget(old);
-    // Someone who has not moved yet is offered whatever comes first now.
-    _index = followHighlight(
-      _index,
-      from: [for (final option in _hasMoved ? old.options : widget.options) option.label],
-      to: [for (final option in widget.options) option.label],
-    );
+    final before = _index;
+    // Someone who has not moved yet is offered the choice in force, or whatever comes first now.
+    _index = _hasMoved
+        ? followHighlight(
+            _index,
+            from: [for (final option in old.options) option.label],
+            to: [for (final option in widget.options) option.label],
+          )
+        : _selectedIndex;
+    if (_index != before) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+    }
   }
 
   @override
