@@ -267,6 +267,8 @@ void main() {
       ('text/one.xhtml', '/images/a.png', 'images/a.png', null),
       ('one.xhtml', '../../a.png', 'a.png', null),
       ('one.xhtml', '100%.png', '100%.png', null),
+      ('one.xhtml', 'caf%E9.png', 'café.png', null),
+      ('one.xhtml', 'é%20%C3%A9%2.png', 'é é%2.png', null),
     ]) {
       test('follows $reference from $base', () {
         expect(resolveReference(base, reference), (path: path, anchor: anchor));

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'book_style.dart';
 import 'markup.dart';
@@ -140,13 +141,15 @@ BookChapter readChapter(MarkupElement document, {required String path, BookStyle
   return (path: parts.join('/'), anchor: anchor);
 }
 
-String _decode(String text) {
-  try {
-    return Uri.decodeComponent(text);
-  } on ArgumentError {
-    return text;
-  }
-}
+final _escapes = RegExp('(?:%[0-9a-fA-F]{2})+');
+
+/// Old tools escape the bytes of old encodings, and only some of the letters.
+String _decode(String text) => text.replaceAllMapped(
+  _escapes,
+  (match) => decodeText(
+    Uint8List.fromList([for (final byte in match[0]!.split('%').skip(1)) int.parse(byte, radix: 16)]),
+  ),
+);
 
 /// How text looks where the reader is, handed down from tag to tag.
 class _Look {
