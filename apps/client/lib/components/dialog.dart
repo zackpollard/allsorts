@@ -26,15 +26,16 @@ Future<void> tell(BuildContext context, {required String title, String? detail})
     askQuestion<void>(context, title: title, detail: detail, answers: [(t('ok'), null)]);
 
 /// Holds the screen until the server has answered, so that nothing is pressed twice.
-/// Give it a [text] when that can take long.
-Future<T> holdWhile<T>(BuildContext context, Future<T> work, {String? text}) async {
+/// Give it a [text] when that can take long, and [onBack] when someone may not want to wait for it: Back then ends
+/// the wait with what that returns.
+Future<T> holdWhile<T>(BuildContext context, Future<T> work, {String? text, T Function()? onBack}) async {
   final navigator = Navigator.of(context);
   final route = PageRouteBuilder<void>(
     opaque: false,
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
     pageBuilder: (_, _, _) => PopScope(
-      canPop: false,
+      canPop: onBack != null,
       child: ColoredBox(
         color: text == null ? Palette.clear : Palette.scrim,
         child: Center(
@@ -50,12 +51,12 @@ Future<T> holdWhile<T>(BuildContext context, Future<T> work, {String? text}) asy
       ),
     ),
   );
-  unawaited(navigator.push(route));
+  final end = navigator.push(route);
   try {
-    return await work;
+    return await (onBack == null ? work : Future.any([work, end.then((_) => onBack())]));
   } finally {
     // The screens may have started over for someone else meanwhile.
-    if (navigator.mounted) {
+    if (navigator.mounted && route.isActive) {
       navigator.removeRoute(route);
     }
   }

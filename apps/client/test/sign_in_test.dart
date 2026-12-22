@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
@@ -213,6 +215,24 @@ void main() {
       expect(ctx.services.accounts.active.value?.token, 't1');
       await ctx.finish();
     });
+  });
+
+  testWidgets('looking for a server can be called off, whatever comes of it', (tester) async {
+    final looking = Completer<Object?>();
+    final ctx = TestContext(tester, {'GET /UserViews': _silence, 'GET /System/Info/Public': looking});
+    await ctx.start();
+    await ctx.press([right, select]);
+    expect(find.textContaining('Looking for'), findsOneWidget);
+
+    await ctx.back();
+    expect(find.textContaining('Looking for'), findsNothing);
+    expect(find.text("Can't reach your server"), findsOneWidget);
+    looking.complete(_newInfo(id: 's2', name: 'Cabin'));
+    await ctx.settle();
+
+    expect(find.text("Can't reach your server"), findsOneWidget);
+    expect(find.textContaining('Cabin'), findsNothing);
+    await ctx.finish();
   });
 
   group('a server that does not answer at first', () {

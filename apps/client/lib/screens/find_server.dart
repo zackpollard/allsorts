@@ -26,8 +26,13 @@ Future<String?> enterAddress(BuildContext context, {String initial = '', String 
 Future<ServerInfo?> findServer(BuildContext context, Account account) async {
   final names = {'server': account.serverName, 'address': '${account.baseUrl}'};
   while (context.mounted) {
-    final server = await holdWhile(context, _look(context, account), text: t('server_looking', names));
-    if (!context.mounted) {
+    final (:server, :hasLeft) = await holdWhile(
+      context,
+      _look(context, account).then((server) => (server: server, hasLeft: false)),
+      text: t('server_looking', names),
+      onBack: () => (server: null, hasLeft: true),
+    );
+    if (hasLeft || !context.mounted) {
       return null;
     }
 
