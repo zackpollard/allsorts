@@ -83,6 +83,54 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** with 14 libraries, move to the last one and back.
 
+## Titles and lists
+
+### TTL-1: choose before playing
+
+- A film or episode with several versions, audio tracks or subtitles offers them on its page. What nobody chose is left to the server, which knows the languages of the person.
+- Each version has tracks and a resume point of its own. Choosing another one forgets the tracks that were chosen, and "Resume" goes on where that version was left.
+- The page starts with the version that was watched last.
+
+**Check:** take a film in two versions with several tracks each. Choose a track, then the other version, and play. Leave it halfway, open the page again, and see that both the version and the place are right.
+
+### TTL-2: the menu of a title
+
+- Holding OK on a title opens its menu, wherever that title is shown. It opens at once and fills up when the server has said what is allowed.
+- It only offers what this person may do with this kind of title. When the server refuses all the same, the client says so and nothing on the screen changes.
+- After a change every page and row shows it, also those further back, and the highlight stays where it was. When the title itself is gone, the highlight goes to the one after it.
+
+**Check:** hold OK on a film, a series, an episode, a person and a playlist, as an administrator and as someone who may only watch. Mark something as watched from a row and go back to the home screen.
+
+### TTL-3: deleting
+
+- Asks first, with the name of what goes and how many files that is. The highlight starts on "Keep".
+- The server deletes every version of a film together, so the question says so.
+- The page of what was deleted closes by itself.
+
+**Check:** delete a film with two versions from its own page. Press OK twice without looking and see that it is still there.
+
+### TTL-4: episodes that are not there
+
+- Missing episodes are marked, with the day they come out when that is still to come. They cannot be played, and are skipped when a series plays on.
+- A series whose first episodes are missing starts at the first one that is there.
+
+**Check:** open a series with a gap in a season and an episode that has not aired yet. Play the episode before the gap to its end.
+
+### TTL-5: playlists
+
+- Playing starts at the chosen entry and goes on in the order of the list.
+- The same title can be in a list more than once. Moving or removing one of them leaves the others alone. The server cannot tell them apart, so the client writes the whole list in that case.
+- Entries are moved with the arrow keys. Back puts the entry where it came from.
+- Someone who can see a list but not change it is not offered any changes. Only its maker can share it with people one by one.
+
+**Check:** put a song in a list twice, move the second one to the top and remove the first. Share a private list with one person, let them change it, then take that back.
+
+### TTL-6: collections
+
+- What is in a collection is shown and played in the order of the collection. When there are several kinds of titles, each has a row of its own.
+
+**Check:** give a collection an order of its own in the web client, with films and a series. Look at it and play it.
+
 ## Around the titles
 
 ### ENV-1: the screensaver
