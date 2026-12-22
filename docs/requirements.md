@@ -385,6 +385,14 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** search for part of a title from a library that does not have it, then everywhere. Switch to someone else and see that the earlier searches are theirs.
 
+### NAV-5: names that are too long
+
+- A name that does not fit under its card ends in dots. Under the card with the highlight it runs past once someone has rested there for a second: slowly to its end, where it waits a moment, and back to its start. After that it is still again. The line below it, such as the name of an episode, does the same.
+- Only what does not fit moves, and only under that one card. A name starts where it is read from: one in Arabic at the right, also in an app in English.
+- Nothing moves with a screen reader, or when the device asks for less movement.
+
+**Check:** rest on a film with a long name in a row and in a library, and read it to its end. Go to the next card halfway: the first one shows its start again. Stay on a card for a minute and see that nothing moves any more. Do the same with the screen reader on.
+
 ## Titles and lists
 
 ### TTL-1: choose before playing

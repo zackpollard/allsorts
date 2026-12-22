@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
 import 'focus_frame.dart';
+import 'running_text.dart';
 
 /// A picture with a name under it, as every row and grid shows its things.
 class PictureCard extends StatelessWidget {
@@ -58,13 +59,11 @@ class PictureCard extends StatelessWidget {
 
   List<Widget> _text() => [
     const SizedBox(height: 12),
-    Text(
-      title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyles.small.copyWith(color: isFocused ? Palette.text : Palette.textMuted),
-    ),
-    if (detail case final String detail)
-      Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small.copyWith(fontSize: 13)),
+    _line(title, TextStyles.small.copyWith(color: isFocused ? Palette.text : Palette.textMuted)),
+    if (detail case final String detail) _line(detail, TextStyles.small.copyWith(fontSize: 13)),
   ];
+
+  Widget _line(String text, TextStyle style) => isFocused
+      ? RunningText(text, style: style)
+      : Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
 }

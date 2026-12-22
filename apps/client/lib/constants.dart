@@ -27,6 +27,16 @@ const spinnerDelay = Duration(milliseconds: 400);
 /// How long after the last press something counts as chosen rather than passed over.
 const restDelay = Duration(milliseconds: 250);
 
+/// How long someone rests on a name that is too long before it runs past.
+const runDelay = Duration(seconds: 1);
+
+/// Units of the canvas a second. Slow enough to read along.
+const runSpeed = 45;
+
+/// How long the end of the name stays, and how long the way back takes.
+const runPause = Duration(milliseconds: 1200);
+const runReturn = Duration(milliseconds: 500);
+
 /// How many repeats of a held key it takes to move in larger steps.
 const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
