@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/artwork_image.dart';
 import '../../components/observe.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -77,7 +78,12 @@ class _TimelineState extends State<Timeline> {
                   hasFocus: _hasFocus,
                   bubble: target == null
                       ? null
-                      : _Bubble(text: _describePlace(target, now), position: target, previews: previews),
+                      : _Bubble(
+                          text: _describePlace(target, now),
+                          picture: previews == null
+                              ? _pictureOf(_chapterAt(target))
+                              : SeekPreviewImage(previews: previews, position: target),
+                        ),
                 ),
               ),
               SizedBox(
@@ -114,12 +120,24 @@ class _TimelineState extends State<Timeline> {
       return t('live');
     }
 
-    final chapters = widget.player.chapters.value;
     return [
       widget.programme == null ? formatClock(target) : formatTime(now.subtract(_playback.reach.value - target)),
-      ?chapters.elementAtOrNull(max(0, chapters.indexAt(target)))?.name,
+      ?_chapterAt(target)?.name,
     ].join('   ');
   }
+
+  Chapter? _chapterAt(Duration place) {
+    final chapters = widget.player.chapters.value;
+    return chapters.elementAtOrNull(max(0, chapters.indexAt(place)));
+  }
+
+  /// Better than nothing for a video without previews.
+  Widget? _pictureOf(Chapter? chapter) => chapter?.picture == null
+      ? null
+      : AspectRatio(
+          aspectRatio: 16 / 9,
+          child: ArtworkImage(artwork: chapter!.picture, width: SeekPreviewImage.width, icon: AppIcons.movie),
+        );
 
   /// A little more than is shown still beats stretching the next size down.
   int _previewPixels(BuildContext context) => (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).ceil();
@@ -250,24 +268,23 @@ class _TrackPainter extends CustomPainter {
       old.cuts.length != cuts.length;
 }
 
-/// What is at the mark: a picture when there is one, and [text].
+/// What is at the mark.
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.text, required this.position, required this.previews});
+  const _Bubble({required this.text, required this.picture});
 
   final String text;
-  final Duration position;
-  final SeekPreviews? previews;
+  final Widget? picture;
 
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     spacing: 8,
     children: [
-      if (previews case final SeekPreviews previews)
+      if (picture case final Widget picture)
         DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(border: Border.all(color: Palette.focus, width: 2)),
-          child: SeekPreviewImage(previews: previews, position: position),
+          child: picture,
         ),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

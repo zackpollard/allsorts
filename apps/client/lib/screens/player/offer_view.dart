@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
@@ -93,7 +94,9 @@ class _NextCard extends StatelessWidget {
               spacing: 3,
               children: [
                 Text(
-                  secondsLeft == null ? t('next_episode') : t('up_next', {'seconds': secondsLeft!}),
+                  secondsLeft == null
+                      ? t('next_episode')
+                      : t('up_next', {'time': formatClock(Duration(seconds: secondsLeft!))}),
                   style: TextStyles.small,
                 ),
                 Text(caption.title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),

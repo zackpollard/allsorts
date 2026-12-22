@@ -9,6 +9,7 @@ import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/spinner.dart';
+import '../components/toasts.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
@@ -54,7 +55,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final List<void Function()> _stops;
   late final StreamSubscription<PlaybackNotice> _notices;
   Timer? _hide;
-  Timer? _noticeEnd;
   Timer? _offerEnd;
   bool _hasControls = true;
   bool _hasInfo = false;
@@ -65,7 +65,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _isScrubbing = false;
   Offer? _lastOffer;
   bool _wasBehind = false;
-  String? _notice;
 
   QueuePhase get _queuePhase => _player.state.value.phase;
 
@@ -138,7 +137,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     unawaited(_notices.cancel());
     _scrubber.cancel();
-    for (final timer in [_hide, _noticeEnd, _offerEnd]) {
+    for (final timer in [_hide, _offerEnd]) {
       timer?.cancel();
     }
     for (final node in [_screen, _timeline, _buttons, _offer]) {
@@ -213,16 +212,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackNotice.speedRefused => t('player_notice_speed'),
   });
 
-  /// Also called by work that outlives the screen.
-  void _say(String text) {
-    if (!mounted) {
-      return;
-    }
-
-    _noticeEnd?.cancel();
-    _noticeEnd = Timer(noticeDuration, () => setState(() => _notice = null));
-    setState(() => _notice = text);
-  }
+  void _say(String text) => _services.toasts.show(Toast(text, subject: 'player'));
 
   /// Sees every key, also those that a menu or a row of buttons keeps to itself.
   bool _onAnyKey(KeyEvent event) {
@@ -399,7 +389,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   onDismiss: _player.dismissOffer,
                 ),
               ),
-            if (_notice case final String notice) _Notice(notice),
             ?_buildCover(state, queue),
           ],
         ),
@@ -438,21 +427,4 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackProblem.notAllowed => t('player_error_not_allowed'),
     _ => t('player_error_unplayable'),
   };
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: Container(
-      margin: const EdgeInsets.only(top: 40),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-      child: Text(text, style: TextStyles.label),
-    ),
-  );
 }

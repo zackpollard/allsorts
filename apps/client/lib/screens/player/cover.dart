@@ -94,6 +94,8 @@ class UpNext extends StatelessWidget {
       return t('still_watching');
     }
 
-    return state.secondsLeft == null ? t('next_episode') : t('up_next', {'seconds': state.secondsLeft!});
+    return state.secondsLeft == null
+        ? t('next_episode')
+        : t('up_next', {'time': formatClock(Duration(seconds: state.secondsLeft!))});
   }
 }
