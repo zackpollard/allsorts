@@ -65,6 +65,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Going up and down stays at the same time, also past programmes of any length.
 - OK on something that is on watches it. On something that comes later it opens its page.
 - What is being recorded asks whether to start at the beginning or live.
+- The play key goes to the highlighted channel, also over a channel that is on, and from the list of channels too. On the channel that is on already it pauses, and carries on.
 - It stays quick with hundreds of channels: only what is on the screen, and a little around it, is asked for.
 - Channels without a guide can be watched like all others.
 - Someone who comes back from a channel finds the highlight on it.

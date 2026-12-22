@@ -2,6 +2,8 @@ import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/channel_list.dart';
 import 'package:client/screens/live_tv/channel_screen.dart';
+import 'package:client/screens/live_tv/guide_view.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -72,26 +74,45 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('the pause key does not change the channel from the list', (tester) async {
-    final ctx = await openList(LiveTvServer(tester));
-
-    await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
-
-    expect(opened(ctx, 2), 0);
-    await ctx.finish();
-  });
-
-  testWidgets('the pause key does not change the channel from the guide', (tester) async {
-    final ctx = await LiveTvServer(tester).open();
+  /// Watches channel 1, with the guide open over it and the remote on that channel.
+  Future<TestContext> openGuide(LiveTvServer server) async {
+    final ctx = await server.open();
     await ctx.press([select]);
     await ctx.settle(controlsTimeout * 1.5);
     await ctx.press([select]);
     await ctx.press([right, right, right, select]);
     expect(find.text(t('channels_all')), findsOneWidget);
+    return ctx;
+  }
 
-    await ctx.press([down, LogicalKeyboardKey.mediaPlayPause]);
+  Future<TestContext> openListOnFirst(LiveTvServer server) async {
+    final ctx = await openList(server);
+    await ctx.press([up]);
+    return ctx;
+  }
 
-    expect(opened(ctx, 2), 0);
-    await ctx.finish();
-  });
+  for (final (name, open) in [('list', openListOnFirst), ('guide', openGuide)]) {
+    testWidgets('the play key goes to the highlighted channel from the $name', (tester) async {
+      final ctx = await open(LiveTvServer(tester));
+
+      await ctx.press([down, LogicalKeyboardKey.mediaPlayPause]);
+
+      expect(opened(ctx, 2), 1);
+      expect(ctx.session.watch.channel.value!.id, 'c2');
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      expect(find.byType(ChannelList), findsNothing);
+      expect(find.byType(GuideView), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('the play key pauses the channel that is on from the $name', (tester) async {
+      final ctx = await open(LiveTvServer(tester));
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+      expect(opened(ctx, 1), 1);
+      await ctx.finish();
+    });
+  }
 }

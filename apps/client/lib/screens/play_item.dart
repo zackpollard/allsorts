@@ -27,11 +27,13 @@ Future<void> playItem(BuildContext context, BaseItemDto item) {
       : session.player.play(item, from: item.resumePosition);
 }
 
-/// For the play key on something highlighted. While music plays, the key belongs to that. Returns whether
-/// it was used.
+/// For the play key on something highlighted. What plays already keeps the key to itself, except that it leads from one
+/// channel to another. Returns whether it was used.
 bool playWithKey(BuildContext context, BaseItemDto item) {
-  if (!SessionScope.of(context).player.isIdle) {
-    return false;
+  final Session(:player, :watch) = SessionScope.of(context);
+  if (!player.isIdle) {
+    final channel = watch.channel.value;
+    return channel != null && channel.id != item.id && playBroadcast(context, item);
   }
 
   if (canReadItem(context, item)) {
