@@ -110,7 +110,13 @@ class PlaybackPlanner {
     }
 
     return PlaybackPlan(
-      uri: _client.resolveWithToken(transcodingUrl),
+      uri: _client.resolveWithToken(transcodingUrl, {
+        // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
+        if (source.liveStreamId != null && !isCopyAllowed) ...{
+          'allowVideoStreamCopy': false,
+          'allowAudioStreamCopy': false,
+        },
+      }),
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
       source: source,

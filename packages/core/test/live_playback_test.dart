@@ -53,4 +53,17 @@ void main() {
 
     expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(2));
   });
+
+  test('has the picture and the sound converted when a channel cannot be played as it is sent', () async {
+    final ctx = TestContext(playbackInfo: _opened);
+    ctx.player.failures.addAll(['unsupported', 'unsupported']);
+
+    await ctx.sut.start(_channel);
+
+    expect(ctx.phase, PlaybackPhase.playing);
+    expect(
+      ctx.player.current.uri.queryParameters,
+      allOf(containsPair('allowVideoStreamCopy', 'false'), containsPair('allowAudioStreamCopy', 'false')),
+    );
+  });
 }
