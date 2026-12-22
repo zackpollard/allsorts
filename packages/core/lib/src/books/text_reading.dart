@@ -93,10 +93,15 @@ class TextReading<P extends TextPage> {
   }
 
   /// Throws [BookException] when there is nothing to read in the whole book, and when the server is away.
-  Future<void> open(BookPlace place) async {
+  Future<void> open(BookPlace place) => _open(place.chapter, (_) => place.offset);
+
+  Future<void> openEntry(ContentsEntry entry) => _open(entry.chapter, (chapter) => chapter.anchors[entry.anchor] ?? 0);
+
+  Future<void> _open(int chapterIndex, int Function(BookChapter chapter) locate) async {
     final attempt = ++_attempt;
     _isTurning = false;
-    final chapter = await _getChapter(place.chapter);
+    final chapter = await _getChapter(chapterIndex);
+    final place = (chapter: chapterIndex, offset: locate(chapter));
     final parts = chapter.parts;
     final part = parts.lastIndexWhere((blocks) => (blocks.firstOrNull?.start ?? 0) <= place.offset);
     final found =
@@ -114,11 +119,6 @@ class TextReading<P extends TextPage> {
     final isThere = found.key.chapter == place.chapter;
     final index = isThere ? found.pages.lastIndexWhere((page) => page.start <= place.offset) : 0;
     _show(found, max(0, index), place: isThere && index >= 0 ? place : null);
-  }
-
-  Future<void> openEntry(ContentsEntry entry) async {
-    final chapter = await _getChapter(entry.chapter);
-    await open((chapter: entry.chapter, offset: chapter.anchors[entry.anchor] ?? 0));
   }
 
   /// Turns a page forward with 1 and back with -1. Returns false at either end of the book, and throws
