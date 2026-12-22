@@ -23,9 +23,9 @@ String formatRuntime(Duration duration) {
 }
 
 /// `20:15`, or `8:15 pm`.
-String formatTime(DateTime time) {
+String formatTime(DateTime time, {bool? is24Hour}) {
   final minutes = time.minute.toString().padLeft(2, '0');
-  if (reading.value.is24Hour) {
+  if (is24Hour ?? reading.value.is24Hour) {
     return '${time.hour.toString().padLeft(2, '0')}:$minutes';
   }
 
@@ -34,7 +34,7 @@ String formatTime(DateTime time) {
 }
 
 /// `22 December 2026`, in the order someone is used to.
-String formatDate(DateTime date) => switch (reading.value.dates) {
+String formatDate(DateTime date, {DateOrder? order}) => switch (order ?? reading.value.dates) {
   DateOrder.monthFirst => t('date_month_first', _partsOf(date)),
   DateOrder.yearFirst => t('date_year_first', _partsOf(date)),
   _ => t('date_day_first', _partsOf(date)),

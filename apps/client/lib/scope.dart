@@ -84,6 +84,8 @@ class Session {
   /// What this person may do, and their settings on the server.
   late final profile = Profile(client: client, logger: _services.logger);
 
+  late final own = OwnAccount(client: client, userId: account.userId);
+
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
 

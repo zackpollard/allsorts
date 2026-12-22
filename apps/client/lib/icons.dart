@@ -63,6 +63,13 @@ abstract final class AppIcons {
   static const stop = IconData(0xe606, fontFamily: _family);
   static const close = IconData(0xe139, fontFamily: _family);
   static const edit = IconData(0xe21a, fontFamily: _family);
+  static const password = IconData(0xe47a, fontFamily: _family);
+  static const lockOpen = IconData(0xe3b0, fontFamily: _family);
+  static const hidePicture = IconData(0xe30d, fontFamily: _family);
+  static const devices = IconData(0xe1cb, fontFamily: _family);
+  static const signOutAll = IconData(0xe4b1, fontFamily: _family);
+  static const display = IconData(0xe687, fontFamily: _family);
+  static const date = IconData(0xe66a, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }

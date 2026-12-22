@@ -1,0 +1,329 @@
+import 'package:client/components/artwork_image.dart';
+import 'package:client/screens/people_screen.dart';
+import 'package:client/screens/settings/approve_device_screen.dart';
+import 'package:client/screens/settings/profile_page.dart';
+import 'package:client/screens/settings/settings_view.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+Map<String, Object?> _newPerson({bool canChange = true, bool isAdministrator = false, String? picture}) => {
+  'Id': 'u1',
+  'Name': 'Zed',
+  'PrimaryImageTag': ?picture,
+  'Policy': {'EnableUserPreferenceAccess': canChange, 'IsAdministrator': isAdministrator},
+  'Configuration': {'DisplayMissingEpisodes': false},
+};
+
+/// Opens a page of the settings by the name it has there.
+Future<TestContext> _open(WidgetTester tester, String page, Map<String, Object?> answers) async {
+  final ctx = TestContext(tester, {'GET /Users/Me': _newPerson(), ...answers});
+  await ctx.start();
+  await ctx.press([up, right, right, down]);
+  expect(find.byType(SettingsView), findsOneWidget);
+  await _choose(ctx, page);
+  return ctx;
+}
+
+/// Goes down to a row and presses it.
+Future<void> _choose(TestContext ctx, String label) async {
+  for (var i = 0; i < 12 && !_isHighlighted(ctx.tester, label); i++) {
+    await ctx.press([down]);
+  }
+  expect(_isHighlighted(ctx.tester, label), isTrue, reason: '$label is out of reach');
+  await ctx.press([select]);
+}
+
+bool _isHighlighted(WidgetTester tester, String label) =>
+    tester.widgetList<Text>(find.text(label)).any((text) => text.style?.color == const Color(0xFF0A0D13));
+
+Future<void> _type(TestContext ctx, String text) async {
+  for (final character in text.split('')) {
+    await ctx.tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+  }
+  await ctx.settle();
+}
+
+/// Types a line and goes to Done, the last key of the last row.
+Future<void> _enter(TestContext ctx, String text) async {
+  await _type(ctx, text);
+  await ctx.press([down, down, down, down, right, right, right, right, select]);
+}
+
+void main() {
+  group('the profile', () {
+    testWidgets('hides what someone may not change', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'GET /Users/Me': _newPerson(canChange: false, picture: 'x')});
+
+      expect(find.text('Zed'), findsOneWidget);
+      expect(find.text('Sign in another device'), findsOneWidget);
+      for (final row in ['Change password', 'Remove password', 'Remove picture', 'Sign out on other devices']) {
+        expect(find.text(row), findsNothing);
+      }
+      await ctx.finish();
+    });
+
+    testWidgets('does not let an administrator go without a password', (tester) async {
+      final ctx = await _open(tester, 'Profile', {
+        'GET /Users/Me': _newPerson(isAdministrator: true),
+        'POST /Users/Password': 204,
+      });
+      expect(find.text('Remove password'), findsNothing);
+
+      await _choose(ctx, 'Change password');
+      await _enter(ctx, 'old');
+      await _enter(ctx, '');
+
+      expect(find.text('An administrator needs a password.'), findsOneWidget);
+      expect(ctx.server.to('/Users/Password'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('changes a password, and asks again for what was mistyped', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 403});
+
+      await _choose(ctx, 'Change password');
+      await _enter(ctx, 'odl');
+      await _enter(ctx, 'new');
+      await _enter(ctx, 'nwe');
+      expect(find.text('Those two were not the same. Try once more.'), findsOneWidget);
+      await _enter(ctx, 'new');
+      await _enter(ctx, 'new');
+      expect(find.text("That wasn't your password. Try once more."), findsOneWidget);
+      ctx.server.answers['POST /Users/Password'] = 204;
+      await _enter(ctx, 'old');
+
+      expect(find.text('Your password was changed'), findsOneWidget);
+      expect(ctx.server.to('/Users/Password').last.body, {'CurrentPw': 'old', 'NewPw': 'new'});
+      await ctx.press([select]);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(_isHighlighted(tester, 'Change password'), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('stops anywhere with Back', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 204});
+
+      await _choose(ctx, 'Change password');
+      await _enter(ctx, 'old');
+      await _enter(ctx, 'new');
+      await ctx.back();
+
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(ctx.server.to('/Users/Password'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('signs out other devices with the password it already has', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 204});
+
+      await _choose(ctx, 'Sign out on other devices');
+      await _enter(ctx, 'same');
+
+      expect(ctx.server.to('/Users/Password').single.body, {'CurrentPw': 'same', 'NewPw': 'same'});
+      expect(find.text('You are signed out everywhere else'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says so when the server is out of reach', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'POST /Users/Password': const ServerUnreachable('')});
+
+      await _choose(ctx, 'Sign out on other devices');
+      await _enter(ctx, 'same');
+
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('removes a picture only after asking, and the row with it', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'GET /Users/Me': _newPerson(picture: 'x'), 'DELETE /UserImage': 204});
+
+      await _choose(ctx, 'Remove picture');
+      await ctx.press([select]);
+      expect(ctx.server.to('/UserImage').where((request) => request.method == 'DELETE'), isEmpty);
+      ctx.server.answers['GET /Users/Me'] = _newPerson();
+      await ctx.press([select, right, select]);
+
+      expect(ctx.server.to('/UserImage').where((request) => request.method == 'DELETE'), hasLength(1));
+      expect(find.text('Remove picture'), findsNothing);
+      expect(ctx.services.accounts.all.value.single.imageTag, isNull);
+      await ctx.press([down]);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('signs out after asking', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'POST /Sessions/Logout': 204});
+
+      await _choose(ctx, 'Sign out');
+      await ctx.back();
+      expect(ctx.services.accounts.active.value, isNotNull);
+      await ctx.press([select, select]);
+
+      expect(ctx.services.accounts.all.value, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('leads to the people on this TV', (tester) async {
+      final ctx = await _open(tester, 'Profile', const {});
+
+      await _choose(ctx, 'Manage people');
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('signing in another device', () {
+    testWidgets('takes its code and says who it is for', (tester) async {
+      final ctx = await _open(tester, 'Profile', {
+        'GET /QuickConnect/Enabled': true,
+        'POST /QuickConnect/Authorize': 404,
+      });
+      await _choose(ctx, 'Sign in another device');
+
+      await _type(ctx, '12x3456');
+      expect(find.text("That code doesn't work. A new one may be shown by now"), findsOneWidget);
+      ctx.server.answers['POST /QuickConnect/Authorize'] = (ApiRequest _) => true;
+      await _type(ctx, '654321');
+
+      expect(ctx.server.to('/QuickConnect/Authorize').map((request) => request.uri.queryParameters), [
+        {'code': '123456', 'userId': 'u1'},
+        {'code': '654321', 'userId': 'u1'},
+      ]);
+      expect(find.text('The other device is signing in as Zed.'), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('lets only an administrator choose someone else', (tester) async {
+      final ctx = await _open(tester, 'Profile', {
+        'GET /Users/Me': _newPerson(isAdministrator: true),
+        'GET /QuickConnect/Enabled': true,
+        'POST /QuickConnect/Authorize': (ApiRequest _) => true,
+        'GET /Users': [
+          {'Id': 'u2', 'Name': 'Amy'},
+          {'Id': 'u1', 'Name': 'Zed'},
+        ],
+      });
+      await _choose(ctx, 'Sign in another device');
+
+      await ctx.press([down, down, down, down, select, up, select]);
+      expect(find.text('For Amy'), findsOneWidget);
+      await ctx.press([up]);
+      await _type(ctx, '123456');
+
+      expect(ctx.server.to('/QuickConnect/Authorize').single.uri.queryParameters['userId'], 'u2');
+      await ctx.finish();
+    });
+
+    testWidgets('explains a server without Quick Connect', (tester) async {
+      final ctx = await _open(tester, 'Profile', {'GET /QuickConnect/Enabled': (ApiRequest _) => false});
+
+      await _choose(ctx, 'Sign in another device');
+
+      expect(find.text('Quick Connect is turned off'), findsOneWidget);
+      expect(find.byType(ApproveDeviceScreen), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('the display', () {
+    testWidgets('keeps settings of the account from those who may not change it', (tester) async {
+      final ctx = await _open(tester, 'Display', {'GET /Users/Me': _newPerson(canChange: false)});
+
+      expect(find.text("Show episodes you don't have"), findsNothing);
+      expect(find.text('Clock above the libraries'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('sends the missing episodes to the server', (tester) async {
+      final ctx = await _open(tester, 'Display', {'POST /Users/Configuration': 204});
+
+      await _choose(ctx, "Show episodes you don't have");
+
+      expect(ctx.server.to('/Users/Configuration').single.body, {'DisplayMissingEpisodes': true});
+      await ctx.finish();
+    });
+
+    testWidgets('shows times and dates the way they will look', (tester) async {
+      final ctx = await _open(tester, 'Display', const {});
+
+      await _choose(ctx, 'Time');
+      expect(find.text('18:30'), findsOneWidget);
+      await ctx.press([down, down, select]);
+
+      expect(find.text('6:30 pm'), findsOneWidget);
+      expect(ReadingPreferences(ctx.platform.store, 's1/u1').clock.value, ClockFormat.hours12);
+      await ctx.finish();
+    });
+
+    testWidgets('takes the pictures from behind the pages', (tester) async {
+      final ctx = TestContext(tester, {
+        'GET /UserItems/Resume': newPage([
+          newFilm(
+            1,
+            extra: {
+              'BackdropImageTags': ['b1'],
+            },
+          ),
+        ]),
+      });
+      await ctx.start();
+      bool hasBackdrop() =>
+          tester.widgetList<ArtworkImage>(find.byType(ArtworkImage)).any((image) => image.width > 900);
+      expect(hasBackdrop(), isTrue);
+
+      await ctx.press([up, right, right, down]);
+      await _choose(ctx, 'Display');
+      await _choose(ctx, 'Pictures behind the pages');
+      await ctx.back();
+      await ctx.back();
+      await ctx.press([left, left, down]);
+
+      expect(find.text('Continue watching'), findsOneWidget);
+      expect(hasBackdrop(), isFalse);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('an episode under Continue watching gives nothing away unless asked to', (tester) async {
+    final ctx = TestContext(tester, {
+      'GET /Users/Me': _newPerson(),
+      'GET /UserItems/Resume': newPage([
+        {
+          'Id': 'e1',
+          'Name': 'The end',
+          'Type': 'Episode',
+          'ImageTags': {'Primary': 'own'},
+          'ParentThumbItemId': 's1',
+          'ParentThumbImageTag': 'series',
+        },
+      ]),
+    });
+    await ctx.start();
+    Set<String?> tags() => {
+      for (final image in tester.widgetList<ArtworkImage>(find.byType(ArtworkImage)))
+        if (image.width < 900) image.artwork?.tag,
+    };
+    expect(tags(), contains('series'));
+    expect(tags(), isNot(contains('own')));
+
+    ctx.server.answers['GET /DisplayPreferences/usersettings'] = {
+      'CustomPrefs': {'useEpisodeImagesInNextUpAndResume': 'true'},
+    };
+    await ctx.services.accounts.activate(null);
+    await ctx.settle();
+    await ctx.press([select]);
+
+    expect(tags(), contains('own'));
+    await ctx.finish();
+  });
+}

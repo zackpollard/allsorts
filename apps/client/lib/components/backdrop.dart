@@ -4,28 +4,42 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
+import 'observe.dart';
 
 /// Wide enough behind the fade that a sharper picture would not show.
 const _backdropWidth = 1000.0;
 
-/// The picture behind a screen. Waits until the highlight rests before changing.
-class Backdrop extends StatefulWidget {
+/// The picture behind a screen, for those who want one. Waits until the highlight rests before changing.
+class Backdrop extends StatelessWidget {
   const Backdrop({super.key, required this.artwork});
 
   final Artwork? artwork;
 
   @override
-  State<Backdrop> createState() => _BackdropState();
+  Widget build(BuildContext context) => Observe(
+    SessionScope.of(context).preferences.hasBackdrops,
+    builder: (context, isShown) => isShown ? _Picture(artwork: artwork) : const ColoredBox(color: Palette.background),
+  );
 }
 
-class _BackdropState extends State<Backdrop> {
+class _Picture extends StatefulWidget {
+  const _Picture({required this.artwork});
+
+  final Artwork? artwork;
+
+  @override
+  State<_Picture> createState() => _PictureState();
+}
+
+class _PictureState extends State<_Picture> {
   late Artwork? _shown = widget.artwork;
   Timer? _change;
 
   @override
-  void didUpdateWidget(Backdrop old) {
+  void didUpdateWidget(_Picture old) {
     super.didUpdateWidget(old);
     if (widget.artwork?.tag == old.artwork?.tag) {
       return;

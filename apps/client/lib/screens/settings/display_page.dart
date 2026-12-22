@@ -1,0 +1,61 @@
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../components/setting_list.dart';
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../scope.dart';
+import 'settings_page.dart';
+
+/// Half past six in the evening shows the difference between the two clocks best.
+final _exampleTime = DateTime(2000, 1, 1, 18, 30);
+
+void openDisplaySettings(BuildContext context) {
+  final services = ServicesScope.of(context);
+  final session = SessionScope.of(context);
+  final preferences = session.preferences;
+  final reading = preferences.reading;
+  openSettings(
+    context,
+    title: t('display'),
+    rows: [
+      if (languageNames.length > 1)
+        SettingRow.choice(
+          reading.language,
+          label: t('language'),
+          icon: AppIcons.language,
+          choices: ['', ...languageNames.keys],
+          describe: (language) => languageNames[language] ?? t('as_on_tv'),
+        ),
+      SettingRow.choice(
+        reading.clock,
+        label: t('clock_format'),
+        icon: AppIcons.timer,
+        choices: ClockFormat.values,
+        describe: _describeClock,
+      ),
+      SettingRow.choice(
+        reading.dates,
+        label: t('date_format'),
+        icon: AppIcons.date,
+        choices: DateOrder.values,
+        describe: (order) => order == DateOrder.automatic ? t('as_on_tv') : formatDate(services.now(), order: order),
+      ),
+      SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
+      SettingRow.flag(preferences.hasBackdrops, label: t('backdrops'), icon: AppIcons.photo),
+      if (session.profile.canChange)
+        SettingRow.flag(
+          session.profile.configured('DisplayMissingEpisodes', initial: false),
+          label: t('missing_episodes'),
+          icon: AppIcons.visibility,
+        ),
+      SettingRow.flag(session.profile.showsEpisodePictures, label: t('episode_pictures'), icon: AppIcons.movie),
+    ],
+  );
+}
+
+String _describeClock(ClockFormat format) => switch (format) {
+  ClockFormat.automatic => t('as_on_tv'),
+  ClockFormat.hours24 || ClockFormat.hours12 => formatTime(_exampleTime, is24Hour: format == ClockFormat.hours24),
+};

@@ -8,6 +8,7 @@ import '../components/backdrop.dart';
 import '../components/item_card.dart';
 import '../components/item_heading.dart';
 import '../components/load_view.dart';
+import '../components/observe.dart';
 import '../components/section_column.dart';
 import '../components/shelf_row.dart';
 import '../i18n.dart';
@@ -54,12 +55,22 @@ class _HomeViewState extends State<HomeView> {
                   builder: (context, item, _) => _Highlight(item: item ?? shelves.first.items.first),
                 ),
               ),
-              Positioned(left: 0, right: 0, top: _shelvesTop, bottom: 0, child: _shelves(shelves)),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: _shelvesTop,
+                bottom: 0,
+                child: Observe(
+                  SessionScope.of(context).profile.showsEpisodePictures,
+                  builder: (context, showsEpisodes) =>
+                      _shelves(shelves, showsEpisodes ? null : (item) => item.seriesWide),
+                ),
+              ),
             ],
           ),
   );
 
-  Widget _shelves(List<Shelf> shelves) => SectionColumn(
+  Widget _shelves(List<Shelf> shelves, ArtworkPicker? artwork) => SectionColumn(
     firstNode: widget.focusNode,
     sections: [
       for (final shelf in shelves)
@@ -70,6 +81,7 @@ class _HomeViewState extends State<HomeView> {
             title: _title(shelf),
             items: shelf.items,
             shape: _shape(shelf),
+            artwork: _shape(shelf) == CardShape.wide ? artwork : null,
             focusNode: node,
             isAutofocused: isAutofocused,
             onHighlight: (item) => _highlighted.value = item,

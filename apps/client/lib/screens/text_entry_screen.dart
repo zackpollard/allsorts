@@ -8,23 +8,30 @@ import '../theme.dart';
 Future<String?> enterText(
   BuildContext context, {
   required String title,
+  String detail = '',
   String initial = '',
   bool isSecret = false,
   List<String> shortcuts = const [],
-}) => Navigator.of(
-  context,
-).push(screenRoute(TextEntryScreen(title: title, initial: initial, isSecret: isSecret, shortcuts: shortcuts)));
+}) => Navigator.of(context).push(
+  screenRoute(
+    TextEntryScreen(title: title, detail: detail, initial: initial, isSecret: isSecret, shortcuts: shortcuts),
+  ),
+);
 
 class TextEntryScreen extends StatefulWidget {
   const TextEntryScreen({
     super.key,
     required this.title,
+    required this.detail,
     required this.initial,
     required this.isSecret,
     required this.shortcuts,
   });
 
   final String title;
+
+  /// A word of help under the title. Empty for none.
+  final String detail;
   final String initial;
   final bool isSecret;
   final List<String> shortcuts;
@@ -47,6 +54,11 @@ class _TextEntryScreenState extends State<TextEntryScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(widget.title, style: TextStyles.title),
+            if (widget.detail.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+              ),
             const SizedBox(height: 18),
             TextFieldView(value: widget.isSecret ? '•' * _value.length : _value),
             const SizedBox(height: 26),

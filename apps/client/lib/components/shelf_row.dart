@@ -19,6 +19,7 @@ class ShelfRow extends StatefulWidget {
     this.isAutofocused = false,
     this.initialIndex = 0,
     this.caption = captionAnywhere,
+    this.artwork,
   });
 
   static const _bottomSpace = 14.0;
@@ -35,6 +36,7 @@ class ShelfRow extends StatefulWidget {
   final bool isAutofocused;
   final int initialIndex;
   final Captioner caption;
+  final ArtworkPicker? artwork;
 
   @override
   State<ShelfRow> createState() => _ShelfRowState();
@@ -62,8 +64,13 @@ class _ShelfRowState extends State<ShelfRow> {
         onSelect: (index) => widget.onSelect(widget.items[index]),
         onHold: _onItem(widget.onHold),
         onHighlight: _onItem(widget.onHighlight),
-        builder: (context, index, {required isFocused}) =>
-            ItemCard(item: widget.items[index], shape: widget.shape, isFocused: isFocused, caption: widget.caption),
+        builder: (context, index, {required isFocused}) => ItemCard(
+          item: widget.items[index],
+          shape: widget.shape,
+          isFocused: isFocused,
+          caption: widget.caption,
+          artwork: widget.artwork,
+        ),
       ),
     ],
   );

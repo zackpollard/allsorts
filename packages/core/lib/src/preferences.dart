@@ -50,12 +50,16 @@ class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
     : isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
+      hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
       reading = ReadingPreferences(store, accountId);
 
   final Setting<bool> isAutoplayOn;
 
   /// Whether the time stands above the libraries.
   final Setting<bool> hasClock;
+
+  /// Whether a picture of the title stands behind the page.
+  final Setting<bool> hasBackdrops;
   final ReadingPreferences reading;
 }
 

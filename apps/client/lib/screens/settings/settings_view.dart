@@ -1,15 +1,18 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../app.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import 'display_page.dart';
+import 'profile_page.dart';
 import 'settings_page.dart';
 
-/// The settings, starting with the ones people change most.
+/// The settings, as pages about one subject each.
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key, required this.focusNode});
 
@@ -18,28 +21,33 @@ class SettingsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
-    final session = SessionScope.of(context);
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: Container(
         width: SettingsPage.width,
-        padding: const EdgeInsets.only(top: 110),
+        padding: const EdgeInsets.only(top: 120),
+        // Whoever adds a page puts it where people would look: the person, what they see, what they
+        // play, then the TV and the server.
         child: SettingList(
           focusNode: focusNode,
           rows: [
-            SettingRow.choice(
-              services.preferences.maxBitrate,
-              label: t('quality'),
-              icon: AppIcons.quality,
-              choices: qualityChoices,
-              describe: describeQuality,
-            ),
-            SettingRow.flag(session.preferences.isAutoplayOn, label: t('autoplay'), icon: AppIcons.next),
-            SettingRow.flag(services.preferences.isAskingWho, label: t('ask_who'), icon: AppIcons.group),
             SettingRow(
-              label: t('sign_out'),
-              detail: () => '${session.account.userName}, ${session.account.serverName}',
-              icon: AppIcons.signOut,
-              onSelect: (_) => services.signOut(session.account),
+              label: t('profile'),
+              detail: () => t('profile_detail'),
+              icon: AppIcons.person,
+              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ProfilePage())),
+            ),
+            SettingRow(
+              label: t('display'),
+              detail: () => t('display_detail'),
+              icon: AppIcons.display,
+              onSelect: openDisplaySettings,
+            ),
+            SettingRow(
+              label: t('playback'),
+              detail: () => t('playback_detail'),
+              icon: AppIcons.play,
+              onSelect: _openPlayback,
             ),
             SettingRow(
               label: '${t('about')} $appName',
@@ -52,6 +60,21 @@ class SettingsView extends StatelessWidget {
       ),
     );
   }
+
+  void _openPlayback(BuildContext context) => openSettings(
+    context,
+    title: t('playback'),
+    rows: [
+      SettingRow.choice(
+        ServicesScope.of(context).preferences.maxBitrate,
+        label: t('quality'),
+        icon: AppIcons.quality,
+        choices: qualityChoices,
+        describe: describeQuality,
+      ),
+      SettingRow.flag(SessionScope.of(context).preferences.isAutoplayOn, label: t('autoplay'), icon: AppIcons.next),
+    ],
+  );
 }
 
 /// Null plays the best the device can.

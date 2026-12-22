@@ -109,6 +109,49 @@ void main() {
     expect(sut.custom('a'), same(sut.custom('a')));
   });
 
+  test('a flag among the shared settings is written as text', () async {
+    final (sut, server, _) = newSut();
+    final flag = sut.customFlag('useEpisodeImages', initial: false);
+    await sut.load();
+    expect(flag.value, isFalse);
+    expect(sut.customFlag('useEpisodeImages', initial: false), same(flag));
+
+    flag.value = true;
+    await pumpEventQueue();
+
+    expect(server.requests.last.body, containsPair('CustomPrefs', containsPair('useEpisodeImages', 'true')));
+  });
+
+  test('a flag follows what the server has', () async {
+    final (sut, server, _) = newSut();
+    final flag = sut.customFlag('useEpisodeImages', initial: false);
+    server.answers['GET $_preferences'] = {
+      'CustomPrefs': {'useEpisodeImages': 'true'},
+    };
+
+    await sut.load();
+    await pumpEventQueue();
+
+    expect(flag.value, isTrue);
+    expect(server.requests.where((request) => request.method == 'POST'), isEmpty);
+  });
+
+  for (final (policy, canChange) in [
+    ({'EnableUserPreferenceAccess': true}, true),
+    ({'EnableUserPreferenceAccess': false}, false),
+    ({'EnableUserPreferenceAccess': false, 'IsAdministrator': true}, true),
+  ]) {
+    test('$policy ${canChange ? 'lets' : 'keeps'} someone change what the server keeps', () async {
+      final (sut, server, _) = newSut();
+      server.answers['GET /Users/Me'] = {'Id': 'u1', 'Policy': policy};
+      expect(sut.canChange, isFalse);
+
+      await sut.load();
+
+      expect(sut.canChange, canChange);
+    });
+  }
+
   test('loading completes when the server cannot be reached', () async {
     final (sut, server, logger) = newSut();
     server.answers['GET /Users/Me'] = const ServerUnreachable('');

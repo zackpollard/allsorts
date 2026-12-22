@@ -17,6 +17,7 @@ const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 const noticeDuration = Duration(seconds: 4);
 const pinLength = 4;
+const quickConnectLength = 6;
 
 /// How long select is down before it counts as held.
 const holdDelay = Duration(milliseconds: 500);

@@ -31,6 +31,7 @@ class ItemCard extends StatelessWidget {
     required this.shape,
     required this.isFocused,
     this.caption = captionAnywhere,
+    this.artwork,
   });
 
   static const labelHeight = 54.0;
@@ -39,6 +40,9 @@ class ItemCard extends StatelessWidget {
   final CardShape shape;
   final bool isFocused;
   final Captioner caption;
+
+  /// Picks another picture than the one that goes with [shape].
+  final ArtworkPicker? artwork;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -73,7 +77,7 @@ class ItemCard extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         ArtworkImage(
-          artwork: shape == CardShape.wide ? item.wide : item.poster,
+          artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
           width: shape.size.width,
           name: item.name,
           icon: item.isContainer ? AppIcons.folder : AppIcons.movie,
@@ -88,6 +92,7 @@ class ItemCard extends StatelessWidget {
 
 typedef Caption = ({String title, String? detail});
 typedef Captioner = Caption Function(BaseItemDto item);
+typedef ArtworkPicker = Artwork? Function(BaseItemDto item);
 
 /// Says which series an episode is from.
 Caption captionAnywhere(BaseItemDto item) => item.type == BaseItemKind.episode

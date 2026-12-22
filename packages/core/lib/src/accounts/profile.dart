@@ -21,6 +21,7 @@ class Profile {
   final user = Observable<UserDto?>(null);
   final _configured = <String, _ServerSetting<Object?>>{};
   final _custom = <String, _ServerSetting<Object?>>{};
+  final _customFlags = <String, Observable<bool>>{};
   Map<String, Object?>? _customValues;
 
   /// Requests go out one after another. Each change replaces everything on the server, and an answer
@@ -29,6 +30,16 @@ class Profile {
   Future<void>? _loaded;
 
   UserPolicy? get policy => user.value?.policy;
+
+  bool get isAdministrator => policy?.isAdministrator ?? false;
+
+  /// Whether the server lets this person change their password, picture and [configured] settings.
+  /// The [custom] ones are always theirs.
+  bool get canChange => isAdministrator || (policy?.enableUserPreferenceAccess ?? false);
+
+  /// Whether an episode under Continue watching and Next up has its own picture, which can give away
+  /// what happens, or that of its series.
+  Observable<bool> get showsEpisodePictures => customFlag('useEpisodeImagesInNextUpAndResume', initial: false);
 
   /// Asks the server once. Completes even when it cannot be reached.
   Future<void> load() => _loaded ?? reload();
@@ -53,6 +64,15 @@ class Profile {
     current: () => _customValues,
     write: (value) => _writeCustom(key, value),
   );
+
+  /// The same for a choice the official apps write as `true` or `false`.
+  Observable<bool> customFlag(String key, {required bool initial}) => _customFlags.putIfAbsent(key, () {
+    final text = custom(key, initial: '$initial');
+    final flag = Observable(text.value == 'true');
+    text.listen((value) => flag.value = value == 'true');
+    flag.listen((value) => text.value = '$value');
+    return flag;
+  });
 
   Observable<T> _setting<T extends Object?>(
     Map<String, _ServerSetting<Object?>> settings,

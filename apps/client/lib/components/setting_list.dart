@@ -8,7 +8,7 @@ import 'option_menu.dart';
 
 /// One line in a list of settings, showing the choice in force.
 class SettingRow {
-  const SettingRow({required this.label, required this.onSelect, this.detail, this.icon, this.setting});
+  const SettingRow({required this.label, required this.onSelect, this.detail, this.icon, this.picture, this.setting});
 
   /// Switches between on and off.
   static SettingRow flag(Observable<bool> setting, {required String label, IconData? icon}) => SettingRow(
@@ -43,6 +43,9 @@ class SettingRow {
 
   final String label;
   final IconData? icon;
+
+  /// Shown instead of an icon.
+  final Widget? picture;
   final String Function()? detail;
   final FutureOr<void> Function(BuildContext context) onSelect;
 
@@ -101,7 +104,7 @@ class _SettingListState extends State<SettingList> {
     onSelect: (option) => widget.rows[option.value].onSelect(context),
     options: [
       for (final (index, row) in widget.rows.indexed)
-        Option(value: index, label: row.label, detail: row.detail?.call(), icon: row.icon),
+        Option(value: index, label: row.label, detail: row.detail?.call(), icon: row.icon, picture: row.picture),
     ],
   );
 }

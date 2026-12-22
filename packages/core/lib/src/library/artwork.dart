@@ -27,6 +27,9 @@ extension ItemArtwork on BaseItemDto {
     _ => _own(ImageType.thumb) ?? _inherited ?? backdrop ?? _own(ImageType.primary),
   };
 
+  /// The same without giving anything away: for an episode, a picture of its series.
+  Artwork? get seriesWide => type == BaseItemKind.episode ? _inherited ?? backdrop ?? wide : wide;
+
   Artwork? get backdrop =>
       _artwork(id, ImageType.backdrop, backdropImageTags.firstOrNull) ??
       _artwork(parentBackdropItemId, ImageType.backdrop, parentBackdropImageTags.firstOrNull);
