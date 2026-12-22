@@ -98,6 +98,26 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('lets the screensaver come while the server is away, and shows the next picture after it', (
+    tester,
+  ) async {
+    final (ctx, pictures) = await startShow(tester);
+    pictures.isDown = true;
+    await ctx.press([right]);
+    final delay = ctx.services.preferences.screensaverDelay!;
+    for (var time = Duration.zero; time < delay + retryDelay * 2; time += retryDelay) {
+      await waitForRetry(ctx);
+    }
+    expect(ctx.services.idle.isIdle.value, isTrue);
+
+    pictures.isDown = false;
+    await waitForRetry(ctx);
+
+    expect(ctx.services.idle.isIdle.value, isFalse);
+    expect(shown(tester), 'Photo 3');
+    await ctx.finish();
+  });
+
   testWidgets('says that the server is away, and shows the picture once it is back', (tester) async {
     final ctx = await openLibrary(tester);
     final pictures = ctx.servePictures();

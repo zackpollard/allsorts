@@ -540,12 +540,40 @@ void main() {
     });
 
     testWidgets('keeps the screensaver away until it is paused', (tester) async {
-      final ctx = await startShow(tester);
-      await watch(ctx, ctx.services.preferences.screensaverDelay! * 2);
+      final ctx = await startShow(tester, server: PhotoServer(photos: 3));
+      ctx.services.preferences.screensaverMinutes.value = 1;
+      // In steps, because pictures need real time to come.
+      for (var i = 0; i < 15; i++) {
+        await watch(ctx, const Duration(seconds: 6));
+      }
       expect(ctx.services.idle.isIdle.value, isFalse);
 
       await ctx.press([playPause]);
       await watch(ctx, ctx.services.preferences.screensaverDelay! * 2);
+      expect(ctx.services.idle.isIdle.value, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('lets the screensaver come over a picture that is the only one', (tester) async {
+      final ctx = await startShow(tester, server: PhotoServer(photos: 1));
+      expect(shown(tester), 'Photo 1');
+
+      await watch(ctx, ctx.services.preferences.screensaverDelay!);
+
+      expect(ctx.services.idle.isIdle.value, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('lets the screensaver come over a video that is paused', (tester) async {
+      final ctx = await startShow(tester);
+      await ctx.press([right, right, right]);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await watch(ctx, ctx.services.preferences.screensaverDelay! * 2);
+      expect(ctx.services.idle.isIdle.value, isFalse);
+
+      await ctx.press([playPause]);
+      await watch(ctx, ctx.services.preferences.screensaverDelay!);
+
       expect(ctx.services.idle.isIdle.value, isTrue);
       await ctx.finish();
     });

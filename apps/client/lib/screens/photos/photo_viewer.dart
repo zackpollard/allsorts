@@ -81,6 +81,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
   /// Why the picture on screen could not be loaded.
   PictureProblem? _problem;
 
+  /// The slideshow cannot go on from here for now.
+  bool _isHeldUp = false;
+
   int _direction = 1;
   PictureZoom? _zoom;
   _Overlay _overlay = _Overlay.caption;
@@ -201,7 +204,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
       return;
     }
 
-    setState(() => _problem = problem);
+    setState(() {
+      _problem = problem;
+      _isHeldUp = problem != null;
+    });
     if (problem == PictureProblem.serverAway) {
       _tryLater();
       return;
@@ -226,7 +232,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
       return _endFailure();
     }
 
-    setState(() => _failure = failure);
+    setState(() {
+      _failure = failure;
+      _isHeldUp = true;
+    });
     if (_item == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _tryAgain.requestFocus() : null);
     }
@@ -271,6 +280,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
     final isServerAway = next == null ? reel.items.failure is ServerUnreachable : problem == PictureProblem.serverAway;
     if (isServerAway) {
+      setState(() => _isHeldUp = true);
       _next = Timer(retryDelay, () => unawaited(_advance()));
       return;
     }
@@ -556,7 +566,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final item = _item;
     final isClose = _zoom?.isClose ?? false;
     return StayAwake(
-      isActive: _isRunning,
+      isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1 && (ModalRoute.isCurrentOf(context) ?? false),
       child: PopScope(
         canPop: _overlay != _Overlay.buttons && !isClose,
         onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),

@@ -345,17 +345,18 @@ Some players cannot move around in a stream that is still growing. The platform 
 - While a key is held only the numbers run. Photos load again when it is let go.
 - Holding select comes closer. The arrows then look around, and Back shows all of the photo before it leaves.
 - The time a photo was taken is the time on the camera. It is not converted.
+- When the server is away the screen says so, and the photo comes by itself once it is back. Only a photo that really is broken is called that.
 
-**Check:** open the last photo of an album with thousands, hold left for ten seconds, let go, and go back. Come closer to a photo taken with the camera on its side.
+**Check:** open the last photo of an album with thousands, hold left for ten seconds, let go, and go back. Come closer to a photo taken with the camera on its side. Turn the server off, go three photos on, and turn it on again.
 
 ### PHO-2: the slideshow
 
 - The time for each photo is a choice. When the next one is slow to load, the one before it stays until it is there.
 - Videos play to their end, and the slideshow goes on after them. Leaving a video in the middle ends the slideshow.
 - Shuffled, every photo comes once before any comes again.
-- It waits while a menu is open and while the client is out of sight.
+- It waits while a menu is open, while the client is out of sight and while the server is away. The photo on screen stays until then.
 
-**Check:** start a slideshow in an album with a video. Pause it, go back one photo, and carry on. Change the time while it runs.
+**Check:** start a slideshow in an album with a video. Pause it, go back one photo, and carry on. Change the time while it runs. Turn the server off and on again.
 
 ### BKS-1: reading on where someone stopped
 
@@ -407,7 +408,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - Starts after a few minutes without a key press, with pictures from the library or a clock. It can be turned off.
 - Nothing stays in the same place for long, so that no part of the screen burns in.
-- Stays away while a video or a slideshow is running, and comes when the video is paused.
+- Stays away while a video or a slideshow is running, and comes when the video is paused. A slideshow that stands still, because it has one photo only or the server is away, does not count as running.
 - Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
 - Does not keep the screensaver of the device itself away. Only a running video does.
