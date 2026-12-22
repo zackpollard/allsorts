@@ -47,7 +47,7 @@ class SubtitleSettings extends StatelessWidget {
                     child: LanguageNames(
                       builder: (context, names) => SettingList(
                         rows: [
-                          if (profile.canChangeSettings) ...[
+                          if (profile.canChange) ...[
                             SettingRow.choice(
                               profile.subtitleMode,
                               label: t('subtitle_mode'),

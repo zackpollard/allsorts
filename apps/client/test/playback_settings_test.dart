@@ -59,14 +59,10 @@ void main() {
     testWidgets('leaves out what someone may not change, and what the server will not do for them', (tester) async {
       final ctx = await open(tester, 'Playback', canChange: false, canConvert: false);
 
-      for (final row in [
-        'Play the next episode by itself',
-        'Preferred audio language',
-        'Skip back',
-        'Quality at home',
-      ]) {
+      for (final row in ['Play the next episode by itself', 'Preferred audio language', 'Quality at home']) {
         expect(find.text(row), findsNothing);
       }
+      expect(find.text('Skip back'), findsOneWidget);
       await ctx.choose('Offer the next episode before the end');
 
       expect(ctx.session.preferences.isNextOffered.value, isFalse);

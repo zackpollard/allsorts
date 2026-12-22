@@ -19,9 +19,6 @@ enum SubtitleChoice {
 
 /// The settings for watching that follow a person to every app, under the names the official apps use.
 extension ViewingSettings on Profile {
-  /// Whether the server lets this person change the settings below.
-  bool get canChangeSettings => policy?.enableUserPreferenceAccess != false;
-
   Observable<bool> get isAutoplayOn => configured('EnableNextEpisodeAutoPlay', initial: true);
 
   /// Whether the tracks chosen for one episode also go for the next.

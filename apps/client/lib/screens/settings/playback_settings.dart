@@ -35,8 +35,7 @@ class PlaybackSettings extends StatelessWidget {
             _qualityRow(device.maxBitrateAway, label: t('quality_away'), best: t('quality_automatic')),
             SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
           ],
-          if (profile.canChangeSettings)
-            SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
+          if (profile.canChange) SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
           SettingRow.flag(person.isNextOffered, label: t('offer_next'), icon: AppIcons.next),
           SettingRow.choice(
             person.stillWatching,
@@ -49,7 +48,7 @@ class PlaybackSettings extends StatelessWidget {
           ),
           SettingRow.flag(person.isCinemaModeOn, label: t('cinema_mode'), icon: AppIcons.movie),
           SettingRow(label: t('skipping'), icon: AppIcons.schedule, onSelect: _openSkipping),
-          if (profile.canChangeSettings) ...[
+          if (profile.canChange) ...[
             languageRow(
               profile.audioLanguage,
               names,
@@ -58,9 +57,9 @@ class PlaybackSettings extends StatelessWidget {
             ),
             SettingRow.flag(profile.isDefaultAudioPlayed, label: t('play_default_audio'), icon: AppIcons.audio),
             SettingRow.flag(profile.isAudioRemembered, label: t('remember_audio'), icon: AppIcons.audio),
-            _skipRow(profile.skipBackSetting, label: t('skip_back')),
-            _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
           ],
+          _skipRow(profile.skipBackSetting, label: t('skip_back')),
+          _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
         ],
       ),
     );
