@@ -152,6 +152,7 @@ Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
 - What the server found out about a channel it remembers, so the same channel opens within a second the next time.
 - Signing in again as the same person on the same device revokes the earlier token.
 - Reporting that playback stopped is also what ends a conversion. For a video that never started, the report is marked as failed, which leaves the watch history alone.
+- The list of the pieces of a channel holds all of them since the beginning, about 94 bytes for each, and the server hands it out only as a whole. The file behind it lies beside the pieces as `hls/<id>/<id>.m3u8` and can be read from any byte on, on 10.11 as well: what is new takes 75 to 170 bytes. Under its proper name, `hls/<id>/stream.m3u8`, 10.11 refuses it.
 - Asking for the first byte of a piece of a channel tells how large the piece is. The server goes on converting undisturbed, on 10.11 as well: 675 such requests in 45 seconds changed nothing. It gives a channel's own bitrate only as a guess, and answers `HEAD` with an error.
 - Servers may announce themselves on the network with an address that has no `https://`, so announced addresses go through the same steps as typed ones.
 

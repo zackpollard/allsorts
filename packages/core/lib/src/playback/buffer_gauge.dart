@@ -71,11 +71,11 @@ class BufferGauge {
     return capped < least ? least : capped;
   }
 
-  /// Bits per second for the list itself, which is read again and again and holds all pieces since the beginning.
+  /// Bits per second for the list itself, which holds all pieces since the beginning. The player reads all of it again
+  /// and again. We may get by with what is new.
   double _weighLists(GrowingList list) {
-    final readsPerSecond =
-        Duration.millisecondsPerSecond / growingListQuickLifetime.inMilliseconds +
-        Duration.millisecondsPerSecond * 2 / list.longest.inMilliseconds;
-    return list.weight * 8 * readsPerSecond;
+    final byPlayer = list.weight * 2 / list.longest.inMilliseconds;
+    final byUs = list.lastWeight / growingListQuickLifetime.inMilliseconds;
+    return (byPlayer + byUs) * 8 * Duration.millisecondsPerSecond;
   }
 }

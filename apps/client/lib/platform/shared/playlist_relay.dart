@@ -18,6 +18,12 @@ class LoopbackRelay implements PlaylistRelay {
   Future<String> read(Uri uri) => _ask(() => _get(uri));
 
   @override
+  Future<String?> readFrom(Uri uri, int from) => _ask(() async {
+    final part = await _getPart(uri, 'bytes=$from-');
+    return part == null ? null : await utf8.decodeStream(part);
+  });
+
+  @override
   Future<int?> getSize(Uri uri) => _ask(() => _getSize(uri));
 
   Future<T> _ask<T>(Future<T> Function() question) async {
@@ -44,17 +50,23 @@ class LoopbackRelay implements PlaylistRelay {
 
   /// Fetches the first byte only. With it comes how many there are, and the server takes no notice otherwise.
   Future<int?> _getSize(Uri uri) async {
+    final part = await _getPart(uri, 'bytes=0-0');
+    await part?.drain<void>();
+    return int.tryParse(part?.headers.value(HttpHeaders.contentRangeHeader)?.split('/').last ?? '');
+  }
+
+  /// Null when the server does not hand out parts, or has nothing there.
+  Future<HttpClientResponse?> _getPart(Uri uri, String range) async {
     final request = await _client.getUrl(uri);
-    request.headers.set(HttpHeaders.rangeHeader, 'bytes=0-0');
+    request.headers.set(HttpHeaders.rangeHeader, range);
     final response = await request.close();
-    if (response.statusCode != HttpStatus.partialContent) {
-      // Whatever comes instead may be large. Not listening ends the connection.
-      await response.listen(null).cancel();
-      return null;
+    if (response.statusCode == HttpStatus.partialContent) {
+      return response;
     }
 
-    await response.drain<void>();
-    return int.tryParse(response.headers.value(HttpHeaders.contentRangeHeader)?.split('/').last ?? '');
+    // Whatever comes instead may be large. Not listening ends the connection.
+    await response.listen(null).cancel();
+    return null;
   }
 
   @override

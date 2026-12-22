@@ -113,6 +113,27 @@ void main() {
       await expectLater(sut.read(address), throwsA(isA<PlayerException>()));
     });
 
+    test('reads the rest of a list where the server hands out parts', () async {
+      await server.close(force: true);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((request) {
+        final from = int.parse(
+          RegExp(r'bytes=(\d+)-').firstMatch(request.headers.value(HttpHeaders.rangeHeader)!)![1]!,
+        );
+        final isPart = request.uri.path == '/x.m3u8' && from < 9;
+        request.response
+          ..statusCode = isPart ? HttpStatus.partialContent : HttpStatus.ok
+          ..write('123456789'.substring(isPart ? from : 0));
+        request.response.close();
+      });
+      final base = Uri.http('${server.address.address}:${server.port}');
+      final sut = LoopbackRelay();
+
+      expect(await sut.readFrom(base.resolve('/x.m3u8'), 6), '789');
+      expect(await sut.readFrom(base.resolve('/x.m3u8'), 9), isNull);
+      expect(await sut.readFrom(base.resolve('/whole.m3u8'), 6), isNull);
+    });
+
     test('learns the size of a piece from its first byte', () async {
       final pieces = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => pieces.close(force: true));

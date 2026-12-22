@@ -419,7 +419,7 @@ class GrowingSession implements PlayerSession {
     final list = _list ??= GrowingList(_findList(await _relay.read(_uri)));
     final before = list.length;
     final last = _readAt;
-    list.read(await _relay.read(list.uri));
+    await _readNew(list);
     final now = _readAt = _now();
     // After the clock was put back, everything starts anew, with what is there as if it had just come.
     final since = last != null && last.isAfter(now) ? null : last;
@@ -435,6 +435,19 @@ class GrowingSession implements PlayerSession {
     }
     final expected = (since == null ? Duration.zero : now.difference(since)) + growingListQuickLifetime * 2;
     _isCatchingUp = !list.isComplete && grown > expected;
+  }
+
+  /// The server never shortens its list. After an evening it is longer than a second of the video, so only what is
+  /// new is read, wherever the server allows that.
+  Future<void> _readNew(GrowingList list) async {
+    if (list.rest case (:final file, :final from)) {
+      final text = await _relay.readFrom(file, from);
+      if (text != null && list.isRest(text)) {
+        return list.read(text, from: from);
+      }
+    }
+
+    list.read(await _relay.read(list.uri));
   }
 
   /// Between two looks at the list, a piece came when it was due: as long after the one before as it is itself.

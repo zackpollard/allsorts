@@ -115,6 +115,10 @@ abstract interface class PlaylistRelay {
   /// Throws [PlayerException].
   Future<String> read(Uri uri);
 
+  /// The text at an address from a byte on. Null when the server does not hand out parts, or has nothing there.
+  /// Throws [PlayerException].
+  Future<String?> readFrom(Uri uri, int from);
+
   /// How many bytes there are at an address, without fetching them. Null when the server does not say.
   /// Throws [PlayerException].
   Future<int?> getSize(Uri uri);

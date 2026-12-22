@@ -33,6 +33,23 @@ void main() {
     expect((sut.count, sut.isComplete), (4, true));
   });
 
+  test('goes on from where it ended, without reading everything again', () {
+    final sut = newSut([3, 3]);
+    final (:file, :from) = sut.rest!;
+    final whole = newList([3, 3, 4], isComplete: true);
+
+    final rest = whole.substring(from);
+    expect(file, Uri.parse('http://server/videos/c1/hls/x/x.m3u8'));
+    expect((sut.isRest(rest), sut.isRest(whole)), (true, false));
+    sut.read(rest, from: from);
+
+    expect((sut.count, sut.length, sut.isComplete), (3, const Duration(seconds: 10), true));
+    expect(sut.longest, const Duration(seconds: 4));
+    expect((sut.weight, sut.lastWeight), (whole.length, rest.length));
+    expect(sut.rest!.from, whole.indexOf('hls/x/x2.ts'));
+    expect(newSut(const []).rest, isNull);
+  });
+
   test('is not confused by names that begin alike', () {
     final seconds = List.filled(12, 3.0);
     final sut = newSut(seconds.sublist(0, 2))

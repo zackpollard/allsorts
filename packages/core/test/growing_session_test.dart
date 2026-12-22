@@ -12,7 +12,11 @@ class FakeRelay implements PlaylistRelay {
   var seconds = <double>[];
   bool isComplete = false;
   bool isDown = false;
+
+  /// Older servers may hand out nothing but the whole list.
+  bool canReadRest = true;
   final reads = <String>[];
+  int bytes = 0;
 
   /// By the names of the pieces. For the others the server does not say.
   final sizes = <String, int>{};
@@ -27,9 +31,27 @@ class FakeRelay implements PlaylistRelay {
       throw const PlayerException('down');
     }
 
-    return uri.path.endsWith('master.m3u8')
+    final text = uri.path.endsWith('master.m3u8')
         ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'
         : newList(seconds, isComplete: isComplete);
+    bytes += text.length;
+    return text;
+  }
+
+  @override
+  Future<String?> readFrom(Uri uri, int from) async {
+    reads.add(uri.pathSegments.last);
+    if (isDown) {
+      throw const PlayerException('down');
+    }
+
+    final text = newList(seconds, isComplete: isComplete);
+    if (!canReadRest || !uri.path.endsWith('/hls/x/x.m3u8') || from >= text.length) {
+      return null;
+    }
+
+    bytes += text.length - from;
+    return text.substring(from);
   }
 
   @override
@@ -361,6 +383,56 @@ void main() {
       await sut.play();
 
       expect(await sut.getPosition(), at(30));
+    });
+  });
+
+  group('the list', () {
+    /// How much a minute of looks costs after [pieces], and where the video ends then.
+    Future<(int, Duration?)> follow(_Context ctx, {required int pieces}) async {
+      ctx.relay.seconds = List.filled(pieces, 3);
+      final sut = ctx.session();
+      await sut.prepare();
+      sut.edge;
+      await pumpEventQueue();
+      ctx.relay.bytes = 0;
+      for (var i = 0; i < 20; i++) {
+        ctx.now = ctx.now.add(at(3));
+        ctx.relay.seconds = [...ctx.relay.seconds, 3];
+        sut.edge;
+        await pumpEventQueue();
+      }
+      return (ctx.relay.bytes, sut.edge);
+    }
+
+    test('costs no more after an evening than at first', () async {
+      final (short, _) = await follow(_Context(), pieces: 10);
+      final (long, end) = await follow(_Context(), pieces: 7000);
+
+      expect(end, at(7020 * 3));
+      expect(long, lessThan(short * 2));
+    });
+
+    test('is read whole where the server hands out nothing else', () async {
+      final ctx = _Context()..relay.canReadRest = false;
+
+      final (_, end) = await follow(ctx, pieces: 10);
+
+      expect(end, at(90));
+    });
+
+    test('is read whole when it does not go on where it ended', () async {
+      final ctx = _Context();
+      final sut = ctx.session(from: Duration.zero);
+      await sut.prepare();
+      // Something at the front got longer.
+      ctx.relay.seconds = [123, ...List.filled(40, 3)];
+
+      ctx.now = ctx.now.add(growingListLifetime);
+      sut.reach;
+      await pumpEventQueue();
+
+      final pieces = sut.newest(at(1000));
+      expect((pieces.length, pieces.first.end), (41, at(123)));
     });
   });
 

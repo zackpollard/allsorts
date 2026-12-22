@@ -552,7 +552,7 @@ void main() {
       }
 
       // The address leads to the list, which is then read every ten seconds.
-      expect(relay.reads.where((name) => name == 'live.m3u8').length, lessThanOrEqualTo(4));
+      expect(relay.reads.where((name) => name != 'master.m3u8').length, lessThanOrEqualTo(4));
       expect(relay.weighed, isEmpty);
     });
   });

@@ -79,6 +79,9 @@ class FakeRelay implements PlaylistRelay {
   }
 
   @override
+  Future<String?> readFrom(Uri uri, int from) async => null;
+
+  @override
   Future<int?> getSize(Uri uri) async {
     requests++;
     return 9000000;

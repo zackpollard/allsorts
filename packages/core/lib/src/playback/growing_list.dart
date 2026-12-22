@@ -25,6 +25,7 @@ class GrowingList {
   final Uri uri;
   final _pieces = <VideoPiece>[];
   String? _lastName;
+  int _lastAt = 0;
   int _longestSeconds = 1;
 
   /// Nothing more will come.
@@ -39,14 +40,32 @@ class GrowingList {
   int get weight => _weight;
   int _weight = 0;
 
+  /// How many of them came with the last look at it.
+  int get lastWeight => _lastWeight;
+  int _lastWeight = 0;
+
   /// How long its longest piece is, in whole seconds.
   Duration get longest => Duration(seconds: _longestSeconds);
 
   /// The pieces that make up the last [span] of it, the newest first.
   Iterable<VideoPiece> newest(Duration span) => _pieces.reversed.takeWhile((piece) => piece.start >= length - span);
 
-  void read(String text) {
-    _weight = text.length;
+  /// Where to read on, instead of reading everything again: the file behind the list, which lies beside the pieces,
+  /// and the byte its last entry starts at. Null while there is none.
+  ({Uri file, int from})? get rest {
+    final segments = _pieces.lastOrNull?.uri.pathSegments;
+    return segments == null || segments.length < 2
+        ? null
+        : (file: _pieces.last.uri.resolve('${segments[segments.length - 2]}.m3u8'), from: _lastAt);
+  }
+
+  /// Whether a text read from there goes on where this list ends.
+  bool isRest(String text) => _lastName != null && text.startsWith(_lastName!);
+
+  /// Takes in the list, or its [rest], which starts at byte [from].
+  void read(String text, {int from = 0}) {
+    _weight = from + text.length;
+    _lastWeight = text.length;
     _isComplete = text.contains(_endMark);
     _longestSeconds = max(1, int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds'));
     final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
@@ -58,9 +77,11 @@ class GrowingList {
         pieceLength = Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
       } else if (entry.isNotEmpty && !entry.startsWith('#')) {
         _pieces.add(VideoPiece(start: length, length: pieceLength, uri: uri.resolve(entry)));
+        _longestSeconds = max(_longestSeconds, (pieceLength.inMilliseconds / Duration.millisecondsPerSecond).round());
         _lastName = entry;
       }
     }
+    _lastAt = _lastName == null ? 0 : from + text.lastIndexOf(_lastName!);
   }
 
   Duration startOf(int index) => _pieces.elementAtOrNull(index)?.start ?? length;
