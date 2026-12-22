@@ -282,7 +282,8 @@ class SyncPlay implements PlaybackDirector {
     await _setQueue(
       [for (final entry in queue.entries) entry.item.id!],
       start: queue.index,
-      from: _player.playback.position.value,
+      // A channel has no place to begin at.
+      from: _player.playback.state.value.isLive ? Duration.zero : _player.playback.position.value,
     );
   }
 

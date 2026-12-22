@@ -482,6 +482,27 @@ void main() {
       expect(ctx.lastTo('Ready'), containsPair('PlaylistItemId', 'a1'));
     });
 
+    check('a new group gets the channel that is on here as it is now', (ctx) async {
+      const sources = [
+        {'Id': 'c', 'IsInfiniteStream': true, 'SupportsTranscoding': true, 'TranscodingUrl': '/videos/c/live.m3u8'},
+      ];
+      const channel = {'Id': 'c', 'Type': 'TvChannel', 'MediaSources': sources};
+      ctx.server.answers.addAll({
+        'POST /SyncPlay/New': {'GroupId': 'g1'},
+        'GET /Items/c': channel,
+        'POST /Items/c/PlaybackInfo': {'PlaySessionId': 'c', 'MediaSources': sources},
+      });
+      await ctx.player.playAll([const BaseItemDto(channel)]);
+      await ctx.time.pass(const Duration(minutes: 30));
+
+      final entering = ctx.sut.create('Friends');
+      await ctx.time.settle();
+      await ctx.welcome(state: 'Idle');
+      await entering;
+
+      expect(ctx.lastTo('SetNewQueue'), containsPair('StartPositionTicks', 0));
+    });
+
     for (final (access, canJoin, canCreate) in [
       ('CreateAndJoinGroups', true, true),
       ('JoinGroups', true, false),
