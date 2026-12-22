@@ -5,7 +5,10 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
+
+import 'tv_facts.dart';
 
 const defaultPrepareLimit = Duration(seconds: 30);
 
@@ -149,6 +152,15 @@ class TizenPlayerSession implements PlayerSession {
 
   @override
   Future<Duration> getPosition() => _run(() => _player.getPosition(_id));
+
+  @override
+  Future<VideoRangeType?> getShownRange() async {
+    try {
+      return await const TvDevice().getShownRange();
+    } on PlatformException {
+      return null;
+    }
+  }
 
   @override
   Future<void> setVolume(double volume) => _run(() => _player.setVolume(_id, volume));

@@ -124,6 +124,9 @@ class _ClockSession implements PlayerSession {
   Future<bool> setSpeed(double speed) async => true;
 
   @override
+  Future<VideoRangeType?> getShownRange() async => null;
+
+  @override
   Future<Duration> getPosition() async => position;
 
   @override

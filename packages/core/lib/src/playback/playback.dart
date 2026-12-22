@@ -11,12 +11,25 @@ import 'growing_session.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'reporter.dart';
+import 'shown_ranges.dart';
 import 'subtitles.dart';
 import 'track_memory.dart';
 
 enum PlaybackPhase { loading, playing, paused, ended, failed, stopped }
 
 enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesSlow, subtitlesFailed, speedRefused }
+
+/// What is known about a video in HDR on this screen.
+enum _HdrLook {
+  unknown,
+  asMade,
+
+  /// Without HDR, so the server converts it.
+  converted,
+
+  /// Without HDR, because the server could not convert it.
+  accepted,
+}
 
 enum PlaybackProblem { serverUnreachable, notAllowed, unplayable }
 
@@ -96,10 +109,12 @@ class Playback {
     required Logger logger,
     PlayerTurns? turns,
     PlaylistRelay? relay,
+    ShownRanges? ranges,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
        _relay = relay,
+       _ranges = ranges,
        _planner = planner,
        _reporter = reporter,
        _logger = logger,
@@ -111,6 +126,7 @@ class Playback {
 
   /// Null on devices that cannot move around in a video that is still being made.
   final PlaylistRelay? _relay;
+  final ShownRanges? _ranges;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final Logger _logger;
@@ -147,6 +163,7 @@ class Playback {
   bool _isPauseWanted = false;
 
   Delivery _delivery = Delivery.original;
+  _HdrLook _look = _HdrLook.unknown;
   Duration _openedAt = Duration.zero;
   DateTime? _startedAt;
   Duration? _seekTarget;
@@ -205,7 +222,8 @@ class Playback {
         item.mediaSources.where((source) => source.id == tracks.sourceId).firstOrNull ??
         findOwnVersion(item) ??
         (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
-    _delivery = _firstDelivery(item);
+    _look = _HdrLook.unknown;
+    _delivery = _firstDelivery(item, chosen);
     _measuredBitrate = measuredBitrate;
     _stallBitrate = null;
     _canLowerQuality = true;
@@ -238,8 +256,16 @@ class Playback {
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
 
   /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
-  Delivery _firstDelivery(BaseItemDto? item) =>
-      item?.type == BaseItemKind.tvChannel ? Delivery.repackaged : Delivery.original;
+  Delivery _firstDelivery(BaseItemDto? item, MediaSourceInfo? source) {
+    if (_look == _HdrLook.unknown && (_ranges?.isPale(source) ?? false)) {
+      _look = _HdrLook.converted;
+    }
+    if (_look == _HdrLook.converted) {
+      return Delivery.converted;
+    }
+
+    return item?.type == BaseItemKind.tvChannel ? Delivery.repackaged : Delivery.original;
+  }
 
   Future<void> play() async {
     _isPauseWanted = false;
@@ -465,7 +491,7 @@ class Playback {
   Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
     _measuredBitrate = measuredBitrate;
     _set(maxBitrate: () => maxBitrate);
-    _delivery = _firstDelivery(state.value.item);
+    _delivery = _firstDelivery(state.value.item, state.value.source);
     _stallBitrate = null;
     _canLowerQuality = true;
     return _open();
@@ -561,8 +587,53 @@ class Playback {
       final ahead = _shownAt - current;
       _showSubtitle(ahead > Duration.zero && ahead < subtitleLookahead ? _shownAt : current);
     }
+    if (current != null) {
+      unawaited(_checkLook(session));
+    }
     await _checkForStall();
     _reportProgressWhenDue();
+  }
+
+  /// What the screen shows right now. Null when nothing plays, or the device does not say.
+  Future<VideoRangeType?> getShownRange() async => _session?.getShownRange();
+
+  /// Has the video converted when it is in HDR but the screen is not. The server knows how to make that look right.
+  Future<void> _checkLook(PlayerSession session) async {
+    final source = state.value.source;
+    final isDue = _now().difference(_startedAt!) >= rangeCheckAfter;
+    final isAsMade = _plan?.method == PlayMethod.directPlay;
+    if (_ranges == null || _look != _HdrLook.unknown || !isDue || !isAsMade || !ShownRanges.isHdr(source)) {
+      return;
+    }
+
+    _look = _HdrLook.asMade;
+    final shown = await session.getShownRange();
+    if (shown == null || session != _session) {
+      return;
+    }
+
+    final isBright = shown != VideoRangeType.sdr;
+    _ranges.learn(source!, isBright: isBright);
+    if (isBright) {
+      return;
+    }
+
+    _logger.debug('Shown without HDR, so the server converts it');
+    _look = _HdrLook.converted;
+    _delivery = Delivery.converted;
+    _notices.add(PlaybackNotice.deliveryChanged);
+    await _open();
+  }
+
+  /// A pale picture is better than none.
+  bool _acceptLook() {
+    if (_look != _HdrLook.converted) {
+      return false;
+    }
+
+    _look = _HdrLook.accepted;
+    _delivery = _firstDelivery(state.value.item, state.value.source);
+    return true;
   }
 
   Future<void> _open() async {
@@ -665,6 +736,11 @@ class Playback {
         _logger.debug('Lower quality refused: $error');
         _stallBitrate = null;
         _canLowerQuality = false;
+        return _open();
+      }
+
+      if (error is NoPlayableStream && _acceptLook()) {
+        _logger.debug('Not converted: $error');
         return _open();
       }
 
@@ -788,7 +864,7 @@ class Playback {
     if (!isProven) {
       final next = _delivery.next;
       if (next == null) {
-        return _fail(PlayerException(reason));
+        return _acceptLook() ? _open() : _fail(PlayerException(reason));
       }
 
       _delivery = next;

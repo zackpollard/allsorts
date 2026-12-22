@@ -121,6 +121,9 @@ class FakeSession implements PlayerSession {
   Future<Duration> getPosition() async => position;
 
   @override
+  Future<VideoRangeType?> getShownRange() async => null;
+
+  @override
   Future<void> close() async => log.add('close');
 }
 
@@ -152,6 +155,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   String get deviceName => 'Test TV';
+
+  @override
+  String get software => '1';
 
   @override
   PlaybackCapabilities get capabilities => const PlaybackCapabilities(

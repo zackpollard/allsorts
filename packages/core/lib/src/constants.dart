@@ -142,6 +142,9 @@ const playlistRequestLimit = 10;
 /// A film has a handful of versions at most.
 const versionLimit = 6;
 
+/// When a video in HDR has to be on the screen as such.
+const rangeCheckAfter = Duration(seconds: 1);
+
 /// A stream that played this long was fine, so a failure is worth one more try as it was.
 const provenAfter = Duration(seconds: 20);
 

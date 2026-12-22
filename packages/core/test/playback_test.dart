@@ -90,6 +90,9 @@ class FakeSession implements PlayerSession {
   Future<Duration> getPosition() async => await holdPosition?.future ?? position;
 
   @override
+  Future<VideoRangeType?> getShownRange() async => _player.shownRange;
+
+  @override
   Future<void> close() async {
     log.add('close');
     await holdClose?.future;
@@ -111,6 +114,7 @@ class FakePlayer implements VideoPlayer {
   bool canSetSpeed = true;
   Duration? startBuffer;
   PictureShape shape = PictureShape.fit;
+  VideoRangeType? shownRange;
 
   FakeSession get current => sessions.last;
 
@@ -132,7 +136,15 @@ class FakePlayer implements VideoPlayer {
 }
 
 class TestContext {
-  TestContext({this.isDirect = true, int bitrate = 20000000, Object? playbackInfo, PlayerTurns? turns, this.relay}) {
+  TestContext({
+    this.isDirect = true,
+    int bitrate = 20000000,
+    Object? playbackInfo,
+    PlayerTurns? turns,
+    this.relay,
+    Map<String, Object?> video = const {'Codec': 'h264'},
+    ShownRanges? ranges,
+  }) {
     final source = {
       'Id': 'source1',
       'Container': 'mov,mp4',
@@ -143,7 +155,7 @@ class TestContext {
       'SupportsDirectPlay': isDirect,
       'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
       'MediaStreams': [
-        {'Type': 'Video', 'Index': 0, 'Codec': 'h264'},
+        {'Type': 'Video', 'Index': 0, ...video},
         {'Type': 'Audio', 'Index': 1, 'Codec': 'aac'},
         {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3'},
         {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
@@ -188,6 +200,7 @@ class TestContext {
       logger: logger,
       turns: turns,
       relay: relay,
+      ranges: ranges,
       now: () => now,
     );
     sut.notices.listen(notices.add);
@@ -433,6 +446,128 @@ void main() {
 
       expect(ctx.sut.position.value, _minute);
       expect(ctx.phase, PlaybackPhase.failed);
+    });
+  });
+
+  group('a video in HDR', () {
+    const vp9 = {'Codec': 'vp9', 'VideoRange': 'HDR', 'VideoRangeType': 'HDR10'};
+    late MemoryStore store;
+    setUp(() => store = MemoryStore());
+
+    TestContext given({VideoRangeType? shown, Map<String, Object?> video = vp9, String software = '1'}) => TestContext(
+      video: video,
+      ranges: ShownRanges(store, software: software),
+    )..player.shownRange = shown;
+
+    test('is converted from where it was when the screen shows it without HDR', () async {
+      final ctx = given(shown: VideoRangeType.sdr);
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      await ctx.advance(const Duration(seconds: 2));
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.player.current.log, contains('seek 62'));
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('AllowVideoStreamCopy', false));
+      expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
+    });
+
+    for (final (name, shown, video) in [
+      ('the screen shows it as it was made', VideoRangeType.hdr10, vp9),
+      ('the device does not say what it shows', null, vp9),
+      ('it has no HDR', VideoRangeType.sdr, {'Codec': 'vp9', 'VideoRange': 'SDR', 'VideoRangeType': 'SDR'}),
+    ]) {
+      test('stays as it is when $name', () async {
+        final ctx = given(shown: shown, video: video);
+        await ctx.sut.start(ctx.item);
+
+        await ctx.advance(const Duration(seconds: 2));
+        await ctx.advance(const Duration(seconds: 2));
+
+        expect(ctx.player.sessions, hasLength(1));
+        expect(ctx.notices, isEmpty);
+      });
+    }
+
+    test('is converted at once the next time', () async {
+      final first = given(shown: VideoRangeType.sdr);
+      await first.sut.start(first.item);
+      await first.advance(const Duration(seconds: 2));
+
+      final ctx = given(shown: VideoRangeType.sdr);
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.player.sessions.single.isConverted, isTrue);
+    });
+
+    test('is tried again after an update of the device', () async {
+      final first = given(shown: VideoRangeType.sdr);
+      await first.sut.start(first.item);
+      await first.advance(const Duration(seconds: 2));
+
+      final ctx = given(shown: VideoRangeType.hdr10, software: '2');
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(const Duration(seconds: 2));
+
+      expect(ctx.player.sessions.single.isConverted, isFalse);
+    });
+
+    test('plays without HDR when the server cannot convert it', () async {
+      final ctx = given(shown: VideoRangeType.sdr);
+      ctx.server.answers['POST /Items/item1/PlaybackInfo'] = Sequence([
+        ctx.server.answers['POST /Items/item1/PlaybackInfo'],
+        {'MediaSources': <Object?>[], 'ErrorCode': 'NoCompatibleStream'},
+        ctx.server.answers['POST /Items/item1/PlaybackInfo'],
+      ]);
+      await ctx.sut.start(ctx.item);
+
+      await ctx.advance(const Duration(seconds: 2));
+      await ctx.advance(const Duration(seconds: 2));
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.isConverted, isFalse);
+    });
+
+    test('plays without HDR when the player refuses what the server made of it', () async {
+      final ctx = given(shown: VideoRangeType.sdr);
+      await ctx.sut.start(ctx.item);
+      ctx.player.failures.add('Not supported format');
+
+      await ctx.advance(const Duration(seconds: 2));
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.isConverted, isFalse);
+    });
+  });
+
+  group('ShownRanges', () {
+    MediaSourceInfo source(String id, {String codec = 'vp9'}) => MediaSourceInfo({
+      'Id': id,
+      'MediaStreams': [
+        {'Type': 'Video', 'Codec': codec, 'VideoRange': 'HDR', 'VideoRangeType': 'HDR10'},
+      ],
+    });
+    late ShownRanges sut;
+    setUp(() => sut = ShownRanges(MemoryStore()));
+
+    test('takes two pale videos of a kind for all of them', () {
+      sut.learn(source('a'), isBright: false);
+      expect((sut.isPale(source('a')), sut.isPale(source('c'))), (true, false));
+
+      sut.learn(source('b'), isBright: false);
+
+      expect((sut.isPale(source('c')), sut.isPale(source('c', codec: 'hevc'))), (true, false));
+    });
+
+    test('takes pale ones for exceptions once another of the kind had HDR', () {
+      sut
+        ..learn(source('a'), isBright: false)
+        ..learn(source('b'), isBright: false)
+        ..learn(source('c'), isBright: true);
+
+      expect((sut.isPale(source('a')), sut.isPale(source('d'))), (true, false));
     });
   });
 

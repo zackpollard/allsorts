@@ -7,6 +7,9 @@ abstract interface class ClientPlatform {
   /// How this device is listed on the server.
   String get deviceName;
 
+  /// Changes when the device is updated. What was found out by trying holds only until then.
+  String get software;
+
   KeyValueStore get store;
 
   PlaybackCapabilities get capabilities;

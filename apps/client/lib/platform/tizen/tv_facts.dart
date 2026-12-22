@@ -1,5 +1,6 @@
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// Whether the TV's chip decodes video like this.
 typedef VideoQuestion = ({String codec, int bits, int width, int height, int perSecond});
@@ -47,6 +48,15 @@ class TvDevice {
 
   Future<Map<String, Object?>> describe() async =>
       (await _channel.invokeMapMethod<String, Object?>('describe')) ?? const {};
+
+  /// What the screen shows right now. Null when the TV does not say, or calls it something new.
+  Future<VideoRangeType?> getShownRange() async => switch (await _channel.invokeMethod<int>('shownRange')) {
+    0 => VideoRangeType.sdr,
+    1 => VideoRangeType.hdr10,
+    2 => VideoRangeType.hlg,
+    3 => VideoRangeType.hdr10Plus,
+    _ => null,
+  };
 
   /// Null when the TV has no list of its decoders, or one that cannot be read.
   ///

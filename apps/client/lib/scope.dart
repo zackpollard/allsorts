@@ -21,6 +21,7 @@ class Services {
     this.now = DateTime.now,
   }) {
     preferences = DevicePreferences(platform.store);
+    shownRanges = ShownRanges(platform.store, software: platform.software);
     idle = IdleWatch(limit: () => preferences.screensaverDelay);
     accounts = AccountStore(platform.store, isAskingWho: preferences.isAskingWho.value);
   }
@@ -36,6 +37,7 @@ class Services {
   final _checking = <String>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
+  late final ShownRanges shownRanges;
   final toasts = Toasts();
 
   /// Whether the TV stands there with nobody using it.
@@ -307,6 +309,7 @@ class Session {
         logger: _services.logger,
         turns: _services.playerTurns,
         relay: _services.platform.relay,
+        ranges: _services.shownRanges,
         now: _services.now,
       ),
     );

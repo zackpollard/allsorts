@@ -1,3 +1,5 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 /// Something that happened in a player without being asked for.
 sealed class PlayerEvent {
   const PlayerEvent();
@@ -55,6 +57,9 @@ abstract interface class PlayerSession {
   Future<bool> setSpeed(double speed);
 
   Future<Duration> getPosition();
+
+  /// What the screen shows right now: a kind of HDR, or SDR. Null when the device does not say.
+  Future<VideoRangeType?> getShownRange();
 
   /// From 0 to 1, below whatever the device itself is set to.
   Future<void> setVolume(double volume);

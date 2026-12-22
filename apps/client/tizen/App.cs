@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Tizen.Applications;
 using Tizen.Flutter.Embedding;
 using Tizen.System;
@@ -17,7 +18,7 @@ namespace Runner
             new MethodChannel("client/device").SetMethodCallHandler(Answer);
         }
 
-        private static object Answer(MethodCall call)
+        private static async Task<object> Answer(MethodCall call)
         {
             switch (call.Method)
             {
@@ -25,6 +26,9 @@ namespace Runner
                     return Describe();
                 case "decoders":
                     return Decoders.Ask((IDictionary)call.Arguments);
+                case "shownRange":
+                    // The TV can take almost half a second over this, and the app has to go on moving.
+                    return await Task.Run(Screen.GetRange);
                 default:
                     throw new MissingPluginException();
             }

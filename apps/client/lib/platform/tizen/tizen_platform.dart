@@ -13,7 +13,7 @@ import 'tizen_player.dart';
 import 'tv_facts.dart';
 
 class TizenPlatform implements ClientPlatform {
-  TizenPlatform._({required this.deviceName, required this.store, required this.capabilities});
+  TizenPlatform._({required this.deviceName, required this.software, required this.store, required this.capabilities});
 
   static const _device = TvDevice();
 
@@ -40,6 +40,7 @@ class TizenPlatform implements ClientPlatform {
     }
     return TizenPlatform._(
       deviceName: 'Samsung TV $model'.trim(),
+      software: software,
       store: store,
       capabilities: tizenCapabilities(TvFacts.of(facts, decoders: decoders)),
     );
@@ -47,6 +48,9 @@ class TizenPlatform implements ClientPlatform {
 
   @override
   final String deviceName;
+
+  @override
+  final String software;
 
   @override
   final KeyValueStore store;
