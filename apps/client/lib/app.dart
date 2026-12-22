@@ -12,6 +12,7 @@ import 'i18n.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/music/music_sign.dart';
 import 'screens/people_screen.dart';
 import 'screens/remote/remote_host.dart';
 import 'theme.dart';
@@ -156,9 +157,11 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 }
 
 /// Screens fade into each other. Sliding whole screens is too much for older TVs.
-Route<T> screenRoute<T>(Widget screen) => PageRouteBuilder(
+///
+/// Every screen shows what music is playing, except those that fill the screen with something else.
+Route<T> screenRoute<T>(Widget screen, {bool hasMusicSign = true}) => PageRouteBuilder(
   transitionDuration: routeDuration,
   reverseTransitionDuration: routeDuration,
   transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-  pageBuilder: (_, _, _) => screen,
+  pageBuilder: (_, _, _) => hasMusicSign ? MusicSignArea(child: screen) : screen,
 );

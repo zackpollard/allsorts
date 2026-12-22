@@ -57,3 +57,24 @@ const quickConnectLength = 6;
 
 /// More artists of one song than this would only be in the way.
 const artistLinkLimit = 3;
+
+/// Seek steps by how long the key has been held.
+const seekSteps = [Duration(seconds: 10), Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2)];
+const repeatsPerSeekStep = 6;
+
+/// Rows moved at once by how long the key has been held, in lists long enough for it.
+const rowSteps = [1, 1, 3, 10, 30, 100, 200];
+const repeatsPerRowStep = 6;
+
+/// How often a list asks for the songs it is passing. A held key passes more than anyone reads.
+const passingDelay = Duration(milliseconds: 200);
+
+/// How long the screen of what is playing may stand still before it protects the TV.
+const musicRestDelay = Duration(minutes: 5);
+
+/// How long the resting picture stays in one place.
+const restStep = Duration(seconds: 30);
+
+/// Lyrics follow the song again when nobody has moved through them for this long.
+const lyricsReturnDelay = Duration(seconds: 8);
+const lyricsScrollDuration = Duration(milliseconds: 450);

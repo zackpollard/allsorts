@@ -234,6 +234,21 @@ class Session {
   late final watch = LiveWatch(guide: guide, player: player, now: liveTv.now);
   late final dial = ChannelDial(liveTv: liveTv, logger: _services.logger);
 
+  late final musicLibrary = Music(
+    client: client,
+    library: library,
+    logger: _services.logger,
+    store: _services.platform.store,
+    accountId: account.id,
+  );
+  late final music = MusicPlayer(
+    player: player,
+    music: musicLibrary,
+    library: library,
+    events: events.all,
+    logger: _services.logger,
+  );
+
   /// Loads the profile, again if the server could not be reached at first, and keeps the name and
   /// picture shown for this person up to date.
   Future<void> loadProfile() async {
@@ -285,7 +300,9 @@ class Session {
           client: client,
           logger: _services.logger,
           queue: queue,
-          onStopped: () => library.markChanged(const LibraryChange.watched()),
+          // Songs change nothing worth loading every list again for, and there are many of them.
+          onStopped: () =>
+              music.song.value?.isSong ?? false ? null : library.markChanged(const LibraryChange.watched()),
         ),
         logger: _services.logger,
         turns: _services.playerTurns,
@@ -312,7 +329,10 @@ class SessionScope extends InheritedWidget {
 
   final Session session;
 
-  static Session of(BuildContext context) => context.getInheritedWidgetOfExactType<SessionScope>()!.session;
+  static Session of(BuildContext context) => maybeOf(context)!;
+
+  /// Null before someone has signed in.
+  static Session? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<SessionScope>()?.session;
 
   @override
   bool updateShouldNotify(SessionScope old) => false;

@@ -20,6 +20,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'filter_menu.dart';
 import 'item_menu.dart';
+import 'music/music_sign.dart';
 import 'open_item.dart';
 import 'play_item.dart';
 
@@ -392,6 +393,7 @@ class _ItemListViewState extends State<ItemListView> {
           ),
         ),
         Text(_status, style: TextStyles.small),
+        if (widget.title != null) const MusicSignSpace.beside(),
       ],
     );
   }

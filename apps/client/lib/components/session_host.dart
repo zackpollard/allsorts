@@ -6,8 +6,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../constants.dart';
+import '../i18n.dart';
+import '../input/remote.dart';
 import '../scope.dart';
+import '../screens/music/now_playing_screen.dart';
 import '../screens/player_screen.dart';
+import 'toasts.dart';
 
 /// Keeps the player and the line to the server going wherever someone is in the app, and brings up the video
 /// screen whenever a video starts, whoever started it.
@@ -17,6 +21,9 @@ class SessionHost extends StatefulWidget {
   final GlobalKey<NavigatorState> navigator;
   final Widget child;
 
+  /// Brings up what music is playing.
+  static void showMusic(BuildContext context) => context.findAncestorStateOfType<_SessionHostState>()!._showMusic();
+
   @override
   State<SessionHost> createState() => _SessionHostState();
 }
@@ -25,11 +32,13 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   late final QueuePlayer _player = _session.player;
   late final Session _session = SessionScope.of(context);
   late final IdleWatch _idle = ServicesScope.of(context).idle;
+  late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
   late final StreamSubscription<ServerEvent> _changes;
   Timer? _ticker;
   Timer? _refresh;
   Route<void>? _video;
+  Route<void>? _listening;
 
   /// Set while the picture moves, or is about to.
   void Function()? _awake;
@@ -44,6 +53,9 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       _player.state.listen((_) => _follow()),
       _player.playback.state.listen((_) => _stayAwake()),
       _session.events.gaps.listen((_) => _refreshSoon(const LibraryChange.anything())),
+      _music.starts.listen((_) => _onMusicStart()),
+      _music.song.listen((song) => song == null ? _hideMusic() : null),
+      _music.notices.listen(_onNotice).cancel,
     ];
     _changes = _session.events.all.listen(_onEvent);
     _session.events.open();
@@ -66,12 +78,12 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// A new navigator starts without the video screen.
+  /// A new navigator starts without the screens for what plays.
   @override
   void didUpdateWidget(SessionHost old) {
     super.didUpdateWidget(old);
     if (old.navigator != widget.navigator) {
-      _video = null;
+      _video = _listening = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _follow() : null);
     }
   }
@@ -92,7 +104,9 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   /// Something was added, or watched on another device.
   void _onEvent(ServerEvent event) => switch (event.type) {
     SessionMessageType.libraryChanged => _refreshSoon(LibraryChange.fromContent(event.data)),
-    SessionMessageType.userDataChanged => _refreshSoon(LibraryChange.fromMarks(event.data)),
+    SessionMessageType.userDataChanged when !_music.isOwnEcho(event) => _refreshSoon(
+      LibraryChange.fromMarks(event.data),
+    ),
     _ => null,
   };
 
@@ -180,6 +194,71 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     _refreshNow();
   }
 
+  /// A video that was on has to be out of the way first.
+  void _onMusicStart() {
+    _follow();
+    _showMusic();
+  }
+
+  /// There is only ever one such screen, so an open one is gone back to.
+  void _showMusic() {
+    final navigator = widget.navigator.currentState!;
+    if (_listening case final Route<void> open) {
+      return navigator.popUntil((route) => route == open);
+    }
+
+    final route = _listening = screenRoute<void>(const NowPlayingScreen(), hasMusicSign: false);
+    unawaited(navigator.push(route).then((_) => _listening = _listening == route ? null : _listening));
+  }
+
+  /// There may be other screens in front of it by now, which stay.
+  void _hideMusic() {
+    final route = _listening;
+    _listening = null;
+    if (route == null || !route.isActive) {
+      return;
+    }
+
+    final navigator = widget.navigator.currentState!;
+    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+  }
+
+  void _onNotice(MusicNotice notice) => ServicesScope.of(context).toasts.show(
+    Toast(switch (notice) {
+      MusicNotice.queued => t('notice_queued'),
+      MusicNotice.playsNext => t('notice_plays_next'),
+      MusicNotice.nothingToPlay => t('nothing_to_play'),
+      MusicNotice.failed => t('error_unexpected'),
+    }),
+  );
+
+  /// The keys for music work wherever someone is. The video screen takes them before they get here.
+  bool _onPress(RemotePress press) {
+    if (_music.song.value == null) {
+      return false;
+    }
+
+    final action = switch (press.key) {
+      RemoteKey.playPause => _music.togglePause,
+      RemoteKey.play => _music.isPlaying ? null : _music.togglePause,
+      RemoteKey.pause => _player.pause,
+      RemoteKey.stop => _player.stop,
+      RemoteKey.next => _player.next,
+      RemoteKey.previous => _player.previous,
+      RemoteKey.forward => () => _player.seekBy(seekSteps.first),
+      RemoteKey.rewind => () => _player.seekBy(-seekSteps.first),
+      _ => null,
+    };
+    if (action == null) {
+      return false;
+    }
+
+    if (!press.isRepeat) {
+      unawaited(action());
+    }
+    return true;
+  }
+
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => RemoteArea(canFocus: false, onPress: _onPress, child: widget.child);
 }

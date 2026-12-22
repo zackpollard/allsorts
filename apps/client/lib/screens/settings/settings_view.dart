@@ -7,6 +7,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import 'about_page.dart';
+import '../music/music_settings.dart';
 import 'display_page.dart';
 import 'home_settings.dart';
 import 'playback_settings.dart';
@@ -64,6 +65,12 @@ class SettingsView extends StatelessWidget {
               detail: () => t('subtitles_detail'),
               icon: AppIcons.subtitles,
               onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const SubtitleSettings())),
+            ),
+            SettingRow(
+              label: t('music'),
+              detail: () => t('music_detail'),
+              icon: AppIcons.music,
+              onSelect: openMusicSettings,
             ),
             SettingRow(
               label: t('screensaver'),

@@ -7,10 +7,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/artwork_image.dart';
 import '../components/clock.dart';
+import '../components/observe.dart';
 import '../constants.dart';
 import '../format.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'music/music_rest.dart';
 
 /// Keeps the screen changing while nobody watches, so that nothing burns in.
 class Screensaver extends StatelessWidget {
@@ -21,19 +23,29 @@ class Screensaver extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = this.session;
-    final preferences = ServicesScope.of(context).preferences;
     return ColoredBox(
       color: Palette.black,
-      child: session == null || preferences.screensaver.value == ScreensaverKind.clock
+      child: session == null
           ? const _MovingClock()
           : SessionScope(
               session: session,
-              child: _Pictures(
-                show: PictureShow(client: session.client, isForAllAges: preferences.isScreensaverForAllAges.value),
-                stay: Duration(seconds: preferences.screensaverSeconds.value),
+              // Whoever has music on wants to know what it is.
+              child: Observe(
+                session.player.playback.state,
+                builder: (context, _) => session.music.isOn ? const MusicRest() : _buildChosen(context, session),
               ),
             ),
     );
+  }
+
+  Widget _buildChosen(BuildContext context, Session session) {
+    final preferences = ServicesScope.of(context).preferences;
+    return preferences.screensaver.value == ScreensaverKind.pictures
+        ? _Pictures(
+            show: PictureShow(client: session.client, isForAllAges: preferences.isScreensaverForAllAges.value),
+            stay: Duration(seconds: preferences.screensaverSeconds.value),
+          )
+        : const _MovingClock();
   }
 }
 

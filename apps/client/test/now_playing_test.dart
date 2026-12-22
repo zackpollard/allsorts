@@ -1,0 +1,426 @@
+import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
+import 'package:client/screens/music/lyrics_panel.dart';
+import 'package:client/screens/music/music_rest.dart';
+import 'package:client/screens/music/music_sign.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
+import 'package:client/screens/music/queue_panel.dart';
+import 'package:client/screens/music/transport.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+import 'music_server.dart';
+
+/// Plays some songs, with the screen for that open.
+Future<TestContext> _listen(
+  WidgetTester tester, {
+  int songs = 3,
+  int start = 0,
+  Map<String, Object?> answers = const {},
+}) async {
+  final ctx = TestContext(tester, MusicServer(songs: songs, answers: answers).all());
+  await ctx.start();
+  await ctx.playSongs(songs, start: start);
+  return ctx;
+}
+
+/// Words for songs one and two. The third has none.
+final _lyrics = {
+  for (var i = 1; i <= 2; i++) 'GET /Items/s$i': newSong(i, extra: {'HasLyrics': true}),
+  'GET /Audio/s1/Lyrics': {
+    'Lyrics': [
+      for (final (index, text) in ['Out on the water', 'Under the lamp', 'Home by the morning'].indexed)
+        {'Text': text, 'Start': Duration(seconds: 10 * (index + 1)).inTicks},
+    ],
+  },
+  'GET /Audio/s2/Lyrics': {
+    'Lyrics': [
+      for (var i = 1; i <= 40; i++) {'Text': 'Line $i without a time'},
+    ],
+  },
+};
+
+/// A file of an audiobook.
+Map<String, Object?> _newPart(int number) => newSong(number, extra: {'Type': 'AudioBook', 'Album': 'Song $number'});
+
+/// The button under the remote.
+String? _button(WidgetTester tester) => find.byType(TransportRow).evaluate().isEmpty
+    ? null
+    : [
+        for (final label in ['Lyrics', 'No lyrics', 'Queue', 'Pause', 'Play', 'Next song', 'Previous song', 'More'])
+          if (find.descendant(of: find.byType(TransportRow), matching: find.text(label)).evaluate().isNotEmpty) label,
+      ].firstOrNull;
+
+/// Goes from Pause to another button and takes it.
+Future<void> _use(TestContext ctx, int steps) =>
+    ctx.press([for (var i = 0; i < steps.abs(); i++) steps < 0 ? left : right, select]);
+
+const _toLyrics = -4;
+const _toQueue = -3;
+const _toMore = 4;
+
+List<String?> _queue(TestContext ctx) => [
+  for (final entry in ctx.session.player.queue.state.value.entries) entry.item.name,
+];
+
+void main() {
+  testWidgets('opens with the music, and closes when it is over', (tester) async {
+    final ctx = await _listen(tester, songs: 1);
+    expect(find.byType(NowPlayingScreen), findsOneWidget);
+    expect(find.text('Song 1'), findsOneWidget);
+    expect(find.text('MP3   44.1 kHz   192 kbps'), findsOneWidget);
+    expect(_button(tester), 'Pause');
+
+    await ctx.finishSong();
+
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    expect(find.byType(MusicSignArea), findsWidgets);
+    await ctx.finish();
+  });
+
+  testWidgets('goes on with the next song', (tester) async {
+    final ctx = await _listen(tester);
+
+    await ctx.finishSong();
+
+    expect(find.text('Song 2'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('says why there is no sound, and tries again', (tester) async {
+    final ctx = await _listen(tester, songs: 1, answers: const {'POST /Items/s1/PlaybackInfo': 500});
+    await ctx.settle();
+    await ctx.shoot('music-failed');
+    expect(find.text("This can't be played"), findsOneWidget);
+    expect(_button(tester), 'Play');
+
+    ctx.server.answers['POST /Items/s1/PlaybackInfo'] = {
+      'PlaySessionId': 'p',
+      'MediaSources': newSong(1)['MediaSources'],
+    };
+    await ctx.press([select]);
+
+    expect(find.text("This can't be played"), findsNothing);
+    expect(_button(tester), 'Pause');
+    await ctx.finish();
+  });
+
+  testWidgets('leaves out what makes no sense for an audiobook, and loads the lists again after it', (tester) async {
+    final parts = {for (var i = 1; i <= 2; i++) 'GET /Items/s$i': _newPart(i)};
+    final ctx = await _listen(tester, songs: 2, answers: parts);
+    final revision = ctx.session.library.revision.value;
+
+    TransportRow row() => tester.widget(find.byType(TransportRow));
+    expect(row().buttons.map((button) => button.label), [
+      'Queue',
+      'Previous',
+      'Pause',
+      'Next',
+      'Add to favourites',
+      'More',
+    ]);
+    expect(find.text('Song 1'), findsOneWidget);
+    await ctx.press([right, right, right, select]);
+    expect(find.text('Instant mix'), findsNothing);
+    await ctx.choose('Stop');
+
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    expect(ctx.session.library.revision.value, greaterThan(revision));
+    await ctx.finish();
+  });
+
+  testWidgets('keeps the highlight in its place when an audiobook follows a song', (tester) async {
+    final ctx = await _listen(tester, songs: 2, answers: {'GET /Items/s2': _newPart(2)});
+
+    await ctx.finishSong();
+
+    expect(find.text('Song 2'), findsOneWidget);
+    expect(tester.widget<TransportRow>(find.byType(TransportRow)).buttons, hasLength(6));
+    expect(_button(tester), 'Pause');
+    await ctx.finish();
+  });
+
+  testWidgets('says so to someone who may not play anything', (tester) async {
+    final ctx = await _listen(
+      tester,
+      answers: const {
+        'GET /Users/Me': {
+          'Id': 'u1',
+          'Policy': {'EnableMediaPlayback': false},
+        },
+      },
+    );
+
+    expect(find.text(t('player_error_not_allowed')), findsOneWidget);
+    expect(ctx.platform.player.sessions, isEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('seeks along the line above the buttons', (tester) async {
+    final ctx = await _listen(tester);
+    await ctx.playUntil(const Duration(seconds: 30));
+
+    await ctx.press([up, right]);
+
+    expect(ctx.playing.log, contains('seek 40'));
+    await ctx.finish();
+  });
+
+  testWidgets('marks a favourite', (tester) async {
+    final ctx = await _listen(
+      tester,
+      answers: const {
+        'POST /UserFavoriteItems/s1': {'IsFavorite': true},
+      },
+    );
+
+    await _use(ctx, 3);
+
+    expect(ctx.server.changes, ['POST /UserFavoriteItems/s1']);
+    expect(find.text('Remove from favourites'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  group('lyrics', () {
+    testWidgets('follow the song, and jump to a chosen line', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics);
+      expect(find.byType(LyricsPanel), findsOneWidget);
+      await ctx.playUntil(const Duration(seconds: 11));
+      expect(_strength(tester, 'Out on the water'), greaterThan(_strength(tester, 'Under the lamp')));
+      await ctx.playUntil(const Duration(seconds: 21));
+      expect(_strength(tester, 'Under the lamp'), greaterThan(_strength(tester, 'Out on the water')));
+
+      await ctx.press([up, up, down, select]);
+
+      expect(ctx.playing.log, contains('seek 30'));
+      await ctx.finish();
+    });
+
+    testWidgets('go back to the line being sung when nobody chooses', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics);
+      await ctx.playUntil(const Duration(seconds: 11));
+      await ctx.press([up, up, down, down]);
+      await ctx.settle(lyricsReturnDelay);
+
+      await ctx.press([down, select]);
+
+      expect(ctx.playing.log, contains('seek 20'));
+      await ctx.finish();
+    });
+
+    testWidgets('without times are read with the arrow keys', (tester) async {
+      final ctx = await _listen(tester, songs: 2, start: 1, answers: _lyrics);
+      expect(find.text('Line 1 without a time'), findsOneWidget);
+
+      await ctx.press([up, up, down, down]);
+
+      expect(find.text('Line 1 without a time'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('that fit on the screen do not take the remote', (tester) async {
+      final ctx = await _listen(
+        tester,
+        songs: 2,
+        start: 1,
+        answers: {
+          ..._lyrics,
+          'GET /Audio/s2/Lyrics': const {
+            'Lyrics': [
+              {'Text': 'One line is all'},
+            ],
+          },
+        },
+      );
+
+      await ctx.press([up, up, down]);
+
+      expect(_button(tester), 'Pause');
+      await ctx.finish();
+    });
+
+    testWidgets('give the remote back when the next song has none', (tester) async {
+      final ctx = await _listen(tester, start: 1, answers: _lyrics);
+      await ctx.press([up, up]);
+      expect(_button(tester), isNull);
+
+      await ctx.finishSong();
+
+      expect(find.byType(LyricsPanel), findsNothing);
+      expect(_button(tester), 'Pause');
+      await ctx.finish();
+    });
+
+    testWidgets('can be put away, also for the next time', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics);
+
+      await _use(ctx, _toLyrics);
+
+      expect(find.byType(LyricsPanel), findsNothing);
+      expect(ctx.session.preferences.isShowingLyrics.value, isFalse);
+      await ctx.finish();
+    });
+  });
+
+  group('queue', () {
+    testWidgets('plays the song that is selected', (tester) async {
+      final ctx = await _listen(tester);
+      await _use(ctx, _toQueue);
+      expect(find.byType(QueuePanel), findsOneWidget);
+
+      await ctx.press([up, up, down, down, select]);
+
+      expect(ctx.session.music.song.value?.id, 's3');
+      await ctx.finish();
+    });
+
+    testWidgets('moves a song, and puts it back with Back', (tester) async {
+      final ctx = await _listen(tester, songs: 4);
+      await _use(ctx, _toQueue);
+      await ctx.press([up, up, down]);
+      await ctx.hold(select);
+      await ctx.choose('Move');
+      await ctx.press([down, down]);
+      await ctx.shoot('music-queue-moving');
+      expect(_queue(ctx), ['Song 1', 'Song 3', 'Song 4', 'Song 2']);
+      expect(focusedSong(tester), 'Song 2');
+
+      await ctx.back();
+      expect(_queue(ctx), ['Song 1', 'Song 2', 'Song 3', 'Song 4']);
+      expect(find.byType(QueuePanel), findsOneWidget);
+      await ctx.hold(select);
+      await ctx.choose('Move');
+      await ctx.press([down, select]);
+
+      expect(_queue(ctx), ['Song 1', 'Song 3', 'Song 2', 'Song 4']);
+      expect(ctx.session.music.song.value?.id, 's1');
+      await ctx.finish();
+    });
+
+    testWidgets('takes a song out, and stays where it was', (tester) async {
+      final ctx = await _listen(tester, songs: 4);
+      await _use(ctx, _toQueue);
+      await ctx.press([up, up, down, down]);
+      await ctx.hold(select);
+
+      await ctx.choose('Take out of the queue');
+
+      expect(_queue(ctx), ['Song 1', 'Song 2', 'Song 4']);
+      expect(focusedSong(tester), 'Song 4');
+      await ctx.finish();
+    });
+
+    testWidgets('has thousands of songs without building them all', (tester) async {
+      final ctx = await _listen(tester, songs: 2000);
+      await _use(ctx, _toQueue);
+
+      expect(find.text('1 of 2000'), findsOneWidget);
+      expect(songRows(tester), hasLength(lessThan(30)));
+      await ctx.finish();
+    });
+
+    testWidgets('can be saved as a playlist, also when it ends meanwhile', (tester) async {
+      final ctx = await _listen(
+        tester,
+        songs: 2,
+        start: 1,
+        answers: const {
+          'POST /Playlists': {'Id': 'new'},
+        },
+      );
+      await _use(ctx, _toMore);
+      await ctx.choose('Save the queue as a playlist');
+      await ctx.finishSong();
+      expect(ctx.session.music.song.value, isNull);
+
+      await ctx.enter('monday');
+
+      final body = ctx.server.requests.singleWhere((request) => request.uri.path == '/Playlists').body;
+      expect(body, containsPair('Name', 'monday'));
+      expect(body, containsPair('Ids', ['s1', 's2']));
+      await ctx.finish();
+    });
+  });
+
+  group('the sign', () {
+    testWidgets('stays away from the player for films, and goes when the music does', (tester) async {
+      final ctx = await _listen(tester);
+      await ctx.back();
+
+      ctx.server.answers['POST /Items/m1/PlaybackInfo'] = {
+        'PlaySessionId': 'p',
+        'MediaSources': newFilm(1)['MediaSources'],
+      };
+      await ctx.play(newFilm(1));
+
+      expect(find.text('Song 1'), findsNothing);
+      expect(ctx.session.music.song.value, isNull);
+      await ctx.finish();
+    });
+  });
+
+  group('keys for music', () {
+    testWidgets('work wherever someone is', (tester) async {
+      final ctx = await _listen(tester);
+      await ctx.back();
+
+      await ctx.press([playKey]);
+      expect(ctx.playing.log.last, 'pause');
+      await ctx.press([playKey]);
+      expect(ctx.playing.log.last, 'play');
+      await ctx.press([nextKey]);
+      expect(ctx.session.music.song.value?.id, 's2');
+      await ctx.press([previousKey]);
+      expect(ctx.session.music.song.value?.id, 's1');
+      await ctx.press([LogicalKeyboardKey.mediaStop]);
+      expect(ctx.session.music.song.value, isNull);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('rests small on black when left alone, with the line being sung', (tester) async {
+    final ctx = await _listen(tester, answers: _lyrics);
+    await ctx.settle(musicRestDelay + const Duration(minutes: 1));
+    expect(find.byType(MusicRest), findsOneWidget);
+    final first = tester.getTopLeft(find.descendant(of: find.byType(MusicRest), matching: find.text('Song 1')).last);
+
+    await ctx.settle(restStep * 2);
+    await ctx.settle();
+
+    final second = tester.getTopLeft(find.descendant(of: find.byType(MusicRest), matching: find.text('Song 1')).last);
+    expect(second, isNot(first));
+    await ctx.press([down]);
+    expect(find.byType(MusicRest), findsNothing);
+    expect(find.byType(NowPlayingScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a quality to choose is only for those whose music may be converted', (tester) async {
+    for (final canConvert in [true, false]) {
+      final ctx = await _listen(
+        tester,
+        answers: {
+          'GET /Users/Me': {
+            'Id': 'u1',
+            'Policy': {'EnableAudioPlaybackTranscoding': canConvert, 'EnableMediaPlayback': true},
+          },
+        },
+      );
+      await _use(ctx, _toMore);
+      await ctx.choose('Sound and lyrics');
+
+      expect(find.text('Quality of music'), canConvert ? findsOneWidget : findsNothing);
+      await ctx.finish();
+    }
+  });
+}
+
+double _strength(WidgetTester tester, String verse) {
+  final text = tester.widget<Text>(
+    find.byWidgetPredicate((widget) => widget is Text && widget.textSpan?.toPlainText() == verse),
+  );
+  return text.style!.color!.a;
+}

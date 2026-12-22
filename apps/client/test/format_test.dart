@@ -65,6 +65,13 @@ void main() {
     test('writes $expected', () => expect(formatBitrate(bits), expected));
   }
 
+  test('a song says how it sounds, as far as anyone knows', () {
+    const song = MediaStream({'Codec': 'flac', 'BitDepth': 24, 'SampleRate': 44100, 'BitRate': 2822000});
+
+    expect(formatAudio(song), ['FLAC', '24 bit', '44.1 kHz', '2.8 Mbps']);
+    expect(formatAudio(const MediaStream({'BitDepth': 0, 'BitRate': 192000})), ['192 kbps']);
+  });
+
   for (final (day, age) in [(DateTime(2025, 6, 1), 39), (DateTime(2025, 6, 2), 40), (DateTime(2025, 11, 1), 40)]) {
     test('is $age on $day', () => expect(yearsBetween(DateTime(1985, 6, 2), day), age));
   }

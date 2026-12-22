@@ -20,6 +20,7 @@ import 'exit_dialog.dart';
 import 'find_server.dart';
 import 'favorites_view.dart';
 import 'home_view.dart';
+import 'music/music_sign.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
 import 'remote/control_screen.dart';
@@ -317,6 +318,10 @@ class _TabsState extends State<_Tabs> {
                       isQuiet: true,
                       onHighlight: _onHighlight,
                       onPress: (press) {
+                        if (press.key == RemoteKey.right && _highlighted == _tabs.length - 1) {
+                          return MusicSignArea.enter(context);
+                        }
+
                         if (press.key == RemoteKey.down) {
                           _open(_highlighted);
                         }
@@ -343,6 +348,7 @@ class _TabsState extends State<_Tabs> {
                     ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
                     : const SizedBox.shrink(),
               ),
+              const MusicSignSpace.beside(),
             ],
           ),
         ),

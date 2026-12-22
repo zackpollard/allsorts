@@ -1,0 +1,534 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/artwork_image.dart';
+import '../../components/button_row.dart';
+import '../../components/load_view.dart';
+import '../../components/message_panel.dart';
+import '../../components/spinner.dart';
+import '../../constants.dart';
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../input/remote.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+
+/// Songs under each other, as one stop for the remote. Stays quick however many there are: only
+/// the rows on screen exist, and a move of the highlight draws two of them again.
+class SongList extends StatefulWidget {
+  const SongList({
+    super.key,
+    required this.songs,
+    required this.onSelect,
+    required this.onHold,
+    this.highlight,
+    this.focusNode,
+    this.isAutofocused = false,
+    this.isNumbered = false,
+    this.hasArtists = true,
+    this.hasAlbums = false,
+    this.headings = const {},
+    this.playingIndex,
+    this.movingIndex,
+    this.onPress,
+    this.emptyMessage,
+    this.emptyAction,
+    this.padding = const EdgeInsetsDirectional.fromSTEB(
+      Sizes.gutter - SongRow.inset,
+      0,
+      Sizes.gutter - SongRow.inset,
+      40,
+    ),
+  });
+
+  static const rowHeight = 58.0;
+  static const headingHeight = 46.0;
+
+  final PagedList<BaseItemDto> songs;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<int> onHold;
+
+  /// Lets someone else know and move the highlighted row.
+  final ValueNotifier<int>? highlight;
+  final FocusNode? focusNode;
+  final bool isAutofocused;
+
+  /// Shows track numbers instead of covers.
+  final bool isNumbered;
+  final bool hasArtists;
+  final bool hasAlbums;
+
+  /// Titles above some of the rows, such as the discs of an album.
+  final Map<int, String> headings;
+
+  /// The row that plays, for lists where the same song can be more than once.
+  final int? playingIndex;
+
+  /// The row that is being carried to another place.
+  final int? movingIndex;
+
+  /// Sees every press first. Returns whether it used it.
+  final bool Function(RemotePress press)? onPress;
+
+  /// Shown when the list turns out to be empty.
+  final String? emptyMessage;
+
+  /// Something to do about that, for select.
+  final RowAction? emptyAction;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  State<SongList> createState() => _SongListState();
+}
+
+class _SongListState extends State<SongList> {
+  /// Rows around the highlight that have to be there soon.
+  static const _near = 20;
+
+  /// Lists shorter than this many rows are moved through one by one.
+  static const _rowsPerStep = 50;
+
+  late final MusicPlayer _music = SessionScope.of(context).music;
+  late final QueuePlayer _player = SessionScope.of(context).player;
+  late final void Function() _stop;
+  late void Function() _stopSongs;
+  final _scroll = ScrollController();
+  final _ownHighlight = ValueNotifier(0);
+  final _hasFocus = ValueNotifier(false);
+  Timer? _passing;
+  Timer? _arrival;
+  int _direction = 1;
+
+  /// Whether the highlight passes over songs too fast to read them.
+  bool _isFlying = false;
+  int _heldSteps = 0;
+
+  ValueNotifier<int> get _highlight => widget.highlight ?? _ownHighlight;
+
+  int get _index => _highlight.value;
+
+  int get _count => widget.songs.total ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = _music.song.listen((_) => setState(() {}));
+    _stopSongs = widget.songs.revision.listen((_) => _onSongs());
+    _highlight.addListener(_onMoved);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(SongList old) {
+    super.didUpdateWidget(old);
+    if (old.songs != widget.songs) {
+      _stopSongs();
+      _stopSongs = widget.songs.revision.listen((_) => _onSongs());
+    }
+    if (old.highlight != widget.highlight) {
+      (old.highlight ?? _ownHighlight).removeListener(_onMoved);
+      _highlight.addListener(_onMoved);
+    }
+    _keepWithin();
+    _load();
+  }
+
+  void _onSongs() {
+    setState(_keepWithin);
+    _load();
+  }
+
+  void _keepWithin() {
+    if (_index >= _count) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _moveBy(0) : null);
+    }
+  }
+
+  @override
+  void dispose() {
+    _passing?.cancel();
+    _arrival?.cancel();
+    _stop();
+    _stopSongs();
+    _highlight.removeListener(_onMoved);
+    _ownHighlight.dispose();
+    _hasFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// What select does while there are no songs.
+  void _remedy() => widget.songs.failure == null ? widget.emptyAction?.onSelect() : _retry();
+
+  bool _onPress(RemotePress press) {
+    if (_count == 0) {
+      if (press.key == RemoteKey.select && !press.isRepeat) {
+        _remedy();
+      }
+      return press.key == RemoteKey.select;
+    }
+
+    if (widget.onPress?.call(press) ?? false) {
+      return true;
+    }
+
+    switch (press.key) {
+      case RemoteKey.up when _index > 0:
+        _step(press, -1);
+      case RemoteKey.down when _index < _count - 1:
+        _step(press, 1);
+      // Whoever flies to the end with the key held down wants to stop there.
+      case RemoteKey.up || RemoteKey.down:
+        return press.isRepeat;
+      case RemoteKey.channelUp:
+        _moveBy(-_rowsOnScreen);
+      case RemoteKey.channelDown:
+        _moveBy(_rowsOnScreen);
+      case RemoteKey.select:
+        if (!press.isRepeat) {
+          widget.onSelect(_index);
+        }
+      // While music plays, the key belongs to that.
+      case RemoteKey.play || RemoteKey.playPause when !press.isRepeat && _player.isIdle:
+        widget.onSelect(_index);
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  /// Holding the key covers ground faster and faster, in lists where there is ground to cover.
+  void _step(RemotePress press, int direction) {
+    _heldSteps = press.isRepeat ? _heldSteps + 1 : 0;
+    final step = min(
+      rowSteps[(_heldSteps ~/ repeatsPerRowStep).clamp(0, rowSteps.length - 1)],
+      max(1, _count ~/ _rowsPerStep),
+    );
+    _isFlying = step > 1;
+    _moveBy(direction * step);
+  }
+
+  void _moveBy(int rows) {
+    _direction = rows < 0 ? -1 : 1;
+    _highlight.value = (_index + rows).clamp(0, max(0, _count - 1));
+  }
+
+  void _onMoved() {
+    _reveal(scrollDuration);
+    _arrival?.cancel();
+    _arrival = Timer(passingDelay, _onArrival);
+    if (_passing?.isActive ?? false) {
+      return;
+    }
+
+    _passing = Timer(passingDelay, () {});
+    _retry();
+  }
+
+  void _onArrival() {
+    _isFlying = false;
+    _retry();
+  }
+
+  /// Moving on is also a reason to ask again for what failed.
+  void _retry() => _around.forEach(widget.songs.retry);
+
+  void _load() => _around.forEach(widget.songs.ensure);
+
+  /// Where the highlight is, and where it is going.
+  List<int> get _around =>
+      _isFlying ? [_index] : [_index - _near, _index, _index + _near, _index + _direction * pageSize];
+
+  int get _rowsOnScreen =>
+      _scroll.hasClients ? max(1, _scroll.position.viewportDimension ~/ SongList.rowHeight - 1) : 1;
+
+  /// Keeps the highlighted row near the middle, with the heading above it if it has one.
+  void _reveal(Duration duration) {
+    if (!mounted || !_scroll.hasClients) {
+      return;
+    }
+
+    final position = _scroll.position;
+    final headings = widget.headings.keys.where((index) => index <= _index).length;
+    final top =
+        widget.padding.resolve(Directionality.of(context)).top +
+        _index * SongList.rowHeight +
+        headings * SongList.headingHeight;
+    final middle = top + SongList.rowHeight / 2 - position.viewportDimension / 2;
+    // Whole rows, so that none is cut in half at the top.
+    final whole = widget.headings.isEmpty ? (middle / SongList.rowHeight).round() * SongList.rowHeight : middle;
+    final target = whole.clamp(0.0, position.maxScrollExtent);
+    final isFar = (target - position.pixels).abs() > position.viewportDimension;
+    duration == Duration.zero || isFar
+        ? _scroll.jumpTo(target)
+        : _scroll.animateTo(target, duration: duration, curve: Curves.easeOutCubic);
+  }
+
+  void _onFocusChange(bool hasFocus) {
+    _hasFocus.value = hasFocus;
+    _heldSteps = 0;
+  }
+
+  double _extentOf(int index) => SongList.rowHeight + (widget.headings.containsKey(index) ? SongList.headingHeight : 0);
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    focusNode: widget.focusNode,
+    isAutofocused: widget.isAutofocused,
+    onPress: _onPress,
+    onHold: _count == 0 ? null : () => widget.onHold(_index),
+    onFocusChange: _onFocusChange,
+    child: _count == 0 ? _message() : _list(),
+  );
+
+  Widget _message() {
+    final failure = widget.songs.failure;
+    if (failure == null && widget.songs.total == null) {
+      return const Center(child: Spinner());
+    }
+
+    return ValueListenableBuilder(
+      valueListenable: _hasFocus,
+      builder: (_, hasFocus, _) => MessagePanel(
+        icon: failure == null ? null : AppIcons.error,
+        message: failure == null ? widget.emptyMessage ?? t('library_empty') : describeError(failure),
+        action: failure == null ? widget.emptyAction?.label : t('try_again'),
+        isFocused: hasFocus,
+      ),
+    );
+  }
+
+  Widget _list() => ListView.builder(
+    controller: _scroll,
+    padding: widget.padding,
+    // Measuring row by row would go through all of a long list, and only headings differ.
+    itemExtent: widget.headings.isEmpty ? SongList.rowHeight : null,
+    itemExtentBuilder: widget.headings.isEmpty ? null : (index, _) => _extentOf(index),
+    addAutomaticKeepAlives: false,
+    itemCount: _count,
+    itemBuilder: (context, index) {
+      final song = widget.songs[index];
+      final row = _Lit(
+        index: index,
+        highlight: _highlight,
+        hasFocus: _hasFocus,
+        builder: ({required isFocused}) => SongRow(
+          song: song,
+          number: widget.isNumbered ? song?.indexNumber ?? index + 1 : null,
+          hasArtist: widget.hasArtists,
+          hasAlbum: widget.hasAlbums,
+          isFocused: isFocused,
+          isMoving: index == widget.movingIndex,
+          isPlaying: widget.playingIndex == null
+              ? song != null && song.id == _music.song.value?.id
+              : index == widget.playingIndex,
+        ),
+      );
+      final tappable = GestureDetector(
+        onTap: () {
+          _highlight.value = index;
+          widget.onSelect(index);
+        },
+        child: row,
+      );
+      final heading = widget.headings[index];
+      return heading == null
+          ? tappable
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: SongList.headingHeight,
+                  alignment: AlignmentDirectional.bottomStart,
+                  padding: const EdgeInsetsDirectional.only(start: SongRow.inset, bottom: 8),
+                  child: Text(heading, style: TextStyles.label.copyWith(color: Palette.textMuted)),
+                ),
+                SizedBox(height: SongList.rowHeight, child: tappable),
+              ],
+            );
+    },
+  );
+}
+
+/// Builds again only when the highlight comes to this row or leaves it.
+class _Lit extends StatefulWidget {
+  const _Lit({required this.index, required this.highlight, required this.hasFocus, required this.builder});
+
+  final int index;
+  final ValueListenable<int> highlight;
+  final ValueListenable<bool> hasFocus;
+  final Widget Function({required bool isFocused}) builder;
+
+  @override
+  State<_Lit> createState() => _LitState();
+}
+
+class _LitState extends State<_Lit> {
+  late Listenable _source = _newSource();
+  late bool _isFocused = _check();
+
+  Listenable _newSource() => Listenable.merge([widget.highlight, widget.hasFocus]);
+
+  bool _check() => widget.hasFocus.value && widget.highlight.value == widget.index;
+
+  @override
+  void initState() {
+    super.initState();
+    _source.addListener(_onChange);
+  }
+
+  @override
+  void didUpdateWidget(_Lit old) {
+    super.didUpdateWidget(old);
+    _source.removeListener(_onChange);
+    _source = _newSource()..addListener(_onChange);
+    _isFocused = _check();
+  }
+
+  @override
+  void dispose() {
+    _source.removeListener(_onChange);
+    super.dispose();
+  }
+
+  void _onChange() {
+    if (_check() != _isFocused) {
+      setState(() => _isFocused = !_isFocused);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(isFocused: _isFocused);
+}
+
+class SongRow extends StatelessWidget {
+  const SongRow({
+    super.key,
+    required this.song,
+    required this.isFocused,
+    required this.isPlaying,
+    this.isMoving = false,
+    this.number,
+    this.hasArtist = true,
+    this.hasAlbum = false,
+  });
+
+  static const inset = 16.0;
+  static const _leading = 42.0;
+
+  /// Null while it is still loading.
+  final BaseItemDto? song;
+  final bool isFocused;
+  final bool isPlaying;
+  final bool isMoving;
+
+  /// Null shows the cover.
+  final int? number;
+  final bool hasArtist;
+  final bool hasAlbum;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = this.song;
+    final color = isFocused ? Palette.onFocus : (isPlaying ? Palette.accent : Palette.text);
+    final faint = TextStyles.small.copyWith(color: isFocused ? Palette.surfaceRaised : Palette.textMuted);
+    return Semantics(
+      button: true,
+      selected: isPlaying,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: inset),
+        decoration: BoxDecoration(
+          color: isFocused ? Palette.focus : Palette.clear,
+          borderRadius: BorderRadius.circular(Sizes.radius),
+        ),
+        child: song == null
+            ? const _LoadingRow()
+            : Row(
+                children: [
+                  SizedBox(width: _leading, child: _start(song, faint)),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _line(song.name ?? '', TextStyles.label.copyWith(color: color)),
+                        if (hasArtist && song.artistLine.isNotEmpty) _line(song.artistLine, faint),
+                      ],
+                    ),
+                  ),
+                  if (hasAlbum)
+                    Container(
+                      width: 330,
+                      padding: const EdgeInsetsDirectional.only(start: 24),
+                      child: _line(song.album ?? '', faint),
+                    ),
+                  SizedBox(
+                    width: 44,
+                    child: isMoving || song.isFavorite
+                        ? Icon(
+                            isMoving ? AppIcons.move : AppIcons.favorite,
+                            size: 18,
+                            color: isFocused ? Palette.onFocus : Palette.textMuted,
+                          )
+                        : null,
+                  ),
+                  SizedBox(
+                    width: 60,
+                    child: Text(
+                      song.runtime == null ? '' : formatClock(song.runtime!),
+                      textAlign: TextAlign.end,
+                      style: faint.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _line(String text, TextStyle style) => Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
+
+  Widget _start(BaseItemDto song, TextStyle faint) {
+    final mark = Icon(AppIcons.playing, size: 24, color: isFocused ? Palette.onFocus : Palette.accent);
+    if (number != null) {
+      return Center(child: isPlaying ? mark : Text('$number', style: faint.copyWith(fontSize: 17)));
+    }
+
+    return Center(
+      child: isPlaying
+          ? mark
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(5),
+              child: SizedBox.square(
+                dimension: _leading,
+                child: ArtworkImage(artwork: song.poster, width: _leading, icon: AppIcons.music),
+              ),
+            ),
+    );
+  }
+}
+
+/// Holds the place of a song that is still loading.
+class _LoadingRow extends StatelessWidget {
+  const _LoadingRow();
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Container(
+      margin: const EdgeInsetsDirectional.only(start: 58),
+      width: 260,
+      height: 12,
+      decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(6)),
+    ),
+  );
+}

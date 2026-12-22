@@ -1,0 +1,388 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart' hide RepeatMode;
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/load_view.dart';
+import '../../constants.dart';
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../input/remote.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+import '../item_menu.dart';
+import 'cover.dart';
+import 'lyrics_panel.dart';
+import 'music_menu.dart';
+import 'music_settings.dart';
+import 'queue_panel.dart';
+import 'transport.dart';
+
+/// What stands next to the cover.
+enum _Side { none, lyrics, queue }
+
+/// What someone is listening to: its cover, its words or the queue, and everything that can be done about it.
+class NowPlayingScreen extends StatefulWidget {
+  const NowPlayingScreen({super.key});
+
+  @override
+  State<NowPlayingScreen> createState() => _NowPlayingScreenState();
+}
+
+class _NowPlayingScreenState extends State<NowPlayingScreen> {
+  static const _timelineWidth = 1040.0;
+
+  late final Session _session = SessionScope.of(context);
+  late final MusicPlayer _music = _session.music;
+  late final QueuePlayer _player = _session.player;
+  late final PlayQueue _queue = _player.queue;
+  late final Setting<bool> _isShowingLyrics = _session.preferences.isShowingLyrics;
+  late final List<void Function()> _stops;
+  final _queueNode = FocusNode();
+  final _lyricsNode = FocusNode();
+  final _timelineNode = FocusNode();
+  final _buttonsNode = FocusNode();
+  bool _hasQueue = false;
+
+  /// Stays when the music is over, for as long as this screen takes to go away.
+  late BaseItemDto _song = _music.song.value!;
+
+  bool get _hasLyrics => _song.hasLyrics ?? false;
+
+  /// Else it is an audiobook, which nobody wants shuffled or repeated.
+  bool get _isSong => _song.isSong;
+
+  _Side get _side => switch (null) {
+    _ when _hasQueue => _Side.queue,
+    _ when _hasLyrics && _isShowingLyrics.value => _Side.lyrics,
+    _ => _Side.none,
+  };
+
+  /// Null while there is nothing to go into, such as lyrics that are still on their way.
+  FocusNode? get _sideNode => switch (_side) {
+    _Side.queue => _queueNode,
+    _Side.lyrics when _music.lyrics.value != null => _lyricsNode,
+    _ => null,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _stops = [
+      _music.song.listen((song) => _refresh(song)),
+      _music.lyrics.listen((_) => _refresh()),
+      _isShowingLyrics.listen((_) => _refresh()),
+      _queue.state.listen((_) => _refresh()),
+      _player.state.listen((_) => _refresh()),
+      _player.playback.state.listen((_) => _refresh()),
+      ServicesScope.of(context).idle.protect(musicRestDelay),
+    ];
+  }
+
+  @override
+  void dispose() {
+    for (final stop in _stops) {
+      stop();
+    }
+    for (final node in [_queueNode, _lyricsNode, _timelineNode, _buttonsNode]) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _refresh([BaseItemDto? song]) {
+    setState(() => _song = song ?? _song);
+    // What the remote was in may be gone, because the next song has no lyrics.
+    final isLost = [_queueNode, _lyricsNode].any((node) => node.hasFocus && node != _sideNode);
+    if (isLost) {
+      _buttonsNode.requestFocus();
+    }
+  }
+
+  void _toggleQueue() {
+    _hasQueue = !_hasQueue;
+    _refresh();
+  }
+
+  /// Also puts the queue away, because there is room for one of them.
+  void _toggleLyrics() {
+    _isShowingLyrics.value = _hasQueue || !_isShowingLyrics.value;
+    _hasQueue = false;
+    _refresh();
+  }
+
+  void _toggleShuffle() => _queue.setOrder(
+    _queue.state.value.order == PlaybackOrder.shuffle ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle,
+  );
+
+  void _changeRepeat() => _queue.setRepeat(switch (_queue.state.value.repeat) {
+    RepeatMode.repeatNone => RepeatMode.repeatAll,
+    RepeatMode.repeatAll => RepeatMode.repeatOne,
+    _ => RepeatMode.repeatNone,
+  });
+
+  Future<void> _showMore() => showItemMenu(
+    context,
+    _song,
+    pageId: _song.id,
+    special: [
+      if (_isSong) ItemAction(label: t('instant_mix'), icon: AppIcons.mix, onSelect: () => _music.playMix(_song)),
+      ...wholeQueueActions(context),
+      ItemAction(label: t('music_settings'), icon: AppIcons.volume, onSelect: () => openMusicSettings(context)),
+      ItemAction(label: t(_isSong ? 'music_stop' : 'stop'), icon: AppIcons.stop, onSelect: _player.stop),
+    ],
+  );
+
+  List<TransportButton> _buttons() {
+    final queue = _queue.state.value;
+    final isShuffled = queue.order == PlaybackOrder.shuffle;
+    final (repeat, repeatIcon) = switch (queue.repeat) {
+      RepeatMode.repeatAll => (t('repeat_all'), AppIcons.repeat),
+      RepeatMode.repeatOne => (t('repeat_song'), AppIcons.repeatOne),
+      _ => (t('repeat_off'), AppIcons.repeat),
+    };
+    final phase = _player.playback.state.value.phase;
+    final isPaused = phase == PlaybackPhase.paused || _music.hasFailed;
+    return [
+      if (_isSong)
+        TransportButton(
+          label: _hasLyrics ? t('lyrics') : t('lyrics_none'),
+          icon: AppIcons.lyrics,
+          isOn: _side == _Side.lyrics,
+          isFaint: !_hasLyrics,
+          onSelect: _hasLyrics ? _toggleLyrics : () {},
+        ),
+      TransportButton(label: t('queue'), icon: AppIcons.queue, isOn: _hasQueue, onSelect: _toggleQueue),
+      if (_isSong)
+        TransportButton(
+          label: t(isShuffled ? 'shuffle_on' : 'shuffle_off'),
+          icon: AppIcons.shuffle,
+          isOn: isShuffled,
+          onSelect: _toggleShuffle,
+        ),
+      TransportButton(
+        label: t(_isSong ? 'previous_song' : 'previous'),
+        icon: AppIcons.previous,
+        onSelect: () => unawaited(_player.previous()),
+      ),
+      TransportButton(
+        label: t(isPaused ? 'play' : 'pause'),
+        icon: isPaused ? AppIcons.play : AppIcons.pause,
+        isMain: true,
+        isBusy: _isWaiting,
+        onSelect: () => unawaited(_music.togglePause()),
+      ),
+      TransportButton(
+        label: t(_isSong ? 'next_song' : 'next'),
+        icon: AppIcons.next,
+        isFaint: queue.after == null,
+        onSelect: () => unawaited(_player.next()),
+      ),
+      if (_isSong)
+        TransportButton(
+          label: repeat,
+          icon: repeatIcon,
+          isOn: queue.repeat != RepeatMode.repeatNone,
+          onSelect: _changeRepeat,
+        ),
+      TransportButton(
+        label: t(_song.isFavorite ? 'favorite_remove' : 'favorite_add'),
+        icon: _song.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+        isOn: _song.isFavorite,
+        onSelect: () => unawaited(_music.toggleFavorite()),
+      ),
+      TransportButton(label: t('more'), icon: AppIcons.more, onSelect: () => unawaited(_showMore())),
+    ];
+  }
+
+  bool get _isWaiting {
+    final playing = _player.playback.state.value;
+    final isLoading = playing.phase == PlaybackPhase.loading || _player.state.value.phase == QueuePhase.loading;
+    return !_music.hasFailed && (isLoading || playing.isStalled);
+  }
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.up when _buttonsNode.hasFocus:
+        _timelineNode.requestFocus();
+      case RemoteKey.up when _timelineNode.hasFocus:
+        _sideNode?.requestFocus();
+      case RemoteKey.down when _timelineNode.hasFocus:
+        _buttonsNode.requestFocus();
+      case RemoteKey.down when !_buttonsNode.hasFocus:
+        _timelineNode.requestFocus();
+      // Many remotes have no other keys for this.
+      case RemoteKey.channelUp when !press.isRepeat:
+        unawaited(_player.next());
+      case RemoteKey.channelDown when !press.isRepeat:
+        unawaited(_player.previous());
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    // Time runs from left to right in every language.
+    textDirection: TextDirection.ltr,
+    child: RemoteArea(
+      canFocus: false,
+      onPress: _onPress,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CoverGlow(artwork: _song.poster),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(Sizes.gutter, 44, Sizes.gutter, 22),
+            child: Column(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(duration: backdropFade, child: _buildStage()),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: _timelineWidth,
+                  child: SongTimeline(
+                    player: _player,
+                    focusNode: _timelineNode,
+                    onSelect: () => unawaited(_music.togglePause()),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TransportRow(focusNode: _buttonsNode, buttons: _buttons()),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildStage() {
+    final side = _side;
+    final title = _Title(song: _song, line: _describeState(), isBig: side == _Side.none);
+    if (side == _Side.none) {
+      return Row(
+        key: ValueKey(side),
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 60,
+        children: [
+          Cover(item: _song, size: 430),
+          SizedBox(width: 560, child: title),
+        ],
+      );
+    }
+
+    return Row(
+      key: ValueKey(side),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 64,
+      children: [
+        SizedBox(
+          width: 350,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 20,
+            children: [
+              Cover(item: _song, size: 350),
+              title,
+            ],
+          ),
+        ),
+        Expanded(child: side == _Side.queue ? _buildQueue() : _buildLyrics()),
+      ],
+    );
+  }
+
+  Widget _buildQueue() => QueuePanel(player: _player, focusNode: _queueNode, onLeave: _buttonsNode.requestFocus);
+
+  Widget _buildLyrics() => switch (_music.lyrics.value) {
+    null => const SizedBox.expand(),
+    final lyrics => LyricsPanel(
+      key: ObjectKey(lyrics),
+      lyrics: lyrics,
+      player: _player,
+      focusNode: _lyricsNode,
+      onLeave: _buttonsNode.requestFocus,
+    ),
+  };
+
+  /// What went wrong, else how it sounds.
+  ({String text, bool isProblem}) _describeState() {
+    final playing = _player.playback.state.value;
+    if (_music.hasFailed) {
+      final text = switch ((_player.state.value.failure, playing.problem)) {
+        (final PlaybackNotAllowed failure, _) => describeError(failure),
+        (final ServerUnreachable failure, _) => describeError(failure),
+        (null, PlaybackProblem.serverUnreachable) => t('error_server_unreachable'),
+        (null, PlaybackProblem.notAllowed) => t('player_error_not_allowed'),
+        _ => t('music_error_unplayable'),
+      };
+      return (text: text, isProblem: true);
+    }
+
+    final audio = playing.audioStreams.firstOrNull;
+    return (
+      text: [
+        if (audio != null) ...formatAudio(audio),
+        if (playing.method == PlayMethod.transcode) t('music_converted'),
+      ].join('   '),
+      isProblem: false,
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title({required this.song, required this.line, required this.isBig});
+
+  final BaseItemDto song;
+  final ({String text, bool isProblem}) line;
+
+  /// With nothing else beside the cover there is room for big letters.
+  final bool isBig;
+
+  @override
+  Widget build(BuildContext context) {
+    final album = [
+      // An audiobook in one file is called what its folder is called.
+      if (song.album case final String album when album != song.name || song.isSong) album,
+      if (song.productionYear case final int year) '$year',
+    ].join(' · ');
+    return Column(
+      mainAxisAlignment: isBig ? MainAxisAlignment.center : MainAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: isBig ? 10 : 4,
+      children: [
+        _text(
+          song.name ?? '',
+          isBig ? TextStyles.display : TextStyles.title.copyWith(fontSize: 26),
+          lines: isBig ? 3 : 1,
+        ),
+        if (song.artistLine.isNotEmpty) _text(song.artistLine, isBig ? TextStyles.title : TextStyles.heading),
+        if (album.isNotEmpty) _text(album, isBig ? TextStyles.heading : TextStyles.label, color: Palette.textMuted),
+        if (line.text.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: isBig ? 14 : 2),
+            child: Row(
+              spacing: 10,
+              children: [
+                if (line.isProblem) const Icon(AppIcons.error, size: 22, color: Palette.text),
+                Flexible(child: _text(line.text, line.isProblem ? TextStyles.label : TextStyles.small, lines: 2)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _text(String text, TextStyle style, {int lines = 1, Color? color}) => Text(
+    text,
+    style: color == null ? style : style.copyWith(color: color),
+    maxLines: lines,
+    overflow: TextOverflow.ellipsis,
+  );
+}

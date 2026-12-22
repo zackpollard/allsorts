@@ -42,11 +42,13 @@ List<ItemAction> itemActions(
   if (item.id != pageId) ..._playActions(context, item),
   ...special,
   if (item.id != pageId) ...[
-    ItemAction(
-      label: t('open_details'),
-      icon: AppIcons.info,
-      onSelect: () => item.type == BaseItemKind.photo ? showPhotoInfo(context, item) : openItem(context, item),
-    ),
+    // Songs have no page.
+    if (!item.isSong)
+      ItemAction(
+        label: t('open_details'),
+        icon: AppIcons.info,
+        onSelect: () => item.type == BaseItemKind.photo ? showPhotoInfo(context, item) : openItem(context, item),
+      ),
     if (item.canMarkPlayed) playedAction(context, item),
     if (item.canFavorite) favoriteAction(context, item),
   ],
@@ -89,6 +91,26 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
     if (isResumable) ItemAction(label: t('play_from_start'), icon: AppIcons.replay, onSelect: () => player.play(item)),
     if (item.isHolder)
       ItemAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => shuffleItem(context, item)),
+    ...queueActions(context, item),
+    if (item.isMusic)
+      ItemAction(
+        label: t('instant_mix'),
+        icon: AppIcons.mix,
+        onSelect: () => SessionScope.of(context).music.playMix(item),
+      ),
+  ];
+}
+
+/// What can be done with music while other music plays.
+List<ItemAction> queueActions(BuildContext context, BaseItemDto item) {
+  final music = SessionScope.of(context).music;
+  if (music.song.value == null || !(item.isMusic || item.isHeard)) {
+    return const [];
+  }
+
+  return [
+    ItemAction(label: t('play_after_this'), icon: AppIcons.next, onSelect: () => music.addToQueue(item, isNext: true)),
+    ItemAction(label: t('queue_add'), icon: AppIcons.queue, onSelect: () => music.addToQueue(item)),
   ];
 }
 
@@ -201,20 +223,26 @@ Future<void> _deleteAndLeave(BuildContext context, BaseItemDto item) async {
 }
 
 /// The heart on a page about [item], which loads again once the server has taken the change.
-RowAction favoriteButton(BuildContext context, BaseItemDto item) => RowAction(
+RowAction favoriteButton(BuildContext context, BaseItemDto item, {bool isIconOnly = false}) => RowAction(
   label: t('favorite'),
   icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
   isOn: item.isFavorite,
+  isIconOnly: isIconOnly,
   onSelect: favoriteAction(context, item).onSelect,
 );
 
 /// The button that opens the menu of a page about [item]. Null when there would be nothing in it.
-RowAction? moreAction(BuildContext context, BaseItemDto item, {List<ItemAction> special = const []}) =>
-    itemActions(context, item, special: special, pageId: item.id).isEmpty
+RowAction? moreAction(
+  BuildContext context,
+  BaseItemDto item, {
+  List<ItemAction> special = const [],
+  bool isIconOnly = false,
+}) => itemActions(context, item, special: special, pageId: item.id).isEmpty
     ? null
     : RowAction(
         label: t('more'),
         icon: AppIcons.more,
+        isIconOnly: isIconOnly,
         onSelect: () => unawaited(showItemMenu(context, item, special: special, pageId: item.id)),
       );
 

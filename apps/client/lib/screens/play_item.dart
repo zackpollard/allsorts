@@ -18,6 +18,10 @@ bool canPlayItem(BuildContext context, BaseItemDto item) =>
 /// Plays an item, or what it holds, from where it was left.
 Future<void> playItem(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
+  if (item.isMusic) {
+    return session.music.play(item);
+  }
+
   return item.isHolder
       ? playLineup(context, session.lineups.of(item))
       : session.player.play(item, from: item.resumePosition);
@@ -47,8 +51,12 @@ bool playWithKey(BuildContext context, BaseItemDto item) {
   return true;
 }
 
-Future<void> shuffleItem(BuildContext context, BaseItemDto item) =>
-    playLineup(context, SessionScope.of(context).lineups.shuffled(item));
+Future<void> shuffleItem(BuildContext context, BaseItemDto item) {
+  final session = SessionScope.of(context);
+  return item.isMusic
+      ? session.music.play(item, isShuffled: true)
+      : playLineup(context, session.lineups.shuffled(item));
+}
 
 /// Plays a lineup once the server has said what is in it, unless someone went elsewhere meanwhile.
 Future<void> playLineup(BuildContext context, Future<Lineup> request) async {

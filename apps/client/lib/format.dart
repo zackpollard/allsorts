@@ -141,6 +141,14 @@ List<ShortFact> formatFacts(BaseItemDto item) {
   ];
 }
 
+/// How a song sounds, such as `FLAC`, `24 bit`, `96 kHz` and `2.8 Mbps`. Leaves out what is unknown.
+List<String> formatAudio(MediaStream audio) => [
+  if (audio.codec case final String codec) codec.toUpperCase(),
+  if (audio.bitDepth case final int depth when depth > 0) '$depth bit',
+  if (audio.sampleRate case final int rate when rate > 0) '${formatShort(rate / 1000)} kHz',
+  if (audio.bitRate case final int rate when rate > 0) formatBitrate(rate),
+];
+
 String? formatResolution(MediaStream video) {
   final width = video.width ?? 0;
   final height = video.height ?? 0;
