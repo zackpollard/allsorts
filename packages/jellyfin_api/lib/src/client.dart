@@ -14,7 +14,16 @@ class ApiRequest {
   final String method;
   final Uri uri;
   final Map<String, String> headers;
+
+  /// Sent as JSON, unless it is [PlainText].
   final Object? body;
+}
+
+/// For the few requests that want a text as it is.
+class PlainText {
+  const PlainText(this.text);
+
+  final String text;
 }
 
 class ApiResponse {

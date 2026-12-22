@@ -89,6 +89,29 @@ void main() {
     expect(answer.statusCode, 200);
   });
 
+  for (final (body, type, sent) in <(Object, String, String)>[
+    (const {'Name': 'Zoë'}, 'application/json; charset=utf-8', '{"Name":"Zoë"}'),
+    (const PlainText('Zoë\n"one"'), 'text/plain; charset=utf-8', 'Zoë\n"one"'),
+  ]) {
+    test('sends ${body.runtimeType} as $type', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final received = server.first.then((request) async {
+        final text = await utf8.decodeStream(request);
+        unawaited(request.response.close());
+        return ('${request.headers.contentType}', text);
+      });
+      final sut = IoTransport();
+      addTearDown(sut.close);
+
+      await sut.send(
+        ApiRequest(method: 'POST', uri: Uri.parse('http://127.0.0.1:${server.port}/'), headers: const {}, body: body),
+      );
+
+      expect(await received, (type, sent));
+    });
+  }
+
   test('passes on what time it is on the server', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

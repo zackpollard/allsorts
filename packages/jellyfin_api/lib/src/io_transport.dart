@@ -56,8 +56,9 @@ class IoTransport implements ApiTransport {
     final outgoing = await _client.openUrl(request.method, request.uri);
     request.headers.forEach(outgoing.headers.set);
     if (request.body case final Object body) {
-      final bytes = utf8.encode(jsonEncode(body));
-      outgoing.headers.contentType = ContentType.json;
+      final (type, text) = body is PlainText ? (ContentType.text, body.text) : (ContentType.json, jsonEncode(body));
+      final bytes = utf8.encode(text);
+      outgoing.headers.contentType = type;
       outgoing.contentLength = bytes.length;
       outgoing.add(bytes);
     }

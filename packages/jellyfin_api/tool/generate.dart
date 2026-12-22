@@ -169,7 +169,11 @@ String _operation(String id, String method, String path, Json operation, Json sc
   ];
   final content = (operation['requestBody'] as Json?)?['content'] as Json?;
   final jsonBody = content?['application/json'] as Json?;
-  final body = content == null ? null : _type(jsonBody?['schema'] as Json?, schemas);
+  final body = switch (content?.keys.firstOrNull) {
+    null => null,
+    'text/plain' => _Type('PlainText', (source) => source),
+    _ => _type(jsonBody?['schema'] as Json?, schemas),
+  };
 
   var target = path;
   for (final parameter in parameters.where((parameter) => parameter.isPath)) {

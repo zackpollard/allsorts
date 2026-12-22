@@ -95,7 +95,7 @@ extension type const SystemApi(JellyfinClient _client) {
     );
   }
 
-  Future<ClientLogDocumentResponseDto> logFile({required Object body}) async {
+  Future<ClientLogDocumentResponseDto> logFile({required PlainText body}) async {
     final response = await _client.send('POST', '/ClientLog/Document', query: {}, body: body);
     return requireBody<ClientLogDocumentResponseDto>(
       readObject<ClientLogDocumentResponseDto>(response, ClientLogDocumentResponseDto.new),
@@ -3765,7 +3765,7 @@ extension type const LyricApi(JellyfinClient _client) {
     return requireBody<LyricDto>(readObject<LyricDto>(response, LyricDto.new));
   }
 
-  Future<LyricDto> uploadLyrics({required String itemId, String? fileName, required Object body}) async {
+  Future<LyricDto> uploadLyrics({required String itemId, String? fileName, required PlainText body}) async {
     final response = await _client.send(
       'POST',
       '/Audio/${Uri.encodeComponent('$itemId')}/Lyrics',
