@@ -41,7 +41,7 @@ class _PrintLogger implements Logger {
 
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
-/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select back wait:3 shot:films"
+/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 shot:films"
 /// The player pretends: it opens anything, shows no picture, and its clock runs.
 void main() {
   final binding = LiveTestWidgetsFlutterBinding.ensureInitialized()
@@ -103,6 +103,10 @@ void main() {
           await tester.sendKeyDownEvent(_keys[rest.first]!);
           await tester.sendKeyRepeatEvent(_keys[rest.first]!);
           await tester.sendKeyUpEvent(_keys[rest.first]!);
+        case 'type':
+          for (final character in rest.first.split('')) {
+            await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+          }
         case 'texts':
           stdout.writeln(tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).join(' | '));
         case _:
