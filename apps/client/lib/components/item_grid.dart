@@ -26,13 +26,10 @@ class ItemGrid extends StatefulWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.shape = CardShape.poster,
-    this.columns,
-    this.padding = const EdgeInsets.symmetric(horizontal: Sizes.gutter),
     this.hasTitles = true,
     this.emptyMessage,
     this.emptyAction,
     this.onHighlight,
-    this.onLeave,
   });
 
   final PagedList<BaseItemDto> items;
@@ -44,10 +41,6 @@ class ItemGrid extends StatefulWidget {
   final FocusNode? focusNode;
   final bool isAutofocused;
   final CardShape shape;
-
-  /// As many as fit across the screen, unless told otherwise.
-  final int? columns;
-  final EdgeInsetsGeometry padding;
   final bool hasTitles;
 
   /// Shown when the list turns out to be empty.
@@ -56,9 +49,6 @@ class ItemGrid extends StatefulWidget {
   /// Something to do about that, for select.
   final RowAction? emptyAction;
   final ValueChanged<BaseItemDto>? onHighlight;
-
-  /// Called when left is pressed in the first column. Returns whether focus moved.
-  final bool Function()? onLeave;
 
   @override
   State<ItemGrid> createState() => _ItemGridState();
@@ -82,7 +72,7 @@ class _ItemGridState extends State<ItemGrid> {
 
   int get _total => widget.items.total ?? 0;
 
-  int get _columns => widget.columns ?? widget.shape.columns;
+  int get _columns => widget.shape.columns;
 
   double get _cardExtent => widget.hasTitles ? widget.shape.heightWithLabel : widget.shape.size.height;
 
@@ -180,7 +170,7 @@ class _ItemGridState extends State<ItemGrid> {
       case RemoteKey.left when column > 0:
         _highlight(_index - 1);
       case RemoteKey.left:
-        return widget.onLeave?.call() ?? true;
+        break;
       case RemoteKey.right when column < _columns - 1 && _index < _total - 1:
         _highlight(_index + 1);
       case RemoteKey.right:
@@ -267,7 +257,7 @@ class _ItemGridState extends State<ItemGrid> {
     // Another list starts at its top.
     key: ObjectKey(widget.items),
     controller: _scroll,
-    padding: widget.padding.add(const EdgeInsets.only(top: _topSpace, bottom: 40)),
+    padding: const EdgeInsets.fromLTRB(Sizes.gutter, _topSpace, Sizes.gutter, 40),
     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: _columns,
       mainAxisExtent: _cardExtent,
