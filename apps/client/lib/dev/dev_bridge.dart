@@ -24,6 +24,15 @@ class DevBridge {
     'right': LogicalKeyboardKey.arrowRight,
     'select': LogicalKeyboardKey.select,
     'playpause': LogicalKeyboardKey.mediaPlayPause,
+    'play': LogicalKeyboardKey.mediaPlay,
+    'pause': LogicalKeyboardKey.mediaPause,
+    'stop': LogicalKeyboardKey.mediaStop,
+    'forward': LogicalKeyboardKey.mediaFastForward,
+    'rewind': LogicalKeyboardKey.mediaRewind,
+    'next': LogicalKeyboardKey.mediaTrackNext,
+    'previous': LogicalKeyboardKey.mediaTrackPrevious,
+    'channelup': LogicalKeyboardKey.channelUp,
+    'channeldown': LogicalKeyboardKey.channelDown,
   };
 
   final Uri _base;
@@ -57,6 +66,8 @@ class DevBridge {
     switch (name) {
       case 'key' when value == 'back':
         _goBack();
+      case 'key' when !_keys.containsKey(value):
+        return {'error': 'There is no key $value'};
       case 'key':
         _press(_keys[value]!);
       case 'hold':
@@ -76,6 +87,7 @@ class DevBridge {
     return {
       'memoryMb': ProcessInfo.currentRss >> 20,
       'focus': '${FocusManager.instance.primaryFocus?.context?.widget}',
+      'state': WidgetsBinding.instance.lifecycleState?.name,
     };
   }
 

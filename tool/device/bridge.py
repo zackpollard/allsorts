@@ -2,12 +2,13 @@
 """Drives a development build on the TV from this PC.
 
   bridge.py serve <tv address> <folder for logs and screenshots>
-  bridge.py key down down select     press keys: up down left right select back playpause
+  bridge.py key down down select     press keys: up down left right select back playpause play pause stop
+                                     forward rewind next previous channelup channeldown
   bridge.py hold right 30            hold a key for that many repeats
   bridge.py type "some text"         type on the on-screen keyboard
   bridge.py shot home                take a screenshot (video itself cannot be captured)
   bridge.py frames                   frame timing since the last hold or frames
-  bridge.py info                     memory and focus
+  bridge.py info                     memory, focus and whether the app is on screen
 
 Build the app with --dart-define=DEV_BRIDGE=http://<this pc>:8787 for it to connect.
 Only the TV and this PC may use the server.
