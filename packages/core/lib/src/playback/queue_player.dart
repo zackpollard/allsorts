@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/profile.dart';
 import '../constants.dart';
+import '../library/item_facts.dart';
 import '../library/library.dart';
 import '../music/loudness.dart';
 import '../music/music_facts.dart';
@@ -123,7 +124,7 @@ class QueuePlayer {
   /// number with [ask], and plays only while nobody has asked for anything since.
   final asked = Observable(0);
   bool _isClosed = false;
-  Duration _from = Duration.zero;
+  Duration? _from = Duration.zero;
   TrackChoice _tracks = const TrackChoice();
 
   /// Entries that only lead up to the film. One that cannot be played is no reason to stop.
@@ -287,7 +288,7 @@ class QueuePlayer {
       _introIds = const {};
     }
     unawaited(_addEpisodeBefore(entry!));
-    await (isAfterIntros ? _open(tracks: _tracksAfterIntros) : _open(previous: playback.state.value));
+    await (isAfterIntros ? _open(tracks: _tracksAfterIntros) : _open(from: null, previous: playback.state.value));
   }
 
   /// Goes on in another version of the same item, such as the one in 4K.
@@ -421,8 +422,9 @@ class QueuePlayer {
     _followOffers();
   }
 
+  /// Without [from], a file of an audiobook goes on where it was left. Anything else starts at its beginning.
   Future<void> _open({
-    Duration from = Duration.zero,
+    Duration? from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
     PlaybackState? previous,
     bool isFirst = false,
@@ -472,6 +474,9 @@ class QueuePlayer {
         _stillWatching.countEpisode();
       }
       _tracks = previous == null ? tracks : _carryTracks(previous, item);
+      final isAgain = previous?.phase == PlaybackPhase.ended && previous?.item?.id == item.id;
+      final wasLeft = item.type == BaseItemKind.audioBook && !isAgain;
+      final start = _from = from ?? (wasLeft ? item.resumePosition : Duration.zero);
       await _applyLoudness();
       if (attempt != _attempt) {
         return;
@@ -480,7 +485,7 @@ class QueuePlayer {
       playback.setPictureShape(_device.pictureShape.value);
       await playback.start(
         item,
-        from: from,
+        from: start,
         tracks: _tracks,
         maxBitrate: limit.chosen,
         measuredBitrate: limit.measured,

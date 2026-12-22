@@ -236,6 +236,51 @@ void main() {
     });
   });
 
+  group('files of an audiobook', () {
+    MusicContext newContext() {
+      Map<String, Object?> file(int number, {Duration at = Duration.zero}) => newSong(
+        number,
+        extra: {
+          'Type': 'AudioBook',
+          'UserData': {'PlaybackPositionTicks': at.inTicks},
+        },
+      );
+      return MusicContext(songs: 0)
+        ..addSong(file(1))
+        ..addSong(file(2, at: const Duration(minutes: 1)));
+    }
+
+    test('go on where each was left', () async {
+      final ctx = newContext();
+      await ctx.player.playAll(ctx.songs);
+
+      await ctx.finishSong();
+
+      expect(ctx.playing, 's2');
+      expect(ctx.device.current.log, contains('seek 60'));
+    });
+
+    test('keep their place when the one that plays is chosen once more', () async {
+      final ctx = newContext();
+      await ctx.player.playAll(ctx.songs, start: 1);
+
+      await ctx.player.goTo(ctx.queue.state.value.current);
+
+      expect(ctx.device.current.log, contains('seek 60'));
+    });
+
+    test('start over when they repeat', () async {
+      final ctx = newContext();
+      await ctx.player.playAll(ctx.songs, start: 1);
+      ctx.queue.setRepeat(RepeatMode.repeatOne);
+
+      await ctx.finishSong();
+
+      expect(ctx.playing, 's2');
+      expect(ctx.device.current.log, isNot(contains(startsWith('seek'))));
+    });
+  });
+
   test('keepCurrent leaves only the song playing, also after shuffling ends', () async {
     final ctx = MusicContext();
     await ctx.player.playAll(ctx.songs, start: 2, isShuffled: true);
