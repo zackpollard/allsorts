@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/artwork_image.dart';
 import '../components/clock.dart';
 import '../components/observe.dart';
+import '../components/shade.dart';
 import '../constants.dart';
 import '../format.dart';
 import '../scope.dart';
@@ -22,31 +23,40 @@ class Screensaver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = this.session;
+    final preferences = ServicesScope.of(context).preferences;
     return ColoredBox(
       color: Palette.black,
-      child: session == null
-          ? const _MovingClock()
-          : SessionScope(
-              session: session,
-              // Whoever has music on wants to know what it is.
-              child: ObserveAll([
-                session.player.state,
-                session.player.playback.state,
-              ], builder: (context) => session.music.isOn ? const MusicRest() : _buildChosen(context, session)),
+      child: preferences.screensaver.value == ScreensaverKind.black
+          ? const SizedBox.expand()
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                _buildShown(preferences),
+                Shade(brightness: preferences.screensaverBrightness.value / 100),
+              ],
             ),
     );
   }
 
-  Widget _buildChosen(BuildContext context, Session session) {
-    final preferences = ServicesScope.of(context).preferences;
-    return preferences.screensaver.value == ScreensaverKind.pictures
-        ? _Pictures(
-            show: PictureShow(client: session.client, isForAllAges: preferences.isScreensaverForAllAges.value),
-            stay: Duration(seconds: preferences.screensaverSeconds.value),
-          )
-        : const _MovingClock();
-  }
+  Widget _buildShown(DevicePreferences preferences) => switch (session) {
+    null => const _MovingClock(),
+    final Session session => SessionScope(
+      session: session,
+      // Whoever has music on wants to know what it is.
+      child: ObserveAll([
+        session.player.state,
+        session.player.playback.state,
+      ], builder: (context) => session.music.isOn ? const MusicRest() : _buildChosen(preferences, session)),
+    ),
+  };
+
+  Widget _buildChosen(DevicePreferences preferences, Session session) =>
+      preferences.screensaver.value == ScreensaverKind.pictures
+      ? _Pictures(
+          show: PictureShow(client: session.client, isForAllAges: preferences.isScreensaverForAllAges.value),
+          stay: Duration(seconds: preferences.screensaverSeconds.value),
+        )
+      : const _MovingClock();
 }
 
 /// The time on black, somewhere else every minute.

@@ -18,6 +18,8 @@ List<Option<int>> trackOptions(
     languages: [
       session.profile.audioLanguage.value,
       session.profile.subtitleLanguage.value,
+      for (final others in [session.preferences.otherAudioLanguages, session.preferences.otherSubtitleLanguages])
+        ...others.map((language) => language.value),
       reading.value.language.language,
       tracks.where((track) => track.index == selected).firstOrNull?.language,
     ],

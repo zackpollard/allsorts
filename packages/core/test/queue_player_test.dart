@@ -992,6 +992,159 @@ void main() {
     });
   });
 
+  group('the languages someone wants', () {
+    Map<String, Object?> newVersion(
+      String id, {
+      required List<String> audio,
+      List<String> subtitles = const [],
+      int? given,
+      int? givenSubtitle,
+    }) => {
+      ...(newItem(id)['MediaSources']! as List<Map<String, Object?>>).single,
+      'DefaultAudioStreamIndex': given,
+      'DefaultSubtitleStreamIndex': givenSubtitle,
+      'MediaStreams': [
+        for (final (index, language) in audio.indexed)
+          {'Type': 'Audio', 'Index': index, 'Codec': 'aac', 'Language': language},
+        for (final (index, language) in subtitles.indexed)
+          {
+            'Type': 'Subtitle',
+            'Index': audio.length + index,
+            'Codec': 'subrip',
+            'Language': language,
+            'IsTextSubtitleStream': true,
+          },
+      ],
+    };
+
+    TestContext newContext(Map<String, Object?> first, Map<String, Object?> second) {
+      final ctx = TestContext();
+      for (final version in [first, second]) {
+        final id = version['Id']! as String;
+        ctx.server.answers
+          ..['GET /Items/$id'] = {
+            ...newItem(id),
+            'MediaSources': [version],
+          }
+          ..['POST /Items/$id/PlaybackInfo'] = {
+            'PlaySessionId': id,
+            'MediaSources': [version],
+          };
+      }
+      ctx.profile.audioLanguage.value = 'dan';
+      ctx.profile.subtitleLanguage.value = 'dan';
+      return ctx;
+    }
+
+    (int?, int?) playing(TestContext ctx) {
+      final PlaybackState(:audioIndex, :subtitleIndex) = ctx.sut.playback.state.value;
+      return (audioIndex, subtitleIndex);
+    }
+
+    test('are back in the next episode when one has gone without them', () async {
+      final ctx = newContext(
+        newVersion('e1', audio: ['jpn', 'eng'], subtitles: ['eng'], given: 0),
+        newVersion('e2', audio: ['jpn', 'dan'], subtitles: ['eng', 'dan'], given: 1, givenSubtitle: 3),
+      );
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      expect(playing(ctx), (0, null));
+
+      await ctx.sut.next();
+      await pumpEventQueue();
+
+      expect(playing(ctx), (1, 3));
+    });
+
+    group('when the first is missing', () {
+      final version = newVersion(
+        'e1',
+        audio: ['jpn', 'fre', 'eng'],
+        subtitles: ['ita', 'eng', 'fre'],
+        given: 0,
+        givenSubtitle: 3,
+      );
+
+      /// Someone who wants Danish, else English, else French.
+      TestContext newFallback({Map<String, Object?>? version2, Map<String, Object?> marks = const {}}) {
+        final ctx = newContext(version, version2 ?? newVersion('e2', audio: ['jpn'], given: 0));
+        ctx.server.answers['GET /Items/e1'] = {
+          ...ctx.server.answers['GET /Items/e1']! as Map<String, Object?>,
+          'UserData': marks,
+        };
+        for (final others in [ctx.person.otherAudioLanguages, ctx.person.otherSubtitleLanguages]) {
+          others[0].value = 'eng';
+          others[2].value = 'fre';
+        }
+        return ctx;
+      }
+
+      test('give way to the next one, for sound and for subtitles', () async {
+        final ctx = newFallback();
+        ctx.profile.subtitleMode.value = SubtitleChoice.always.value;
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(playing(ctx), (2, 4));
+      });
+
+      test('need no subtitles for sound that is understood', () async {
+        final ctx = newFallback();
+        ctx.profile.subtitleMode.value = SubtitleChoice.smart.value;
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(playing(ctx), (2, null));
+      });
+
+      test('come after what was picked, or chosen for the series', () async {
+        final ctx = newFallback();
+        ctx.person.rememberTracks('s1', const SeriesTracks(subtitle: TrackTraits(language: 'ita', place: 0)));
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: const TrackChoice(audioIndex: 0));
+
+        expect(playing(ctx), (0, 3));
+      });
+
+      test('are left to the server in a video someone has watched before', () async {
+        final ctx = newFallback(marks: {'LastPlayedDate': '2026-01-01T00:00:00Z'});
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(playing(ctx), (0, 3));
+      });
+
+      test('come back one by one in the next episodes', () async {
+        final ctx = newFallback(
+          version2: newVersion('e2', audio: ['eng', 'dan'], subtitles: ['dan'], given: 1),
+        );
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        await ctx.sut.next();
+        await pumpEventQueue();
+
+        expect(playing(ctx), (1, null));
+      });
+
+      test('are played by the device itself where it can', () async {
+        final ctx = newFallback();
+        final sound = [
+          for (final (index, codec) in ['ac3', 'truehd', 'ac3'].indexed)
+            {'Type': 'Audio', 'Index': index, 'Codec': codec, 'Channels': 6, 'Language': index == 0 ? 'jpn' : 'eng'},
+        ];
+        ctx.server.answers['GET /Items/e1'] = {
+          ...newItem('e1'),
+          'MediaSources': [
+            {...version, 'MediaStreams': sound},
+          ],
+        };
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(playing(ctx).$1, 2);
+      });
+    });
+  });
+
   group('the ways to play a video', () {
     for (final (name, policy, ways) in [
       ('are all of them', const <String, Object?>{}, Delivery.values),

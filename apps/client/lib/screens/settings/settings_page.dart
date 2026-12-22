@@ -7,8 +7,8 @@ import '../../components/setting_list.dart';
 import '../../theme.dart';
 
 /// Opens a page of settings about one subject.
-void openSettings(BuildContext context, {required String title, required List<SettingRow> rows}) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(SettingsPage(title: title, rows: rows))));
+void openSettings(BuildContext context, {required String title, required List<SettingRow> rows, String? text}) =>
+    unawaited(Navigator.of(context).push(screenRoute<void>(SettingsPage(title: title, rows: rows, text: text))));
 
 /// A page of settings, or of anything else that is set from a list.
 class SettingsPage extends StatelessWidget {

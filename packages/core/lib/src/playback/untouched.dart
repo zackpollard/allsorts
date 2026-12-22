@@ -12,17 +12,20 @@ final _notTheFilm = RegExp(
   caseSensitive: false,
 );
 
-/// The track to start with instead of the server's own choice, where that has to be converted: one in the same language
-/// with as much of the surround sound. Null when there is none, or no need for one.
+bool isTheFilm(MediaStream audio) => ![audio.title, audio.comment].nonNulls.any(_notTheFilm.hasMatch);
+
+/// The track to start with instead of the one [given], where that has to be converted: one in the same language with as
+/// much of the surround sound. Null when there is none, or no need for one.
 ///
 /// Of tracks without surround sound too many are somebody's commentary that nobody marked as such.
 int? findUntouchedSound(
   MediaSourceInfo version, {
+  required int? givenIndex,
   required bool Function(MediaStream audio) isPlayedAsIs,
   required int maxChannels,
 }) {
   final tracks = version.audioStreams;
-  final given = tracks.where((audio) => audio.index == version.defaultAudioStreamIndex).firstOrNull;
+  final given = tracks.where((audio) => audio.index == givenIndex).firstOrNull;
   final language = shortLanguage(given?.language);
   final channels = min(given?.channels ?? 0, maxChannels);
   if (given == null || language == null || channels <= stereoChannels || isPlayedAsIs(given)) {
@@ -30,7 +33,6 @@ int? findUntouchedSound(
   }
 
   bool isWhole(MediaStream audio) => (audio.channels ?? 0) >= channels;
-  bool isTheFilm(MediaStream audio) => ![audio.title, audio.comment].nonNulls.any(_notTheFilm.hasMatch);
   return tracks
       .where((audio) => shortLanguage(audio.language) == language && isWhole(audio) && !(audio.isExternal ?? false))
       .where((audio) => isTheFilm(audio) && isPlayedAsIs(audio))

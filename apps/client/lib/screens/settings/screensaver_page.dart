@@ -13,6 +13,7 @@ class ScreensaverPage extends StatelessWidget {
 
   static const _minutes = [1, 2, 5, 10, 20, 30];
   static const _seconds = [10, 30, 60, 300];
+  static const _brightnesses = [100, 60, 30];
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +32,7 @@ class ScreensaverPage extends StatelessWidget {
             describe: (kind) => switch (kind) {
               ScreensaverKind.pictures => t('screensaver_pictures'),
               ScreensaverKind.clock => t('screensaver_clock'),
+              ScreensaverKind.black => t('screensaver_black'),
               ScreensaverKind.off => t('screensaver_off'),
             },
           ),
@@ -41,6 +43,14 @@ class ScreensaverPage extends StatelessWidget {
               icon: AppIcons.timer,
               choices: _minutes,
               describe: (minutes) => plural('minutes', minutes),
+            ),
+          if (kind == ScreensaverKind.pictures || kind == ScreensaverKind.clock)
+            SettingRow.choice(
+              preferences.screensaverBrightness,
+              label: t('brightness'),
+              icon: AppIcons.brightness,
+              choices: _brightnesses,
+              describe: (brightness) => '$brightness %',
             ),
           if (kind == ScreensaverKind.pictures) ...[
             SettingRow.choice(

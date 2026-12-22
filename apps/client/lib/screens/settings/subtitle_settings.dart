@@ -46,6 +46,7 @@ class SubtitleSettings extends StatelessWidget {
                   const SizedBox(height: 24),
                   Expanded(
                     child: LanguageNames(
+                      settings: [profile.subtitleLanguage, ...person.otherSubtitleLanguages],
                       builder: (context, names) => SettingList(
                         rows: [
                           if (profile.canChange) ...[
@@ -57,12 +58,20 @@ class SubtitleSettings extends StatelessWidget {
                               describe: (mode) => _describeMode(SubtitleChoice.of(mode)),
                             ),
                             languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
+                          ],
+                          ?otherLanguagesRow(
+                            profile.subtitleLanguage.value,
+                            person.otherSubtitleLanguages,
+                            names,
+                            label: t('other_subtitle_languages'),
+                            explain: (language) => t('other_subtitle_languages_text', {'language': language}),
+                          ),
+                          if (profile.canChange)
                             SettingRow.flag(
                               profile.areSubtitlesRemembered,
                               label: t('remember_subtitles'),
                               icon: AppIcons.replay,
                             ),
-                          ],
                           ...subtitleLookRows(person, services.platform.capabilities),
                           if (profile.policy?.enableVideoPlaybackTranscoding != false)
                             SettingRow.choice(

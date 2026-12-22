@@ -22,11 +22,20 @@ class Toast {
 
 /// Short messages in the corner, whichever screen is open. They never take the remote.
 class Toasts {
+  Toasts({required bool Function() isQuiet}) : _isQuiet = isQuiet;
+
   static const _most = 3;
+
+  /// Whether nobody is to be told anything right now.
+  final bool Function() _isQuiet;
 
   final shown = Observable<List<Toast>>(const []);
 
   void show(Toast toast) {
+    if (_isQuiet()) {
+      return;
+    }
+
     final others = shown.value.where((other) => toast.subject == null || other.subject != toast.subject);
     final all = [...others, toast];
     shown.value = all.sublist(max(0, all.length - _most));

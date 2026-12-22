@@ -150,11 +150,16 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - The next episode gets the same version, audio and subtitles, found by language and title. Their numbers mean nothing in another file.
 - What someone chooses by hand in an episode, or on its page, also goes for the whole series on another day. It is kept for each person, as language, title and format, and wins over what the server would choose. What merely happened to be on is not kept, so an episode without the wished language changes nothing for the ones after it.
+- When an episode does not have the wished language and plays in another one, the next that has it goes back to it.
 - Turning subtitles off is a choice as well. The server hears it as subtitle number -1. Leaving the number out makes it turn them on again.
 - Both follow the settings of the person on the server ("remember audio" and "remember subtitles").
 - When a file with subtitles is added or removed, the server renumbers all other tracks of that video. What is on stays on.
+- Beside the wished language, which the server keeps for every app, someone can name up to three more for sound and three for subtitles. They are for videos that do not have the first, in that order, and they follow the person (PPL-5). They are offered once there is a first one, and not for "original language".
+- Sound in one of them goes before the track the file starts with, even where the person prefers that one. A commentary is only taken when nothing else is left.
+- Subtitles go by the same rule of the person as before ("always", "when the audio is in another language", "only forced", "as the file says"), with the whole list in place of one language. With "in another language" the sound that is really heard counts, and nobody gets subtitles in a language they want less than that one.
+- What someone picks, what they chose for the series, and what the server remembers of a video that was played before all come first. A channel keeps what the server opens it with.
 
-**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again. Close the client, open a later episode the next day from "Next up", and see that it starts in the same languages. Do the same with someone else, who chose nothing.
+**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again. Close the client, open a later episode the next day from "Next up", and see that it starts in the same languages. Do the same with someone else, who chose nothing. Wish for German, then English, then French, and play a film in Japanese and English with subtitles in French. The page says before playing what it will be.
 
 ### PLY-5: subtitles
 
@@ -332,7 +337,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-5: settings that follow the person
 
-- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, how large everything is, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
+- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
 - Not what belongs to the TV: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
 - The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
 - Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
@@ -631,6 +636,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ENV-1: the screensaver
 
 - Starts after a few minutes without a key press, with pictures from the library or a clock. It can be turned off.
+- For dark rooms it can be dimmed to 60 or 30 %, and that goes for everything it shows, also for what music is playing. Or it is a black screen: nothing at all until a key is pressed, not even what is playing or a message.
 - Nothing stays in the same place for long, so that no part of the screen burns in.
 - Stays away while a video or a slideshow is running, and comes when the video is paused. A slideshow that stands still, because it has one photo only or the server is away, does not count as running.
 - Comes later over something that is read, however short a time was chosen: ten minutes after the last key in a book, a comic or a page of long text, five in lyrics. Not never, because people leave a book lying open.
@@ -638,7 +644,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
 - Does not keep the screensaver of the device itself away. Only a running video does.
 
-**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Leave it on until the device's own takes over.
+**Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Dim it to 30 % and look at a picture and at music in the dark. Choose the black screen and start music: nothing shows, and the first key only brings the page back. Leave it on until the device's own takes over.
 
 ### ENV-2: theme songs and videos
 

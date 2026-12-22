@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/components/toasts.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -263,6 +265,44 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('is as bright as someone wants it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    ctx.services.preferences
+      ..screensaver.value = ScreensaverKind.clock
+      ..screensaverBrightness.value = 30;
+
+    ctx.services.idle.rest();
+    await ctx.settle(const Duration(seconds: 2));
+
+    final time = find.descendant(of: _screensaver, matching: find.textContaining(':'));
+    expect((await ctx.brightestIn(tester.getRect(time))).r, closeTo(Palette.text.r * 0.3, 0.02));
+    await ctx.finish();
+  });
+
+  testWidgets('can be a black screen that nothing lights up but a key, not even music or a message', (tester) async {
+    final song = newFilm(1, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
+    final ctx = TestContext(tester, {'GET /Items/m1': song});
+    await ctx.start();
+    ctx.services.preferences.screensaver.value = ScreensaverKind.black;
+    unawaited(ctx.session.player.play(BaseItemDto(song)));
+    await ctx.settle();
+    await ctx.settle(_delay + const Duration(seconds: 1));
+    expect(_screensaver, findsOneWidget);
+
+    ctx.services.toasts.show(const Toast('A message'));
+    await ctx.settle();
+    expect((await ctx.brightestIn(Offset.zero & tester.getSize(_screensaver))).toARGB32(), Palette.black.toARGB32());
+    await ctx.press([right]);
+
+    expect(_screensaver, findsNothing);
+    expect(find.text('A message'), findsNothing);
+    ctx.services.toasts.show(const Toast('Another message'));
+    await ctx.settle();
+    expect(find.text('Another message'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('can be shown at once, and the press that did it does not end it', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
@@ -272,7 +312,7 @@ void main() {
     expect(find.text('30 seconds'), findsOneWidget);
     await ctx.shoot('screensaver_page');
 
-    await ctx.press([down, down, down, down]);
+    await ctx.press([down, down, down, down, down]);
     await ctx.hold(select);
     expect(_screensaver, findsOneWidget);
     await ctx.press([left]);
@@ -299,6 +339,7 @@ void main() {
       down,
       select,
       select,
+      down,
       down,
       down,
       select,
