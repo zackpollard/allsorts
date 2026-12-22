@@ -194,7 +194,7 @@ class TestContext {
       ..physicalSize = const Size(1920, 1080)
       ..devicePixelRatio = 1.6;
     addTearDown(tester.view.reset);
-    await tester.runAsync(_loadRealText);
+    await tester.runAsync(loadRealText);
     if (isSignedIn) {
       await services.accounts.signIn(
         Account(
@@ -212,7 +212,7 @@ class TestContext {
   }
 
   /// The test font is far wider than ours, which would report overflows that do not exist.
-  static Future<void> _loadRealText() async {
+  static Future<void> loadRealText() async {
     await loadStrings();
     await (FontLoader('Figtree')..addFont(rootBundle.load('assets/fonts/Figtree.ttf'))).load();
     await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
@@ -225,12 +225,7 @@ class TestContext {
       return;
     }
 
-    await tester.runAsync(() async {
-      final boundary = rootBoundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1.6);
-      final bytes = await image.toByteData(format: ImageByteFormat.png);
-      await File('$folder/$name.png').writeAsBytes(bytes!.buffer.asUint8List());
-    });
+    await tester.runAsync(() => saveScreen('$folder/$name.png'));
   }
 
   /// Long enough for the delays in our own code, without waiting for endless spinners.
@@ -267,6 +262,13 @@ class TestContext {
     await tester.pumpWidget(const SizedBox());
     await settle();
   }
+}
+
+Future<void> saveScreen(String path) async {
+  final boundary = rootBoundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final image = await boundary.toImage(pixelRatio: 1.6);
+  final bytes = await image.toByteData(format: ImageByteFormat.png);
+  await File(path).writeAsBytes(bytes!.buffer.asUint8List());
 }
 
 void hideApp(WidgetTester tester) =>

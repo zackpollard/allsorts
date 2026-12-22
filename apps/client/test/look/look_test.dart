@@ -1,0 +1,151 @@
+@Tags(['look'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:client/app.dart';
+import 'package:client/scope.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/io.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../harness.dart';
+
+const _keys = {
+  'up': up,
+  'down': down,
+  'left': left,
+  'right': right,
+  'select': select,
+  'playpause': LogicalKeyboardKey.mediaPlayPause,
+  'stop': LogicalKeyboardKey.mediaStop,
+  'forward': LogicalKeyboardKey.mediaFastForward,
+  'rewind': LogicalKeyboardKey.mediaRewind,
+  'next': LogicalKeyboardKey.mediaTrackNext,
+  'previous': LogicalKeyboardKey.mediaTrackPrevious,
+  'channelup': LogicalKeyboardKey.channelUp,
+  'channeldown': LogicalKeyboardKey.channelDown,
+};
+
+class _PrintLogger implements Logger {
+  @override
+  void debug(String message) {}
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) => stdout.writeln('APP ERROR $message: $error');
+}
+
+/// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
+///
+/// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select back wait:3 shot:films"
+/// The player pretends: it opens anything, shows no picture, and its clock runs.
+void main() {
+  final binding = LiveTestWidgetsFlutterBinding.ensureInitialized()
+    ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  testWidgets('look', timeout: const Timeout(Duration(minutes: 3)), (tester) async {
+    HttpOverrides.global = null;
+    final environment = Platform.environment;
+    final state = jsonDecode(File('${environment['SERVER']}/server.json').readAsStringSync()) as Map<String, Object?>;
+    final baseUrl = Uri.parse(state['url']! as String);
+    const identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look');
+    final transport = IoTransport();
+    JellyfinClient newClient(Uri baseUrl, {String? token}) =>
+        JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport, token: token);
+
+    tester.view
+      ..physicalSize = const Size(1920, 1080)
+      ..devicePixelRatio = 1.6;
+    await binding.setSurfaceSize(const Size(1200, 675));
+    final person = environment['PERSON'] ?? state['username']! as String;
+    final password = environment['PASSWORD'] ?? (state['password']! as String);
+    final signedIn = await newClient(baseUrl).authentication.authenticateUserByName(
+      body: AuthenticateUserByName.of(username: person, pw: password),
+    );
+    final services = Services(
+      platform: LookPlatform(),
+      logger: _PrintLogger(),
+      transport: transport,
+      socketConnector: IoSocketConnector(),
+      createClient: newClient,
+    );
+    await services.accounts.signIn(
+      Account(
+        serverId: signedIn.serverId!,
+        serverName: 'Test server',
+        baseUrl: baseUrl,
+        userId: signedIn.user!.id!,
+        userName: person,
+        token: signedIn.accessToken!,
+      ),
+    );
+    await TestContext.loadRealText();
+    await tester.pumpWidget(ClientApp(services: services));
+    Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
+
+    await wait(2);
+    for (final step in (environment['KEYS'] ?? 'shot:home').split(RegExp(r'\s+'))) {
+      final [name, ...rest] = step.split(':');
+      final [key, ...times] = name.split('*');
+      switch (key) {
+        case 'shot':
+          await wait(1);
+          await saveScreen('${environment['SHOTS'] ?? '.'}/${rest.first}.png');
+        case 'wait':
+          await wait(double.parse(rest.first));
+        case 'back':
+          await binding.handlePopRoute();
+        case 'hold':
+          await tester.sendKeyDownEvent(_keys[rest.first]!);
+          await tester.sendKeyRepeatEvent(_keys[rest.first]!);
+          await tester.sendKeyUpEvent(_keys[rest.first]!);
+        case 'texts':
+          stdout.writeln(tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).join(' | '));
+        case _:
+          for (var i = 0; i < int.parse(times.firstOrNull ?? '1'); i++) {
+            await tester.sendKeyEvent(_keys[key]!);
+            await wait(0.12);
+          }
+      }
+      await wait(0.4);
+    }
+    await tester.pumpWidget(const SizedBox());
+    await wait(0.5);
+  });
+}
+
+class LookPlatform extends FakePlatform {
+  @override
+  final player = _ClockPlayer();
+}
+
+class _ClockPlayer extends FakePlayer {
+  @override
+  Future<PlayerSession> open(Uri uri) async {
+    stdout.writeln('PLAYER opens $uri');
+    return _ClockSession();
+  }
+}
+
+class _ClockSession extends FakeSession {
+  final _clock = Stopwatch();
+
+  @override
+  Future<void> play() async => _clock.start();
+
+  @override
+  Future<void> pause() async => _clock.stop();
+
+  @override
+  Future<void> seek(Duration target) async {
+    position = target;
+    _clock.reset();
+  }
+
+  @override
+  Future<Duration> getPosition() async => position + _clock.elapsed;
+}
