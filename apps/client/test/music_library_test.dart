@@ -426,6 +426,46 @@ void main() {
     });
   });
 
+  for (final (place, steps) in [
+    // Types an A, and goes past the end of its row to what was found.
+    (
+      'the search',
+      [
+        [up, left, select],
+        [select],
+        [right, right, right, right, right, right],
+      ],
+    ),
+    // Playlists stand above the artists.
+    (
+      'the favourites',
+      [
+        [up, right, right, select],
+        [down],
+      ],
+    ),
+  ]) {
+    testWidgets('artists, albums and songs from $place open the screens for music', (tester) async {
+      final ctx = await _start(tester);
+
+      for (final keys in steps) {
+        await ctx.press(keys);
+      }
+      expect(_focusedCard(tester), 'Ada');
+      await ctx.press([select]);
+      expect(find.byType(ArtistScreen), findsOneWidget);
+
+      await ctx.back();
+      await ctx.press([down, select]);
+      expect(find.byType(AlbumScreen), findsOneWidget);
+
+      await ctx.back();
+      await ctx.press([down, select]);
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
   testWidgets('a song on its own starts a mix', (tester) async {
     final ctx = await _openPage(tester, newSong(1));
 
