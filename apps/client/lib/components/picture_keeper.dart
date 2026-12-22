@@ -31,6 +31,10 @@ class PictureKeeper {
   Future<PictureProblem?> load(BuildContext context, ImageProvider picture, {Duration? limit}) {
     keep(picture);
     _limits.remove(picture)?.cancel();
+    // There may not have been room for it.
+    if (PaintingBinding.instance.imageCache.statusForKey(picture).untracked) {
+      _sizes.remove(picture);
+    }
     final result = Completer<PictureProblem?>();
     final timer = limit == null
         ? null

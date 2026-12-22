@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:client/components/zoom_box.dart';
 import 'package:client/screens/books/book_screen.dart';
+import 'package:client/components/spinner.dart';
 import 'package:client/screens/books/comic_page.dart';
 import 'package:client/screens/books/comic_reader.dart';
 import 'package:client/screens/books/place_bar.dart';
@@ -501,6 +502,27 @@ void main() {
       await ctx.press([right]);
 
       expect(shown(tester), [2]);
+      await ctx.finish();
+    });
+
+    testWidgets('loads a page again that there was no room for', (tester) async {
+      final cache = PaintingBinding.instance.imageCache;
+      final room = cache.maximumSizeBytes;
+      addTearDown(() => cache.maximumSizeBytes = room);
+      final ctx = await openPages(tester);
+      cache.maximumSizeBytes = 1;
+      await ctx.press([right]);
+      await ctx.settlePictures();
+      // The next one has come as well by then.
+      await ctx.settlePictures();
+      expect(find.byType(Image), findsOneWidget);
+
+      await ctx.press([right]);
+      expect(shown(tester), [2]);
+      expect(find.byType(Spinner), findsOneWidget);
+      await ctx.settlePictures();
+
+      expect(find.byType(Image), findsOneWidget);
       await ctx.finish();
     });
 

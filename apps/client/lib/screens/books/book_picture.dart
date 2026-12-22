@@ -17,8 +17,9 @@ class BookPicture extends ImageProvider<BookPicture> {
   /// More than any sensible page has. Unpacking it would take more memory than a TV can spare.
   static const _mostInFile = 50 * 1000 * 1000;
 
-  /// Four bytes each stay in memory for as long as it is shown.
-  static const _mostShown = 12 * 1000 * 1000;
+  /// Four bytes each stay in memory for as long as it is shown. The pages before and after it have to fit in
+  /// the image cache together.
+  static const _mostShown = 10 * 1000 * 1000;
 
   /// What it belongs to. Other books have pictures of the same name.
   final Object book;

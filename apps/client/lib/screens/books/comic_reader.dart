@@ -142,12 +142,7 @@ class _ComicReaderState extends State<ComicReader> {
 
   /// Returns what went wrong, or null when it is there.
   Future<PictureProblem?> _loadPage(int page) async {
-    final picture = _pageOf(page);
-    if (_keeper.getSize(picture) != null) {
-      return null;
-    }
-
-    final problem = await _keeper.load(context, picture);
+    final problem = await _keeper.load(context, _pageOf(page));
     if (mounted) {
       setState(() => problem == null ? _problems.remove(page) : _problems[page] = problem);
     }
