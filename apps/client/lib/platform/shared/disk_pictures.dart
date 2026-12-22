@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -34,6 +33,12 @@ class DiskPictures implements PictureStore {
 
   /// How often the pictures of each server were removed. What was asked for before that comes too late to be kept.
   final _removals = <String, int>{};
+
+  /// What goes on after a picture was handed out.
+  Future<void> _rest = Future.value();
+
+  @visibleForTesting
+  Future<void> get rest => _rest;
 
   /// A tenth stays free for what comes until the folder is looked over again.
   int get _room => limit ~/ 10;
@@ -75,6 +80,8 @@ class DiskPictures implements PictureStore {
   File _fileOf(Uri uri, String serverId) =>
       File('${_folderOf(serverId).path}/${_nameOf(uri.replace(scheme: '', host: '', port: 0).toString())}');
 
+  void _later(Future<void> work) => _rest = Future.wait([_rest, work]);
+
   Future<Uint8List?> _read(File file) async {
     try {
       final bytes = await file.readAsBytes();
@@ -83,7 +90,7 @@ class DiskPictures implements PictureStore {
         return null;
       }
 
-      unawaited(_mark(file));
+      _later(_mark(file));
       return bytes;
     } on FileSystemException {
       return null;
@@ -99,7 +106,7 @@ class DiskPictures implements PictureStore {
 
     final bytes = await consolidateHttpClientResponseBytes(response);
     if (bytes.isNotEmpty && isWanted()) {
-      unawaited(_write(file, bytes, isWanted: isWanted));
+      _later(_write(file, bytes, isWanted: isWanted));
     }
     return bytes;
   }

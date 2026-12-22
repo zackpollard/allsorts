@@ -13,7 +13,13 @@ void main() {
   /// Holds back every answer until it completes.
   late Completer<void> isReady;
   late DateTime now;
+  late List<DiskPictures> suts;
+
+  /// Writing goes on after the picture is there.
+  Future<void> settle() => Future.wait([for (final sut in suts) sut.rest]);
+
   setUp(() async {
+    suts = [];
     folder = Directory.systemTemp.createTempSync('pictures');
     now = DateTime(2026, 12, 22);
     requests = [];
@@ -28,17 +34,19 @@ void main() {
     });
   });
   tearDown(() async {
+    await settle();
     await server.close(force: true);
     folder.deleteSync(recursive: true);
   });
 
-  DiskPictures newSut({int limit = 10000}) =>
-      DiskPictures(folder, now: () => now, limit: limit, tidyDelay: Duration.zero);
+  DiskPictures newSut({int limit = 10000, DateTime Function()? at}) {
+    final sut = DiskPictures(folder, now: at ?? () => now, limit: limit, tidyDelay: Duration.zero);
+    suts.add(sut);
+    return sut;
+  }
+
   Uri at(String path, {String host = '127.0.0.1'}) => Uri.parse('http://$host:${server.port}/$path');
   List<File> files() => [...folder.listSync(recursive: true).whereType<File>()];
-
-  /// Writing goes on after the picture is there.
-  Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 300));
 
   test('asks the server only once, also at the next start and at another address', () async {
     final first = await newSut().load(at('a?tag=1'), serverId: 's');
@@ -123,7 +131,9 @@ void main() {
     final late = [
       for (final serverId in ['s', 'new', 'other']) sut.load(at('b'), serverId: serverId),
     ];
-    await settle();
+    while (requests.length < 4) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
 
     await sut.removeServer('s');
     await sut.removeServer('new');
@@ -140,19 +150,21 @@ void main() {
 
   test('keeps nothing that was being written while its server was removed', () async {
     late final DiskPictures sut;
+    late final Future<void> removed;
     DateTime removeMeanwhile() {
       final file = files().single;
-      unawaited(sut.removeServer('s'));
+      removed = sut.removeServer('s');
       sleep(const Duration(milliseconds: 200));
       // As when the system makes the file a moment later.
       file.createSync(recursive: true);
       return now;
     }
 
-    sut = DiskPictures(folder, now: removeMeanwhile, tidyDelay: Duration.zero);
+    sut = newSut(at: removeMeanwhile);
 
     await sut.load(at('a'), serverId: 's');
     await settle();
+    await removed;
 
     expect(folder.listSync(), isEmpty);
   });
