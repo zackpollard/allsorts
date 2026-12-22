@@ -16,11 +16,12 @@ void main() {
       'GET /System/Info/Public': {'Id': 's1', 'Version': '12.4.0'},
     });
     await ctx.start();
+    ctx.journal.add('No answer from http://nas:8096');
     await ctx.services.accounts.update(
       ctx.session.account,
-      (known) => known.copyWith(baseUrl: Uri.parse('http://films.example.org')),
+      (known) => known.copyWith(baseUrl: Uri.parse('http://nas:8096')),
     );
-    ctx.journal.add('Loading failed for t1 at films.example.org');
+    ctx.journal.add('Loading failed for t1, address = nas');
     await ctx.openSettings('About Allsorts');
 
     await ctx.choose('Send a report');
@@ -28,7 +29,8 @@ void main() {
     final report = (ctx.server.to(_path).single.body! as PlainText).text;
     expect(report, startsWith('Allsorts '));
     expect(report, contains('with Jellyfin 12.4.0\n'));
-    expect(report, endsWith(' Loading failed for … at server'));
+    expect(report, contains(' No answer from http://server:8096\n'));
+    expect(report, endsWith(' Loading failed for …, address = server'));
     expect(
       find.text(
         'Whoever runs it finds it in the dashboard, under Logs: upload_Allsorts_0.1.0_20261222201403_9f1c3a0b7d5e4c1f8a2b6d7e9c0a1b2c.log',

@@ -110,9 +110,10 @@ class MemoryStore implements KeyValueStore {
 
 class MemoryLogger implements Logger {
   final errors = <String>[];
+  final notes = <String>[];
 
   @override
-  void debug(String message) {}
+  void debug(String message) => notes.add(message);
 
   @override
   void error(String message, [Object? error, StackTrace? stack]) => errors.add('$message $error');

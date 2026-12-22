@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../ports.dart';
+import '../report.dart';
 import 'server_address.dart';
 
 class ServerInfo {
@@ -65,7 +66,8 @@ class ServerConnector {
     } on FormatException {
       return (null, ConnectFailure.notJellyfin);
     } on Exception catch (error) {
-      _logger.debug('No answer from $uri: $error');
+      // Nobody has signed in there yet, so the report would not know what to hide.
+      _logger.debug('No answer from $uri: $error'.replaceAll(serverNamed(uri.host), 'server'));
       return (null, _describe(error));
     }
 

@@ -15,15 +15,14 @@ class Journal {
   DateTime Function() now = DateTime.now;
 
   /// Words that are nobody's business, and what is written instead.
-  Map<String, String> Function() hidden = () => const {};
+  Map<Pattern, String> Function() hidden = () => const {};
 
   final _entries = ListQueue<String>();
   int _length = 0;
 
   void add(String text) {
-    var entry = withoutSecrets(text.substring(0, min(text.length, journalEntryLimit)));
-    hidden().forEach((word, instead) => entry = entry.replaceAll(word, instead));
-    entry = '${_writeTime(now())} $entry';
+    final clean = _hide(withoutSecrets(text.substring(0, min(text.length, journalEntryLimit))));
+    final entry = '${_writeTime(now())} $clean';
     _entries.add(entry);
     _length += entry.length;
     while (_length > journalLimit) {
@@ -31,8 +30,11 @@ class Journal {
     }
   }
 
+  String _hide(String text) => hidden().entries.fold(text, (text, word) => text.replaceAll(word.key, word.value));
+
+  /// What happened before someone signed in may name what is hidden since.
   @override
-  String toString() => _entries.join('\n');
+  String toString() => _hide(_entries.join('\n'));
 }
 
 String _writeTime(DateTime time) => time.toIso8601String().split('.').first;
@@ -63,6 +65,12 @@ String withoutSecrets(String text) {
   }
   return clean;
 }
+
+/// Finds the name of a server. One without a dot, such as `nas`, can be a word or a part of one too, so that is only found
+/// in an address.
+Pattern serverNamed(String host) => host.contains(RegExp('[.:]'))
+    ? host
+    : RegExp("(?<=//|lookup: '|address = |host: )${RegExp.escape(host)}(?!\\.?[\\w-])");
 
 /// What is in a file, and why the server changes it if it does, in one line.
 String describeSource(MediaSourceInfo source, {int? audioIndex, int? subtitleIndex}) {

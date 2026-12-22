@@ -67,10 +67,10 @@ class Services {
   DateTime now() => clock.now();
 
   /// Reports are passed on, and where someone lives on the network is their business too.
-  Map<String, String> _findSecrets() => {
+  Map<Pattern, String> _findSecrets() => {
     for (final Account(:token, :baseUrl) in accounts.all.value) ...{
       if (token != null && token.isNotEmpty) token: '…',
-      if (baseUrl.host.contains('.')) baseUrl.host: 'server',
+      serverNamed(baseUrl.host): 'server',
     },
   };
 

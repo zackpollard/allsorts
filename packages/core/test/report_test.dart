@@ -82,6 +82,17 @@ void main() {
       expect('$sut', endsWith(" Failed host lookup: 'server' …"));
     });
 
+    test('also hides what only turned out to be secret later', () {
+      var hidden = <Pattern, String>{};
+      final sut = Journal()
+        ..hidden = (() => hidden)
+        ..add('No public users: films.example.org');
+
+      hidden = {'films.example.org': 'server'};
+
+      expect('$sut', endsWith(' No public users: server'));
+    });
+
     test('forgets the oldest when it gets too long, and cuts what is too long by itself', () {
       final sut = Journal()..add('the first');
       for (var i = 0; i < 40; i++) {
@@ -93,6 +104,21 @@ void main() {
       expect(text, isNot(contains('the first')));
       expect(text, contains(' 39 x'));
     });
+  });
+
+  group('serverNamed', () {
+    for (final (host, text, expected) in [
+      ('films.example.org', "Failed host lookup: 'films.example.org'", "Failed host lookup: 'server'"),
+      ('10.0.0.7', 'refused, address = 10.0.0.7, port = 4', 'refused, address = server, port = 4'),
+      ('fe80::1', 'http://[fe80::1]:8096/a and address = fe80::1', 'http://[server]:8096/a and address = server'),
+      ('nas', 'http://nas:8096/nas, http://nas.', 'http://server:8096/nas, http://server.'),
+      ('nas', "Failed host lookup: 'nas' (OS Error)", "Failed host lookup: 'server' (OS Error)"),
+      ('nas', 'refused, address = nas, port = 4', 'refused, address = server, port = 4'),
+      ('nas', 'timed out, host: nas, port: 8096', 'timed out, host: server, port: 8096'),
+      ('nas', 'canvas nas //nas.example.org //nasa //nas-2', 'canvas nas //nas.example.org //nasa //nas-2'),
+    ]) {
+      test('finds $host in $text', () => expect(text.replaceAll(serverNamed(host), 'server'), expected));
+    }
   });
 
   group('describeSource', () {

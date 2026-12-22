@@ -90,6 +90,29 @@ void main() {
       expect('${info.baseUrl}', 'https://jelly.example.com/media');
     });
 
+    for (final (input, host) in [
+      ('films.example.org', 'films.example.org'),
+      ('192.168.1.23', '192.168.1.23'),
+      ('nas', 'nas'),
+    ]) {
+      test('writes down that $input did not answer everywhere, and not where that is', () async {
+        final logger = MemoryLogger();
+        final server = FakeServer({
+          'GET http://$host:8096/System/Info/Public': _info,
+          for (final scheme in ['http', 'https'])
+            'GET $scheme://$host/System/Info/Public': ServerUnreachable(
+              'Connection refused, address = $host, port = 1',
+            ),
+        });
+
+        await ServerConnector(server, logger).connect(input);
+        await pumpEventQueue();
+
+        expect(logger.notes, contains(startsWith('No answer from http://server/System/Info/Public: ')));
+        expect(logger.notes.join(), isNot(contains(host)));
+      });
+    }
+
     test('says why it failed', () {
       expect(connect(const {}, 'not an address'), failsWith(ConnectFailure.invalidAddress));
       expect(connect({'GET /System/Info/Public': const ServerUnreachable('')}), failsWith(ConnectFailure.unreachable));
