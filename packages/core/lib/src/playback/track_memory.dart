@@ -3,8 +3,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import 'playback.dart';
 
-/// Below this a track of the next video is not the same kind of track, just the nearest one.
-const _enoughAlike = 3;
 const _unknownLanguage = 'und';
 
 /// The version of [next] that matches the one that was playing, such as "4K". Null when there is no choice.
@@ -73,14 +71,20 @@ int? _findAlike(List<MediaStream> before, List<MediaStream> after, int? index) {
 
   final wanted = before[place];
   int? best;
-  var bestScore = _enoughAlike - 1;
+  var bestScore = 0;
   for (final (otherPlace, other) in after.indexed) {
     final isSameLanguage =
         wanted.language != null && wanted.language != _unknownLanguage && wanted.language == other.language;
+    final isSameTitle = wanted.displayTitle != null && wanted.displayTitle == other.displayTitle;
+    if (!isSameLanguage && !isSameTitle) {
+      // Whatever else is the same, it is not the same kind of track.
+      continue;
+    }
+
     final score = [
       if (wanted.codec == other.codec) 1,
       if (place == otherPlace) 1,
-      if (wanted.displayTitle != null && wanted.displayTitle == other.displayTitle) 2,
+      if (isSameTitle) 2,
       if (isSameLanguage) 2,
     ].fold(0, (sum, points) => sum + points);
     if (score > bestScore) {

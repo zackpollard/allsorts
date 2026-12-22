@@ -30,6 +30,20 @@ void main() {
       expect((tracks.sourceId, tracks.audioIndex, tracks.subtitleIndex), ('next', 2, 0));
     });
 
+    test('finds the language in another place and another format', () {
+      final previous = PlaybackState(source: _source([...audio, ...subtitles]), audioIndex: 2, subtitleIndex: 4);
+      final next = _source([
+        _audio(1, language: 'dan', codec: 'eac3'),
+        _audio(2, language: 'eng', codec: 'ac3'),
+        _subtitle(3, language: 'dan', codec: 'ass'),
+        _subtitle(4, language: 'eng'),
+      ]);
+
+      final tracks = carryTracks(previous: previous, next: next);
+
+      expect((tracks.audioIndex, tracks.subtitleIndex), (1, 3));
+    });
+
     test('leaves it to the server when nothing in the next file is like it', () {
       final previous = PlaybackState(source: _source([...audio, ...subtitles]), audioIndex: 2, subtitleIndex: 4);
       final next = _source([
