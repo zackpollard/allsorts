@@ -18,7 +18,7 @@ class ScreensaverHost extends StatefulWidget {
   State<ScreensaverHost> createState() => _ScreensaverHostState();
 }
 
-class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingObserver {
+class _ScreensaverHostState extends State<ScreensaverHost> {
   /// These control what is playing without a look at the screen.
   static final _mediaKeys = {
     LogicalKeyboardKey.mediaPlayPause,
@@ -34,6 +34,7 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
   late final Services _services = ServicesScope.of(context);
   late final IdleWatch _idle = _services.idle;
   late final List<void Function()> _stops;
+  late final AppLifecycleListener _visibility;
 
   /// The key that ended the screensaver, until it is let go. The app beneath must not feel it.
   LogicalKeyboardKey? _waking;
@@ -48,13 +49,13 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
       preferences.screensaverMinutes.listen((_) => _idle.touch()),
     ];
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
-    WidgetsBinding.instance.addObserver(this);
+    _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
     _idle.touch();
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _visibility.dispose();
     FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     for (final stop in _stops) {
       stop();
@@ -65,15 +66,11 @@ class _ScreensaverHostState extends State<ScreensaverHost> with WidgetsBindingOb
   }
 
   /// Out of sight there is nothing to protect, and no reason to load pictures.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      _hidden ??= _idle.stayAwake();
-    }
-    if (state == AppLifecycleState.resumed) {
-      _hidden?.call();
-      _hidden = null;
-    }
+  void _onHide() => _hidden ??= _idle.stayAwake();
+
+  void _onShow() {
+    _hidden?.call();
+    _hidden = null;
   }
 
   bool get _hasSomethingOn => switch (widget.session) {

@@ -32,6 +32,7 @@ class ClientApp extends StatefulWidget {
 
 class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   late final List<void Function()> _stops;
+  late final AppLifecycleListener _visibility;
   void Function()? _stopReading;
   late LanguageTag _language;
   late Session? _session;
@@ -41,13 +42,19 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _enter();
-    _stops = [widget.services.accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
+    final accounts = widget.services.accounts;
+    _stops = [accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
+    _visibility = AppLifecycleListener(
+      onHide: () => accounts.leave(Absence.outOfSight),
+      onShow: () => accounts.comeBack(Absence.outOfSight),
+    );
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _visibility.dispose();
     for (final stop in _stops) {
       stop();
     }
@@ -98,17 +105,6 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     final wishes = _session?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
     unawaited(_session?.loadProfile());
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final accounts = widget.services.accounts;
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      accounts.leave(Absence.outOfSight);
-    }
-    if (state == AppLifecycleState.resumed) {
-      accounts.comeBack(Absence.outOfSight);
-    }
   }
 
   /// The Back key. Screens that want it for themselves use [PopScope].

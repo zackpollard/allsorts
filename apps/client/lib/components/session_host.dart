@@ -29,12 +29,13 @@ class SessionHost extends StatefulWidget {
   State<SessionHost> createState() => _SessionHostState();
 }
 
-class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
+class _SessionHostState extends State<SessionHost> {
   late final QueuePlayer _player = _session.player;
   late final Session _session = SessionScope.of(context);
   late final IdleWatch _idle = ServicesScope.of(context).idle;
   late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
+  late final AppLifecycleListener _visibility;
   Timer? _ticker;
   Timer? _refresh;
   Route<void>? _video;
@@ -63,12 +64,12 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
       _session.changes.stream.listen(_onChange).cancel,
     ];
     _session.events.open();
-    WidgetsBinding.instance.addObserver(this);
+    _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
+    _visibility.dispose();
     for (final stop in _stops) {
       stop();
     }
@@ -90,17 +91,19 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     }
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      unawaited(_hangUp(_player.suspend()));
-      unawaited(_session.theme.stop());
+  void _onHide() {
+    unawaited(_hangUp(_player.suspend()));
+    unawaited(_session.theme.stop());
+  }
+
+  void _onShow() {
+    if (_session.isOver) {
+      return;
     }
-    if (state == AppLifecycleState.resumed && !_session.isOver) {
-      _isLeaving = false;
-      _player.resume();
-      _session.events.open();
-    }
+
+    _isLeaving = false;
+    _player.resume();
+    _session.events.open();
   }
 
   /// The server counts someone who hangs up before the last report as two viewers of a channel. With them it takes

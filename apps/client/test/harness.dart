@@ -488,11 +488,18 @@ Future<void> saveScreen(String path) async {
   await File(path).writeAsBytes(bytes!.buffer.asUint8List());
 }
 
-void hideApp(WidgetTester tester) =>
-    [AppLifecycleState.inactive, AppLifecycleState.hidden].forEach(tester.binding.handleAppLifecycleStateChanged);
+/// The same steps a device goes through.
+void hideApp(WidgetTester tester) => [
+  AppLifecycleState.inactive,
+  AppLifecycleState.hidden,
+  AppLifecycleState.paused,
+].forEach(tester.binding.handleAppLifecycleStateChanged);
 
-void showApp(WidgetTester tester) =>
-    [AppLifecycleState.inactive, AppLifecycleState.resumed].forEach(tester.binding.handleAppLifecycleStateChanged);
+void showApp(WidgetTester tester) => [
+  AppLifecycleState.hidden,
+  AppLifecycleState.inactive,
+  AppLifecycleState.resumed,
+].forEach(tester.binding.handleAppLifecycleStateChanged);
 
 const up = LogicalKeyboardKey.arrowUp;
 const down = LogicalKeyboardKey.arrowDown;
