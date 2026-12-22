@@ -62,6 +62,9 @@ class ServerUnreachable extends ApiException {
   String toString() => 'Server unreachable: $reason';
 }
 
+/// What a server answers that is still starting, and a proxy when there is no server behind it.
+const awayStatuses = {502, 503, 504};
+
 class RequestRejected extends ApiException {
   const RequestRejected(this.statusCode, this.path);
 

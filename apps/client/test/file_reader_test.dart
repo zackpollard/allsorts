@@ -79,6 +79,16 @@ void main() {
     await expectLater(read(), throwsA(isA<RequestRejected>().having((error) => error.statusCode, 'status', 403)));
   });
 
+  for (final status in [502, 503, 504]) {
+    test('takes the answer $status for a server that is not there yet', () async {
+      answer = (request) => request.response
+        ..statusCode = status
+        ..close();
+
+      await expectLater(read(), throwsA(isA<ServerUnreachable>()));
+    });
+  }
+
   for (final (name, misbehave) in <(String, void Function(HttpRequest))>[
     ('never answers', (request) {}),
     (
