@@ -1,4 +1,5 @@
 import 'package:client/components/item_card.dart';
+import 'package:client/components/row_list.dart';
 import 'package:client/components/setting_list.dart';
 import 'package:client/i18n.dart';
 import 'package:core/core.dart';
@@ -74,6 +75,22 @@ void main() {
       expect(find.text(t('record')), findsOneWidget);
       await ctx.finish();
     });
+  });
+
+  testWidgets('a long list of channels shows where the remote is before the channels are there', (tester) async {
+    final server = LiveTvServer(tester, channels: 250);
+    final ctx = await server.open(tab: LiveTvTab.channels);
+    final answer = ctx.server.answers['GET /LiveTv/Channels'];
+    ctx.server.answers['GET /LiveTv/Channels'] = 500;
+
+    await ctx.press([for (var i = 0; i < 20; i++) LogicalKeyboardKey.channelDown]);
+    expect(tester.widgetList<EmptyRow>(find.byType(EmptyRow)).where((row) => row.isFocused), hasLength(1));
+    ctx.server.answers['GET /LiveTv/Channels'] = answer;
+    await ctx.press([select]);
+
+    expect(highlighted(tester), 'Channel 121');
+    expect(find.byType(EmptyRow), findsNothing);
+    await ctx.finish();
   });
 
   group('programmes', () {

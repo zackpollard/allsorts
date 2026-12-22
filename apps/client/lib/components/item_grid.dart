@@ -271,7 +271,7 @@ class _ItemGridState extends State<ItemGrid> {
       return Align(
         alignment: AlignmentDirectional.topStart,
         child: item == null
-            ? EmptyCard(shape: widget.shape)
+            ? EmptyCard(shape: widget.shape, isFocused: _hasFocus && index == _index)
             : GestureDetector(
                 onTap: () {
                   _highlight(index);

@@ -1,0 +1,63 @@
+import 'dart:async';
+
+import 'package:client/components/item_card.dart';
+import 'package:client/components/item_grid.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+void main() {
+  const total = 200;
+  const perPage = 21;
+
+  Future<void> show(WidgetTester tester, PagedList<BaseItemDto> items, {CardShape shape = CardShape.poster}) async {
+    tester.view
+      ..physicalSize = const Size(1280, 720)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ItemGrid(items: items, isAutofocused: true, shape: shape, onSelect: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> press(WidgetTester tester, List<LogicalKeyboardKey> keys) async {
+    for (final key in keys) {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
+
+  /// Films by number, a few rows to a page. What comes after the first page is up to [later].
+  PagedList<BaseItemDto> newList({Future<void> Function()? later}) => PagedList(
+    pageSize: perPage,
+    load: (start, limit) async {
+      if (start > 0) {
+        await later?.call();
+      }
+      return (items: [for (var i = start; i < start + limit && i < total; i++) BaseItemDto(newFilm(i))], total: total);
+    },
+  );
+
+  Finder highlighted() => find.byWidgetPredicate(
+    (widget) => (widget is ItemCard && widget.isFocused) || (widget is EmptyCard && widget.isFocused),
+  );
+
+  const toSecondPage = [down, down, down, down];
+
+  testWidgets('shows where the remote is among titles that are still loading', (tester) async {
+    await show(tester, newList(later: () => Completer<void>().future));
+
+    await press(tester, toSecondPage);
+
+    expect(tester.widget(highlighted()), isA<EmptyCard>());
+  });
+}

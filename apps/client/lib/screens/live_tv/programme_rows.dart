@@ -117,7 +117,7 @@ class _ProgrammeRowsState extends State<ProgrammeRows> {
         final programme = widget.at(index);
         final before = index == 0 ? null : widget.at(index - 1);
         return programme == null
-            ? const SizedBox()
+            ? null
             : _ProgrammeRow(
                 programme: programme,
                 isFirstOfDay: before == null || dayOf(before.start) != dayOf(programme.start),

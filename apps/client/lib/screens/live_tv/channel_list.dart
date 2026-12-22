@@ -129,9 +129,8 @@ class _ChannelListState extends State<ChannelList> {
   }
 
   void _use(int index, ValueChanged<BaseItemDto> onUse) {
-    if (_channels[index] case final BaseItemDto channel) {
-      onUse(channel);
-    }
+    final channel = _channels[index];
+    channel == null ? unawaited(_channels.retry(index)) : onUse(channel);
   }
 
   @override
@@ -180,7 +179,7 @@ class _ChannelListState extends State<ChannelList> {
       builder: (context, index, {required isFocused}) {
         final channel = _channels[index];
         if (channel == null) {
-          return const SizedBox();
+          return null;
         }
 
         final now = _session.liveTv.now();

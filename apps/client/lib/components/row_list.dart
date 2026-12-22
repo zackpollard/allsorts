@@ -29,7 +29,9 @@ class RowList extends StatefulWidget {
 
   /// Height of one row with the gap after it.
   final double extent;
-  final Widget Function(BuildContext context, int index, {required bool isFocused}) builder;
+
+  /// Builds a row. Null for one that is still loading.
+  final Widget? Function(BuildContext context, int index, {required bool isFocused}) builder;
   final ValueChanged<int> onMove;
   final ValueChanged<int> onSelect;
   final ValueChanged<int>? onHold;
@@ -119,13 +121,33 @@ class _RowListState extends State<RowList> {
       padding: EdgeInsets.only(top: widget.top, bottom: Sizes.titleTop),
       itemExtent: widget.extent,
       itemCount: widget.count,
-      itemBuilder: (context, index) => GestureDetector(
-        onTap: () {
-          widget.onMove(index);
-          widget.onSelect(index);
-        },
-        child: widget.builder(context, index, isFocused: _hasFocus && index == widget.index),
-      ),
+      itemBuilder: (context, index) {
+        final isFocused = _hasFocus && index == widget.index;
+        return GestureDetector(
+          onTap: () {
+            widget.onMove(index);
+            widget.onSelect(index);
+          },
+          child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
+        );
+      },
+    ),
+  );
+}
+
+/// Holds the place of a row that is still loading.
+class EmptyRow extends StatelessWidget {
+  const EmptyRow({super.key, required this.isFocused});
+
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    decoration: BoxDecoration(
+      color: Palette.surface,
+      borderRadius: BorderRadius.circular(Sizes.radius),
+      border: Border.all(color: isFocused ? Palette.focus : Palette.clear, width: 3),
     ),
   );
 }
