@@ -105,6 +105,7 @@ void main() {
         case 'hold':
           await tester.sendKeyDownEvent(_keys[rest.first]!);
           await tester.sendKeyRepeatEvent(_keys[rest.first]!);
+          await wait(1);
           await tester.sendKeyUpEvent(_keys[rest.first]!);
         case 'type':
           for (final character in rest.first.split('')) {
