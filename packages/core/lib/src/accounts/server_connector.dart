@@ -1,0 +1,123 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../ports.dart';
+import 'server_address.dart';
+
+class ServerInfo {
+  const ServerInfo({required this.id, required this.name, required this.version, required this.baseUrl});
+
+  final String id;
+  final String name;
+  final String version;
+  final Uri baseUrl;
+}
+
+enum ConnectFailure { invalidAddress, unreachable, notJellyfin, tooOld, notSetUp }
+
+class ConnectException implements Exception {
+  const ConnectException(this.failure);
+
+  final ConnectFailure failure;
+
+  @override
+  String toString() => 'Connection failed: ${failure.name}';
+}
+
+class ServerConnector {
+  const ServerConnector(this._transport, this._logger);
+
+  static const _infoPath = '/System/Info/Public';
+
+  final ApiTransport _transport;
+  final Logger _logger;
+
+  /// Tries every candidate at once and returns the best one that answers.
+  Future<ServerInfo> connect(String input) async {
+    final candidates = addressCandidates(input);
+    if (candidates.isEmpty) {
+      throw const ConnectException(ConnectFailure.invalidAddress);
+    }
+
+    var failure = ConnectFailure.unreachable;
+    for (final attempt in [for (final candidate in candidates) _attempt(candidate)]) {
+      switch (await attempt) {
+        case (final ServerInfo info, _):
+          return info;
+        case (_, final ConnectFailure reason) when reason != ConnectFailure.unreachable:
+          failure = reason;
+        case _:
+      }
+    }
+    throw ConnectException(failure);
+  }
+
+  Future<(ServerInfo?, ConnectFailure?)> _attempt(Uri baseUrl) async {
+    final uri = baseUrl.replace(path: '${baseUrl.path}$_infoPath');
+    final ApiResponse response;
+    try {
+      response = await _transport
+          .send(ApiRequest(method: 'GET', uri: uri, headers: const {}))
+          .timeout(connectAttemptTimeout);
+    } on FormatException {
+      return (null, ConnectFailure.notJellyfin);
+    } on Exception catch (error) {
+      _logger.debug('No answer from $uri: $error');
+      return (null, ConnectFailure.unreachable);
+    }
+
+    final body = response.body;
+    if (response.statusCode != 200 || body is! Map<String, Object?>) {
+      return (null, ConnectFailure.notJellyfin);
+    }
+
+    // Any website may have answered, so the facts can be of any type.
+    final (id, name, version) = (body['Id'], body['ServerName'], body['Version']);
+    if (id is! String || version is! String) {
+      return (null, ConnectFailure.notJellyfin);
+    }
+
+    if (!isSupportedVersion(version)) {
+      return (null, ConnectFailure.tooOld);
+    }
+
+    if (body['StartupWizardCompleted'] != true) {
+      return (null, ConnectFailure.notSetUp);
+    }
+
+    return (
+      ServerInfo(
+        id: id,
+        name: name is String ? name : baseUrl.host,
+        version: version,
+        baseUrl: _landed(baseUrl, response),
+      ),
+      null,
+    );
+  }
+
+  /// Follows a redirect for good, because sign-in is a POST and those are not redirected.
+  Uri _landed(Uri baseUrl, ApiResponse response) {
+    final landed = response.redirectedTo;
+    if (landed == null || !landed.path.endsWith(_infoPath)) {
+      return baseUrl;
+    }
+
+    return Uri(
+      scheme: landed.scheme,
+      host: landed.host,
+      port: landed.hasPort ? landed.port : null,
+      path: landed.path.substring(0, landed.path.length - _infoPath.length),
+    );
+  }
+}
+
+bool isSupportedVersion(String version) {
+  final parts = version.split('.').map(int.tryParse).toList();
+  final major = parts.firstOrNull ?? 0;
+  final minor = parts.elementAtOrNull(1) ?? 0;
+  return major > minimumServerVersion.major ||
+      (major == minimumServerVersion.major && minor >= minimumServerVersion.minor);
+}

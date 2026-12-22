@@ -1,0 +1,50 @@
+/// Something that happened in a player without being asked for.
+sealed class PlayerEvent {
+  const PlayerEvent();
+}
+
+class PlayerEnded extends PlayerEvent {
+  const PlayerEnded();
+}
+
+class PlayerFailed extends PlayerEvent {
+  const PlayerFailed(this.reason);
+
+  final String reason;
+}
+
+class PlayerException implements Exception {
+  const PlayerException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'Player failed: $reason';
+}
+
+/// Plays one stream. Closing it at any time makes calls still waiting on it fail.
+abstract interface class PlayerSession {
+  Stream<PlayerEvent> get events;
+
+  /// Completes when the stream can start. Throws [PlayerException].
+  Future<void> prepare();
+
+  Future<void> play();
+
+  Future<void> pause();
+
+  /// Completes when the picture is there. Throws [PlayerException] rather than wait forever.
+  Future<void> seek(Duration position);
+
+  /// Picks the n-th audio track in the file. Returns false when it cannot.
+  Future<bool> selectAudio(int ordinal);
+
+  Future<Duration> getPosition();
+
+  Future<void> close();
+}
+
+/// The device's own video player. Each platform supplies one.
+abstract interface class VideoPlayer {
+  Future<PlayerSession> open(Uri uri);
+}

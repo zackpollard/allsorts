@@ -1,0 +1,42 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+/// One picture on the server. The tag changes when the picture does.
+class Artwork {
+  const Artwork({required this.itemId, required this.type, required this.tag});
+
+  final String itemId;
+  final ImageType type;
+  final String tag;
+
+  /// Asks for the size shown, so a TV never decodes a full-size poster.
+  Uri uri(JellyfinClient client, {required int width}) =>
+      client.image.getItemImageUri(itemId: itemId, imageType: type, tag: tag, fillWidth: width, quality: 90);
+}
+
+/// Artwork from the item itself, or from its series where the item has none.
+extension ItemArtwork on BaseItemDto {
+  Artwork? get poster => switch (type) {
+    BaseItemKind.episode => _artwork(seriesId, ImageType.primary, seriesPrimaryImageTag) ?? _own(ImageType.primary),
+    BaseItemKind.season => _own(ImageType.primary) ?? _artwork(seriesId, ImageType.primary, seriesPrimaryImageTag),
+    _ => _own(ImageType.primary),
+  };
+
+  Artwork? get wide => switch (type) {
+    BaseItemKind.episode ||
+    BaseItemKind.video => _own(ImageType.primary) ?? _own(ImageType.thumb) ?? _inherited ?? backdrop,
+    _ => _own(ImageType.thumb) ?? _inherited ?? backdrop ?? _own(ImageType.primary),
+  };
+
+  Artwork? get backdrop =>
+      _artwork(id, ImageType.backdrop, backdropImageTags.firstOrNull) ??
+      _artwork(parentBackdropItemId, ImageType.backdrop, parentBackdropImageTags.firstOrNull);
+
+  Artwork? get logo => _own(ImageType.logo) ?? _artwork(parentLogoItemId, ImageType.logo, parentLogoImageTag);
+
+  Artwork? get _inherited => _artwork(parentThumbItemId, ImageType.thumb, parentThumbImageTag);
+
+  Artwork? _own(ImageType type) => _artwork(id, type, imageTags?[type.value] as String?);
+
+  static Artwork? _artwork(String? itemId, ImageType type, String? tag) =>
+      itemId == null || tag == null ? null : Artwork(itemId: itemId, type: type, tag: tag);
+}

@@ -1,0 +1,730 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+
+const _minute = Duration(minutes: 1);
+const _length = Duration(minutes: 90);
+
+const testCapabilities = PlaybackCapabilities(
+  containers: ['mkv', 'mp4'],
+  video: [VideoSupport(codec: 'h264', maxLevel: 51)],
+  audioCodecs: ['aac', 'ac3'],
+  segmentFormat: SegmentFormat.ts,
+  segmentVideoCodecs: ['h264'],
+  segmentAudioCodecs: ['aac'],
+);
+
+class FakeSession implements PlayerSession {
+  FakeSession(this.uri, this._player);
+
+  final Uri uri;
+  final FakePlayer _player;
+  final log = <String>[];
+  final _events = StreamController<PlayerEvent>.broadcast(sync: true);
+  Duration position = Duration.zero;
+  Completer<void>? holdSeek;
+  Completer<Duration>? holdPosition;
+  bool canSeek = true;
+  bool isClosed = false;
+
+  bool get isConverted => uri.path.endsWith('.m3u8');
+
+  void emit(PlayerEvent event) => _events.add(event);
+
+  @override
+  Stream<PlayerEvent> get events => _events.stream;
+
+  @override
+  Future<void> prepare() async {
+    log.add('prepare');
+    await _player.holdPrepare?.future;
+    if (_player.failures.isNotEmpty) {
+      final reason = _player.failures.removeAt(0);
+      if (reason != null) {
+        throw PlayerException(reason);
+      }
+    }
+  }
+
+  @override
+  Future<void> play() async {
+    log.add('play');
+    await _player.holdPlay?.future;
+  }
+
+  @override
+  Future<void> pause() async => log.add('pause');
+
+  @override
+  Future<void> seek(Duration target) async {
+    log.add('seek ${target.inSeconds}');
+    await holdSeek?.future;
+    if (!canSeek) {
+      throw const PlayerException('No answer from the player');
+    }
+
+    position = target;
+  }
+
+  @override
+  Future<bool> selectAudio(int ordinal) async {
+    log.add('audio $ordinal');
+    return _player.canSelectAudio;
+  }
+
+  @override
+  Future<Duration> getPosition() async => await holdPosition?.future ?? position;
+
+  @override
+  Future<void> close() async {
+    log.add('close');
+    isClosed = true;
+  }
+}
+
+class FakePlayer implements VideoPlayer {
+  /// One entry per prepare: a reason to fail, or null to succeed.
+  final failures = <String?>[];
+  final sessions = <FakeSession>[];
+  Completer<void>? holdPrepare;
+  Completer<void>? holdPlay;
+  bool canSelectAudio = true;
+
+  FakeSession get current => sessions.last;
+
+  @override
+  Future<PlayerSession> open(Uri uri) async {
+    final session = FakeSession(uri, this);
+    sessions.add(session);
+    return session;
+  }
+}
+
+class TestContext {
+  TestContext({this.isDirect = true, int bitrate = 20000000, Object? playbackInfo}) {
+    final source = {
+      'Id': 'source1',
+      'Container': 'mov,mp4',
+      'RunTimeTicks': _length.inTicks,
+      'Bitrate': bitrate,
+      'DefaultAudioStreamIndex': 1,
+      'DefaultSubtitleStreamIndex': -1,
+      'SupportsDirectPlay': isDirect,
+      'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
+      'MediaStreams': [
+        {'Type': 'Video', 'Index': 0, 'Codec': 'h264'},
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3'},
+        {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
+        {'Type': 'Subtitle', 'Index': 4, 'Codec': 'pgssub', 'IsTextSubtitleStream': false},
+      ],
+    };
+    item = BaseItemDto({
+      'Id': 'item1',
+      'MediaSources': [source],
+    });
+    server = FakeServer({
+      'POST /Items/item1/PlaybackInfo':
+          playbackInfo ??
+          {
+            'PlaySessionId': 'session1',
+            'MediaSources': [source],
+          },
+      'POST /Items/item2/PlaybackInfo': {
+        'PlaySessionId': 'session2',
+        'MediaSources': [source],
+      },
+      'POST /Sessions/Playing': 204,
+      'POST /Sessions/Playing/Progress': 204,
+      'POST /Sessions/Playing/Stopped': 204,
+      'GET /Videos/item1/source1/Subtitles/3/0/Stream.js': {
+        'TrackEvents': [
+          {'Text': '<i>Hello</i>', 'StartPositionTicks': _minute.inTicks, 'EndPositionTicks': (_minute * 2).inTicks},
+        ],
+      },
+    });
+    sut = Playback(
+      client: server.client(),
+      player: player,
+      planner: PlaybackPlanner(client: server.client(), capabilities: testCapabilities),
+      reporter: PlaybackReporter(client: server.client(), logger: logger, onStopped: () => stops++),
+      logger: logger,
+      now: () => now,
+    );
+    sut.notices.listen(notices.add);
+  }
+
+  final bool isDirect;
+  late final BaseItemDto item;
+  late final FakeServer server;
+  late final Playback sut;
+  final player = FakePlayer();
+  final logger = MemoryLogger();
+  final notices = <PlaybackNotice>[];
+  var now = DateTime(2026);
+  var stops = 0;
+
+  PlaybackPhase get phase => sut.state.value.phase;
+
+  Iterable<Map<String, Object?>> bodies(String path) =>
+      server.to(path).map((request) => request.body! as Map<String, Object?>);
+
+  /// Moves the clock and the picture, then lets playback notice.
+  Future<void> advance(Duration by, {bool isMoving = true}) async {
+    now = now.add(by);
+    if (isMoving) {
+      player.current.position += by;
+    }
+    await sut.tick();
+    await settle();
+  }
+
+  Future<void> settle() => pumpEventQueue();
+}
+
+void main() {
+  group('start', () {
+    test('plays the original file and reports it', () async {
+      final ctx = TestContext();
+
+      await ctx.sut.start(ctx.item);
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.uri.path, '/Videos/item1/stream.mov');
+      expect(ctx.player.current.log, ['prepare', 'audio 0', 'play']);
+      expect(ctx.bodies('/Sessions/Playing').single, containsPair('PlayMethod', 'DirectPlay'));
+    });
+
+    test('names the source and tracks, without which the server promises unplayable audio', () async {
+      final ctx = TestContext();
+
+      await ctx.sut.start(ctx.item);
+
+      expect(
+        ctx.bodies('/Items/item1/PlaybackInfo').single,
+        allOf(
+          containsPair('MediaSourceId', 'source1'),
+          containsPair('AudioStreamIndex', 1),
+          containsPair('SubtitleStreamIndex', -1),
+        ),
+      );
+    });
+
+    test('moves to the resume point before the picture starts', () async {
+      final ctx = TestContext();
+
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      expect(ctx.player.current.log, ['prepare', 'audio 0', 'seek 60', 'play']);
+    });
+
+    test('fails when the item has no media', () async {
+      final ctx = TestContext();
+
+      await ctx.sut.start(const BaseItemDto({'Id': 'item1'}));
+
+      expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+      expect(ctx.player.sessions, isEmpty);
+    });
+
+    for (final (answer, problem) in [
+      (const ServerUnreachable(''), PlaybackProblem.serverUnreachable),
+      (403, PlaybackProblem.notAllowed),
+      ({'MediaSources': <Object>[], 'ErrorCode': 'NotAllowed'}, PlaybackProblem.notAllowed),
+      ({'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'}, PlaybackProblem.unplayable),
+    ]) {
+      test('explains the answer $answer as ${problem.name}', () async {
+        final ctx = TestContext(playbackInfo: answer);
+
+        await ctx.sut.start(ctx.item);
+
+        expect(ctx.phase, PlaybackPhase.failed);
+        expect(ctx.sut.state.value.problem, problem);
+      });
+    }
+
+    test('reports the previous item under its own name when the next one starts', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      await ctx.sut.start(BaseItemDto({...ctx.item.json, 'Id': 'item2'}));
+      await ctx.settle();
+
+      final stopped = ctx.bodies('/Sessions/Playing/Stopped').single;
+      expect(stopped, containsPair('ItemId', 'item1'));
+      expect(stopped, containsPair('PositionTicks', _minute.inTicks));
+      expect(ctx.bodies('/Sessions/Playing').last, containsPair('ItemId', 'item2'));
+    });
+  });
+
+  group('recovery', () {
+    test('steps down to repackaging, then converting, at the same position', () async {
+      final ctx = TestContext()..player.failures.addAll(['no', 'no', null]);
+
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      final requests = ctx.bodies('/Items/item1/PlaybackInfo').toList();
+      expect(requests.map((body) => body['EnableDirectPlay']), [true, false, false]);
+      expect(requests.map((body) => body['AllowVideoStreamCopy']), [true, true, false]);
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.notices, everyElement(PlaybackNotice.deliveryChanged));
+    });
+
+    test('gives up after the last step', () async {
+      final ctx = TestContext()..player.failures.addAll(['no', 'no', 'no']);
+
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.phase, PlaybackPhase.failed);
+      expect(ctx.player.sessions, hasLength(3));
+      expect(ctx.player.sessions.every((session) => session.isClosed), isTrue);
+    });
+
+    test('tries the same delivery again when it had been playing well', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      ctx.player.current.emit(const PlayerFailed('connection lost'));
+      await ctx.settle();
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect(ctx.notices, isEmpty);
+    });
+
+    test('acts on a failure that arrives while the video is getting ready', () async {
+      final ctx = TestContext()..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item));
+      await ctx.settle();
+
+      ctx.player.current.emit(const PlayerFailed('Not supported audio codec'));
+      ctx.player.holdPrepare!.complete();
+      ctx.player.holdPrepare = null;
+      await ctx.settle();
+
+      expect(ctx.player.current.isConverted, isTrue);
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('treats an end far from the real end as a failure', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      ctx.player.current.emit(const PlayerEnded());
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.sessions, hasLength(2));
+    });
+
+    test('falls back when the player cannot switch to the wanted track', () async {
+      final ctx = TestContext()..player.canSelectAudio = false;
+
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.player.current.isConverted, isTrue);
+    });
+
+    test('resumes at the same position after a retry', () async {
+      final ctx = TestContext(playbackInfo: const Sequence([ServerUnreachable(''), ServerUnreachable('')]));
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      await ctx.sut.retry();
+
+      expect(ctx.sut.position.value, _minute);
+      expect(ctx.phase, PlaybackPhase.failed);
+    });
+  });
+
+  group('retry', () {
+    test('changes nothing for an item without media', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(const BaseItemDto({'Id': 'item1'}));
+
+      await ctx.sut.retry();
+
+      expect(ctx.phase, PlaybackPhase.failed);
+      expect(ctx.player.sessions, isEmpty);
+    });
+  });
+
+  group('pause', () {
+    test('counts while the player is still starting', () async {
+      final ctx = TestContext()..player.holdPlay = Completer();
+      final done = ctx.sut.start(ctx.item);
+      await ctx.settle();
+
+      await ctx.sut.pause();
+      ctx.player.holdPlay!.complete();
+      await done;
+
+      expect(ctx.phase, PlaybackPhase.paused);
+      expect(ctx.player.current.log.last, 'pause');
+    });
+  });
+
+  group('stalls', () {
+    test('opens the video again when a seek gets stuck, without lowering the quality', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      ctx.player.current.holdSeek = Completer();
+      unawaited(ctx.sut.seekTo(_minute));
+
+      await ctx.advance(seekLimit, isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect(ctx.notices, isEmpty);
+    });
+
+    test('keep the target when the stuck seek fails after all', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      final stuck = ctx.player.current..canSeek = false;
+      final hold = stuck.holdSeek = Completer();
+      unawaited(ctx.sut.seekTo(_minute));
+      final prepare = ctx.player.holdPrepare = Completer();
+      unawaited(ctx.advance(seekLimit, isMoving: false));
+      await ctx.settle();
+
+      hold.complete();
+      await ctx.settle();
+      prepare.complete();
+      await ctx.settle();
+
+      expect(ctx.sut.position.value, _minute);
+      expect(ctx.player.current.log, contains('seek 60'));
+    });
+
+    test('do not bring playback back after it was stopped', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      final hold = ctx.player.current.holdPosition = Completer();
+      ctx.now = ctx.now.add(stallLimit);
+      final tick = ctx.sut.tick();
+
+      await ctx.sut.stop();
+      hold.completeError(const PlayerException('Closed'));
+      await tick;
+
+      expect(ctx.phase, PlaybackPhase.stopped);
+      expect(ctx.player.sessions, hasLength(1));
+    });
+
+    test('lowers the quality after a long stall and keeps the position', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      await ctx.advance(const Duration(seconds: 5), isMoving: false);
+      expect(ctx.sut.state.value.isStalled, isTrue);
+      expect(ctx.player.sessions, hasLength(1));
+      await ctx.advance(stallLimit, isMoving: false);
+
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('MaxStreamingBitrate', 15000000));
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+      expect(ctx.sut.state.value.maxBitrate, isNull);
+    });
+
+    test('goes back to the original when the server refuses to convert', () async {
+      const refusal = {'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'};
+      final direct = TestContext().server.answers['POST /Items/item1/PlaybackInfo'];
+      final ctx = TestContext(playbackInfo: Sequence([direct, refusal, direct]));
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      await ctx.advance(stallLimit, isMoving: false);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.isConverted, isFalse);
+    });
+
+    test('does not count a pause as a stall', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.pause();
+      await ctx.advance(const Duration(hours: 1), isMoving: false);
+      await ctx.sut.play();
+      await ctx.advance(const Duration(milliseconds: 500), isMoving: false);
+
+      expect(ctx.sut.state.value.isStalled, isFalse);
+      expect(ctx.player.sessions, hasLength(1));
+    });
+  });
+
+  group('seekTo', () {
+    test('shows the target at once and skips the ones in between', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      final hold = ctx.player.current.holdSeek = Completer();
+
+      final done = [for (var step = 1; step <= 4; step++) ctx.sut.seekBy(const Duration(seconds: 10))];
+      expect(ctx.sut.position.value, const Duration(seconds: 40));
+      hold.complete();
+      await Future.wait(done);
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 10', 'seek 40']);
+    });
+
+    test('is not undone by a position read before it', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      final hold = ctx.player.current.holdPosition = Completer();
+      final tick = ctx.sut.tick();
+
+      await ctx.sut.seekTo(_minute);
+      hold.complete(const Duration(seconds: 1));
+      await tick;
+
+      expect(ctx.sut.position.value, _minute);
+    });
+
+    test('goes back to the real position when the player refuses', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(const Duration(seconds: 5));
+      ctx.player.current.canSeek = false;
+
+      await ctx.sut.seekTo(_minute);
+      await ctx.settle();
+
+      expect(ctx.sut.position.value, const Duration(seconds: 5));
+      expect(ctx.bodies('/Sessions/Playing/Progress').last['PositionTicks'], const Duration(seconds: 5).inTicks);
+    });
+
+    test('keeps a newer target that arrives while a refusal is being handled', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      ctx.player.current.canSeek = false;
+      final hold = ctx.player.current.holdPosition = Completer();
+      final done = ctx.sut.seekTo(_minute);
+      await ctx.settle();
+
+      ctx.player.current.canSeek = true;
+      unawaited(ctx.sut.seekTo(_minute * 2));
+      hold.complete(Duration.zero);
+      await done;
+
+      expect(ctx.sut.position.value, _minute * 2);
+      expect(ctx.player.current.log.last, 'seek 120');
+    });
+
+    test('stays inside the video', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.seekBy(-_minute);
+      expect(ctx.sut.position.value, Duration.zero);
+      await ctx.sut.seekTo(_length + _minute);
+      expect(ctx.sut.position.value, _length);
+    });
+
+    test('is honoured while the video is still loading', () async {
+      final ctx = TestContext()..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item));
+      await ctx.settle();
+
+      await ctx.sut.seekTo(_minute);
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.log, contains('seek 60'));
+    });
+  });
+
+  group('tracks', () {
+    test('switches audio inside the original file', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.selectAudio(2);
+
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.player.current.log, contains('audio 1'));
+    });
+
+    test('asks the server for another track when converting', () async {
+      final ctx = TestContext(isDirect: false);
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.selectAudio(2);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('AudioStreamIndex', 2));
+    });
+
+    test('shows text subtitles without touching the video', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _minute);
+
+      await ctx.sut.selectSubtitle(3);
+      expect(ctx.sut.subtitle.value, 'Hello');
+      await ctx.sut.selectSubtitle(null);
+
+      expect(ctx.sut.subtitle.value, '');
+      expect(ctx.player.sessions, hasLength(1));
+    });
+
+    test('has the server draw image subtitles, and removes them again', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+
+      await ctx.sut.selectSubtitle(4);
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('SubtitleStreamIndex', 4));
+      await ctx.sut.selectSubtitle(null);
+
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').last, containsPair('SubtitleStreamIndex', -1));
+    });
+  });
+
+  group('stop', () {
+    test('closes a player that is still getting ready and stays stopped', () async {
+      final ctx = TestContext()..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item));
+      await ctx.settle();
+
+      await ctx.sut.stop();
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.isClosed, isTrue);
+      expect(ctx.player.current.log, isNot(contains('play')));
+      expect(ctx.phase, PlaybackPhase.stopped);
+      expect(ctx.server.to('/Sessions/Playing'), isEmpty);
+    });
+
+    test('reports the position, which also ends the conversion', () async {
+      final ctx = TestContext(isDirect: false);
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      await ctx.sut.stop();
+      await ctx.settle();
+
+      expect(
+        ctx.bodies('/Sessions/Playing/Stopped').single,
+        allOf(containsPair('PlaySessionId', 'session1'), containsPair('PositionTicks', _minute.inTicks)),
+      );
+      expect(ctx.stops, 1);
+    });
+
+    test('ends the conversion of a video that never started, leaving the watch history alone', () async {
+      final ctx = TestContext(isDirect: false)..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item));
+      await ctx.settle();
+
+      await ctx.sut.stop();
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {
+        'ItemId': 'item1',
+        'MediaSourceId': 'source1',
+        'PlaySessionId': 'session1',
+        'PositionTicks': 0,
+        'Failed': true,
+      });
+      expect(ctx.stops, 0);
+    });
+
+    test('reports the full length after watching to the end', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item, from: _length - _minute);
+      await ctx.advance(const Duration(seconds: 55));
+
+      ctx.player.current.emit(const PlayerEnded());
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.ended);
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('PositionTicks', _length.inTicks));
+    });
+  });
+
+  group('suspend', () {
+    test('releases the player and carries on from the same position', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      await ctx.sut.suspend();
+      expect(ctx.player.current.isClosed, isTrue);
+      expect(ctx.phase, PlaybackPhase.paused);
+      await ctx.sut.play();
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    test('does nothing once playback is over', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.stop();
+
+      await ctx.sut.suspend();
+
+      expect(ctx.phase, PlaybackPhase.stopped);
+    });
+  });
+
+  group('progress', () {
+    test('is reported every ten seconds, also while paused', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(const Duration(seconds: 5));
+      expect(ctx.bodies('/Sessions/Playing/Progress'), isEmpty);
+      await ctx.advance(const Duration(seconds: 5));
+      await ctx.sut.pause();
+      await ctx.advance(progressReportInterval, isMoving: false);
+
+      expect(ctx.bodies('/Sessions/Playing/Progress').map((body) => body['IsPaused']), [false, true, true]);
+    });
+
+    test('never disturbs playback when it fails', () async {
+      final ctx = TestContext();
+      ctx.server.answers['POST /Sessions/Playing/Progress'] = const ServerUnreachable('');
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(progressReportInterval);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.logger.errors, hasLength(1));
+    });
+  });
+
+  group('plainSubtitleText', () {
+    for (final (raw, plain) in [
+      ('<i>Hi</i> <font color="red">there</font>', 'Hi there'),
+      (r'{\an8}{\i1}Up here', 'Up here'),
+      (r'One\NTwo', 'One\nTwo'),
+      ('2 < 3 and 4 > 1', '2 < 3 and 4 > 1'),
+    ]) {
+      test('turns "$raw" into "$plain"', () => expect(plainSubtitleText(raw), plain));
+    }
+  });
+
+  group('mapDeviceProfile', () {
+    test('converts into the segments and limits the device can play', () {
+      final profile = mapDeviceProfile(testCapabilities, maxBitrate: 8000000);
+
+      expect(profile.transcodingProfiles.single.container, 'ts');
+      expect(profile.directPlayProfiles.single.container, 'mkv,mp4');
+      expect(profile.maxStreamingBitrate, 8000000);
+      expect(
+        profile.codecProfiles.first.conditions.map((condition) => '${condition.property!.value} ${condition.value}'),
+        containsAll(['VideoLevel 51', 'VideoRangeType SDR', 'VideoBitDepth 8']),
+      );
+    });
+  });
+}

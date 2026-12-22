@@ -1,0 +1,17 @@
+[
+  {"input": "jelly.example.com", "expected": ["https://jelly.example.com", "http://jelly.example.com:8096", "http://jelly.example.com"]},
+  {"input": "  Jelly.Example.com/ ", "expected": ["https://jelly.example.com", "http://jelly.example.com:8096", "http://jelly.example.com"]},
+  {"input": "example.com/jellyfin/", "expected": ["https://example.com/jellyfin", "http://example.com:8096/jellyfin", "http://example.com/jellyfin"]},
+  {"input": "192.168.1.5", "expected": ["http://192.168.1.5:8096", "http://192.168.1.5", "https://192.168.1.5"]},
+  {"input": "172.20.0.2", "expected": ["http://172.20.0.2:8096", "http://172.20.0.2", "https://172.20.0.2"]},
+  {"input": "172.40.0.2", "expected": ["https://172.40.0.2", "http://172.40.0.2:8096", "http://172.40.0.2"]},
+  {"input": "nas", "expected": ["http://nas:8096", "http://nas", "https://nas"]},
+  {"input": "nas:80", "expected": ["http://nas", "https://nas:80"]},
+  {"input": "https://jelly.example.com", "expected": ["https://jelly.example.com"]},
+  {"input": "http://nas", "expected": ["http://nas", "http://nas:8096"]},
+  {"input": "HTTPS://nas:8920/x", "expected": ["https://nas:8920/x"]},
+  {"input": "[fe80::1]:8096", "expected": ["http://[fe80::1]:8096", "https://[fe80::1]:8096"]},
+  {"input": "", "expected": []},
+  {"input": "not an address", "expected": []},
+  {"input": "ftp://nas", "expected": []}
+]

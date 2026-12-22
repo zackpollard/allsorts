@@ -1,0 +1,52 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+enum SegmentFormat {
+  ts('ts'),
+  fmp4('mp4');
+
+  const SegmentFormat(this.container);
+
+  final String container;
+}
+
+class VideoSupport {
+  const VideoSupport({
+    required this.codec,
+    this.maxWidth = 3840,
+    this.maxHeight = 2160,
+    this.maxBitDepth = 8,
+    this.maxLevel,
+    this.ranges = const [VideoRangeType.sdr],
+  });
+
+  final String codec;
+  final int maxWidth;
+  final int maxHeight;
+  final int maxBitDepth;
+  final int? maxLevel;
+  final List<VideoRangeType> ranges;
+}
+
+/// What a device can play. Each platform supplies one; shared code reads it
+/// instead of asking which platform it is on.
+class PlaybackCapabilities {
+  const PlaybackCapabilities({
+    required this.containers,
+    required this.video,
+    required this.audioCodecs,
+    required this.segmentFormat,
+    required this.segmentVideoCodecs,
+    required this.segmentAudioCodecs,
+    this.maxAudioChannels = 6,
+  });
+
+  final List<String> containers;
+  final List<VideoSupport> video;
+  final List<String> audioCodecs;
+  final SegmentFormat segmentFormat;
+
+  /// Preferred first: the server converts to the first and copies any of them.
+  final List<String> segmentVideoCodecs;
+  final List<String> segmentAudioCodecs;
+  final int maxAudioChannels;
+}

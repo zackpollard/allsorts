@@ -1,0 +1,666 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../library/item_facts.dart';
+import '../observable.dart';
+import '../ports.dart';
+import 'device_profile.dart';
+import 'planner.dart';
+import 'player.dart';
+import 'reporter.dart';
+import 'subtitles.dart';
+
+enum PlaybackPhase { loading, playing, paused, ended, failed, stopped }
+
+enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesFailed }
+
+enum PlaybackProblem { serverUnreachable, notAllowed, unplayable }
+
+class PlaybackState {
+  const PlaybackState({
+    this.phase = PlaybackPhase.loading,
+    this.isStalled = false,
+    this.item,
+    this.source,
+    this.audioIndex,
+    this.subtitleIndex,
+    this.maxBitrate,
+    this.method,
+    this.problem,
+  });
+
+  final PlaybackPhase phase;
+
+  /// The picture should be moving but is not.
+  final bool isStalled;
+  final BaseItemDto? item;
+  final MediaSourceInfo? source;
+  final int? audioIndex;
+  final int? subtitleIndex;
+
+  /// The limit someone chose, or null for the best the device can play.
+  final int? maxBitrate;
+  final PlayMethod? method;
+  final PlaybackProblem? problem;
+
+  Duration get duration => (source?.runTimeTicks ?? item?.runTimeTicks ?? 0).ticks;
+
+  List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
+
+  List<MediaStream> get subtitleStreams => _streams(MediaStreamType.subtitle);
+
+  List<MediaStream> _streams(MediaStreamType type) => [...?source?.mediaStreams.where((stream) => stream.type == type)];
+}
+
+/// Plays one item from start to stop, including everything that goes wrong.
+///
+/// Whoever shows the video calls [tick] about twice a second.
+class Playback {
+  Playback({
+    required JellyfinClient client,
+    required VideoPlayer player,
+    required PlaybackPlanner planner,
+    required PlaybackReporter reporter,
+    required Logger logger,
+    DateTime Function()? now,
+  }) : _client = client,
+       _player = player,
+       _planner = planner,
+       _reporter = reporter,
+       _logger = logger,
+       _now = now ?? DateTime.now;
+
+  final JellyfinClient _client;
+  final VideoPlayer _player;
+  final PlaybackPlanner _planner;
+  final PlaybackReporter _reporter;
+  final Logger _logger;
+  final DateTime Function() _now;
+
+  final state = Observable(const PlaybackState());
+  final position = Observable(Duration.zero);
+  final subtitle = Observable('');
+  final _notices = StreamController<PlaybackNotice>.broadcast();
+
+  /// Things worth a short message while playback carries on.
+  Stream<PlaybackNotice> get notices => _notices.stream;
+
+  /// Every open and stop takes a new number. Work that finds its number is old gives up.
+  int _attempt = 0;
+  PlayerSession? _session;
+  StreamSubscription<PlayerEvent>? _events;
+  PlaybackPlan? _plan;
+  bool _isStarted = false;
+  bool _isPauseWanted = false;
+
+  Delivery _delivery = Delivery.original;
+  Duration _openedAt = Duration.zero;
+  Duration? _seekTarget;
+  bool _isSeeking = false;
+
+  /// Counts seeks, so that a position read before one is not taken for the one after.
+  int _seeks = 0;
+  bool _isTicking = false;
+  DateTime? _movedAt;
+  DateTime? _reportedAt;
+  Subtitles? _subtitles;
+  String? _earlyFailure;
+
+  /// The limit we set ourselves because the connection could not keep up.
+  int? _stallBitrate;
+  bool _canLowerQuality = true;
+
+  /// [item] must include its media sources.
+  Future<void> start(
+    BaseItemDto item, {
+    Duration from = Duration.zero,
+    MediaSourceInfo? source,
+    int? maxBitrate,
+  }) async {
+    final attempt = ++_attempt;
+    // Closed first, so that the last report still describes the previous item.
+    await _close();
+    if (attempt != _attempt) {
+      return;
+    }
+
+    final chosen = source ?? item.mediaSources.firstOrNull;
+    _delivery = Delivery.original;
+    _stallBitrate = null;
+    _canLowerQuality = true;
+    _isPauseWanted = false;
+    position.value = from;
+    if (chosen == null) {
+      state.value = PlaybackState(phase: PlaybackPhase.failed, item: item, problem: PlaybackProblem.unplayable);
+      return;
+    }
+
+    final subtitleIndex = chosen.defaultSubtitleStreamIndex;
+    state.value = PlaybackState(
+      item: item,
+      source: chosen,
+      audioIndex: chosen.defaultAudioStreamIndex,
+      subtitleIndex: subtitleIndex == null || subtitleIndex < 0 ? null : subtitleIndex,
+      maxBitrate: maxBitrate,
+    );
+    await _open();
+  }
+
+  Future<void> play() async {
+    _isPauseWanted = false;
+    if (state.value.phase != PlaybackPhase.paused) {
+      return;
+    }
+
+    if (_session == null) {
+      return _open();
+    }
+
+    _movedAt = _now();
+    _set(phase: PlaybackPhase.playing);
+    await _command((session) => session.play());
+    _reportProgress();
+  }
+
+  Future<void> pause() async {
+    _isPauseWanted = true;
+    if (state.value.phase != PlaybackPhase.playing) {
+      return;
+    }
+
+    _set(phase: PlaybackPhase.paused);
+    await _command((session) => session.pause());
+    _reportProgress();
+  }
+
+  Future<void> togglePause() => _isPauseWanted ? play() : pause();
+
+  Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
+
+  /// Moves at once on screen. Quick repeated seeks end at the last one.
+  Future<void> seekTo(Duration target) async {
+    final last = state.value.duration;
+    final clamped = target < Duration.zero ? Duration.zero : (last > Duration.zero && target > last ? last : target);
+    position.value = clamped;
+    _seeks++;
+    _showSubtitle();
+    if (!_isStarted) {
+      return;
+    }
+
+    _seekTarget = clamped;
+    if (_isSeeking) {
+      return;
+    }
+
+    final session = _session;
+    _isSeeking = true;
+    while (session == _session && _seekTarget != null) {
+      final next = _seekTarget!;
+      _seekTarget = null;
+      _movedAt = _now();
+      final hasArrived = await _command((session) => session.seek(next));
+      _logger.debug('Seek to $next took ${_now().difference(_movedAt!).inMilliseconds} ms');
+      if (!hasArrived && session == _session && _seekTarget == null) {
+        await _showRealPosition();
+      }
+    }
+    if (session != _session) {
+      return;
+    }
+
+    _isSeeking = false;
+    _reportProgress();
+  }
+
+  /// After a seek that failed, unless the viewer has moved on by now.
+  Future<void> _showRealPosition() async {
+    final seeks = _seeks;
+    await _command((session) async {
+      final real = await session.getPosition();
+      if (session == _session && seeks == _seeks) {
+        position.value = real;
+        _showSubtitle();
+      }
+    });
+  }
+
+  Future<void> selectAudio(int index) async {
+    if (index == state.value.audioIndex) {
+      return;
+    }
+
+    _set(audioIndex: index);
+    final session = _session;
+    final isPicked = _plan?.method == PlayMethod.directPlay && _isStarted && await _pickAudioTrack(session!);
+    if (session != _session) {
+      return;
+    }
+
+    if (isPicked) {
+      _reportProgress();
+      return;
+    }
+
+    if (_delivery == Delivery.original && _plan?.method == PlayMethod.directPlay) {
+      _delivery = Delivery.repackaged;
+    }
+    await _open();
+  }
+
+  /// Null turns subtitles off.
+  Future<void> selectSubtitle(int? index) async {
+    if (index == state.value.subtitleIndex) {
+      return;
+    }
+
+    final wasDrawnIn = _isDrawnIn(state.value.subtitleIndex);
+    _set(subtitleIndex: () => index);
+    if (wasDrawnIn || _isDrawnIn(index)) {
+      return _open();
+    }
+
+    await _loadSubtitles();
+    _reportProgress();
+  }
+
+  /// Null plays the best the device can.
+  Future<void> setMaxBitrate(int? maxBitrate) {
+    _set(maxBitrate: () => maxBitrate);
+    _delivery = Delivery.original;
+    _stallBitrate = null;
+    _canLowerQuality = true;
+    return _open();
+  }
+
+  Future<void> retry() => _open();
+
+  /// Gives the player back to the device while the app is out of sight. [play] carries on from here.
+  Future<void> suspend() async {
+    final phase = state.value.phase;
+    if (phase != PlaybackPhase.loading && phase != PlaybackPhase.playing && phase != PlaybackPhase.paused) {
+      return;
+    }
+
+    _attempt++;
+    _isPauseWanted = true;
+    _set(phase: PlaybackPhase.paused, isStalled: false);
+    await _close();
+  }
+
+  Future<void> stop() async {
+    _attempt++;
+    _set(phase: PlaybackPhase.stopped);
+    await _close();
+  }
+
+  /// Follows the player's position, subtitles, stalls and progress reports.
+  Future<void> tick() async {
+    final session = _session;
+    final phase = state.value.phase;
+    if (session == null || !_isStarted || _isTicking) {
+      return;
+    }
+
+    if (phase == PlaybackPhase.paused) {
+      _reportProgressWhenDue();
+      return;
+    }
+
+    if (phase != PlaybackPhase.playing) {
+      return;
+    }
+
+    _isTicking = true;
+    final seeks = _seeks;
+    Duration? current;
+    try {
+      current = _isSeeking ? null : await session.getPosition();
+    } on PlayerException catch (error) {
+      _logger.debug('Position unavailable: $error');
+    } finally {
+      _isTicking = false;
+    }
+    if (session != _session || state.value.phase != PlaybackPhase.playing) {
+      return;
+    }
+
+    if (current != null && seeks == _seeks && current != position.value) {
+      position.value = current;
+      _movedAt = _now();
+      _setStalled(false);
+      _showSubtitle();
+    }
+    await _checkForStall();
+    _reportProgressWhenDue();
+  }
+
+  Future<void> _open() async {
+    if (state.value.source == null) {
+      return;
+    }
+
+    final attempt = ++_attempt;
+    bool isStale() => attempt != _attempt;
+    _set(phase: PlaybackPhase.loading, isStalled: false);
+    await _close();
+    if (isStale()) {
+      return;
+    }
+
+    final current = state.value;
+    try {
+      final plan = await _planner.plan(
+        PlaybackRequest(
+          itemId: current.item!.id!,
+          source: current.source!,
+          audioIndex: current.audioIndex,
+          subtitleIndex: current.subtitleIndex,
+          maxBitrate: _bitrateLimit,
+          delivery: _delivery,
+        ),
+      );
+      if (isStale()) {
+        return;
+      }
+
+      _logger.debug('Opening ${plan.method.value} as ${_delivery.name}');
+      final session = await _player.open(plan.uri);
+      if (isStale()) {
+        return await session.close();
+      }
+
+      _session = session;
+      _plan = plan;
+      _events = session.events.listen(_onEvent);
+      await session.prepare();
+      if (isStale()) {
+        return;
+      }
+
+      final needsTrack = plan.method == PlayMethod.directPlay && current.audioStreams.length > 1;
+      if (needsTrack && !await _pickAudioTrack(session) && !isStale()) {
+        _delivery = Delivery.repackaged;
+        return await _open();
+      }
+
+      _openedAt = position.value;
+      if (_openedAt > Duration.zero) {
+        await session.seek(_openedAt);
+      }
+      // Play and pause may be pressed while the player is still busy with the last one.
+      for (var isPlaying = false; isPlaying == _isPauseWanted && !isStale(); isPlaying = !isPlaying) {
+        await (isPlaying ? session.pause() : session.play());
+      }
+      if (isStale()) {
+        return;
+      }
+
+      if (_earlyFailure case final String reason) {
+        throw PlayerException(reason);
+      }
+    } on PlayerException catch (error) {
+      return isStale() ? null : _recover(error.reason);
+    } on Exception catch (error, stack) {
+      if (isStale()) {
+        return;
+      }
+
+      if (error is NoPlayableStream && _stallBitrate != null) {
+        _logger.debug('Lower quality refused: $error');
+        _stallBitrate = null;
+        _canLowerQuality = false;
+        return _open();
+      }
+
+      _logger.error('Playback could not start', error, stack);
+      return _fail(error);
+    }
+
+    _isStarted = true;
+    _movedAt = _now();
+    _reportedAt = _now();
+    _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
+    unawaited(_reporter.start(_snapshot(_plan!)));
+    // A seek made while loading moved the position after it was used.
+    if (position.value != _openedAt) {
+      unawaited(seekTo(position.value));
+    }
+    await _loadSubtitles();
+  }
+
+  void _onEvent(PlayerEvent event) {
+    if (!_isStarted) {
+      _earlyFailure = event is PlayerFailed ? event.reason : _earlyFailure;
+      return;
+    }
+
+    switch (event) {
+      case PlayerFailed(:final reason):
+        unawaited(_recover(reason));
+      case PlayerEnded() when _isCutShort:
+        unawaited(_recover('Ended at ${position.value} of ${state.value.duration}'));
+      case PlayerEnded():
+        unawaited(_finish());
+    }
+  }
+
+  /// Players also report the end when a stream dies early.
+  bool get _isCutShort {
+    final left = state.value.duration - position.value;
+    return left > const Duration(minutes: 1) && left > state.value.duration * 0.05;
+  }
+
+  Future<void> _finish() async {
+    _attempt++;
+    // The full length tells the server that this was watched to the end.
+    if (state.value.duration > Duration.zero) {
+      position.value = state.value.duration;
+    }
+    _set(phase: PlaybackPhase.ended);
+    await _close();
+  }
+
+  /// Tries the same delivery again if it had been working, else the next one down.
+  Future<void> _recover(String reason) async {
+    final isProven = _isStarted && position.value - _openedAt >= provenAfter;
+    _logger.error('Player failed as ${_delivery.name}', reason);
+    if (!isProven) {
+      final next = _delivery.next;
+      if (next == null) {
+        return _fail(PlayerException(reason));
+      }
+
+      _delivery = next;
+      _notices.add(PlaybackNotice.deliveryChanged);
+    }
+    await _open();
+  }
+
+  Future<void> _fail(Exception error) async {
+    _attempt++;
+    _set(
+      phase: PlaybackPhase.failed,
+      problem: switch (error) {
+        ServerUnreachable() => PlaybackProblem.serverUnreachable,
+        NoPlayableStream(code: PlaybackErrorCode.notAllowed) => PlaybackProblem.notAllowed,
+        RequestRejected(statusCode: 401 || 403) => PlaybackProblem.notAllowed,
+        _ => PlaybackProblem.unplayable,
+      },
+    );
+    await _close();
+  }
+
+  Future<void> _close() async {
+    final session = _session;
+    final plan = _plan;
+    final events = _events;
+    final wasStarted = _isStarted;
+    _session = null;
+    _plan = null;
+    _events = null;
+    _isStarted = false;
+    _seekTarget = null;
+    _isSeeking = false;
+    _earlyFailure = null;
+    _subtitles = null;
+    subtitle.value = '';
+    unawaited(events?.cancel());
+    if (plan != null) {
+      unawaited(wasStarted ? _reporter.stop(_snapshot(plan)) : _reporter.abandon(_snapshot(plan)));
+    }
+    await session?.close();
+  }
+
+  Future<void> _checkForStall() async {
+    final stoodStill = _now().difference(_movedAt ?? _now());
+    if (stoodStill < const Duration(seconds: 1)) {
+      return;
+    }
+
+    _setStalled(true);
+    if (_isSeeking && stoodStill >= seekLimit) {
+      _logger.debug('Seek got stuck, opening again');
+      return _open();
+    }
+
+    if (stoodStill < stallLimit || !_canLowerQuality) {
+      return;
+    }
+
+    final current = min(_bitrateLimit, state.value.source?.bitrate ?? _bitrateLimit);
+    final lower = qualitySteps.where((step) => step < current).firstOrNull;
+    _movedAt = _now();
+    if (lower == null) {
+      return;
+    }
+
+    _stallBitrate = lower;
+    _notices.add(PlaybackNotice.qualityLowered);
+    await _open();
+  }
+
+  int get _bitrateLimit => _stallBitrate ?? state.value.maxBitrate ?? qualitySteps.first;
+
+  Future<bool> _pickAudioTrack(PlayerSession session) async {
+    final streams = state.value.audioStreams.where((stream) => !(stream.isExternal ?? false)).toList();
+    final ordinal = streams.indexWhere((stream) => stream.index == state.value.audioIndex);
+    if (ordinal < 0) {
+      return state.value.audioIndex == null;
+    }
+
+    return session.selectAudio(ordinal);
+  }
+
+  bool _isDrawnIn(int? index) =>
+      index != null &&
+      state.value.subtitleStreams.any(
+        (stream) =>
+            stream.index == index &&
+            (stream.isTextSubtitleStream == false || imageSubtitleCodecs.contains(stream.codec?.toLowerCase())),
+      );
+
+  Future<void> _loadSubtitles() async {
+    final index = state.value.subtitleIndex;
+    final attempt = _attempt;
+    _subtitles = null;
+    subtitle.value = '';
+    if (index == null || _isDrawnIn(index)) {
+      return;
+    }
+
+    try {
+      final loaded = await Subtitles.load(
+        _client,
+        itemId: state.value.item!.id!,
+        sourceId: state.value.source!.id!,
+        index: index,
+      );
+      if (attempt == _attempt && index == state.value.subtitleIndex) {
+        _subtitles = loaded;
+        _showSubtitle();
+      }
+    } on Exception catch (error, stack) {
+      _logger.error('Subtitles failed', error, stack);
+      if (attempt == _attempt) {
+        _notices.add(PlaybackNotice.subtitlesFailed);
+      }
+    }
+  }
+
+  void _showSubtitle() => subtitle.value = _subtitles?.at(position.value) ?? '';
+
+  /// Commands to a player that is going away fail harmlessly. Real trouble arrives as an event.
+  /// Returns whether the player obeyed.
+  Future<bool> _command(Future<void> Function(PlayerSession session) run) async {
+    final session = _session;
+    if (session == null) {
+      return false;
+    }
+
+    try {
+      await run(session);
+      return true;
+    } on PlayerException catch (error) {
+      _logger.debug('Command ignored: $error');
+      return false;
+    }
+  }
+
+  void _reportProgressWhenDue() {
+    if (_now().difference(_reportedAt ?? _now()) >= progressReportInterval) {
+      _reportProgress();
+    }
+  }
+
+  void _reportProgress() {
+    final plan = _plan;
+    if (plan == null || !_isStarted) {
+      return;
+    }
+
+    _reportedAt = _now();
+    unawaited(_reporter.progress(_snapshot(plan)));
+  }
+
+  PlaybackSnapshot _snapshot(PlaybackPlan plan) => PlaybackSnapshot(
+    itemId: state.value.item!.id!,
+    plan: plan,
+    position: position.value,
+    isPaused: _isPauseWanted,
+    audioIndex: state.value.audioIndex,
+    subtitleIndex: state.value.subtitleIndex,
+  );
+
+  void _setStalled(bool isStalled) {
+    if (isStalled != state.value.isStalled) {
+      _set(isStalled: isStalled);
+    }
+  }
+
+  void _set({
+    PlaybackPhase? phase,
+    bool? isStalled,
+    int? audioIndex,
+    int? Function()? subtitleIndex,
+    int? Function()? maxBitrate,
+    PlayMethod? method,
+    PlaybackProblem? problem,
+  }) {
+    final old = state.value;
+    state.value = PlaybackState(
+      phase: phase ?? old.phase,
+      isStalled: isStalled ?? old.isStalled,
+      item: old.item,
+      source: old.source,
+      audioIndex: audioIndex ?? old.audioIndex,
+      subtitleIndex: subtitleIndex == null ? old.subtitleIndex : subtitleIndex(),
+      maxBitrate: maxBitrate == null ? old.maxBitrate : maxBitrate(),
+      method: method ?? old.method,
+      problem: problem,
+    );
+  }
+}

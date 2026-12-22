@@ -1,0 +1,116 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'capabilities.dart';
+import 'device_profile.dart';
+
+/// How far the server may go in converting a video. Playback steps down on failure.
+enum Delivery {
+  original,
+  repackaged,
+  converted;
+
+  Delivery? get next => values.elementAtOrNull(index + 1);
+}
+
+class PlaybackRequest {
+  const PlaybackRequest({
+    required this.itemId,
+    required this.source,
+    required this.audioIndex,
+    required this.subtitleIndex,
+    required this.maxBitrate,
+    required this.delivery,
+  });
+
+  final String itemId;
+  final MediaSourceInfo source;
+  final int? audioIndex;
+  final int? subtitleIndex;
+  final int maxBitrate;
+  final Delivery delivery;
+}
+
+class PlaybackPlan {
+  const PlaybackPlan({required this.uri, required this.method, required this.playSessionId, required this.sourceId});
+
+  final Uri uri;
+  final PlayMethod method;
+  final String? playSessionId;
+  final String? sourceId;
+}
+
+class NoPlayableStream implements Exception {
+  const NoPlayableStream(this.code);
+
+  final PlaybackErrorCode? code;
+
+  @override
+  String toString() => 'No playable stream: ${code?.value ?? 'none offered'}';
+}
+
+class PlaybackPlanner {
+  const PlaybackPlanner({required JellyfinClient client, required PlaybackCapabilities capabilities})
+    : _client = client,
+      _capabilities = capabilities;
+
+  static const _noSubtitle = -1;
+
+  final JellyfinClient _client;
+  final PlaybackCapabilities _capabilities;
+
+  Future<PlaybackPlan> plan(PlaybackRequest request) async {
+    final isOriginal = request.delivery == Delivery.original;
+    final isCopyAllowed = request.delivery != Delivery.converted;
+    final answer = await _client.mediaInfo.getPostedPlaybackInfo(
+      itemId: request.itemId,
+      body: PlaybackInfoDto.of(
+        deviceProfile: mapDeviceProfile(_capabilities, maxBitrate: request.maxBitrate),
+        maxStreamingBitrate: request.maxBitrate,
+        // The server ignores the track choice, and may promise direct play of
+        // audio the device cannot decode, unless the source is named too.
+        mediaSourceId: request.source.id,
+        audioStreamIndex: request.audioIndex,
+        subtitleStreamIndex: request.subtitleIndex ?? _noSubtitle,
+        enableDirectPlay: isOriginal,
+        enableDirectStream: isOriginal,
+        enableTranscoding: true,
+        allowVideoStreamCopy: isCopyAllowed,
+        allowAudioStreamCopy: isCopyAllowed,
+        autoOpenLiveStream: true,
+      ),
+    );
+    final source = answer.mediaSources.firstOrNull;
+    if (source == null) {
+      throw NoPlayableStream(answer.errorCode);
+    }
+
+    if (isOriginal && (source.supportsDirectPlay ?? false)) {
+      return PlaybackPlan(
+        uri: _client.resolveWithToken('/Videos/${request.itemId}/stream.${_extension(source)}', {
+          'static': true,
+          'mediaSourceId': source.id,
+          'playSessionId': answer.playSessionId,
+          'tag': source.eTag,
+        }),
+        method: PlayMethod.directPlay,
+        playSessionId: answer.playSessionId,
+        sourceId: source.id,
+      );
+    }
+
+    final transcodingUrl = source.transcodingUrl;
+    if (transcodingUrl == null) {
+      throw NoPlayableStream(answer.errorCode);
+    }
+
+    return PlaybackPlan(
+      uri: _client.resolveWithToken(transcodingUrl),
+      method: PlayMethod.transcode,
+      playSessionId: answer.playSessionId,
+      sourceId: source.id,
+    );
+  }
+
+  /// Containers can be listed as aliases, such as `mov,mp4,m4a`.
+  String _extension(MediaSourceInfo source) => (source.container ?? 'mkv').split(',').first;
+}

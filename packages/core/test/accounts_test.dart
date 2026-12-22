@@ -1,0 +1,223 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+
+const _info = {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
+
+Account newAccount({String userId = 'u1', String token = 't1'}) => Account(
+  serverId: 's1',
+  serverName: 'Home',
+  baseUrl: Uri.parse('http://server'),
+  userId: userId,
+  userName: 'Zed',
+  token: token,
+);
+
+Matcher failsWith(ConnectFailure failure) =>
+    throwsA(isA<ConnectException>().having((error) => error.failure, 'failure', failure));
+
+void main() {
+  group('addressCandidates', () {
+    final cases = jsonDecode(File('../../conformance/address_candidates.json').readAsStringSync()) as List<Object?>;
+    for (final entry in cases.cast<Map<String, Object?>>()) {
+      test('expands "${entry['input']}"', () {
+        expect(addressCandidates(entry['input']! as String).map((uri) => '$uri'), entry['expected']);
+      });
+    }
+  });
+
+  group('ServerConnector', () {
+    Future<ServerInfo> connect(Map<String, Object?> answers, [String input = 'jelly.example.com']) =>
+        ServerConnector(FakeServer(answers), MemoryLogger()).connect(input);
+
+    test('prefers the earlier candidate when several answer', () async {
+      final info = await connect({
+        'GET https://jelly.example.com/System/Info/Public': _info,
+        'GET http://jelly.example.com:8096/System/Info/Public': _info,
+      });
+
+      expect('${info.baseUrl}', 'https://jelly.example.com');
+    });
+
+    test('falls back when the first candidate is another website', () async {
+      final info = await connect({
+        'GET https://jelly.example.com/System/Info/Public': 404,
+        'GET http://jelly.example.com:8096/System/Info/Public': _info,
+      });
+
+      expect('${info.baseUrl}', 'http://jelly.example.com:8096');
+    });
+
+    test('is not confused by a website with similar facts', () async {
+      final info = await connect({
+        'GET https://jelly.example.com/System/Info/Public': {'Id': 7, 'Version': 12, 'StartupWizardCompleted': 'yes'},
+        'GET http://jelly.example.com:8096/System/Info/Public': _info,
+      });
+
+      expect('${info.baseUrl}', 'http://jelly.example.com:8096');
+    });
+
+    test('keeps the address it was redirected to', () async {
+      final landed = Uri.parse('https://jelly.example.com/media/System/Info/Public');
+      final info = await connect({
+        'GET http://jelly.example.com/System/Info/Public': ApiResponse(200, _info, landed),
+      }, 'http://jelly.example.com');
+
+      expect('${info.baseUrl}', 'https://jelly.example.com/media');
+    });
+
+    test('says why it failed', () {
+      expect(connect(const {}, 'not an address'), failsWith(ConnectFailure.invalidAddress));
+      expect(connect({'GET /System/Info/Public': const ServerUnreachable('')}), failsWith(ConnectFailure.unreachable));
+      expect(connect(const {}), failsWith(ConnectFailure.notJellyfin));
+      expect(
+        connect({
+          'GET /System/Info/Public': {..._info, 'Version': '10.10.7'},
+        }),
+        failsWith(ConnectFailure.tooOld),
+      );
+      expect(
+        connect({
+          'GET /System/Info/Public': {..._info, 'StartupWizardCompleted': false},
+        }),
+        failsWith(ConnectFailure.notSetUp),
+      );
+    });
+  });
+
+  group('AccountStore', () {
+    test('restores the active account after a restart', () async {
+      final store = MemoryStore();
+      await AccountStore(store).signIn(newAccount());
+
+      expect(AccountStore(store).active.value?.token, 't1');
+    });
+
+    test('replaces the revoked token when the same person signs in again', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(token: 't2'));
+
+      expect(sut.all.single.token, 't2');
+    });
+
+    test('has nobody active after the active account is removed', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(userId: 'u2'));
+      await sut.remove(sut.active.value!);
+
+      expect(sut.active.value, isNull);
+      expect(sut.all.single.userId, 'u1');
+    });
+
+    test('starts empty when the stored data is damaged', () {
+      expect(AccountStore(MemoryStore({'accounts': '[{"serverId":'})).all, isEmpty);
+    });
+  });
+
+  group('SignIn', () {
+    final server = ServerInfo(id: 's1', name: 'Home', version: '12.4.0', baseUrl: Uri.parse('http://server'));
+    const session = {
+      'User': {'Id': 'u1', 'Name': 'Zed'},
+      'AccessToken': 't1',
+    };
+
+    (SignIn, AccountStore, FakeServer) newSut(Map<String, Object?> answers) {
+      final transport = FakeServer(answers);
+      final accounts = AccountStore(MemoryStore());
+      return (
+        SignIn(server: server, client: transport.client(token: null), accounts: accounts, wait: (_) async {}),
+        accounts,
+        transport,
+      );
+    }
+
+    test('signs in with a password', () async {
+      final (sut, accounts, transport) = newSut({'POST /Users/AuthenticateByName': session});
+
+      await sut.withPassword(username: 'zed', password: 'pw');
+
+      expect(accounts.active.value?.token, 't1');
+      expect(transport.requests.single.body, {'Username': 'zed', 'Pw': 'pw'});
+    });
+
+    test('keeps nobody signed in after a wrong password', () async {
+      final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': 401});
+
+      await expectLater(sut.withPassword(username: 'zed', password: 'x'), throwsA(isA<RequestRejected>()));
+      expect(accounts.all, isEmpty);
+    });
+
+    test('waits for Quick Connect approval through a dropped connection', () async {
+      final (sut, accounts, _) = newSut({
+        'POST /QuickConnect/Initiate': {'Code': '123456', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': const Sequence([
+          {'Authenticated': false},
+          ServerUnreachable(''),
+          {'Authenticated': true},
+        ]),
+        'POST /Users/AuthenticateWithQuickConnect': session,
+      });
+      final codes = <String>[];
+
+      await sut.quickConnect(onCode: codes.add).run();
+
+      expect(codes, ['123456']);
+      expect(accounts.active.value?.userId, 'u1');
+    });
+
+    test('shows a new code when one expires', () async {
+      final (sut, _, _) = newSut({
+        'POST /QuickConnect/Initiate': const Sequence([
+          {'Code': '111111', 'Secret': 'a'},
+          {'Code': '222222', 'Secret': 'b'},
+        ]),
+        'GET /QuickConnect/Connect': const Sequence([
+          404,
+          {'Authenticated': true},
+        ]),
+        'POST /Users/AuthenticateWithQuickConnect': session,
+      });
+      final codes = <String>[];
+
+      await sut.quickConnect(onCode: codes.add).run();
+
+      expect(codes, ['111111', '222222']);
+    });
+
+    test('does not sign in when cancelled at the last moment', () async {
+      late final QuickConnect attempt;
+      final (sut, accounts, _) = newSut({
+        'POST /QuickConnect/Initiate': {'Code': '123456', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': {'Authenticated': true},
+        'POST /Users/AuthenticateWithQuickConnect': () {
+          attempt.cancel();
+          return session;
+        },
+      });
+      attempt = sut.quickConnect(onCode: (_) {});
+
+      expect(await attempt.run(), isNull);
+      expect(accounts.active.value, isNull);
+    });
+
+    test('does not sign in after being cancelled', () async {
+      final (sut, accounts, transport) = newSut({
+        'POST /QuickConnect/Initiate': {'Code': '123456', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': {'Authenticated': true},
+      });
+      late final QuickConnect attempt;
+      attempt = sut.quickConnect(onCode: (_) => attempt.cancel());
+
+      expect(await attempt.run(), isNull);
+      expect(accounts.active.value, isNull);
+      expect(transport.to('/Users/AuthenticateWithQuickConnect'), isEmpty);
+    });
+  });
+}
