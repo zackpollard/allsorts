@@ -92,7 +92,7 @@ class QueuePlayer {
     playback.state.listen(_onPlayback);
     queue.state.listen(_onQueue);
     person.loudness.listen((_) => unawaited(_applyLoudness()));
-    device.maxMusicBitrate.listen((limit) => _isHeard ? unawaited(playback.setMaxBitrate(limit)) : null);
+    device.maxMusicBitrate.listen(_onMusicQuality);
   }
 
   final Playback playback;
@@ -411,6 +411,19 @@ class QueuePlayer {
     }
   }
 
+  /// To those it converts no sound for, the server refuses songs above a limit. It belongs to the device, so someone
+  /// else may have chosen it.
+  bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
+
+  void _onMusicQuality(int? limit) {
+    if (_isHeard && _hasMusicLimit) {
+      unawaited(playback.setMaxBitrate(limit));
+    }
+  }
+
+  Future<BitrateLimit> _getLimit({required bool isMusic}) async =>
+      isMusic && !_hasMusicLimit ? (chosen: null, measured: null) : await _connection.getLimit(isMusic: isMusic);
+
   bool get _isMusicOn {
     final phase = playback.state.value.phase;
     final isOn = phase == PlaybackPhase.playing || phase == PlaybackPhase.loading;
@@ -464,7 +477,7 @@ class QueuePlayer {
     }
 
     final intros = isFirst && from == Duration.zero ? _getIntros(entry.item) : null;
-    final limits = _connection.getLimit(isMusic: entry.item.isHeard);
+    final limits = _getLimit(isMusic: entry.item.isHeard);
     try {
       final item = await _library.getItem(entry.item.id!);
       final limit = await limits;

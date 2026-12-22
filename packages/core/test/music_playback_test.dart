@@ -140,6 +140,39 @@ void main() {
     expect(ctx.player.playback.state.value.maxBitrate, 320000);
   });
 
+  group('someone for whom the server converts no sound', () {
+    late MusicContext ctx;
+    setUp(() async {
+      ctx = MusicContext()
+        ..server.answers['GET /Users/Me'] = {
+          'Id': 'u1',
+          'Policy': UserPolicy.of(enableAudioPlaybackTranscoding: false).json,
+        }
+        ..preferences.maxMusicBitrate.value = 192000;
+      await ctx.profile.load();
+    });
+
+    List<Object?> asked() => [
+      for (final request in ctx.server.to('/Items/s1/PlaybackInfo'))
+        (request.body! as Map<String, Object?>)['MaxStreamingBitrate'],
+    ];
+
+    test('gets songs as they are, whatever someone else chose on this device', () async {
+      await ctx.player.playAll(ctx.songs);
+
+      expect(asked(), [qualitySteps.first]);
+    });
+
+    test('is not disturbed when the choice changes', () async {
+      await ctx.player.playAll(ctx.songs);
+
+      ctx.preferences.maxMusicBitrate.value = 128000;
+      await pumpEventQueue();
+
+      expect(asked(), [qualitySteps.first]);
+    });
+  });
+
   group('a song that cannot be played', () {
     test('is passed over', () async {
       final ctx = MusicContext();
