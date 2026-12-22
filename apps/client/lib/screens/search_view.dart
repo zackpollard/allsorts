@@ -11,7 +11,8 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import '../theme.dart';
-import 'home_shell.dart';
+import 'item_menu.dart';
+import 'open_item.dart';
 import 'text_entry_screen.dart';
 
 /// Results appear beside the keyboard while typing.
@@ -129,6 +130,7 @@ class _SearchViewState extends State<SearchView> {
         return true;
       },
       onSelect: (item) => openItem(context, item),
+      onHold: (item) => unawaited(showItemMenu(context, item)),
     );
   }
 }

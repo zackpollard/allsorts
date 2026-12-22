@@ -13,7 +13,8 @@ import '../i18n.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
-import 'home_shell.dart';
+import 'item_menu.dart';
+import 'open_item.dart';
 
 /// Everything in one library or folder.
 class BrowseView extends StatefulWidget {
@@ -162,6 +163,7 @@ class _BrowseViewState extends State<BrowseView> {
       focusNode: _gridNode,
       isAutofocused: true,
       onSelect: (item) => openItem(context, item),
+      onHold: (item) => unawaited(showItemMenu(context, item)),
     );
   }
 }

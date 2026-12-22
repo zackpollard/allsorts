@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../app.dart';
 import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/load_view.dart';
@@ -16,24 +15,12 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
-import 'browse_view.dart';
-import 'details_screen.dart';
 import 'exit_dialog.dart';
 import 'home_view.dart';
+import 'open_item.dart';
 import 'people_screen.dart';
 import 'search_view.dart';
-import 'settings_view.dart';
-
-/// Opens an item the way its kind asks for.
-void openItem(BuildContext context, BaseItemDto item) {
-  final screen = item.isContainer
-      ? ColoredBox(
-          color: Palette.background,
-          child: BrowseView(parent: item, title: item.name),
-        )
-      : DetailsScreen(itemId: item.id!);
-  unawaited(Navigator.of(context).push(screenRoute<void>(screen)));
-}
+import 'settings/settings_view.dart';
 
 /// The first screen after signing in: navigation above, the chosen part below.
 class HomeShell extends StatelessWidget {
@@ -114,11 +101,7 @@ class _TabsState extends State<_Tabs> {
       label: t('home'),
       builder: (node) => HomeView(views: widget.views, focusNode: node),
     ),
-    for (final view in widget.views)
-      _Tab(
-        label: view.name ?? '',
-        builder: (node) => BrowseView(parent: view, focusNode: node),
-      ),
+    for (final view in widget.views) _Tab(label: view.name ?? '', builder: (node) => tabFor(view, node)),
     _Tab(
       label: t('settings'),
       icon: AppIcons.settings,

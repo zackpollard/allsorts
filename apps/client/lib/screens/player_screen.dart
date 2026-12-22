@@ -17,7 +17,7 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'player_controls.dart';
-import 'settings_view.dart';
+import 'settings/settings_view.dart';
 
 /// Shows whatever video the player has, and lets the remote control it.
 class PlayerScreen extends StatefulWidget {

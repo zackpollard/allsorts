@@ -12,6 +12,7 @@ const routeDuration = Duration(milliseconds: 180);
 const backdropDelay = Duration(milliseconds: 300);
 const backdropFade = Duration(milliseconds: 400);
 const spinnerDelay = Duration(milliseconds: 400);
+const refreshDelay = Duration(seconds: 2);
 const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);

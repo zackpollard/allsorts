@@ -224,6 +224,61 @@ void main() {
     });
   });
 
+  group('holding select', () {
+    testWidgets('opens a menu for the card instead of its page', (tester) async {
+      final ctx = TestContext(tester, const {'POST /UserPlayedItems/m1': <String, Object?>{}});
+      await ctx.start();
+
+      await ctx.hold(select);
+      expect(find.byType(DetailsScreen), findsNothing);
+      await ctx.press([down, down, down, select]);
+
+      expect(ctx.server.to('/UserPlayedItems/m1'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('works on a card in a library', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start();
+      await ctx.press([up, right, down]);
+      await ctx.press([right]);
+
+      await ctx.hold(select);
+
+      expect(find.text('Mark as watched'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('reloads once after a burst of changes on the server', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    final before = ctx.server.to('/UserItems/Resume').length;
+
+    for (var i = 0; i < 5; i++) {
+      ctx.socket.emit(SessionMessageType.userDataChanged);
+    }
+    await ctx.settle(const Duration(seconds: 3));
+
+    expect(ctx.server.to('/UserItems/Resume'), hasLength(before + 1));
+    await ctx.finish();
+  });
+
+  testWidgets('listens to the server only while the app is in view', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    expect(ctx.socket.isOpen, isTrue);
+
+    hideApp(tester);
+    await ctx.settle();
+    expect(ctx.socket.isOpen, isFalse);
+    showApp(tester);
+    await ctx.settle();
+
+    expect(ctx.socket.isOpen, isTrue);
+    await ctx.finish();
+  });
+
   testWidgets('search shows results beside the keyboard and lets you go to them', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -11,7 +13,8 @@ import '../components/shelf_row.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import '../theme.dart';
-import 'home_shell.dart';
+import 'item_menu.dart';
+import 'open_item.dart';
 
 /// Shelves of things to watch, with the highlighted one described above them.
 class HomeView extends StatefulWidget {
@@ -71,6 +74,7 @@ class _HomeViewState extends State<HomeView> {
             isAutofocused: isAutofocused,
             onHighlight: (item) => _highlighted.value = item,
             onSelect: (item) => openItem(context, item),
+            onHold: (item) => unawaited(showItemMenu(context, item)),
           ),
         ),
     ],

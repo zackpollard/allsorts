@@ -16,7 +16,8 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
-import 'home_shell.dart';
+import 'item_menu.dart';
+import 'open_item.dart';
 
 class _Details {
   const _Details({required this.item, required this.seasons, required this.similar, required this.nextUp});
@@ -211,6 +212,7 @@ class _DetailsViewState extends State<_DetailsView> {
                     shape: CardShape.poster,
                     focusNode: node,
                     onSelect: (item) => openItem(context, item),
+                    onHold: (item) => unawaited(showItemMenu(context, item)),
                   ),
                 ),
             ],
@@ -253,6 +255,7 @@ class _Episodes extends StatelessWidget {
           focusNode: focusNode,
           initialIndex: current < 0 ? 0 : current,
           onSelect: (item) => openItem(context, item),
+          onHold: (item) => unawaited(showItemMenu(context, item)),
         );
       },
     );

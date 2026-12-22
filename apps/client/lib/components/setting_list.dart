@@ -1,0 +1,107 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../i18n.dart';
+import 'option_menu.dart';
+
+/// One line in a list of settings, showing the choice in force.
+class SettingRow {
+  const SettingRow({required this.label, required this.onSelect, this.detail, this.icon, this.setting});
+
+  /// Switches between on and off.
+  static SettingRow flag(Observable<bool> setting, {required String label, IconData? icon}) => SettingRow(
+    label: label,
+    icon: icon,
+    setting: setting,
+    detail: () => t(setting.value ? 'on' : 'off'),
+    onSelect: (_) => setting.value = !setting.value,
+  );
+
+  /// Opens a menu of choices.
+  static SettingRow choice<T>(
+    Observable<T> setting, {
+    required String label,
+    required List<T> choices,
+    required String Function(T value) describe,
+    IconData? icon,
+  }) => SettingRow(
+    label: label,
+    icon: icon,
+    setting: setting,
+    detail: () => describe(setting.value),
+    onSelect: (context) async {
+      // Options wrap the value, because null can be a choice and is also what a dismissed menu returns.
+      final options = [for (final choice in choices) Option(value: (choice,), label: describe(choice))];
+      final chosen = await showOptions(context, title: label, selected: (setting.value,), options: options);
+      if (chosen != null) {
+        setting.value = chosen.value.$1;
+      }
+    },
+  );
+
+  final String label;
+  final IconData? icon;
+  final String Function()? detail;
+  final FutureOr<void> Function(BuildContext context) onSelect;
+
+  /// The row shows its new state when this changes.
+  final Observable<Object?>? setting;
+}
+
+/// Settings under each other, always showing what is in force.
+class SettingList extends StatefulWidget {
+  const SettingList({super.key, required this.rows, this.focusNode});
+
+  final List<SettingRow> rows;
+  final FocusNode? focusNode;
+
+  @override
+  State<SettingList> createState() => _SettingListState();
+}
+
+class _SettingListState extends State<SettingList> {
+  List<void Function()> _stops = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(SettingList old) {
+    super.didUpdateWidget(old);
+    _stop();
+    _listen();
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  void _listen() => _stops = [
+    for (final row in widget.rows)
+      if (row.setting case final Observable<Object?> setting) setting.listen((_) => setState(() {})),
+  ];
+
+  void _stop() {
+    for (final stop in _stops) {
+      stop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OptionList<int>(
+    focusNode: widget.focusNode,
+    isAutofocused: true,
+    onSelect: (option) => widget.rows[option.value].onSelect(context),
+    options: [
+      for (final (index, row) in widget.rows.indexed)
+        Option(value: index, label: row.label, detail: row.detail?.call(), icon: row.icon),
+    ],
+  );
+}

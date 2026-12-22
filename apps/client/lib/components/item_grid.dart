@@ -9,24 +9,30 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'item_card.dart';
 
-/// A grid of posters that loads as you go, as one stop for the remote.
+/// A grid of cards that loads as you go, as one stop for the remote.
 class ItemGrid extends StatefulWidget {
   const ItemGrid({
     super.key,
     required this.items,
     required this.onSelect,
+    this.onHold,
     this.focusNode,
     this.isAutofocused = false,
-    this.columns = 7,
+    this.shape = CardShape.poster,
+    this.columns,
     this.padding = const EdgeInsets.symmetric(horizontal: Sizes.gutter),
     this.onLeave,
   });
 
   final PagedList<BaseItemDto> items;
   final ValueChanged<BaseItemDto> onSelect;
+  final ValueChanged<BaseItemDto>? onHold;
   final FocusNode? focusNode;
   final bool isAutofocused;
-  final int columns;
+  final CardShape shape;
+
+  /// As many as fit across the screen, unless told otherwise.
+  final int? columns;
   final EdgeInsets padding;
 
   /// Called when left is pressed in the first column. Returns whether focus moved.
@@ -47,7 +53,9 @@ class _ItemGridState extends State<ItemGrid> {
 
   int get _total => widget.items.total ?? 0;
 
-  double get _rowExtent => CardShape.poster.heightWithLabel + _rowGap;
+  int get _columns => widget.columns ?? widget.shape.columns;
+
+  double get _rowExtent => widget.shape.heightWithLabel + _rowGap;
 
   @override
   void didUpdateWidget(ItemGrid old) {
@@ -61,22 +69,28 @@ class _ItemGridState extends State<ItemGrid> {
     super.dispose();
   }
 
+  void _onHold() {
+    if (widget.items[_index] case final BaseItemDto item) {
+      widget.onHold!(item);
+    }
+  }
+
   bool _onPress(RemotePress press) {
-    final column = _index % widget.columns;
+    final column = _index % _columns;
     switch (press.key) {
       case RemoteKey.left when column > 0:
         _highlight(_index - 1);
       case RemoteKey.left:
         return widget.onLeave?.call() ?? true;
-      case RemoteKey.right when column < widget.columns - 1 && _index < _total - 1:
+      case RemoteKey.right when column < _columns - 1 && _index < _total - 1:
         _highlight(_index + 1);
       case RemoteKey.right:
         break;
-      case RemoteKey.up when _index >= widget.columns:
-        _highlight(_index - widget.columns);
-      case RemoteKey.down when _index ~/ widget.columns < (_total - 1) ~/ widget.columns:
+      case RemoteKey.up when _index >= _columns:
+        _highlight(_index - _columns);
+      case RemoteKey.down when _index ~/ _columns < (_total - 1) ~/ _columns:
         // The last row may be shorter.
-        _highlight((_index + widget.columns).clamp(0, _total - 1));
+        _highlight((_index + _columns).clamp(0, _total - 1));
       case RemoteKey.down:
         break;
       case RemoteKey.select:
@@ -93,7 +107,7 @@ class _ItemGridState extends State<ItemGrid> {
   void _highlight(int index) {
     setState(() => _index = index);
     unawaited(widget.items.retry(index));
-    final top = index ~/ widget.columns * _rowExtent;
+    final top = index ~/ _columns * _rowExtent;
     _scroll.animateTo(
       top.clamp(0, _scroll.position.maxScrollExtent),
       duration: scrollDuration,
@@ -106,13 +120,14 @@ class _ItemGridState extends State<ItemGrid> {
     focusNode: widget.focusNode,
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
+    onHold: widget.onHold == null ? null : _onHold,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: GridView.builder(
       controller: _scroll,
       padding: widget.padding.add(const EdgeInsets.only(top: _topSpace, bottom: 40)),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: widget.columns,
-        mainAxisExtent: CardShape.poster.heightWithLabel,
+        crossAxisCount: _columns,
+        mainAxisExtent: widget.shape.heightWithLabel,
         mainAxisSpacing: _rowGap,
         crossAxisSpacing: Sizes.cardGap,
       ),
@@ -123,13 +138,13 @@ class _ItemGridState extends State<ItemGrid> {
         return Align(
           alignment: Alignment.topLeft,
           child: item == null
-              ? const _EmptyCard()
+              ? _EmptyCard(shape: widget.shape)
               : GestureDetector(
                   onTap: () {
                     _highlight(index);
                     widget.onSelect(item);
                   },
-                  child: ItemCard(item: item, shape: CardShape.poster, isFocused: _hasFocus && index == _index),
+                  child: ItemCard(item: item, shape: widget.shape, isFocused: _hasFocus && index == _index),
                 ),
         );
       },
@@ -139,12 +154,14 @@ class _ItemGridState extends State<ItemGrid> {
 
 /// Holds the place of a card whose page is still loading.
 class _EmptyCard extends StatelessWidget {
-  const _EmptyCard();
+  const _EmptyCard({required this.shape});
+
+  final CardShape shape;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: CardShape.poster.size.width,
-    height: CardShape.poster.size.height,
+    width: shape.size.width,
+    height: shape.size.height,
     decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
   );
 }

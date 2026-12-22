@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import 'components/player_host.dart';
+import 'components/session_host.dart';
 import 'components/tv_canvas.dart';
 import 'constants.dart';
 import 'scope.dart';
@@ -88,7 +88,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                   ? _navigate(widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen())
                   : SessionScope(
                       session: session,
-                      child: PlayerHost(
+                      child: SessionHost(
                         key: ObjectKey(session),
                         navigator: _navigator,
                         child: _navigate(const HomeShell()),

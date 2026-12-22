@@ -57,4 +57,5 @@ abstract final class Sizes {
   static const cardGap = 18.0;
   static const poster = Size(146, 219);
   static const wide = Size(262, 147);
+  static const square = Size(176, 176);
 }

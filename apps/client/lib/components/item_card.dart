@@ -9,12 +9,16 @@ import 'artwork_image.dart';
 import 'focus_frame.dart';
 
 enum CardShape {
-  poster(Sizes.poster),
-  wide(Sizes.wide);
+  poster(Sizes.poster, columns: 7),
+  wide(Sizes.wide, columns: 4),
+  square(Sizes.square, columns: 6);
 
-  const CardShape(this.size);
+  const CardShape(this.size, {required this.columns});
 
   final Size size;
+
+  /// How many fit across the screen.
+  final int columns;
 
   double get heightWithLabel => size.height + ItemCard.labelHeight;
 }
@@ -69,7 +73,7 @@ class ItemCard extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         ArtworkImage(
-          artwork: shape == CardShape.poster ? item.poster : item.wide,
+          artwork: shape == CardShape.wide ? item.wide : item.poster,
           width: shape.size.width,
           name: item.name,
           icon: item.isContainer ? AppIcons.folder : AppIcons.movie,

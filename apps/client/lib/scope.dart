@@ -13,6 +13,7 @@ class Services {
     required this.logger,
     required this.transport,
     required this.createClient,
+    required this.socketConnector,
     this.now = DateTime.now,
   }) {
     preferences = DevicePreferences(platform.store);
@@ -23,6 +24,7 @@ class Services {
   final Logger logger;
   final ApiTransport transport;
   final ClientFactory createClient;
+  final ApiSocketConnector socketConnector;
   final DateTime Function() now;
   late final AccountStore accounts;
   late final DevicePreferences preferences;
@@ -59,6 +61,9 @@ class Session {
   final Library library;
   final PersonPreferences preferences;
   final Services _services;
+
+  /// What the server says without being asked. Open while the app is in view.
+  late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
 
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();

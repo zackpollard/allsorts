@@ -9,28 +9,33 @@ import '../constants.dart';
 import '../scope.dart';
 import '../screens/player_screen.dart';
 
-/// Keeps the player going wherever someone is in the app, and brings up the video
+/// Keeps the player and the line to the server going wherever someone is in the app, and brings up the video
 /// screen whenever a video starts, whoever started it.
-class PlayerHost extends StatefulWidget {
-  const PlayerHost({super.key, required this.navigator, required this.child});
+class SessionHost extends StatefulWidget {
+  const SessionHost({super.key, required this.navigator, required this.child});
 
   final GlobalKey<NavigatorState> navigator;
   final Widget child;
 
   @override
-  State<PlayerHost> createState() => _PlayerHostState();
+  State<SessionHost> createState() => _SessionHostState();
 }
 
-class _PlayerHostState extends State<PlayerHost> with WidgetsBindingObserver {
-  late final QueuePlayer _player = SessionScope.of(context).player;
+class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
+  late final QueuePlayer _player = _session.player;
+  late final Session _session = SessionScope.of(context);
   late final void Function() _stop;
+  late final StreamSubscription<ServerEvent> _changes;
   Timer? _ticker;
+  Timer? _refresh;
   Route<void>? _video;
 
   @override
   void initState() {
     super.initState();
     _stop = _player.state.listen((_) => _follow());
+    _changes = _session.events.all.listen(_onEvent);
+    _session.events.open();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -38,7 +43,10 @@ class _PlayerHostState extends State<PlayerHost> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _stop();
+    unawaited(_changes.cancel());
+    unawaited(_session.events.close());
     _ticker?.cancel();
+    _refresh?.cancel();
     unawaited(_player.stop());
     super.dispose();
   }
@@ -47,9 +55,19 @@ class _PlayerHostState extends State<PlayerHost> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       unawaited(_player.suspend());
+      unawaited(_session.events.close());
     }
     if (state == AppLifecycleState.resumed) {
       _player.resume();
+      _session.events.open();
+    }
+  }
+
+  /// Something was added, or watched on another device. These come in bursts, so wait for the end.
+  void _onEvent(ServerEvent event) {
+    if (event.type == SessionMessageType.libraryChanged || event.type == SessionMessageType.userDataChanged) {
+      _refresh?.cancel();
+      _refresh = Timer(refreshDelay, _session.library.markChanged);
     }
   }
 

@@ -134,6 +134,34 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   Future<void> exit() async => exits++;
 }
 
+/// The line to the server. Tests send events with [emit].
+class FakeSocket implements ApiSocketConnector, ApiSocket {
+  StreamController<Object?> _incoming = StreamController();
+  final sent = <Object>[];
+  bool isOpen = false;
+
+  void emit(SessionMessageType type, [Object? data]) => _incoming.add({'MessageType': type.value, 'Data': data});
+
+  @override
+  Future<ApiSocket> connect(Uri uri, Map<String, String> headers) async {
+    _incoming = StreamController();
+    isOpen = true;
+    return this;
+  }
+
+  @override
+  Stream<Object?> get messages => _incoming.stream;
+
+  @override
+  void send(Object message) => sent.add(message);
+
+  @override
+  Future<void> close() async {
+    isOpen = false;
+    unawaited(_incoming.close());
+  }
+}
+
 class TestContext {
   TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
     : server = FakeServer({...defaultAnswers, ...answers}),
@@ -143,10 +171,12 @@ class TestContext {
   final FakeServer server;
   final FakePlatform platform;
   final logger = MemoryLogger();
+  final socket = FakeSocket();
   late final services = Services(
     platform: platform,
     logger: logger,
     transport: server,
+    socketConnector: socket,
     now: tester.binding.clock.now,
     createClient: (baseUrl, {token}) => JellyfinClient(
       baseUrl: baseUrl,
@@ -196,6 +226,15 @@ class TestContext {
       await tester.sendKeyEvent(key);
       await tester.pump();
     }
+    await settle();
+  }
+
+  Future<void> hold(LogicalKeyboardKey key) async {
+    await tester.sendKeyDownEvent(key);
+    await tester.sendKeyRepeatEvent(key);
+    await settle();
+    await tester.sendKeyRepeatEvent(key);
+    await tester.sendKeyUpEvent(key);
     await settle();
   }
 
