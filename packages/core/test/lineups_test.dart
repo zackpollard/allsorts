@@ -97,10 +97,10 @@ void main() {
     for (final (type, name, sort) in [
       ('MusicArtist', 'artistIds', 'Album'),
       ('MusicGenre', 'genreIds', 'Album'),
-      ('Genre', 'genreIds', 'SortName'),
-      ('Studio', 'studioIds', 'SortName'),
-      ('Person', 'personIds', 'SortName'),
-      ('Folder', 'parentId', 'SortName'),
+      ('Genre', 'genreIds', 'SeriesSortName'),
+      ('Studio', 'studioIds', 'SeriesSortName'),
+      ('Person', 'personIds', 'SeriesSortName'),
+      ('Folder', 'parentId', 'SeriesSortName'),
       ('MusicAlbum', 'parentId', 'Album'),
     ]) {
       test('asks for what a $type holds', () async {
@@ -111,6 +111,7 @@ void main() {
         final query = server.requests.single.uri.queryParametersAll;
         expect(query[name], ['x']);
         expect(query['sortBy']!.first, sort);
+        expect(query['sortBy'], contains('SortName'));
         expect({'artistIds', 'genreIds', 'studioIds', 'personIds', 'parentId'}.where(query.containsKey), [name]);
       });
     }

@@ -111,7 +111,8 @@ class Lineups {
   Future<Lineup> _list(BaseItemDto item, {bool isRandom = false}) async {
     List<String>? idFor(Set<BaseItemKind> kinds) => kinds.contains(item.type) ? [item.id!] : null;
     final isMusic = _music.contains(item.type) || item.collectionType == CollectionType.music;
-    final order = isMusic ? _albumOrder : [ItemSortBy.sortName];
+    // The names of episodes start with their number, so without this the first of every series would come first.
+    final order = isMusic ? _albumOrder : [ItemSortBy.seriesSortName, ItemSortBy.sortName];
     final page = await _client.library.getItems(
       parentId: _names.contains(item.type) ? null : item.id,
       artistIds: idFor(const {BaseItemKind.musicArtist}),
