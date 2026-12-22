@@ -244,6 +244,37 @@ void main() {
       expect(server.requests.single.uri.queryParameters, {'parentId': 'films', 'includeItemTypes': 'Movie'});
     });
 
+    test('gathers them from every library for a list that is from no library in particular', () async {
+      final server = FakeServer({
+        'GET /UserViews': {
+          'Items': [
+            {'Id': 'films'},
+            {'Id': 'series'},
+            {'Id': 'music'},
+          ],
+        },
+        'GET http://server/Items/Filters?parentId=films': {
+          'Genres': ['Drama', 'War'],
+          'Years': [2004],
+          'OfficialRatings': ['PG'],
+          'Tags': ['night'],
+        },
+        'GET http://server/Items/Filters?parentId=series': {
+          'Genres': ['Drama', 'Comedy'],
+          'Years': [1999, 2010],
+        },
+        'GET http://server/Items/Filters?parentId=music': <String, Object?>{},
+      });
+      final sut = Library(client: server.client(), logger: MemoryLogger()).filterOptions(const ItemQuery(tags: ['a']));
+
+      Future<List<String>> labels(FilterGroup group) async => [for (final option in await sut.get(group)) option.label];
+      expect(await labels(FilterGroup.genres), ['Comedy', 'Drama', 'War']);
+      expect(await labels(FilterGroup.years), ['2010', '2004', '1999']);
+      expect(await labels(FilterGroup.ratings), ['PG']);
+      expect(await labels(FilterGroup.tags), ['night']);
+      expect(server.to('/Items/Filters'), hasLength(3));
+    });
+
     test('names languages, and asks again after a failure', () async {
       final server = FakeServer({
         'GET /Items/Filters2': Sequence([
