@@ -235,6 +235,33 @@ void main() {
     });
   });
 
+  group('getResumePoint', () {
+    const place = Duration(minutes: 5);
+    final film = BaseItemDto(newItem('e1', type: 'Movie'));
+
+    test('is where the video was left, unless someone wants to see a little again', () {
+      final ctx = TestContext();
+      expect(ctx.sut.getResumePoint(film, place), place);
+
+      ctx.person.resumeStepBack.value = 10;
+
+      expect(ctx.sut.getResumePoint(film, place), place - const Duration(seconds: 10));
+    });
+
+    test('stays out of the very beginning, where the trailers are', () {
+      final ctx = TestContext()..person.resumeStepBack.value = 30;
+
+      expect(ctx.sut.getResumePoint(film, const Duration(seconds: 12)), const Duration(seconds: 1));
+      expect(ctx.sut.getResumePoint(film, Duration.zero), Duration.zero);
+    });
+
+    test('is the exact place for music', () {
+      final ctx = TestContext()..person.resumeStepBack.value = 10;
+
+      expect(ctx.sut.getResumePoint(const BaseItemDto({'Id': 's1', 'MediaType': 'Audio'}), place), place);
+    });
+  });
+
   group('play', () {
     test('starts an episode without waiting for the ones after it', () async {
       final ctx = TestContext();

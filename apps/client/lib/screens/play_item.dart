@@ -24,7 +24,7 @@ Future<void> playItem(BuildContext context, BaseItemDto item) {
 
   return item.isHolder
       ? playLineup(context, session.lineups.of(item))
-      : session.player.play(item, from: item.resumePosition);
+      : session.player.play(item, from: session.player.getResumePoint(item, item.resumePosition));
 }
 
 /// For the play key on something highlighted. What plays already keeps the key to itself, except that it leads from one
@@ -73,8 +73,9 @@ Future<void> playLineup(BuildContext context, Future<Lineup> request) async {
       return;
     }
 
-    return lineup.items.isEmpty
+    final Lineup(:items, :start, :from) = lineup;
+    return items.isEmpty
         ? toasts.show(Toast(t('nothing_to_play')))
-        : await player.playAll(lineup.items, start: lineup.start, from: lineup.from);
+        : await player.playAll(items, start: start, from: player.getResumePoint(items[start], from));
   });
 }

@@ -396,7 +396,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final item = _item!;
     _next?.cancel();
     _isVideoPartOfShow = isPartOfShow;
-    unawaited(_session.player.play(item, from: isPartOfShow ? Duration.zero : item.resumePosition));
+    final Session(:player) = _session;
+    final from = isPartOfShow ? Duration.zero : player.getResumePoint(item, item.resumePosition);
+    unawaited(player.play(item, from: from));
   }
 
   void _onPlayer() {

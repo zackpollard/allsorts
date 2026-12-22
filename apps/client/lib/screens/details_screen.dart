@@ -194,6 +194,9 @@ class _DetailsViewState extends State<_DetailsView> {
     ),
   );
 
+  void _goOn(BaseItemDto target, Duration position) =>
+      _play(target, from: _session.player.getResumePoint(target, position));
+
   /// The same as the button to play, or the one for the next episode once this one was played.
   bool _onPlayKey() {
     final target = _playedOn ?? _target;
@@ -201,7 +204,7 @@ class _DetailsViewState extends State<_DetailsView> {
       return playWithKey(context, _item);
     }
 
-    _play(target.item, from: target.position);
+    _goOn(target.item, target.position);
     return true;
   }
 
@@ -267,11 +270,7 @@ class _DetailsViewState extends State<_DetailsView> {
           ),
       ],
       if (_target case (:final item, :final position)) ...[
-        RowAction(
-          label: _playLabel(item, position),
-          icon: AppIcons.play,
-          onSelect: () => _play(item, from: position),
-        ),
+        RowAction(label: _playLabel(item, position), icon: AppIcons.play, onSelect: () => _goOn(item, position)),
         if (position > Duration.zero)
           RowAction(
             label: t('play_from_start'),
@@ -285,7 +284,7 @@ class _DetailsViewState extends State<_DetailsView> {
           label: _playLabel(item, position),
           icon: AppIcons.next,
           summons: _playedOn == null ? null : _lastPlayed,
-          onSelect: () => _play(item, from: position),
+          onSelect: () => _goOn(item, position),
         ),
       if (_item.hasTrailer ? () => unawaited(_playTrailers()) : _trailerElsewhere case final VoidCallback onSelect
           when _session.profile.canPlayMedia)

@@ -41,6 +41,7 @@ class FollowingSettings implements KeyValueStore {
     'offer_next',
     'page_colours',
     'photo_order',
+    'resume_step_back',
     'rewatching',
     'segment_commercial',
     'segment_intro',

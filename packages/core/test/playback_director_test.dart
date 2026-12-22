@@ -108,6 +108,13 @@ void main() {
       expect(ctx.playing, 'e2');
     });
 
+    test('someone who goes on does so where the others will be', () async {
+      final (ctx, _) = await newDirected();
+      ctx.person.resumeStepBack.value = 10;
+
+      expect(ctx.sut.getResumePoint(episode(ctx, 'e1'), const Duration(minutes: 5)), const Duration(minutes: 5));
+    });
+
     test('everyone goes at the same speed', () async {
       final ctx = TestContext();
       await ctx.sut.play(episode(ctx, 'e1'));

@@ -231,6 +231,18 @@ class QueuePlayer {
     await started;
   }
 
+  /// Where to go on in a video that was left at [place]. The others in a group are already where they want to be.
+  Duration getResumePoint(BaseItemDto item, Duration place) {
+    final stepBack = Duration(seconds: _person.resumeStepBack.value);
+    if (place == Duration.zero || director != null || item.isHeard) {
+      return place;
+    }
+
+    // From the very beginning a film would start with its trailers.
+    const earliest = Duration(seconds: 1);
+    return place - stepBack < earliest ? earliest : place - stepBack;
+  }
+
   Future<List<BaseItemDto>> _getFollowing(BaseItemDto item) async {
     try {
       return await _library.getFollowing(item);

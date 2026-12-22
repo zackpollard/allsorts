@@ -690,6 +690,7 @@
   "resume": "Resume from {position}",
   "resume_episode": "Resume {episode}",
   "resume_now": "Resume",
+  "resume_step_back": "Go back when resuming",
   "right_edit": "Can see and change it",
   "right_none": "Can't see it",
   "right_view": "Can see it",

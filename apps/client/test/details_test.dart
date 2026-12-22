@@ -230,6 +230,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('goes on a little before the place it shows, for someone who wants that', (tester) async {
+      final sources = [_newSource('m1', name: 'one')];
+      final film = newFilm(
+        1,
+        extra: {
+          'MediaSources': sources,
+          'UserData': {'PlaybackPositionTicks': const Duration(minutes: 5).inTicks},
+        },
+      );
+      final ctx = await TestContext.onPageOf(tester, film, {
+        'POST /Items/m1/PlaybackInfo': {'MediaSources': sources},
+      });
+      ctx.session.preferences.resumeStepBack.value = 10;
+
+      expect(find.text('Resume from 5:00'), findsOneWidget);
+      await ctx.press([select]);
+
+      expect(ctx.platform.player.sessions.single.log, contains('seek 290'));
+      await ctx.finish();
+    });
+
     testWidgets('keeps the tracks that were chosen when a file with subtitles is gone', (tester) async {
       Map<String, Object?> newSource({required bool hasFile}) => {
         ..._newSource('m1', name: 'one'),

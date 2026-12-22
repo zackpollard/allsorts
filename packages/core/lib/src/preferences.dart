@@ -206,6 +206,7 @@ class PersonPreferences {
         SubtitleEdge.values,
         initial: SubtitleEdge.shadow,
       ),
+      resumeStepBack = Setting.number(store, '$accountId/resume_step_back', initial: 0),
       hdrBrightness = Setting.number(store, '$accountId/hdr_brightness', initial: 60),
       nextUpDays = Setting.number(store, '$accountId/next_up_days', initial: 365),
       isRewatching = Setting.flag(store, '$accountId/rewatching', initial: false),
@@ -288,6 +289,9 @@ class PersonPreferences {
 
   /// Of everything the app draws while the screen is in HDR, in percent of what it is otherwise.
   final Setting<int> hdrBrightness;
+
+  /// How many seconds to see again of a video that was left a while ago.
+  final Setting<int> resumeStepBack;
   final Map<MediaSegmentType, Setting<SegmentAction>> _segmentActions;
 
   Setting<SegmentAction> segmentAction(MediaSegmentType type) => _segmentActions[type]!;

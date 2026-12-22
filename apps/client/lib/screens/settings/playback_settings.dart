@@ -61,6 +61,13 @@ class PlaybackSettings extends StatelessWidget {
           ],
           _skipRow(profile.skipBackSetting, label: t('skip_back')),
           _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
+          SettingRow.choice(
+            person.resumeStepBack,
+            label: t('resume_step_back'),
+            icon: AppIcons.replay,
+            choices: const [0, 5, 10, 30],
+            describe: (seconds) => seconds == 0 ? t('off') : plural('seconds', seconds),
+          ),
           SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
         ],
       ),
