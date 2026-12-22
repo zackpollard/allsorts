@@ -78,7 +78,7 @@ class ItemCard extends StatelessWidget {
           name: item.name,
           icon: item.isContainer ? AppIcons.folder : AppIcons.movie,
         ),
-        if (item.isPlayed) const Positioned(top: 8, right: 8, child: _WatchedMark()),
+        if (item.isPlayed) const PositionedDirectional(top: 8, end: 8, child: _WatchedMark()),
         if (item.progress case final double progress)
           Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
       ],
@@ -124,7 +124,7 @@ class ProgressLine extends StatelessWidget {
       child: ColoredBox(
         color: const Color(0x99FFFFFF),
         child: FractionallySizedBox(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           widthFactor: progress,
           child: const ColoredBox(color: Palette.accent),
         ),

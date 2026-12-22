@@ -174,7 +174,7 @@ class _DetailsViewState extends State<_DetailsView> {
                   id: 'seasons',
                   height: 66,
                   builder: (node, {required isAutofocused}) => Padding(
-                    padding: const EdgeInsets.only(left: Sizes.gutter - 20),
+                    padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - 20),
                     child: ButtonRow(
                       focusNode: node,
                       isQuiet: true,

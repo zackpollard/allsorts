@@ -1,8 +1,14 @@
 import 'package:client/components/item_card.dart';
+import 'package:client/i18n.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    return loadStrings();
+  });
+
   const episode = BaseItemDto({
     'Type': 'Episode',
     'Name': 'The Lamp',

@@ -51,6 +51,16 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// A new navigator starts without the video screen.
+  @override
+  void didUpdateWidget(SessionHost old) {
+    super.didUpdateWidget(old);
+    if (old.navigator != widget.navigator) {
+      _video = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _follow() : null);
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
@@ -88,7 +98,10 @@ class _SessionHostState extends State<SessionHost> with WidgetsBindingObserver {
   }
 
   void _show() {
-    final route = _video = screenRoute<void>(const PlayerScreen());
+    // Time runs from left to right in every language.
+    final route = _video = screenRoute<void>(
+      const Directionality(textDirection: TextDirection.ltr, child: PlayerScreen()),
+    );
     unawaited(
       widget.navigator.currentState!.push(route).then((_) {
         // Someone left the screen, rather than the video being over.

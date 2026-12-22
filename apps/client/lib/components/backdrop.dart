@@ -57,7 +57,7 @@ class _BackdropState extends State<Backdrop> {
     children: [
       const ColoredBox(color: Palette.background),
       Align(
-        alignment: Alignment.topRight,
+        alignment: AlignmentDirectional.topEnd,
         child: SizedBox(
           width: 960,
           height: 540,
@@ -71,13 +71,15 @@ class _BackdropState extends State<Backdrop> {
         ),
       ),
       const Align(
-        alignment: Alignment.topRight,
+        alignment: AlignmentDirectional.topEnd,
         child: SizedBox(
           width: 962,
           height: 542,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
                 colors: [Palette.background, Color(0xB30A0D13), Color(0x260A0D13)],
                 stops: [0, 0.4, 1],
               ),

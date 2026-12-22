@@ -29,8 +29,9 @@ void main() {
     }
 
     final platform = await TizenPlatform.load();
-    await loadStrings();
-    runApp(ClientApp(services: _newServices(platform, logger)));
+    final services = _newServices(platform, logger);
+    await loadStrings(services.readingOf(services.accounts.active.value));
+    runApp(ClientApp(services: services));
   }, (error, stack) => logger.error('Unhandled error', error, stack));
 }
 

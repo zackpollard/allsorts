@@ -50,7 +50,7 @@ class TvKeyboard extends StatefulWidget {
 
   final KeyboardLayout layout;
 
-  /// Called when right is pressed at the edge. Returns whether focus moved.
+  /// Called when going on past the edge. Returns whether focus moved.
   final bool Function()? onLeave;
 
   @override
@@ -71,6 +71,9 @@ class _TvKeyboardState extends State<TvKeyboard> {
   bool _isShifted = false;
   bool _isSymbols = false;
   bool _hasFocus = false;
+
+  /// Whether what stands beside the keyboard comes after its left edge.
+  bool get _isMirrored => Directionality.of(context) == TextDirection.rtl;
 
   bool get _isFull => widget.layout == KeyboardLayout.full;
 
@@ -110,7 +113,9 @@ class _TvKeyboardState extends State<TvKeyboard> {
         setState(() => _column--);
       case RemoteKey.right when _column < rows[_row].length - 1:
         setState(() => _column++);
-      case RemoteKey.right:
+      case RemoteKey.left when _isMirrored:
+        return widget.onLeave?.call() ?? true;
+      case RemoteKey.right when !_isMirrored:
         return widget.onLeave?.call() ?? true;
       case RemoteKey.select:
         _use(rows[_row][_column], isRepeat: press.isRepeat);
@@ -170,37 +175,41 @@ class _TvKeyboardState extends State<TvKeyboard> {
   }
 
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    focusNode: widget.focusNode,
-    isAutofocused: true,
-    onPress: _onPress,
-    onCharacter: _type,
-    onErase: widget.onErase,
-    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: _gap,
-      children: [
-        for (final (row, keys) in _rows.indexed)
-          Row(
-            spacing: _gap,
-            children: [
-              for (final (column, key) in keys.indexed)
-                Expanded(
-                  flex: key.width,
-                  child: GestureDetector(
-                    onTap: () => _use(key),
-                    child: _KeyCap(
-                      label: key.text,
-                      height: _keyHeight,
-                      isFocused: _hasFocus && row == _row && column == _column,
-                      isOn: _isShifted && key.action == _KeyAction.shift,
+  Widget build(BuildContext context) => Directionality(
+    // The letters stay where they are on every keyboard.
+    textDirection: TextDirection.ltr,
+    child: RemoteArea(
+      focusNode: widget.focusNode,
+      isAutofocused: true,
+      onPress: _onPress,
+      onCharacter: _type,
+      onErase: widget.onErase,
+      onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: _gap,
+        children: [
+          for (final (row, keys) in _rows.indexed)
+            Row(
+              spacing: _gap,
+              children: [
+                for (final (column, key) in keys.indexed)
+                  Expanded(
+                    flex: key.width,
+                    child: GestureDetector(
+                      onTap: () => _use(key),
+                      child: _KeyCap(
+                        label: key.text,
+                        height: _keyHeight,
+                        isFocused: _hasFocus && row == _row && column == _column,
+                        isOn: _isShifted && key.action == _KeyAction.shift,
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-      ],
+              ],
+            ),
+        ],
+      ),
     ),
   );
 }

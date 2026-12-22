@@ -28,7 +28,8 @@ Future<Option<T>?> showOptions<T>(
     opaque: false,
     transitionDuration: routeDuration,
     reverseTransitionDuration: routeDuration,
-    transitionsBuilder: (_, animation, _, child) => SlideTransition(
+    transitionsBuilder: (context, animation, _, child) => SlideTransition(
+      textDirection: Directionality.of(context),
       position: Tween(
         begin: const Offset(1, 0),
         end: Offset.zero,
@@ -36,7 +37,7 @@ Future<Option<T>?> showOptions<T>(
       child: child,
     ),
     pageBuilder: (context, _, _) => Align(
-      alignment: Alignment.centerRight,
+      alignment: AlignmentDirectional.centerEnd,
       child: Container(
         width: 460,
         height: double.infinity,
@@ -46,7 +47,7 @@ Future<Option<T>?> showOptions<T>(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: 16, bottom: 18),
+              padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
               child: Text(title, style: TextStyles.title),
             ),
             Expanded(

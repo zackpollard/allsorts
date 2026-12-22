@@ -28,7 +28,7 @@ class ItemHeading extends StatelessWidget {
             child: Image(
               image: artworkProvider(context, item.logo!, 400),
               fit: BoxFit.contain,
-              alignment: Alignment.bottomLeft,
+              alignment: AlignmentDirectional.bottomStart,
               semanticLabel: item.name,
               errorBuilder: (_, _, _) => _title(isEpisode),
             ),

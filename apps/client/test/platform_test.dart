@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/format.dart';
+import 'package:client/i18n.dart';
 import 'package:client/platform/shared/file_store.dart';
 import 'package:client/platform/shared/lan_discovery.dart';
 import 'package:client/platform/tizen/tizen_player.dart';
@@ -66,6 +67,11 @@ void main() {
   });
 
   group('format', () {
+    setUpAll(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      return loadStrings();
+    });
+
     test('writes clocks and lengths', () {
       expect(formatClock(const Duration(minutes: 5, seconds: 9)), '5:09');
       expect(formatClock(const Duration(hours: 1, minutes: 5, seconds: 9)), '1:05:09');

@@ -31,6 +31,10 @@ class Services {
   late final AccountStore accounts;
   late final DevicePreferences preferences;
 
+  /// How [account] wants to read. Null when nobody is signed in, which leaves it to the TV.
+  ReadingPreferences? readingOf(Account? account) =>
+      account == null ? null : ReadingPreferences(platform.store, account.id);
+
   /// Ends a sign-in on the server too, but signs out here even when that fails.
   Future<void> signOut(Account account) async {
     final client = createClient(account.baseUrl, token: account.token);

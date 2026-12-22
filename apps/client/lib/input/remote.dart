@@ -5,7 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 
-/// Every key our screens react to, whatever remote or keyboard it came from.
+/// Every key our screens react to, whatever remote or keyboard it came from. Where the language is
+/// read from right to left the screen is mirrored, and so are left and right: right always goes on.
 /// Back is not here: it arrives as a request to leave the current screen.
 enum RemoteKey { up, down, left, right, select, playPause, play, pause, stop, forward, rewind, next, previous }
 
@@ -101,7 +102,7 @@ class _RemoteAreaState extends State<RemoteArea> {
   }
 
   bool _handle(KeyEvent event) {
-    final key = _keys[event.logicalKey];
+    final key = _mirror(_keys[event.logicalKey]);
     if (key == RemoteKey.select && widget.onHold != null) {
       return _select(event);
     }
@@ -126,6 +127,18 @@ class _RemoteAreaState extends State<RemoteArea> {
 
     widget.onCharacter!(character);
     return true;
+  }
+
+  RemoteKey? _mirror(RemoteKey? key) {
+    if (Directionality.of(context) == TextDirection.ltr) {
+      return key;
+    }
+
+    return switch (key) {
+      RemoteKey.left => RemoteKey.right,
+      RemoteKey.right => RemoteKey.left,
+      _ => key,
+    };
   }
 
   bool _select(KeyEvent event) {

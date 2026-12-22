@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import 'components/session_host.dart';
 import 'components/tv_canvas.dart';
 import 'constants.dart';
+import 'i18n.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/home_shell.dart';
@@ -23,7 +25,9 @@ class ClientApp extends StatefulWidget {
 }
 
 class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
-  late final void Function() _stop;
+  late final List<void Function()> _stops;
+  late void Function()? _stopReading;
+  late LanguageTag _language;
   late Session? _session;
   late GlobalKey<NavigatorState> _navigator;
 
@@ -31,22 +35,49 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _enter();
-    _stop = widget.services.accounts.active.listen((_) => setState(_enter));
+    _stops = [widget.services.accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
+    _stopReading?.call();
     super.dispose();
   }
+
+  Future<void> _changePerson() async {
+    final account = widget.services.accounts.active.value;
+    await loadStrings(widget.services.readingOf(account));
+    // Someone else may have been chosen meanwhile.
+    if (mounted && account == widget.services.accounts.active.value) {
+      _stopReading?.call();
+      setState(_enter);
+    }
+  }
+
+  /// Texts are part of the screens, so another language starts them over. What plays goes on.
+  void _onReading(Reading now) {
+    if (now.language != _language) {
+      setState(() {
+        _language = now.language;
+        _navigator = GlobalKey();
+      });
+    }
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => unawaited(loadStrings(_session?.preferences.reading));
 
   /// Another person starts with a fresh stack of screens.
   void _enter() {
     final services = widget.services;
     final account = services.accounts.active.value;
     _navigator = GlobalKey();
+    _language = reading.value.language;
     _session = account == null
         ? null
         : Session(
@@ -54,6 +85,8 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             client: services.createClient(account.baseUrl, token: account.token),
             services: services,
           );
+    final wishes = _session?.preferences.reading;
+    _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
     unawaited(_session?.loadProfile());
   }
 
@@ -83,17 +116,22 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
           child: ScrollConfiguration(
             // Scrollbars are for mice.
             behavior: const ScrollBehavior().copyWith(scrollbars: false),
-            child: TvCanvas(
-              child: session == null
-                  ? _navigate(widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen())
-                  : SessionScope(
-                      session: session,
-                      child: SessionHost(
-                        key: ObjectKey(session),
-                        navigator: _navigator,
-                        child: _navigate(const HomeShell()),
+            child: Directionality(
+              textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
+              child: TvCanvas(
+                child: session == null
+                    ? _navigate(
+                        widget.services.accounts.all.value.isEmpty ? const ConnectScreen() : const PeopleScreen(),
+                      )
+                    : SessionScope(
+                        session: session,
+                        child: SessionHost(
+                          key: ObjectKey(session),
+                          navigator: _navigator,
+                          child: _navigate(const HomeShell()),
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),

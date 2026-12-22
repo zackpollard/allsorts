@@ -610,7 +610,13 @@ void main() {
     final used = {
       ...RegExp(r"\bt\(\s*'([a-z0-9_]+)'").allMatches(source).map((match) => match[1]!),
       ...RegExp(r"\? '([a-z0-9_]+)' : '([a-z0-9_]+)'").allMatches(source).expand((match) => [match[1]!, match[2]!]),
+      for (final match in RegExp(r"\bplural\(\s*'([a-z0-9_]+)'").allMatches(source)) ...{
+        '${match[1]}_one',
+        '${match[1]}_other',
+      },
       for (final sort in ItemSort.values) 'sort_${sort.name}',
+      for (var month = 1; month <= 12; month++) 'month_$month',
+      for (var day = 1; day <= 7; day++) 'weekday_$day',
     };
 
     expect(strings.difference(used), isEmpty, reason: 'unused texts');

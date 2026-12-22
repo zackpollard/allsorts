@@ -1,3 +1,4 @@
+import 'language/language.dart';
 import 'observable.dart';
 import 'ports.dart';
 
@@ -10,6 +11,9 @@ class Setting<T> extends Observable<T> {
 
   static Setting<bool> flag(KeyValueStore store, String key, {required bool initial}) =>
       Setting._(store, key, initial, (stored) => stored == 'on', (value) => value ? 'on' : 'off');
+
+  static Setting<String> text(KeyValueStore store, String key, {String initial = ''}) =>
+      Setting._(store, key, initial, (stored) => stored, (value) => value);
 
   static Setting<int> number(KeyValueStore store, String key, {required int initial}) =>
       Setting._(store, key, initial, int.tryParse, (value) => '$value');
@@ -44,7 +48,38 @@ class DevicePreferences {
 /// Choices that belong to one person on this device.
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
-    : isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true);
+    : isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
+      hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
+      reading = ReadingPreferences(store, accountId);
 
   final Setting<bool> isAutoplayOn;
+
+  /// Whether the time stands above the libraries.
+  final Setting<bool> hasClock;
+  final ReadingPreferences reading;
+}
+
+/// How one person wants texts, dates and times written.
+class ReadingPreferences {
+  ReadingPreferences(KeyValueStore store, String accountId)
+    : language = Setting.text(store, '$accountId/language'),
+      clock = Setting.choice(store, '$accountId/clock', ClockFormat.values, initial: ClockFormat.automatic),
+      dates = Setting.choice(store, '$accountId/dates', DateOrder.values, initial: DateOrder.automatic);
+
+  /// Empty for the language of the TV.
+  final Setting<String> language;
+  final Setting<ClockFormat> clock;
+  final Setting<DateOrder> dates;
+
+  /// Returns the function that stops listening.
+  void Function() listen(void Function() onChange) {
+    final stops = [
+      for (final setting in <Setting<Object>>[language, clock, dates]) setting.listen((_) => onChange()),
+    ];
+    return () {
+      for (final stop in stops) {
+        stop();
+      }
+    };
+  }
 }

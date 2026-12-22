@@ -7,6 +7,8 @@ export 'src/constants.dart';
 export 'src/observable.dart';
 export 'src/ports.dart';
 export 'src/preferences.dart';
+export 'src/language/language.dart';
+export 'src/language/plural_form.dart';
 export 'src/library/artwork.dart';
 export 'src/library/item_facts.dart';
 export 'src/library/item_query.dart';

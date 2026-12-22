@@ -98,8 +98,8 @@ class _Highlight extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     children: [
       Positioned.fill(child: Backdrop(artwork: item.backdrop ?? item.wide)),
-      Positioned(
-        left: Sizes.gutter,
+      PositionedDirectional(
+        start: Sizes.gutter,
         top: 116,
         width: 660,
         child: ItemHeading(item: item),

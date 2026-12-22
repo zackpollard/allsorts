@@ -1,6 +1,8 @@
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'i18n.dart';
+
 const _fullHdHeight = 800;
 const _ultraHdWidth = 3000;
 
@@ -15,8 +17,42 @@ String formatClock(Duration duration) {
 /// `1h 42m`, or `42m` below an hour.
 String formatRuntime(Duration duration) {
   final minutes = duration.inMinutes;
-  return minutes < 60 ? '${minutes < 1 ? 1 : minutes}m' : '${minutes ~/ 60}h ${minutes % 60}m';
+  return minutes < 60
+      ? t('runtime_minutes', {'minutes': minutes < 1 ? 1 : minutes})
+      : t('runtime_hours', {'hours': minutes ~/ 60, 'minutes': minutes % 60});
 }
+
+/// `20:15`, or `8:15 pm`.
+String formatTime(DateTime time) {
+  final minutes = time.minute.toString().padLeft(2, '0');
+  if (reading.value.is24Hour) {
+    return '${time.hour.toString().padLeft(2, '0')}:$minutes';
+  }
+
+  final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+  return t(time.hour < 12 ? 'time_am' : 'time_pm', {'time': '$hour:$minutes'});
+}
+
+/// `22 December 2026`, in the order someone is used to.
+String formatDate(DateTime date) => switch (reading.value.dates) {
+  DateOrder.monthFirst => t('date_month_first', _partsOf(date)),
+  DateOrder.yearFirst => t('date_year_first', _partsOf(date)),
+  _ => t('date_day_first', _partsOf(date)),
+};
+
+/// `Tuesday 22 December`, for a day near today.
+String formatDay(DateTime date) => switch (reading.value.dates) {
+  DateOrder.monthFirst => t('day_month_first', _partsOf(date)),
+  DateOrder.yearFirst => t('day_year_first', _partsOf(date)),
+  _ => t('day_day_first', _partsOf(date)),
+};
+
+Map<String, Object> _partsOf(DateTime date) => {
+  'year': date.year,
+  'month': t('month_${date.month}'),
+  'day': date.day,
+  'weekday': t('weekday_${date.weekday}'),
+};
 
 /// The short facts under a title, leaving out whatever is unknown.
 List<String> formatFacts(BaseItemDto item) {
@@ -27,7 +63,7 @@ List<String> formatFacts(BaseItemDto item) {
     if (item.productionYear case final int year) '$year',
     if (item.runtime case final Duration runtime when item.isPlayable) formatRuntime(runtime),
     ?item.officialRating,
-    if (rating != null && rating > 0) '★ ${rating.toStringAsFixed(1)}',
+    if (rating != null && rating > 0) '★ ${formatNumber(rating, decimals: 1)}',
     if (video != null) ?formatResolution(video),
     if (video != null && video.videoRange == VideoRange.hdr) 'HDR',
   ];

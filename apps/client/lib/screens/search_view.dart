@@ -84,7 +84,7 @@ class _SearchViewState extends State<SearchView> {
       children: [
         Container(
           width: 400,
-          padding: const EdgeInsets.only(left: Sizes.gutter),
+          padding: const EdgeInsetsDirectional.only(start: Sizes.gutter),
           child: Column(
             spacing: 18,
             children: [
@@ -124,7 +124,7 @@ class _SearchViewState extends State<SearchView> {
       items: _found!,
       columns: 4,
       focusNode: _results,
-      padding: const EdgeInsets.only(left: 60, right: Sizes.gutter),
+      padding: const EdgeInsetsDirectional.only(start: 60, end: Sizes.gutter),
       onLeave: () {
         widget.focusNode.requestFocus();
         return true;

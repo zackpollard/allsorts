@@ -71,28 +71,32 @@ class TextFieldView extends StatelessWidget {
   final String hint;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 58,
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 18),
-    alignment: Alignment.centerLeft,
-    decoration: BoxDecoration(
-      color: Palette.surface,
-      borderRadius: BorderRadius.circular(Sizes.radius),
-      border: Border.all(color: Palette.surfaceRaised, width: 2),
-    ),
-    child: Row(
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: Text(value, style: TextStyles.heading, maxLines: 1),
+  Widget build(BuildContext context) => Directionality(
+    // Our keyboard types from left to right.
+    textDirection: TextDirection.ltr,
+    child: Container(
+      height: 58,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      alignment: Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: Palette.surface,
+        borderRadius: BorderRadius.circular(Sizes.radius),
+        border: Border.all(color: Palette.surfaceRaised, width: 2),
+      ),
+      child: Row(
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Text(value, style: TextStyles.heading, maxLines: 1),
+            ),
           ),
-        ),
-        Container(width: 2, height: 26, margin: const EdgeInsets.only(left: 2, right: 8), color: Palette.accent),
-        if (value.isEmpty) Text(hint, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
-      ],
+          Container(width: 2, height: 26, margin: const EdgeInsets.only(left: 2, right: 8), color: Palette.accent),
+          if (value.isEmpty) Text(hint, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
+        ],
+      ),
     ),
   );
 }

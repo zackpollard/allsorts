@@ -193,7 +193,9 @@ class TestContext {
     tester.view
       ..physicalSize = const Size(1920, 1080)
       ..devicePixelRatio = 1.6;
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'GB');
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     await tester.runAsync(loadRealText);
     if (isSignedIn) {
       await services.accounts.signIn(

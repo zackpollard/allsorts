@@ -118,7 +118,7 @@ class _CardRowState extends State<CardRow> {
     child: SizedBox(
       height: widget.height,
       child: Align(
-        alignment: widget.isCentred ? Alignment.center : Alignment.centerLeft,
+        alignment: widget.isCentred ? AlignmentDirectional.center : AlignmentDirectional.centerStart,
         child: ListView.builder(
           controller: _scroll,
           scrollDirection: Axis.horizontal,
@@ -129,7 +129,7 @@ class _CardRowState extends State<CardRow> {
           itemExtent: widget.extent,
           itemCount: widget.count,
           itemBuilder: (context, index) => Align(
-            alignment: Alignment.topLeft,
+            alignment: AlignmentDirectional.topStart,
             child: GestureDetector(
               onTap: () {
                 _highlight(index);

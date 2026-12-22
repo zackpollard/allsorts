@@ -82,7 +82,7 @@ class ShelfTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     height: height,
-    padding: const EdgeInsets.only(left: Sizes.gutter),
+    padding: const EdgeInsetsDirectional.only(start: Sizes.gutter),
     child: Text(title, style: TextStyles.heading.copyWith(color: isActive ? Palette.text : Palette.textMuted)),
   );
 }

@@ -33,7 +33,7 @@ class ItemGrid extends StatefulWidget {
 
   /// As many as fit across the screen, unless told otherwise.
   final int? columns;
-  final EdgeInsets padding;
+  final EdgeInsetsGeometry padding;
 
   /// Called when left is pressed in the first column. Returns whether focus moved.
   final bool Function()? onLeave;
@@ -136,7 +136,7 @@ class _ItemGridState extends State<ItemGrid> {
         unawaited(widget.items.ensure(index));
         final item = widget.items[index];
         return Align(
-          alignment: Alignment.topLeft,
+          alignment: AlignmentDirectional.topStart,
           child: item == null
               ? _EmptyCard(shape: widget.shape)
               : GestureDetector(
