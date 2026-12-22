@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:video_player_videohole/video_player.dart' show AudioTrack, Track;
 import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
 
 import 'harness.dart';
@@ -17,6 +18,7 @@ class _FakeTizen extends tizen.VideoPlayerPlatform {
   final events = StreamController<tizen.VideoEvent>.broadcast(sync: true);
   Completer<void>? holdSeek;
   bool canSetSpeed = true;
+  int audioCount = 0;
 
   @override
   Stream<tizen.VideoEvent> videoEventsFor(int playerId) => events.stream;
@@ -54,6 +56,17 @@ class _FakeTizen extends tizen.VideoPlayerPlatform {
   @override
   Future<bool> setDisplayGeometry(int playerId, int x, int y, int width, int height) async {
     log.add('picture $x $y $width $height');
+    return true;
+  }
+
+  @override
+  Future<List<AudioTrack>> getAudioTracks(int playerId) async => [
+    for (var i = 0; i < audioCount; i++) AudioTrack(trackId: i, language: 'eng', channel: 2, bitrate: 0),
+  ];
+
+  @override
+  Future<bool> setTrackSelection(int playerId, Track track) async {
+    log.add('track ${track.trackId}');
     return true;
   }
 
@@ -117,6 +130,15 @@ Inter-|   Receive                                                |  Transmit
 
     expect(countReceived(table), 3635259598);
     expect(countReceived('Inter-|   Receive'), isNull);
+  });
+
+  test('tells how many audio tracks the TV lists, and picks one of those', () async {
+    player.audioCount = 3;
+
+    expect(await sut.selectAudio((count) => count == 3 ? 2 : null), isTrue);
+    expect(await sut.selectAudio((count) => null), isFalse);
+
+    expect(player.log, ['track 2']);
   });
 
   group('the speed', () {

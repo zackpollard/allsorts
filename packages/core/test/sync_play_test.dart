@@ -124,7 +124,7 @@ class _ClockSession implements PlayerSession {
   }
 
   @override
-  Future<bool> selectAudio(int ordinal) async => true;
+  Future<bool> selectAudio(int? Function(int count) find) async => true;
 
   @override
   Future<bool> setSpeed(double speed) async => true;

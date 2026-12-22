@@ -84,6 +84,9 @@ class PlaybackPlanner {
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 
+  /// Whether the device plays this kind of sound at all, with however many channels.
+  bool knowsSound(MediaStream audio) => isKnownSound(audio, _capabilities);
+
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final isOriginal = request.delivery == Delivery.original;
     final isCopyAllowed = request.delivery != Delivery.converted;

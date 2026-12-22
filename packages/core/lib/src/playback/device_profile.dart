@@ -57,8 +57,11 @@ bool canPlaySound(
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
 }) =>
-    capabilities.audioCodecs.contains(audio.codec?.toLowerCase()) &&
+    isKnownSound(audio, capabilities) &&
     (audio.channels ?? 0) <= _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+
+bool isKnownSound(MediaStream audio, PlaybackCapabilities capabilities) =>
+    capabilities.audioCodecs.contains(audio.codec?.toLowerCase());
 
 /// Whether the device plays a video as it is, by the same rules as in the profile below. What the video does not
 /// say about itself is taken to be fine, as the server does.

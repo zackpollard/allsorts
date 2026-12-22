@@ -73,7 +73,12 @@ class FakeSession implements PlayerSession {
   }
 
   @override
-  Future<bool> selectAudio(int ordinal) async {
+  Future<bool> selectAudio(int? Function(int count) find) async {
+    final ordinal = find(_player.audioCount);
+    if (ordinal == null) {
+      return false;
+    }
+
     log.add('audio $ordinal');
     return _player.canSelectAudio;
   }
@@ -111,6 +116,9 @@ class FakePlayer implements VideoPlayer {
   Completer<void>? holdPrepare;
   Completer<void>? holdPlay;
   bool canSelectAudio = true;
+
+  /// How many audio tracks the player says there are.
+  int audioCount = 2;
 
   /// How many of the next players never finish a seek.
   int stuckSeeks = 0;
@@ -161,6 +169,7 @@ class TestContext {
     this.relay,
     PlaybackCapabilities capabilities = testCapabilities,
     Map<String, Object?> video = const {'Codec': 'h264'},
+    Map<String, Object?> firstAudio = const {'Codec': 'aac'},
     Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
     ShownRanges? ranges,
   }) {
@@ -175,7 +184,7 @@ class TestContext {
       'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
       'MediaStreams': [
         {'Type': 'Video', 'Index': 0, ...video},
-        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac'},
+        {'Type': 'Audio', 'Index': 1, ...firstAudio},
         {'Type': 'Audio', 'Index': 2, ...secondAudio},
         {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
         {'Type': 'Subtitle', 'Index': 4, 'Codec': 'pgssub', 'IsTextSubtitleStream': false},
@@ -1141,6 +1150,23 @@ void main() {
         expect(ctx.phase, PlaybackPhase.playing);
       });
     }
+
+    test('counts only the tracks the player lists, which leaves out what it cannot play', () async {
+      final ctx = TestContext(firstAudio: {'Codec': 'truehd'}, secondAudio: {'Codec': 'ac3'})..player.audioCount = 1;
+
+      await ctx.sut.start(ctx.item, tracks: const TrackChoice(audioIndex: 2));
+
+      expect(ctx.player.current.log, contains('audio 0'));
+      expect(ctx.player.current.isConverted, isFalse);
+    });
+
+    test('has the file repackaged when nobody knows which tracks the player lists', () async {
+      final ctx = TestContext()..player.audioCount = 5;
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.player.sessions.first.log, isNot(contains(startsWith('audio'))));
+      expect(ctx.player.current.isConverted, isTrue);
+    });
 
     test('plays the file as it is when another track is chosen while it opens', () async {
       final ctx = TestContext()..player.holdPrepare = Completer();

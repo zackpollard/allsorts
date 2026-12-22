@@ -88,6 +88,7 @@ Measured on the Frame unless a source is named.
 | The public player plays recorded and live HLS with an ordinary certificate | This is our player. No partner certificate is needed |
 | It rejects HLS with fMP4 segments, for H.264 and HEVC alike | Ask Jellyfin for MPEG-TS segments on this TV. 4K HDR10 HEVC works that way |
 | DTS and TrueHD are rejected | The server converts the audio only, and the video is untouched |
+| Its list of audio tracks leaves out DTS and TrueHD | A track is counted among those it lists, not among those in the file |
 | Samsung's `video_player_videohole` seeks to zero and sets a speed on every play, which fails on live streams. Calling the player underneath it works | We use the plugin's lower layer and leave out its controller |
 | Samsung's newer plugin (`video_player_avplay`) needs a partner certificate for any HLS, [according to its maintainers](https://github.com/flutter-tizen/plugins/issues/1206) | Not used |
 | Drawing video into Flutter's own window keeps the remote working during playback. Another project used a second window and lost it | Always one window |

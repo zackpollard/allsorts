@@ -142,10 +142,11 @@ class TizenPlayerSession implements PlayerSession {
   }
 
   @override
-  Future<bool> selectAudio(int ordinal) async {
+  Future<bool> selectAudio(int? Function(int count) find) async {
     try {
       final tracks = await _run(() => _player.getAudioTracks(_id));
-      return ordinal < tracks.length && await _run(() => _player.setTrackSelection(_id, tracks[ordinal]));
+      final ordinal = find(tracks.length);
+      return ordinal != null && await _run(() => _player.setTrackSelection(_id, tracks[ordinal]));
     } on PlayerException {
       return false;
     }

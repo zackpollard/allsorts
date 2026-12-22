@@ -58,8 +58,9 @@ abstract interface class PlayerSession {
   /// Completes when the picture is there. Throws [PlayerException] rather than wait forever.
   Future<void> seek(Duration position);
 
-  /// Picks the n-th audio track in the file. Returns false when it cannot.
-  Future<bool> selectAudio(int ordinal);
+  /// Picks an audio track. [find] hears how many the player lists, which can be fewer than there are in the file, and
+  /// says which of them it is. Returns false when that is none, or when the player cannot.
+  Future<bool> selectAudio(int? Function(int count) find);
 
   /// Plays faster or slower than normal, which is 1. Returns false when it cannot.
   Future<bool> setSpeed(double speed);

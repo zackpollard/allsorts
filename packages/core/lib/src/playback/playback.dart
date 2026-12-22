@@ -1142,13 +1142,19 @@ class Playback {
   int get _bitrateLimit => _stallBitrate ?? state.value.maxBitrate ?? _measuredBitrate ?? qualitySteps.first;
 
   Future<bool> _pickAudioTrack(PlayerSession session) async {
+    final index = state.value.audioIndex;
     final streams = state.value.audioStreams.where((stream) => !(stream.isExternal ?? false)).toList();
-    final ordinal = streams.indexWhere((stream) => stream.index == state.value.audioIndex);
-    if (ordinal < 0) {
-      return state.value.audioIndex == null;
+    if (!streams.any((stream) => stream.index == index)) {
+      return index == null;
     }
 
-    return session.selectAudio(ordinal);
+    // Some players leave out what they cannot play.
+    final known = streams.where(_planner.knowsSound).toList();
+    return session.selectAudio((count) {
+      final listed = [streams, known].where((streams) => streams.length == count).firstOrNull;
+      final ordinal = listed?.indexWhere((stream) => stream.index == index) ?? -1;
+      return ordinal < 0 ? null : ordinal;
+    });
   }
 
   bool _isDrawnIn(int? index) =>

@@ -112,7 +112,7 @@ class FakeSession implements PlayerSession {
   }
 
   @override
-  Future<bool> selectAudio(int ordinal) async => true;
+  Future<bool> selectAudio(int? Function(int count) find) async => true;
 
   @override
   Future<void> setVolume(double volume) async => log.add('volume ${volume.toStringAsFixed(2)}');

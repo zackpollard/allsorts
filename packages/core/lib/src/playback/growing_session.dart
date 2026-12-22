@@ -272,7 +272,7 @@ class GrowingSession implements PlayerSession {
   }
 
   @override
-  Future<bool> selectAudio(int ordinal) => _requireInner().selectAudio(ordinal);
+  Future<bool> selectAudio(int? Function(int count) find) => _requireInner().selectAudio(find);
 
   @override
   Future<VideoRangeType?> getShownRange() async => _inner?.getShownRange();
