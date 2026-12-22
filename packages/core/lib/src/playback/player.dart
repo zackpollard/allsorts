@@ -48,3 +48,15 @@ abstract interface class PlayerSession {
 abstract interface class VideoPlayer {
   Future<PlayerSession> open(Uri uri);
 }
+
+/// The device has one player, so opening and closing it wait for each other. Everyone who uses the
+/// app shares these turns, because the last person's player may still be closing.
+class PlayerTurns {
+  Future<void> _last = Future.value();
+
+  Future<T> take<T>(Future<T> Function() run) {
+    final turn = _last.then((_) => run());
+    _last = turn.then<void>((_) {}, onError: (_) {});
+    return turn;
+  }
+}

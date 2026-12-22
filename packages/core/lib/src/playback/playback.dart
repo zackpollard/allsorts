@@ -79,12 +79,14 @@ class Playback {
     required PlaybackPlanner planner,
     required PlaybackReporter reporter,
     required Logger logger,
+    PlayerTurns? turns,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
        _planner = planner,
        _reporter = reporter,
        _logger = logger,
+       _turns = turns ?? PlayerTurns(),
        _now = now ?? DateTime.now;
 
   final JellyfinClient _client;
@@ -92,6 +94,7 @@ class Playback {
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final Logger _logger;
+  final PlayerTurns _turns;
   final DateTime Function() _now;
 
   final state = Observable(const PlaybackState());
@@ -124,9 +127,6 @@ class Playback {
   String? _earlyFailure;
 
   String? _entryId;
-
-  /// The device has one player, so opening and closing wait for each other.
-  Future<void> _device = Future.value();
 
   /// The limit we set ourselves because the connection could not keep up.
   int? _stallBitrate;
@@ -385,6 +385,7 @@ class Playback {
     }
 
     final current = state.value;
+    final entryId = _entryId;
     try {
       final plan = await _planner.plan(
         PlaybackRequest(
@@ -398,11 +399,14 @@ class Playback {
         ),
       );
       if (isStale()) {
+        // Nobody else knows about this one, and it may hold a tuner.
+        unawaited(_reporter.abandon(_snapshot(plan, of: current, entryId: entryId)));
         return;
       }
 
+      _plan = plan;
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}');
-      final session = await _inTurn(() async {
+      final session = await _turns.take(() async {
         if (isStale()) {
           return null;
         }
@@ -423,7 +427,6 @@ class Playback {
         _showTracks(plan.source);
       }
       _session = session;
-      _plan = plan;
       _events = session.events.listen(_onEvent);
       await session.prepare();
       if (isStale()) {
@@ -473,7 +476,7 @@ class Playback {
     _movedAt = _now();
     _reportedAt = _now();
     _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
-    unawaited(_reporter.start(_snapshot(_plan!)));
+    unawaited(_reporter.start(_snapshot(_plan!, of: state.value, entryId: _entryId)));
     // A seek made while loading moved the position after it was used.
     if (position.value != _openedAt) {
       unawaited(seekTo(position.value));
@@ -559,15 +562,10 @@ class Playback {
     subtitle.value = '';
     unawaited(events?.cancel());
     if (plan != null) {
-      unawaited(wasStarted ? _reporter.stop(_snapshot(plan)) : _reporter.abandon(_snapshot(plan)));
+      final snapshot = _snapshot(plan, of: state.value, entryId: _entryId);
+      unawaited(wasStarted ? _reporter.stop(snapshot) : _reporter.abandon(snapshot));
     }
-    await _inTurn(() async => session?.close());
-  }
-
-  Future<T> _inTurn<T>(Future<T> Function() run) {
-    final turn = _device.then((_) => run());
-    _device = turn.then<void>((_) {}, onError: (_) {});
-    return turn;
+    await _turns.take(() async => session?.close());
   }
 
   /// What a channel offers is only known once the server has tuned in.
@@ -691,18 +689,19 @@ class Playback {
     }
 
     _reportedAt = _now();
-    unawaited(_reporter.progress(_snapshot(plan)));
+    unawaited(_reporter.progress(_snapshot(plan, of: state.value, entryId: _entryId)));
   }
 
-  PlaybackSnapshot _snapshot(PlaybackPlan plan) => PlaybackSnapshot(
-    itemId: state.value.item!.id!,
-    entryId: _entryId,
-    plan: plan,
-    position: position.value,
-    isPaused: _isPauseWanted,
-    audioIndex: state.value.audioIndex,
-    subtitleIndex: state.value.subtitleIndex,
-  );
+  PlaybackSnapshot _snapshot(PlaybackPlan plan, {required PlaybackState of, required String? entryId}) =>
+      PlaybackSnapshot(
+        itemId: of.item!.id!,
+        entryId: entryId,
+        plan: plan,
+        position: position.value,
+        isPaused: _isPauseWanted,
+        audioIndex: of.audioIndex,
+        subtitleIndex: of.subtitleIndex,
+      );
 
   void _setStalled(bool isStalled) {
     if (isStalled != state.value.isStalled) {

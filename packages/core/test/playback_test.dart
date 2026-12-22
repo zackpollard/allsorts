@@ -96,10 +96,18 @@ class FakePlayer implements VideoPlayer {
   Completer<void>? holdPlay;
   bool canSelectAudio = true;
 
+  /// How many times opening fails before it works.
+  int openFailures = 0;
+
   FakeSession get current => sessions.last;
 
   @override
   Future<PlayerSession> open(Uri uri) async {
+    if (openFailures > 0) {
+      openFailures--;
+      throw const PlayerException('No player');
+    }
+
     final session = FakeSession(uri, this);
     sessions.add(session);
     return session;
@@ -107,7 +115,7 @@ class FakePlayer implements VideoPlayer {
 }
 
 class TestContext {
-  TestContext({this.isDirect = true, int bitrate = 20000000, Object? playbackInfo}) {
+  TestContext({this.isDirect = true, int bitrate = 20000000, Object? playbackInfo, PlayerTurns? turns}) {
     final source = {
       'Id': 'source1',
       'Container': 'mov,mp4',
@@ -155,6 +163,7 @@ class TestContext {
       planner: PlaybackPlanner(client: server.client(), capabilities: testCapabilities),
       reporter: PlaybackReporter(client: server.client(), logger: logger, queue: queue, onStopped: () => stops++),
       logger: logger,
+      turns: turns,
       now: () => now,
     );
     sut.notices.listen(notices.add);
@@ -235,6 +244,23 @@ void main() {
 
       expect(ctx.sut.state.value.source?.id, 'other');
       expect(ctx.sut.state.value.audioIndex, 2);
+    });
+
+    test('waits for the player of whoever was watching before', () async {
+      final turns = PlayerTurns();
+      final before = TestContext(turns: turns);
+      final ctx = TestContext(turns: turns);
+      await before.sut.start(before.item);
+      final holdClose = before.player.current.holdClose = Completer();
+
+      unawaited(before.sut.stop());
+      final started = ctx.sut.start(ctx.item);
+      await ctx.settle();
+      expect(ctx.player.sessions, isEmpty);
+      holdClose.complete();
+      await started;
+
+      expect(ctx.phase, PlaybackPhase.playing);
     });
 
     test('waits for the player to be free before opening the next video', () async {
@@ -811,6 +837,32 @@ void main() {
       await ctx.settle();
 
       expect(ctx.bodies('/Sessions/Playing').single, containsPair('CanSeek', false));
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('LiveStreamId', 'tuner1'));
+    });
+
+    test('gives the tuner back when it was left while tuning in', () async {
+      final held = Completer<Object?>();
+      final ctx = TestContext(playbackInfo: held);
+      final started = ctx.sut.start(channel);
+      await ctx.settle();
+
+      await ctx.sut.stop();
+      held.complete(info);
+      await started;
+      await ctx.settle();
+
+      final report = ctx.bodies('/Sessions/Playing/Stopped').single;
+      expect((report['ItemId'], report['LiveStreamId'], report['Failed']), ('item1', 'tuner1', true));
+      expect(ctx.player.sessions, isEmpty);
+    });
+
+    test('gives the tuner back when the device cannot open its player', () async {
+      final ctx = TestContext(playbackInfo: info)..player.openFailures = 1;
+
+      await ctx.sut.start(channel);
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
       expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('LiveStreamId', 'tuner1'));
     });
 

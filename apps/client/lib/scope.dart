@@ -26,6 +26,7 @@ class Services {
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
   final DateTime Function() now;
+  final playerTurns = PlayerTurns();
   late final AccountStore accounts;
   late final DevicePreferences preferences;
 
@@ -107,6 +108,7 @@ class Session {
           onStopped: library.markChanged,
         ),
         logger: _services.logger,
+        turns: _services.playerTurns,
         now: _services.now,
       ),
     );
