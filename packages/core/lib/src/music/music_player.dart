@@ -340,15 +340,22 @@ class MusicPlayer {
     _lyricsId = id;
     try {
       final loaded = await _music.getLyrics(id);
-      if (id == _lyricsId && loaded != null) {
+      if (id != _lyricsId) {
+        return;
+      }
+
+      if (loaded != null) {
         lyrics.value = loaded;
         return;
       }
+
+      _wordlessId = id;
     } on Exception catch (error, stack) {
       _logger.error('Lyrics failed', error, stack);
     }
     if (id == _lyricsId) {
-      _wordlessId = id;
+      // Those that only got lost on the way are asked for again when the song comes up again.
+      _lyricsId = null;
       song.value = _withoutLyrics(song.value!);
     }
   }

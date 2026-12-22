@@ -561,6 +561,21 @@ void main() {
       expect(ctx.logger.errors.single, startsWith('Lyrics failed'));
     });
 
+    test('that got lost on the way are asked for again the next time', () async {
+      final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'HasLyrics': true}));
+      ctx.server.answers['GET /Audio/s1/Lyrics'] = const ServerUnreachable('');
+      await ctx.sut.playAll(ctx.songs);
+      await pumpEventQueue();
+      expect(ctx.sut.song.value!.hasLyrics, isFalse, reason: 'nothing to show for now');
+
+      ctx.server.answers['GET /Audio/s1/Lyrics'] = newWords('la');
+      await ctx.sut.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect(ctx.sut.lyrics.value!.verses.single.text, 'la');
+      expect(ctx.sut.song.value!.hasLyrics, isTrue);
+    });
+
     test('that turn out not to be there are not promised again', () async {
       final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'HasLyrics': true}));
       ctx.server.answers['GET /Audio/s1/Lyrics'] = 404;
