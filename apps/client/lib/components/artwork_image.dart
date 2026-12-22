@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'server_picture.dart';
+import 'stored_picture.dart';
 
 /// Rounded up, so that nearly equal sizes share one download.
 const _widthStep = 80;
@@ -49,11 +50,17 @@ class ArtworkImage extends StatelessWidget {
   }
 }
 
-ImageProvider artworkProvider(BuildContext context, Artwork artwork, double width) {
+/// With [isKept] it stays on this device, which is for what is seen again and again.
+ImageProvider artworkProvider(BuildContext context, Artwork artwork, double width, {bool isKept = true}) {
   final pixels = width * MediaQuery.devicePixelRatioOf(context);
   final rounded = (pixels / _widthStep).ceil() * _widthStep;
-  return NetworkImage('${artwork.uri(SessionScope.of(context).client, width: rounded)}');
+  final uri = artwork.uri(SessionScope.of(context).client, width: rounded);
+  return isKept ? keptPicture(context, uri) : NetworkImage('$uri');
 }
+
+/// Of the server of whoever is watching.
+ImageProvider keptPicture(BuildContext context, Uri uri) =>
+    StoredPicture(uri, serverId: SessionScope.of(context).account.serverId, store: ServicesScope.of(context).pictures);
 
 class _Fallback extends StatelessWidget {
   const _Fallback({required this.width, this.name, this.icon});

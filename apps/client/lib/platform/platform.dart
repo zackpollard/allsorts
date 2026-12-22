@@ -1,5 +1,21 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
+
+/// Pictures from servers, kept on this device as long as there is room.
+abstract interface class PictureStore {
+  /// From here, or else from the server. Throws an [IOException] when it cannot be reached, and a
+  /// [NetworkImageLoadException] when it has no such picture.
+  Future<Uint8List> load(Uri uri, {required String serverId});
+
+  /// Forgets one picture. Returns whether it was here.
+  Future<bool> drop(Uri uri, {required String serverId});
+
+  /// Forgets all pictures of a server.
+  Future<void> removeServer(String serverId);
+}
 
 /// Everything a platform does its own way. Shared code never asks which platform
 /// it is on; it reads what is supplied here.
@@ -13,6 +29,9 @@ abstract interface class ClientPlatform {
   KeyValueStore get store;
 
   DeviceClock get clock;
+
+  /// Goes by [now], because the device may not know the time.
+  PictureStore openPictures(DateTime Function() now);
 
   PlaybackCapabilities get capabilities;
 

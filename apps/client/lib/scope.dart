@@ -27,6 +27,8 @@ class Services {
     shownRanges = ShownRanges(platform.store, software: '${platform.software} $appVersion');
     idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
     accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: clock.steadyNow);
+    _servers = _findServers();
+    accounts.all.listen((_) => _forgetServers());
   }
 
   final ClientPlatform platform;
@@ -36,9 +38,13 @@ class Services {
   final ApiSocketConnector socketConnector;
   final FileReader files;
   late final clock = AppClock(platform.clock);
+  late final PictureStore pictures = platform.openPictures(now);
   final playerTurns = PlayerTurns();
   final openStreams = OpenStreams();
   final _checking = <String>{};
+
+  /// Those that someone here is signed in on.
+  late Set<String> _servers;
   late final AccountStore accounts;
   late final DevicePreferences preferences;
   late final ShownRanges shownRanges;
@@ -48,6 +54,17 @@ class Services {
   late final IdleWatch idle;
 
   DateTime now() => clock.now();
+
+  Set<String> _findServers() => {for (final account in accounts.all.value) account.serverId};
+
+  /// Without anyone on a server its pictures are of no more use here, and nobody's business.
+  void _forgetServers() {
+    final servers = _findServers();
+    for (final gone in _servers.difference(servers)) {
+      unawaited(pictures.removeServer(gone));
+    }
+    _servers = servers;
+  }
 
   void _setTimeZone(String name) => clock.setTimeZone(timeZones[name]);
 

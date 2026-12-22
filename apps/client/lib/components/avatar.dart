@@ -6,6 +6,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'observe.dart';
 import 'server_picture.dart';
+import 'stored_picture.dart';
 
 /// Someone's profile picture, or their initial on a colour of their own.
 class Avatar extends StatelessWidget {
@@ -18,6 +19,7 @@ class Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final services = ServicesScope.of(context);
     final fallback = _Initial(account: account, size: size);
     final tag = account.imageTag;
     return SizedBox.square(
@@ -27,8 +29,10 @@ class Avatar extends StatelessWidget {
             ? fallback
             : ServerPicture(
                 image: ResizeImage(
-                  NetworkImage(
-                    '${ServicesScope.of(context).createClient(account.baseUrl).image.getUserImageUri(userId: account.userId, tag: tag)}',
+                  StoredPicture(
+                    services.createClient(account.baseUrl).image.getUserImageUri(userId: account.userId, tag: tag),
+                    serverId: account.serverId,
+                    store: services.pictures,
                   ),
                   width: (size * _pixels).round(),
                 ),

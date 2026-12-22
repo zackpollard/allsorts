@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../platform.dart';
+import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
@@ -14,7 +15,13 @@ import 'tizen_player.dart';
 import 'tv_facts.dart';
 
 class TizenPlatform implements ClientPlatform {
-  TizenPlatform._({required this.deviceName, required this.software, required this.store, required this.capabilities});
+  TizenPlatform._({
+    required this.deviceName,
+    required this.software,
+    required this.store,
+    required this.capabilities,
+    required String directory,
+  }) : _directory = directory;
 
   static const _device = TvDevice();
 
@@ -44,8 +51,11 @@ class TizenPlatform implements ClientPlatform {
       software: software,
       store: store,
       capabilities: tizenCapabilities(TvFacts.of(facts, decoders: decoders)),
+      directory: directory,
     );
   }
+
+  final String _directory;
 
   @override
   final String deviceName;
@@ -67,6 +77,9 @@ class TizenPlatform implements ClientPlatform {
 
   @override
   final PlaybackCapabilities capabilities;
+
+  @override
+  PictureStore openPictures(DateTime Function() now) => DiskPictures(Directory('$_directory/pictures'), now: now);
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();

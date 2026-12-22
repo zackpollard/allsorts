@@ -506,6 +506,16 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** set the device to yesterday, or keep one without a clock of its own off the internet and pull its plug. Start the client: the time is right as soon as there is something from the server, and right for another place once that is chosen. With the right time on the device, there is no such row. Put the clock right during a film, on a page with someone who has a PIN, and see that nothing happens.
 
+### ENV-5: pictures that have been here before
+
+- Posters, logos, backdrops and faces are kept on the device, where no other app gets at them. The next start shows them at once, however slow the way to the server is. A picture that has changed has another address (its `tag`), so nothing old is ever shown.
+- They take 200 MB at most. Those that nobody has looked at for longest go first.
+- Photos in full size and the pictures of the screensaver are not kept, because they would push out all others.
+- The pictures of a server go when the last person on it is removed from the device.
+- A file that is damaged is fetched again, and a full disk only means that pictures come from the server each time.
+
+**Check:** open the first screen, slow the way to the server down to 1 Mbps, and start the client again: the posters are there as soon as the titles. Change a poster on the server, and see the new one. Remove the only person on a server, and see that the folder is gone.
+
 ## Several devices
 
 ### DEV-1: being controlled from a phone

@@ -11,6 +11,7 @@ import 'package:client/platform/platform.dart';
 import 'package:client/scope.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -173,6 +174,30 @@ class FakeDeviceClock implements DeviceClock {
   void setTimeZone(String? rule) => timeZone = rule;
 }
 
+/// Keeps nothing, so that every picture is asked for.
+class FakePictures implements PictureStore {
+  final dropped = <Uri>[];
+  final removed = <String>[];
+
+  @override
+  Future<Uint8List> load(Uri uri, {required String serverId}) async {
+    final client = debugNetworkImageHttpClientProvider?.call() ?? HttpClient();
+    final response = await (await client.getUrl(uri)).close();
+    return response.statusCode == HttpStatus.ok
+        ? consolidateHttpClientResponseBytes(response)
+        : throw NetworkImageLoadException(statusCode: response.statusCode, uri: uri);
+  }
+
+  @override
+  Future<bool> drop(Uri uri, {required String serverId}) async {
+    dropped.add(uri);
+    return false;
+  }
+
+  @override
+  Future<void> removeServer(String serverId) async => removed.add(serverId);
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -181,6 +206,11 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   final FakeDeviceClock clock;
+
+  final pictures = FakePictures();
+
+  @override
+  PictureStore openPictures(DateTime Function() now) => pictures;
 
   @override
   final FakePlayer player = FakePlayer();
