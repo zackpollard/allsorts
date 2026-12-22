@@ -10,12 +10,18 @@ import 'package:video_player_videohole/video_player_platform_interface.dart' as 
 
 class _FakeTizen extends tizen.VideoPlayerPlatform {
   final log = <String>[];
-  final events = StreamController<tizen.VideoEvent>(sync: true);
+  final events = StreamController<tizen.VideoEvent>.broadcast(sync: true);
   Completer<void>? holdSeek;
   bool canSetSpeed = true;
 
   @override
   Stream<tizen.VideoEvent> videoEventsFor(int playerId) => events.stream;
+
+  @override
+  Future<int?> create(tizen.DataSource dataSource) async => 1;
+
+  @override
+  Future<void> prepare(int playerId) async {}
 
   @override
   Future<void> play(int playerId) async => log.add('play');
@@ -59,6 +65,23 @@ void main() {
     shape = ValueNotifier(PictureShape.fit);
     sut = TizenPlayerSession(1, onPicture: (_) {}, shape: shape);
   });
+
+  for (final (name, startBuffer, limit) in [
+    ('a film', null, defaultPrepareLimit),
+    ('a channel, which may take long to come,', growingStartBuffer, growingWaitLimit),
+  ]) {
+    testWidgets('gives up on $name in the end', (tester) async {
+      final session = await TizenVideoPlayer().open(Uri.parse('http://server/a.m3u8'), startBuffer: startBuffer);
+      Object? failure;
+      unawaited(session.prepare().then<void>((_) {}, onError: (Object error) => failure = error));
+
+      await tester.pump(limit - const Duration(seconds: 1));
+      expect(failure, isNull);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(failure, isA<PlayerException>());
+    });
+  }
 
   group('the speed', () {
     test('is normal for every pause and seek, which the player refuses otherwise', () async {

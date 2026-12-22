@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
 
+const defaultPrepareLimit = Duration(seconds: 30);
+
 /// Samsung's public player, driven one level below the plugin's controller. The
 /// controller seeks and sets a speed on every play, which live streams reject.
 class TizenVideoPlayer implements VideoPlayer {
@@ -28,7 +30,13 @@ class TizenVideoPlayer implements VideoPlayer {
           playerOptions: {'prebufferMs': ?startBuffer?.inMilliseconds},
         ),
       );
-      return TizenPlayerSession(id!, onPicture: (size) => _pictureSize.value = size, shape: _shape);
+      return TizenPlayerSession(
+        id!,
+        onPicture: (size) => _pictureSize.value = size,
+        shape: _shape,
+        // Only what is still being made says how much to wait for. Of some channels, the first of it comes late.
+        prepareLimit: startBuffer == null ? defaultPrepareLimit : growingWaitLimit,
+      );
     } on PlatformException catch (error) {
       throw PlayerException('${error.message}');
     }
@@ -36,19 +44,25 @@ class TizenVideoPlayer implements VideoPlayer {
 }
 
 class TizenPlayerSession implements PlayerSession {
-  TizenPlayerSession(this._id, {required ValueChanged<Size> onPicture, required ValueListenable<PictureShape> shape})
-    : _onPicture = onPicture,
-      _shape = shape {
+  TizenPlayerSession(
+    this._id, {
+    required ValueChanged<Size> onPicture,
+    required ValueListenable<PictureShape> shape,
+    this.prepareLimit = defaultPrepareLimit,
+  }) : _onPicture = onPicture,
+       _shape = shape {
     // Nobody waits for this before `prepare`, but the player may already fail.
     _ready.future.ignore();
     _subscription = _player.videoEventsFor(_id).listen(_onEvent, onError: _onError);
     _shape.addListener(_placePicture);
   }
 
-  static const _prepareTimeout = Duration(seconds: 30);
   static const _seekTimeout = Duration(seconds: 20);
 
   final int _id;
+
+  /// How long a video may take to be ready.
+  final Duration prepareLimit;
   final ValueChanged<Size> _onPicture;
   final ValueListenable<PictureShape> _shape;
   final _events = StreamController<PlayerEvent>.broadcast();
@@ -72,7 +86,7 @@ class TizenPlayerSession implements PlayerSession {
   @override
   Future<void> prepare() => _run(() async {
     await _player.prepare(_id);
-    await _ready.future.timeout(_prepareTimeout);
+    await _ready.future.timeout(prepareLimit);
   });
 
   @override
