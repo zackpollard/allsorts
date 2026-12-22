@@ -147,6 +147,21 @@ void main() {
     });
   });
 
+  test('songs that arrive after a video was started do not end it', () async {
+    final ctx = _Context();
+    ctx.addSong(newSong(9, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+    final late = Completer<Object?>();
+    ctx.server.answers['GET /Items'] = late;
+
+    final first = ctx.sut.play(_album);
+    await ctx.player.play(ctx.songs.last);
+    late.complete(newPage([ctx.songs.first.json]));
+    await first;
+
+    expect(ctx.playing, 's9');
+    expect(ctx.sut.isFetching.value, isFalse);
+  });
+
   test('playMix plays what the server mixed', () async {
     final ctx = _Context();
     ctx.server.answers['GET /Items/s2/InstantMix'] = newPage([ctx.songs[1].json, ctx.songs[3].json]);

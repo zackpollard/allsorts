@@ -68,6 +68,9 @@ class MusicPlayer {
   int _marks = 0;
   BaseItemDto? _item;
   String? _entryId;
+
+  /// The video that plays instead of music.
+  String? _watchedId;
   String? _lyricsId;
 
   /// Songs played lately and the albums they are on.
@@ -248,6 +251,12 @@ class MusicPlayer {
 
   void _onPlayer(QueuePlayerState state) {
     final heard = (state.item?.isHeard ?? false) ? state.item : null;
+    final watchedId = heard == null ? state.item?.id : null;
+    if (watchedId != null && watchedId != _watchedId) {
+      // Songs that are still on their way must not end the video that was started meanwhile.
+      _begin();
+    }
+    _watchedId = watchedId;
     final queue = _player.queue.state.value;
     final entryId = heard == null ? null : queue.current?.id;
     // What was marked since is only on [song], so take the item over only when it is a new one.
