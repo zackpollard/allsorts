@@ -209,6 +209,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PPL-3: a server that does not answer, or has moved
 
 - While the server cannot be reached, the client tries again by itself every few seconds. Switching to another person stays possible.
+- A server that is still starting answers with status 503, for up to minutes. That counts as one that cannot be reached, and so do the other answers above 501.
 - "Find the server" looks for it on the network. When the same server answers at another address, the client asks before it uses that address, because anything on the network can claim to be it. The new address then counts for everyone on that server.
 - An address can also be entered. One that belongs to a different server is refused, with its name.
 

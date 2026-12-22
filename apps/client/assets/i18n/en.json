@@ -111,6 +111,7 @@
   "connect_enter_address_detail": "For a server outside your home",
   "connect_error_invalid_address": "That address doesn't look right",
   "connect_error_not_jellyfin": "There is no Jellyfin server at that address",
+  "connect_error_not_ready": "That server is still starting. Try again in a moment",
   "connect_error_not_set_up": "That server still has to be set up in a browser",
   "connect_error_too_old": "That server is too old. It needs Jellyfin 10.11 or newer",
   "connect_error_unreachable": "Nothing answered at that address",

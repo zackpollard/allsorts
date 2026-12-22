@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
@@ -134,6 +135,21 @@ void main() {
 
       ctx.server.answers['GET /UserViews'] = defaultAnswers['GET /UserViews'];
       await ctx.press([select]);
+
+      expect(highlighted(tester), 'Film 1');
+      await ctx.finish();
+    });
+
+    testWidgets('comes up by itself with a server that starts after it', (tester) async {
+      final ctx = TestContext(tester, {'GET /UserViews': const ServerUnreachable('')});
+      await ctx.start();
+      ctx.server.answers['GET /UserViews'] = 503;
+      await ctx.settle(retryDelay);
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      expect(find.text('Find the server'), findsOneWidget);
+
+      ctx.server.answers['GET /UserViews'] = defaultAnswers['GET /UserViews'];
+      await ctx.settle(retryDelay);
 
       expect(highlighted(tester), 'Film 1');
       await ctx.finish();

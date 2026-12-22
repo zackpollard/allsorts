@@ -101,6 +101,25 @@ void main() {
         failsWith(ConnectFailure.notSetUp),
       );
     });
+
+    for (final (state, answers) in [
+      ('answers nothing yet', const {'GET /System/Info/Public': 503}),
+      (
+        'does not know yet that it was set up long ago',
+        const {
+          'GET /System/Info/Public': {
+            'id': 's1',
+            'serverName': 'nas',
+            'version': '12.4.0',
+            'startupWizardCompleted': false,
+          },
+        },
+      ),
+    ]) {
+      test('waits for a server that is starting and $state', () {
+        expect(connect(answers), failsWith(ConnectFailure.notReady));
+      });
+    }
   });
 
   group('findMovedServer', () {

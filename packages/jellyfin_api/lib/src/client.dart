@@ -51,6 +51,11 @@ abstract interface class ApiSocketConnector {
 
 sealed class ApiException implements Exception {
   const ApiException();
+
+  /// What an answer means that is not the one asked for. Above 501 it comes from what stands in for a server that is
+  /// still starting or down.
+  factory ApiException.fromStatus(int statusCode, String path) =>
+      statusCode > 501 ? ServerUnreachable('$statusCode for $path') : RequestRejected(statusCode, path);
 }
 
 class ServerUnreachable extends ApiException {
@@ -61,9 +66,6 @@ class ServerUnreachable extends ApiException {
   @override
   String toString() => 'Server unreachable: $reason';
 }
-
-/// What a server answers that is still starting, and a proxy when there is no server behind it.
-const awayStatuses = {502, 503, 504};
 
 class RequestRejected extends ApiException {
   const RequestRejected(this.statusCode, this.path);
@@ -105,7 +107,7 @@ class JellyfinClient {
       ApiRequest(method: method, uri: resolve(path, query), headers: {'Authorization': authorization}, body: body),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw RequestRejected(response.statusCode, path);
+      throw ApiException.fromStatus(response.statusCode, path);
     }
 
     return response.body;

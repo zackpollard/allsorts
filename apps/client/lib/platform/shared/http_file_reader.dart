@@ -47,9 +47,7 @@ class HttpFileReader implements FileReader {
           return FilePart(bytes: Uint8List(0), start: 0, total: 0);
         case final int status:
           await _drop(response);
-          throw awayStatuses.contains(status)
-              ? ServerUnreachable('It answers $status')
-              : RequestRejected(status, uri.path);
+          throw ApiException.fromStatus(status, uri.path);
       }
     } on IOException catch (error) {
       throw ServerUnreachable('$error');

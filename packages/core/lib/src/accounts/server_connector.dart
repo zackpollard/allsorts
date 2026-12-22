@@ -15,7 +15,7 @@ class ServerInfo {
   final Uri baseUrl;
 }
 
-enum ConnectFailure { invalidAddress, unreachable, notJellyfin, tooOld, notSetUp }
+enum ConnectFailure { invalidAddress, unreachable, notJellyfin, notReady, tooOld, notSetUp }
 
 class ConnectException implements Exception {
   const ConnectException(this.failure);
@@ -68,8 +68,14 @@ class ServerConnector {
       return (null, ConnectFailure.unreachable);
     }
 
-    final body = response.body;
-    if (response.statusCode != 200 || body is! Map<String, Object?>) {
+    final (status, body) = (response.statusCode, response.body);
+    // Only a server that is starting writes this name small. It says so also when it was set up long ago.
+    final isStarting = body is Map && body.containsKey('startupWizardCompleted');
+    if (isStarting || (status != 200 && ApiException.fromStatus(status, uri.path) is ServerUnreachable)) {
+      return (null, ConnectFailure.notReady);
+    }
+
+    if (status != 200 || body is! Map<String, Object?>) {
       return (null, ConnectFailure.notJellyfin);
     }
 

@@ -101,6 +101,21 @@ void main() {
       );
     });
 
+    // A server that is starting, or a proxy in front of one that is down, answers for it.
+    for (final status in [502, 503, 504]) {
+      test('throws ServerUnreachable on $status', () {
+        final client = newClient(transport: _FakeTransport(ApiResponse(status)));
+
+        expect(client.library.getItems(), throwsA(isA<ServerUnreachable>()));
+      });
+    }
+
+    test('throws RequestRejected when the server itself fails', () {
+      final client = newClient(transport: _FakeTransport(const ApiResponse(500)));
+
+      expect(client.library.getItems(), throwsA(isA<RequestRejected>()));
+    });
+
     test('throws FormatException when the body is missing', () {
       final client = newClient(transport: _FakeTransport(const ApiResponse(200)));
 

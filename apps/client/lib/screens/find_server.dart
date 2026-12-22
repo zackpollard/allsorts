@@ -107,6 +107,7 @@ String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.invalidAddress => t('connect_error_invalid_address'),
   ConnectFailure.unreachable => t('connect_error_unreachable'),
   ConnectFailure.notJellyfin => t('connect_error_not_jellyfin'),
+  ConnectFailure.notReady => t('connect_error_not_ready'),
   ConnectFailure.tooOld => t('connect_error_too_old'),
   ConnectFailure.notSetUp => t('connect_error_not_set_up'),
 };

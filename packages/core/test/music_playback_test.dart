@@ -160,14 +160,26 @@ void main() {
       expect((ctx.playing, ctx.player.state.value.phase), ('s$brokenSongLimit', QueuePhase.failed));
     });
 
-    test('is waited for when the server is only out of reach', () async {
+    for (final (reason, answer) in [('out of reach', const ServerUnreachable('')), ('still starting', 503)]) {
+      test('is waited for when the server is only $reason', () async {
+        final ctx = MusicContext();
+        ctx.server.answers['GET /Items/s1'] = answer;
+
+        await ctx.player.playAll(ctx.songs);
+        await pumpEventQueue();
+
+        expect((ctx.playing, ctx.player.state.value.phase), ('s1', QueuePhase.failed));
+      });
+    }
+
+    test('is waited for when the server restarts just before it', () async {
       final ctx = MusicContext();
-      ctx.server.answers['GET /Items/s1'] = const ServerUnreachable('');
+      ctx.server.answers['POST /Items/s1/PlaybackInfo'] = 503;
 
       await ctx.player.playAll(ctx.songs);
       await pumpEventQueue();
 
-      expect((ctx.playing, ctx.player.state.value.phase), ('s1', QueuePhase.failed));
+      expect((ctx.playing, ctx.player.playback.state.value.problem), ('s1', PlaybackProblem.serverUnreachable));
     });
 
     test('is not passed over when it is a film', () async {
