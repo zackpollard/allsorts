@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 import 'music_playback_test.dart' show MusicContext;
 import 'queue_player_test.dart' show TestContext;
 
-class _Director implements PlaybackDirector {
+class FakeDirector implements PlaybackDirector {
   final log = <String>[];
 
   @override
@@ -58,12 +58,12 @@ void main() {
   BaseItemDto episode(TestContext ctx, String id) =>
       BaseItemDto(ctx.server.answers['GET /Items/$id']! as Map<String, Object?>);
 
-  Future<(TestContext, _Director)> newDirected() async {
+  Future<(TestContext, FakeDirector)> newDirected() async {
     final ctx = TestContext();
     await ctx.sut.playAll([
       for (final id in ['e1', 'e2', 'e3']) episode(ctx, id),
     ], start: 1);
-    final director = _Director();
+    final director = FakeDirector();
     ctx.sut.director = director;
     return (ctx, director);
   }
@@ -113,7 +113,7 @@ void main() {
       await ctx.sut.play(episode(ctx, 'e1'));
       await ctx.sut.setSpeed(1.5);
 
-      ctx.sut.director = _Director();
+      ctx.sut.director = FakeDirector();
       await ctx.sut.setSpeed(2);
 
       expect(ctx.sut.canSetSpeed, isFalse);
@@ -135,7 +135,7 @@ void main() {
         },
       });
       ctx.person.segmentAction(MediaSegmentType.intro).value = SegmentAction.skip;
-      final director = _Director();
+      final director = FakeDirector();
       ctx.sut.queue.adopt([QueueEntry(id: 'g1', item: episode(ctx, 'e1'))], index: 0);
       ctx.sut.director = director;
       await ctx.sut.openPaused(from: Duration.zero);
@@ -162,7 +162,7 @@ void main() {
   test('leaves a song that cannot be played here to the director', () async {
     final ctx = MusicContext();
     await ctx.player.playAll(ctx.songs);
-    final director = _Director();
+    final director = FakeDirector();
     ctx.player.director = director;
     ctx.server.answers['GET /Items/s2'] = 404;
 

@@ -56,6 +56,19 @@ void main() {
     expect(_ids(sut), 'axbc');
   });
 
+  test('what is mixed in comes anywhere after the current one, and at the end of the original order', () {
+    final sut = newSut('abcdefgh')
+      ..setOrder(PlaybackOrder.shuffle)
+      ..add(_items('uvwxyz'), isMixedIn: true);
+    expect(_ids(sut), startsWith('a'));
+    expect(_ids(sut).substring(8), isNot('uvwxyz'));
+    expect(_ids(sut).split('').toSet(), hasLength(14));
+
+    sut.setOrder(PlaybackOrder.defaultValue);
+
+    expect(_ids(sut), 'abcdefghuvwxyz');
+  });
+
   test('what is added before keeps the place, also in the original order', () {
     final sut = newSut('abc', start: 1)..addBefore(_items('xy'));
     expect((_ids(sut), _current(sut)), ('axybc', 'b'));

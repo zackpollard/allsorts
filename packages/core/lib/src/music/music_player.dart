@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../library/library.dart';
 import '../library/paged_list.dart';
 import '../observable.dart';
+import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/queue_player.dart';
 import '../ports.dart';
@@ -117,41 +118,68 @@ class MusicPlayer {
   /// Plays a list that is all here, such as the tracks of an album.
   Future<void> playAll(List<BaseItemDto> songs, {int start = 0}) => _player.playAll(songs, start: start);
 
-  /// Plays a long list from one song on. That song starts at once, the rest of the queue follows.
+  /// Plays a long list from one song on. That song starts at once, the rest of the queue follows. Whoever else decides
+  /// about playing gets all of it at once.
   Future<void> playFrom(PagedList<BaseItemDto> list, int index) async {
+    if (list[index] == null && await _fetch(() => _load(list, from: index)) == null) {
+      return;
+    }
+
     var first = index;
     while (index - first < _songsBefore && list[first - 1] != null) {
       first--;
     }
-    final songs = _collect(list, from: first, limit: queueLimit);
-    if (songs.length <= index - first) {
-      return;
+    if (_player.director != null) {
+      final songs = await _fetch(() => _loadAll(list, from: first));
+      return songs == null ? null : _player.playAll(songs, start: index - first);
     }
 
+    final songs = _collect(list, from: first);
     final started = _player.playAll(songs, start: index - first);
+    await _fill(list, from: first + songs.length, limit: queueLimit - songs.length);
+    await started;
+  }
+
+  /// Adds the songs from [from] on as they arrive, until something else plays or the queue is cleared. Waits for a
+  /// server that is out of reach.
+  Future<void> _fill(PagedList<BaseItemDto> list, {required int from, required int limit}) async {
+    final queue = _player.queue;
     final request = _player.asked.value;
-    final entry = _player.queue.state.value.current;
-    var next = first + songs.length;
-    while (next - first < queueLimit) {
-      await list.ensure(next);
-      final more = _collect(list, from: next, limit: queueLimit - (next - first));
-      if (more.isEmpty || request != _player.asked.value || !_player.queue.state.value.entries.contains(entry)) {
-        break;
+    final added = {...queue.state.value.entries};
+    bool isWanted() {
+      final QueueState(:entries, :current) = queue.state.value;
+      return request == _player.asked.value && entries.any((entry) => entry != current && added.contains(entry));
+    }
+
+    final end = from + limit;
+    var next = from;
+    var losses = 0;
+    while (next < min(end, list.total ?? end)) {
+      await list.retry(next);
+      if (!isWanted()) {
+        return;
       }
 
-      _player.queue.add(more);
-      next += more.length;
+      final songs = _collect(list, from: next, limit: end - next);
+      if (songs.isNotEmpty) {
+        added.addAll(queue.add(songs, isMixedIn: true));
+        next += songs.length;
+        losses = 0;
+        continue;
+      }
+
+      if (list.failure is RequestRejected) {
+        return;
+      }
+
+      await Future<void>.delayed(reconnectDelays[min(losses++, reconnectDelays.length - 1)]);
     }
-    await started;
   }
 
   /// The songs of a list in a random order, narrowed down as the list is.
   Future<void> playShuffled(MusicQuery query) async {
     final list = _music.list(query.copyWith(sort: MusicSort.random));
-    final songs = await _fetch(() async {
-      await list.ensure(0);
-      return list.failure == null ? _collect(list, from: 0, limit: queueLimit) : throw list.failure!;
-    });
+    final songs = await _fetch(() => _load(list, from: 0));
     if (songs != null) {
       await _player.playAll(songs, isShuffled: true);
     }
@@ -241,19 +269,28 @@ class MusicPlayer {
     return null;
   }
 
-  /// The songs that are here, up to the first gap.
-  List<BaseItemDto> _collect(PagedList<BaseItemDto> list, {required int from, required int limit}) {
-    final songs = <BaseItemDto>[];
-    while (songs.length < limit) {
-      final song = list[from + songs.length];
-      if (song == null) {
-        break;
-      }
+  /// The songs from [from] on, once the first of them is here.
+  Future<List<BaseItemDto>> _load(PagedList<BaseItemDto> list, {required int from}) async {
+    await list.retry(from);
+    final songs = _collect(list, from: from);
+    return songs.isEmpty && list.failure != null ? throw list.failure! : songs;
+  }
 
-      songs.add(song);
+  /// As many songs from [from] on as fit in the queue and can be had now.
+  Future<List<BaseItemDto>> _loadAll(PagedList<BaseItemDto> list, {required int from}) async {
+    var songs = _collect(list, from: from);
+    for (var known = -1; known < songs.length && songs.length < queueLimit;) {
+      known = songs.length;
+      await list.retry(from + known);
+      songs = _collect(list, from: from);
     }
     return songs;
   }
+
+  /// The songs that are here, up to the first gap.
+  List<BaseItemDto> _collect(PagedList<BaseItemDto> list, {required int from, int limit = queueLimit}) => [
+    for (var i = from; i < from + limit && list[i] != null; i++) list[i]!,
+  ];
 
   void _onPlayer(QueuePlayerState state) {
     final heard = (state.item?.isHeard ?? false) ? state.item : null;

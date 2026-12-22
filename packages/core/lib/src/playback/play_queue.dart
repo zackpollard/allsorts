@@ -81,12 +81,27 @@ class PlayQueue {
     _set(entries: _ordered, index: index, repeat: repeat, order: order);
   }
 
-  void add(List<BaseItemDto> items) {
+  /// Goes to the end. Or, where the queue is shuffled and it [isMixedIn], anywhere after the current one. Returns the new
+  /// entries, of which a [director] knows nothing yet.
+  List<QueueEntry> add(List<BaseItemDto> items, {bool isMixedIn = false}) {
     if (director case final PlaybackDirector director) {
-      return unawaited(director.add(items, isNext: false));
+      unawaited(director.add(items, isNext: false));
+      return const [];
     }
 
-    _append(_name(items));
+    final added = _name(items);
+    final QueueState(:entries, :index, :order) = state.value;
+    if (!isMixedIn || order != PlaybackOrder.shuffle) {
+      return _append(added);
+    }
+
+    final mixed = [...entries];
+    for (final entry in added) {
+      mixed.insert(index + 1 + _random.nextInt(mixed.length - index), entry);
+    }
+    _ordered = [..._ordered, ...added];
+    _set(entries: mixed);
+    return added;
   }
 
   /// Plays right after the current one, also when shuffled. Returns the new entries, of which a

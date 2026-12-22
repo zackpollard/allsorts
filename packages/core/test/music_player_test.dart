@@ -5,9 +5,11 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_time.dart';
 import 'fakes.dart';
 import 'library_test.dart' show newPage;
 import 'music_playback_test.dart' show MusicContext, newSong;
+import 'playback_director_test.dart' show FakeDirector;
 
 const _album = BaseItemDto({'Id': 'al1', 'Type': 'MusicAlbum'});
 const _artist = BaseItemDto({'Id': 'a1', 'Type': 'MusicArtist'});
@@ -39,12 +41,30 @@ ServerEvent newMarks(Map<String, bool> favorites) => ServerEvent(SessionMessageT
   ],
 });
 
-/// A list on a server with [total] songs, `s1` first.
-PagedList<BaseItemDto> _newList(int total) => PagedList(
-  pageSize: pageSize,
-  load: (start, limit) async =>
-      (items: [for (var i = start; i < min(start + limit, total); i++) BaseItemDto(newSong(i + 1))], total: total),
-);
+/// A list on a server with [total] songs, `s1` first. A page can get lost as often as [losing] says, by its number.
+PagedList<BaseItemDto> _newList(
+  int total, {
+  Map<int, int> losing = const {},
+  Exception failure = const ServerUnreachable(''),
+  Completer<void>? hold,
+}) {
+  final losses = {...losing};
+  return PagedList(
+    pageSize: pageSize,
+    load: (start, limit) async {
+      await hold?.future;
+      final page = start ~/ limit;
+      final left = losses[page] ?? 0;
+      if (left > 0) {
+        losses[page] = left - 1;
+        throw failure;
+      }
+
+      final last = min(start + limit, total);
+      return (items: [for (var i = start; i < last; i++) BaseItemDto(newSong(i + 1))], total: total);
+    },
+  );
+}
 
 void main() {
   group('song', () {
@@ -235,6 +255,100 @@ void main() {
 
       expect(ctx.queued, ['s1', 's2', 's3', 's4']);
       expect(ctx.playing, 's3');
+    });
+
+    test('asks again for songs that got lost on the way', () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final ctx = _Context(songs: 1);
+        final list = _newList(20000, losing: {1: 9, 3: 1});
+        await list.ensure(0);
+
+        unawaited(ctx.sut.playFrom(list, 0));
+        await time.pass(const Duration(minutes: 5));
+
+        expect(ctx.queued, [for (var i = 1; i <= queueLimit; i++) 's$i']);
+      });
+    });
+
+    test('goes on with what there is when the server does not want to say more', () async {
+      final ctx = _Context(songs: 1);
+      final list = _newList(20000, losing: {1: 1}, failure: const RequestRejected(500, ''));
+      await list.ensure(0);
+
+      await ctx.sut.playFrom(list, 0);
+
+      expect(ctx.queued, hasLength(pageSize));
+      expect(ctx.playing, 's1');
+    });
+
+    test('waits for a song that is still loading', () async {
+      final ctx = _Context(songs: 0)..addSong(newSong(130));
+      final hold = Completer<void>();
+      final list = _newList(20000, hold: hold);
+
+      final starting = ctx.sut.playFrom(list, 129);
+      expect(ctx.sut.isFetching.value, isTrue);
+      hold.complete();
+      await starting;
+
+      expect(ctx.playing, 's130');
+      expect(ctx.queue.state.value.entries, hasLength(queueLimit));
+    });
+
+    test('says so when the song cannot be loaded', () async {
+      final ctx = _Context();
+
+      await ctx.sut.playFrom(_newList(20000, losing: {2: 1}), 129);
+
+      expect(ctx.notices, [MusicNotice.failed]);
+      expect((ctx.player.isIdle, ctx.sut.isFetching.value), (true, false));
+    });
+
+    test('adds no more once the queue was cleared', () async {
+      final ctx = _Context(songs: 1);
+      final list = _newList(20000);
+      await list.ensure(0);
+
+      final starting = ctx.sut.playFrom(list, 0);
+      ctx.queue
+        ..keepCurrent()
+        ..add([
+          const BaseItemDto({'Id': 'mine'}),
+        ]);
+      await starting;
+
+      expect(ctx.queued, ['s1', 'mine']);
+    });
+
+    test('mixes what comes later into a queue that was shuffled meanwhile', () async {
+      final ctx = _Context(songs: 1);
+      final list = _newList(20000);
+      await list.ensure(0);
+
+      final starting = ctx.sut.playFrom(list, 0);
+      ctx.queue.setOrder(PlaybackOrder.shuffle);
+      await starting;
+
+      final numbers = [for (final id in ctx.queued) int.parse(id!.substring(1))];
+      expect(numbers.first, 1);
+      expect(numbers.take(pageSize).where((number) => number > pageSize), isNotEmpty);
+      ctx.queue.setOrder(PlaybackOrder.defaultValue);
+      expect(ctx.queued, [for (var i = 1; i <= queueLimit; i++) 's$i']);
+    });
+
+    test('sends another device all of it at once', () async {
+      final ctx = _Context(songs: 1);
+      final director = FakeDirector();
+      ctx.player.director = director;
+      final list = _newList(100);
+      await list.ensure(0);
+
+      await ctx.sut.playFrom(list, 20);
+
+      expect(director.log, [
+        'play ${[for (var i = 1; i <= 100; i++) 's$i'].join(',')} at 20 from 0',
+      ]);
     });
 
     test('adds nothing to a queue that was started meanwhile', () async {
