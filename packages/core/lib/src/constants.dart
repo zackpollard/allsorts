@@ -87,6 +87,12 @@ const tunerReturnLimit = Duration(seconds: 3);
 const growingListLifetime = Duration(seconds: 10);
 const growingListQuickLifetime = Duration(seconds: 2);
 
+/// How far back to look whether such a video grows as fast as the clock goes on.
+const growingPaceSpan = Duration(seconds: 30);
+
+/// Some channels bring several pieces at once and then none for a while. Longer than this, they are late all the same.
+const growingBurstLimit = Duration(seconds: 10);
+
 /// How long such a video, or a point in it, may take to come. The first piece of a channel can take 20 seconds.
 const growingWaitLimit = Duration(seconds: 60);
 

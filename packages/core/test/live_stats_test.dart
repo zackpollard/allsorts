@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -8,8 +9,8 @@ import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
 import 'playback_test.dart' as playback;
 
-/// A channel with pieces of [pieceLength] seconds, looked at once a second. The player is five seconds behind the
-/// end of the newest one.
+/// A channel with pieces of [pieceLength] seconds, looked at once a second. The picture is a piece and five seconds
+/// behind the end of the newest one, and stands still where there is no more.
 class _Context {
   _Context({this.pieceLength = 3, int? piecesAhead}) {
     relay.seconds = List.filled(5, pieceLength);
@@ -34,6 +35,10 @@ class _Context {
 
   LiveSample get last => sut.samples.value.last;
 
+  /// The seconds on the server that were not shown yet.
+  double get left => relay.seconds.fold(0.0, (sum, piece) => sum + piece) - _shown;
+  double get _shown => player.current.position.inMilliseconds / Duration.millisecondsPerSecond;
+
   Arrival get arrival => player.current.arrival;
 
   set arrival(Arrival arrival) => player.current.arrival = arrival;
@@ -48,7 +53,7 @@ class _Context {
 
   Future<void> start() async {
     await session.prepare();
-    player.current.position = Duration(milliseconds: ((pieceLength * 5 - 5) * 1000).round());
+    player.current.position = Duration(milliseconds: ((pieceLength * 4 - 5) * 1000).round());
     // The first look has the list read, and the next one knows what it says.
     await measure();
   }
@@ -61,7 +66,7 @@ class _Context {
   /// Lets a second pass and looks. Of a channel, [comesIn] of that second reach the server.
   Future<void> look({double comesIn = 1, int? bytes}) async {
     now = now.add(liveStatsRefresh);
-    player.current.position += liveStatsRefresh;
+    player.current.position += Duration(milliseconds: (min(1.0, left) * 1000).round());
     for (_waiting += comesIn; _waiting >= pieceLength; _waiting -= pieceLength) {
       relay.seconds = [...relay.seconds, pieceLength];
     }
@@ -267,18 +272,56 @@ void main() {
       });
     }
 
-    test('shrinks with a channel that does not reach the server any more, down to nothing', () async {
+    test('stays put for a healthy channel that brings several pieces at once', () async {
       final ctx = _Context();
       await ctx.start();
-      await ctx.lookFor(60);
-      final healthy = ctx.behind.last;
+      ctx.player.current.position = Duration.zero;
+      for (var second = 1; second <= 70; second++) {
+        await ctx.look(comesIn: second % 9 == 0 ? 9 : 0);
+      }
 
-      await ctx.lookFor(7, comesIn: 0);
-      expect(ctx.behind.last, lessThanOrEqualTo(healthy - 2));
-      await ctx.lookFor(20, comesIn: 0);
-
-      expect(ctx.behind.last, 0);
+      // The first time, nobody can know that it always does.
+      expect(ctx.behind.skip(12).toSet(), {15});
     });
+
+    for (final pieceLength in [3.0, 6.0, 10.0]) {
+      test('shrinks down to nothing with a channel that stops, with pieces of $pieceLength s', () async {
+        final ctx = _Context(pieceLength: pieceLength);
+        await ctx.start();
+        await ctx.lookFor(60);
+        final healthy = ctx.behind.last;
+
+        // Until a piece is late, nobody can know.
+        await ctx.lookFor(pieceLength.round() + 5, comesIn: 0);
+        expect(ctx.behind.last, lessThanOrEqualTo(healthy - pieceLength));
+        expect(ctx.behind.last, ctx.left);
+        await ctx.lookFor(20, comesIn: 0);
+
+        expect((ctx.behind.last, ctx.left), (0, 0));
+      });
+    }
+
+    for (final (pieceLength, speed) in [(3.0, 0.25), (6.0, 0.25), (6.0, 0.8), (10.0, 0.25)]) {
+      test(
+        'is nothing whenever a channel at $speed of its speed has nothing left, with pieces of $pieceLength s',
+        () async {
+          final ctx = _Context(pieceLength: pieceLength);
+          await ctx.start();
+          await ctx.lookFor(60);
+          await ctx.lookFor(120, comesIn: speed);
+
+          final behind = <double>[];
+          for (var i = 0; i < 60; i++) {
+            await ctx.look(comesIn: speed);
+            if (ctx.left == 0) {
+              behind.add(ctx.behind.last);
+            }
+          }
+          expect(behind, isNotEmpty);
+          expect(behind, everyElement(0));
+        },
+      );
+    }
 
     test('shrinks steadily with a channel that comes in at half its speed', () async {
       final ctx = _Context(pieceLength: 1);
@@ -344,7 +387,7 @@ void main() {
       final ctx = _Context(piecesAhead: 6);
       await watch(ctx);
 
-      expect(ctx.last.buffered!.inMilliseconds, closeTo(5000, 200));
+      expect(ctx.last.buffered!.inMilliseconds, closeTo(8000, 200));
     });
 
     test('is what the player says, if it does', () async {

@@ -114,7 +114,8 @@ void main() {
       final relay = FakeRelay();
       final ctx = await open(tester, relay: relay, position: const Duration(seconds: 110));
 
-      for (var second = 1; second <= 15; second++) {
+      // Nothing came while the menu was open. It takes a while until that is forgotten.
+      for (var second = 1; second <= 45; second++) {
         relay.pieces += second % 3 == 0 ? 1 : 0;
         await pass(ctx, bytes: second % 3 == 0 ? 9037500 : 0, buffered: 8);
       }

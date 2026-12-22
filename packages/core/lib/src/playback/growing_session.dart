@@ -69,8 +69,9 @@ class GrowingSession implements PlayerSession {
   DateTime? _readAt;
   DateTime? _triedAt;
 
-  /// When the newest piece came, as far as anyone can tell.
-  DateTime? _grewAt;
+  /// When pieces came, as far as anyone can tell, and how long the video was then. The newest last, and one from
+  /// before the last [growingPaceSpan].
+  final _arrivals = <({DateTime at, Duration length})>[];
   bool _isCatchingUp = true;
 
   /// Whether the server is still handing over what there was before the video was opened.
@@ -108,11 +109,11 @@ class GrowingSession implements PlayerSession {
     }
 
     final last = canPlayerSeek ? _keepOffEnd(list.length) : list.startOf(_lastStart(list));
-    if (list.isComplete || _isLate(list)) {
+    if (list.isComplete || _isLagging(list, list.longest)) {
       return last;
     }
 
-    final sinceGrown = _now().difference(_grewAt!);
+    final sinceGrown = _now().difference(_arrivals.last.at);
     final waited = sinceGrown < growingListLifetime ? sinceGrown : growingListLifetime;
     return last + list.longest * (waited.inSeconds ~/ list.longest.inSeconds);
   }
@@ -122,22 +123,40 @@ class GrowingSession implements PlayerSession {
   /// more often.
   Duration? get edge {
     final list = _list;
-    final grewAt = _grewAt;
+    final newest = _arrivals.lastOrNull;
     if (isComplete) {
       return null;
     }
 
     _readOnceOlderThan(growingListQuickLifetime);
-    if (list == null || grewAt == null || _now().difference(_readAt!) > growingListLifetime) {
+    if (list == null || newest == null || _now().difference(_readAt!) > growingListLifetime) {
       return null;
     }
 
-    return list.length + (_isLate(list) ? list.longest : _now().difference(grewAt));
+    // Until a piece is due, the next one is on its way. Of a channel that lags, only what is there counts.
+    return _isLagging(list, _findStep(list)) ? list.length : list.length + _now().difference(newest.at);
   }
 
-  /// Whether the next piece should have come by now. What came since the last look at the list is not known yet, so
-  /// only what that look showed counts. And when the piece before came is a guess, as far off as two looks are apart.
-  bool _isLate(GrowingList list) => _readAt!.difference(_grewAt!) > list.longest + growingListQuickLifetime;
+  /// Whether the video has grown by more than a [step] less than the clock went on. What came since the last look at
+  /// the list is not known yet, so only what that look showed counts. And when a piece came is a guess, as far off as
+  /// two looks are apart.
+  bool _isLagging(GrowingList list, Duration step) => _arrivals.any(
+    (arrival) => _readAt!.difference(arrival.at) - (list.length - arrival.length) > step + growingListQuickLifetime,
+  );
+
+  /// In what steps the video grows: by a piece, or by the several that some channels bring at once.
+  Duration _findStep(GrowingList list) {
+    var step = list.longest;
+    for (final (index, arrival) in _arrivals.skip(1).indexed) {
+      final before = _arrivals[index];
+      final waited = arrival.at.difference(before.at);
+      final grown = arrival.length - before.length;
+      // What grows faster than the clock goes on was there before.
+      final burst = grown < waited ? grown : waited;
+      step = _longest(step, burst < growingBurstLimit ? burst : growingBurstLimit);
+    }
+    return step;
+  }
 
   /// All pieces known by now.
   GrowingList? get list => _list;
@@ -147,7 +166,7 @@ class GrowingSession implements PlayerSession {
 
   /// Whether the newest piece has been there long enough for a player to have it. Players look for it twice in the time
   /// that a piece lasts.
-  bool get isNewestOld => _grewAt != null && _now().difference(_grewAt!) > _list!.longest ~/ 2;
+  bool get isNewestOld => _arrivals.isNotEmpty && _now().difference(_arrivals.last.at) > _list!.longest ~/ 2;
 
   /// The pieces that make up the last [span] of what there is, the newest first.
   Iterable<VideoPiece> newest(Duration span) => _list?.newest(span) ?? const [];
@@ -397,7 +416,10 @@ class GrowingSession implements PlayerSession {
     final now = _readAt = _now();
     final grown = list.length - before;
     if (grown > Duration.zero) {
-      _grewAt = _guessArrival(grown, after: since, before: now);
+      _arrivals.add((at: _guessArrival(grown, after: since, before: now), length: list.length));
+      while (_arrivals.length > 1 && now.difference(_arrivals[1].at) > growingPaceSpan) {
+        _arrivals.removeAt(0);
+      }
     }
     final expected = (since == null ? Duration.zero : now.difference(since)) + growingListQuickLifetime * 2;
     _isCatchingUp = !list.isComplete && grown > expected;
@@ -405,7 +427,7 @@ class GrowingSession implements PlayerSession {
 
   /// Between two looks at the list, a piece came when it was due: as long after the one before as it is itself.
   DateTime _guessArrival(Duration length, {required DateTime? after, required DateTime before}) {
-    final due = _grewAt?.add(length);
+    final due = _arrivals.lastOrNull?.at.add(length);
     if (due == null || due.isAfter(before)) {
       return before;
     }
