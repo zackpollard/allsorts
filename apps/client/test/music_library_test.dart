@@ -9,6 +9,7 @@ import 'package:client/screens/music/music_list_view.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/theme.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -220,6 +221,28 @@ void main() {
       expect(shownSongs(tester), hasLength(lessThan(30)));
       expect(shownSongs(tester), isNot(contains(null)));
       expect(ctx.server.to('/Items'), hasLength(lessThan(25)));
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the highlight on its song when others come before it, and goes to the last one left', (
+      tester,
+    ) async {
+      final ctx = await _start(tester);
+      Future<void> change(List<int> songs) async {
+        ctx.server.answers['GET /Items'] = newPage([for (final number in songs) newSong(number)]);
+        ctx.session.library.markChanged(const LibraryChange.anything());
+        await ctx.settle();
+      }
+
+      await ctx.openLibrary(tab: 5);
+      await ctx.press([down]);
+      expect(focusedSong(tester), 'Song 2');
+
+      await change([8, 9, 1, 2, 3]);
+      expect(focusedSong(tester), 'Song 2');
+      await change([8, 9]);
+
+      expect(focusedSong(tester), 'Song 9');
       await ctx.finish();
     });
 

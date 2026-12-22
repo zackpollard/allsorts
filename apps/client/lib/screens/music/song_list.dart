@@ -105,6 +105,9 @@ class _SongListState extends State<SongList> {
   Timer? _arrival;
   int _direction = 1;
 
+  /// The highlighted song. Null until it is here.
+  String? _id;
+
   /// Whether the highlight passes over songs too fast to read them.
   bool _isFlying = false;
   int _heldSteps = 0;
@@ -122,6 +125,7 @@ class _SongListState extends State<SongList> {
     _stopSongs = widget.songs.revision.listen((_) => _onSongs());
     _highlight.addListener(_onMoved);
     WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+    _follow();
     _load();
   }
 
@@ -136,19 +140,33 @@ class _SongListState extends State<SongList> {
       (old.highlight ?? _ownHighlight).removeListener(_onMoved);
       _highlight.addListener(_onMoved);
     }
-    _keepWithin();
+    _follow();
     _load();
   }
 
   void _onSongs() {
-    setState(_keepWithin);
+    setState(_follow);
     _load();
   }
 
-  void _keepWithin() {
-    if (_index >= _count) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _moveBy(0) : null);
+  /// Keeps the highlight on the same song when others come or go around it. Where a song can be in the list more than
+  /// once, whoever made the list does that.
+  void _follow() {
+    final near = min(_index, max(0, _count - 1));
+    final here = widget.songs[near]?.id;
+    final isElsewhere = widget.playingIndex == null && here != null && _id != null && here != _id;
+    final index = isElsewhere ? widget.songs.find((song) => song.id == _id, near: near) ?? near : near;
+    if (index == _index) {
+      _id = here ?? _id;
+      return;
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _highlight.value = index;
+        _reveal(Duration.zero);
+      }
+    });
   }
 
   @override
@@ -221,6 +239,7 @@ class _SongListState extends State<SongList> {
   }
 
   void _onMoved() {
+    _id = widget.songs[_index]?.id;
     _reveal(scrollDuration);
     _arrival?.cancel();
     _arrival = Timer(passingDelay, _onArrival);
