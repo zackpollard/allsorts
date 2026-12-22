@@ -1,6 +1,7 @@
 @Tags(['look'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,6 +9,7 @@ import 'package:client/app.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/scope.dart';
+import 'package:client/transport.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -44,6 +46,7 @@ class _PrintLogger implements Logger {
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select type:abc back wait:3 shot:films"
+/// `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs.
 void main() {
   final binding = LiveTestWidgetsFlutterBinding.ensureInitialized()
@@ -56,8 +59,7 @@ void main() {
     final baseUrl = Uri.parse(state['url']! as String);
     const identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look');
     final transport = IoTransport();
-    JellyfinClient newClient(Uri baseUrl, {String? token}) =>
-        JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport, token: token);
+    final client = JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport);
 
     tester.view
       ..physicalSize = const Size(1920, 1080)
@@ -65,16 +67,22 @@ void main() {
     await binding.setSurfaceSize(const Size(1200, 675));
     final person = environment['PERSON'] ?? state['username']! as String;
     final password = environment['PASSWORD'] ?? (state['password']! as String);
-    final signedIn = await newClient(baseUrl).authentication.authenticateUserByName(
+    final signedIn = await client.authentication.authenticateUserByName(
       body: AuthenticateUserByName.of(username: person, pw: password),
     );
-    final services = Services(
+    late final Services services;
+    services = Services(
       platform: LookPlatform(),
       logger: _PrintLogger(),
       transport: transport,
       socketConnector: IoSocketConnector(),
       files: HttpFileReader(),
-      createClient: newClient,
+      createClient: (baseUrl, {token}) => JellyfinClient(
+        baseUrl: baseUrl,
+        identity: identity,
+        token: token,
+        transport: SignedInTransport(transport, onRefused: () => unawaited(services.checkSignIn(token ?? ''))),
+      ),
     );
     await services.accounts.signIn(
       Account(
@@ -111,6 +119,9 @@ void main() {
           for (final character in rest.first.split('')) {
             await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
           }
+        case 'run':
+          final result = await Process.run('sh', ['-c', environment[rest.first]!]);
+          stdout.write('${result.stdout}${result.stderr}');
         case 'texts':
           stdout.writeln(tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).join(' | '));
         case _:
