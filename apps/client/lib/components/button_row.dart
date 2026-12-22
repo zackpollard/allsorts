@@ -70,6 +70,9 @@ class _ButtonRowState extends State<ButtonRow> {
   bool _hasFocus = false;
   bool _wasReached = false;
 
+  /// Whether the highlight has moved since the last frame.
+  bool _isMoving = false;
+
   List<GlobalKey> _newKeys() => [for (final _ in widget.actions) GlobalKey()];
 
   /// What is open, in a row for navigation.
@@ -82,21 +85,32 @@ class _ButtonRowState extends State<ButtonRow> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    _revealAfterLayout();
+  }
+
+  @override
   void didUpdateWidget(ButtonRow old) {
     super.didUpdateWidget(old);
+    final (index, count) = (_index, old.actions.length);
     if (old.actions.length != widget.actions.length) {
       _keys = _newKeys();
     }
 
     final isOtherOpen = _openIn(old)?.label != _openIn(widget)?.label;
-    // Someone who is elsewhere comes in at what was opened since, and someone who has not been here yet at the start.
-    _index = !_hasFocus && (!_wasReached || isOtherOpen)
+    // The highlight goes to what was opened since, unless that comes after a highlight that has moved on.
+    // Someone who has not been here yet comes in at the start.
+    _index = (isOtherOpen && !_isMoving) || (!_hasFocus && !_wasReached)
         ? _start
         : followHighlight(
             _index,
             from: [for (final action in old.actions) action.label],
             to: [for (final action in widget.actions) action.label],
           );
+    if (_index != index || widget.actions.length != count) {
+      _revealAfterLayout();
+    }
   }
 
   bool _onPress(RemotePress press) {
@@ -123,29 +137,44 @@ class _ButtonRowState extends State<ButtonRow> {
 
   void _highlight(int index) {
     setState(() => _index = index);
-    // Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
-    if (_keys[index].currentContext case final BuildContext button) {
+    _isMoving = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _isMoving = false);
+    _reveal();
+    widget.onHighlight?.call(index);
+  }
+
+  /// Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
+  void _reveal({Duration duration = scrollDuration}) {
+    if (_keys.elementAtOrNull(_index)?.currentContext case final BuildContext button) {
       unawaited(
         Scrollable.of(button).position.ensureVisible(
           button.findRenderObject()!,
           alignment: 0.5,
-          duration: scrollDuration,
+          duration: duration,
           curve: Curves.easeOutCubic,
         ),
       );
     }
-    widget.onHighlight?.call(index);
   }
+
+  void _revealAfterLayout() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) {
+      _reveal(duration: Duration.zero);
+    }
+  });
 
   @override
   Widget build(BuildContext context) => RemoteArea(
     focusNode: widget.focusNode,
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
-    onFocusChange: (hasFocus) => setState(() {
-      _hasFocus = hasFocus;
-      _wasReached = _wasReached || hasFocus;
-    }),
+    onFocusChange: (hasFocus) {
+      setState(() {
+        _hasFocus = hasFocus;
+        _wasReached = _wasReached || hasFocus;
+      });
+      _revealAfterLayout();
+    },
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,

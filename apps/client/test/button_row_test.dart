@@ -123,4 +123,42 @@ void main() {
 
     expect(highlighted(tester), 'More');
   });
+
+  testWidgets('a quiet row begins at what is open, also when that is far away', (tester) async {
+    final row = FocusNode();
+    addTearDown(row.dispose);
+    await show(
+      tester,
+      Column(
+        children: [
+          ButtonRow(
+            focusNode: row,
+            isQuiet: true,
+            actions: [for (var i = 1; i <= 30; i++) RowAction(label: 'Season $i', isOn: i == 28, onSelect: () {})],
+          ),
+        ],
+      ),
+    );
+
+    row.requestFocus();
+    await tester.pumpAndSettle();
+
+    expect(highlighted(tester), 'Season 28');
+    expect(tester.getRect(find.text('Season 28')).right, lessThanOrEqualTo(800));
+  });
+
+  testWidgets('a highlight that has already moved on is not taken back to what has just opened', (tester) async {
+    Widget newRow(int open) => ButtonRow(
+      isAutofocused: true,
+      isQuiet: true,
+      actions: [for (var i = 0; i < 4; i++) RowAction(label: '$i', isOn: i == open, onSelect: () {})],
+    );
+    await show(tester, newRow(0));
+    await press(tester, LogicalKeyboardKey.arrowRight);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await show(tester, newRow(1));
+
+    expect(highlighted(tester), '2');
+  });
 }

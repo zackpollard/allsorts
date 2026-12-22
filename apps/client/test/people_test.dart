@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/button_row.dart';
 import 'package:client/components/card_row.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/details_screen.dart';
@@ -9,8 +10,10 @@ import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/sign_in_screen.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
@@ -418,21 +421,62 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('a long row of libraries follows the highlight', (tester) async {
-    final ctx = TestContext(tester, {
-      'GET /UserViews': newPage([
-        for (var i = 0; i < 14; i++)
-          {'Id': 'v$i', 'Name': 'Library number $i', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
-      ]),
+  group('a long row of libraries', () {
+    Future<TestContext> start(WidgetTester tester) async {
+      final ctx = TestContext(tester, {
+        'GET /UserViews': newPage([
+          for (var i = 0; i < 14; i++)
+            {'Id': 'v$i', 'Name': 'Library number $i', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+        ]),
+      });
+      await ctx.start();
+      return ctx;
+    }
+
+    void expectInView(WidgetTester tester, Finder button) {
+      final bar = tester.getRect(find.ancestor(of: button, matching: find.byType(ButtonRow)));
+      final place = tester.getRect(button);
+      expect(place.left, greaterThanOrEqualTo(bar.left));
+      expect(place.right, lessThanOrEqualTo(bar.right));
+    }
+
+    Finder button(String label) => find.bySemanticsLabel(label).first;
+
+    testWidgets('follows the highlight', (tester) async {
+      final ctx = await start(tester);
+
+      await ctx.press([up, for (var i = 0; i < 14; i++) right]);
+
+      await ctx.shoot('top_bar');
+      expectInView(tester, find.text('Library number 13'));
+      await ctx.finish();
     });
-    await ctx.start();
 
-    await ctx.press([up, for (var i = 0; i < 14; i++) right]);
+    testWidgets('goes along when back leads to the home screen', (tester) async {
+      final ctx = await start(tester);
+      await ctx.press([up, for (var i = 0; i < 14; i++) right]);
 
-    await ctx.shoot('top_bar');
-    final last = tester.getRect(find.text('Library number 13'));
-    expect(last.left, greaterThan(0));
-    expect(last.right, lessThan(tester.view.physicalSize.width / tester.view.devicePixelRatio));
-    await ctx.finish();
+      await ctx.back();
+      await ctx.press([up]);
+
+      final home = tester.widget<Container>(find.ancestor(of: find.text('Home'), matching: find.byType(Container)));
+      expect((home.decoration! as BoxDecoration).color, Palette.focus);
+      expectInView(tester, find.text('Home'));
+      await ctx.finish();
+    });
+
+    testWidgets('shows what a phone has opened', (tester) async {
+      final ctx = await start(tester);
+      await ctx.press([up, for (var i = 0; i < 14; i++) right]);
+
+      ctx.session.places.add(Place.search);
+      await ctx.settle();
+      expectInView(tester, button('Search'));
+
+      ctx.session.places.add(Place.settings);
+      await ctx.settle();
+      expectInView(tester, button('Settings'));
+      await ctx.finish();
+    });
   });
 }
