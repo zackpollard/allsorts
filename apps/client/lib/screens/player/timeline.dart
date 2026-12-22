@@ -69,7 +69,7 @@ class _TimelineState extends State<Timeline> {
                 ),
               ),
               Expanded(
-                child: _Track(
+                child: TimelineTrack(
                   span: TimelineSpan.of(_playback, now: now, programme: programme),
                   position: _playback.position.value,
                   reach: _playback.isComingIn ? _playback.reach.value : null,
@@ -143,15 +143,17 @@ class _TimelineState extends State<Timeline> {
   int _previewPixels(BuildContext context) => (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).ceil();
 }
 
-class _Track extends StatelessWidget {
-  const _Track({
+/// The line itself, for whatever plays.
+class TimelineTrack extends StatelessWidget {
+  const TimelineTrack({
+    super.key,
     required this.span,
     required this.position,
-    required this.reach,
-    required this.target,
-    required this.chapters,
     required this.hasFocus,
-    required this.bubble,
+    this.reach,
+    this.target,
+    this.chapters = const [],
+    this.bubble,
   });
 
   static const _height = 26.0;
