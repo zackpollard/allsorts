@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -228,6 +230,29 @@ void main() {
       expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
       expect(ctx.device.sessions, hasLength(1));
     });
+
+    for (final (away, phase) in [
+      (const Duration(minutes: 2), PlaybackPhase.playing),
+      (const Duration(hours: 9), PlaybackPhase.paused),
+    ]) {
+      test('a song that was still loading is ${phase.name} after ${away.inMinutes} minutes', () async {
+        final ctx = MusicContext();
+        final item = ctx.server.answers['GET /Items/s1'];
+        final hold = ctx.server.answers['GET /Items/s1'] = Completer<Object?>();
+        final starting = ctx.player.playAll(ctx.songs);
+        await pumpEventQueue();
+
+        await ctx.player.suspend();
+        hold.complete(item);
+        await pumpEventQueue();
+        expect(ctx.device.sessions, isEmpty);
+        ctx.now = ctx.now.add(away);
+        ctx.player.resume();
+        await starting;
+
+        expect(ctx.player.playback.state.value.phase, phase);
+      });
+    }
 
     test('music that was paused stays paused', () async {
       final ctx = await hide(const Duration(minutes: 2), isPaused: true);

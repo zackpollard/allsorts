@@ -150,11 +150,13 @@ class QueuePlayer {
   /// Someone took up the offer of the next episode, so it needs no announcement.
   bool _isNextChosen = false;
 
-  /// Set while the app is out of sight, where the device takes the player away.
-  Completer<void>? _hidden;
+  /// Set while the app is out of sight, where the device takes the player away. Completes with whether it is back
+  /// soon enough for music to go on.
+  Completer<bool>? _hidden;
+  DateTime? _hiddenAt;
 
-  /// When going out of sight cut the music off.
-  DateTime? _musicCutAt;
+  /// Whether going out of sight cut the music off.
+  bool _isMusicCut = false;
   int _brokenSongs = 0;
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
@@ -385,7 +387,8 @@ class QueuePlayer {
   Future<void> suspend() async {
     if (_hidden == null) {
       _hidden = Completer();
-      _musicCutAt = _isMusicOn ? _now() : null;
+      _hiddenAt = _now();
+      _isMusicCut = _isMusicOn;
     }
     await playback.suspend();
   }
@@ -393,12 +396,13 @@ class QueuePlayer {
   void resume() {
     // The TV may have stopped our clock as well, so the time away is not on it.
     _countedAt = _now();
-    _hidden?.complete();
-    _hidden = null;
-    final cutAt = _musicCutAt;
-    _musicCutAt = null;
-    if (cutAt != null && _now().difference(cutAt) < musicReturnLimit) {
-      unawaited(playback.play());
+    if (_hidden case final Completer<bool> hidden) {
+      final isSoon = _now().difference(_hiddenAt!) < musicReturnLimit;
+      _hidden = null;
+      hidden.complete(isSoon);
+      if (_isMusicCut && isSoon) {
+        unawaited(playback.play());
+      }
     }
   }
 
@@ -458,7 +462,7 @@ class QueuePlayer {
       final limit = await limits;
       final leadingUp = await intros;
       await stopped;
-      await _hidden?.future;
+      final isMusicExpected = await _hidden?.future ?? true;
       if (attempt != _attempt) {
         return;
       }
@@ -490,7 +494,7 @@ class QueuePlayer {
         maxBitrate: limit.chosen,
         measuredBitrate: limit.measured,
         entryId: entry.id,
-        isPaused: isPaused,
+        isPaused: isPaused || (item.isHeard && !isMusicExpected),
       );
       if (attempt == _attempt) {
         await Future.wait([_loadSegments(), _loadChapters()]);
