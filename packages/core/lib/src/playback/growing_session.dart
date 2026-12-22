@@ -160,6 +160,8 @@ class GrowingSession implements PlayerSession {
     }
 
     await _requireInner().seek(target);
+    // Nobody asks the player where it is while it is paused.
+    _position = target;
   }
 
   Duration _keepOffEnd(Duration position) {

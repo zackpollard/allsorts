@@ -188,6 +188,16 @@ void main() {
       });
     }
 
+    test('goes back to the end after a jump while paused', () async {
+      final ctx = _Context();
+      final sut = await playing(ctx, position: 110);
+
+      await sut.seek(at(80));
+      await sut.seek(at(119));
+
+      expect(ctx.player.current.log, ['seek 80', 'seek 108']);
+    });
+
     test('goes to the end of what is complete', () async {
       final ctx = _Context();
       ctx.relay.isComplete = true;
