@@ -186,6 +186,28 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('someone stays signed in when the server only refuses one request', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
+
+    await ctx.services.checkSignIn('token-u1');
+    await ctx.settle();
+
+    expect(ctx.services.accounts.active.value?.userName, 'Zed');
+    await ctx.finish();
+  });
+
+  testWidgets('someone the server has signed out is forgotten', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
+    ctx.server.answers['GET /Users/Me'] = 401;
+
+    await ctx.services.checkSignIn('token-u1');
+    await ctx.settle();
+
+    expect(ctx.services.accounts.all.value, isEmpty);
+    expect(find.byType(ConnectScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('a new name from the server is kept', (tester) async {
     final ctx = TestContext(tester, const {
       'GET /Users/Me': {'Id': 'u1', 'Name': 'Zoe', 'PrimaryImageTag': 'x'},

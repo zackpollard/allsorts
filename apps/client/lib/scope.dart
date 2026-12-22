@@ -27,6 +27,7 @@ class Services {
   final ApiSocketConnector socketConnector;
   final DateTime Function() now;
   final playerTurns = PlayerTurns();
+  final _checking = <String>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
 
@@ -41,11 +42,24 @@ class Services {
     await accounts.remove(account);
   }
 
-  /// Forgets a sign-in the server has ended. Late answers to an older one are ignored.
-  Future<void> signOutRevoked(String token) async {
+  /// Forgets a sign-in the server has ended. The server also answers 401 to things someone may not do,
+  /// so this asks about the sign-in itself.
+  Future<void> checkSignIn(String token) async {
     final account = accounts.all.value.where((account) => account.token == token).firstOrNull;
-    if (account != null) {
-      await accounts.remove(account);
+    if (account == null || !_checking.add(token)) {
+      return;
+    }
+
+    try {
+      await createClient(account.baseUrl, token: token).user.getCurrentUser();
+    } on RequestRejected catch (error) {
+      if (error.isUnauthorized) {
+        await accounts.remove(account);
+      }
+    } on ServerUnreachable catch (error) {
+      logger.debug('Could not check the sign-in: $error');
+    } finally {
+      _checking.remove(token);
     }
   }
 }

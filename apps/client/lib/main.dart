@@ -54,7 +54,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
       token: token,
       transport: token == null
           ? transport
-          : SignedInTransport(transport, onSignedOut: () => unawaited(services.signOutRevoked(token))),
+          : SignedInTransport(transport, onRefused: () => unawaited(services.checkSignIn(token))),
     ),
   );
 }
