@@ -46,4 +46,37 @@ void main() {
     expect(PersonPreferences(store, 's1/u1').isCinemaModeOn.value, isFalse);
     expect(PersonPreferences(store, 's1/u2').isCinemaModeOn.value, isTrue);
   });
+
+  group('the tracks chosen for a series', () {
+    const chosen = SeriesTracks(
+      audio: TrackTraits(language: 'jpn', title: 'Japanese', codec: 'aac', place: 1),
+    );
+
+    test('survive a restart', () {
+      final store = MemoryStore();
+      PersonPreferences(store, 'p')
+        ..rememberTracks('a', chosen)
+        ..rememberTracks('b', const SeriesTracks(areSubtitlesOff: true));
+
+      final sut = PersonPreferences(store, 'p');
+
+      expect(sut.tracksOfSeries('a').toJson(), chosen.toJson());
+      expect(sut.tracksOfSeries('b').areSubtitlesOff, isTrue);
+      expect(sut.tracksOfSeries('c').toJson(), isEmpty);
+    });
+
+    test('are forgotten for the one that was left alone the longest', () {
+      final sut = PersonPreferences(MemoryStore(), 'p')..rememberTracks('first', chosen);
+      for (var number = 1; number < seriesMemoryLimit; number++) {
+        sut.rememberTracks('$number', chosen);
+      }
+      sut
+        ..rememberTracks('first', chosen)
+        ..rememberTracks('new', chosen);
+
+      expect(sut.tracksOfSeries('first').audio, isNotNull);
+      expect(sut.tracksOfSeries('1').audio, isNull);
+      expect(sut.tracksOfSeries('2').audio, isNotNull);
+    });
+  });
 }

@@ -4,24 +4,25 @@ import '../constants.dart';
 import '../library/library.dart';
 import '../ports.dart';
 import 'playback.dart';
+import 'queue_player.dart';
 
 /// Has the server look for subtitles elsewhere, and keep them with a video.
 class SubtitleSearch {
   SubtitleSearch({
     required JellyfinClient client,
     required Library library,
-    required Playback playback,
+    required QueuePlayer player,
     required Logger logger,
     required void Function() onAdded,
   }) : _client = client,
        _library = library,
-       _playback = playback,
+       _player = player,
        _logger = logger,
        _onAdded = onAdded;
 
   final JellyfinClient _client;
   final Library _library;
-  final Playback _playback;
+  final QueuePlayer _player;
   final Logger _logger;
   final void Function() _onAdded;
 
@@ -61,10 +62,10 @@ class SubtitleSearch {
       }
 
       _onAdded();
-      final PlaybackState(:source, :phase) = _playback.state.value;
+      final PlaybackState(:source, :phase) = _player.playback.state.value;
       if (source?.id == version.id && phase != PlaybackPhase.stopped) {
-        _playback.updateItem(fresh);
-        await _playback.selectSubtitle(added.index);
+        _player.playback.updateItem(fresh);
+        await _player.selectSubtitle(added.index);
       }
       return true;
     }

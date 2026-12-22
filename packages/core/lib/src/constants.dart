@@ -48,6 +48,9 @@ const keptPages = 20;
 const searchLimit = 40;
 const searchHistoryLimit = 10;
 
+/// For how many series the chosen audio and subtitles are remembered.
+const seriesMemoryLimit = 100;
+
 /// How many showings of programmes a search looks through.
 const showingLimit = 200;
 

@@ -26,7 +26,7 @@ Map<String, Object?> newItem(String id, {String type = 'Episode'}) => {
 };
 
 class TestContext {
-  TestContext({String type = 'Episode'}) {
+  TestContext({String type = 'Episode', MemoryStore? personStore}) : personStore = personStore ?? MemoryStore() {
     for (final id in ['e1', 'e2', 'e3']) {
       server.answers['GET /Items/$id'] = newItem(id, type: type);
       server.answers['POST /Items/$id/PlaybackInfo'] = {
@@ -38,7 +38,7 @@ class TestContext {
     final queue = PlayQueue();
     sut = QueuePlayer(
       queue: queue,
-      library: Library(client: client, logger: logger),
+      library: library,
       extras: VideoExtras(client: client, logger: logger),
       profile: profile,
       connection: Connection(client: client, device: device, logger: logger, now: () => now),
@@ -67,7 +67,9 @@ class TestContext {
   });
   final player = FakePlayer();
   final logger = MemoryLogger();
-  final person = PersonPreferences(MemoryStore(), 'p');
+  final MemoryStore personStore;
+  late final person = PersonPreferences(personStore, 'p');
+  late final library = Library(client: server.client(), logger: logger);
   final device = DevicePreferences(MemoryStore());
   late final profile = Profile(client: server.client(), logger: logger);
   late final QueuePlayer sut;
@@ -617,6 +619,135 @@ void main() {
       await ctx.sut.selectVersion('nothing');
 
       expect(ctx.player.sessions, hasLength(1));
+    });
+  });
+
+  group('what someone chose for a series', () {
+    const tracks = [
+      {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng'},
+      {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'Language': 'jpn'},
+      {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'Language': 'eng', 'IsTextSubtitleStream': true},
+      {'Type': 'Subtitle', 'Index': 4, 'Codec': 'subrip', 'Language': 'dan', 'IsTextSubtitleStream': true},
+    ];
+
+    TestContext newContext([TestContext? before]) {
+      final ctx = TestContext(personStore: before?.personStore);
+      for (final id in ['e1', 'e2']) {
+        final source = {
+          ...(newItem(id)['MediaSources']! as List<Map<String, Object?>>).single,
+          'DefaultAudioStreamIndex': 1,
+          'DefaultSubtitleStreamIndex': 4,
+          'MediaStreams': tracks,
+        };
+        ctx.server.answers
+          ..['GET /Items/$id'] = {
+            ...newItem(id),
+            'MediaSources': [source],
+          }
+          ..['POST /Items/$id/PlaybackInfo'] = {
+            'PlaySessionId': id,
+            'MediaSources': [source],
+          };
+      }
+      return ctx;
+    }
+
+    (int?, int?) playing(TestContext ctx) {
+      final PlaybackState(:audioIndex, :subtitleIndex) = ctx.sut.playback.state.value;
+      return (audioIndex, subtitleIndex);
+    }
+
+    Future<TestContext> playAnotherDay(TestContext before, [String id = 'e2']) async {
+      final ctx = newContext(before);
+      await ctx.sut.play(BaseItemDto(newItem(id)));
+      return ctx;
+    }
+
+    test('holds on another day', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.selectAudio(2);
+      await ctx.sut.selectSubtitle(3);
+
+      expect(playing(await playAnotherDay(ctx)), (2, 3));
+    });
+
+    test('also when that was to have no subtitles', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.selectSubtitle(null);
+
+      expect(playing(await playAnotherDay(ctx)), (1, null));
+    });
+
+    test('also when it was picked before playing', () async {
+      final ctx = newContext();
+      final episode = await ctx.library.getItem('e1');
+      await ctx.sut.play(episode, tracks: const TrackChoice(audioIndex: 2));
+
+      expect(playing(await playAnotherDay(ctx)), (2, 4));
+    });
+
+    test('is not what merely happened to be on', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.next();
+
+      expect(ctx.personStore.values, isEmpty);
+    });
+
+    test('gives way to what is picked for one episode', () async {
+      final ctx = newContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.selectAudio(2);
+
+      final next = newContext(ctx);
+      await next.sut.play(BaseItemDto(newItem('e2')), tracks: const TrackChoice(audioIndex: 1, subtitleIndex: 3));
+
+      expect(playing(next), (1, 3));
+    });
+
+    test('goes before what the last video had', () async {
+      final ctx = newContext();
+      ctx.person.rememberTracks('s1', const SeriesTracks(audio: TrackTraits(language: 'jpn', place: 0)));
+      await ctx.sut.playAll([
+        BaseItemDto(newItem('e1')),
+        BaseItemDto(newItem('e2')),
+      ], tracks: const TrackChoice(audioIndex: 1));
+
+      await ctx.sut.next();
+      await pumpEventQueue();
+
+      expect(playing(ctx), (2, 4));
+    });
+
+    test('is neither kept nor used against the settings of this person', () async {
+      final ctx = newContext();
+      ctx.person.rememberTracks(
+        's1',
+        const SeriesTracks(audio: TrackTraits(language: 'jpn', place: 1), areSubtitlesOff: true),
+      );
+      ctx.profile.isAudioRemembered.value = false;
+      ctx.profile.areSubtitlesRemembered.value = false;
+      final before = {...ctx.personStore.values};
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      expect(playing(ctx), (1, 4));
+      await ctx.sut.selectAudio(2);
+      await ctx.sut.selectSubtitle(3);
+
+      expect(ctx.personStore.values, before);
+    });
+
+    test('does not hold for films', () async {
+      final ctx = newContext();
+      ctx.server.answers['GET /Items/e1'] = {...ctx.server.answers['GET /Items/e1']! as Map<String, Object?>}
+        ..remove('SeriesId');
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      await ctx.sut.selectAudio(2);
+
+      expect(ctx.personStore.values, isEmpty);
     });
   });
 

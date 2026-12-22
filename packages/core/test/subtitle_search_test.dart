@@ -23,7 +23,7 @@ void main() {
     sut = SubtitleSearch(
       client: client,
       library: Library(client: client, logger: ctx.logger),
-      playback: ctx.sut.playback,
+      player: ctx.sut,
       logger: ctx.logger,
       onAdded: () => arrivals++,
     );

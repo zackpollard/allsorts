@@ -142,11 +142,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-4: what was chosen goes for the next episode
 
 - The next episode gets the same version, audio and subtitles, found by language and title. Their numbers mean nothing in another file.
+- What someone chooses by hand in an episode, or on its page, also goes for the whole series on another day. It is kept for each person, as language, title and format, and wins over what the server would choose. What merely happened to be on is not kept, so an episode without the wished language changes nothing for the ones after it.
 - Turning subtitles off is a choice as well. The server hears it as subtitle number -1. Leaving the number out makes it turn them on again.
 - Both follow the settings of the person on the server ("remember audio" and "remember subtitles").
 - When a file with subtitles is added or removed, the server renumbers all other tracks of that video. What is on stays on.
 
-**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again.
+**Check:** play a series in the second language with subtitles in the third, and let it go on to an episode that has its tracks in another order. Turn the subtitles off and let it go on again. Close the client, open a later episode the next day from "Next up", and see that it starts in the same languages. Do the same with someone else, who chose nothing.
 
 ### PLY-5: subtitles
 
@@ -319,7 +320,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### TTL-1: choose before playing
 
-- A film or episode with several versions, audio tracks or subtitles offers them on its page. What nobody chose is left to the server, which knows the languages of the person.
+- A film or episode with several versions, audio tracks or subtitles offers them on its page. What nobody chose is left to the server, which knows the languages of the person. The page of an episode shows what was chosen for its series (PLY-4).
 - Each version has tracks and a resume point of its own. Choosing another one forgets the tracks that were chosen, and "Resume" goes on where that version was left.
 - The page starts with the version that was watched last.
 

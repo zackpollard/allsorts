@@ -5,6 +5,93 @@ import 'playback.dart';
 
 const _unknownLanguage = 'und';
 
+/// What tells a track from the others in another file as well, where its number means nothing.
+class TrackTraits {
+  const TrackTraits({this.language, this.title, this.codec, required this.place});
+
+  TrackTraits.of(MediaStream stream, {required this.place})
+    : language = stream.language,
+      title = stream.displayTitle,
+      codec = stream.codec;
+
+  static TrackTraits? fromJson(Object? json) => switch (json) {
+    {'place': final int place} => TrackTraits(
+      language: _readText(json['language']),
+      title: _readText(json['title']),
+      codec: _readText(json['codec']),
+      place: place,
+    ),
+    _ => null,
+  };
+
+  static String? _readText(Object? json) => json is String ? json : null;
+
+  final String? language;
+  final String? title;
+  final String? codec;
+
+  /// Among the tracks of its kind.
+  final int place;
+
+  Map<String, Object?> toJson() => {'language': ?language, 'title': ?title, 'codec': ?codec, 'place': place};
+}
+
+/// What someone chose by hand while watching a series. Null for what they left alone.
+class SeriesTracks {
+  const SeriesTracks({this.audio, this.subtitle, this.secondSubtitle, this.areSubtitlesOff = false});
+
+  static SeriesTracks fromJson(Map<String, Object?> json) => SeriesTracks(
+    audio: TrackTraits.fromJson(json['audio']),
+    subtitle: TrackTraits.fromJson(json['subtitle']),
+    secondSubtitle: TrackTraits.fromJson(json['second_subtitle']),
+    areSubtitlesOff: json['subtitle'] == false,
+  );
+
+  final TrackTraits? audio;
+  final TrackTraits? subtitle;
+  final TrackTraits? secondSubtitle;
+  final bool areSubtitlesOff;
+
+  Map<String, Object?> toJson() => {
+    'audio': ?audio?.toJson(),
+    'subtitle': ?(areSubtitlesOff ? false : subtitle?.toJson()),
+    'second_subtitle': ?secondSubtitle?.toJson(),
+  };
+
+  /// [index] is one of the audio tracks of [source].
+  SeriesTracks withAudio(int index, MediaSourceInfo source) => SeriesTracks(
+    audio: _describe(source, MediaStreamType.audio, index) ?? audio,
+    subtitle: subtitle,
+    secondSubtitle: secondSubtitle,
+    areSubtitlesOff: areSubtitlesOff,
+  );
+
+  /// [index] is negative when the subtitles were turned off.
+  SeriesTracks withSubtitles(int index, MediaSourceInfo source, {int? second}) => SeriesTracks(
+    audio: audio,
+    subtitle: _describe(source, MediaStreamType.subtitle, index),
+    secondSubtitle: _describe(source, MediaStreamType.subtitle, second),
+    areSubtitlesOff: index < 0,
+  );
+
+  /// The same choice in another file. Whatever has no counterpart there is null.
+  TrackChoice findIn(MediaSourceInfo source) => TrackChoice(
+    audioIndex: _findAlike(audio, _tracksOf(source, MediaStreamType.audio)),
+    subtitleIndex: areSubtitlesOff ? noSubtitles : _findAlike(subtitle, _tracksOf(source, MediaStreamType.subtitle)),
+    secondSubtitleIndex: _findAlike(secondSubtitle, _tracksOf(source, MediaStreamType.subtitle)),
+  );
+}
+
+List<MediaStream> _tracksOf(MediaSourceInfo source, MediaStreamType type) => [
+  ...source.mediaStreams.where((stream) => stream.type == type),
+];
+
+TrackTraits? _describe(MediaSourceInfo source, MediaStreamType type, int? index) {
+  final tracks = _tracksOf(source, type);
+  final place = tracks.indexWhere((stream) => stream.index == index);
+  return place < 0 ? null : TrackTraits.of(tracks[place], place: place);
+}
+
 /// The version of [next] that matches the one that was playing, such as "4K". Null when there is no choice.
 MediaSourceInfo? findSameVersion(MediaSourceInfo? previous, BaseItemDto next) {
   final name = previous?.name;
@@ -29,17 +116,19 @@ TrackChoice carryTracks({
   bool isAudioKept = true,
   bool areSubtitlesKept = true,
 }) {
-  int? find(List<MediaStream> before, int? index) =>
-      _findAlike(before, [...next.mediaStreams.where((stream) => stream.type == before.firstOrNull?.type)], index);
+  int? find(MediaStreamType type, int? index) =>
+      _findAlike(_describe(previous.source!, type, index), _tracksOf(next, type));
 
   // Nothing says that someone wants no subtitles when there were none to choose from.
-  final subtitles = previous.subtitleStreams;
-  final isOff = previous.subtitleIndex == null && subtitles.isNotEmpty;
+  final isOff = previous.subtitleIndex == null && previous.subtitleStreams.isNotEmpty;
   return TrackChoice(
     sourceId: next.id,
-    audioIndex: isAudioKept ? find(previous.audioStreams, previous.audioIndex) : null,
-    subtitleIndex: areSubtitlesKept ? (isOff ? noSubtitles : find(subtitles, previous.subtitleIndex)) : null,
-    secondSubtitleIndex: areSubtitlesKept ? find(subtitles, previous.secondSubtitleIndex) : null,
+    audioIndex: isAudioKept ? find(MediaStreamType.audio, previous.audioIndex) : null,
+    subtitleIndex: switch (areSubtitlesKept) {
+      false => null,
+      true => isOff ? noSubtitles : find(MediaStreamType.subtitle, previous.subtitleIndex),
+    },
+    secondSubtitleIndex: areSubtitlesKept ? find(MediaStreamType.subtitle, previous.secondSubtitleIndex) : null,
   );
 }
 
@@ -63,26 +152,24 @@ int? findRenumbered(int? index, {required MediaSourceInfo before, required Media
   return after.mediaStreams.where(isInside).elementAtOrNull(place)?.index;
 }
 
-int? _findAlike(List<MediaStream> before, List<MediaStream> after, int? index) {
-  final place = before.indexWhere((stream) => stream.index == index);
-  if (place < 0) {
+int? _findAlike(TrackTraits? wanted, List<MediaStream> tracks) {
+  if (wanted == null) {
     return null;
   }
 
-  final wanted = before[place];
+  final TrackTraits(:language, :title, :codec, :place) = wanted;
   int? best;
   var bestScore = 0;
-  for (final (otherPlace, other) in after.indexed) {
-    final isSameLanguage =
-        wanted.language != null && wanted.language != _unknownLanguage && wanted.language == other.language;
-    final isSameTitle = wanted.displayTitle != null && wanted.displayTitle == other.displayTitle;
+  for (final (otherPlace, other) in tracks.indexed) {
+    final isSameLanguage = language != null && language != _unknownLanguage && language == other.language;
+    final isSameTitle = title != null && title == other.displayTitle;
     if (!isSameLanguage && !isSameTitle) {
       // Whatever else is the same, it is not the same kind of track.
       continue;
     }
 
     final score = [
-      if (wanted.codec == other.codec) 1,
+      if (codec == other.codec) 1,
       if (place == otherPlace) 1,
       if (isSameTitle) 2,
       if (isSameLanguage) 2,

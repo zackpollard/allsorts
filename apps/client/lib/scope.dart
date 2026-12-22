@@ -182,7 +182,7 @@ class Session {
   late final subtitles = SubtitleSearch(
     client: client,
     library: library,
-    playback: player.playback,
+    player: player,
     logger: _services.logger,
     onAdded: () => changes.add(const LibraryChange.anything()),
   );

@@ -126,6 +126,35 @@ void main() {
     }
   });
 
+  testWidgets('an episode comes with the tracks chosen for its series, and says so', (tester) async {
+    final sources = [_newSource('e11', name: 'one')];
+    final episode = _newEpisode(1, 1, extra: {'MediaSources': sources});
+    final ctx = await TestContext.onPageOf(
+      tester,
+      episode,
+      {
+        ..._seriesAnswers,
+        'GET /Items/e11': episode,
+        'POST /Items/e11/PlaybackInfo': {'MediaSources': sources},
+      },
+      (person) => person.rememberTracks(
+        'series',
+        const SeriesTracks(
+          audio: TrackTraits(title: 'French one', place: 1),
+          subtitle: TrackTraits(title: 'Dutch', place: 0),
+        ),
+      ),
+    );
+
+    expect(find.text('Audio: French one'), findsOneWidget);
+    expect(find.text('Subtitles: Dutch'), findsOneWidget);
+    await ctx.press([select]);
+
+    expect(_lastPlan(ctx, 'e11'), containsPair('AudioStreamIndex', 2));
+    expect(_lastPlan(ctx, 'e11'), containsPair('SubtitleStreamIndex', 3));
+    await ctx.finish();
+  });
+
   group('a film', () {
     testWidgets('plays with the audio and subtitles chosen first', (tester) async {
       final sources = [_newSource('m1', name: 'one')];

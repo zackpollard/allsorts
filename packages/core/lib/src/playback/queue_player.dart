@@ -209,6 +209,7 @@ class QueuePlayer {
     }
 
     _stillWatching.touch();
+    _rememberTracks(item, _findVersion(item, tracks.sourceId), tracks);
     queue.replace([item]);
     final entry = queue.state.value.current;
     _earliestId = entry?.id;
@@ -366,6 +367,73 @@ class QueuePlayer {
         tracks: carryTracks(previous: playing, next: version),
       );
     }
+  }
+
+  Future<void> selectAudio(int index) {
+    final selected = playback.selectAudio(index);
+    _rememberPlaying(TrackChoice(audioIndex: index));
+    return selected;
+  }
+
+  /// Null turns subtitles off.
+  Future<void> selectSubtitle(int? index) {
+    final selected = playback.selectSubtitle(index);
+    _rememberSubtitles();
+    return selected;
+  }
+
+  Future<void> selectSecondSubtitle(int? index) {
+    final selected = playback.selectSecondSubtitle(index);
+    _rememberSubtitles();
+    return selected;
+  }
+
+  void _rememberSubtitles() {
+    final PlaybackState(:subtitleIndex, :secondSubtitleIndex) = playback.state.value;
+    _rememberPlaying(
+      TrackChoice(subtitleIndex: subtitleIndex ?? noSubtitles, secondSubtitleIndex: secondSubtitleIndex),
+    );
+  }
+
+  void _rememberPlaying(TrackChoice chosen) {
+    final PlaybackState(:item, :source) = playback.state.value;
+    if (item != null) {
+      _rememberTracks(item, source, chosen);
+    }
+  }
+
+  /// Keeps for the whole series what someone chose by hand. What merely happened to be on is nobody's wish.
+  void _rememberTracks(BaseItemDto item, MediaSourceInfo? source, TrackChoice chosen) {
+    final audio = _profile.isAudioRemembered.value ? chosen.audioIndex : null;
+    final subtitle = _profile.areSubtitlesRemembered.value ? chosen.subtitleIndex : null;
+    final seriesId = item.seriesId;
+    if (seriesId == null || source == null || (audio == null && subtitle == null)) {
+      return;
+    }
+
+    var tracks = _person.tracksOfSeries(seriesId);
+    if (audio != null) {
+      tracks = tracks.withAudio(audio, source);
+    }
+    if (subtitle != null) {
+      tracks = tracks.withSubtitles(subtitle, source, second: chosen.secondSubtitleIndex);
+    }
+    _person.rememberTracks(seriesId, tracks);
+  }
+
+  /// The audio and subtitles for one version of a video as chosen for its series, as far as the person's settings say
+  /// so. Null for what the server decides.
+  TrackChoice recallTracks(BaseItemDto item, MediaSourceInfo source) {
+    final TrackChoice(:audioIndex, :subtitleIndex, :secondSubtitleIndex) = switch (item.seriesId) {
+      final String id => _person.tracksOfSeries(id).findIn(source),
+      null => const TrackChoice(),
+    };
+    final areSubtitlesKept = _profile.areSubtitlesRemembered.value;
+    return TrackChoice(
+      audioIndex: _profile.isAudioRemembered.value ? audioIndex : null,
+      subtitleIndex: areSubtitlesKept ? subtitleIndex : null,
+      secondSubtitleIndex: areSubtitlesKept ? secondSubtitleIndex : null,
+    );
   }
 
   /// Holds from now on, wherever this device is now. Null plays the best that gets through.
@@ -637,7 +705,7 @@ class QueuePlayer {
       await playback.start(
         item,
         from: from ?? (wasLeft ? item.resumePosition : Duration.zero),
-        tracks: previous == null ? tracks : _carryTracks(previous, item),
+        tracks: _findTracks(item, picked: tracks, previous: previous),
         maxBitrate: limit.chosen,
         measuredBitrate: limit.measured,
         entryId: entry.id,
@@ -662,6 +730,27 @@ class QueuePlayer {
       state.value = QueuePlayerState(phase: QueuePhase.failed, item: entry.item, failure: error);
     }
   }
+
+  /// What was picked for this video comes first, then what was chosen for its series, then what the last video had.
+  TrackChoice _findTracks(BaseItemDto item, {required TrackChoice picked, PlaybackState? previous}) {
+    final other = previous == null ? picked : _carryTracks(previous, item);
+    final source = _findVersion(item, other.sourceId);
+    if (source == null) {
+      return other;
+    }
+
+    final recalled = recallTracks(item, source);
+    final hasSubtitle = picked.subtitleIndex == null && recalled.subtitleIndex != null;
+    return TrackChoice(
+      sourceId: other.sourceId,
+      audioIndex: picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex,
+      subtitleIndex: hasSubtitle ? recalled.subtitleIndex : other.subtitleIndex,
+      secondSubtitleIndex: hasSubtitle ? recalled.secondSubtitleIndex : other.secondSubtitleIndex,
+    );
+  }
+
+  static MediaSourceInfo? _findVersion(BaseItemDto item, String? sourceId) =>
+      item.mediaSources.where((source) => source.id == sourceId).firstOrNull ?? findOwnVersion(item);
 
   /// What was chosen for the last video goes for this one too, as far as the person's settings say so.
   TrackChoice _carryTracks(PlaybackState previous, BaseItemDto item) {

@@ -394,7 +394,7 @@ class RemoteCommands {
 
   Future<void> _selectAudio(int? index) async {
     if (_isOpen && _playback.state.value.audioStreams.any((stream) => stream.index == index)) {
-      await _playback.selectAudio(index!);
+      await _player.selectAudio(index!);
     }
   }
 
@@ -405,7 +405,7 @@ class RemoteCommands {
 
     final isKnown = _playback.state.value.subtitleStreams.any((stream) => stream.index == index);
     if (index < 0 || isKnown) {
-      await _playback.selectSubtitle(isKnown ? index : null);
+      await _player.selectSubtitle(isKnown ? index : null);
     }
   }
 

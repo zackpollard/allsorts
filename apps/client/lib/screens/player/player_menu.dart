@@ -113,7 +113,7 @@ class PlayerMenu {
       options: trackOptions(_state.audioStreams),
     );
     if (choice != null) {
-      await _playback.selectAudio(choice.value);
+      await _player.selectAudio(choice.value);
     }
   }
 
@@ -140,7 +140,7 @@ class PlayerMenu {
     );
     switch (choice?.value) {
       case final int index:
-        await _playback.selectSubtitle(index == noSubtitles ? null : index);
+        await _player.selectSubtitle(index == noSubtitles ? null : index);
       case _SubtitleStep.second when context.mounted:
         await _chooseSecondSubtitles(context);
       case _SubtitleStep.search when context.mounted:
@@ -169,7 +169,7 @@ class PlayerMenu {
       ],
     );
     if (choice != null) {
-      await _playback.selectSecondSubtitle(choice.value == noSubtitles ? null : choice.value);
+      await _player.selectSecondSubtitle(choice.value == noSubtitles ? null : choice.value);
     }
   }
 

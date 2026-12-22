@@ -90,7 +90,7 @@ class _DetailsViewState extends State<_DetailsView> {
   int _request = 0;
   Timer? _retry;
 
-  /// Null leaves the choice to the server, which knows this person's languages.
+  /// Null leaves the choice to what was chosen for the series, or else to the server, which knows this person's languages.
   int? _audioIndex;
   int? _subtitleIndex;
   String? _seasonId;
@@ -307,8 +307,10 @@ class _DetailsViewState extends State<_DetailsView> {
 
     final audio = widget.details.tracks(MediaStreamType.audio);
     final subtitles = widget.details.tracks(MediaStreamType.subtitle);
-    final audioIndex = _audioIndex ?? widget.details.source?.defaultAudioStreamIndex;
-    final subtitleIndex = _subtitleIndex ?? widget.details.source?.defaultSubtitleStreamIndex ?? noSubtitles;
+    final source = widget.details.source;
+    final recalled = source == null ? const TrackChoice() : _session.player.recallTracks(_item, source);
+    final audioIndex = _audioIndex ?? recalled.audioIndex ?? source?.defaultAudioStreamIndex;
+    final subtitleIndex = _subtitleIndex ?? recalled.subtitleIndex ?? source?.defaultSubtitleStreamIndex ?? noSubtitles;
     return [
       if (_hasVersions)
         _choice(

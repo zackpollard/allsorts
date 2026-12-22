@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -9,6 +10,7 @@ import 'music/loudness.dart';
 import 'observable.dart';
 import 'playback/player.dart';
 import 'playback/still_watching.dart';
+import 'playback/track_memory.dart';
 import 'ports.dart';
 
 /// One choice that survives a restart. Unreadable values fall back to the initial one.
@@ -189,6 +191,18 @@ class PersonPreferences {
         read: (json) => json is List ? [...json.whereType<String>()] : null,
         write: (terms) => terms,
       ),
+      _seriesTracks = Setting.json(
+        store,
+        '$accountId/series_tracks',
+        initial: const {},
+        read: (json) => json is Map<String, Object?>
+            ? {
+                for (final MapEntry(:key, :value) in json.entries)
+                  if (value is Map<String, Object?>) key: SeriesTracks.fromJson(value),
+              }
+            : null,
+        write: (all) => all.map((id, tracks) => MapEntry(id, tracks.toJson())),
+      ),
       _segmentActions = {
         for (final type in segmentTypes)
           type: Setting.choice(
@@ -261,6 +275,21 @@ class PersonPreferences {
 
   void rememberSearch(String term) =>
       searches.value = [term, ...searches.value.where((other) => other != term)].take(searchHistoryLimit).toList();
+
+  /// By the ID of the series, the one chosen for last at the end.
+  final Setting<Map<String, SeriesTracks>> _seriesTracks;
+
+  /// What was chosen by hand for a series.
+  SeriesTracks tracksOfSeries(String id) => _seriesTracks.value[id] ?? const SeriesTracks();
+
+  void rememberTracks(String seriesId, SeriesTracks tracks) {
+    final others = {..._seriesTracks.value}..remove(seriesId);
+    _seriesTracks.value = {
+      for (final MapEntry(:key, :value) in others.entries.skip(max(0, others.length + 1 - seriesMemoryLimit)))
+        key: value,
+      seriesId: tracks,
+    };
+  }
 
   Setting<FilterChoices> listChoices(String list) => Setting.json(
     _store,
