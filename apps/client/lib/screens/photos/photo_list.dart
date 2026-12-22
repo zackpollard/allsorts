@@ -16,6 +16,7 @@ import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
+import '../play_item.dart';
 import 'photo_grid.dart';
 import 'photo_viewer.dart';
 
@@ -185,22 +186,13 @@ class _PhotoListState extends State<PhotoList> {
     ),
   );
 
-  Future<void> _playVideos({bool isShuffled = false}) async {
-    final logger = ServicesScope.of(context).logger;
-    try {
-      final videos = await _photos.getVideos(_query, isShuffled: isShuffled);
-      if (mounted) {
-        await _session.player.playAll(videos);
-      }
-    } on Exception catch (error, stack) {
-      logger.error('Could not find the videos', error, stack);
-    }
-  }
+  void _playVideos({bool isShuffled = false}) =>
+      unawaited(playLineup(context, _photos.getVideos(_query, isShuffled: isShuffled).then(Lineup.new)));
 
   List<RowAction> _actions() => [
     if (_isVideos) ...[
-      RowAction(label: t('play_all'), icon: AppIcons.play, onSelect: () => unawaited(_playVideos())),
-      RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(_playVideos(isShuffled: true))),
+      RowAction(label: t('play_all'), icon: AppIcons.play, onSelect: _playVideos),
+      RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => _playVideos(isShuffled: true)),
     ] else ...[
       RowAction(label: t('slideshow'), icon: AppIcons.slideshow, onSelect: _startShow),
       RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => _startShow(isShuffled: true)),

@@ -172,6 +172,36 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says why the videos cannot be played', (tester) async {
+      final ctx = await openLibrary(tester);
+      await ctx.press([up, up, right, right, right]);
+      ctx.server.answers['GET /Items'] = const ServerUnreachable('');
+
+      await ctx.press([down, up, select]);
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('plays no videos over what someone opened before they were found', (tester) async {
+      final server = PhotoServer();
+      final ctx = await openLibrary(tester, server: server);
+      await ctx.press([up, up, right, right, right]);
+      final held = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = held;
+      await ctx.press([down, up, select]);
+      final videos = server.answer(ctx.server.requests.last);
+      await ctx.press([right, right, select]);
+      expect(find.text('Newest first'), findsOneWidget);
+
+      held.complete(videos);
+      await ctx.settle();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('keeps the highlight through a reload, also when the list got shorter', (tester) async {
       final server = PhotoServer();
       final ctx = await openLibrary(tester, server: server);
