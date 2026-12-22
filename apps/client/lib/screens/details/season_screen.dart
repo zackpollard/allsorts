@@ -93,6 +93,7 @@ class _SeasonViewState extends State<_SeasonView> {
       theme: season,
       actions: _actions(season),
       actionsNode: _actionsNode,
+      onPlay: () => playWithKey(context, season),
       rowsNode: _rowsNode,
       isAutofocused: widget.episodes.isEmpty,
       rows: widget.episodes.isEmpty

@@ -19,6 +19,7 @@ class SplitPage extends StatelessWidget {
     required this.actionsNode,
     required this.rows,
     required this.rowsNode,
+    this.onPlay,
     this.kicker,
     this.theme,
     this.isAutofocused = false,
@@ -35,6 +36,9 @@ class SplitPage extends StatelessWidget {
   final String facts;
   final List<RowAction> actions;
   final FocusNode actionsNode;
+
+  /// For the play key on the actions. The rows have their own. Returns whether it was used.
+  final bool Function()? onPlay;
   final Widget rows;
   final FocusNode rowsNode;
 
@@ -50,6 +54,8 @@ class SplitPage extends StatelessWidget {
         actionsNode.requestFocus();
       case RemoteKey.right when actionsNode.hasFocus && rowsNode.context != null:
         rowsNode.requestFocus();
+      case RemoteKey.play || RemoteKey.playPause when actionsNode.hasFocus && !press.isRepeat:
+        return onPlay?.call() ?? false;
       case _:
         return false;
     }

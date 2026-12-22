@@ -156,6 +156,17 @@ class _DetailsViewState extends State<_DetailsView> {
     ),
   );
 
+  /// The same as the button to play.
+  bool _onPlayKey() {
+    final target = _target;
+    if (target == null || !_session.player.isIdle) {
+      return playWithKey(context, _item);
+    }
+
+    _play(target.item, from: target.position);
+    return true;
+  }
+
   Future<void> _playTrailers() => playLineup(context, _session.details.getTrailers(_item.id!).then(Lineup.new));
 
   /// What the play button starts, and where the server keeps how far it was watched.
@@ -437,6 +448,7 @@ class _DetailsViewState extends State<_DetailsView> {
     theme: _item,
     heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
     canOpenHeading: hasAbout(_item),
+    onPlay: _onPlayKey,
     actions: _actions(),
     choices: _choices(),
     sections: _sections(),

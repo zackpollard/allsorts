@@ -5,6 +5,7 @@ import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -96,7 +97,7 @@ void main() {
       expect(find.text('Audio: French one'), findsOneWidget);
       await ctx.press([right, select, down, select]);
       expect(find.text('Subtitles: Dutch'), findsOneWidget);
-      await ctx.press([up, select]);
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
 
       expect(_lastPlan(ctx, 'm1'), containsPair('AudioStreamIndex', 2));
       expect(_lastPlan(ctx, 'm1'), containsPair('SubtitleStreamIndex', 3));

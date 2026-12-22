@@ -79,6 +79,7 @@ class _CollectionView extends StatelessWidget {
       theme: collection,
       heading: (node) => DetailsHeading(item: collection, focusNode: node),
       canOpenHeading: hasAbout(collection),
+      onPlay: () => playWithKey(context, collection),
       actions: [
         if (!_isEmpty && canPlayItem(context, collection)) ...[
           RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, collection))),

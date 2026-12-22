@@ -251,6 +251,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
       ].join(' · '),
       actions: _actions(),
       actionsNode: _actionsNode,
+      onPlay: () => playWithKey(context, widget.playlist),
       rowsNode: _rowsNode,
       isAutofocused: _total == 0,
       rows: _total == 0

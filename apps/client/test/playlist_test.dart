@@ -1,6 +1,7 @@
 import 'package:client/components/row_list.dart';
 import 'package:client/screens/details/playlist_screen.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -45,6 +46,15 @@ void main() {
 
     expect(find.byType(PlayerScreen), findsOneWidget);
     expect((ctx.server.to('/Sessions/Playing').single.body! as Map<String, Object?>)['ItemId'], 'm2');
+    await ctx.finish();
+  });
+
+  testWidgets('plays from the start with the play key on the buttons', (tester) async {
+    final ctx = await _open(tester);
+
+    await ctx.press([down, left, LogicalKeyboardKey.mediaPlayPause]);
+
+    expect((ctx.server.to('/Sessions/Playing').single.body! as Map<String, Object?>)['ItemId'], 'm1');
     await ctx.finish();
   });
 
