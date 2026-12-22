@@ -47,7 +47,7 @@ class MusicListView extends StatefulWidget {
   final MusicQuery query;
   final String? title;
 
-  /// What all of this belongs to, such as a genre. Play then plays that.
+  /// What all of this belongs to, such as a genre. Unless these are songs themselves, Play then plays that.
   final BaseItemDto? whole;
 
   /// Where focus goes when coming from the navigation above.
@@ -145,20 +145,17 @@ class _MusicListViewState extends State<MusicListView> {
     _choices?.value = const FilterChoices();
   }
 
+  /// A list of songs plays as it is on screen, also when it is narrowed down.
   void _play() {
     final music = _session.music;
-    if (widget.whole case final BaseItemDto whole) {
-      unawaited(music.play(whole));
-    } else if (_kind == MusicKind.songs) {
-      unawaited(music.playFrom(_items, 0));
-    }
+    unawaited(_kind == MusicKind.songs ? music.playFrom(_items, 0) : music.play(widget.whole!));
   }
 
   void _shuffle() {
     final music = _session.music;
     unawaited(switch (widget.whole) {
+      _ when _kind == MusicKind.songs => music.playShuffled(_query),
       final BaseItemDto whole => music.play(whole, isShuffled: true),
-      null when _kind == MusicKind.songs => music.playShuffled(_query),
       null => music.playShuffled(MusicQuery(MusicKind.songs, parentId: _query.parentId)),
     });
   }

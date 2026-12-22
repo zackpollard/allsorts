@@ -348,6 +348,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('plays and shuffles only the songs that a list is narrowed down to', (tester) async {
+      final ctx = await _openPage(tester, const {'Id': 'ar1', 'Name': 'Ada', 'Type': 'MusicArtist'});
+      await ctx.press([right, right, right, select]);
+      final all = ctx.server.answers['GET /Items']! as Object? Function(ApiRequest);
+      ctx.server.answers['GET /Items'] = (ApiRequest request) =>
+          request.uri.queryParameters.containsKey('filters') ? newPage([newSong(2)]) : all(request);
+      await ctx.chooseTool('Filter');
+      await ctx.press([select, select]);
+      await ctx.back();
+      await ctx.back();
+      expect(shownSongs(tester), ['Song 2']);
+
+      await ctx.chooseTool('Shuffle');
+      expect(_lastList(ctx, 'Audio')['filters'], 'IsFavorite');
+      await ctx.back();
+      await ctx.chooseTool('Play');
+
+      expect(ctx.session.player.queue.state.value.entries.map((entry) => entry.item.id), ['s2']);
+      await ctx.finish();
+    });
+
     testWidgets('selecting an album in a row opens it', (tester) async {
       final ctx = await _openPage(tester, const {'Id': 'ar1', 'Name': 'Ada', 'Type': 'MusicArtist'});
 
