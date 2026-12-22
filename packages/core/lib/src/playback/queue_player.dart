@@ -449,6 +449,9 @@ class QueuePlayer {
     state.value = QueuePlayerState(phase: QueuePhase.loading, item: entry.item);
     // The previous item must not run on, or even end, while the next one loads.
     final stopped = playback.stop();
+    if (isPaused) {
+      unawaited(playback.pause());
+    }
     if (_profile.policy?.enableMediaPlayback == false) {
       // The server itself does not check this.
       state.value = QueuePlayerState(phase: QueuePhase.failed, item: entry.item, failure: const PlaybackNotAllowed());
@@ -486,6 +489,9 @@ class QueuePlayer {
         return;
       }
 
+      if (item.isHeard && !isMusicExpected) {
+        await playback.pause();
+      }
       playback.setPictureShape(_device.pictureShape.value);
       await playback.start(
         item,
@@ -494,7 +500,6 @@ class QueuePlayer {
         maxBitrate: limit.chosen,
         measuredBitrate: limit.measured,
         entryId: entry.id,
-        isPaused: isPaused || (item.isHeard && !isMusicExpected),
       );
       if (attempt == _attempt) {
         await Future.wait([_loadSegments(), _loadChapters()]);

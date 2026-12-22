@@ -1,4 +1,5 @@
-import 'package:client/scope.dart';
+import 'dart:async';
+
 import 'package:client/screens/player/timeline.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -114,25 +115,18 @@ void main() {
     final scrubber = Scrubber(player: session.player, profile: session.profile);
     final focus = FocusNode();
     addTearDown(focus.dispose);
-    await tester.pumpWidget(
-      ServicesScope(
-        services: ctx.services,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Center(
-            child: Timeline(
-              player: session.player,
-              scrubber: scrubber,
-              focusNode: focus,
-              programme: (
-                start: DateTime(now.year, now.month, now.day, 20, 15),
-                end: DateTime(now.year, now.month, now.day, 21, 45),
-              ),
-            ),
-          ),
-        ),
+    final timeline = Timeline(
+      player: session.player,
+      scrubber: scrubber,
+      focusNode: focus,
+      programme: (
+        start: DateTime(now.year, now.month, now.day, 20, 15),
+        end: DateTime(now.year, now.month, now.day, 21, 45),
       ),
     );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(navigator.push(PageRouteBuilder<void>(pageBuilder: (_, _, _) => Center(child: timeline))));
+    await tester.pumpAndSettle();
 
     expect(find.text('20:15'), findsOneWidget);
     expect(find.text('21:45'), findsOneWidget);

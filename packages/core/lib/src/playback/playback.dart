@@ -219,7 +219,6 @@ class Playback {
     int? maxBitrate,
     int? measuredBitrate,
     String? entryId,
-    bool isPaused = false,
   }) async {
     final attempt = ++_attempt;
     // Closed first, so that the last report still describes the previous item.
@@ -239,7 +238,6 @@ class Playback {
     _canLowerQuality = true;
     _patience = stallLimit;
     _cutAt = null;
-    _isPauseWanted = isPaused;
     _entryId = entryId;
     position.value = reach.value = from;
     subtitleOffset.value = Duration.zero;
@@ -555,10 +553,15 @@ class Playback {
     }
   }
 
+  /// Pausing from here on is meant for what comes next.
   Future<void> stop() async {
     _attempt++;
+    _isPauseWanted = false;
     _set(phase: PlaybackPhase.stopped);
-    await _close();
+    final closing = _close();
+    // The last report has the place by now.
+    position.value = reach.value = Duration.zero;
+    await closing;
   }
 
   /// Follows the player's position, subtitles, stalls and progress reports.

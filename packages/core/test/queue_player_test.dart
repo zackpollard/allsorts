@@ -393,6 +393,61 @@ void main() {
     });
   });
 
+  group('while the next one loads', () {
+    /// A minute into the first episode, someone presses Next. The server takes its time.
+    Future<(TestContext, Completer<Object?>)> goOn({bool isPaused = false}) async {
+      final ctx = TestContext();
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e2']) BaseItemDto(newItem(id)),
+      ]);
+      await ctx.playUpTo(const Duration(minutes: 1));
+      if (isPaused) {
+        await ctx.sut.pause();
+      }
+      final hold = Completer<Object?>();
+      ctx.server.answers['GET /Items/e2'] = hold;
+      unawaited(ctx.sut.next());
+      await pumpEventQueue();
+      return (ctx, hold);
+    }
+
+    test('pausing holds for it', () async {
+      final (ctx, hold) = await goOn();
+
+      await ctx.sut.togglePause();
+      hold.complete(newItem('e2'));
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e2', PlaybackPhase.paused));
+    });
+
+    test('it plays all the same when the one before was paused', () async {
+      final (ctx, hold) = await goOn(isPaused: true);
+
+      hold.complete(newItem('e2'));
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.sut.playback.state.value.phase), ('e2', PlaybackPhase.playing));
+    });
+
+    test('Previous goes back to the one before', () async {
+      final (ctx, _) = await goOn();
+      expect(ctx.sut.playback.position.value, Duration.zero);
+
+      await ctx.sut.previous();
+
+      expect(ctx.sut.queue.state.value.current?.item.id, 'e1');
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('the server still hears how far the one before got', () async {
+      final (ctx, _) = await goOn();
+
+      final stopped = ctx.server.to('/Sessions/Playing/Stopped').single.body! as Map<String, Object?>;
+      expect(stopped['PositionTicks'], const Duration(minutes: 1).inTicks);
+    });
+  });
+
   group('the choices someone made', () {
     const tracks = [
       {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'eng'},
