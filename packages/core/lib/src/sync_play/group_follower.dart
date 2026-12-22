@@ -78,6 +78,7 @@ class GroupFollower {
   List<void Function()> _stops = const [];
   PlayQueueUpdate? _queue;
   final _items = <String, BaseItemDto>{};
+  Future<void>? _learning;
   (String, TrackChoice)? _tracks;
 
   /// The entry the group is at, and the one that is open here.
@@ -300,11 +301,20 @@ class GroupFollower {
   void _load() {
     _forgetVideo();
     _isShowing = true;
-    final entry = _player.queue.state.value.current!;
+    var entry = _player.queue.state.value.current!;
     _run((isStale) async {
       if (_canReuse(entry)) {
         await _playback.pause();
       } else {
+        if (entry.item.type == null) {
+          // Only then is it known whether this is a video or a song.
+          await _learning;
+          if (isStale()) {
+            return;
+          }
+
+          entry = _player.queue.state.value.current!;
+        }
         final tracks = _tracks?.$1 == entry.item.id ? _tracks!.$2 : const TrackChoice();
         unawaited(_player.openPaused(from: _place, tracks: tracks));
       }
@@ -655,7 +665,7 @@ class GroupFollower {
 
   void _adopt() {
     _showQueue();
-    unawaited(_learnNames());
+    _learning = _learnNames();
   }
 
   void _showQueue() {
@@ -690,7 +700,7 @@ class GroupFollower {
       _logger.error('Could not look up the queue of the group', error, stack);
       return;
     }
-    if (unknown.isNotEmpty && identical(update.json, _queue?.json) && _isShowing) {
+    if (unknown.isNotEmpty && _isShowing) {
       _showQueue();
     }
   }

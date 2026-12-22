@@ -510,6 +510,34 @@ void main() {
       expect(ctx.player.queue.state.value.after!.item.name, 'Film a');
     });
 
+    check('is opened only once it is known what it is', (ctx) async {
+      final details = Completer<Object?>();
+      ctx.server.answers['GET /Items'] = details;
+      final shown = <BaseItemKind?>{};
+      ctx.player.state.listen((state) => state.phase == QueuePhase.idle ? null : shown.add(state.item?.type));
+
+      await ctx.enter();
+      await ctx.queue(['a1']);
+      expect(ctx.player.isIdle, isTrue);
+      await ctx.queue(['a1', 'b1'], reason: 'Queue');
+      details.complete({
+        'Items': [_film('a'), _film('b')],
+      });
+      await ctx.time.settle();
+
+      expect(shown, {BaseItemKind.movie});
+      expect(ctx.lastTo('Ready'), containsPair('PlaylistItemId', 'a1'));
+    });
+
+    check('is opened all the same when nobody can say what it is', (ctx) async {
+      ctx.server.answers['GET /Items'] = 500;
+
+      await ctx.enter();
+      await ctx.queue(['a1']);
+
+      expect(ctx.player.playback.state.value.item!.id, 'a');
+    });
+
     check('is not replaced by an older one', (ctx) async {
       await ctx.enter();
       await ctx.queue(['b1'], stamp: 9);
