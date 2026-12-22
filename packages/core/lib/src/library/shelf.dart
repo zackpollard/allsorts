@@ -7,6 +7,7 @@ import '../observable.dart';
 import '../ports.dart';
 import 'item_query.dart';
 import 'library_change.dart';
+import 'paged_list.dart';
 
 /// What a row is about, for its title and the shape of its cards.
 enum ShelfKind {
@@ -40,6 +41,23 @@ enum ShelfKind {
 
   /// All of one kind, such as films. [Shelf.all] says which.
   itemKind,
+
+  // What there is besides the library.
+  notInLibrary,
+  waitingRequests,
+  ownRequests,
+  trending,
+  popularFilms,
+  upcomingFilms,
+  filmGenres,
+  studios,
+  popularSeries,
+  upcomingSeries,
+  seriesGenres,
+  networks,
+
+  /// One that whoever runs the service for requests made. [Shelf.name] is its title.
+  outsideRow,
 }
 
 /// A row of items that loads by itself.
@@ -53,6 +71,7 @@ class Shelf {
     this.view,
     this.subject,
     this.all,
+    this.whole,
     this.programmes,
     this.limit,
     this.day,
@@ -71,6 +90,7 @@ class Shelf {
       view = null,
       subject = null,
       all = null,
+      whole = null,
       programmes = null,
       limit = null,
       isLazy = false;
@@ -89,6 +109,9 @@ class Shelf {
 
   /// The whole list this row shows the start of.
   final ItemQuery? all;
+
+  /// The same for titles that are not from our library.
+  final PagedList<BaseItemDto> Function()? whole;
 
   /// The list of programmes this row shows the start of.
   final ProgrammeShelf? programmes;
@@ -186,6 +209,19 @@ class Shelf {
       ShelfKind.itemKind when !all!.filters.contains(ItemFilter.isFavorite) => isShown || change.isContent,
       ShelfKind.recordings || ShelfKind.recorded || ShelfKind.day || ShelfKind.pinned => isShown || change.isContent,
       ShelfKind.recordingFolders => change.isContent,
+      ShelfKind.notInLibrary ||
+      ShelfKind.waitingRequests ||
+      ShelfKind.ownRequests ||
+      ShelfKind.trending ||
+      ShelfKind.popularFilms ||
+      ShelfKind.upcomingFilms ||
+      ShelfKind.filmGenres ||
+      ShelfKind.studios ||
+      ShelfKind.popularSeries ||
+      ShelfKind.upcomingSeries ||
+      ShelfKind.seriesGenres ||
+      ShelfKind.networks ||
+      ShelfKind.outsideRow => false,
       // Anything watched or marked could belong here now.
       _ => true,
     };

@@ -154,13 +154,26 @@ class _ShelvesViewState extends State<ShelvesView> {
           );
   }
 
-  Section _section(Shelf shelf) => shelf.kind == ShelfKind.libraryButtons
+  static bool _isStrip(ShelfKind kind) => switch (kind) {
+    ShelfKind.libraryButtons ||
+    ShelfKind.filmGenres ||
+    ShelfKind.studios ||
+    ShelfKind.seriesGenres ||
+    ShelfKind.networks => true,
+    _ => false,
+  };
+
+  Section _section(Shelf shelf) => _isStrip(shelf.kind)
       ? buttonSection(
           id: shelf.id,
           title: describeShelf(shelf, today: _today),
           actions: [
-            for (final view in shelf.items.value!)
-              RowAction(label: view.name ?? '', icon: iconOf(view), onSelect: () => _open(view)),
+            for (final item in shelf.items.value!)
+              RowAction(
+                label: item.name ?? '',
+                icon: item.isOutside ? null : iconOf(item),
+                onSelect: () => _open(item),
+              ),
           ],
         )
       : Section(
@@ -326,9 +339,21 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
     ShelfKind.directedBy => t('directed_by', {'names': shelf.name ?? ''}),
     ShelfKind.starring => t('starring', name),
     ShelfKind.suggestions => t('suggestions'),
-    ShelfKind.genre || ShelfKind.pinned => shelf.name ?? '',
+    ShelfKind.genre || ShelfKind.pinned || ShelfKind.outsideRow => shelf.name ?? '',
     ShelfKind.day => describeDay(shelf.day!, today: today),
     ShelfKind.itemKind => describeKind(shelf.all!.kinds.first),
+    ShelfKind.notInLibrary => t('not_in_library'),
+    ShelfKind.waitingRequests => t('waiting_for_approval'),
+    ShelfKind.ownRequests => t('your_requests'),
+    ShelfKind.trending => t('trending'),
+    ShelfKind.popularFilms => t('popular_films'),
+    ShelfKind.upcomingFilms => t('upcoming_films'),
+    ShelfKind.filmGenres => t('film_genres'),
+    ShelfKind.studios => t('studios'),
+    ShelfKind.popularSeries => t('popular_series'),
+    ShelfKind.upcomingSeries => t('upcoming_series'),
+    ShelfKind.seriesGenres => t('series_genres'),
+    ShelfKind.networks => t('networks'),
   };
 }
 
@@ -364,7 +389,16 @@ CardShape shapeOf(Shelf shelf) => switch (shelf.kind) {
   ShelfKind.directedBy ||
   ShelfKind.starring ||
   ShelfKind.suggestions ||
-  ShelfKind.genre => CardShape.poster,
+  ShelfKind.genre ||
+  ShelfKind.notInLibrary ||
+  ShelfKind.waitingRequests ||
+  ShelfKind.ownRequests ||
+  ShelfKind.trending ||
+  ShelfKind.popularFilms ||
+  ShelfKind.upcomingFilms ||
+  ShelfKind.popularSeries ||
+  ShelfKind.upcomingSeries ||
+  ShelfKind.outsideRow => CardShape.poster,
   ShelfKind.latest => switch (shelf.view?.collectionType) {
     CollectionType.music || CollectionType.homevideos || CollectionType.photos => CardShape.square,
     CollectionType.musicvideos => CardShape.wide,

@@ -1,0 +1,132 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'outside_item.dart';
+
+/// How it stands with a title or a season, in one quality.
+enum Standing { free, declined, failed, waiting, approved, loading, partlyThere, there, blocked }
+
+enum RequestStatus { waiting, approved, declined, failed, finished }
+
+/// How far a download is. Without [progress] nobody knows.
+typedef Download = ({double? progress, Duration? timeLeft, int episodes, bool isStuck});
+
+class TitleRequest {
+  const TitleRequest({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.is4k,
+    required this.askerId,
+    required this.askerName,
+    required this.askedAt,
+    required this.changedAt,
+    this.seasons = const [],
+  });
+
+  final int id;
+  final OutsideRef title;
+  final RequestStatus status;
+  final bool is4k;
+
+  /// Not the id on our server.
+  final int askerId;
+  final String askerName;
+  final DateTime askedAt;
+
+  /// When it was decided, or arrived.
+  final DateTime changedAt;
+  final List<int> seasons;
+}
+
+/// How it stands with a title in one quality, as far as the last answer said. Lists say less than the page of a title:
+/// they leave [requests] and [seasons] empty.
+class Report {
+  const Report({
+    this.standing = Standing.free,
+    this.download,
+    this.requests = const [],
+    this.seasons = const {},
+    this.isNamed = false,
+  });
+
+  final Standing standing;
+  final Download? download;
+
+  /// Newest first, of everybody.
+  final List<TitleRequest> requests;
+
+  /// By number. A season that is missing here is free.
+  final Map<int, Standing> seasons;
+
+  /// Whether the service knows which item of our server it is.
+  final bool isNamed;
+}
+
+/// A line in a list of requests.
+typedef RequestEntry = ({TitleRequest request, Report report});
+
+/// A card, and how it stands with it.
+typedef OutsideCard = ({BaseItemDto item, Report report});
+
+/// Everything the page of a title shows.
+class OutsideTitle {
+  const OutsideTitle({
+    required this.item,
+    this.normal = const Report(),
+    this.in4k = const Report(),
+    this.seasons = const [],
+    this.collection,
+    this.canBeFetched = true,
+    this.inLibrary,
+  });
+
+  /// Filled the way the server fills its own, with cast, genres and trailers.
+  final BaseItemDto item;
+  final Report normal;
+  final Report in4k;
+
+  /// Those that can exist on this server: with episodes, and specials only where it takes them. Specials come last.
+  final List<BaseItemDto> seasons;
+
+  /// The number of the collection a film belongs to.
+  final int? collection;
+
+  /// Sonarr finds a series only by its number at TheTVDB.
+  final bool canBeFetched;
+
+  /// Our own item, when this person can see it. Its page opens instead.
+  final BaseItemDto? inLibrary;
+
+  Report report({required bool is4k}) => is4k ? in4k : normal;
+
+  /// The seasons that can be asked for.
+  List<int> openSeasons({required bool is4k}) => [
+    for (final season in seasons)
+      if (_isOpen(report(is4k: is4k).seasons[season.indexNumber])) season.indexNumber!,
+  ];
+
+  static bool _isOpen(Standing? standing) =>
+      standing == null || standing == Standing.free || standing == Standing.declined;
+}
+
+/// How much more someone may ask for: films, or seasons.
+class Allowance {
+  const Allowance({this.limit, this.used = 0, this.days, this.nextOn});
+
+  /// Null for as many as they like.
+  final int? limit;
+  final int used;
+
+  /// Over how many days it is counted, back from now. Null for ever.
+  final int? days;
+
+  /// When it is used up, the day the next one is possible.
+  final DateTime? nextOn;
+
+  int? get left => switch (limit) {
+    null => null,
+    final limit => used < limit ? limit - used : 0,
+  };
+
+  bool allows(int count) => left == null || count <= left!;
+}

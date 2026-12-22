@@ -99,6 +99,19 @@ void main() {
       });
     }
 
+    test('of what is elsewhere has nothing to do with the library', () async {
+      var loads = 0;
+      final sut = newShelf('a', kind: ShelfKind.notInLibrary, () async {
+        loads++;
+        return [newItem('tmdb-film-1')];
+      });
+      await sut.ensure();
+
+      await sut.refresh(const LibraryChange.anything());
+
+      expect(loads, 1);
+    });
+
     test('has nothing to renew before anyone got there', () async {
       var loads = 0;
       final sut = newShelf('a', isLazy: true, () async {

@@ -1,0 +1,93 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('OutsideTitle', () {
+    test('only seasons that nobody has or wants can be asked for, in each quality', () {
+      final sut = OutsideTitle(
+        item: const BaseItemDto({}),
+        seasons: [for (var number = 1; number <= 9; number++) BaseItemDto.of(indexNumber: number)],
+        normal: Report(seasons: {for (final standing in Standing.values) standing.index + 1: standing}),
+        in4k: const Report(seasons: {1: Standing.there}),
+      );
+
+      expect(sut.openSeasons(is4k: false), [Standing.free.index + 1, Standing.declined.index + 1]);
+      expect(sut.openSeasons(is4k: true), [2, 3, 4, 5, 6, 7, 8, 9]);
+    });
+  });
+
+  group('Allowance', () {
+    for (final (allowance, left, allows) in [
+      (const Allowance(used: 40), null, true),
+      (const Allowance(limit: 5, used: 2), 3, true),
+      (const Allowance(limit: 5, used: 4), 1, false),
+      (const Allowance(limit: 5, used: 5), 0, false),
+      // Whoever runs the service lowered the limit since.
+      (const Allowance(limit: 2, used: 5), 0, false),
+    ]) {
+      test('${allowance.used} of ${allowance.limit} leaves $left', () {
+        expect(allowance.left, left);
+        expect(allowance.allows(2), allows);
+      });
+    }
+  });
+
+  group('SeerrPerson', () {
+    const admin = 2, manage = 16, ask = 32, see = 16384;
+    for (final (permissions, asks, asks4k) in [
+      (0, const <OutsideKind>{}, const <OutsideKind>{}),
+      (admin, const {OutsideKind.film, OutsideKind.series}, const {OutsideKind.film, OutsideKind.series}),
+      (ask, const {OutsideKind.film, OutsideKind.series}, const <OutsideKind>{}),
+      (262144, const {OutsideKind.film}, const <OutsideKind>{}),
+      (524288, const {OutsideKind.series}, const <OutsideKind>{}),
+      (ask | 1024, const {OutsideKind.film, OutsideKind.series}, const {OutsideKind.film, OutsideKind.series}),
+      (2048, const <OutsideKind>{}, const {OutsideKind.film}),
+      (4096, const <OutsideKind>{}, const {OutsideKind.series}),
+      // Deciding is not asking.
+      (manage, const <OutsideKind>{}, const <OutsideKind>{}),
+    ]) {
+      test('$permissions may ask for $asks, and in 4K for $asks4k', () {
+        final sut = SeerrPerson(id: 1, serverUserId: null, permissions: permissions);
+
+        expect({...OutsideKind.values.where(sut.canAsk)}, asks);
+        expect({...OutsideKind.values.where((kind) => sut.canAsk(kind, is4k: true))}, asks4k);
+      });
+    }
+
+    for (final (permissions, films, films4k, series, series4k) in [
+      (ask, false, false, false, false),
+      (admin, true, true, true, true),
+      (manage, true, true, true, true),
+      (128, true, false, true, false),
+      (256, true, false, false, false),
+      (512, false, false, true, false),
+      (32768, false, true, false, true),
+      (65536, false, true, false, false),
+      (131072, false, false, false, true),
+    ]) {
+      test('$permissions is approved at once: $films, $films4k, $series, $series4k', () {
+        final sut = SeerrPerson(id: 1, serverUserId: null, permissions: permissions);
+
+        expect(sut.isApprovedAtOnce(OutsideKind.film), films);
+        expect(sut.isApprovedAtOnce(OutsideKind.film, is4k: true), films4k);
+        expect(sut.isApprovedAtOnce(OutsideKind.series), series);
+        expect(sut.isApprovedAtOnce(OutsideKind.series, is4k: true), series4k);
+      });
+    }
+
+    for (final (permissions, decides, sees) in [
+      (ask, false, false),
+      (see, false, true),
+      (manage, true, true),
+      (admin, true, true),
+    ]) {
+      test('$permissions decides: $decides, sees others: $sees', () {
+        final sut = SeerrPerson(id: 1, serverUserId: null, permissions: permissions);
+
+        expect(sut.canDecide, decides);
+        expect(sut.canSeeOthers, sees);
+      });
+    }
+  });
+}
