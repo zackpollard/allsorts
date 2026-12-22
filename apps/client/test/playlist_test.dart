@@ -141,6 +141,83 @@ void main() {
     await ctx.finish();
   });
 
+  group('an entry selected while the server is still moving it', () {
+    /// Moves the first of three to the end, and selects it before the server has [answered] that.
+    Future<TestContext> playMoved(WidgetTester tester, Completer<Object?> answered, {required bool isMusic}) async {
+      final order = [1, 2, 3];
+      final prefix = isMusic ? 's' : 'm';
+      final ctx = await TestContext.onPageOf(
+        tester,
+        {..._playlist, if (isMusic) 'MediaType': 'Audio'},
+        {
+          ...MusicServer(songs: 5).all()..remove('GET /Items/Latest'),
+          'GET /Playlists/list/Users/u1': const {'UserId': 'u1', 'CanEdit': true},
+          'GET /Playlists/list/Users': const <Object?>[],
+          'GET /Playlists/list/Items': (ApiRequest _) =>
+              newPage([for (final i in order) isMusic ? newSong(i) : newFilm(i)], total: order.length),
+          'GET /Playlists/list': (ApiRequest _) => {
+            'ItemIds': [for (final i in order) '$prefix$i'],
+          },
+          'POST /Playlists/list/Items/${prefix}1/Move/2': answered,
+        },
+      );
+      unawaited(answered.future.then((_) => order..setAll(0, [2, 3, 1]), onError: (_) => order));
+      await ctx.hold(select);
+      await ctx.choose('Move');
+      await ctx.press([down, down, select]);
+      await ctx.press([select]);
+      return ctx;
+    }
+
+    List<String?> queued(TestContext ctx) => [
+      for (final entry in ctx.session.player.queue.state.value.entries) entry.item.id,
+    ];
+
+    String? playing(TestContext ctx) => ctx.session.player.state.value.item?.id;
+
+    for (final isMusic in [true, false]) {
+      final what = isMusic ? 'song' : 'film';
+      final id = isMusic ? 's1' : 'm1';
+
+      testWidgets('plays once it is there, in the new order: a $what', (tester) async {
+        final moving = Completer<Object?>();
+        final ctx = await playMoved(tester, moving, isMusic: isMusic);
+        expect(playing(ctx), isNull);
+
+        moving.complete(const <String, Object?>{});
+        await ctx.settle();
+
+        expect(playing(ctx), id);
+        expect(queued(ctx), isMusic ? ['s2', 's3', 's1'] : ['m2', 'm3', 'm1']);
+        await ctx.finish();
+      });
+
+      testWidgets('plays where it was when the server refuses: a $what', (tester) async {
+        final moving = Completer<Object?>();
+        final ctx = await playMoved(tester, moving, isMusic: isMusic);
+
+        moving.completeError(const RequestRejected(403, ''));
+        await ctx.settle();
+
+        expect(playing(ctx), id);
+        expect(queued(ctx), isMusic ? ['s1', 's2', 's3'] : ['m1', 'm2', 'm3']);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('plays no more after someone has left', (tester) async {
+      final moving = Completer<Object?>();
+      final ctx = await playMoved(tester, moving, isMusic: true);
+
+      await ctx.back();
+      moving.complete(const <String, Object?>{});
+      await ctx.settle();
+
+      expect(playing(ctx), isNull);
+      await ctx.finish();
+    });
+  });
+
   testWidgets('moves nothing when someone else changed the list meanwhile', (tester) async {
     final films = [1, 2, 3];
     final ctx = await _open(tester, films: films);

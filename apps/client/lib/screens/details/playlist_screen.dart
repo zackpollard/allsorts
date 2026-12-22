@@ -101,6 +101,9 @@ class _PlaylistViewState extends State<_PlaylistView> {
   int _index = 0;
   _Move? _move;
 
+  /// Set while the server moves an entry. Until then the list only looks as if that were done.
+  Completer<void>? _placing;
+
   String get _id => widget.playlist.id!;
 
   int get _total => widget.entries.total ?? 0;
@@ -120,8 +123,14 @@ class _PlaylistViewState extends State<_PlaylistView> {
     // Someone else changed the playlist, so the entry may not be where it was taken from.
     final isSame = _isMoving && old.entries[_move!.from]?.id == widget.entries[_move!.from]?.id;
     if (!isSame) {
-      _move = null;
+      _endMove();
     }
+  }
+
+  void _endMove() {
+    _move = null;
+    _placing?.complete();
+    _placing = null;
   }
 
   @override
@@ -176,7 +185,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
 
   void _cancelMove() => setState(() {
     _index = _move?.from ?? _index;
-    _move = null;
+    _endMove();
   });
 
   Future<void> _drop() {
@@ -189,6 +198,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
     final playlists = SessionScope.of(context).playlists;
     final itemId = widget.entries[from]!.id!;
     widget.onHighlight(to);
+    _placing = Completer();
     setState(() {
       _index = to;
       _move = (from: from, to: to, isDropped: true);
@@ -199,13 +209,31 @@ class _PlaylistViewState extends State<_PlaylistView> {
     }
   }
 
-  void _onSelect(int index) => _isMoving ? unawaited(_drop()) : _playFrom(index);
+  void _onSelect(int index) => unawaited(_isMoving ? _drop() : _playFrom(index));
 
-  void _playFrom(int index) {
+  Future<void> _playFrom(int index) async {
     final Session(:music, :lineups) = SessionScope.of(context);
-    unawaited(
-      _isMusic ? music.playFrom(widget.entries, index) : playLineup(context, lineups.inPlaylist(_id, index: index)),
-    );
+    final place = _placing == null ? index : await _findPlaced(index);
+    if (place != null && mounted) {
+      await (_isMusic
+          ? music.playFrom(widget.entries, place)
+          : playLineup(context, lineups.inPlaylist(_id, index: place)));
+    }
+  }
+
+  /// Where the entry shown at [index] is once the server is done moving. Null when someone went elsewhere or chose
+  /// something else meanwhile.
+  Future<int?> _findPlaced(int index) async {
+    final player = SessionScope.of(context).player;
+    final page = ModalRoute.of(context);
+    final asked = player.ask();
+    final id = _entryAt(index)?.id;
+    await _placing!.future;
+    if (!mounted || asked != player.asked.value || !(page?.isCurrent ?? true)) {
+      return null;
+    }
+
+    return widget.entries[index]?.id == id ? index : widget.entries.find((entry) => entry.id == id, near: index);
   }
 
   bool _onPlayKey(int index) {
@@ -213,7 +241,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
       return false;
     }
 
-    _playFrom(index);
+    unawaited(_playFrom(index));
     return true;
   }
 
