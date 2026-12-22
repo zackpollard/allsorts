@@ -62,6 +62,7 @@ export 'src/playback/languages.dart';
 export 'src/playback/offers.dart';
 export 'src/playback/planner.dart';
 export 'src/playback/playback.dart';
+export 'src/playback/playback_director.dart';
 export 'src/playback/play_queue.dart';
 export 'src/playback/player.dart';
 export 'src/playback/queue_player.dart';

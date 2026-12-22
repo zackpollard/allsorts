@@ -22,6 +22,18 @@ class PlayerException implements Exception {
   String toString() => 'Player failed: $reason';
 }
 
+/// How loud the player is within what the device is set to.
+class PlaybackVolume {
+  const PlaybackVolume({this.level = highest, this.isMuted = false});
+
+  static const highest = 100;
+
+  final int level;
+  final bool isMuted;
+
+  double get factor => isMuted ? 0 : level / highest;
+}
+
 /// Plays one stream. Closing it at any time makes calls still waiting on it fail.
 abstract interface class PlayerSession {
   Stream<PlayerEvent> get events;

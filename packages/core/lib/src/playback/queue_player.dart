@@ -16,6 +16,7 @@ import 'connection.dart';
 import 'offers.dart';
 import 'play_queue.dart';
 import 'playback.dart';
+import 'playback_director.dart';
 import 'player.dart';
 import 'still_watching.dart';
 import 'track_memory.dart';
@@ -88,7 +89,7 @@ class QueuePlayer {
        _logger = logger,
        _now = now ?? DateTime.now {
     playback.state.listen(_onPlayback);
-    queue.state.listen((_) => _onQueue());
+    queue.state.listen(_onQueue);
     person.loudness.listen((_) => unawaited(_applyLoudness()));
   }
 
@@ -104,6 +105,7 @@ class QueuePlayer {
   final DateTime Function() _now;
 
   final state = Observable(const QueuePlayerState());
+  QueueState _reported = const QueueState();
 
   /// What could be passed over right now, such as the intro. Taking it up is [acceptOffer].
   final offer = Observable<Offer?>(null);
@@ -115,6 +117,9 @@ class QueuePlayer {
 
   /// Every request to play takes a new number. Work that finds its number is old gives up.
   int _attempt = 0;
+
+  /// Counts what was asked for, because a [director] is asked only after looking up what comes next.
+  int _requests = 0;
   Duration _from = Duration.zero;
   TrackChoice _tracks = const TrackChoice();
 
@@ -150,51 +155,89 @@ class QueuePlayer {
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
 
+  /// Who decides about playing while it is not the viewer alone. Null when it is.
+  PlaybackDirector? get director => queue.director;
+
+  set director(PlaybackDirector? director) {
+    queue.director = director;
+    if (director != null) {
+      unawaited(playback.setSpeed(1));
+    }
+  }
+
   /// Plays an item, followed by whatever belongs after it, such as later episodes.
   Future<void> play(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) async {
+    if (director != null) {
+      final request = ++_requests;
+      final following = await _getFollowing(item);
+      return request == _requests ? playAll([item, ...following], from: from, tracks: tracks) : null;
+    }
+
     _stillWatching.begin();
     queue.replace([item]);
     final entry = queue.state.value.current;
     _earliestId = entry?.id;
     final started = _open(from: from, tracks: tracks, isFirst: true);
     unawaited(_addEpisodeBefore(entry!));
-    try {
-      final following = await _library.getFollowing(item);
-      if (queue.state.value.entries.contains(entry)) {
-        queue.add(following);
-      }
-    } on Exception catch (error, stack) {
-      _logger.error('Could not find out what comes next', error, stack);
+    final following = await _getFollowing(item);
+    if (following.isNotEmpty && queue.state.value.entries.contains(entry)) {
+      queue.add(following);
     }
     await started;
+  }
+
+  Future<List<BaseItemDto>> _getFollowing(BaseItemDto item) async {
+    try {
+      return await _library.getFollowing(item);
+    } on Exception catch (error, stack) {
+      _logger.error('Could not find out what comes next', error, stack);
+      return const [];
+    }
   }
 
   Future<void> playAll(
     List<BaseItemDto> items, {
     int start = 0,
     Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
     bool isShuffled = false,
   }) async {
     if (items.isEmpty) {
       return;
     }
 
+    _requests++;
+    if (director case final PlaybackDirector director) {
+      await director.play(items, start: start, from: from, tracks: tracks);
+      return isShuffled ? director.setOrder(PlaybackOrder.shuffle) : null;
+    }
+
     _stillWatching.begin();
     queue.replace(items, start: start, isShuffled: isShuffled);
-    await _open(from: from, isFirst: true);
+    await _open(from: from, tracks: tracks, isFirst: true);
   }
+
+  /// For a [director]: opens what the queue is at, and waits there to be started.
+  Future<void> openPaused({required Duration from, TrackChoice tracks = const TrackChoice()}) =>
+      _open(from: from, tracks: tracks, isPaused: true);
 
   // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
   // what the viewer asked for.
-  Future<void> unpause() => playback.play();
+  Future<void> unpause() => director?.unpause() ?? playback.play();
 
-  Future<void> pause() => playback.pause();
+  Future<void> pause() => director?.pause() ?? playback.pause();
 
-  Future<void> togglePause() => playback.togglePause();
+  Future<void> togglePause() {
+    if (director == null) {
+      return playback.togglePause();
+    }
 
-  Future<void> seekTo(Duration position) => playback.seekTo(position);
+    return playback.state.value.phase == PlaybackPhase.playing ? pause() : unpause();
+  }
 
-  Future<void> seekBy(Duration offset) => playback.seekBy(offset);
+  Future<void> seekTo(Duration position) => director?.seekTo(position) ?? playback.seekTo(position);
+
+  Future<void> seekBy(Duration offset) => seekTo(playback.position.value + offset);
 
   Future<void> next() {
     if (state.value.isAskingToGoOn) {
@@ -207,13 +250,17 @@ class QueuePlayer {
   Future<void> previous() async {
     final before = queue.state.value.before;
     if (before == null || playback.position.value > restartLimit) {
-      return playback.seekTo(Duration.zero);
+      return seekTo(Duration.zero);
     }
 
     await goTo(before);
   }
 
   Future<void> goTo(QueueEntry? entry) async {
+    if (director case final PlaybackDirector director when entry != null) {
+      return director.goTo(entry);
+    }
+
     final isAfterIntros = _isIntro(queue.state.value.current) && !_isIntro(entry);
     if (!queue.goTo(entry)) {
       return;
@@ -250,7 +297,10 @@ class QueuePlayer {
     }
   }
 
-  Future<void> setSpeed(double speed) => playback.setSpeed(speed);
+  /// A [director] keeps everyone at the same place, and so at the same speed.
+  bool get canSetSpeed => director == null;
+
+  Future<void> setSpeed(double speed) async => canSetSpeed ? await playback.setSpeed(speed) : null;
 
   void setPictureShape(PictureShape shape) {
     _device.pictureShape.value = shape;
@@ -293,6 +343,8 @@ class QueuePlayer {
     queue.clear();
     _wholeIds.clear();
     await playback.stop();
+    // Someone with only the TV's own remote could not undo what a phone did to the sound.
+    playback.volume.value = const PlaybackVolume();
   }
 
   /// The TV takes the player away from hidden apps, so give it back in good order.
@@ -326,7 +378,7 @@ class QueuePlayer {
 
   Future<void> _applyLoudness() async {
     if (state.value.item case final BaseItemDto item) {
-      await playback.setVolume(volumeOf(item, _person.loudness.value));
+      await playback.setLoudness(volumeOf(item, _person.loudness.value));
     }
   }
 
@@ -341,6 +393,7 @@ class QueuePlayer {
     TrackChoice tracks = const TrackChoice(),
     PlaybackState? previous,
     bool isFirst = false,
+    bool isPaused = false,
   }) async {
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
@@ -395,6 +448,7 @@ class QueuePlayer {
         maxBitrate: limit.chosen,
         measuredBitrate: limit.measured,
         entryId: entry.id,
+        isPaused: isPaused,
       );
       if (attempt == _attempt) {
         await Future.wait([_loadSegments(), _loadChapters()]);
@@ -513,6 +567,7 @@ class QueuePlayer {
       duration: playing.duration,
       isEpisode: playing.item?.type == BaseItemKind.episode,
       next: _findNextOffer(playing),
+      isShared: director != null,
     );
     offer.value = found;
     if (skipped != null) {
@@ -532,7 +587,7 @@ class QueuePlayer {
   }
 
   /// Whether the next episode starts without being asked for.
-  bool get _isMovingOnAlone => _profile.isAutoplayOn.value && !_stillWatching.isDue;
+  bool get _isMovingOnAlone => director != null || (_profile.isAutoplayOn.value && !_stillWatching.isDue);
 
   Future<void> _pass(Segment segment) {
     final isClosing = segment.isLastOf(playback.state.value.duration);
@@ -557,10 +612,11 @@ class QueuePlayer {
     }
   }
 
-  /// One song that cannot be played does not end the music. Several in a row do.
+  /// One song that cannot be played does not end the music. Several in a row do. A [director] may
+  /// have others who can play it.
   bool _passOver() {
     final after = queue.state.value.after;
-    if (!_isHeard || after == null || ++_brokenSongs >= brokenSongLimit) {
+    if (director != null || !_isHeard || after == null || ++_brokenSongs >= brokenSongLimit) {
       return false;
     }
 
@@ -568,10 +624,29 @@ class QueuePlayer {
     return true;
   }
 
+  /// Remotes on other devices show how the queue plays, so tell them when that changes.
+  void _onQueue(QueueState queue) {
+    final isSameEntry = queue.current != null && queue.current?.id == _reported.current?.id;
+    _reported = queue;
+    if (isSameEntry && state.value.phase == QueuePhase.open) {
+      playback.report();
+    }
+
+    // The announced one may be taken out of the queue.
+    final isOver = queue.current == _ended && queue.after == null;
+    if (state.value.phase == QueuePhase.upNext && isOver) {
+      unawaited(stop());
+    }
+  }
+
   void _onEnded() {
     final next = queue.state.value.next;
     final wasOffered = offer.value is NextOffer;
     offer.value = null;
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.onEnded());
+    }
+
     if (next == null) {
       unawaited(stop());
       return;
@@ -592,14 +667,6 @@ class QueuePlayer {
       secondsLeft: isAutomatic ? _countdown.inSeconds : null,
       isAskingToGoOn: _profile.isAutoplayOn.value && !isAutomatic,
     );
-  }
-
-  /// The announced one may be taken out of the queue.
-  void _onQueue() {
-    final isOver = queue.state.value.current == _ended && queue.state.value.after == null;
-    if (state.value.phase == QueuePhase.upNext && isOver) {
-      unawaited(stop());
-    }
   }
 
   /// Episodes are worth a pause. Songs, and the parts of one film, run on.

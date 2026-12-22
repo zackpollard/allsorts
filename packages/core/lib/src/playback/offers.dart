@@ -73,12 +73,14 @@ class OfferWatch {
   /// Puts away what is offered now. The next episode is then not offered again during this video.
   void dismiss(Offer offer) => offer is NextOffer ? _isNextHidden = true : _isSkipHidden = true;
 
-  /// What to offer at this position, or what to pass over without asking.
+  /// What to offer at this position, or what to pass over without asking. While others are
+  /// watching too, nobody's settings skip for everyone, so [isShared] only offers.
   ({Offer? offer, Segment? skipped}) follow(
     Duration position, {
     required Duration duration,
     required bool isEpisode,
     NextOffer? next,
+    bool isShared = false,
   }) {
     final found = _segments.where((segment) => segment.contains(position)).lastOrNull;
     final last = _last;
@@ -89,7 +91,7 @@ class OfferWatch {
     _last = position;
 
     final action = found == null ? SegmentAction.none : _person.segmentAction(found.type).value;
-    if (hasEntered && action == SegmentAction.skip && found.end - found.start >= shortestSkip) {
+    if (hasEntered && !isShared && action == SegmentAction.skip && found.end - found.start >= shortestSkip) {
       return (offer: null, skipped: found);
     }
 

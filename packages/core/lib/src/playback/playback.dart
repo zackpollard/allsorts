@@ -126,6 +126,7 @@ class Playback {
 
   /// How much earlier the subtitles come than their file says. Negative makes them later.
   final subtitleOffset = Observable(Duration.zero);
+  final volume = Observable(const PlaybackVolume());
   final _notices = StreamController<PlaybackNotice>.broadcast();
 
   /// Things worth a short message while playback carries on.
@@ -163,7 +164,7 @@ class Playback {
   String? _earlyFailure;
 
   String? _entryId;
-  double _volume = 1;
+  double _loudness = 1;
 
   /// Streams the server is getting ready, also for videos that were left meanwhile.
   final _preparing = <Future<void>>{};
@@ -183,6 +184,7 @@ class Playback {
     int? maxBitrate,
     int? measuredBitrate,
     String? entryId,
+    bool isPaused = false,
   }) async {
     final attempt = ++_attempt;
     // Closed first, so that the last report still describes the previous item.
@@ -199,7 +201,7 @@ class Playback {
     _measuredBitrate = measuredBitrate;
     _stallBitrate = null;
     _canLowerQuality = true;
-    _isPauseWanted = false;
+    _isPauseWanted = isPaused;
     _entryId = entryId;
     position.value = reach.value = from;
     subtitleOffset.value = Duration.zero;
@@ -433,15 +435,23 @@ class Playback {
     return _open();
   }
 
-  Future<void> retry() => _open();
+  Future<void> setVolume(PlaybackVolume next) async {
+    volume.value = next;
+    await _applyVolume();
+    _reportProgress();
+  }
 
-  /// Holds for what plays now and for everything after it.
-  Future<void> setVolume(double volume) async {
-    if (volume != _volume) {
-      _volume = volume;
-      await _command((session) => session.setVolume(volume));
+  /// How far to turn down what plays now, so that it is as loud as everything else.
+  Future<void> setLoudness(double loudness) async {
+    if (loudness != _loudness) {
+      _loudness = loudness;
+      await _applyVolume();
     }
   }
+
+  Future<void> _applyVolume() => _command((session) => session.setVolume(volume.value.factor * _loudness));
+
+  Future<void> retry() => _open();
 
   /// Gives the player back to the device while the app is out of sight. [play] carries on from here.
   Future<void> suspend() async {
@@ -578,8 +588,8 @@ class Playback {
         return;
       }
 
-      if (_volume < 1) {
-        await _command((session) => session.setVolume(_volume));
+      if (volume.value.factor * _loudness < 1) {
+        await _applyVolume();
       }
       final needsTrack = plan.method == PlayMethod.directPlay && state.value.audioStreams.length > 1;
       if (needsTrack && !await _pickAudioTrack(session) && !isStale()) {
@@ -960,6 +970,9 @@ class Playback {
     }
   }
 
+  /// Tells the server now, for a change that others see and that is not a change to playing itself.
+  void report() => _reportProgress();
+
   void _reportProgressWhenDue() {
     if (_now().difference(_reportedAt ?? _now()) >= progressReportInterval) {
       _reportProgress();
@@ -986,6 +999,7 @@ class Playback {
     subtitleIndex: state.value.subtitleIndex,
     canSeek: canSeek,
     isLeftEarly: _isLeftEarly,
+    volume: volume.value,
   );
 
   /// Someone who had watched all of it before has still done so.

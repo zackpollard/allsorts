@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../observable.dart';
+import 'playback_director.dart';
 
 class QueueEntry {
   const QueueEntry({required this.id, required this.item});
@@ -44,6 +46,9 @@ class PlayQueue {
 
   final Random _random;
   final state = Observable(const QueueState());
+
+  /// While set, the queue is not ours to change. Changes are asked for, and arrive through [adopt].
+  PlaybackDirector? director;
   int _names = 0;
   bool _isAdopted = false;
 
@@ -69,10 +74,22 @@ class PlayQueue {
     _set(entries: _ordered, index: index, repeat: repeat, order: order);
   }
 
-  void add(List<BaseItemDto> items) => _append(_name(items));
+  void add(List<BaseItemDto> items) {
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.add(items, isNext: false));
+    }
 
-  /// Plays right after the current one, also when shuffled. Returns the new entries.
+    _append(_name(items));
+  }
+
+  /// Plays right after the current one, also when shuffled. Returns the new entries, of which a
+  /// [director] knows nothing yet.
   List<QueueEntry> addNext(List<BaseItemDto> items) {
+    if (director case final PlaybackDirector director) {
+      unawaited(director.add(items, isNext: true));
+      return const [];
+    }
+
     final current = state.value.current;
     final added = _name(items);
     if (current == null) {
@@ -112,6 +129,10 @@ class PlayQueue {
 
   /// The one playing stays. Skip it to be rid of it.
   void remove(String id) {
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.remove(id));
+    }
+
     final current = state.value.current;
     if (current == null || current.id == id) {
       return;
@@ -123,6 +144,10 @@ class PlayQueue {
 
   /// Takes away everything but the one playing.
   void keepCurrent() {
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.keepCurrent());
+    }
+
     if (state.value.current case final QueueEntry current) {
       _ordered = [current];
       _keep(current, _ordered);
@@ -130,6 +155,10 @@ class PlayQueue {
   }
 
   void move(String id, int to) {
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.move(id, to));
+    }
+
     final entries = [...state.value.entries];
     final from = entries.indexWhere((entry) => entry.id == id);
     final current = state.value.current;
@@ -154,10 +183,20 @@ class PlayQueue {
     return true;
   }
 
-  void setRepeat(RepeatMode repeat) => _set(repeat: repeat);
+  void setRepeat(RepeatMode repeat) {
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.setRepeat(repeat));
+    }
+
+    _set(repeat: repeat);
+  }
 
   /// When shuffled the one playing comes first, then the rest in a new order.
   void setOrder(PlaybackOrder order) {
+    if (director case final PlaybackDirector director) {
+      return unawaited(director.setOrder(order));
+    }
+
     final current = state.value.current;
     if (current == null || order == state.value.order) {
       return;

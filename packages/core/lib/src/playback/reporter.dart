@@ -5,6 +5,7 @@ import '../library/item_facts.dart';
 import '../ports.dart';
 import 'planner.dart';
 import 'play_queue.dart';
+import 'player.dart';
 
 class PlaybackSnapshot {
   const PlaybackSnapshot({
@@ -17,6 +18,7 @@ class PlaybackSnapshot {
     this.entryId,
     this.canSeek = true,
     this.isLeftEarly = false,
+    this.volume = const PlaybackVolume(),
   });
 
   /// Of a stream that nobody watched.
@@ -27,7 +29,8 @@ class PlaybackSnapshot {
       audioIndex = null,
       subtitleIndex = null,
       canSeek = false,
-      isLeftEarly = false;
+      isLeftEarly = false,
+      volume = const PlaybackVolume();
 
   final String itemId;
 
@@ -39,6 +42,7 @@ class PlaybackSnapshot {
   final int? audioIndex;
   final int? subtitleIndex;
   final bool canSeek;
+  final PlaybackVolume volume;
 
   /// Stopped before the end of a video whose length the server does not know yet.
   final bool isLeftEarly;
@@ -121,6 +125,8 @@ class PlaybackReporter {
       subtitleStreamIndex: snapshot.subtitleIndex ?? noSubtitles,
       isPaused: snapshot.isPaused,
       canSeek: snapshot.canSeek,
+      volumeLevel: snapshot.volume.level,
+      isMuted: snapshot.volume.isMuted,
       repeatMode: queue.repeat,
       playbackOrder: queue.order,
       nowPlayingQueue: isNewQueue
