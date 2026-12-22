@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/screens/details/person_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +61,24 @@ void main() {
     await ctx.press([down, right]);
     final focused = tester.widgetList<ItemCard>(find.byType(ItemCard)).singleWhere((card) => card.isFocused);
     expect(focused.item.id, 'm2');
+    await ctx.finish();
+  });
+
+  testWidgets('is there at once, and stays on the button when their films are found', (tester) async {
+    final ctx = await _open(tester);
+    final slow = ctx.server.answers['GET /Items'] = Completer<Object?>();
+    await ctx.press([select]);
+    expect(find.text('Born 5 March 1950'), findsOneWidget);
+    expect(find.text('Shuffle'), findsNothing);
+
+    slow.complete(newPage([newFilm(2)]));
+    await ctx.settle();
+    expect(find.text('Films'), findsOneWidget);
+    expect(find.text('Shuffle'), findsOneWidget);
+    ctx.server.answers['POST /UserFavoriteItems/p1'] = <String, Object?>{};
+    await ctx.press([select]);
+
+    expect(ctx.server.changes, ['POST /UserFavoriteItems/p1']);
     await ctx.finish();
   });
 

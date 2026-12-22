@@ -18,6 +18,7 @@ import '../../theme.dart';
 import '../attempt.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
+import '../play_item.dart';
 import 'details_heading.dart';
 import 'details_page.dart';
 import 'related_sections.dart';
@@ -32,18 +33,20 @@ class PersonScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
+    final revision = session.library.revision;
     return ColoredBox(
       color: Palette.background,
       child: LoadView(
-        reloadOn: session.library.revision,
-        load: () async {
-          final [person as BaseItemDto, work as List<Work>] = await Future.wait<Object>([
-            session.library.getItem(personId),
-            session.people.getWork(personId),
-          ]);
-          return _PersonView(person: person, work: work);
-        },
-        builder: (context, view) => view,
+        reloadOn: revision,
+        load: () => session.library.getItem(personId),
+        // In a large library it takes a while to find everything someone is in.
+        builder: (context, person) => LoadView(
+          reloadOn: revision,
+          load: () => session.people.getWork(personId),
+          placeholder: _PersonView(person: person, work: const []),
+          onFailure: (_, _, _) => _PersonView(person: person, work: const []),
+          builder: (_, work) => _PersonView(person: person, work: work),
+        ),
       ),
     );
   }
@@ -71,6 +74,12 @@ class _PersonView extends StatelessWidget {
           onSelect: () =>
               unawaited(attempt(context, () => library.setFavorite(person.id!, isFavorite: !person.isFavorite))),
         ),
+        if (work.isNotEmpty && canPlayItem(context, person))
+          RowAction(
+            label: t('shuffle'),
+            icon: AppIcons.shuffle,
+            onSelect: () => unawaited(shuffleItem(context, person)),
+          ),
         RowAction(
           label: t('more'),
           icon: AppIcons.more,
