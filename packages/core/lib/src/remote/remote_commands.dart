@@ -388,14 +388,17 @@ class RemoteCommands {
     await _playback.setVolume(volume);
   }
 
+  /// What has ended would start again with another track or quality, where nothing on screen shows it.
+  bool get _isOpen => _player.state.value.phase == QueuePhase.open;
+
   Future<void> _selectAudio(int? index) async {
-    if (_playback.state.value.audioStreams.any((stream) => stream.index == index)) {
+    if (_isOpen && _playback.state.value.audioStreams.any((stream) => stream.index == index)) {
       await _playback.selectAudio(index!);
     }
   }
 
   Future<void> _selectSubtitle(int? index) async {
-    if (index == null || _player.isIdle) {
+    if (index == null || !_isOpen) {
       return;
     }
 
@@ -406,7 +409,7 @@ class RemoteCommands {
   }
 
   Future<void> _setQuality(int? bitrate) async {
-    if (!_player.isIdle) {
+    if (_isOpen) {
       await _player.setQuality(bitrate == null || bitrate <= 0 ? null : bitrate);
     }
   }

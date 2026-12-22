@@ -429,6 +429,38 @@ void main() {
     ]);
   });
 
+  test('what is over is not opened again by a change to it', () async {
+    final ctx = await _newContext();
+    final film = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+    final source = {
+      ...(film['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
+      'MediaStreams': [
+        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac'},
+        {'Type': 'Audio', 'Index': 2, 'Codec': 'ac3'},
+      ],
+    };
+    ctx.server.answers['GET /Items/e1'] = {
+      ...film,
+      'MediaSources': [source],
+    };
+    ctx.server.answers['POST /Items/e1/PlaybackInfo'] = {
+      'PlaySessionId': 'e1',
+      'MediaSources': [source],
+    };
+    await ctx.play({
+      'ItemIds': ['e1'],
+      'AudioStreamIndex': 1,
+    });
+    await ctx.control('Stop');
+
+    await ctx.obey('SetAudioStreamIndex', {'Index': '2'});
+    await ctx.obey('SetSubtitleStreamIndex', {'Index': '-1'});
+    await ctx.obey('SetMaxStreamingBitrate', {'Bitrate': '8000000'});
+
+    expect(ctx.playing.player.sessions, hasLength(1));
+    expect(ctx.state.phase, PlaybackPhase.stopped);
+  });
+
   test('nothing playing means nothing to control', () async {
     final ctx = await _newContext();
 
