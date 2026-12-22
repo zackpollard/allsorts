@@ -42,17 +42,34 @@ const _keys = {
 };
 
 class _PrintLogger implements Logger {
-  @override
-  void debug(String message) {}
+  final journal = Journal();
 
   @override
-  void error(String message, [Object? error, StackTrace? stack]) => stdout.writeln('APP ERROR $message: $error');
+  void debug(String message) => journal.add(message);
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) {
+    journal.add('ERROR $message: $error');
+    stdout.writeln('APP ERROR $message: $error');
+  }
+}
+
+/// Runs share the people of the test servers. What one chooses must not greet the next, so it stays here.
+class _AloneTransport implements ApiTransport {
+  const _AloneTransport(this._inner);
+
+  final ApiTransport _inner;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async =>
+      request.uri.path.endsWith('/DisplayPreferences/settings') ? const ApiResponse(403) : _inner.send(request);
 }
 
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
 /// CHOICES="display_size=largest" are settings of the person, by the names they are kept under.
+/// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
 /// `hide` and `show` leave the app and come back to it.
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs. Of a channel it loads the pieces like
@@ -68,7 +85,7 @@ void main() {
     final baseUrl = Uri.parse(state['url']! as String);
     // The server signs out whoever was there before with the same ID, such as another run at the same time.
     final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
-    final transport = IoTransport();
+    final ApiTransport transport = environment['FOLLOW'] == null ? _AloneTransport(IoTransport()) : IoTransport();
     final client = JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport);
 
     tester.view
@@ -80,11 +97,12 @@ void main() {
     final signedIn = await client.authentication.authenticateUserByName(
       body: AuthenticateUserByName.of(username: person, pw: password),
     );
+    final logger = _PrintLogger();
     late final Services services;
     services = Services(
       platform: LookPlatform(),
-      logger: _PrintLogger(),
-      journal: Journal(),
+      logger: logger,
+      journal: logger.journal,
       transport: transport,
       socketConnector: IoSocketConnector(),
       files: HttpFileReader(),
