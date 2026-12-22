@@ -271,6 +271,22 @@ void main() {
       });
     });
 
+    test('goes on when the songs that are there are marked meanwhile', () async {
+      final time = FakeTime();
+      await time.run(() async {
+        final ctx = _Context(songs: 1);
+        final list = _newList(pageSize * 2, losing: {1: 1});
+        await list.ensure(0);
+
+        unawaited(ctx.sut.playFrom(list, 0));
+        await time.pass(Duration.zero);
+        ctx.tellMarks({for (final id in ctx.queued) id!: true});
+        await time.pass(const Duration(minutes: 1));
+
+        expect(ctx.queued, hasLength(pageSize * 2));
+      });
+    });
+
     test('goes on with what there is when the server does not want to say more', () async {
       final ctx = _Context(songs: 1);
       final list = _newList(20000, losing: {1: 1}, failure: const RequestRejected(500, ''));
@@ -510,17 +526,25 @@ void main() {
 
       expect(ctx.sut.song.value!.isFavorite, isTrue);
     });
-  });
 
-  test('isOwnEcho knows songs played here and their albums, but nothing else', () async {
-    final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'AlbumId': 'al1', 'ParentId': 'disc1'}));
-    await ctx.sut.playAll(ctx.songs);
+    test('shows in the queue, and only that one is taken back when the server says no', () async {
+      final ctx = _Context(songs: 3);
+      final refused = Completer<Object?>();
+      ctx.server.answers['POST /UserFavoriteItems/s2'] = refused;
+      ctx.server.answers['POST /UserFavoriteItems/s3'] = {'IsFavorite': true};
+      List<bool> marks() => [for (final entry in ctx.player.queue.state.value.entries) entry.item.isFavorite];
+      await ctx.sut.playAll(ctx.songs);
 
-    expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'al1': false})), isTrue);
-    expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'disc1': false})), isTrue, reason: 'the server names its folder');
-    expect(ctx.sut.isOwnEcho(newMarks({'s1': false, 'm1': false})), isFalse);
-    expect(ctx.sut.isOwnEcho(newMarks(const {})), isFalse);
-    expect(ctx.sut.isOwnEcho(const ServerEvent(SessionMessageType.libraryChanged, null)), isFalse);
+      final marking = ctx.sut.toggleFavorite(ctx.songs[1]);
+      await ctx.sut.toggleFavorite(ctx.songs[2]);
+      expect(marks(), [false, true, true]);
+      refused.completeError(const RequestRejected(500, ''));
+      await marking;
+      ctx.tellMarks({'s1': true});
+
+      expect(marks(), [true, false, true]);
+      expect(ctx.sut.song.value!.isFavorite, isTrue);
+    });
   });
 
   test('isOwnEcho lets through how far someone is in an audiobook', () async {

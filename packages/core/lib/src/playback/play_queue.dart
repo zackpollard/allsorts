@@ -19,6 +19,13 @@ class QueueEntry {
   /// The same song can be in a queue twice, so entries have names of their own.
   final String id;
   final BaseItemDto item;
+
+  /// The same entry, also when more is known about its item by now.
+  @override
+  bool operator ==(Object other) => other is QueueEntry && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class QueueState {
@@ -193,6 +200,24 @@ class PlayQueue {
       _ordered = entries;
     }
     _keep(current, entries);
+  }
+
+  /// Takes in what became known about items since, such as who likes them. [change] returns the others as they are.
+  void update(BaseItemDto Function(BaseItemDto item) change) {
+    final changed = <String, QueueEntry>{};
+    for (final entry in _ordered) {
+      final item = change(entry.item);
+      if (!identical(item, entry.item)) {
+        changed[entry.id] = QueueEntry(id: entry.id, item: item);
+      }
+    }
+    if (changed.isEmpty) {
+      return;
+    }
+
+    List<QueueEntry> renew(List<QueueEntry> entries) => [for (final entry in entries) changed[entry.id] ?? entry];
+    _ordered = renew(_ordered);
+    _set(entries: renew(state.value.entries));
   }
 
   bool goTo(QueueEntry? entry) {

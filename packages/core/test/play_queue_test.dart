@@ -105,6 +105,21 @@ void main() {
     expect((_ids(sut), _current(sut)), ('dbc', 'c'));
   });
 
+  test('what is known about an item changes wherever it is, and nothing else does', () {
+    final sut = newSut('abca', start: 1)..setOrder(PlaybackOrder.shuffle);
+    final before = sut.state.value;
+
+    sut.update((item) => item.id == 'z' ? BaseItemDto({...item.json, 'Name': 'new'}) : item);
+    expect(sut.state.value, same(before));
+    sut
+      ..update((item) => item.id == 'a' ? BaseItemDto({...item.json, 'Name': 'new'}) : item)
+      ..setOrder(PlaybackOrder.defaultValue);
+
+    expect([for (final entry in sut.state.value.entries) entry.item.name], ['new', null, null, 'new']);
+    expect(sut.state.value.entries.first, isIn(before.entries), reason: 'it is still the same entry');
+    expect(_current(sut), 'b');
+  });
+
   test('the same item twice stays two entries', () {
     final sut = newSut('aa');
 

@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
+import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
 import 'music_menu.dart';
@@ -139,7 +140,7 @@ class _QueuePanelState extends State<QueuePanel> {
           ItemAction(label: t('move'), icon: AppIcons.move, onSelect: () => mounted ? _pickUp(entry) : null),
         if (!isCurrent)
           ItemAction(label: t('queue_remove'), icon: AppIcons.close, onSelect: () => _queue.remove(entry.id)),
-        favoriteAction(context, entry.item),
+        favoriteAction(context, entry.item, onSelect: () => SessionScope.of(context).music.toggleFavorite(entry.item)),
         ...wholeQueueActions(context),
       ],
     );

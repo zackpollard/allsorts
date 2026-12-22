@@ -125,12 +125,13 @@ ItemAction playedAction(BuildContext context, BaseItemDto item) {
   );
 }
 
-ItemAction favoriteAction(BuildContext context, BaseItemDto item) {
+/// [onSelect] is for what shows [item] without loading it again.
+ItemAction favoriteAction(BuildContext context, BaseItemDto item, {FutureOr<void> Function()? onSelect}) {
   final library = SessionScope.of(context).library;
   return ItemAction(
     label: t(item.isFavorite ? 'favorite_remove' : 'favorite_add'),
     icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-    onSelect: () => attempt(context, () => library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
+    onSelect: onSelect ?? () => attempt(context, () => library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
   );
 }
 

@@ -390,6 +390,29 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('shows a favourite at once, and lets it be taken back', (tester) async {
+      final ctx = await _listen(
+        tester,
+        answers: const {
+          'POST /UserFavoriteItems/s2': <String, Object?>{},
+          'DELETE /UserFavoriteItems/s2': <String, Object?>{},
+        },
+      );
+      await _use(ctx, _toQueue);
+      await ctx.press([up, up, down]);
+      await ctx.hold(select);
+
+      await ctx.choose('Add to favourites');
+      expect([for (final row in songRows(tester)) row.song!.isFavorite], [false, true, false]);
+      expect(focusedSong(tester), 'Song 2');
+      await ctx.hold(select);
+      await ctx.choose('Remove from favourites');
+
+      expect(ctx.server.changes, ['POST /UserFavoriteItems/s2', 'DELETE /UserFavoriteItems/s2']);
+      expect([for (final row in songRows(tester)) row.song!.isFavorite], [false, false, false]);
+      await ctx.finish();
+    });
+
     testWidgets('takes a song out, and stays where it was', (tester) async {
       final ctx = await _listen(tester, songs: 4);
       await _use(ctx, _toQueue);

@@ -68,7 +68,9 @@ class MusicPlayer {
   final isFetching = Observable(false);
 
   bool _isStopped = false;
-  int _marks = 0;
+
+  /// How often each song was marked here, because only the last time counts.
+  final _marks = <String?, int>{};
   BaseItemDto? _item;
   String? _entryId;
 
@@ -217,21 +219,21 @@ class MusicPlayer {
 
   Future<void> unpause() => hasFailed ? _player.retry() : _player.unpause();
 
-  /// Shows on [song] at once, and takes it back when the server says no.
-  Future<void> toggleFavorite() async {
-    final marked = song.value;
+  /// For a song in the queue, or [song]. Shows at once, and is taken back when the server says no.
+  Future<void> toggleFavorite([BaseItemDto? item]) async {
+    final marked = item ?? song.value;
     if (marked == null) {
       return;
     }
 
-    final mark = ++_marks;
+    final mark = _marks.update(marked.id, (count) => count + 1, ifAbsent: () => 1);
     final isFavorite = !marked.isFavorite;
     _setUserData(marked.id, {'IsFavorite': isFavorite});
     try {
       await _library.setFavorite(marked.id!, isFavorite: isFavorite);
     } on Exception catch (error, stack) {
       _logger.error('Could not mark the song', error, stack);
-      if (mark == _marks) {
+      if (mark == _marks[marked.id]) {
         _setUserData(marked.id, {'IsFavorite': !isFavorite});
       }
       _notices.add(MusicNotice.failed);
@@ -387,11 +389,16 @@ class MusicPlayer {
   }
 
   void _setUserData(String? id, Map<String, Object?> fields) {
-    if (song.value case final BaseItemDto current when current.id == id) {
-      song.value = BaseItemDto({
-        ...current.json,
-        'UserData': {...?current.userData?.json, ...fields},
-      });
+    BaseItemDto mark(BaseItemDto item) => item.id != id
+        ? item
+        : BaseItemDto({
+            ...item.json,
+            'UserData': {...?item.userData?.json, ...fields},
+          });
+
+    if (song.value case final BaseItemDto current) {
+      song.value = mark(current);
     }
+    _player.queue.update(mark);
   }
 }
