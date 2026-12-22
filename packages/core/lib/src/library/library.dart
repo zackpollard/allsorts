@@ -3,7 +3,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'filter_options.dart';
 import 'item_query.dart';
+import 'item_source.dart';
 import 'paged_list.dart';
 
 enum ShelfKind { continueWatching, nextUp, latest }
@@ -19,10 +21,12 @@ class Shelf {
 }
 
 class Library {
-  Library({required JellyfinClient client, required Logger logger}) : _client = client, _logger = logger;
+  Library({required JellyfinClient client, required Logger logger})
+    : _client = client,
+      _logger = logger,
+      _source = ItemSource(client);
 
   static const _images = [ImageType.primary, ImageType.backdrop, ImageType.thumb, ImageType.logo];
-  static const _notALetter = '#';
   static const _titleKinds = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.boxSet];
 
   /// Libraries this version can show. Music, books and photos follow later.
@@ -40,6 +44,7 @@ class Library {
 
   final JellyfinClient _client;
   final Logger _logger;
+  final ItemSource _source;
 
   /// Changes whenever something was watched or marked, so lists know to reload.
   final revision = Observable(0);
@@ -81,32 +86,12 @@ class Library {
     return [...loaded.where((shelf) => shelf.items.isNotEmpty)];
   }
 
-  PagedList<BaseItemDto> list(ItemQuery query) => PagedList(
-    pageSize: pageSize,
-    load: (start, limit) async {
-      final page = await _client.library.getItems(
-        parentId: query.parentId,
-        recursive: query.isRecursive,
-        includeItemTypes: _unlessEmpty(query.kinds),
-        // Folders come before what lies beside them.
-        sortBy: [if (!query.isRecursive) ItemSortBy.isFolder, ...query.sort.fields],
-        sortOrder: [if (!query.isRecursive) SortOrder.ascending, query.order ?? query.sort.order],
-        filters: _unlessEmpty(query.filters),
-        nameStartsWith: query.startsWith == _notALetter ? null : query.startsWith,
-        nameLessThan: query.startsWith == _notALetter ? 'A' : null,
-        genreIds: _unlessEmpty(query.genreIds),
-        studioIds: _unlessEmpty(query.studioIds),
-        personIds: _unlessEmpty(query.personIds),
-        artistIds: _unlessEmpty(query.artistIds),
-        albumArtistIds: _unlessEmpty(query.albumArtistIds),
-        enableImageTypes: _images,
-        imageTypeLimit: 1,
-        startIndex: start,
-        limit: limit,
-      );
-      return (items: page.items, total: page.totalRecordCount ?? page.items.length);
-    },
-  );
+  PagedList<BaseItemDto> list(ItemQuery query) => PagedList(pageSize: pageSize, load: _source.pages(query));
+
+  /// The whole list, or the start of it when it is too long to play.
+  Future<List<BaseItemDto>> getPlayable(ItemQuery query) => _source.getFirst(query, limit: queueLimit);
+
+  FilterOptions filterOptions(ItemQuery query) => FilterOptions(client: _client, query: query);
 
   /// Everything about one item, including its media versions.
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);
@@ -206,6 +191,4 @@ class Library {
     enableImageTypes: _images,
     imageTypeLimit: 1,
   );
-
-  List<T>? _unlessEmpty<T>(Iterable<T> values) => values.isEmpty ? null : [...values];
 }

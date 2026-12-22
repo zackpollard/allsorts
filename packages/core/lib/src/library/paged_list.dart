@@ -5,21 +5,28 @@ import '../observable.dart';
 
 typedef PageLoader<T> = Future<({List<T> items, int total})> Function(int start, int limit);
 
-/// A long list that loads the pages someone actually scrolls to.
+/// A long list that loads the pages someone actually scrolls to, and lets go of those left far behind.
 class PagedList<T> {
   PagedList({required PageLoader<T> load, required int pageSize}) : _load = load, _pageSize = pageSize;
 
+  /// For what is known already.
+  PagedList.of(List<T> items)
+    : this(pageSize: items.length + 1, load: (_, _) async => (items: items, total: items.length));
+
   final PageLoader<T> _load;
   final int _pageSize;
-  final _items = <int, T>{};
+  final _done = Future<void>.value();
 
-  /// Pages that are as new as they get. Others may still be here, until their new version arrives.
-  final _fresh = <int>{};
+  /// The page used last comes last.
+  final _pages = <int, List<T>>{};
 
-  /// Answers from before the last [refresh] do not count as fresh.
-  int _version = 0;
+  /// Pages that are shown until their new version arrives.
+  final _stale = <int>{};
   final _loading = <int, Future<void>>{};
   final _failed = <int>{};
+
+  /// Answers from before the last [refresh] come too late.
+  int _version = 0;
 
   /// Changes whenever a page arrives.
   final revision = Observable(0);
@@ -31,42 +38,47 @@ class PagedList<T> {
   Exception? get failure => _failure;
   Exception? _failure;
 
-  T? operator [](int index) => _items[index];
+  T? operator [](int index) => index < 0 ? null : _pages[index ~/ _pageSize]?.elementAtOrNull(index % _pageSize);
 
-  /// Loads everything again as it is drawn. What is on screen stays there until then.
-  void refresh() {
-    _fresh.clear();
-    _failed.clear();
-    _version++;
-    revision.value++;
+  /// Where something is now that was at [near] before the list changed. Null when it is gone or has moved far away.
+  int? find(bool Function(T item) test, {required int near}) {
+    final page = near ~/ _pageSize;
+    for (final candidate in [page, page - 1, page + 1]) {
+      final offset = _pages[candidate]?.indexWhere(test) ?? -1;
+      if (offset >= 0) {
+        return candidate * _pageSize + offset;
+      }
+    }
+    return null;
   }
 
-  /// Loads the page around [index] unless it is here, on its way, or has failed. Lists call
-  /// this whenever they draw, so a failed page has to wait for [retry].
-  Future<void> ensure(int index) async {
+  /// Loads the page around [index] unless it is here or has failed. Lists call this whenever they
+  /// draw, so a failed page has to wait for [retry].
+  Future<void> ensure(int index) {
     final page = index ~/ _pageSize;
     final isPastEnd = _total != null && index >= _total!;
-    if (index < 0 || isPastEnd || _fresh.contains(page) || _failed.contains(page)) {
-      return;
+    if (index < 0 || (isPastEnd && !_stale.contains(page))) {
+      return _done;
     }
 
-    await (_loading[page] ??= _loadPage(page));
+    _touch(page);
+    final isKnown = _pages.containsKey(page) && !_stale.contains(page);
+    return isKnown || _failed.contains(page) ? _done : _loading[page] ??= _loadPage(page, _version);
   }
 
-  Future<void> _loadPage(int page) async {
-    final version = _version;
+  Future<void> _loadPage(int page, int version) async {
     try {
       final result = await _load(page * _pageSize, _pageSize);
-      _total = result.total;
-      _failure = null;
-      for (final (offset, item) in result.items.indexed) {
-        _items[page * _pageSize + offset] = item;
+      if (version != _version) {
+        return;
       }
-      if (version == _version) {
-        _fresh.add(page);
-      }
-      _forgetFarFrom(page);
+
+      _receive(page, result.items, total: result.total);
     } on Exception catch (error) {
+      if (version != _version) {
+        return;
+      }
+
       _failure = error;
       _failed.add(page);
     }
@@ -74,18 +86,56 @@ class PagedList<T> {
     revision.value++;
   }
 
-  /// A list of thousands would fill the memory of a TV. What was dropped is loaded again on the way back.
-  void _forgetFarFrom(int page) {
-    if (_items.length <= keptPages * _pageSize) {
-      return;
-    }
-
-    _items.removeWhere((index, _) => (index ~/ _pageSize - page).abs() > keptPages ~/ 2);
-    _fresh.removeWhere((other) => (other - page).abs() > keptPages ~/ 2);
-  }
-
   Future<void> retry(int index) {
     _failed.remove(index ~/ _pageSize);
     return ensure(index);
+  }
+
+  /// The first [count], or all of them when there are fewer. Loads what is missing.
+  Future<List<T>> take(int count) async {
+    for (var start = 0; start < count && start < (_total ?? count); start += _pageSize) {
+      await retry(start);
+      if (_pages[start ~/ _pageSize] == null && _failure != null) {
+        throw _failure!;
+      }
+    }
+    return [for (var i = 0; i < count && i < (_total ?? 0); i++) ?this[i]];
+  }
+
+  /// Asks again for each page the next time it is looked at. What is here stays in view until then.
+  void refresh() {
+    _version++;
+    // The first page too when there is none, because an empty list may have filled up.
+    _stale
+      ..add(0)
+      ..addAll(_pages.keys);
+    _loading.clear();
+    _failed.clear();
+    revision.value++;
+  }
+
+  void _touch(int page) {
+    if (_pages.isEmpty || _pages.keys.last == page) {
+      return;
+    }
+
+    if (_pages.remove(page) case final List<T> items) {
+      _pages[page] = items;
+    }
+  }
+
+  void _receive(int page, List<T> items, {required int total}) {
+    _total = total;
+    _failure = null;
+    _stale.remove(page);
+    _pages
+      ..remove(page)
+      ..[page] = items
+      ..removeWhere((page, _) => page * _pageSize >= total);
+    if (_pages.length > keptPages) {
+      final oldest = _pages.keys.first;
+      _pages.remove(oldest);
+      _stale.remove(oldest);
+    }
   }
 }

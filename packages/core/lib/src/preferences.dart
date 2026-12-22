@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'language/language.dart';
+import 'library/item_filters.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
 import 'ports.dart';
@@ -25,7 +28,24 @@ class Setting<T> extends Observable<T> {
   static Setting<E> choice<E extends Enum>(KeyValueStore store, String key, List<E> values, {required E initial}) =>
       Setting._(store, key, initial, (stored) => values.asNameMap()[stored], (value) => value.name);
 
+  /// Something with parts. [read] returns null for what it does not know.
+  static Setting<T> json<T>(
+    KeyValueStore store,
+    String key, {
+    required T initial,
+    required T? Function(Object? json) read,
+    required Object? Function(T value) write,
+  }) => Setting._(store, key, initial, (stored) => read(_decode(stored)), (value) => jsonEncode(write(value)));
+
   final T initial;
+
+  static Object? _decode(String stored) {
+    try {
+      return jsonDecode(stored);
+    } on FormatException {
+      return null;
+    }
+  }
 
   static T? _read<T>(KeyValueStore store, String key, T? Function(String) read) {
     final stored = store.read(key);
@@ -71,7 +91,9 @@ class DevicePreferences {
 /// Choices that belong to one person on this device.
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
-    : isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
+    : _store = store,
+      _accountId = accountId,
+      isAutoplayOn = Setting.flag(store, '$accountId/autoplay', initial: true),
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
@@ -79,6 +101,8 @@ class PersonPreferences {
       hasThemeVideos = Setting.flag(store, '$accountId/theme_videos', initial: false),
       reading = ReadingPreferences(store, accountId);
 
+  final KeyValueStore _store;
+  final String _accountId;
   final Setting<bool> isAutoplayOn;
   final Setting<Loudness> loudness;
 
@@ -92,6 +116,16 @@ class PersonPreferences {
   final Setting<bool> hasThemeSongs;
   final Setting<bool> hasThemeVideos;
   final ReadingPreferences reading;
+
+  Setting<FilterChoices> listChoices(String list) => Setting.json(
+    _store,
+    '$_accountId/list/$list/filter',
+    initial: const FilterChoices(),
+    read: (json) => json is Map<String, Object?> ? FilterChoices.fromJson(json) : null,
+    write: (choices) => choices.toJson(),
+  );
+
+  Setting<bool> listTitles(String list) => Setting.flag(_store, '$_accountId/list/$list/titles', initial: true);
 }
 
 /// How one person wants texts, dates and times written.

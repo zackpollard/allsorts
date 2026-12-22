@@ -16,8 +16,8 @@ const ticksPerMillisecond = 10000;
 const shelfLimit = 20;
 const pageSize = 60;
 
-/// Pages of one list held in memory at once.
-const keptPages = 30;
+/// How much of a long list stays in memory. A screen shows about half a page.
+const keptPages = 20;
 const searchLimit = 40;
 
 /// A resume point this close to the start is not worth asking about.
