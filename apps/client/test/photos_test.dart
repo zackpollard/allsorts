@@ -80,8 +80,7 @@ Future<TestContext> openLibrary(
 }) async {
   final ctx = TestContext(tester, {...(server ?? PhotoServer()).answers, ...extra});
   await ctx.start();
-  await ctx.press([up, right]);
-  await ctx.press([down]);
+  await ctx.press([up, right, select]);
   return ctx;
 }
 

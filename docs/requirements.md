@@ -250,8 +250,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### NAV-1: every library can be reached
 
 - The top bar scrolls when there are more libraries than fit. The chosen one is always fully visible, and so is the picture of the person, which leads to the others.
+- Down from it goes to whatever stands right below: the row of tabs in a library that has one. OK goes straight to the content.
 
-**Check:** with 14 libraries, move to the last one and back. From the last one, press back and then up: "Home" is highlighted and in view.
+**Check:** with 14 libraries, move to the last one and back. From the last one, press back and then up: "Home" is highlighted and in view. From the middle of the guide, get to the recordings without going back up the list.
 
 ### NAV-2: the home screen someone chose
 

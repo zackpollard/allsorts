@@ -38,6 +38,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('down from the navigation stops at the tabs, OK goes past them', (tester) async {
+    final ctx = await open(tester, {
+      'GET /DisplayPreferences/usersettings': {
+        'CustomPrefs': {'landing-films': 'studios'},
+      },
+      'GET /Studios': newPage([
+        {'Id': 's1', 'Name': 'Amber Pictures', 'Type': 'Studio'},
+      ]),
+    });
+
+    await ctx.press([...toTabs, up, down]);
+    expect(highlighted(tester), isNull);
+    await ctx.press([down]);
+    expect(highlighted(tester), 'Amber Pictures');
+    await ctx.press([...toTabs, up, select]);
+    expect(highlighted(tester), 'Amber Pictures');
+    await ctx.finish();
+  });
+
   testWidgets('a studio opens as the list of what it made', (tester) async {
     final ctx = await open(tester, {
       'GET /DisplayPreferences/usersettings': {

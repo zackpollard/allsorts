@@ -9,6 +9,7 @@ import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
+import '../components/tabbed_view.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -103,7 +104,7 @@ class _TabsState extends State<_Tabs> {
   static const _homeId = 'home';
 
   final _navigation = FocusNode();
-  final _content = FocusNode();
+  final _content = PageNode();
   late List<_Tab> _tabs = _newTabs();
   late int _index = _homeIndex;
   late int _highlighted = _index;
@@ -223,10 +224,11 @@ class _TabsState extends State<_Tabs> {
       ),
   ];
 
-  void _open(int index) {
+  /// Goes to the content, or only to the [isTop] of the page.
+  void _open(int index, {bool isTop = false}) {
     _change?.cancel();
     setState(() => _index = _highlighted = index);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _content.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback((_) => (isTop ? _content.top : _content).requestFocus());
   }
 
   bool _onContentPress(RemotePress press) {
@@ -281,7 +283,7 @@ class _TabsState extends State<_Tabs> {
                     onHighlight: _onHighlight,
                     onPress: (press) {
                       if (press.key == RemoteKey.down) {
-                        _open(_highlighted);
+                        _open(_highlighted, isTop: true);
                       }
                       return press.key == RemoteKey.down;
                     },

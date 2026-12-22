@@ -18,6 +18,14 @@ class ViewTab {
   final Widget Function(FocusNode node) builder;
 }
 
+/// The content of a page that can have a row of tabs above it.
+class PageNode extends FocusNode {
+  FocusNode? _row;
+
+  /// What the page starts with: the row, or else the content.
+  FocusNode get top => _row ?? this;
+}
+
 /// Views of one library, chosen from a row above them.
 class TabbedView extends StatefulWidget {
   const TabbedView({super.key, required this.tabs, this.initialId, this.focusNode, this.top = Sizes.topBar});
@@ -27,7 +35,7 @@ class TabbedView extends StatefulWidget {
   /// The tab to start on. The first one when it is not there.
   final String? initialId;
 
-  /// Where focus goes when coming from the navigation above: the content, not the row.
+  /// The content. A [PageNode] knows the row as well.
   final FocusNode? focusNode;
 
   /// Room for whatever is above.
@@ -52,7 +60,19 @@ class _TabbedViewState extends State<TabbedView> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.focusNode case final PageNode page) {
+      page._row = _row;
+    }
+  }
+
+  @override
   void dispose() {
+    // The next page may have put its own there already.
+    if (widget.focusNode case final PageNode page when page._row == _row) {
+      page._row = null;
+    }
     _change?.cancel();
     _row.dispose();
     _ownContent.dispose();
