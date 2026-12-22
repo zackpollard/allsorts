@@ -73,13 +73,21 @@ class IoTransport implements ApiTransport {
     final isJson = response.headers.contentType?.mimeType.endsWith('json') ?? false;
     final landed = response.redirects.fold(request.uri, (uri, redirect) => uri.resolveUri(redirect.location));
     final redirectedTo = response.redirects.isEmpty ? null : landed;
+    final cookies = _readCookies(response.headers);
     if (bytes.isEmpty || !isJson) {
-      return ApiResponse(response.statusCode, null, redirectedTo);
+      return ApiResponse(response.statusCode, null, redirectedTo, cookies);
     }
 
     final decoded = bytes.length < _backgroundDecodeBytes ? _decode(bytes) : await Isolate.run(() => _decode(bytes));
-    return ApiResponse(response.statusCode, decoded, redirectedTo);
+    return ApiResponse(response.statusCode, decoded, redirectedTo, cookies);
   }
+
+  /// Not through [HttpClientResponse.cookies], which refuses whole answers for a value that servers do use.
+  static Map<String, String> _readCookies(HttpHeaders headers) => {
+    for (final header in headers[HttpHeaders.setCookieHeader] ?? const <String>[])
+      if (RegExp(r'^\s*([^=;\s]+)\s*=\s*([^;]*)').firstMatch(header) case final match?)
+        match[1]!: match[2]!.trimRight(),
+  };
 
   static Object? _decode(Uint8List bytes) => utf8.decoder.fuse(json.decoder).convert(bytes);
 }

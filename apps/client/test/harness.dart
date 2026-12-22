@@ -43,7 +43,11 @@ class FakeServer implements ApiTransport, FileReader {
     return switch (answers['${request.method} ${request.uri.path}']) {
       final Exception error => throw error,
       final int status => ApiResponse(status),
-      final Object? Function(ApiRequest) answer => ApiResponse(200, answer(request)),
+      final ApiResponse response => response,
+      final Object? Function(ApiRequest) answer => switch (answer(request)) {
+        final ApiResponse response => response,
+        final Object? body => ApiResponse(200, body),
+      },
       final Completer<Object?> held => ApiResponse(200, await held.future),
       null => const ApiResponse(404),
       final Object body => ApiResponse(200, body),

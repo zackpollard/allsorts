@@ -112,6 +112,27 @@ void main() {
     });
   }
 
+  test('passes on cookies as they were written', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response.headers
+        ..add('set-cookie', 'connect.sid=s%3Aab%2Bc.d%3D; Path=/; Expires=Thu, 21 Jan 2027 21:42:11 GMT; HttpOnly')
+        ..add('set-cookie', '_csrf="a b",c')
+        ..add('set-cookie', 'empty=; Secure')
+        ..add('set-cookie', 'nonsense');
+      unawaited(request.response.close());
+    });
+    final sut = IoTransport();
+    addTearDown(sut.close);
+
+    final answer = await sut.send(
+      ApiRequest(method: 'GET', uri: Uri.parse('http://127.0.0.1:${server.port}/'), headers: const {}),
+    );
+
+    expect(answer.cookies, {'connect.sid': 's%3Aab%2Bc.d%3D', '_csrf': '"a b",c', 'empty': ''});
+  });
+
   test('passes on what time it is on the server', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

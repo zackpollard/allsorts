@@ -27,7 +27,7 @@ class PlainText {
 }
 
 class ApiResponse {
-  const ApiResponse(this.statusCode, [this.body, this.redirectedTo]);
+  const ApiResponse(this.statusCode, [this.body, this.redirectedTo, this.cookies = const {}]);
 
   final int statusCode;
 
@@ -36,6 +36,9 @@ class ApiResponse {
 
   /// Where the answer came from, when that is not where it was asked.
   final Uri? redirectedTo;
+
+  /// Those it came with, by their name, as they were written. Jellyfin sends none.
+  final Map<String, String> cookies;
 }
 
 /// Carries requests to the server. Throws [ServerUnreachable] when it cannot.
