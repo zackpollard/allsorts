@@ -992,6 +992,70 @@ void main() {
     });
   });
 
+  group('the languages someone wants', () {
+    Map<String, Object?> newVersion(
+      String id, {
+      required List<String> audio,
+      List<String> subtitles = const [],
+      int? given,
+      int? givenSubtitle,
+    }) => {
+      ...(newItem(id)['MediaSources']! as List<Map<String, Object?>>).single,
+      'DefaultAudioStreamIndex': given,
+      'DefaultSubtitleStreamIndex': givenSubtitle,
+      'MediaStreams': [
+        for (final (index, language) in audio.indexed)
+          {'Type': 'Audio', 'Index': index, 'Codec': 'aac', 'Language': language},
+        for (final (index, language) in subtitles.indexed)
+          {
+            'Type': 'Subtitle',
+            'Index': audio.length + index,
+            'Codec': 'subrip',
+            'Language': language,
+            'IsTextSubtitleStream': true,
+          },
+      ],
+    };
+
+    TestContext newContext(Map<String, Object?> first, Map<String, Object?> second) {
+      final ctx = TestContext();
+      for (final version in [first, second]) {
+        final id = version['Id']! as String;
+        ctx.server.answers
+          ..['GET /Items/$id'] = {
+            ...newItem(id),
+            'MediaSources': [version],
+          }
+          ..['POST /Items/$id/PlaybackInfo'] = {
+            'PlaySessionId': id,
+            'MediaSources': [version],
+          };
+      }
+      ctx.profile.audioLanguage.value = 'dan';
+      ctx.profile.subtitleLanguage.value = 'dan';
+      return ctx;
+    }
+
+    (int?, int?) playing(TestContext ctx) {
+      final PlaybackState(:audioIndex, :subtitleIndex) = ctx.sut.playback.state.value;
+      return (audioIndex, subtitleIndex);
+    }
+
+    test('are back in the next episode when one has gone without them', () async {
+      final ctx = newContext(
+        newVersion('e1', audio: ['jpn', 'eng'], subtitles: ['eng'], given: 0),
+        newVersion('e2', audio: ['jpn', 'dan'], subtitles: ['eng', 'dan'], given: 1, givenSubtitle: 3),
+      );
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      expect(playing(ctx), (0, null));
+
+      await ctx.sut.next();
+      await pumpEventQueue();
+
+      expect(playing(ctx), (1, 3));
+    });
+  });
+
   group('the ways to play a video', () {
     for (final (name, policy, ways) in [
       ('are all of them', const <String, Object?>{}, Delivery.values),

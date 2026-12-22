@@ -150,6 +150,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - The next episode gets the same version, audio and subtitles, found by language and title. Their numbers mean nothing in another file.
 - What someone chooses by hand in an episode, or on its page, also goes for the whole series on another day. It is kept for each person, as language, title and format, and wins over what the server would choose. What merely happened to be on is not kept, so an episode without the wished language changes nothing for the ones after it.
+- When an episode does not have the wished language and plays in another one, the next that has it goes back to it.
 - Turning subtitles off is a choice as well. The server hears it as subtitle number -1. Leaving the number out makes it turn them on again.
 - Both follow the settings of the person on the server ("remember audio" and "remember subtitles").
 - When a file with subtitles is added or removed, the server renumbers all other tracks of that video. What is on stays on.

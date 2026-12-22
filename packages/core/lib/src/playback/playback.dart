@@ -104,11 +104,9 @@ class PlaybackState {
   /// Broadcast now, and without an end. A running recording starts at its beginning and does end.
   bool get isLive => isGrowing && item?.type != BaseItemKind.recording;
 
-  List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);
+  List<MediaStream> get audioStreams => source?.audioStreams ?? const [];
 
-  List<MediaStream> get subtitleStreams => _streams(MediaStreamType.subtitle);
-
-  List<MediaStream> _streams(MediaStreamType type) => [...?source?.mediaStreams.where((stream) => stream.type == type)];
+  List<MediaStream> get subtitleStreams => source?.subtitleStreams ?? const [];
 }
 
 /// Plays one item from start to stop, including everything that goes wrong.

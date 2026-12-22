@@ -19,9 +19,6 @@ class PlaybackSettings extends StatelessWidget {
   /// What the official apps offer.
   static const _skipLengths = [5, 10, 15, 20, 25, 30];
 
-  /// The server's own name for the language a film was made in.
-  static const _originalLanguage = 'OriginalLanguage';
-
   @override
   Widget build(BuildContext context) {
     final device = ServicesScope.of(context).preferences;
@@ -54,7 +51,7 @@ class PlaybackSettings extends StatelessWidget {
               profile.audioLanguage,
               names,
               label: t('audio_language'),
-              others: [Option(value: _originalLanguage, label: t('original_language'))],
+              others: [Option(value: originalLanguage, label: t('original_language'))],
             ),
             SettingRow.flag(profile.isDefaultAudioPlayed, label: t('play_default_audio'), icon: AppIcons.audio),
             SettingRow.flag(profile.isAudioRemembered, label: t('remember_audio'), icon: AppIcons.audio),

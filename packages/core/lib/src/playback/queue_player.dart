@@ -14,6 +14,7 @@ import '../ports.dart';
 import '../preferences.dart';
 import 'chapters.dart';
 import 'connection.dart';
+import 'language_wishes.dart';
 import 'last_played.dart';
 import 'offers.dart';
 import 'planner.dart';
@@ -799,18 +800,29 @@ class QueuePlayer {
       playback.findVersion(item) ??
       findOwnVersion(item);
 
-  /// What was chosen for the last video goes for this one too, as far as the person's settings say so.
+  /// What was chosen for the last video goes for this one too, as far as the person's settings say so. What was only
+  /// on because the language they want was missing does not.
   TrackChoice _carryTracks(PlaybackState previous, BaseItemDto item) {
     final next = findSameVersion(previous.source, item) ?? _findVersion(item);
-    return previous.source == null || next == null
-        ? const TrackChoice()
-        : carryTracks(
-            previous: previous,
-            next: next,
-            isAudioKept: _profile.isAudioRemembered.value,
-            areSubtitlesKept: _profile.areSubtitlesRemembered.value,
-          );
+    final source = previous.source;
+    if (source == null || next == null) {
+      return const TrackChoice();
+    }
+
+    final isMissedNoMore =
+        isBetterServed(_audioWishes, before: source.audioStreams, after: next.audioStreams) ||
+        isBetterServed(_subtitleWishes, before: source.subtitleStreams, after: next.subtitleStreams);
+    return carryTracks(
+      previous: previous,
+      next: next,
+      isAudioKept: _profile.isAudioRemembered.value && !isMissedNoMore,
+      areSubtitlesKept: _profile.areSubtitlesRemembered.value && !isMissedNoMore,
+    );
   }
+
+  List<String> get _audioWishes => listWishes(_profile.audioLanguage.value);
+
+  List<String> get _subtitleWishes => listWishes(_profile.subtitleLanguage.value);
 
   Future<List<BaseItemDto>>? _getIntros(BaseItemDto item) {
     final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted;
