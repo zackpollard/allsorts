@@ -429,6 +429,68 @@ void main() {
       expect(ctx.server.to('/Sessions/s1/Playing/PreviousTrack'), hasLength(1));
     });
 
+    _check('that the device never did is taken back without another word from the server', (ctx) async {
+      await ctx.choose();
+      await ctx.say([
+        _device(item: _item('a'), play: {'PositionTicks': (_second * 60).inTicks}),
+      ]);
+
+      await ctx.remote.pause();
+      await ctx.time.pass(remoteSilenceLimit - _second);
+      expect(ctx.remote.isPlaying, isFalse);
+      await ctx.time.pass(_second * 2);
+
+      expect(ctx.remote.isPlaying, isTrue);
+      expect(ctx.remote.position, _second * 61 + remoteSilenceLimit);
+    });
+
+    _check('to go elsewhere that the device never did is taken back too', (ctx) async {
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.remote.seekTo(const Duration(minutes: 10));
+      await ctx.time.pass(remoteSilenceLimit);
+
+      expect(ctx.remote.position, remoteSilenceLimit);
+    });
+
+    _check('to play something that never starts is taken back', (ctx) async {
+      await ctx.choose();
+      await ctx.player.playAll([BaseItemDto(_item('a'))]);
+      expect(ctx.remote.item!.id, 'a');
+
+      await ctx.time.pass(_second);
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteStartLimit - _second * 2);
+      expect(ctx.remote.item!.id, 'a');
+      await ctx.time.pass(_second * 2);
+
+      expect(ctx.remote.item, isNull);
+    });
+
+    _check('made on the way to a start changes nothing about the wait for it', (ctx) async {
+      await ctx.choose();
+      await ctx.player.playAll([BaseItemDto(_item('a'))]);
+
+      await ctx.time.pass(_second);
+      await ctx.remote.changeVolume(10);
+      await ctx.time.pass(remoteStartLimit - _second * 2);
+      expect(ctx.remote.item!.id, 'a');
+      await ctx.time.pass(_second);
+
+      expect(ctx.remote.item, isNull);
+    });
+
+    _check('to go elsewhere is taken back at once when the server says no', (ctx) async {
+      ctx.server.answers['POST /Sessions/s1/Playing/Seek'] = 500;
+      await ctx.choose();
+      await ctx.say([_device(item: _item('a'))]);
+
+      await ctx.remote.seekTo(const Duration(minutes: 10));
+
+      expect(ctx.remote.position, Duration.zero);
+    });
+
     _check('is forgotten when the server says no', (ctx) async {
       ctx.server.answers['POST /Sessions/s1/Playing/Pause'] = 500;
       await ctx.choose();

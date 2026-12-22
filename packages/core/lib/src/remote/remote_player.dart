@@ -105,9 +105,13 @@ class RemotePlayer implements PlaybackDirector {
   /// What it was told to play, until it does or should have. Without an ID that is nothing.
   ({String? id, Duration until})? _start;
 
-  /// What the server said last.
+  /// What the server said last, and when.
   late SessionInfoDto _told = session.value;
+  Duration _toldAt = Duration.zero;
   Timer? _gap;
+
+  /// Running while something was asked for. The server says nothing when the device does nothing.
+  Timer? _silence;
 
   String get name => session.value.deviceName ?? '';
 
@@ -150,47 +154,66 @@ class RemotePlayer implements PlaybackDirector {
     return reachable.where((other) => other.id == own.id).firstOrNull ?? reachable.where(isSame).firstOrNull;
   }
 
-  /// Takes over what the server says.
   void receive(SessionInfoDto fresh) {
     _told = fresh;
-    if (_start case (:final id, :final until) when _steady() < until && fresh.nowPlayingItem?.id != id) {
-      return;
-    }
-
-    if (_start == null && item != null && fresh.nowPlayingItem == null) {
-      _gap ??= Timer(remoteGapLimit, () => _accept(_told));
-      return;
-    }
-
-    _accept(fresh);
+    _toldAt = _steady();
+    _review();
   }
 
-  /// Nobody watches this any more.
-  void close() => _gap?.cancel();
+  /// Takes over what the server said last, unless the device can still be on its way elsewhere.
+  void _review() {
+    final now = _steady();
+    final playing = _told.nowPlayingItem;
+    if (_start case (:final id, :final until) when now < until && playing?.id != id) {
+      return _awaitWord(until - now);
+    }
 
-  void _accept(SessionInfoDto fresh) {
+    if (_start == null && item != null && playing == null) {
+      _gap ??= Timer(remoteGapLimit, _accept);
+      return;
+    }
+
+    _accept();
+  }
+
+  void _awaitWord(Duration limit) => _silence ??= Timer(limit, () {
+    _silence = null;
+    _review();
+  });
+
+  /// Nobody watches this any more.
+  void close() {
+    _gap?.cancel();
+    _silence?.cancel();
+  }
+
+  void _accept() {
     final now = _steady();
     _gap?.cancel();
     _gap = null;
     _start = null;
-    final play = fresh.playState?.json ?? const <String, Object?>{};
-    if (fresh.nowPlayingItem?.id != item?.id) {
+    final play = _told.playState?.json ?? const <String, Object?>{};
+    if (_told.nowPlayingItem?.id != item?.id) {
       _wishes.clear();
       _seekUntil = null;
     }
     _wishes.removeWhere((field, wish) => wish.until <= now || play[field] == wish.value);
 
-    final place = (fresh.playState?.positionTicks ?? 0).ticks;
+    final isRunning = _told.nowPlayingItem != null && !(_told.playState?.isPaused ?? false);
+    final place = (_told.playState?.positionTicks ?? 0).ticks + (isRunning ? now - _toldAt : Duration.zero);
     final isUnderway = _seekUntil != null && now < _seekUntil! && (place - position).abs() > remoteSeekTolerance;
     if (!isUnderway) {
       _put(place);
       _seekUntil = null;
     }
     session.value = SessionInfoDto({
-      ...fresh.json,
+      ..._told.json,
       'PlayState': {...play, for (final MapEntry(:key, :value) in _wishes.entries) key: value.value},
     });
     _followQueue();
+    if (_wishes.isNotEmpty || _seekUntil != null) {
+      _awaitWord(remoteSilenceLimit);
+    }
   }
 
   void _put(Duration place) {
@@ -208,6 +231,7 @@ class RemotePlayer implements PlaybackDirector {
       ...session.value.json,
       'PlayState': {...playState.json, ...fields},
     });
+    _awaitWord(remoteSilenceLimit);
   }
 
   /// Returns whether the server passed it on, which is not to say that the device can play it.
@@ -255,6 +279,9 @@ class RemotePlayer implements PlaybackDirector {
     _wishes.clear();
     _seekUntil = null;
     _start = (id: item?.id, until: _steady() + remoteStartLimit);
+    _silence?.cancel();
+    _silence = null;
+    _awaitWord(remoteStartLimit);
     _put(from);
     session.value = SessionInfoDto({
       ...session.value.json,
@@ -295,6 +322,7 @@ class RemotePlayer implements PlaybackDirector {
     final last = duration > Duration.zero && position > duration ? duration : position;
     _put(last.isNegative ? Duration.zero : last);
     _seekUntil = _steady() + remoteAnswerLimit;
+    _awaitWord(remoteSilenceLimit);
     return _ask(
       (api, id) =>
           api.sendPlaystateCommand(sessionId: id, command: PlaystateCommand.seek, seekPositionTicks: _place.inTicks),
@@ -437,13 +465,9 @@ class RemotePlayer implements PlaybackDirector {
 
   /// Shows again what the server said, without what was asked for.
   void _revert() {
-    final place = position;
     _wishes.clear();
     _seekUntil = null;
-    _start = null;
-    _put(place);
-    session.value = _told;
-    _followQueue();
+    _accept();
   }
 
   void _followQueue() {

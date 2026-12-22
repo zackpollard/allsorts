@@ -334,6 +334,9 @@ const remoteQueueLimit = 150;
 const remoteAnswerLimit = Duration(seconds: 3);
 const remoteStartLimit = Duration(seconds: 6);
 
+/// Players tell every ten seconds where they are. One that says nothing for longer has not done as it was told.
+const remoteSilenceLimit = Duration(seconds: 12);
+
 /// How long another device may play nothing before that counts. Between two episodes it does for a moment.
 const remoteGapLimit = Duration(seconds: 3);
 
