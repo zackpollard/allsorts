@@ -312,8 +312,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - Missing episodes are marked, with the day they come out when that is still to come. They cannot be played, and are skipped when a series plays on.
 - A series whose first episodes are missing starts at the first one that is there. One that was watched to its end starts there again, and at a special only when it has nothing else.
+- A series in a collection starts there as well when the whole collection is played. In a library or a genre that is played, the specials of each series come after its last season. Asked for all episodes by name, the server puts them first.
 
-**Check:** open a series with a gap in a season and an episode that has not aired yet. Play the episode before the gap to its end. Mark a whole series with specials as watched, and press play.
+**Check:** open a series with a gap in a season and an episode that has not aired yet. Play the episode before the gap to its end. Mark a whole series with specials as watched, and press play. Play a collection and a library that begin with such a series.
 
 ### TTL-5: playlists
 
