@@ -415,11 +415,15 @@ class RemoteCommands {
   }
 
   void _setRepeat(RepeatMode repeat) {
-    if (const [RepeatMode.repeatNone, RepeatMode.repeatAll, RepeatMode.repeatOne].contains(repeat)) {
+    const known = [RepeatMode.repeatNone, RepeatMode.repeatAll, RepeatMode.repeatOne];
+    if (!_player.isIdle && known.contains(repeat)) {
       _player.queue.setRepeat(repeat);
     }
   }
 
-  void _setOrder({required bool isShuffled}) =>
+  void _setOrder({required bool isShuffled}) {
+    if (!_player.isIdle) {
       _player.queue.setOrder(isShuffled ? PlaybackOrder.shuffle : PlaybackOrder.defaultValue);
+    }
+  }
 }

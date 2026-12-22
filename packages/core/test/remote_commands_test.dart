@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
 import 'fake_line.dart';
@@ -36,6 +37,9 @@ class _Screen implements RemoteScreen {
   @override
   void explain(RemoteProblem problem) => log.add('explain ${problem.name}');
 }
+
+/// Another device that was chosen here, and which nothing sent here may reach.
+class _Elsewhere extends Fake implements PlaybackDirector {}
 
 /// Playing goes through the real queue player, with a player that pretends.
 class _Context {
@@ -461,14 +465,17 @@ void main() {
     expect(ctx.state.phase, PlaybackPhase.stopped);
   });
 
-  test('nothing playing means nothing to control', () async {
+  test('nothing playing means nothing to control, here or on the device chosen here', () async {
     final ctx = await _newContext();
+    ctx.player.director = _Elsewhere();
 
     for (final command in ['Pause', 'Seek', 'NextTrack', 'FastForward']) {
       await ctx.control(command);
     }
     await ctx.obey('SetVolume', {'Volume': '0'});
     await ctx.obey('SetSubtitleStreamIndex', {'Index': '-1'});
+    await ctx.obey('SetRepeatMode', {'RepeatMode': 'RepeatAll'});
+    await ctx.obey('SetShuffleQueue', {'ShuffleMode': 'Shuffle'});
 
     expect(ctx.player.playback.volume.value.level, PlaybackVolume.highest);
     expect(ctx.player.playback.position.value, Duration.zero);
