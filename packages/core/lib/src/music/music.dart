@@ -5,6 +5,7 @@ import '../library/filter_options.dart';
 import '../library/item_filters.dart';
 import '../library/item_query.dart';
 import '../library/library.dart';
+import '../library/name_range.dart';
 import '../library/paged_list.dart';
 import '../ports.dart';
 import '../preferences.dart';
@@ -73,7 +74,6 @@ class Music {
        _accountId = accountId;
 
   static const _images = [ImageType.primary];
-  static const _notALetter = '#';
   static const _newestFirst = [ItemSortBy.premiereDate, ItemSortBy.productionYear, ItemSortBy.sortName];
   static const _asOnAlbum = [ItemSortBy.parentIndexNumber, ItemSortBy.indexNumber, ItemSortBy.sortName];
   static const _byAlbum = [ItemSortBy.album, ..._asOnAlbum];
@@ -113,8 +113,7 @@ class Music {
     final years = _unlessEmpty(choices[FilterGroup.years].map(int.parse));
     final ratings = _unlessEmpty(choices[FilterGroup.ratings]);
     final tags = _unlessEmpty(choices[FilterGroup.tags]);
-    final letter = query.startsWith == _notALetter ? null : query.startsWith;
-    final beforeLetters = query.startsWith == _notALetter ? 'A' : null;
+    final names = namesWith(query.startsWith);
     switch (query.kind) {
       case MusicKind.artists || MusicKind.albumArtists:
         final get = query.kind == MusicKind.artists ? _client.artist.getArtists : _client.artist.getAlbumArtists;
@@ -125,8 +124,8 @@ class Music {
           years: years,
           officialRatings: ratings,
           tags: tags,
-          nameStartsWith: letter,
-          nameLessThan: beforeLetters,
+          nameStartsWith: names.first,
+          nameLessThan: names.before,
           sortBy: query.sort.fields,
           sortOrder: [query.order],
           enableImageTypes: _images,
@@ -155,8 +154,8 @@ class Music {
           years: years,
           officialRatings: ratings,
           tags: tags,
-          nameStartsWith: letter,
-          nameLessThan: beforeLetters,
+          nameStartsWith: names.first,
+          nameLessThan: names.before,
           sortBy: query.sort.fields,
           sortOrder: [query.order],
           enableImageTypes: _images,

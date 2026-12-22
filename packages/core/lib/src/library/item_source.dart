@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../once.dart';
 import 'item_filters.dart';
 import 'item_query.dart';
+import 'name_range.dart';
 import 'paged_list.dart';
 
 /// The pictures cards can show.
@@ -11,8 +12,6 @@ const cardImages = [ImageType.primary, ImageType.backdrop, ImageType.thumb, Imag
 
 /// What cards show beyond what the server always sends.
 const cardFields = [ItemFields.mediaSourceCount];
-
-const _notALetter = '#';
 
 const _statusFilters = {
   FilterChoice.played: ItemFilter.isPlayed,
@@ -129,15 +128,15 @@ class ItemSource {
     bool isCounted = true,
   }) async {
     final isFavorite = query.filters.contains(ItemFilter.isFavorite) ? true : null;
-    final letters = _letters(query);
+    final names = namesWith(query.startsWith);
     final result = await switch (query.listedApart) {
       BaseItemKind.genre => _client.genre.getGenres(
         searchTerm: query.term,
         parentId: query.parentId,
         includeItemTypes: _unlessEmpty(query.containing),
         isFavorite: isFavorite,
-        nameStartsWith: letters.first,
-        nameLessThan: letters.before,
+        nameStartsWith: names.first,
+        nameLessThan: names.before,
         startIndex: start,
         limit: limit,
       ),
@@ -146,8 +145,8 @@ class ItemSource {
         parentId: query.parentId,
         includeItemTypes: _unlessEmpty(query.containing),
         isFavorite: isFavorite,
-        nameStartsWith: letters.first,
-        nameLessThan: letters.before,
+        nameStartsWith: names.first,
+        nameLessThan: names.before,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
         startIndex: start,
@@ -158,8 +157,8 @@ class ItemSource {
         parentId: query.parentId,
         personTypes: _unlessEmpty(query.jobs.map((job) => job.value)),
         isFavorite: isFavorite,
-        nameStartsWith: letters.first,
-        nameLessThan: letters.before,
+        nameStartsWith: names.first,
+        nameLessThan: names.before,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
         startIndex: start,
@@ -169,8 +168,8 @@ class ItemSource {
         searchTerm: query.term,
         parentId: query.parentId,
         isFavorite: isFavorite,
-        nameStartsWith: letters.first,
-        nameLessThan: letters.before,
+        nameStartsWith: names.first,
+        nameLessThan: names.before,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
         startIndex: start,
@@ -190,7 +189,7 @@ class ItemSource {
     bool isBare = false,
   }) {
     final choices = query.choices;
-    final letters = _letters(query);
+    final names = namesWith(query.startsWith);
     final availability = _availability(query);
     bool? chosen(FilterChoice choice) => choices.has(choice) ? true : null;
     List<T>? all<T>(Map<FilterChoice, T> values) => _unlessEmpty([
@@ -226,8 +225,8 @@ class ItemSource {
       tags: _unlessEmpty({...query.tags, ...choices[FilterGroup.tags]}),
       audioLanguages: _unlessEmpty(choices[FilterGroup.audio]),
       subtitleLanguages: _unlessEmpty(choices[FilterGroup.subtitles]),
-      nameStartsWith: letters.first,
-      nameLessThan: letters.before,
+      nameStartsWith: names.first,
+      nameLessThan: names.before,
       genreIds: _unlessEmpty(query.genreIds),
       studioIds: _unlessEmpty(query.studioIds),
       personIds: _unlessEmpty(query.personIds),
@@ -258,10 +257,6 @@ class ItemSource {
       (true, true) => (isMissing: true, isUnaired: null),
     };
   }
-
-  /// Names that do not start with a letter come before A.
-  static ({String? first, String? before}) _letters(ItemQuery query) =>
-      query.startsWith == _notALetter ? (first: null, before: 'A') : (first: query.startsWith, before: null);
 
   static List<T>? _unlessEmpty<T>(Iterable<T> values) => values.isEmpty ? null : [...values];
 }
