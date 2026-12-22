@@ -14,6 +14,7 @@ class CardRow extends StatefulWidget {
     required this.builder,
     required this.onSelect,
     this.onHold,
+    this.onPlay,
     this.onHighlight,
     this.onFocusChange,
     this.focusNode,
@@ -25,7 +26,7 @@ class CardRow extends StatefulWidget {
 
   final int count;
 
-  /// Lets the highlight stay on the same card when others come or go before it.
+  /// Lets the highlight stay on the same card when others come or go before it. Null for one that is still loading.
   final Object? Function(int index)? idOf;
 
   /// Width of one card with the gap after it.
@@ -35,11 +36,16 @@ class CardRow extends StatefulWidget {
   final ValueChanged<int> onSelect;
   final ValueChanged<int>? onHold;
 
+  /// For the play key. Returns whether it was used.
+  final bool Function(int index)? onPlay;
+
   /// Called for the highlighted card whenever the row has focus.
   final ValueChanged<int>? onHighlight;
   final ValueChanged<bool>? onFocusChange;
   final FocusNode? focusNode;
   final bool isAutofocused;
+
+  /// Where the highlight starts. May change when the cards arrive in place of those that were loading.
   final int initialIndex;
 
   /// Puts a row that is shorter than the screen in the middle.
@@ -57,7 +63,7 @@ class _CardRowState extends State<CardRow> {
     _ => widget.initialIndex,
   });
   late final _scroll = ScrollController(initialScrollOffset: _index * widget.extent, keepScrollOffset: false);
-  late Object? _id = widget.idOf?.call(_index);
+  Object? _id;
   bool _hasFocus = false;
 
   /// Whether the remote was ever here. Until then the row stays at its start.
@@ -66,12 +72,26 @@ class _CardRowState extends State<CardRow> {
   int _clamp(int index) => index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
 
   @override
+  void initState() {
+    super.initState();
+    _id = widget.count == 0 ? null : widget.idOf?.call(_index);
+  }
+
+  @override
   void didUpdateWidget(CardRow old) {
     super.didUpdateWidget(old);
+    if (widget.idOf != null && _id == null && old.initialIndex != widget.initialIndex) {
+      _start();
+    }
     _follow();
     if (_hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
     }
+  }
+
+  void _start() {
+    _index = widget.initialIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
   }
 
   /// Things leave the row, such as a film once watched, and others come before the highlighted one.
@@ -113,6 +133,8 @@ class _CardRowState extends State<CardRow> {
         if (!press.isRepeat) {
           widget.onSelect(_index);
         }
+      case RemoteKey.play || RemoteKey.playPause when widget.count > 0 && !press.isRepeat:
+        return widget.onPlay?.call(_index) ?? false;
       case _:
         return false;
     }

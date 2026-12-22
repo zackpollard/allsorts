@@ -9,11 +9,13 @@ import '../scope.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
 import 'focus_frame.dart';
+import 'picture_card.dart';
 
 enum CardShape {
   poster(Sizes.poster, columns: 7),
   wide(Sizes.wide, columns: 4),
-  square(Sizes.square, columns: 6);
+  square(Sizes.square, columns: 6),
+  portrait(Sizes.portrait, columns: 8);
 
   const CardShape(this.size, {required this.columns});
 
@@ -22,7 +24,7 @@ enum CardShape {
   /// How many fit across the screen.
   final int columns;
 
-  double get heightWithLabel => size.height + ItemCard.labelHeight;
+  double get heightWithLabel => size.height + PictureCard.labelHeight;
 }
 
 /// One film, episode, series or folder in a shelf or grid.
@@ -38,8 +40,6 @@ class ItemCard extends StatelessWidget {
     this.isCountingNew = false,
   });
 
-  static const labelHeight = 54.0;
-
   final BaseItemDto item;
   final CardShape shape;
   final bool isFocused;
@@ -53,35 +53,46 @@ class ItemCard extends StatelessWidget {
   final ArtworkPicker? artwork;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: item.name,
-    selected: isFocused,
-    child: SizedBox(
-      width: shape.size.width,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FocusFrame(
-            isFocused: isFocused,
-            child: SizedBox.fromSize(size: shape.size, child: _picture(context)),
-          ),
-          if (hasTitle) ..._title(caption(item)),
-        ],
+  Widget build(BuildContext context) {
+    final (:title, :detail) = caption(item);
+    return PictureCard(
+      size: shape.size,
+      title: title,
+      detail: detail,
+      hasTitle: hasTitle,
+      isFocused: isFocused,
+      picture: ItemPicture(
+        item: item,
+        artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
+        width: shape.size.width,
+        // A person's name fits only below.
+        name: item.type == BaseItemKind.person ? null : item.name,
+        isCountingNew: isCountingNew,
       ),
-    ),
-  );
+    );
+  }
+}
 
-  List<Widget> _title(Caption caption) => [
-    const SizedBox(height: 12),
-    Text(
-      caption.title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyles.small.copyWith(color: isFocused ? Palette.text : Palette.textMuted),
-    ),
-    if (caption.detail case final String detail)
-      Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small.copyWith(fontSize: 13)),
-  ];
+/// The picture of an item, with marks for how far it was watched and what else is worth knowing.
+class ItemPicture extends StatelessWidget {
+  const ItemPicture({
+    super.key,
+    required this.item,
+    required this.artwork,
+    required this.width,
+    this.name,
+    this.isCountingNew = false,
+  });
+
+  final BaseItemDto item;
+  final Artwork? artwork;
+  final double width;
+
+  /// Stands in for a missing picture.
+  final String? name;
+
+  /// See [ItemCard.isCountingNew].
+  final bool isCountingNew;
 
   Widget? get _mark {
     if (item.timerId != null || item.seriesTimerId != null) {
@@ -104,26 +115,17 @@ class ItemCard extends StatelessWidget {
   double? _progress(BuildContext context) =>
       item.type == BaseItemKind.liveTvProgram ? item.airingProgress(_now(context)) : item.progress;
 
-  bool _isUnaired(BuildContext context) => item.premiereDate?.isAfter(_now(context)) ?? false;
-
-  Widget _picture(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(Sizes.radius),
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        ArtworkImage(
-          artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
-          width: shape.size.width,
-          name: item.name,
-          icon: iconFor(item.type),
-        ),
-        if (_mark case final Widget mark) PositionedDirectional(top: 8, end: 8, child: mark),
-        if (item.isMissing)
-          PositionedDirectional(top: 8, start: 8, child: _Tag(t(_isUnaired(context) ? 'unaired' : 'missing'))),
-        if (_progress(context) case final double progress)
-          Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
-      ],
-    ),
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      ArtworkImage(artwork: artwork, width: width, name: name, icon: iconFor(item.type)),
+      if (_mark case final Widget mark) PositionedDirectional(top: 8, end: 8, child: mark),
+      if (item.isMissing)
+        PositionedDirectional(top: 8, start: 8, child: _Tag(t(item.isUnaired(_now(context)) ? 'unaired' : 'missing'))),
+      if (_progress(context) case final double progress)
+        Positioned(left: 8, right: 8, bottom: 8, child: ProgressLine(progress: progress)),
+    ],
   );
 }
 

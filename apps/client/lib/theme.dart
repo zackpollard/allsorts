@@ -70,4 +70,7 @@ abstract final class Sizes {
   static const poster = Size(146, 219);
   static const wide = Size(262, 147);
   static const square = Size(176, 176);
+
+  /// People. Smaller, because a film has so many.
+  static const portrait = Size(128, 168);
 }

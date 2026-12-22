@@ -107,6 +107,19 @@ class _RemoteAreaState extends State<RemoteArea> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // What takes the place of something with focus has it from the start, and is not told by itself.
+    if (widget.focusNode?.hasFocus ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.onFocusChange?.call(true);
+        }
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Focus(
     focusNode: widget.focusNode,
     autofocus: widget.isAutofocused,

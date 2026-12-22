@@ -7,12 +7,13 @@ import '../theme.dart';
 import 'card_row.dart';
 import 'focus_frame.dart';
 import 'item_card.dart';
+import 'picture_card.dart';
 
 /// Where a row offers the whole list it is the start of.
 enum ShowAll { first, last }
 
-/// A titled row of cards.
-class ShelfRow extends StatefulWidget {
+/// A titled row of items.
+class ShelfRow extends StatelessWidget {
   const ShelfRow({
     super.key,
     required this.title,
@@ -20,6 +21,7 @@ class ShelfRow extends StatefulWidget {
     required this.shape,
     required this.onSelect,
     this.onHold,
+    this.onPlay,
     this.onHighlight,
     this.focusNode,
     this.isAutofocused = false,
@@ -31,12 +33,10 @@ class ShelfRow extends StatefulWidget {
     this.showAll = ShowAll.last,
   });
 
-  static const _bottomSpace = 14.0;
-
   /// Places held open while the items are still loading.
   static const _placeholders = 8;
 
-  static double heightFor(CardShape shape) => ShelfTitle.height + shape.heightWithLabel + _bottomSpace;
+  static double heightFor(CardShape shape) => CardShelf.heightFor(shape.size);
 
   final String title;
 
@@ -45,9 +45,14 @@ class ShelfRow extends StatefulWidget {
   final CardShape shape;
   final ValueChanged<BaseItemDto> onSelect;
   final ValueChanged<BaseItemDto>? onHold;
+
+  /// For the play key. Returns whether it was used.
+  final bool Function(BaseItemDto item)? onPlay;
   final ValueChanged<BaseItemDto>? onHighlight;
   final FocusNode? focusNode;
   final bool isAutofocused;
+
+  /// See [CardRow.initialIndex].
   final int initialIndex;
   final Captioner caption;
   final ArtworkPicker? artwork;
@@ -59,32 +64,23 @@ class ShelfRow extends StatefulWidget {
   final VoidCallback? onShowAll;
   final ShowAll showAll;
 
-  @override
-  State<ShelfRow> createState() => _ShelfRowState();
-}
+  bool get _isAllFirst => onShowAll != null && showAll == ShowAll.first;
 
-class _ShelfRowState extends State<ShelfRow> {
-  bool _hasFocus = false;
+  int get _count => (items?.length ?? _placeholders) + (onShowAll == null || items == null ? 0 : 1);
 
-  List<BaseItemDto> get _items => widget.items ?? const [];
-
-  bool get _isAllFirst => widget.onShowAll != null && widget.showAll == ShowAll.first;
-
-  int get _count => _items.length + (widget.onShowAll == null ? 0 : 1);
-
-  /// Null for the card that shows all.
+  /// Null for the card that shows all, and for places held open.
   BaseItemDto? _itemAt(int index) {
     final position = _isAllFirst ? index - 1 : index;
-    return position < 0 ? null : _items.elementAtOrNull(position);
+    return position < 0 ? null : items?.elementAtOrNull(position);
   }
 
   void _onSelect(int index) {
-    if (widget.items == null) {
+    if (items == null) {
       return;
     }
 
     final item = _itemAt(index);
-    item == null ? widget.onShowAll?.call() : widget.onSelect(item);
+    item == null ? onShowAll?.call() : onSelect(item);
   }
 
   ValueChanged<int>? _onItem(ValueChanged<BaseItemDto>? onItem) => onItem == null
@@ -95,45 +91,114 @@ class _ShelfRowState extends State<ShelfRow> {
           }
         };
 
+  bool _onPlay(int index) => switch (_itemAt(index)) {
+    final BaseItemDto item => onPlay?.call(item) ?? false,
+    null => false,
+  };
+
+  @override
+  Widget build(BuildContext context) => CardShelf(
+    title: title,
+    count: _count,
+    size: shape.size,
+    focusNode: focusNode,
+    isAutofocused: isAutofocused,
+    initialIndex: initialIndex,
+    idOf: (index) => _itemAt(index)?.id,
+    onSelect: _onSelect,
+    onHold: _onItem(onHold),
+    onPlay: _onPlay,
+    onHighlight: _onItem(onHighlight),
+    builder: _card,
+  );
+
+  Widget _card(BuildContext context, int index, {required bool isFocused}) {
+    if (items == null) {
+      return EmptyCard(shape: shape, isFocused: isFocused);
+    }
+
+    final item = _itemAt(index);
+    return item == null
+        ? _AllCard(shape: shape, isFocused: isFocused)
+        : ItemCard(
+            item: item,
+            shape: shape,
+            isFocused: isFocused,
+            caption: caption,
+            artwork: artwork,
+            isCountingNew: isCountingNew,
+          );
+  }
+}
+
+/// A titled row of cards of any kind.
+class CardShelf extends StatefulWidget {
+  const CardShelf({
+    super.key,
+    required this.title,
+    required this.count,
+    required this.size,
+    required this.builder,
+    required this.onSelect,
+    this.onHold,
+    this.onPlay,
+    this.onHighlight,
+    this.idOf,
+    this.focusNode,
+    this.isAutofocused = false,
+    this.initialIndex = 0,
+  });
+
+  static const _bottomSpace = 14.0;
+
+  static double heightFor(Size size) => ShelfTitle.height + size.height + PictureCard.labelHeight + _bottomSpace;
+
+  final String title;
+  final int count;
+
+  /// Of the picture on each card.
+  final Size size;
+  final Widget Function(BuildContext context, int index, {required bool isFocused}) builder;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onHold;
+  final bool Function(int index)? onPlay;
+  final ValueChanged<int>? onHighlight;
+
+  /// See [CardRow.idOf].
+  final Object? Function(int index)? idOf;
+  final FocusNode? focusNode;
+  final bool isAutofocused;
+  final int initialIndex;
+
+  @override
+  State<CardShelf> createState() => _CardShelfState();
+}
+
+class _CardShelfState extends State<CardShelf> {
+  bool _hasFocus = false;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       ShelfTitle(widget.title, isActive: _hasFocus),
       CardRow(
-        count: widget.items == null ? ShelfRow._placeholders : _count,
-        extent: widget.shape.size.width + Sizes.cardGap,
-        height: widget.shape.heightWithLabel,
+        count: widget.count,
+        extent: widget.size.width + Sizes.cardGap,
+        height: widget.size.height + PictureCard.labelHeight,
         focusNode: widget.focusNode,
         isAutofocused: widget.isAutofocused,
         initialIndex: widget.initialIndex,
-        idOf: (index) => _itemAt(index)?.id,
+        idOf: widget.idOf,
         onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-        onSelect: _onSelect,
-        onHold: _onItem(widget.onHold),
-        onHighlight: _onItem(widget.onHighlight),
-        builder: _card,
+        onSelect: widget.onSelect,
+        onHold: widget.onHold,
+        onPlay: widget.onPlay,
+        onHighlight: widget.onHighlight,
+        builder: widget.builder,
       ),
     ],
   );
-
-  Widget _card(BuildContext context, int index, {required bool isFocused}) {
-    if (widget.items == null) {
-      return EmptyCard(shape: widget.shape, isFocused: isFocused);
-    }
-
-    final item = _itemAt(index);
-    return item == null
-        ? _AllCard(shape: widget.shape, isFocused: isFocused)
-        : ItemCard(
-            item: item,
-            shape: widget.shape,
-            isFocused: isFocused,
-            caption: widget.caption,
-            artwork: widget.artwork,
-            isCountingNew: widget.isCountingNew,
-          );
-  }
 }
 
 /// Opens the whole list a row is the start of.
