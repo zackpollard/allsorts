@@ -59,6 +59,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       if (_item.type == BaseItemKind.episode) Text(_item.name ?? '', style: TextStyles.heading, maxLines: 1),
       if (_item.type == BaseItemKind.musicVideo && _item.artists.isNotEmpty)
         Text(_item.artists.join(', '), style: TextStyles.heading, maxLines: 1),
+      if (_item.wholeName case final String whole) Text(whole, style: TextStyles.heading, maxLines: 1),
       if (_item.taglines.firstOrNull case final String tagline when tagline.isNotEmpty)
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 1),
       FactsLine(
@@ -106,6 +107,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
     if (_item.genres.isNotEmpty) _item.genres.take(3).join(', '),
     if (_item.namesOf(PersonKind.director) case final List<String> names when names.isNotEmpty)
       t('directed_by', {'names': names.take(2).join(', ')}),
+    if (_item.authors.isNotEmpty && _item.isBook) t('written_by', {'names': _item.authors.take(3).join(', ')}),
   ].join('   ·   ');
 
   Widget _title() {

@@ -29,6 +29,7 @@ Section itemSection(
   ValueChanged<BaseItemDto>? onSelect,
   List<ItemAction> Function(BaseItemDto item)? special,
   VoidCallback? onShowAll,
+  int initialIndex = 0,
 }) => Section(
   id: id,
   height: ShelfRow.heightFor(shape),
@@ -39,6 +40,7 @@ Section itemSection(
     caption: caption,
     focusNode: node,
     onShowAll: onShowAll,
+    initialIndex: initialIndex,
     onSelect: onSelect ?? (item) => openItem(context, item),
     onPlay: (item) => playWithKey(context, item),
     onHold: (item) => unawaited(showItemMenu(context, item, special: special?.call(item) ?? const [])),
@@ -89,26 +91,33 @@ String? _describeJob(PersonKind job) => switch (job) {
   _ => null,
 };
 
-/// Pictures from along the video. Select starts there.
+/// Pictures from along the video, or just numbers where there are none. Select starts there.
 Section chapterSection(BaseItemDto item, {required ValueChanged<Duration> onSelect}) {
   final chapters = mapChapters(item);
+  final hasPictures = chapters.any((chapter) => chapter.picture != null);
+  final size = hasPictures ? Sizes.wide : Sizes.strip;
   final reached = chapters.indexAt(item.resumePosition);
   return Section(
     id: 'chapters',
-    height: CardShelf.heightFor(Sizes.wide),
+    height: CardShelf.heightFor(size),
     builder: (node, {required isAutofocused}) => CardShelf(
       title: t('chapters'),
       count: chapters.length,
-      size: Sizes.wide,
+      size: size,
       focusNode: node,
       initialIndex: reached < 0 ? 0 : reached,
       onSelect: (index) => onSelect(chapters[index].start),
       builder: (context, index, {required isFocused}) => PictureCard(
-        size: Sizes.wide,
+        size: size,
         isFocused: isFocused,
         title: chapters[index].name,
         detail: formatClock(chapters[index].start),
-        picture: ArtworkImage(artwork: chapters[index].picture, width: Sizes.wide.width, icon: AppIcons.chapters),
+        picture: hasPictures
+            ? ArtworkImage(artwork: chapters[index].picture, width: size.width, icon: AppIcons.chapters)
+            : ColoredBox(
+                color: Palette.surfaceRaised,
+                child: Center(child: Text('${index + 1}', style: TextStyles.heading)),
+              ),
       ),
     ),
   );
@@ -128,9 +137,11 @@ String describeExtra(ExtraType? type) => switch (type) {
 
 /// The way to everything with the same genre, studio or tag. Null when there are none.
 Section? exploreSection(BuildContext context, BaseItemDto item) {
-  final kinds = item.type == BaseItemKind.musicVideo
-      ? const [BaseItemKind.musicVideo]
-      : const [BaseItemKind.movie, BaseItemKind.series];
+  final kinds = switch (item.type) {
+    BaseItemKind.musicVideo => const [BaseItemKind.musicVideo],
+    BaseItemKind.book || BaseItemKind.audioBook => const [BaseItemKind.book, BaseItemKind.audioBook],
+    _ => const [BaseItemKind.movie, BaseItemKind.series],
+  };
   RowAction link(String label, IconData icon, ItemQuery query) => RowAction(
     label: label,
     icon: icon,

@@ -11,6 +11,7 @@ void main() {
   const series = BaseItemDto({'Id': 'series', 'CollectionType': 'tvshows'});
   const mixed = BaseItemDto({'Id': 'mixed'});
   const playlists = BaseItemDto({'Id': 'playlists', 'CollectionType': 'playlists'});
+  const books = BaseItemDto({'Id': 'books', 'CollectionType': 'books'});
 
   (Browse, FakeServer) newSut(Map<String, Object?> answers) {
     final server = FakeServer(answers);
@@ -80,6 +81,7 @@ void main() {
         const BaseItemDto({'Id': 'clips', 'CollectionType': 'musicvideos'}),
         [ShelfKind.latest, ShelfKind.playedOften, ShelfKind.playedLast],
       ),
+      (books, [ShelfKind.continueReading, ShelfKind.continueListening, ShelfKind.latest]),
     ]) {
       test('has ${kinds.map((kind) => kind.name)} for ${view.id}', () async {
         final (sut, _) = newSut(const {});
@@ -87,6 +89,16 @@ void main() {
         expect((await sut.getSuggestions(view)).map((shelf) => shelf.kind), kinds);
       });
     }
+
+    test('tells books that are read from books that are heard', () async {
+      final (sut, server) = newSut({'GET /UserItems/Resume': newPage(const [])});
+
+      for (final shelf in (await sut.getSuggestions(books)).take(2)) {
+        await shelf.load();
+      }
+
+      expect(server.requests.map((request) => request.uri.queryParameters['mediaTypes']), ['Book', 'Audio']);
+    });
 
     test('stays inside its library', () async {
       final (sut, server) = newSut({
@@ -176,6 +188,9 @@ void main() {
       (LibrarySection.folders, mixed, <BaseItemKind>[], false),
       (LibrarySection.collections, films, [BaseItemKind.boxSet], true),
       (LibrarySection.favorites, playlists, [BaseItemKind.playlist], true),
+      (LibrarySection.books, books, [BaseItemKind.book, BaseItemKind.audioBook], true),
+      (LibrarySection.favorites, books, [BaseItemKind.book, BaseItemKind.audioBook], true),
+      (LibrarySection.folders, books, <BaseItemKind>[], false),
     ]) {
       test('${section.name} of ${view.id} lists $kinds', () {
         final query = section.queryFor(view)!;
@@ -189,6 +204,16 @@ void main() {
 
       expect(query.listedApart, BaseItemKind.studio);
       expect(query.containing, [BaseItemKind.series]);
+    });
+
+    test('authors are those who wrote something in the library', () async {
+      final server = FakeServer({'GET /Persons': newPage(const [])});
+      final library = Library(client: server.client(), logger: MemoryLogger());
+
+      await library.list(LibrarySection.authors.queryFor(books)!).ensure(0);
+
+      final query = server.requests.single.uri.queryParameters;
+      expect((query['parentId'], query['personTypes']), ('books', 'Author'));
     });
 
     test('has no list for those that show rows', () {

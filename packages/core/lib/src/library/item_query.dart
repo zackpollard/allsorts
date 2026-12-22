@@ -14,6 +14,7 @@ enum ItemSort {
   plays([ItemSortBy.playCount, ItemSortBy.sortName], SortOrder.descending),
   runtime([ItemSortBy.runtime, ItemSortBy.sortName], SortOrder.ascending),
   ageRating([ItemSortBy.officialRating, ItemSortBy.sortName], SortOrder.ascending),
+  number([ItemSortBy.indexNumber, ItemSortBy.sortName], SortOrder.ascending),
   random([ItemSortBy.random], SortOrder.ascending);
 
   const ItemSort(this._fields, this.order);
@@ -46,6 +47,7 @@ const _videoSorts = {
   ItemSort.ageRating,
   ItemSort.random,
 };
+const _bookSorts = {ItemSort.added, ItemSort.played, ItemSort.released, ItemSort.number, ItemSort.random};
 const _folderSorts = {..._videoSorts, ItemSort.rating};
 
 /// The orders that say something about each kind. A list of several kinds has those of all of them.
@@ -57,6 +59,8 @@ const _sortsByKind = {
   BaseItemKind.video: _videoSorts,
   BaseItemKind.musicVideo: _videoSorts,
   BaseItemKind.trailer: _videoSorts,
+  BaseItemKind.book: _bookSorts,
+  BaseItemKind.audioBook: {..._bookSorts, ItemSort.runtime},
   BaseItemKind.playlist: {ItemSort.added, ItemSort.released, ItemSort.runtime, ItemSort.random},
   BaseItemKind.genre: <ItemSort>{},
   BaseItemKind.studio: <ItemSort>{},
@@ -83,6 +87,8 @@ const _filtersByKind = {
   BaseItemKind.video: _videoFilters,
   BaseItemKind.musicVideo: _videoFilters,
   BaseItemKind.trailer: _videoFilters,
+  BaseItemKind.book: {..._videoFilters, FilterGroup.studios},
+  BaseItemKind.audioBook: {..._videoFilters, FilterGroup.studios},
 };
 
 const _playable = [
@@ -91,6 +97,7 @@ const _playable = [
   BaseItemKind.video,
   BaseItemKind.musicVideo,
   BaseItemKind.trailer,
+  BaseItemKind.audioBook,
 ];
 
 /// The server lists these in other ways than items that lie in a library.
@@ -112,6 +119,7 @@ class ItemQuery {
     this.genreIds = const [],
     this.studioIds = const [],
     this.personIds = const [],
+    this.jobs = const [],
     this.artistIds = const [],
     this.albumArtistIds = const [],
     this.tags = const [],
@@ -119,15 +127,16 @@ class ItemQuery {
 
   /// What a library or folder shows when it is opened.
   factory ItemQuery.inside(BaseItemDto parent) {
-    final kind = switch (parent.collectionType) {
-      CollectionType.movies => BaseItemKind.movie,
-      CollectionType.tvshows => BaseItemKind.series,
-      CollectionType.boxsets => BaseItemKind.boxSet,
-      CollectionType.playlists => BaseItemKind.playlist,
-      CollectionType.musicvideos => BaseItemKind.musicVideo,
-      _ => null,
+    final kinds = switch (parent.collectionType) {
+      CollectionType.movies => const [BaseItemKind.movie],
+      CollectionType.tvshows => const [BaseItemKind.series],
+      CollectionType.boxsets => const [BaseItemKind.boxSet],
+      CollectionType.playlists => const [BaseItemKind.playlist],
+      CollectionType.musicvideos => const [BaseItemKind.musicVideo],
+      CollectionType.books => const [BaseItemKind.book, BaseItemKind.audioBook],
+      _ => const <BaseItemKind>[],
     };
-    return ItemQuery(parentId: parent.id, kinds: [?kind], isRecursive: kind != null);
+    return ItemQuery(parentId: parent.id, kinds: kinds, isRecursive: kinds.isNotEmpty);
   }
 
   /// Everything of a genre or studio that can be watched or read.
@@ -171,6 +180,9 @@ class ItemQuery {
   final List<String> genreIds;
   final List<String> studioIds;
   final List<String> personIds;
+
+  /// For a list of people: only those who did this. Empty for everyone.
+  final List<PersonKind> jobs;
   final List<String> artistIds;
   final List<String> albumArtistIds;
   final List<String> tags;
@@ -241,6 +253,7 @@ class ItemQuery {
     genreIds: genreIds,
     studioIds: studioIds,
     personIds: personIds,
+    jobs: jobs,
     artistIds: artistIds,
     albumArtistIds: albumArtistIds,
     tags: tags,

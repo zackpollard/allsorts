@@ -14,7 +14,7 @@ extension DurationTicks on Duration {
 extension ItemFacts on BaseItemDto {
   bool get isPlayable => switch (type) {
     BaseItemKind.movie || BaseItemKind.episode || BaseItemKind.video || BaseItemKind.musicVideo => true,
-    BaseItemKind.trailer || BaseItemKind.recording => true,
+    BaseItemKind.trailer || BaseItemKind.recording || BaseItemKind.audioBook => true,
     _ => false,
   };
 

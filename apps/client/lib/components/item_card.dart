@@ -195,6 +195,8 @@ Caption captionAnywhere(BaseItemDto item) {
     BaseItemKind.musicAlbum ||
     BaseItemKind.audio ||
     BaseItemKind.musicVideo => (title: name, detail: item.albumArtist ?? item.artists.firstOrNull),
+    BaseItemKind.book ||
+    BaseItemKind.audioBook => (title: name, detail: item.wholeName ?? item.albumArtist ?? item.years),
     BaseItemKind.tvChannel => (title: name, detail: item.channelNumber),
     _ => (title: name, detail: _join([item.years, _versions(item)])),
   };

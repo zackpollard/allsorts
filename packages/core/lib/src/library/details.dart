@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../ports.dart';
 import 'collections.dart';
@@ -41,6 +42,7 @@ class RelatedItems {
   const RelatedItems({
     this.seasons = const [],
     this.parts = const [],
+    this.volumes = const [],
     this.extras = const [],
     this.programs = const [],
     this.collections = const [],
@@ -51,6 +53,9 @@ class RelatedItems {
 
   /// The rest of a film that comes in several files.
   final List<BaseItemDto> parts;
+
+  /// The comics of the same series, or the files of the same audiobook, this one included.
+  final List<BaseItemDto> volumes;
   final List<BaseItemDto> extras;
 
   /// When a series is on TV.
@@ -107,9 +112,10 @@ class DetailsLoader {
     Future<List<BaseItemDto>> load(Future<List<BaseItemDto>> Function() request, {required bool when}) =>
         when ? _optional(request(), const []) : Future.value(const []);
 
-    final [seasons, parts, extras, programs, collections, similar] = await Future.wait([
+    final [seasons, parts, volumes, extras, programs, collections, similar] = await Future.wait([
       load(() => _library.getSeasons(seriesId!), when: seriesId != null),
       load(() async => (await _client.video.getAdditionalPart(itemId: id)).items, when: (item.partCount ?? 1) > 1),
+      load(() => _library.getVolumes(item), when: item.wholeName != null),
       load(() => _client.library.getSpecialFeatures(itemId: id), when: (item.specialFeatureCount ?? 0) > 0),
       load(() => _getPrograms(id), when: isSeries && hasLiveTv),
       load(() => _collections.getContaining(item), when: item.canJoinCollection),
@@ -118,6 +124,7 @@ class DetailsLoader {
     return RelatedItems(
       seasons: seasons,
       parts: parts,
+      volumes: volumes.length > 1 ? volumes : const [],
       extras: extras,
       programs: programs,
       collections: collections,

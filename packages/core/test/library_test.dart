@@ -121,6 +121,13 @@ void main() {
         expect(server.to('/Items').every((request) => request.uri.queryParameters['parentId'] == 'f'), isTrue);
       });
     }
+
+    test('goes on with the later files of an audiobook', () async {
+      final (sut, _) = newSut({'GET /Items': files});
+
+      expect((await sut.getFollowing(newFile('a1'))).map((file) => file.id), ['a2', 'a3']);
+      expect(await sut.getFollowing(newFile('a3')), isEmpty);
+    });
   });
 
   group('getFollowing', () {

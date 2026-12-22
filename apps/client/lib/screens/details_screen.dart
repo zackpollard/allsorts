@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -401,12 +402,29 @@ class _DetailsViewState extends State<_DetailsView> {
           caption: _captionPart,
           onSelect: _playOne,
         ),
+      if (_related.volumes.isNotEmpty)
+        itemSection(
+          context,
+          id: 'volumes',
+          title: _item.wholeName!,
+          items: _related.volumes,
+          caption: (volume) => (
+            title: volume.name ?? '',
+            detail: switch (volume.runtime) {
+              final Duration runtime when volume.isPlayable => formatRuntime(runtime),
+              _ => volume.years,
+            },
+          ),
+          initialIndex: max(0, _related.volumes.indexWhere((volume) => volume.id == _item.id)),
+          // As with episodes, Back leads out of the series in one step.
+          onSelect: (volume) => volume.id == _item.id ? null : openItem(context, volume, isReplacing: true),
+        ),
       ..._seasonSections(),
       if (castAndCrew.isNotEmpty)
         creditSection(context, id: 'cast', title: t(_item.isBook ? 'people' : 'cast_and_crew'), credits: castAndCrew),
       if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
-      // The server makes these pictures only when it is told to.
-      if (_canPlay && _version.chapters.firstOrNull?.imageTag != null)
+      // The server makes these pictures only when it is told to. An audiobook has none, and its chapters matter more.
+      if (_canPlay && (_version.chapters.firstOrNull?.imageTag != null || _item.isBook && _version.chapters.length > 1))
         chapterSection(_version, onSelect: (start) => _play(_item, from: start)),
       if (_related.extras.isNotEmpty)
         itemSection(

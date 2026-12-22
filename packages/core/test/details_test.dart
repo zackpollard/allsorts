@@ -150,6 +150,22 @@ void main() {
 
       expect(related.seasons.single.id, 'season');
     });
+
+    test('finds the other comics of a series, unless it has only one', () async {
+      Map<String, Object?> newComic(String id) => {'Id': id, 'Type': 'Book', 'SeriesName': 'Cranes', 'ParentId': 'f'};
+      for (final (ids, volumes) in [
+        (['b1', 'b2'], ['b1', 'b2']),
+        (['b1'], isEmpty),
+      ]) {
+        final (sut, _, _) = newSut({
+          'GET /Items': newPage([...ids.map(newComic)]),
+        });
+
+        final related = await sut.loadRelated(BaseItemDto(newComic('b1')));
+
+        expect(related.volumes.map((volume) => volume.id), volumes);
+      }
+    });
   });
 
   test('getTrailers asks for the ones on the server', () async {

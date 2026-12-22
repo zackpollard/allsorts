@@ -60,6 +60,11 @@ class Browse {
       _nextUp(view),
       _latest(view, const [BaseItemKind.episode]),
     ],
+    CollectionType.books => [
+      _resume(view, const [BaseItemKind.book], kind: ShelfKind.continueReading, media: MediaType.book),
+      _resume(view, const [BaseItemKind.audioBook], kind: ShelfKind.continueListening, media: MediaType.audio),
+      _latest(view, const []),
+    ],
     CollectionType.musicvideos => [
       _latest(view, const [BaseItemKind.musicVideo]),
       _played(view, ShelfKind.playedOften, ItemSort.plays),
@@ -111,13 +116,18 @@ class Browse {
     ];
   }
 
-  Shelf _resume(BaseItemDto view, List<BaseItemKind> kinds) => _shelf(
-    ShelfKind.continueWatching,
+  Shelf _resume(
+    BaseItemDto view,
+    List<BaseItemKind> kinds, {
+    ShelfKind kind = ShelfKind.continueWatching,
+    MediaType media = MediaType.video,
+  }) => _shelf(
+    kind,
     view: view,
     load: () async => (await _client.library.getResumeItems(
       parentId: view.id,
       includeItemTypes: kinds,
-      mediaTypes: const [MediaType.video],
+      mediaTypes: [media],
       limit: shelfLimit,
       fields: cardFields,
       enableImageTypes: cardImages,

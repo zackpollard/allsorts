@@ -124,6 +124,8 @@ class ItemSource {
       ),
       BaseItemKind.person => _client.person.getPersons(
         searchTerm: query.term,
+        parentId: query.parentId,
+        personTypes: _unlessEmpty(query.jobs.map((job) => job.value)),
         isFavorite: isFavorite,
         nameStartsWith: letters.first,
         nameLessThan: letters.before,

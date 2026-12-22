@@ -61,6 +61,8 @@ String describeSection(LibrarySection section, BaseItemDto view) => switch (sect
   LibrarySection.studios when view.collectionType == CollectionType.tvshows => t('networks'),
   LibrarySection.studios => t('studios'),
   LibrarySection.playlists => t('playlists'),
+  LibrarySection.books => t('books'),
+  LibrarySection.authors => t('authors'),
 };
 
 class _SectionView extends StatelessWidget {
@@ -107,6 +109,7 @@ class _SectionView extends StatelessWidget {
     // The server makes square pictures for them.
     LibrarySection.playlists => CardShape.square,
     LibrarySection.favorites when view.collectionType == CollectionType.playlists => CardShape.square,
+    LibrarySection.authors => CardShape.portrait,
     _ => CardShape.poster,
   };
 }

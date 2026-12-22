@@ -23,6 +23,7 @@ class Library {
     CollectionType.tvshows,
     CollectionType.boxsets,
     CollectionType.homevideos,
+    CollectionType.books,
     CollectionType.musicvideos,
     CollectionType.playlists,
     CollectionType.folders,
@@ -110,8 +111,13 @@ class Library {
     return volumes.any((volume) => volume.id == item.id) ? volumes : [item];
   }
 
-  /// What plays after an item that was started by itself: for an episode, the later ones.
+  /// What plays after an item that was started by itself: for an episode or a file of an audiobook, the later ones.
   Future<List<BaseItemDto>> getFollowing(BaseItemDto item) async {
+    if (item.type == BaseItemKind.audioBook) {
+      final files = await getVolumes(item);
+      return files.sublist(files.indexWhere((file) => file.id == item.id) + 1);
+    }
+
     if (item.type != BaseItemKind.episode || item.seriesId == null) {
       return const [];
     }
