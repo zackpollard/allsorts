@@ -101,10 +101,17 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('does not say how to fill it to someone who may not', (tester) async {
+    final ctx = await _open(tester, const [], canManage: false);
+
+    expect(find.text('Nothing in it yet'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('says how to fill an empty one', (tester) async {
     final ctx = await _open(tester, const []);
 
-    expect(find.textContaining('Nothing in it yet'), findsOneWidget);
+    expect(find.textContaining('Hold OK on a film'), findsOneWidget);
     expect(find.text('Play'), findsNothing);
     await ctx.press([down, right, select]);
     expect(ctx.choices, isNotEmpty);

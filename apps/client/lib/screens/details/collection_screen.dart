@@ -72,7 +72,8 @@ class _CollectionView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final library = SessionScope.of(context).library;
+    final session = SessionScope.of(context);
+    final library = session.library;
     return DetailsPage(
       backdrop: collection.backdrop ?? _firstItem?.backdrop,
       theme: collection,
@@ -115,7 +116,10 @@ class _CollectionView extends StatelessWidget {
             id: 'empty',
             height: 200,
             canFocus: false,
-            builder: (_, {required isAutofocused}) => ShelfTitle(t('collection_empty'), isActive: false),
+            builder: (_, {required isAutofocused}) => ShelfTitle(
+              t(session.profile.canManageCollections ? 'collection_empty' : 'nothing_in_it'),
+              isActive: false,
+            ),
           ),
         for (final group in contents.groups)
           itemSection(

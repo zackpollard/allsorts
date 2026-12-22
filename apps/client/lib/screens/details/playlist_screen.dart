@@ -255,7 +255,11 @@ class _PlaylistViewState extends State<_PlaylistView> {
       isAutofocused: _total == 0,
       rows: _total == 0
           ? Center(
-              child: Text(t('playlist_empty'), style: TextStyles.heading, textAlign: TextAlign.center),
+              child: Text(
+                t(widget.access.canEdit ? 'playlist_empty' : 'nothing_in_it'),
+                style: TextStyles.heading,
+                textAlign: TextAlign.center,
+              ),
             )
           : _rows(),
     ),
