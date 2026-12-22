@@ -33,6 +33,14 @@ class TvFacts {
   bool get isWithoutHdr => hasHdr == false && hasHdr10Plus != true;
 }
 
+final _networkCounter = RegExp(r'^\s*(?:eth|wlan)\d+:\s*(\d+)', multiLine: true);
+
+/// The bytes that came in over cable and Wi-Fi, from the table that the TV keeps in `/proc/net/dev`.
+int? countReceived(String table) {
+  final counters = _networkCounter.allMatches(table).map((match) => int.parse(match[1]!));
+  return counters.isEmpty ? null : counters.reduce((a, b) => a + b);
+}
+
 /// The TV itself, reached through `tizen/App.cs`, because only the .NET side can ask it.
 class TvDevice {
   const TvDevice();

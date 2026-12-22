@@ -35,6 +35,10 @@ class GrowingList {
 
   Duration get length => _pieces.isEmpty ? Duration.zero : _pieces.last.end;
 
+  /// How many bytes the list itself takes.
+  int get weight => _weight;
+  int _weight = 0;
+
   /// How long its longest piece is, in whole seconds.
   Duration get longest => Duration(seconds: _longestSeconds);
 
@@ -42,6 +46,7 @@ class GrowingList {
   Iterable<VideoPiece> newest(Duration span) => _pieces.reversed.takeWhile((piece) => piece.start >= length - span);
 
   void read(String text) {
+    _weight = text.length;
     _isComplete = text.contains(_endMark);
     _longestSeconds = max(1, int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds'));
     final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
@@ -70,6 +75,19 @@ class GrowingList {
       position < border ? high = middle : low = middle + 1;
     }
     return low;
+  }
+
+  /// Where a piece begins or ends, as close to a moment as there is one.
+  Duration borderNear(Duration moment) {
+    final index = nearest(moment);
+    final (start, end) = (startOf(index), startOf(index + 1));
+    return (end - moment).abs() < (start - moment).abs() ? end : start;
+  }
+
+  /// The first place from a moment on where a piece begins, or the end of the last one.
+  Duration borderAfter(Duration moment) {
+    final index = nearest(moment);
+    return startOf(index) < moment ? startOf(index + 1) : startOf(index);
   }
 
   /// The same video from piece [first] on, for a player. With [limit], the pieces after that are kept back.

@@ -99,6 +99,7 @@ Measured on the Frame unless a source is named.
 | It can pause and seek in an HLS stream that is still growing, in 0.35 to 1 second | Channels and running recordings are rewound by the player itself |
 | Told to play a growing stream, it stands still for 6 seconds. Told to seek straight after, it starts in 0.4 seconds | Always play, then seek, also to the very beginning |
 | A growing stream with more than a few pieces opens 12 seconds before its end, whatever the playlist asks for | A running recording is moved to its beginning explicitly |
+| It does not say how much video it has waiting, nor how fast it comes in: `player_get_streaming_download_progress` is not implemented, and `player_get_video_stream_info` answers with a bitrate of 99999999. `/proc/net/dev` counts every byte that comes in, and the player loads whole pieces, resting once it has six times the longest | "Coming in" is read from that table, and `BufferGauge` works out the buffer from it |
 | It wants 9 to 12 seconds of video before it shows a picture, unless told otherwise. With `player_set_streaming_buffering_time` at 3 seconds the picture is there 0.1 to 0.3 seconds after opening, and jumps take 0.15 seconds | Growing streams are opened with a buffer of 3 seconds |
 | Channels with a key frame every 10 seconds still need 16 to 25 seconds, because the server cannot cut the video anywhere else | Such a channel is given a minute to open |
 | An endless MPEG-TS stream took 15 seconds to start | Channels are asked for as HLS |

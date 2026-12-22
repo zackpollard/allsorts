@@ -121,6 +121,10 @@ const shortestIncomingSpan = Duration(seconds: 4);
 /// is asked once more.
 const growingSecondTryDelay = Duration(milliseconds: 500);
 
+/// What the network adds to every packet, and how many bits per second still count as nothing coming in.
+const lineOverhead = 1.045;
+const restingRate = 200000;
+
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 

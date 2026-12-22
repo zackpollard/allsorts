@@ -11,7 +11,7 @@ import 'playback_test.dart' as playback;
 /// A channel with pieces of [pieceLength] seconds, looked at once a second. The player is five seconds behind the
 /// end of the newest one.
 class _Context {
-  _Context({this.pieceLength = 3}) {
+  _Context({this.pieceLength = 3, int? piecesAhead}) {
     relay.seconds = List.filled(5, pieceLength);
     session = GrowingSession(
       uri: Uri.parse('http://server/videos/c1/master.m3u8'),
@@ -19,6 +19,7 @@ class _Context {
       relay: relay,
       now: () => now,
       canPlayerSeek: true,
+      piecesAhead: piecesAhead,
     );
   }
 
@@ -323,6 +324,51 @@ void main() {
       await ctx.look();
 
       expect(ctx.last.behindLive, isNull);
+    });
+  });
+
+  group('buffered', () {
+    const pieceBytes = 1000000;
+
+    /// Every third second, a piece comes in.
+    Future<void> watch(_Context ctx, {Duration? buffered}) async {
+      ctx.relay.sizes.addAll({for (var i = 0; i < 10; i++) 'x$i.ts': pieceBytes});
+      await ctx.start();
+      ctx.arrival = (received: 0, buffered: buffered);
+      for (var second = 1; second <= 12; second++) {
+        await ctx.look(bytes: second % 3 == 0 ? pieceBytes : 0);
+      }
+    }
+
+    test('is worked out for a player that does not say it', () async {
+      final ctx = _Context(piecesAhead: 6);
+      await watch(ctx);
+
+      expect(ctx.last.buffered!.inMilliseconds, closeTo(5000, 200));
+    });
+
+    test('is what the player says, if it does', () async {
+      final ctx = _Context(piecesAhead: 6);
+      await watch(ctx, buffered: const Duration(seconds: 8));
+
+      expect(ctx.last.buffered, const Duration(seconds: 8));
+    });
+
+    test('is unknown when nobody knows how the player loads', () async {
+      final ctx = _Context();
+      await watch(ctx);
+
+      expect(ctx.last.buffered, isNull);
+    });
+
+    test('is unknown while the player is on its way to another place', () async {
+      final ctx = _Context(piecesAhead: 6);
+      await watch(ctx);
+
+      ctx.view = (videoId: 'c1', session: ctx.session, jumps: null);
+      await ctx.look(bytes: 0);
+
+      expect(ctx.last.buffered, isNull);
     });
   });
 

@@ -63,6 +63,7 @@ class PlaybackCapabilities {
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.canSeekGrowing = false,
+    this.piecesAhead,
     this.maxStreams,
     this.speeds = const [1],
     this.pictureShapes = const [PictureShape.fit],
@@ -85,6 +86,10 @@ class PlaybackCapabilities {
   /// Whether the player can move around in a video that is still being made, counting from its first piece.
   /// If not, it is opened again instead.
   final bool canSeekGrowing;
+
+  /// How many pieces of a video that is still being made the player loads ahead before it rests, counting them as long
+  /// as the longest. Lets us work out how much it has when it does not say so.
+  final int? piecesAhead;
 
   /// The most tracks a file may have, of all kinds together.
   final int? maxStreams;

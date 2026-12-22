@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import 'capabilities.dart';
 import 'growing_list.dart';
 import 'player.dart';
 
@@ -19,6 +20,7 @@ class GrowingSession implements PlayerSession {
     required PlaylistRelay relay,
     required DateTime Function() now,
     this.canPlayerSeek = false,
+    this.piecesAhead,
     Duration? from,
   }) : _uri = uri,
        _player = player,
@@ -33,6 +35,9 @@ class GrowingSession implements PlayerSession {
 
   /// Whether a jump is quick. If not, it is worth waiting for the last of several.
   final bool canPlayerSeek;
+
+  /// See [PlaybackCapabilities.piecesAhead].
+  final int? piecesAhead;
 
   /// Null joins in as the first piece comes.
   final Duration? _from;
@@ -133,6 +138,16 @@ class GrowingSession implements PlayerSession {
   /// Whether the next piece should have come by now. What came since the last look at the list is not known yet, so
   /// only what that look showed counts. And when the piece before came is a guess, as far off as two looks are apart.
   bool _isLate(GrowingList list) => _readAt!.difference(_grewAt!) > list.longest + growingListQuickLifetime;
+
+  /// All pieces known by now.
+  GrowingList? get list => _list;
+
+  /// When they were last looked for.
+  DateTime? get listedAt => _readAt;
+
+  /// Whether the newest piece has been there long enough for a player to have it. Players look for it twice in the time
+  /// that a piece lasts.
+  bool get isNewestOld => _grewAt != null && _now().difference(_grewAt!) > _list!.longest ~/ 2;
 
   /// The pieces that make up the last [span] of what there is, the newest first.
   Iterable<VideoPiece> newest(Duration span) => _list?.newest(span) ?? const [];

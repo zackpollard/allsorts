@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:core/core.dart';
@@ -162,9 +163,15 @@ class TizenPlayerSession implements PlayerSession {
     }
   }
 
-  /// Not asked for yet.
+  /// The player says nothing about this, but the TV counts what comes in.
   @override
-  Future<Arrival> getArrival() async => unknownArrival;
+  Future<Arrival> getArrival() async {
+    try {
+      return (received: countReceived(await File('/proc/net/dev').readAsString()), buffered: null);
+    } on FileSystemException {
+      return unknownArrival;
+    }
+  }
 
   @override
   Future<void> setVolume(double volume) => _run(() => _player.setVolume(_id, volume));

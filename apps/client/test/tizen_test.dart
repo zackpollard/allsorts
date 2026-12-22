@@ -105,6 +105,20 @@ void main() {
     expect(events.single, isA<PlayerFailed>());
   });
 
+  test('counts what comes in over cable and Wi-Fi, and nothing the TV sends to itself', () {
+    const table = '''
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 72585403  112044    0    0    0     0          0         0 72585403  112044    0    0    0     0       0          0
+  eth0:      17       1    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wlan0:3635259581 2712045    0   12    0     0          0         0 95225083  843211    0    0    0     0       0          0
+  p2p0:       5       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+''';
+
+    expect(countReceived(table), 3635259598);
+    expect(countReceived('Inter-|   Receive'), isNull);
+  });
+
   group('the speed', () {
     test('is normal for every pause and seek, which the player refuses otherwise', () async {
       await sut.play();

@@ -27,6 +27,9 @@ const _doviTags = ['dvh1', 'dvhe'];
 /// HEVC with more colour than usual is taken, and then nothing is seen.
 const _hevcProfiles = ['Main', 'Main 10'];
 
+/// Measured on a TV of 2021. With pieces of 3 seconds it rests at 18, and with pieces of up to 4 at 24.
+const _piecesAhead = 6;
+
 /// The TV's names for codecs. Any other spelling gets a no.
 const _videoNames = {
   'h264': 'H264',
@@ -112,6 +115,7 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
     pictureShapes: PictureShape.values,
     maxStreams: _isBefore(facts.platformVersion, _firstWithoutStreamLimit) ? _streamLimit : null,
     canSeekGrowing: true,
+    piecesAhead: _piecesAhead,
     isReported: decoders != null,
   );
 }

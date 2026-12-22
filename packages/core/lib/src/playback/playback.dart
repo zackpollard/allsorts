@@ -916,6 +916,7 @@ class Playback {
       player: _player,
       relay: relay,
       canPlayerSeek: _planner.canSeekGrowing,
+      piecesAhead: _planner.piecesAhead,
       now: _now,
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
       from: state.value.isLive ? null : _openedAt,

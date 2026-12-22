@@ -68,6 +68,8 @@ class PlaybackPlanner {
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
 
+  int? get piecesAhead => _capabilities.piecesAhead;
+
   /// Without these there are no limits but those of the device.
   final DevicePreferences? _device;
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../constants.dart';
 import '../observable.dart';
+import 'buffer_gauge.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'player.dart';
@@ -58,6 +59,7 @@ class LiveStats {
   bool _isMeasuring = false;
   bool _isWeighing = false;
   ({LiveView view, int bytes, DateTime at})? _received;
+  ({LiveView view, BufferGauge gauge})? _buffer;
 
   /// The bytes in the newest pieces. Null where the server did not say.
   final _sizes = <Uri, int?>{};
@@ -103,13 +105,14 @@ class LiveStats {
     // The clock of a TV can be put right at any moment.
     final before = samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow);
     final incoming = _getIncoming(view, arrival?.received, at);
+    final bitrate = _getBitrate(pieces);
     final sample = LiveSample(
       at: at,
       incoming: incoming,
       averageIncoming: _getAverage(incoming, at, [...before]),
-      bitrate: _getBitrate(pieces),
+      bitrate: bitrate,
       behindLive: edge == null || position == null || view.jumps == null ? null : _atLeastZero(edge - position),
-      buffered: arrival?.buffered,
+      buffered: arrival?.buffered ?? _gaugeBuffer(view, arrival, position, bitrate, at),
     );
     samples.value = [...before, sample];
   }
@@ -132,6 +135,31 @@ class LiveStats {
     }
 
     return _perSecond(bytes - last.bytes, at.difference(last.at));
+  }
+
+  /// For players that do not say how much they have. After a jump they start over.
+  Duration? _gaugeBuffer(LiveView view, Arrival? arrival, Duration? position, int? bitrate, DateTime at) {
+    if (view.jumps == null || _buffer?.view != view) {
+      _buffer = (view: view, gauge: BufferGauge());
+    }
+    final (session, received) = (view.session, arrival?.received);
+    if (received == null || position == null || session is! GrowingSession) {
+      return null;
+    }
+
+    final (list, listedAt, piecesAhead) = (session.list, session.listedAt, session.piecesAhead);
+    return list == null || listedAt == null || piecesAhead == null
+        ? null
+        : _buffer!.gauge.measure(
+            at: at,
+            received: received,
+            position: position,
+            list: list,
+            listedAt: listedAt,
+            bitrate: bitrate,
+            piecesAhead: piecesAhead,
+            isNewestLoaded: session.isNewestOld,
+          );
   }
 
   /// Goes back only as far as what came in is known without a gap.
