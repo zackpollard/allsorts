@@ -694,8 +694,8 @@ class QueuePlayer {
 
   Future<void> _loadChapters() async {
     final attempt = _attempt;
-    final PlaybackState(:item, :source, :isLive) = playback.state.value;
-    if (item == null || source == null || isLive) {
+    final PlaybackState(:item, :source, :isGrowing) = playback.state.value;
+    if (item == null || source == null || isGrowing) {
       return;
     }
 

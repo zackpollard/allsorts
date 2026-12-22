@@ -685,6 +685,30 @@ void main() {
 
       expect(ctx.sut.chapters.value.first.picture?.itemId, 'v2');
     });
+
+    test('are not asked for while the video is still being recorded', () async {
+      final ctx = TestContext();
+      final own = {...(newItem('e1')['MediaSources']! as List<Map<String, Object?>>).single, 'IsInfiniteStream': true};
+      ctx.server.answers
+        ..['GET /Items/e1'] = {
+          ...newItem('e1', type: 'Recording'),
+          'MediaSources': [
+            own,
+            {...own, 'Id': 'v2', 'IsInfiniteStream': false},
+          ],
+        }
+        ..['POST /Items/e1/PlaybackInfo'] = {
+          'PlaySessionId': 'e1',
+          'MediaSources': [
+            {...own, 'Id': 'stream', 'LiveStreamId': 'stream'},
+          ],
+        };
+
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      expect(ctx.sut.playback.state.value.source?.id, 'stream');
+      expect(ctx.server.to('/Items/stream'), isEmpty);
+    });
   });
 
   test('says so when this person may not play anything', () async {
