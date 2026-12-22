@@ -133,6 +133,10 @@ class PlaybackPlanner {
 
     final transcodingUrl = source.transcodingUrl;
     if (transcodingUrl == null) {
+      // Tuned in to all the same, and nobody else knows.
+      if (source.liveStreamId case final String opened) {
+        await _client.mediaInfo.closeLiveStream(liveStreamId: opened).onError<Exception>((_, _) {});
+      }
       throw NoPlayableStream(answer.errorCode);
     }
 

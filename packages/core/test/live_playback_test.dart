@@ -158,6 +158,23 @@ void main() {
       }
     });
 
+    test('of a channel that the server offers no way to play, and says so even if that fails', () async {
+      final source = {...(_opened['MediaSources']! as List).single as Map<String, Object?>}..remove('TranscodingUrl');
+      final ctx = TestContext(
+        playbackInfo: {
+          'PlaySessionId': 'session1',
+          'ErrorCode': 'NotAllowed',
+          'MediaSources': [source],
+        },
+      );
+      ctx.server.answers['POST /LiveStreams/Close'] = 500;
+
+      await ctx.sut.start(_channel);
+
+      expect((ctx.phase, ctx.sut.state.value.problem), (PlaybackPhase.failed, PlaybackProblem.notAllowed));
+      expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
+    });
+
     test('when the player does not even open', () async {
       final ctx = _RefusingContext();
 
