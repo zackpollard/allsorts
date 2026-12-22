@@ -8,7 +8,6 @@ import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -82,11 +81,7 @@ void main() {
       await ctx.start(isSignedIn: false);
 
       await ctx.press([select]);
-      for (final character in 'nas'.split('')) {
-        await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
-      }
-      // Down past the last row of keys to Done, which is the last key there.
-      await ctx.press([down, down, down, down, right, right, right, right, right, select]);
+      await ctx.enter('nas');
 
       expect(find.text('There is no Jellyfin server at that address'), findsOneWidget);
       expect(ctx.server.to('/System/Info/Public').map((request) => request.uri.host).toSet(), {'nas'});

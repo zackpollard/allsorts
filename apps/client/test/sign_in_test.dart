@@ -3,7 +3,6 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -46,13 +45,6 @@ Future<TestContext> _startSignedOut(
   return ctx;
 }
 
-Future<void> _enter(WidgetTester tester, TestContext ctx, String text) async {
-  for (final character in text.split('')) {
-    await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
-  }
-  await ctx.press([down, down, down, down, right, right, right, right, select]);
-}
-
 void main() {
   group('someone the server has signed out', () {
     testWidgets('comes first and is let in with a password', (tester) async {
@@ -68,7 +60,7 @@ void main() {
       expect(find.byType(SignInScreen), findsOneWidget);
       await ctx.press([select]);
       expect(find.text('Password for Zed'), findsOneWidget);
-      await _enter(tester, ctx, 'pw');
+      await ctx.enter('pw');
 
       expect(ctx.services.accounts.active.value?.token, 't2');
       expect(find.byType(HomeShell), findsOneWidget);
@@ -79,7 +71,7 @@ void main() {
       final ctx = await _startSignedOut(tester, {'POST /Users/AuthenticateByName': 403});
 
       await ctx.press([select, select]);
-      await _enter(tester, ctx, 'pw');
+      await ctx.enter('pw');
 
       expect(find.textContaining("can't sign in right now"), findsOneWidget);
       await ctx.finish();
@@ -124,10 +116,10 @@ void main() {
       await ctx.press([right, select]);
 
       ctx.server.answers['GET /System/Info/Public'] = _newInfo(id: 's2', name: 'Cabin');
-      await _enter(tester, ctx, '2');
+      await ctx.enter('2');
       expect(find.text('That is Cabin, not Home.'), findsOneWidget);
       ctx.server.answers['GET /System/Info/Public'] = _newInfo();
-      await _enter(tester, ctx, '3');
+      await ctx.enter('3');
 
       expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://server23');
       expect(find.byType(SignInScreen), findsOneWidget);
@@ -246,10 +238,10 @@ void main() {
         expect(ctx.server.to('/Users/ForgotPassword').single.body, {'EnteredUsername': 'Zed'});
         expect(find.textContaining('/config/reset.json'), findsOneWidget);
 
-        await _enter(tester, ctx, 'aa');
+        await ctx.enter('aa');
         expect(find.textContaining("That's not the right PIN"), findsOneWidget);
         ctx.server.answers['POST /Users/ForgotPassword/Pin'] = {'Success': true};
-        await _enter(tester, ctx, 'd1');
+        await ctx.enter('d1');
         expect(find.text('Your password is now D1'), findsOneWidget);
         await ctx.press([select]);
 

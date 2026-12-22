@@ -375,6 +375,20 @@ class TestContext {
     await settle();
   }
 
+  /// Types on a keyboard, as a remote with keys or a phone does.
+  Future<void> type(String text) async {
+    for (final character in text.split('')) {
+      await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+    }
+    await settle();
+  }
+
+  /// Types a line and goes to Done, the last key of the last row.
+  Future<void> enter(String text) async {
+    await type(text);
+    await press([down, down, down, down, right, right, right, right, select]);
+  }
+
   Future<void> back() async {
     await tester.binding.handlePopRoute();
     await settle();

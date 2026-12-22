@@ -6,7 +6,6 @@ import 'package:client/screens/settings/profile_page.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -43,19 +42,6 @@ Future<void> _choose(TestContext ctx, String label) async {
 bool _isHighlighted(WidgetTester tester, String label) =>
     tester.widgetList<Text>(find.text(label)).any((text) => text.style?.color == const Color(0xFF0A0D13));
 
-Future<void> _type(TestContext ctx, String text) async {
-  for (final character in text.split('')) {
-    await ctx.tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
-  }
-  await ctx.settle();
-}
-
-/// Types a line and goes to Done, the last key of the last row.
-Future<void> _enter(TestContext ctx, String text) async {
-  await _type(ctx, text);
-  await ctx.press([down, down, down, down, right, right, right, right, select]);
-}
-
 void main() {
   group('the profile', () {
     testWidgets('hides what someone may not change', (tester) async {
@@ -77,8 +63,8 @@ void main() {
       expect(find.text('Remove password'), findsNothing);
 
       await _choose(ctx, 'Change password');
-      await _enter(ctx, 'old');
-      await _enter(ctx, '');
+      await ctx.enter('old');
+      await ctx.enter('');
 
       expect(find.text('An administrator needs a password.'), findsOneWidget);
       expect(ctx.server.to('/Users/Password'), isEmpty);
@@ -89,15 +75,15 @@ void main() {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 403});
 
       await _choose(ctx, 'Change password');
-      await _enter(ctx, 'odl');
-      await _enter(ctx, 'new');
-      await _enter(ctx, 'nwe');
+      await ctx.enter('odl');
+      await ctx.enter('new');
+      await ctx.enter('nwe');
       expect(find.text('Those two were not the same. Try once more.'), findsOneWidget);
-      await _enter(ctx, 'new');
-      await _enter(ctx, 'new');
+      await ctx.enter('new');
+      await ctx.enter('new');
       expect(find.text("That wasn't your password. Try once more."), findsOneWidget);
       ctx.server.answers['POST /Users/Password'] = 204;
-      await _enter(ctx, 'old');
+      await ctx.enter('old');
 
       expect(find.text('Your password was changed'), findsOneWidget);
       expect(ctx.server.to('/Users/Password').last.body, {'CurrentPw': 'old', 'NewPw': 'new'});
@@ -111,8 +97,8 @@ void main() {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 204});
 
       await _choose(ctx, 'Change password');
-      await _enter(ctx, 'old');
-      await _enter(ctx, 'new');
+      await ctx.enter('old');
+      await ctx.enter('new');
       await ctx.back();
 
       expect(find.byType(ProfilePage), findsOneWidget);
@@ -124,7 +110,7 @@ void main() {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': 204});
 
       await _choose(ctx, 'Sign out on other devices');
-      await _enter(ctx, 'same');
+      await ctx.enter('same');
 
       expect(ctx.server.to('/Users/Password').single.body, {'CurrentPw': 'same', 'NewPw': 'same'});
       expect(find.text('You are signed out everywhere else'), findsOneWidget);
@@ -135,7 +121,7 @@ void main() {
       final ctx = await _open(tester, 'Profile', {'POST /Users/Password': const ServerUnreachable('')});
 
       await _choose(ctx, 'Sign out on other devices');
-      await _enter(ctx, 'same');
+      await ctx.enter('same');
 
       expect(find.text("Can't reach your server"), findsOneWidget);
       await ctx.press([select]);
@@ -190,10 +176,10 @@ void main() {
       });
       await _choose(ctx, 'Sign in another device');
 
-      await _type(ctx, '12x3456');
+      await ctx.type('12x3456');
       expect(find.text("That code doesn't work. A new one may be shown by now"), findsOneWidget);
       ctx.server.answers['POST /QuickConnect/Authorize'] = (ApiRequest _) => true;
-      await _type(ctx, '654321');
+      await ctx.type('654321');
 
       expect(ctx.server.to('/QuickConnect/Authorize').map((request) => request.uri.queryParameters), [
         {'code': '123456', 'userId': 'u1'},
@@ -220,7 +206,7 @@ void main() {
       await ctx.press([down, down, down, down, select, up, select]);
       expect(find.text('For Amy'), findsOneWidget);
       await ctx.press([up]);
-      await _type(ctx, '123456');
+      await ctx.type('123456');
 
       expect(ctx.server.to('/QuickConnect/Authorize').single.uri.queryParameters['userId'], 'u2');
       await ctx.finish();
@@ -363,7 +349,7 @@ void main() {
       final ctx = await _open(tester, 'Server', answers);
 
       await _choose(ctx, 'Server address');
-      await _enter(ctx, '2');
+      await ctx.enter('2');
 
       expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://server2');
       expect(ctx.server.to('/UserViews').last.uri.host, 'server2');

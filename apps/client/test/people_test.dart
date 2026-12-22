@@ -7,7 +7,6 @@ import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
@@ -32,13 +31,6 @@ Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool is
   DevicePreferences(ctx.platform.store).isAskingWho.value = isAskingWho;
   await ctx.start(isSignedIn: false);
   return ctx;
-}
-
-Future<void> _typePin(WidgetTester tester, TestContext ctx, String pin) async {
-  for (final digit in pin.split('')) {
-    await tester.sendKeyEvent(LogicalKeyboardKey(digit.codeUnitAt(0)), character: digit);
-  }
-  await ctx.settle();
 }
 
 void main() {
@@ -97,10 +89,10 @@ void main() {
     await ctx.press([select]);
     expect(find.byType(PinScreen), findsOneWidget);
 
-    await _typePin(tester, ctx, '1111');
+    await ctx.type('1111');
     expect(find.text("That's not the right PIN"), findsOneWidget);
     expect(ctx.services.accounts.active.value, isNull);
-    await _typePin(tester, ctx, '1234');
+    await ctx.type('1234');
 
     expect(ctx.services.accounts.active.value?.userName, 'Zed');
     await ctx.finish();
@@ -141,7 +133,7 @@ void main() {
       expect(find.byType(PeopleScreen), findsOneWidget);
       await ctx.press([select]);
       expect(find.byType(PinScreen), findsOneWidget);
-      await _typePin(tester, ctx, '1234');
+      await ctx.type('1234');
 
       expect(ctx.services.accounts.active.value?.token, 't2');
       await ctx.finish();
@@ -164,12 +156,12 @@ void main() {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
 
     await ctx.press([down, select]);
-    await _typePin(tester, ctx, '1234');
-    await _typePin(tester, ctx, '1234');
+    await ctx.type('1234');
+    await ctx.type('1234');
     expect(ctx.services.accounts.all.value.last.pin, '1234');
 
     await ctx.press([right, select]);
-    await _typePin(tester, ctx, '1234');
+    await ctx.type('1234');
 
     expect(ctx.services.accounts.all.value.last.pin, isNull);
     await ctx.finish();
@@ -197,7 +189,7 @@ void main() {
     expect(ctx.services.accounts.all.value, hasLength(2));
 
     await ctx.press([select]);
-    await _typePin(tester, ctx, '1234');
+    await ctx.type('1234');
 
     expect(ctx.services.accounts.all.value.single.userName, 'Zed');
     await ctx.finish();
