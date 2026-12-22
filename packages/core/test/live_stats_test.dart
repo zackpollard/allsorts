@@ -175,14 +175,16 @@ void main() {
       test('starts afresh after $name, without a leap', () async {
         final ctx = _Context();
         await ctx.start();
-        await ctx.lookFor(3, bytes: 1000000);
+        await ctx.lookFor(10, bytes: 1000000);
         interrupt(ctx);
 
         await ctx.look(bytes: 2500000);
-        expect((ctx.last.incoming, ctx.sut.incoming), (null, null));
+        expect((ctx.last.incoming, ctx.last.averageIncoming), (null, null));
+        await ctx.lookFor(3, bytes: 2000000);
+        expect((ctx.last.incoming, ctx.last.averageIncoming), (16000000, null));
         await ctx.look(bytes: 2000000);
 
-        expect((ctx.last.incoming, ctx.sut.incoming), (16000000, 16000000));
+        expect((ctx.last.incoming, ctx.last.averageIncoming), (16000000, 16000000));
       });
     }
 
@@ -206,10 +208,22 @@ void main() {
         await ctx.look(bytes: 0);
         await ctx.look(bytes: 0);
         await ctx.look(bytes: 7500000);
-        averages.add(ctx.sut.incoming);
+        averages.add(ctx.last.averageIncoming);
       }
 
       expect(averages.skip(4).toSet(), {20000000});
+    });
+
+    test('on average falls to nothing once nothing comes', () async {
+      final ctx = _Context();
+      await ctx.start();
+      await ctx.lookFor(20, bytes: 2500000);
+
+      await ctx.lookFor(6, bytes: 0);
+      expect(ctx.last.averageIncoming, 10000000);
+      await ctx.lookFor(6, bytes: 0);
+
+      expect(ctx.last.averageIncoming, 0);
     });
   });
 

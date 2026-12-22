@@ -110,8 +110,9 @@ const liveStatsWindow = Duration(seconds: 60);
 const liveBitrateSpan = Duration(seconds: 30);
 
 /// Video comes in one piece at a time, with nothing in between. Over twelve seconds, whole pieces of 2, 3, 4 or 6
-/// seconds make an average that stays put.
+/// seconds make an average that stays put. Over less than four, it says more about the last piece than about the line.
 const incomingSpan = Duration(seconds: 12);
+const shortestIncomingSpan = Duration(seconds: 4);
 
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);

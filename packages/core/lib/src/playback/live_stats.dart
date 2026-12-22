@@ -8,12 +8,22 @@ import 'player.dart';
 
 /// One look at a channel or a running recording. What is unknown is null.
 class LiveSample {
-  const LiveSample({required this.at, this.incoming, this.bitrate, this.behindLive, this.buffered});
+  const LiveSample({
+    required this.at,
+    this.incoming,
+    this.averageIncoming,
+    this.bitrate,
+    this.behindLive,
+    this.buffered,
+  });
 
   final DateTime at;
 
   /// Bits per second that reached this device since the look before.
   final int? incoming;
+
+  /// The same over the last [incomingSpan], for people to read. Unknown for the first moments after a new start.
+  final int? averageIncoming;
 
   /// Bits per second the video really has, from the sizes and lengths of its newest pieces.
   final int? bitrate;
@@ -51,24 +61,6 @@ class LiveStats {
 
   /// The bytes in the newest pieces. Null where the server did not say.
   final _sizes = <Uri, int?>{};
-
-  /// Bits per second that came in lately, on average. Starts afresh whenever that was unknown.
-  int? get incoming {
-    final looks = samples.value;
-    var bits = 0.0;
-    var seconds = 0.0;
-    for (var i = looks.length - 1; i > 0 && seconds < incomingSpan.inSeconds; i--) {
-      final rate = looks[i].incoming;
-      if (rate == null) {
-        break;
-      }
-
-      final since = looks[i].at.difference(looks[i - 1].at).inMicroseconds / Duration.microsecondsPerSecond;
-      bits += rate * since;
-      seconds += since;
-    }
-    return seconds > 0 ? (bits / seconds).round() : null;
-  }
 
   /// Takes one look. Does nothing while the last one still runs, and never throws.
   Future<void> measure() async {
@@ -108,18 +100,18 @@ class LiveStats {
     final edge = growing?.edge;
     final pieces = [...?growing?.newest(liveBitrateSpan)];
     unawaited(_weighNext(pieces));
+    // The clock of a TV can be put right at any moment.
+    final before = samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow);
+    final incoming = _getIncoming(view, arrival?.received, at);
     final sample = LiveSample(
       at: at,
-      incoming: _getIncoming(view, arrival?.received, at),
+      incoming: incoming,
+      averageIncoming: _getAverage(incoming, at, [...before]),
       bitrate: _getBitrate(pieces),
       behindLive: edge == null || position == null || view.jumps == null ? null : _atLeastZero(edge - position),
       buffered: arrival?.buffered,
     );
-    samples.value = [
-      // The clock of a TV can be put right at any moment.
-      ...samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow),
-      sample,
-    ];
+    samples.value = [...before, sample];
   }
 
   /// Players that are going away answer with an error.
@@ -140,6 +132,24 @@ class LiveStats {
     }
 
     return _perSecond(bytes - last.bytes, at.difference(last.at));
+  }
+
+  /// Goes back only as far as what came in is known without a gap.
+  int? _getAverage(int? incoming, DateTime at, List<LiveSample> before) {
+    var bits = 0.0;
+    var seconds = 0.0;
+    var (rate, until) = (incoming, at);
+    for (final look in before.reversed) {
+      if (rate == null || seconds.round() >= incomingSpan.inSeconds) {
+        break;
+      }
+
+      final length = until.difference(look.at).inMicroseconds / Duration.microsecondsPerSecond;
+      bits += rate * length;
+      seconds += length;
+      (rate, until) = (look.incoming, look.at);
+    }
+    return seconds.round() < shortestIncomingSpan.inSeconds ? null : (bits / seconds).round();
   }
 
   int? _getBitrate(List<VideoPiece> pieces) {
