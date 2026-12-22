@@ -239,6 +239,33 @@ void main() {
       });
     }
 
+    for (final start in [1.2, 3.2, 5.2]) {
+      test('never drops for a healthy channel whose pieces come unevenly, looked at from $start s on', () async {
+        // As a real server cut a channel: pieces of 4 and 2 s in turn, each a bit early or late. A look takes a
+        // moment, so that now and then the list is read just before a piece that is just late.
+        const late = [0.0, -0.1, -0.3, 0.1, -0.2, 0.2, 0.0, -0.1, 0.3];
+        const step = Duration(milliseconds: 1010);
+        final ctx = _Context();
+        await ctx.start();
+        final before = ctx.relay.seconds;
+        for (var i = 1; i <= 100; i++) {
+          final seconds = start + i * step.inMilliseconds / 1000;
+          ctx.relay.seconds = [
+            ...before,
+            for (var piece = 0; piece < 40; piece++)
+              if (piece ~/ 2 * 6 + (piece.isEven ? 4 : 6) + late[piece % late.length] <= seconds) piece.isEven ? 4 : 2,
+          ];
+          ctx.now = ctx.now.add(step);
+          ctx.player.current.position += step;
+          await ctx.measure();
+        }
+
+        final behind = [...ctx.behind];
+        final drops = [for (var i = 1; i < behind.length; i++) behind[i - 1] - behind[i]];
+        expect(drops, everyElement(lessThan(0.5)));
+      });
+    }
+
     test('shrinks with a channel that does not reach the server any more, down to nothing', () async {
       final ctx = _Context();
       await ctx.start();
@@ -258,7 +285,8 @@ void main() {
       await ctx.start();
       await ctx.lookFor(40, comesIn: 0.5);
 
-      expect(ctx.behind.last, closeTo(ctx.behind.first - 20, 2));
+      // It takes a moment until a piece counts as late.
+      expect(ctx.behind.last, closeTo(ctx.behind.first - 20, 3));
     });
 
     test('grows while the picture is paused', () async {

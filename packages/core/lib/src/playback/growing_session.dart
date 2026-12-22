@@ -106,8 +106,9 @@ class GrowingSession implements PlayerSession {
       return null;
     }
 
-    // What came since the last look at the list is not known yet, so only what that look showed counts as late.
-    final isLate = _readAt!.difference(grewAt) > list.longest;
+    // What came since the last look at the list is not known yet, so only what that look showed counts as late. And
+    // when the piece before came is a guess, as far off as two looks are apart.
+    final isLate = _readAt!.difference(grewAt) > list.longest + growingListQuickLifetime;
     return list.length + (isLate ? list.longest : _now().difference(grewAt));
   }
 
