@@ -7,6 +7,8 @@ class Observable<T> {
 
   T get value => _value;
 
+  int get listenerCount => _listeners.length;
+
   set value(T next) {
     if (next == _value) {
       return;

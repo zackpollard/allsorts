@@ -351,6 +351,16 @@ void main() {
     });
   });
 
+  test('a player nobody needs any more does not listen to the settings of the device', () async {
+    final ctx = MusicContext();
+    final before = ctx.preferences.maxMusicBitrate.listenerCount;
+
+    await ctx.player.playAll(ctx.songs);
+    await ctx.player.close();
+
+    expect(ctx.preferences.maxMusicBitrate.listenerCount, before);
+  });
+
   test('keepCurrent leaves only the song playing, also after shuffling ends', () async {
     final ctx = MusicContext();
     await ctx.player.playAll(ctx.songs, start: 2, isShuffled: true);

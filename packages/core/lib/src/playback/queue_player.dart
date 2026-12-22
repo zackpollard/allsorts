@@ -92,7 +92,7 @@ class QueuePlayer {
     playback.state.listen(_onPlayback);
     queue.state.listen(_onQueue);
     person.loudness.listen((_) => unawaited(_applyLoudness()));
-    device.maxMusicBitrate.listen(_onMusicQuality);
+    _stopListening = device.maxMusicBitrate.listen(_onMusicQuality);
   }
 
   final Playback playback;
@@ -105,6 +105,9 @@ class QueuePlayer {
   final PersonPreferences _person;
   final Logger _logger;
   final DateTime Function() _now;
+
+  /// The settings of the device outlive the person, and would keep everything of theirs in memory.
+  late final void Function() _stopListening;
 
   final state = Observable(const QueuePlayerState());
   QueueState _reported = const QueueState();
@@ -385,6 +388,7 @@ class QueuePlayer {
   /// For when this person is no longer the one here. What they asked for just before stays silent too.
   Future<void> close() {
     _isClosed = true;
+    _stopListening();
     return stop();
   }
 
