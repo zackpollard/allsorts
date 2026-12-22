@@ -473,6 +473,17 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('keeps the screensaver away until it is paused', (tester) async {
+      final ctx = await startShow(tester);
+      await watch(ctx, ctx.services.preferences.screensaverDelay! * 2);
+      expect(ctx.services.idle.isIdle.value, isFalse);
+
+      await ctx.press([playPause]);
+      await watch(ctx, ctx.services.preferences.screensaverDelay! * 2);
+      expect(ctx.services.idle.isIdle.value, isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('pauses and goes on with one key, and moves by hand in between', (tester) async {
       final ctx = await startShow(tester);
       await ctx.press([playPause]);

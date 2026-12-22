@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
@@ -5,8 +6,9 @@ import '../scope.dart';
 /// Keeps the screensaver away while [child] is on screen, because it is worth looking at without
 /// touching the remote.
 class StayAwake extends StatefulWidget {
-  const StayAwake({super.key, required this.child});
+  const StayAwake({super.key, this.isActive = true, required this.child});
 
+  final bool isActive;
   final Widget child;
 
   @override
@@ -14,17 +16,37 @@ class StayAwake extends StatefulWidget {
 }
 
 class _StayAwakeState extends State<StayAwake> {
-  late final void Function() _stop;
+  late final IdleWatch _idle = ServicesScope.of(context).idle;
+  void Function()? _stop;
 
   @override
   void initState() {
     super.initState();
-    _stop = ServicesScope.of(context).idle.stayAwake();
+    _apply();
+  }
+
+  @override
+  void didUpdateWidget(StayAwake old) {
+    super.didUpdateWidget(old);
+    _apply();
+  }
+
+  void _apply() {
+    if (widget.isActive) {
+      _stop ??= _idle.stayAwake();
+    } else {
+      _end();
+    }
+  }
+
+  void _end() {
+    _stop?.call();
+    _stop = null;
   }
 
   @override
   void dispose() {
-    _stop();
+    _end();
     super.dispose();
   }
 

@@ -10,6 +10,7 @@ import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/page_turner.dart';
 import '../../components/spinner.dart';
+import '../../components/stay_awake.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -497,50 +498,53 @@ class _PhotoViewerState extends State<PhotoViewer> {
   Widget build(BuildContext context) {
     final item = _item;
     final isClose = _zoom?.isClose ?? false;
-    return PopScope(
-      canPop: _overlay != _Overlay.buttons && !isClose,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
-      child: RemoteArea(
-        focusNode: _screen,
-        isAutofocused: true,
-        onPress: _onPress,
-        onHold: _zoomCloser,
-        child: ColoredBox(
-          color: photoBackground,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (item != null)
-                PageTurner(
-                  direction: _direction,
-                  textDirection: Directionality.of(context),
-                  isAnimated: !_isRushing,
-                  child: PhotoPage(
-                    key: ValueKey(item.id),
-                    item: item,
-                    loader: _loader,
-                    zoom: _zoom,
-                    isRushing: _isRushing,
+    return StayAwake(
+      isActive: _isRunning,
+      child: PopScope(
+        canPop: _overlay != _Overlay.buttons && !isClose,
+        onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
+        child: RemoteArea(
+          focusNode: _screen,
+          isAutofocused: true,
+          onPress: _onPress,
+          onHold: _zoomCloser,
+          child: ColoredBox(
+            color: photoBackground,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (item != null)
+                  PageTurner(
+                    direction: _direction,
+                    textDirection: Directionality.of(context),
+                    isAnimated: !_isRushing,
+                    child: PhotoPage(
+                      key: ValueKey(item.id),
+                      item: item,
+                      loader: _loader,
+                      zoom: _zoom,
+                      isRushing: _isRushing,
+                    ),
                   ),
-                ),
-              if (item == null && _failure != null)
-                ErrorPanel(message: describeError(_failure!), focusNode: _tryAgain, onRetry: _retry)
-              else if (_reel != null && _reel!.items.total == 0)
-                Center(child: Text(t('library_empty'), style: TextStyles.heading))
-              else if (item == null && !_isRushing)
-                const Center(child: Spinner(size: 64)),
-              if (isClose && _overlay != _Overlay.none)
-                const PhotoHint()
-              else if (item != null && _overlay != _Overlay.none || _isRushing)
-                PhotoControls(
-                  item: item,
-                  position: _reel?.position.value,
-                  total: _reel?.total ?? 0,
-                  focusNode: _buttons,
-                  onPress: _hideSoon,
-                  actions: item != null && _overlay == _Overlay.buttons ? _actions(item) : null,
-                ),
-            ],
+                if (item == null && _failure != null)
+                  ErrorPanel(message: describeError(_failure!), focusNode: _tryAgain, onRetry: _retry)
+                else if (_reel != null && _reel!.items.total == 0)
+                  Center(child: Text(t('library_empty'), style: TextStyles.heading))
+                else if (item == null && !_isRushing)
+                  const Center(child: Spinner(size: 64)),
+                if (isClose && _overlay != _Overlay.none)
+                  const PhotoHint()
+                else if (item != null && _overlay != _Overlay.none || _isRushing)
+                  PhotoControls(
+                    item: item,
+                    position: _reel?.position.value,
+                    total: _reel?.total ?? 0,
+                    focusNode: _buttons,
+                    onPress: _hideSoon,
+                    actions: item != null && _overlay == _Overlay.buttons ? _actions(item) : null,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
