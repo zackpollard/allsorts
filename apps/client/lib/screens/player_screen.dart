@@ -114,7 +114,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Where the remote is while the controls show, unless someone moves on.
-  FocusNode get _firstStop => _playback.canSeek ? _timeline : _buttons;
+  FocusNode get _firstStop => _player.canSeek ? _timeline : _buttons;
 
   /// Back first puts away what is over the video, then leaves.
   bool get _canLeave {

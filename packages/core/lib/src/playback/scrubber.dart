@@ -29,7 +29,7 @@ class Scrubber {
     final playback = _player.playback;
     final PlaybackState(:duration, :isGrowing, :item) = playback.state.value;
     final skip = direction > 0 ? _profile.skipForwardLength : _profile.skipBackLength;
-    if (!playback.canSeek) {
+    if (!_player.canSeek) {
       return;
     }
 

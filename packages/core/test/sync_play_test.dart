@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 import 'fake_line.dart';
 import 'fake_time.dart';
 import 'fakes.dart';
+import 'growing_session_test.dart' show FakeRelay;
 import 'playback_test.dart' show testCapabilities;
 
 const _length = Duration(minutes: 20);
@@ -29,6 +30,11 @@ Map<String, Object?> _film(String id) => {
     },
   ],
 };
+
+const _broadcast = [
+  {'Id': 't', 'IsInfiniteStream': true, 'SupportsTranscoding': true, 'TranscodingUrl': '/videos/t/master.m3u8'},
+];
+const _channel = {'Id': 't', 'Type': 'TvChannel', 'MediaType': 'Video', 'MediaSources': _broadcast};
 
 /// A player whose clock runs, and which takes its time.
 class _ClockPlayer implements VideoPlayer {
@@ -142,8 +148,10 @@ class _Context {
       server.answers['GET /Items/$id'] = _film(id);
       server.answers['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': _film(id)['MediaSources']};
     }
+    server.answers['GET /Items/t'] = _channel;
+    server.answers['POST /Items/t/PlaybackInfo'] = {'PlaySessionId': 't', 'MediaSources': _broadcast};
     server.answers['GET /Items'] = {
-      'Items': [_film('c'), _film('a'), _film('b')],
+      'Items': [_film('c'), _film('a'), _film('b'), _channel],
     };
     server.answers['GET /GetUtcTime'] = () => {
       'RequestReceptionTime': serverNow.toIso8601String(),
@@ -177,6 +185,7 @@ class _Context {
         planner: PlaybackPlanner(client: client, capabilities: testCapabilities),
         reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
         logger: logger,
+        relay: relay,
         now: time.now,
       ),
     );
@@ -218,6 +227,9 @@ class _Context {
   final logger = MemoryLogger();
   final settings = GroupSettings(MemoryStore());
   late final device = _ClockPlayer(time);
+
+  /// Of a channel, two minutes have come in.
+  final relay = FakeRelay()..seconds = List.filled(40, 3);
   final notices = <GroupNoticeKind>[];
   late final Profile profile;
   late final QueuePlayer player;
@@ -483,16 +495,8 @@ void main() {
     });
 
     check('a new group gets the channel that is on here as it is now', (ctx) async {
-      const sources = [
-        {'Id': 'c', 'IsInfiniteStream': true, 'SupportsTranscoding': true, 'TranscodingUrl': '/videos/c/live.m3u8'},
-      ];
-      const channel = {'Id': 'c', 'Type': 'TvChannel', 'MediaSources': sources};
-      ctx.server.answers.addAll({
-        'POST /SyncPlay/New': {'GroupId': 'g1'},
-        'GET /Items/c': channel,
-        'POST /Items/c/PlaybackInfo': {'PlaySessionId': 'c', 'MediaSources': sources},
-      });
-      await ctx.player.playAll([const BaseItemDto(channel)]);
+      ctx.server.answers['POST /SyncPlay/New'] = {'GroupId': 'g1'};
+      await ctx.player.playAll([const BaseItemDto(_channel)]);
       await ctx.time.pass(const Duration(minutes: 30));
 
       final entering = ctx.sut.create('Friends');
@@ -1195,6 +1199,98 @@ void main() {
 
       expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
       expect(ctx.asked.last, 'Ready');
+    });
+  });
+
+  group('a channel', () {
+    Iterable<String> moves(_Context ctx) => ctx.device.current.log.where((entry) => entry.startsWith('seek'));
+
+    /// The group has had it on for five minutes. The server takes nobody for being further on than its beginning.
+    Future<void> joinLate(_Context ctx) async {
+      await ctx.enter();
+      await ctx.queue(['t1'], from: const Duration(minutes: 5));
+      await ctx.time.pass(_second);
+    }
+
+    check('stops and goes on where it is', (ctx) async {
+      await joinLate(ctx);
+      await ctx.command('Unpause', position: const Duration(minutes: 5), entry: 't1', ahead: _second);
+      expect(ctx.isPlaying, isFalse);
+      await ctx.time.pass(_second * 11);
+      expect(ctx.position, _second * 10);
+
+      await ctx.command('Pause', position: const Duration(minutes: 5, seconds: 10), entry: 't1');
+      await ctx.time.pass(const Duration(minutes: 1));
+      expect((ctx.isPlaying, ctx.position), (false, _second * 10));
+      await ctx.command('Unpause', position: const Duration(minutes: 5, seconds: 10), entry: 't1');
+      await ctx.time.pass(_second * 5);
+
+      expect((ctx.device.sessions.length, ctx.position), (1, _second * 15));
+      expect(moves(ctx), isEmpty);
+    });
+
+    check('that was on already is joined without holding anyone up', (ctx) async {
+      await joinLate(ctx);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
+      final answers = ctx.asked.length;
+
+      // The server asks for what nobody can do, and would ask again after every answer.
+      await ctx.command('Seek', position: const Duration(minutes: 5), entry: 't1');
+      await ctx.time.pass(_second);
+
+      expect(ctx.asked, hasLength(answers));
+      expect(ctx.device.sessions, hasLength(1));
+      await ctx.queue(['t1'], reason: 'SetCurrentItem');
+      await ctx.time.pass(_second);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+    });
+
+    check('that gets stuck holds nobody up', (ctx) async {
+      await joinLate(ctx);
+      await ctx.command('Unpause', position: const Duration(minutes: 5), entry: 't1');
+      await ctx.time.pass(_second);
+
+      ctx.device.current.freeze();
+      await ctx.time.pass(groupPatience * 2);
+
+      expect(ctx.asked, isNot(contains('Buffering')));
+    });
+
+    check('goes to live by tuning in again, together', (ctx) async {
+      await ctx.enter();
+      await ctx.queue(['t1']);
+      await ctx.command('Unpause', entry: 't1');
+      await ctx.time.pass(_second * 10);
+      await ctx.command('Pause', position: _second * 10, entry: 't1');
+      ctx.relay.seconds = List.filled(80, 3);
+      await ctx.time.pass(const Duration(minutes: 2));
+      expect(ctx.player.playback.isBehind, isTrue);
+
+      await ctx.player.catchUp();
+      await ctx.time.settle();
+      expect(ctx.asked.last, 'SetPlaylistItem');
+      expect(ctx.lastTo('SetPlaylistItem'), {'PlaylistItemId': 't1'});
+      expect(ctx.device.sessions, hasLength(1));
+      await ctx.queue(['t1'], reason: 'SetCurrentItem');
+      await ctx.time.pass(_second);
+
+      expect(ctx.device.sessions, hasLength(2));
+      expect(ctx.lastTo('Ready'), allOf(containsPair('PositionTicks', 0), containsPair('PlaylistItemId', 't1')));
+      expect(ctx.asked, isNot(contains('SetIgnoreWait')));
+    });
+
+    check('cannot be moved in, unlike a film', (ctx) async {
+      await ctx.watch();
+      expect(ctx.player.canSeek, isTrue);
+
+      await ctx.queue(['t1']);
+      await ctx.time.pass(_second);
+      expect(ctx.player.canSeek, isFalse);
+      final leaving = ctx.sut.leave();
+      await ctx.time.settle();
+      await leaving;
+
+      expect(ctx.player.canSeek, isTrue);
     });
   });
 

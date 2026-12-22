@@ -92,6 +92,9 @@ class GroupFollower {
   bool _isIgnored = false;
   final _ignoring = Retry();
 
+  /// The group had this channel on already, and would wait for this device forever. See [_isPastStart].
+  bool _isLate = false;
+
   /// Set while the group plays. Otherwise it is at [_place].
   _Timeline? _timeline;
   Duration _place = Duration.zero;
@@ -122,6 +125,12 @@ class GroupFollower {
   Playback get _playback => _player.playback;
 
   Duration get _lead => Duration(milliseconds: _settings.lead.value);
+
+  /// Everyone sees a channel from when they tuned in, so there the group only stops and goes on together.
+  bool get _isLive => _playback.state.value.isLive;
+
+  /// The server takes every place in a channel but its beginning for wrong, and asks again after each answer.
+  bool get _isPastStart => _isLive && _place > Duration.zero;
 
   /// Follows a new group, or the same one again as if it were new.
   void begin({bool isAside = false}) {
@@ -226,7 +235,7 @@ class GroupFollower {
       _run((isStale) => _play(timeline, isStale));
     } else if (command.command == SendCommandType.pause) {
       _run((isStale) => _pause(when, _place, isStale));
-    } else if (command.command == SendCommandType.seek) {
+    } else if (command.command == SendCommandType.seek && !_isPastStart) {
       _run((isStale) => _seek(_place));
     }
   }
@@ -323,6 +332,7 @@ class GroupFollower {
       }
 
       _openId = entry.id;
+      _isLate = _isPastStart;
       // The group may have moved while this was loading.
       if (await _moveTo(_place)) {
         _tellIgnored();
@@ -331,8 +341,10 @@ class GroupFollower {
     });
   }
 
-  /// The same film can be sent again, such as to a group that starts with what already plays here.
-  bool _canReuse(QueueEntry entry) => _isUp && _player.state.value.item?.id == entry.item.id;
+  /// The same film can be sent again, such as to a group that starts with what already plays here. A channel is
+  /// sent again to get everyone to what is broadcast now.
+  bool _canReuse(QueueEntry entry) =>
+      _isUp && _player.state.value.item?.id == entry.item.id && (!_isLive || _playback.isAtLive);
 
   /// Waits at a place the group has yet to reach, and starts when it does.
   Future<void> _play(_Timeline timeline, bool Function() isStale) async {
@@ -342,7 +354,7 @@ class GroupFollower {
     // Going on without a break is worth more than being exact, but only when it is playing already.
     final isPlaying = _playback.state.value.phase == PlaybackPhase.playing;
     final limit = isPlaying ? _catchUpAfter : groupTolerance;
-    if (isLate && (_expect(timeline) - _playback.position.value).abs() < limit) {
+    if (isLate && (_isLive || (_expect(timeline) - _playback.position.value).abs() < limit)) {
       return _playback.play();
     }
 
@@ -353,7 +365,7 @@ class GroupFollower {
     }
 
     final position = _playback.position.value;
-    if (isLate || (position - timeline.position).abs() > groupTolerance) {
+    if (!_isLive && (isLate || (position - timeline.position).abs() > groupTolerance)) {
       // With no time left to get to where the group starts, meet it further on.
       final isShort = timeline.when.difference(_clock.now) < _seekTime;
       final place = isShort ? _expect(timeline) + _seekTime + _seekMargin : timeline.position;
@@ -364,8 +376,8 @@ class GroupFollower {
       await _playback.locate();
     }
     // Seeking lands a little off, so this goes by where the player really is.
-    final rest = timeline.when.difference(_clock.now) + _playback.position.value - timeline.position;
-    final wait = rest - _startTime - _lead;
+    final ahead = _isLive ? Duration.zero : _playback.position.value - timeline.position;
+    final wait = timeline.when.difference(_clock.now) + ahead - _startTime - _lead;
     if (isStale() || !await _sleep(wait)) {
       return;
     }
@@ -404,7 +416,7 @@ class GroupFollower {
 
   /// Returns false when something newer came in the meantime.
   Future<bool> _moveTo(Duration position) async {
-    if ((_playback.position.value - position).abs() < _nearly) {
+    if (_isLive || (_playback.position.value - position).abs() < _nearly) {
       return _whenSettled();
     }
 
@@ -537,6 +549,7 @@ class GroupFollower {
     _isBuffering = false;
     _isLeftBehind = false;
     _isStartTelling = false;
+    _isLate = false;
     _skips = 0;
   }
 
@@ -565,7 +578,7 @@ class GroupFollower {
     }
 
     if (isStuck) {
-      if (_timeline != null && !_isLeftBehind) {
+      if (_timeline != null && !_isLeftBehind && !_isLive) {
         _stall ??= Timer(groupPatience, _askToWait);
       }
       return;
@@ -656,7 +669,7 @@ class GroupFollower {
 
   /// Whether the others go on without waiting for this device.
   void _tellIgnored() {
-    final isIgnored = isAside.value || _hasFailed || !_settings.isWaitedFor.value;
+    final isIgnored = isAside.value || _hasFailed || _isLate || !_settings.isWaitedFor.value;
     if (isIgnored != _isIgnored) {
       _isIgnored = isIgnored;
       _ignoring.begin(() => _requests.ignore(isIgnored: isIgnored));

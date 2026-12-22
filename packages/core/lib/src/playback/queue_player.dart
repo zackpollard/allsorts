@@ -255,12 +255,20 @@ class QueuePlayer {
     return playback.state.value.phase == PlaybackPhase.playing ? pause() : unpause();
   }
 
+  /// A group cannot be told to go to a place in a broadcast.
+  bool get canSeek => playback.canSeek && !(director != null && playback.state.value.isLive);
+
   Future<void> seekTo(Duration position) => director?.seekTo(position) ?? playback.seekTo(position);
 
   Future<void> seekBy(Duration offset) => seekTo(playback.position.value + offset);
 
   /// Goes to what is broadcast now.
   Future<void> catchUp() async {
+    if (director != null && playback.state.value.isLive) {
+      // For everyone, so that they still see the same.
+      return goTo(queue.state.value.current);
+    }
+
     if (!playback.canSeek) {
       // Tuning in again is the only way there.
       return retry();

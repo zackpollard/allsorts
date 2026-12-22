@@ -454,10 +454,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Everyone sees the same moment, never more than a second apart. The time comes from the clock of the server, not from the device.
 - A device that falls behind skips to the others. It does not play faster where the sound suffers from that.
 - When one device has to load, the others wait. Each device can choose not to be waited for.
+- A channel plays from the moment each device tuned in, so a group only stops and goes on together there. Rewinding it is not offered. "Go to live" has everyone tune in again.
+- Someone who joins a channel that has been on for a while holds nobody up, and neither does one that gets stuck. The server would wait for them for ever, because it takes every place in a channel but its beginning for wrong.
 - Leaving the video does not end it for the others, and does not leave the group. There is a way back in.
 - After a lost connection the client joins again by itself, unless that takes too long. It keeps trying as long as the server has not said no. The time in standby counts too.
 
-**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds, and twice in a row for a moment. Let one with an age limit into the group, and choose something they may not watch.
+**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds, and twice in a row for a moment. Let one with an age limit into the group, and choose something they may not watch. Watch a channel, let another device join after a minute, pause for a minute, carry on, and go to live.
 
 ### DEV-4: what the server has to say
 

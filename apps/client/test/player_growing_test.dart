@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/screens/player/timeline.dart';
+import 'package:client/screens/player_controls.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,11 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
+
+class _Director implements PlaybackDirector {
+  @override
+  Object? noSuchMethod(Invocation invocation) => Future<void>.value();
+}
 
 void main() {
   /// Something that is being broadcast now. It takes half an hour, and began two minutes ago.
@@ -90,6 +96,19 @@ void main() {
     await ctx.press([right, right, right, right, select]);
 
     expect(find.text('Playback information'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a channel has no timeline while a group watches it', (tester) async {
+    final ctx = await play(tester, BaseItemKind.tvChannel, relay: FakeRelay());
+    expect(find.byType(Timeline), findsOneWidget);
+    ctx.session.player.director = _Director();
+    await ctx.settle(const Duration(minutes: 1));
+
+    await ctx.press([select]);
+
+    expect(find.byType(PlayerControls), findsOneWidget);
+    expect(find.byType(Timeline), findsNothing);
     await ctx.finish();
   });
 

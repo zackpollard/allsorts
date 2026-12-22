@@ -78,7 +78,7 @@ class PlayerControls extends StatelessWidget {
           ),
           SizedBox(
             height: _timelineRoom,
-            child: isReady && player.playback.canSeek
+            child: isReady && player.canSeek
                 ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode, programme: programme)
                 : line,
           ),
