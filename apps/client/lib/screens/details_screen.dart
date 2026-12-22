@@ -381,6 +381,7 @@ class _DetailsViewState extends State<_DetailsView> {
           title: t('parts'),
           items: _related.parts,
           shape: CardShape.wide,
+          caption: _captionPart,
           onSelect: _playOne,
         ),
       ..._seasonSections(),
@@ -415,6 +416,12 @@ class _DetailsViewState extends State<_DetailsView> {
       ?exploreSection(context, _item),
     ];
   }
+
+  /// They all have the name of the film. The film itself is the first.
+  Caption _captionPart(BaseItemDto part) => (
+    title: t('part_number', {'number': _related.parts.indexOf(part) + 2}),
+    detail: part.runtime == null ? null : formatRuntime(part.runtime!),
+  );
 
   Caption _captionProgram(BaseItemDto program) {
     final start = program.startDate?.toLocal();

@@ -349,6 +349,7 @@
   "open_details": "Details",
   "original_language": "Original language",
   "other": "Other",
+  "part_number": "Part {number}",
   "parts": "The other parts",
   "password": "Password for {name}",
   "password_change": "Change password",
