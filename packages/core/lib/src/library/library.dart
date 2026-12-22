@@ -88,7 +88,23 @@ class Library {
       return next.items.first;
     }
 
-    return (await _client.show.getEpisodes(seriesId: seriesId, isMissing: false, limit: 1)).items.firstOrNull;
+    // Asked for everything, the server puts the specials first, however many there are.
+    BaseItemDto? special;
+    for (final season in const [1, null]) {
+      final page = await _client.show.getEpisodes(
+        seriesId: seriesId,
+        season: season,
+        isMissing: false,
+        limit: followingLimit,
+      );
+      if (page.items.where((episode) => episode.parentIndexNumber != specialsSeason).firstOrNull
+          case final BaseItemDto episode) {
+        return episode;
+      }
+
+      special = page.items.firstOrNull;
+    }
+    return special;
   }
 
   /// All comics of a series, or all files of an audiobook, in order. Just [item] when it stands alone.

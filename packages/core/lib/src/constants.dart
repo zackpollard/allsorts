@@ -134,6 +134,9 @@ const upNextCountdown = Duration(seconds: 8);
 /// Previous starts the same item again from here on.
 const restartLimit = Duration(seconds: 5);
 
+/// The number the server gives the season of specials.
+const specialsSeason = 0;
+
 /// Most items one press of Play puts in the queue.
 const queueLimit = 300;
 const followingLimit = 100;

@@ -179,7 +179,7 @@ class ItemSource {
       seriesStatus: all(_seriesStatuses),
       isMissing: availability.isMissing,
       isUnaired: availability.isUnaired,
-      parentIndexNumber: choices.has(FilterChoice.special) ? 0 : null,
+      parentIndexNumber: choices.has(FilterChoice.special) ? specialsSeason : null,
       hasSubtitles: chosen(FilterChoice.subtitles),
       hasTrailer: chosen(FilterChoice.trailers),
       hasSpecialFeature: chosen(FilterChoice.extras),

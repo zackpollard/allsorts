@@ -184,16 +184,28 @@ void main() {
     });
   });
 
-  test('getSeriesNextUp offers the first episode there is a file of when nothing is next', () async {
-    final (sut, server) = newSut({
-      'GET /Shows/NextUp': newPage(const []),
-      'GET /Shows/s1/Episodes': newPage([
-        {'Id': 'e1'},
-      ]),
-    });
+  group('getSeriesNextUp', () {
+    const special = {'Id': 'special', 'ParentIndexNumber': 0};
+    const first = {'Id': 'e1', 'ParentIndexNumber': 1};
+    const later = {'Id': 'e9', 'ParentIndexNumber': 3};
+    for (final (reason, firstSeason, everything, expected) in [
+      ('the first episode when nothing is next', [first], [special, first], 'e1'),
+      ('no special that belongs before the first episode', [special, first], [special, first], 'e1'),
+      ('the first episode there is a file of', <Map<String, Object?>>[], [special, later], 'e9'),
+      ('a special when there is nothing else', <Map<String, Object?>>[], [special], 'special'),
+    ]) {
+      test('offers $reason', () async {
+        final (sut, server) = newSut({
+          'GET /Shows/NextUp': newPage(const []),
+          'GET /Shows/s1/Episodes': Sequence([newPage(firstSeason), newPage(everything)]),
+        });
 
-    expect((await sut.getSeriesNextUp('s1'))?.id, 'e1');
-    expect(server.to('/Shows/s1/Episodes').single.uri.queryParameters['isMissing'], 'false');
+        expect((await sut.getSeriesNextUp('s1'))?.id, expected);
+        final asked = server.to('/Shows/s1/Episodes').map((request) => request.uri.queryParameters);
+        expect(asked.first['season'], '1');
+        expect(asked.map((query) => query['isMissing']), everyElement('false'));
+      });
+    }
   });
 
   test('setPlayed tells lists to reload', () async {
