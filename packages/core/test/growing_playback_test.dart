@@ -178,6 +178,22 @@ void main() {
     });
   });
 
+  test('does not take the rest before a jump for a player that is stuck, however long the pause was', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+      await ctx.sut.pause();
+      await ctx.advance(const Duration(minutes: 5), isMoving: false);
+
+      unawaited(ctx.sut.seekTo(at(60)));
+      await ctx.advance(growingSeekRest ~/ 2, isMoving: false);
+
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+      expect(ctx.phase, PlaybackPhase.paused);
+    });
+  });
+
   for (final (name, item, expected) in [
     ('keeps its place in a recording', _recording, 60),
     ('is live again on a channel', _channel, 0),

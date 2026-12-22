@@ -355,6 +355,7 @@ class Playback {
 
     final session = _session;
     isSeeking.value = true;
+    _movedAt = _now();
     while (session == _session && _seekTarget != null) {
       if (session is GrowingSession && !session.canPlayerSeek) {
         await _rest();
@@ -560,6 +561,11 @@ class Playback {
         unawaited(seekTo(reach.value));
       }
     }
+    if (isSeeking.value && _now().difference(_movedAt!) >= seekLimit) {
+      _logger.debug('Seek got stuck, opening again');
+      return _open();
+    }
+
     if (phase == PlaybackPhase.paused) {
       _reportProgressWhenDue();
       return;
@@ -640,7 +646,7 @@ class Playback {
     return true;
   }
 
-  Future<void> _open() async {
+  Future<void> _open({bool isSecondTry = false}) async {
     if (state.value.source == null) {
       return;
     }
@@ -714,16 +720,16 @@ class Playback {
         return await _open();
       }
 
-      _openedAt = position.value;
-      if (_openedAt > Duration.zero && session is! GrowingSession) {
-        await session.seek(_openedAt);
-      }
-      // Play and pause may be pressed while the player is still busy with the last one.
-      for (var isPlaying = false; isPlaying == _isPauseWanted && !isStale(); isPlaying = !isPlaying) {
-        await (isPlaying ? session.pause() : session.play());
-      }
+      final beginning = _begin(session, isStale).then((_) => true);
+      // The second time only the player gives up, because some servers need long to get to a place.
+      final hasBegun = await (isSecondTry ? beginning : beginning.timeout(seekLimit, onTimeout: () => false));
       if (isStale()) {
         return;
+      }
+
+      if (!hasBegun) {
+        _logger.debug('The first seek got stuck, opening again');
+        return await _open(isSecondTry: true);
       }
 
       if (_earlyFailure case final String reason) {
@@ -763,6 +769,17 @@ class Playback {
     }
     // These can take minutes, and nothing else has to wait for them.
     unawaited(_loadSubtitles());
+  }
+
+  Future<void> _begin(PlayerSession session, bool Function() isStale) async {
+    _openedAt = position.value;
+    if (_openedAt > Duration.zero && session is! GrowingSession) {
+      await session.seek(_openedAt);
+    }
+    // Play and pause may be pressed while the player is still busy with the last one.
+    for (var isPlaying = false; isPlaying == _isPauseWanted && !isStale(); isPlaying = !isPlaying) {
+      await (isPlaying ? session.pause() : session.play());
+    }
   }
 
   Future<PlayerSession> _openPlayer(Uri uri) async {
@@ -940,11 +957,6 @@ class Playback {
     }
 
     _setStalled(true);
-    if (isSeeking.value && stoodStill >= seekLimit) {
-      _logger.debug('Seek got stuck, opening again');
-      return _open();
-    }
-
     // Where the video ends for now, there is nothing to do but wait for more of it.
     if (state.value.isGrowing && reach.value - position.value <= growingEdge) {
       return stoodStill >= growingStallLimit ? _open() : null;

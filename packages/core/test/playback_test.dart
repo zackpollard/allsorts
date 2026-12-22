@@ -107,6 +107,9 @@ class FakePlayer implements VideoPlayer {
   Completer<void>? holdPrepare;
   Completer<void>? holdPlay;
   bool canSelectAudio = true;
+
+  /// How many of the next players never finish a seek.
+  int stuckSeeks = 0;
   Duration startsAt = Duration.zero;
 
   /// How many times opening fails before it works.
@@ -130,6 +133,10 @@ class FakePlayer implements VideoPlayer {
 
     this.startBuffer = startBuffer;
     final session = FakeSession(uri, this)..position = startsAt;
+    if (stuckSeeks > 0) {
+      stuckSeeks--;
+      session.holdSeek = Completer();
+    }
     sessions.add(session);
     return session;
   }
@@ -612,6 +619,64 @@ void main() {
       expect(ctx.player.current.isConverted, isFalse);
       expect(ctx.player.current.log, contains('seek 60'));
       expect(ctx.notices, isEmpty);
+    });
+
+    test('open a paused video again when its seek gets stuck, and leave it paused', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.pause();
+      await ctx.advance(_minute, isMoving: false);
+      ctx.player.current.holdSeek = Completer();
+      unawaited(ctx.sut.seekTo(_minute));
+
+      await ctx.advance(seekLimit - const Duration(seconds: 1), isMoving: false);
+      expect(ctx.player.sessions, hasLength(1));
+      await ctx.advance(const Duration(seconds: 1), isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect(ctx.phase, PlaybackPhase.paused);
+    });
+
+    group('on the way to where someone stopped', () {
+      late HeldTimers timers;
+      late TestContext ctx;
+      setUp(() {
+        timers = HeldTimers();
+        ctx = TestContext()..player.stuckSeeks = 1;
+      });
+
+      test(
+        'open the video once more as it was',
+        () => timers.run(() async {
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+
+          await timers.elapse(seekLimit);
+
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.current.log, contains('seek 60'));
+          expect(ctx.player.current.isConverted, isFalse);
+          expect(ctx.notices, isEmpty);
+        }),
+      );
+
+      test(
+        'give a slow server longer the second time, and then try another way',
+        () => timers.run(() async {
+          ctx.player.stuckSeeks = 2;
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+          await timers.elapse(seekLimit);
+
+          await timers.elapse(seekLimit);
+          expect(ctx.player.sessions, hasLength(2));
+          ctx.player.current.holdSeek!.completeError(const PlayerException('No answer from the player'));
+          await ctx.settle();
+
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.player.current.isConverted, isTrue);
+        }),
+      );
     });
 
     test('keep the target when the stuck seek fails after all', () async {
