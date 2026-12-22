@@ -56,6 +56,11 @@ const searchHistoryLimit = 10;
 /// For how many series the chosen audio and subtitles are remembered.
 const seriesMemoryLimit = 100;
 
+/// How many characters of what the app did are kept, and of any one thing. A character takes up to three bytes, and
+/// Jellyfin takes reports of up to a million.
+const journalLimit = 300000;
+const journalEntryLimit = 8000;
+
 /// How many showings of programmes a search looks through.
 const showingLimit = 200;
 

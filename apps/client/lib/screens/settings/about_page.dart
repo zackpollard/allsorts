@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -11,6 +13,7 @@ import '../../icons.dart';
 import '../../licences.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../send_report.dart';
 import 'settings_page.dart';
 
 class AboutPage extends StatelessWidget {
@@ -22,6 +25,12 @@ class AboutPage extends StatelessWidget {
     detail: t('about_version', {'version': appVersion, 'device': ServicesScope.of(context).platform.deviceName}),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
     rows: [
+      SettingRow(
+        label: t('report_send'),
+        detail: () => t('report_send_detail'),
+        icon: AppIcons.send,
+        onSelect: (context) => unawaited(reportToServer(context)),
+      ),
       SettingRow(
         label: t('licences'),
         detail: () => t('licences_detail'),

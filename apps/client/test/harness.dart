@@ -390,10 +390,12 @@ class TestContext {
   final FakeServer server;
   final FakePlatform platform;
   final logger = MemoryLogger();
+  final journal = Journal();
   final socket = FakeSocket();
   late final services = Services(
     platform: platform,
     logger: logger,
+    journal: journal,
     transport: server,
     socketConnector: socket,
     files: server,

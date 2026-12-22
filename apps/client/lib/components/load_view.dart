@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
+import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'quiet_panel.dart';
@@ -121,13 +122,16 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   }
 }
 
-String describeError(Object error) => switch (error) {
+String describeError(Object error) => _explain(error) ?? t('error_unexpected');
+
+/// Null for what nobody expected.
+String? _explain(Object error) => switch (error) {
   CertificateNotTrusted(isClockUnset: true) => t('error_clock_unset'),
   CertificateNotTrusted() => t('error_not_trusted'),
   ServerUnreachable() => t('error_server_unreachable'),
   RequestRejected(isUnauthorized: true) => t('error_signed_out'),
   PlaybackNotAllowed() => t('player_error_not_allowed'),
-  _ => t('error_unexpected'),
+  _ => null,
 };
 
 class ErrorPanel extends StatelessWidget {
@@ -137,12 +141,24 @@ class ErrorPanel extends StatelessWidget {
     required this.onRetry,
     this.focusNode,
     this.otherActions = const [],
+    this.isOdd = false,
   });
 
-  ErrorPanel.of(Object error, {super.key, required this.onRetry, this.focusNode, this.otherActions = const []})
-    : message = describeError(error);
+  /// With a [message] for what is no surprise in this place.
+  ErrorPanel.of(
+    Object error, {
+    super.key,
+    String? message,
+    required this.onRetry,
+    this.focusNode,
+    this.otherActions = const [],
+  }) : message = message ?? describeError(error),
+       isOdd = message == null && _explain(error) == null;
 
   final String message;
+
+  /// Whether a report may help to find out what is wrong.
+  final bool isOdd;
   final VoidCallback onRetry;
   final List<RowAction> otherActions;
   final FocusNode? focusNode;
@@ -161,6 +177,8 @@ class ErrorPanel extends StatelessWidget {
           actions: [
             RowAction(label: t('try_again'), onSelect: onRetry),
             ...otherActions,
+            if (isOdd && SessionScope.maybeOf(context) != null)
+              RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),
           ],
         ),
       ],

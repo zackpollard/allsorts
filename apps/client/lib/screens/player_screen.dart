@@ -466,7 +466,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
     if (state.phase == PlaybackPhase.failed) {
       return Cover(
-        child: ErrorPanel(message: _describe(state.problem), onRetry: () => unawaited(_player.unpause())),
+        child: ErrorPanel(
+          message: _describe(state.problem),
+          onRetry: () => unawaited(_player.unpause()),
+          isOdd: state.problem == PlaybackProblem.unplayable,
+        ),
       );
     }
 

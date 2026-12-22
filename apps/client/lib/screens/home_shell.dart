@@ -39,8 +39,10 @@ class HomeShell extends StatelessWidget {
       load: SessionScope.of(context).library.getViews,
       reloadOn: SessionScope.of(context).home.viewsRevision,
       builder: (context, views) => _Tabs(views: views),
-      onFailure: (context, error, retry) => ErrorPanel(
-        message: _describe(error),
+      onFailure: (context, error, retry) => ErrorPanel.of(
+        error,
+        // The server refuses everything outside the hours someone may use it.
+        message: error is RequestRejected && error.statusCode == 403 ? t('error_refused') : null,
         onRetry: retry,
         otherActions: [
           // A server that knows nobody here may be another one at the old address.
@@ -59,10 +61,6 @@ class HomeShell extends StatelessWidget {
       ),
     ),
   );
-
-  /// The server refuses everything outside the hours someone may use it.
-  String _describe(Object error) =>
-      error is RequestRejected && error.statusCode == 403 ? t('error_refused') : describeError(error);
 
   Future<void> _findServer(BuildContext context, VoidCallback retry) async {
     final accounts = ServicesScope.of(context).accounts;

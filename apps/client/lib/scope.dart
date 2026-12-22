@@ -15,6 +15,7 @@ class Services {
   Services({
     required this.platform,
     required this.logger,
+    required this.journal,
     required this.transport,
     required this.createClient,
     required this.socketConnector,
@@ -29,10 +30,16 @@ class Services {
     accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: clock.steadyNow);
     _servers = _findServers();
     accounts.all.listen((_) => _forgetServers());
+    journal
+      ..now = now
+      ..hidden = _findSecrets;
   }
 
   final ClientPlatform platform;
   final Logger logger;
+
+  /// What a report to the server is made of.
+  final Journal journal;
   final ApiTransport transport;
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
@@ -55,6 +62,14 @@ class Services {
   late final IdleWatch idle;
 
   DateTime now() => clock.now();
+
+  /// Reports are passed on, and where someone lives on the network is their business too.
+  Map<String, String> _findSecrets() => {
+    for (final Account(:token, :baseUrl) in accounts.all.value) ...{
+      if (token != null && token.isNotEmpty) token: '…',
+      if (baseUrl.host.contains('.')) baseUrl.host: 'server',
+    },
+  };
 
   Set<String> _findServers() => {for (final account in accounts.all.value) account.serverId};
 

@@ -1,0 +1,113 @@
+import 'package:client/logger.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+const _path = '/ClientLog/Document';
+
+void main() {
+  testWidgets('About hands the server a report without anything secret, and names it', (tester) async {
+    final ctx = TestContext(tester, {
+      'POST $_path': {'FileName': 'upload_Allsorts_0.1.0_20261222201403_9f1c3a0b7d5e4c1f8a2b6d7e9c0a1b2c.log'},
+      'GET /System/Info/Public': {'Id': 's1', 'Version': '12.4.0'},
+    });
+    await ctx.start();
+    await ctx.services.accounts.update(
+      ctx.session.account,
+      (known) => known.copyWith(baseUrl: Uri.parse('http://films.example.org')),
+    );
+    ctx.journal.add('Loading failed for t1 at films.example.org');
+    await ctx.openSettings('About Allsorts');
+
+    await ctx.choose('Send a report');
+
+    final report = (ctx.server.to(_path).single.body! as PlainText).text;
+    expect(report, startsWith('Allsorts '));
+    expect(report, contains('with Jellyfin 12.4.0\n'));
+    expect(report, endsWith(' Loading failed for … at server'));
+    expect(
+      find.text(
+        'Whoever runs it finds it in the dashboard, under Logs: upload_Allsorts_0.1.0_20261222201403_9f1c3a0b7d5e4c1f8a2b6d7e9c0a1b2c.log',
+      ),
+      findsOneWidget,
+    );
+    await ctx.shoot('report_sent');
+    await ctx.press([select]);
+    expect(find.text('Licences'), findsOneWidget);
+    await ctx.shoot('about');
+    await ctx.finish();
+  });
+
+  testWidgets('says so when the server takes no reports', (tester) async {
+    final ctx = TestContext(tester, {
+      'POST $_path': 403,
+      'GET /System/Info/Public': {'Id': 's1'},
+    });
+    await ctx.start();
+    await ctx.openSettings('About Allsorts');
+
+    await ctx.choose('Send a report');
+
+    expect(find.text('This server takes no reports'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a page nobody can explain offers one, and a server that is away does not', (tester) async {
+    final ctx = TestContext(tester, {'GET /UserViews': 500});
+    await ctx.start();
+    expect(find.text('Something went wrong'), findsOneWidget);
+    expect(find.text('Send a report'), findsOneWidget);
+    await ctx.shoot('error_report');
+
+    ctx.server.answers['GET /UserViews'] = const ServerUnreachable('off');
+    await ctx.press([select]);
+
+    expect(find.text('Send a report'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('so does a video that does not play', (tester) async {
+    final ctx = TestContext(tester, {'POST /Items/m1/PlaybackInfo': 500});
+    await ctx.start();
+
+    await ctx.play(newFilm(1));
+
+    expect(find.text("This video can't be played"), findsOneWidget);
+    expect(find.text('Send a report'), findsOneWidget);
+    await ctx.shoot('error_player');
+    await ctx.finish();
+  });
+
+  group('ClientLogger', () {
+    test('keeps what it is told for a report', () {
+      final sut = ClientLogger()
+        ..debug('one')
+        ..error('two', const ServerUnreachable('off'));
+
+      expect('${sut.journal}'.split('\n').map((line) => line.replaceFirst(RegExp(r'^\S+T\S+ '), '')), [
+        'one',
+        'ERROR two',
+        'Server unreachable: off',
+      ]);
+    });
+
+    test('mentions pictures that were slow', () {
+      FrameTiming newFrame(int milliseconds) => FrameTiming(
+        vsyncStart: 0,
+        buildStart: 0,
+        buildFinish: 0,
+        rasterStart: 0,
+        rasterFinish: milliseconds * 1000,
+        rasterFinishWallTime: 0,
+      );
+      final sut = ClientLogger()..noteFrames([newFrame(16), newFrame(99)]);
+      expect('${sut.journal}', isEmpty);
+
+      sut.noteFrames([newFrame(120), newFrame(16), newFrame(240)]);
+
+      expect('${sut.journal}', endsWith(' 2 of 3 pictures were slow, up to 240 ms'));
+    });
+  });
+}

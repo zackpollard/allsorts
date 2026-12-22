@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -29,6 +30,7 @@ void main() {
     FlutterError.onError = (details) => logger.error('Interface error', details.exceptionAsString(), details.stack);
     ErrorWidget.builder = (_) => const BrokenView();
     LicenseRegistry.addLicense(readOwnLicences);
+    SchedulerBinding.instance.addTimingsCallback(logger.noteFrames);
     PaintingBinding.instance.imageCache.maximumSizeBytes = _imageCacheBytes;
     if (devBridgeUrl.isNotEmpty) {
       DevBridge(Uri.parse(devBridgeUrl), logger).start();
@@ -57,6 +59,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
   return services = Services(
     platform: platform,
     logger: logger,
+    journal: logger.journal,
     transport: transport,
     socketConnector: const IoSocketConnector(),
     files: HttpFileReader(),

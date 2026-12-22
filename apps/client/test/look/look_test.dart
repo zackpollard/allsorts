@@ -84,6 +84,7 @@ void main() {
     services = Services(
       platform: LookPlatform(),
       logger: _PrintLogger(),
+      journal: Journal(),
       transport: transport,
       socketConnector: IoSocketConnector(),
       files: HttpFileReader(),

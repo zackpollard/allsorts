@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
+import '../report.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'live_stats.dart';
@@ -980,7 +981,8 @@ class Playback {
 
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
-      _logger.debug('Opening ${plan.method.value} as ${_delivery.name}');
+      final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
+      _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
       if (current.isGrowing) {
         _showTracks(plan.source);
       }

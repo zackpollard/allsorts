@@ -101,6 +101,7 @@ abstract final class AppIcons {
   static const forward = IconData(0xe258, fontFamily: _family);
   static const remote = IconData(0xe58f, fontFamily: _family);
   static const keyboard = IconData(0xe351, fontFamily: _family);
+  static const send = IconData(0xe571, fontFamily: _family, matchTextDirection: true);
   static const message = IconData(0xe3e0, fontFamily: _family);
   static const disconnect = IconData(0xe381, fontFamily: _family);
   static const arrowUp = IconData(0xe356, fontFamily: _family);

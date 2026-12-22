@@ -37,9 +37,7 @@ class ProgrammeScreen extends StatelessWidget {
         builder: (context, item) => _ProgrammePage(item: item),
         onFailure: (context, error, retry) =>
             // The server lets go of what is over.
-            error is RequestRejected
-            ? ErrorPanel(message: t('programme_gone'), onRetry: retry)
-            : ErrorPanel.of(error, onRetry: retry),
+            ErrorPanel.of(error, message: error is RequestRejected ? t('programme_gone') : null, onRetry: retry),
       ),
     );
   }
