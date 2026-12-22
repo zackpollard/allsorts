@@ -28,7 +28,13 @@ class Comic {
         if (_isPage(entry)) (entry: entry, key: naturalKey(entry.name)),
     ]..sort((a, b) => a.key.compareTo(b.key));
     if (pages.isEmpty) {
-      throw const BookException(BookProblem.damaged, 'The comic has no pages');
+      final problem = archive.entries.isEmpty ? BookProblem.damaged : BookProblem.unsupported;
+      throw BookException(problem, 'None of ${archive.entries.length} files is a page');
+    }
+
+    final problem = pages.first.entry.problem;
+    if (problem != null && pages.every((page) => page.entry.problem != null)) {
+      throw BookException(problem, 'None of ${pages.length} pages can be unpacked');
     }
 
     return Comic._(archive, [for (final page in pages) page.entry], isRightToLeft: await _readDirection(archive));

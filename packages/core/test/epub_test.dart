@@ -319,8 +319,15 @@ void main() {
       expect(await sut.getSpread(2), [2]);
     });
 
-    test('refuses an archive without pictures', () async {
-      await expectLater(openComic({'notes.txt': 'x'}), throwsProblem(BookProblem.damaged));
-    });
+    for (final (name, archive, problem) in [
+      ('an empty archive', newZip({}), BookProblem.damaged),
+      ('one without a picture it can show', newZip({'1.avif': 'x', 'notes.txt': 'x'}), BookProblem.unsupported),
+      ('one that is locked', newZip({'1.jpg': 'x', '2.jpg': 'x'}, isLocked: true), BookProblem.protected),
+      ('one that is packed oddly', newZip({'1.jpg': 'x'}, method: 14), BookProblem.unsupported),
+    ]) {
+      test('says what is wrong with $name', () async {
+        await expectLater(ZipArchive.open(MemorySource(archive)).then(Comic.open), throwsProblem(problem));
+      });
+    }
   });
 }

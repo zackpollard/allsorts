@@ -312,7 +312,7 @@ void main() {
   group('opening', () {
     for (final (name, extension, file, message) in [
       ('damaged', 'epub', Uint8List.fromList('not a book'.codeUnits), 'This book is damaged'),
-      ('of an unknown kind', 'pdf', Uint8List.fromList('%PDF'.codeUnits), 'EPUB books and CBZ comics can'),
+      ('of an unknown kind', 'pdf', Uint8List.fromList('%PDF'.codeUnits), 'EPUB books can, and CBZ comics'),
       ('locked by its shop', 'epub', newZip(newStory(), isLocked: true), 'locked by the shop'),
     ]) {
       testWidgets('says what is wrong with a book that is $name', (tester) async {

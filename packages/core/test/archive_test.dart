@@ -6,10 +6,28 @@ import 'package:core/core.dart';
 import 'package:test/test.dart';
 
 import 'archives.dart';
+import 'fakes.dart';
 
 Future<ZipArchive> open(Uint8List bytes) => ZipArchive.open(MemorySource(bytes));
 
-final throwsDamaged = throwsA(isA<BookException>().having((error) => error.problem, 'problem', BookProblem.damaged));
+final throwsDamaged = throwsProblem(BookProblem.damaged);
+
+/// Says in the way of large archives that its file has more bytes than there are in the world.
+Uint8List _newImpossible() {
+  const large = [0xff, 0xff, 0xff, 0xff];
+  final bytes = newZip({'one.txt': 'first'});
+  final index = latin1.decode(bytes).lastIndexOf('one.txt') - 46;
+  bytes
+    ..setAll(index + 20, large)
+    ..[index + 30] = 12;
+  final end = index + 46 + 'one.txt'.length;
+  final size = bytes.length - 22 - index + 12;
+  return Uint8List.fromList([
+    ...bytes.take(end),
+    ...[1, 0, 8, 0, ...large, ...large],
+    ...bytes.skip(end),
+  ])..[bytes.length + 12 - 22 + 12] = size;
+}
 
 void main() {
   group('RemoteFile', () {
@@ -111,17 +129,15 @@ void main() {
       expect(utf8.decode(await sut.readStart(sut.entries.single, 10)), 'abcdefghab');
     });
 
-    for (final (name, archive) in [
-      ('locked', newZip({'one.txt': 'first'}, isLocked: true)),
-      ('oddly packed', newZip({'one.txt': 'first'}, method: 14)),
+    for (final (name, archive, problem) in [
+      ('locked', newZip({'one.txt': 'first'}, isLocked: true), BookProblem.protected),
+      ('oddly packed', newZip({'one.txt': 'first'}, method: 14), BookProblem.unsupported),
+      ('of an impossible size', _newImpossible(), BookProblem.damaged),
     ]) {
       test('says so when a file is $name', () async {
         final sut = await open(archive);
 
-        await expectLater(
-          sut.read(sut.entries.single),
-          throwsA(isA<BookException>().having((error) => error.problem, 'problem', BookProblem.protected)),
-        );
+        await expectLater(sut.read(sut.entries.single), throwsProblem(problem));
       });
     }
 

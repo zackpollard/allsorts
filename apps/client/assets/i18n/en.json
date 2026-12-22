@@ -64,7 +64,7 @@
   "book_end": "You have reached the end",
   "book_protected": "This book is locked by the shop it came from, so it only opens in the shop's own app.",
   "book_too_large": "This book is too large to open here.",
-  "book_unsupported": "Books of this kind cannot be read here. EPUB books and CBZ comics can.",
+  "book_unsupported": "Books of this kind cannot be read here. EPUB books can, and CBZ comics with JPEG, PNG, GIF or WebP pictures.",
   "books": "Books",
   "born_in": "From {place}",
   "born_on": "Born {date}",

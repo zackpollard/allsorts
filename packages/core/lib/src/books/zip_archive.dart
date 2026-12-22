@@ -15,7 +15,7 @@ class ZipEntry {
     required this.size,
     required this.offset,
     required this.isDeflated,
-    required this.isReadable,
+    required this.problem,
   });
 
   final String name;
@@ -28,8 +28,8 @@ class ZipEntry {
   final int offset;
   final bool isDeflated;
 
-  /// False when it is encrypted or packed in a way nobody uses for books.
-  final bool isReadable;
+  /// Why it cannot be read, or null when it can as far as the index says.
+  final BookProblem? problem;
 }
 
 /// What is needed to unpack an entry somewhere else, such as in another isolate.
@@ -143,8 +143,8 @@ class ZipArchive {
   }
 
   Future<PackedEntry> _readPart(ZipEntry entry, int size) async {
-    if (!entry.isReadable) {
-      throw BookException(BookProblem.protected, '${entry.name} cannot be unpacked');
+    if (entry.problem case final BookProblem problem) {
+      throw BookException(problem, '${entry.name} cannot be unpacked');
     }
 
     final guess = entry.offset + _localSize + utf8.encode(entry.name).length + _localSlack + size;
@@ -187,7 +187,13 @@ class ZipArchive {
             size: sizes.unpacked,
             offset: sizes.offset + shift,
             isDeflated: method == 8,
-            isReadable: flags & 1 == 0 && (method == 0 || method == 8) && sizes.packed <= wholeFileLimit,
+            problem: switch (null) {
+              _ when flags & 1 != 0 => BookProblem.protected,
+              // Dart reads the largest numbers as negative ones.
+              _ when min(min(sizes.packed, sizes.unpacked), sizes.offset) < 0 => BookProblem.damaged,
+              _ when method != 0 && method != 8 || sizes.packed > wholeFileLimit => BookProblem.unsupported,
+              _ => null,
+            },
           ),
         );
       }
