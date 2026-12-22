@@ -127,6 +127,12 @@ class RemotePlayer implements PlaybackDirector {
     return duration > Duration.zero && place > duration ? duration : place;
   }
 
+  TrackChoice get tracks => TrackChoice(
+    sourceId: playState.mediaSourceId,
+    audioIndex: playState.audioStreamIndex,
+    subtitleIndex: playState.subtitleStreamIndex,
+  );
+
   bool can(GeneralCommandType command) => session.value.supportedCommands.contains(command);
 
   List<MediaStream> get audioStreams => _streams(MediaStreamType.audio);

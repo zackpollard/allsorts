@@ -195,6 +195,7 @@ class RemoteDevices {
     final queue = remote.queue.value;
     // A channel is only ever where it is.
     final position = remote.duration == Duration.zero ? Duration.zero : remote.position;
+    final tracks = remote.tracks;
     release();
     if (queue.items.isEmpty) {
       return;
@@ -202,8 +203,8 @@ class RemoteDevices {
 
     await remote.stop();
     await (queue.items.length == 1
-        ? _player.play(queue.items.single, from: position)
-        : _player.playAll(queue.items, start: queue.index, from: position));
+        ? _player.play(queue.items.single, from: position, tracks: tracks)
+        : _player.playAll(queue.items, start: queue.index, from: position, tracks: tracks));
   }
 
   void _listen() => _events.send(SessionMessageType.sessionsStart, _messageTimes);

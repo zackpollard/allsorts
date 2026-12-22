@@ -515,7 +515,10 @@ void main() {
       await ctx.choose();
       final film = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
       await ctx.say([
-        _device(item: film, play: {'PositionTicks': (_second * 90).inTicks}),
+        _device(
+          item: film,
+          play: {'PositionTicks': (_second * 90).inTicks, 'AudioStreamIndex': 2, 'SubtitleStreamIndex': 3},
+        ),
       ]);
 
       await ctx.sut.takeBack();
@@ -525,6 +528,8 @@ void main() {
       expect(ctx.sut.current.value, isNull);
       expect(ctx.player.state.value.item!.id, 'e1');
       expect(ctx.player.playback.position.value, _second * 90);
+      expect(ctx.player.playback.state.value.audioIndex, 2);
+      expect(ctx.player.playback.state.value.subtitleIndex, 3);
     });
   });
 }
