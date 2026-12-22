@@ -71,6 +71,50 @@ void main() {
         expect(follow(_at(0, 40)), (offer: const SkipOffer(_intro), skipped: null));
       });
 
+      group('and someone goes back into it with a player that begins a little before', () {
+        void goBack(Duration target, {required Duration landing}) {
+          follow(_at(2));
+          sut.jump(from: _at(2), to: target);
+          follow(target);
+          follow(landing);
+        }
+
+        for (final (name, target) in [('its start', _at(0, 30)), ('its middle', _at(0, 40))]) {
+          test('shows it all from $name on', () {
+            goBack(target, landing: _at(0, 25));
+
+            for (var second = 26; second < 60; second++) {
+              expect(follow(_at(0, second)).skipped, isNull);
+            }
+          });
+        }
+
+        test('shows it as well to someone who then goes a little ahead in it', () {
+          goBack(_at(0, 30), landing: _at(0, 25));
+
+          sut.jump(from: _at(0, 25), to: _at(0, 35));
+
+          expect(follow(_at(0, 35)).skipped, isNull);
+        });
+
+        test('passes over it once they have gone back further', () {
+          goBack(_at(0, 30), landing: _at(0, 25));
+
+          sut.jump(from: _at(0, 25), to: _at(0, 15));
+          follow(_at(0, 15));
+
+          expect(follow(_at(0, 30)).skipped, _intro);
+        });
+      });
+
+      test('passes over it for someone who jumps ahead into it', () {
+        follow(_at(0, 10));
+
+        sut.jump(from: _at(0, 10), to: _at(0, 40));
+
+        expect(follow(_at(0, 40)).skipped, _intro);
+      });
+
       test('leaves out what is too short to be worth the jump', () {
         const flash = Segment(type: MediaSegmentType.intro, start: Duration.zero, end: Duration(milliseconds: 700));
         sut.begin(const [flash]);
@@ -303,6 +347,33 @@ void main() {
 
       expect(ctx.player.current.log, contains('seek 60'));
       expect(ctx.sut.offer.value, isNull);
+    });
+
+    test('stay for someone who goes back to where they start, however far before that the player begins', () async {
+      final ctx = newContext([newSegment('Intro', _at(1, 2), _at(1, 32))]);
+      ctx.person.segmentAction(MediaSegmentType.intro).value = SegmentAction.skip;
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.playUpTo(_at(1, 45));
+
+      await ctx.sut.seekTo(_at(1, 2));
+      await ctx.playUpTo(_at(1));
+      await ctx.playUpTo(_at(1, 3));
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 62']);
+      expect(ctx.sut.offer.value, isA<SkipOffer>());
+    });
+
+    test('are passed over one after the other', () async {
+      final ctx = newContext([newSegment('Recap', Duration.zero, _at(1)), newSegment('Intro', _at(1), _at(2))]);
+      for (final type in [MediaSegmentType.recap, MediaSegmentType.intro]) {
+        ctx.person.segmentAction(type).value = SegmentAction.skip;
+      }
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+      await ctx.wait(Duration.zero);
+      await ctx.wait(Duration.zero);
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 60', 'seek 120']);
     });
 
     test('come while the server is still looking for the subtitles', () async {

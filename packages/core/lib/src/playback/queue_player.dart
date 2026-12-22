@@ -319,7 +319,10 @@ class QueuePlayer {
   /// A group cannot be told to go to a place in a broadcast.
   bool get canSeek => playback.canSeek && !(director != null && playback.state.value.isLive);
 
-  Future<void> seekTo(Duration position) => director?.seekTo(position) ?? playback.seekTo(position);
+  Future<void> seekTo(Duration position) {
+    _offers.jump(from: playback.position.value, to: position);
+    return director?.seekTo(position) ?? playback.seekTo(position);
+  }
 
   Future<void> seekBy(Duration offset) => seekTo(playback.position.value + offset);
 

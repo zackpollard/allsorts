@@ -73,6 +73,9 @@ class OfferWatch {
   final PersonPreferences _person;
   List<Segment> _segments = const [];
   Segment? _current;
+
+  /// What someone went back into.
+  Segment? _wanted;
   Duration? _last;
   bool _isSkipHidden = false;
   bool _isNextHidden = false;
@@ -81,7 +84,7 @@ class OfferWatch {
   /// For a new video, or another version of it.
   void begin([List<Segment> segments = const []]) {
     _segments = _join(segments);
-    _current = null;
+    _current = _wanted = null;
     _last = null;
     _isSkipHidden = _isNextHidden = _hasOfferedNext = false;
   }
@@ -110,6 +113,14 @@ class OfferWatch {
   /// Puts away what is offered now. The next episode is then not offered again during this video.
   void dismiss(Offer offer) => offer is NextOffer ? _isNextHidden = true : _isSkipHidden = true;
 
+  /// Tells where someone goes. Players may begin a little before that, and so outside of the segment that is there.
+  void jump({required Duration from, required Duration to}) {
+    final found = _find(to);
+    _wanted = to < from || found == _wanted ? found : null;
+  }
+
+  Segment? _find(Duration position) => _segments.where((segment) => segment.contains(position)).lastOrNull;
+
   /// What to offer at this position, or what to pass over without asking. While others are
   /// watching too, nobody's settings skip for everyone, so [isShared] only offers.
   ({Offer? offer, Segment? skipped}) follow(
@@ -119,10 +130,11 @@ class OfferWatch {
     NextOffer? next,
     bool isShared = false,
   }) {
-    final found = _segments.where((segment) => segment.contains(position)).lastOrNull;
+    final found = _find(position);
     final last = _last;
     // Someone who goes back into a segment wants to see it.
-    final hasEntered = found != null && found != _current && (last == null || last <= found.start);
+    final hasEntered =
+        found != null && found != _current && found != _wanted && (last == null || last <= found.start);
     _isSkipHidden = _isSkipHidden && found == _current;
     _current = found;
     _last = position;

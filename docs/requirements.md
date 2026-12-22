@@ -125,7 +125,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-2: passing over intros, recaps, credits, previews and commercials
 
 - Each kind has a choice of its own: ask, skip or nothing. Asking shows a button while that part is on. Back takes it away for this part only.
-- A part that is skipped by itself is shown to someone who goes back into it.
+- A part that is skipped by itself is shown to someone who goes back into it. What counts is the place they asked for, because the video may begin a little before that (PLY-1).
 - Credits up to the end of a video end it, so that it counts as watched and the next one starts.
 - Two parts of the same kind that overlap count as one, because servers can have two detectors that disagree about a second.
 - What the server did not find is looked for in the names of the chapters: a chapter of an episode called "Intro", "OP", "Ending" and the like, and in a film only names such as "End credits" that mean nothing else. Only whole names count, and only up to 3 minutes, except for credits at the very end. Such a part is only offered, never skipped by itself.
