@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
@@ -22,12 +23,20 @@ class SeekPreviewImage extends StatefulWidget {
 class _SeekPreviewImageState extends State<SeekPreviewImage> {
   late final _listener = ImageStreamListener(_onImage, onError: _onError);
   ImageStream? _stream;
-  ImageInfo? _sheet;
-  int? _sheetNumber;
+
+  /// Which sheet is wanted. It may still be on its way.
+  int? _number;
+  int? _aheadNumber;
+  int _direction = 1;
+
+  /// What is on screen. While a sheet is on its way that is the last picture of the one before.
+  ({ImageInfo sheet, SeekPreview preview})? _shown;
+  late Logger _logger;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _logger = ServicesScope.of(context).logger;
     _follow();
   }
 
@@ -35,7 +44,10 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
   void didUpdateWidget(SeekPreviewImage old) {
     super.didUpdateWidget(old);
     if (old.previews != widget.previews) {
-      _sheetNumber = null;
+      _number = _aheadNumber = null;
+    }
+    if (old.position != widget.position) {
+      _direction = widget.position > old.position ? 1 : -1;
     }
     _follow();
   }
@@ -43,50 +55,74 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
   @override
   void dispose() {
     _stream?.removeListener(_listener);
-    _sheet?.dispose();
+    _shown?.sheet.dispose();
     super.dispose();
   }
 
   void _follow() {
-    final number = widget.previews.at(widget.position).sheet;
-    if (number == _sheetNumber) {
+    final preview = widget.previews.at(widget.position);
+    if (preview.sheet == _number) {
+      final shown = _shown;
+      if (shown != null && shown.preview.sheet == _number) {
+        _shown = (sheet: shown.sheet, preview: preview);
+        _fetchAhead();
+      }
       return;
     }
 
     _stream?.removeListener(_listener);
-    _sheet?.dispose();
-    _sheet = null;
-    _sheetNumber = number;
-    final uri = widget.previews.sheetUri(SessionScope.of(context).client, number);
+    _number = preview.sheet;
+    _stream = _pictureOf(preview.sheet).resolve(createLocalImageConfiguration(context))..addListener(_listener);
+  }
+
+  /// The next sheet, for someone who keeps going the same way. Not before half of this one is behind them, because
+  /// each takes a lot of memory.
+  void _fetchAhead() {
+    final ahead = widget.previews.at(widget.position + widget.previews.sheetLength * 0.5 * _direction).sheet;
+    if (ahead != _number && ahead != _aheadNumber) {
+      _aheadNumber = ahead;
+      unawaited(precacheImage(_pictureOf(ahead), context, onError: _logFailure));
+    }
+  }
+
+  ImageProvider _pictureOf(int sheet) {
+    final uri = widget.previews.sheetUri(SessionScope.of(context).client, sheet);
     // A sheet holds a hundred pictures, so decoding more pixels than are shown is a waste of memory.
     final pixels = (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).round();
-    final provider = widget.previews.width > pixels
-        ? ResizeImage(NetworkImage('$uri'), width: pixels * widget.previews.columns)
-        : NetworkImage('$uri');
-    _stream = (provider as ImageProvider<Object>).resolve(createLocalImageConfiguration(context))
-      ..addListener(_listener);
+    final picture = NetworkImage('$uri');
+    return widget.previews.width > pixels ? ResizeImage(picture, width: pixels * widget.previews.columns) : picture;
   }
 
   void _onImage(ImageInfo sheet, bool isSynchronous) {
     void receive() {
-      _sheet?.dispose();
-      _sheet = sheet;
+      _shown?.sheet.dispose();
+      _shown = (sheet: sheet, preview: widget.previews.at(widget.position));
     }
 
     // One from the cache arrives while the widget is being built.
     isSynchronous ? receive() : setState(receive);
+    _fetchAhead();
   }
 
-  void _onError(Object error, StackTrace? stack) =>
-      ServicesScope.of(context).logger.debug('No preview for this place: $error');
+  /// Rather no picture than one of another place.
+  void _onError(Object error, StackTrace? stack) {
+    _logFailure(error, stack);
+    setState(() {
+      _shown?.sheet.dispose();
+      _shown = null;
+    });
+  }
+
+  void _logFailure(Object error, StackTrace? stack) => _logger.debug('No preview for this place: $error');
 
   @override
   Widget build(BuildContext context) => SizedBox(
     width: SeekPreviewImage.width,
     height: SeekPreviewImage.width / widget.previews.aspectRatio,
-    child: _sheet == null
-        ? const ColoredBox(color: Palette.surface)
-        : CustomPaint(painter: _CutPainter(_sheet!.image, widget.previews, widget.previews.at(widget.position))),
+    child: switch (_shown) {
+      null => const ColoredBox(color: Palette.surface),
+      (:final sheet, :final preview) => CustomPaint(painter: _CutPainter(sheet.image, widget.previews, preview)),
+    },
   );
 }
 

@@ -45,6 +45,9 @@ class SeekPreviews {
 
   int get height => _info.height!;
 
+  /// How much of the video is on one sheet.
+  Duration get sheetLength => Duration(milliseconds: _info.interval!) * (columns * _info.tileHeight!);
+
   SeekPreview at(Duration position) {
     final index = (position.inMilliseconds ~/ _info.interval!).clamp(0, _info.thumbnailCount! - 1);
     final place = index % (columns * _info.tileHeight!);

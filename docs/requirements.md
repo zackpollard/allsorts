@@ -116,7 +116,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The channel keys go to the next chapter and back to the start of this one, then to the one before. The mark shows the name of the chapter, and quick presses together are one jump.
 - The length of one press is the setting the person has in every app (`skipBackLength` and `skipForwardLength`).
 - Someone who wants to can have a video start 5, 10 or 30 seconds before the place it was left at. The page still shows the exact place. This is not for music, for a chosen chapter, or for a group.
-- The picture comes from the preview images of the server, or from the chapter when it has none.
+- The picture comes from the preview images of the server, or from the chapter when it has none. The next ones are fetched ahead, and until they are here the last one stays, rather than an empty box.
 - The keys for play, pause, stop, next and previous work whatever is in front of the video, such as a menu. Holding one down counts once.
 - Someone who comes back to the app sees that the video is paused, and where.
 

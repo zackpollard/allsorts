@@ -57,6 +57,8 @@ void main() {
     test('finds the picture for $seconds s', () => expect(sut.at(Duration(seconds: seconds)), preview));
   }
 
+  test('knows how much of the video is on a sheet', () => expect(sut.sheetLength, const Duration(seconds: 1000)));
+
   test('asks for a sheet of the version that plays, with the sign-in that it needs', () {
     final uri = sut.sheetUri(FakeServer().client(), 2);
 
