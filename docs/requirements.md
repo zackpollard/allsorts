@@ -107,6 +107,49 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** play a large film and slow the connection down to a tenth of what it needs. Seek ten times in a row.
 
+## Music
+
+### MUS-1: music goes on while someone does something else
+
+- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, and can be reached with the arrow keys.
+- The keys for play, pause, stop, next and previous work on every screen while music plays. On a list they start what is highlighted only while nothing plays.
+- Starting a video ends the music. Opening a page with a theme song does not.
+- A song that cannot be played is passed over. After several in a row the music stops and says why. While the server is only out of reach, it waits.
+- When the device hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that.
+
+**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there. Reach the sign with the arrow keys and open it. Start a film. Hide the app for a minute, and for a quarter of an hour.
+
+### MUS-2: what a selected song does
+
+- In an album, a playlist or a list, it plays from that song, and the rest follows in the order on screen. In a list of thousands the music starts at once and the rest is added while it plays.
+- A song on its own, such as one in a row on the home screen, is where an instant mix starts.
+- Shuffling can be turned off again while the music plays, and the songs go back to their order.
+- The queue can be changed while it plays: move, take out, play next, clear, save as a playlist. The song that plays is not interrupted.
+
+**Check:** select the third song of an album, shuffle, and turn shuffling off. In a library of 20,000 songs hold the down key, then select a song.
+
+### MUS-3: lyrics
+
+- With times, the line being sung stays at the same height and the words move. Where each word has its own time, the words light up one by one.
+- Moving through them stops the following, and selecting a line goes to it in the song. Eight seconds after the last key press they follow the song again.
+- Without times they stay still and are read with the arrow keys. Words that fit on the screen do not take the remote.
+- Whether they are shown is remembered for the person.
+
+**Check:** a song with times per line, one with times per word, one with 40 lines without times, one with three, and one without any. Let one run into the next while the remote is in the lyrics.
+
+### MUS-4: every song equally loud
+
+- Follows the gain the server knows. Song by song uses that of the song, album by album that of its album, so that quiet songs stay quiet there. Without one, the other counts. Without either, the song plays as it is.
+- Never makes anything louder than the volume of the device allows, only quieter.
+
+**Check:** play a loud and a quiet song with it off, song by song and album by album. Change it while a song plays.
+
+### MUS-5: nothing burns in
+
+- Five minutes after the last key press, what is playing becomes small, on black, and moves every half minute. The line being sung stays with it. Any key brings the screen back and does nothing else.
+
+**Check:** leave the screen of what is playing alone for ten minutes, with a song that has lyrics.
+
 ## People
 
 ### PPL-1: switch between people
