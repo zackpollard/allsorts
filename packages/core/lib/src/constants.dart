@@ -59,6 +59,10 @@ const stallLimit = Duration(seconds: 15);
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);
 
+/// With more than this left, a video that ends was cut off. Two places this close together are the same one.
+const cutShortLimit = Duration(minutes: 2);
+const samePlace = Duration(seconds: 5);
+
 /// How long the next channel waits for the server to be done with the last one.
 const tunerReturnLimit = Duration(seconds: 3);
 

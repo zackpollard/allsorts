@@ -146,6 +146,7 @@ class TestContext {
   TestContext({
     this.isDirect = true,
     int bitrate = 20000000,
+    Duration length = _length,
     Object? playbackInfo,
     PlayerTurns? turns,
     this.relay,
@@ -156,7 +157,7 @@ class TestContext {
     final source = {
       'Id': 'source1',
       'Container': 'mov,mp4',
-      'RunTimeTicks': _length.inTicks,
+      'RunTimeTicks': length.inTicks,
       'Bitrate': bitrate,
       'DefaultAudioStreamIndex': 1,
       'DefaultSubtitleStreamIndex': -1,
@@ -462,6 +463,54 @@ void main() {
 
       expect(ctx.phase, PlaybackPhase.playing);
       expect(ctx.player.sessions, hasLength(2));
+    });
+
+    group('an end shortly before the real one', () {
+      const long = Duration(hours: 3);
+
+      /// Plays a film of three hours until so long before its end, where the player says that it is over.
+      Future<TestContext> end(Duration left) async {
+        final ctx = TestContext(length: long);
+        await ctx.sut.start(ctx.item, from: long - left - _minute);
+        await ctx.advance(_minute);
+        ctx.player.current.emit(const PlayerEnded());
+        await ctx.settle();
+        return ctx;
+      }
+
+      test('is a failure too when there are minutes left', () async {
+        final ctx = await end(_minute * 8);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.player.current.log, contains('seek ${(long - _minute * 8).inSeconds}'));
+      });
+
+      test('is the end when it comes again at the same place, because the file may be wrong about its length', () async {
+        final ctx = await end(_minute * 8);
+        await ctx.advance(const Duration(seconds: 1));
+
+        ctx.player.current.emit(const PlayerEnded());
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.ended);
+      });
+
+      test('is a failure again when it comes further on', () async {
+        final ctx = await end(_minute * 8);
+        await ctx.advance(_minute);
+
+        ctx.player.current.emit(const PlayerEnded());
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.playing);
+      });
+
+      test('is the end when hardly anything is left', () async {
+        final ctx = await end(const Duration(seconds: 90));
+
+        expect(ctx.phase, PlaybackPhase.ended);
+      });
     });
 
     test('falls back when the player cannot switch to the wanted track', () async {

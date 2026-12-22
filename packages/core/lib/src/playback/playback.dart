@@ -191,6 +191,9 @@ class Playback {
   double _sessionSpeed = 1;
   String? _earlyFailure;
 
+  /// Where the video last ended too early.
+  Duration? _cutAt;
+
   String? _entryId;
   double _loudness = 1;
 
@@ -234,6 +237,7 @@ class Playback {
     _stallBitrate = null;
     _canLowerQuality = true;
     _patience = stallLimit;
+    _cutAt = null;
     _isPauseWanted = isPaused;
     _entryId = entryId;
     position.value = reach.value = from;
@@ -864,16 +868,20 @@ class Playback {
       case PlayerFailed(:final reason):
         unawaited(_recover(reason));
       case PlayerEnded() when _isCutShort || state.value.isLive:
+        _cutAt = position.value;
         unawaited(_recover('Ended at ${position.value} of ${state.value.duration}'));
       case PlayerEnded():
         unawaited(_finish());
     }
   }
 
-  /// Players also report the end when a stream dies early.
+  /// Players also report the end when a stream dies early. But files can be wrong about their length too, so an end
+  /// that comes again at the same place may be further from the real one.
   bool get _isCutShort {
     final left = state.value.duration - position.value;
-    return left > const Duration(minutes: 1) && left > state.value.duration * 0.05;
+    final share = state.value.duration * 0.05;
+    final isAgain = _cutAt != null && (position.value - _cutAt!).abs() < samePlace;
+    return left > const Duration(minutes: 1) && left > (isAgain || share < cutShortLimit ? share : cutShortLimit);
   }
 
   Future<void> _finish() async {
