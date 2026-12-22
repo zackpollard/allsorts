@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the TV app. Extra arguments go to the build.
 # DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one,
-# with settings of its own, that reports to tool/device/bridge.py.
+# with settings of its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another
+# one, for tests that must not disturb a person using the first.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 sdk=/home/builder/tizen-sdk
@@ -9,8 +10,9 @@ manifest=$root/apps/client/tizen/tizen-manifest.xml
 used=$manifest
 if [[ -n ${DEV_BRIDGE:-} ]]; then
   mkdir -p "$root/.toolchain"
-  used=$root/.toolchain/tizen-manifest.dev.xml
-  sed -E 's/(package|appid)="([^"]+)"/\1="\2.dev"/; s/<label>(.*)<\/label>/<label>\1 (dev)<\/label>/' "$manifest" >"$used"
+  suffix=${APP_SUFFIX:-dev}
+  used=$root/.toolchain/tizen-manifest.$suffix.xml
+  sed -E "s/(package|appid)=\"([^\"]+)\"/\1=\"\2.$suffix\"/; s/<label>(.*)<\/label>/<label>\1 ($suffix)<\/label>/" "$manifest" >"$used"
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
 docker run --rm --cap-add IPC_LOCK \
