@@ -115,9 +115,10 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The keys for play, pause, stop, next and previous work on every screen while music plays. On a list they start what is highlighted only while nothing plays.
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why. While the server is only out of reach, it waits.
+- An audiobook plays on the same screen, from where it was left, without what only makes sense for songs: lyrics, shuffling, repeating and instant mixes. How far someone got shows in the lists as soon as it stops.
 - When the device hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that.
 
-**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there. Reach the sign with the arrow keys and open it. Start a film. Hide the app for a minute, and for a quarter of an hour.
+**Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour.
 
 ### MUS-2: what a selected song does
 
