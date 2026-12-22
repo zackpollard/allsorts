@@ -367,8 +367,8 @@ CardShape _shapeOfKind(BaseItemKind kind) => switch (kind) {
   BaseItemKind.musicVideo ||
   BaseItemKind.studio ||
   BaseItemKind.liveTvProgram => CardShape.wide,
+  BaseItemKind.musicArtist => CardShape.round,
   BaseItemKind.playlist ||
-  BaseItemKind.musicArtist ||
   BaseItemKind.musicAlbum ||
   BaseItemKind.audio ||
   BaseItemKind.liveTvChannel ||

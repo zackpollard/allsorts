@@ -114,4 +114,14 @@ void main() {
     expect(markOn(6, find.byIcon(AppIcons.record)), findsOneWidget);
     await ctx.finish();
   });
+
+  test('music shows whose it is', () {
+    const song = BaseItemDto({
+      'Type': 'Audio',
+      'Name': 'Slack Water',
+      'Artists': ['Low Tide', 'A Guest'],
+    });
+
+    expect(captionAnywhere(song), (title: 'Slack Water', detail: 'Low Tide, A Guest'));
+  });
 }

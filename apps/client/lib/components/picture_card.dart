@@ -13,6 +13,7 @@ class PictureCard extends StatelessWidget {
     required this.isFocused,
     this.detail,
     this.hasTitle = true,
+    this.isRound = false,
   });
 
   static const labelHeight = 54.0;
@@ -25,7 +26,12 @@ class PictureCard extends StatelessWidget {
 
   /// Whether [title] and [detail] are to be seen, and not only heard.
   final bool hasTitle;
+
+  /// Cuts the picture to a circle, with the name in the middle below.
+  final bool isRound;
   final bool isFocused;
+
+  double get _radius => isRound ? size.width / 2 : Sizes.radius;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -34,13 +40,14 @@ class PictureCard extends StatelessWidget {
     child: SizedBox(
       width: size.width,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: isRound ? CrossAxisAlignment.center : CrossAxisAlignment.start,
         children: [
           FocusFrame(
             isFocused: isFocused,
+            radius: _radius,
             child: SizedBox.fromSize(
               size: size,
-              child: ClipRRect(borderRadius: BorderRadius.circular(Sizes.radius), child: picture),
+              child: ClipRRect(borderRadius: BorderRadius.circular(_radius), child: picture),
             ),
           ),
           if (hasTitle) ..._text(),

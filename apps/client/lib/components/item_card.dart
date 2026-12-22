@@ -15,7 +15,10 @@ enum CardShape {
   poster(Sizes.poster, columns: 7),
   wide(Sizes.wide, columns: 4),
   square(Sizes.square, columns: 6),
-  portrait(Sizes.portrait, columns: 8);
+  portrait(Sizes.portrait, columns: 8),
+
+  /// For artists of music.
+  round(Sizes.square, columns: 6);
 
   const CardShape(this.size, {required this.columns});
 
@@ -25,6 +28,8 @@ enum CardShape {
   final int columns;
 
   double get heightWithLabel => size.height + PictureCard.labelHeight;
+
+  double get radius => this == round ? size.width / 2 : Sizes.radius;
 }
 
 /// One film, episode, series or folder in a shelf or grid.
@@ -59,6 +64,9 @@ class ItemCard extends StatelessWidget {
         )
       : caption(item);
 
+  /// Genres of music seldom have a picture, so their name becomes one.
+  bool get _isNamePicture => item.type == BaseItemKind.musicGenre && item.poster == null;
+
   @override
   Widget build(BuildContext context) {
     final (:title, :detail) = _caption(context);
@@ -66,16 +74,19 @@ class ItemCard extends StatelessWidget {
       size: shape.size,
       title: title,
       detail: detail,
-      hasTitle: hasTitle,
+      hasTitle: hasTitle && !_isNamePicture,
       isFocused: isFocused,
-      picture: ItemPicture(
-        item: item,
-        artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
-        width: shape.size.width,
-        // A person's name fits only below.
-        name: item.type == BaseItemKind.person ? null : item.name,
-        isCountingNew: isCountingNew,
-      ),
+      isRound: shape == CardShape.round,
+      picture: _isNamePicture
+          ? _NamePicture(item.name ?? '')
+          : ItemPicture(
+              item: item,
+              artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
+              width: shape.size.width,
+              // A person's name fits only below.
+              name: item.type == BaseItemKind.person || shape == CardShape.round ? null : item.name,
+              isCountingNew: isCountingNew,
+            ),
     );
   }
 }
@@ -110,6 +121,11 @@ class ItemPicture extends StatelessWidget {
       return (item.childCount ?? 0) > 1 ? _Count(item.childCount!, isNew: true) : null;
     }
 
+    // Of music everything is played sooner or later, so it says nothing there.
+    if (item.isMusic) {
+      return null;
+    }
+
     if (item.isPlayed) {
       return const _WatchedMark();
     }
@@ -142,6 +158,20 @@ class ItemPicture extends StatelessWidget {
   );
 }
 
+class _NamePicture extends StatelessWidget {
+  const _NamePicture(this.name);
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: Palette.people[name.codeUnits.fold(0, (sum, unit) => sum + unit) % Palette.people.length],
+    padding: const EdgeInsets.all(18),
+    alignment: AlignmentDirectional.bottomStart,
+    child: Text(name, style: TextStyles.heading, maxLines: 3, overflow: TextOverflow.ellipsis),
+  );
+}
+
 /// Holds the place of a card that is still loading.
 class EmptyCard extends StatelessWidget {
   const EmptyCard({super.key, required this.shape, this.isFocused = false});
@@ -152,10 +182,11 @@ class EmptyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FocusFrame(
     isFocused: isFocused,
+    radius: shape.radius,
     child: Container(
       width: shape.size.width,
       height: shape.size.height,
-      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
+      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(shape.radius)),
     ),
   );
 }
@@ -192,12 +223,11 @@ Caption captionAnywhere(BaseItemDto item) {
   final name = item.name ?? '';
   return switch (item.type) {
     BaseItemKind.episode => (title: item.seriesName ?? name, detail: _join([item.episodeCode, item.name])),
-    BaseItemKind.musicAlbum ||
-    BaseItemKind.audio ||
     BaseItemKind.musicVideo => (title: name, detail: item.albumArtist ?? item.artists.firstOrNull),
     BaseItemKind.book ||
     BaseItemKind.audioBook => (title: name, detail: item.wholeName ?? item.albumArtist ?? item.years),
     BaseItemKind.tvChannel => (title: name, detail: item.channelNumber),
+    _ when item.isMusic => (title: name, detail: item.artistLine.isEmpty ? null : item.artistLine),
     _ => (title: name, detail: _join([item.years, _versions(item)])),
   };
 }
