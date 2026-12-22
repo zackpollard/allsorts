@@ -32,13 +32,17 @@ class DiskPictures implements PictureStore {
   /// much is there from before.
   int? _added;
 
+  /// How often the pictures of each server were removed. What was asked for before that comes too late to be kept.
+  final _removals = <String, int>{};
+
   /// A tenth stays free for what comes until the folder is looked over again.
   int get _room => limit ~/ 10;
 
   @override
   Future<Uint8List> load(Uri uri, {required String serverId}) async {
     final file = _fileOf(uri, serverId);
-    return await _read(file) ?? await _fetch(uri, file);
+    final removals = _removals[serverId];
+    return await _read(file) ?? await _fetch(uri, file, isWanted: () => _removals[serverId] == removals);
   }
 
   @override
@@ -53,8 +57,13 @@ class DiskPictures implements PictureStore {
 
   @override
   Future<void> removeServer(String serverId) async {
+    _removals.update(serverId, (count) => count + 1, ifAbsent: () => 1);
+    await _removeFolder(_folderOf(serverId));
+  }
+
+  static Future<void> _removeFolder(Directory folder) async {
     try {
-      await _folderOf(serverId).delete(recursive: true);
+      await folder.delete(recursive: true);
     } on FileSystemException {
       // There were none.
     }
@@ -81,7 +90,7 @@ class DiskPictures implements PictureStore {
     }
   }
 
-  Future<Uint8List> _fetch(Uri uri, File file) async {
+  Future<Uint8List> _fetch(Uri uri, File file, {required bool Function() isWanted}) async {
     final response = await (await _client.getUrl(uri)).close();
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>();
@@ -89,13 +98,13 @@ class DiskPictures implements PictureStore {
     }
 
     final bytes = await consolidateHttpClientResponseBytes(response);
-    if (bytes.isNotEmpty) {
-      unawaited(_write(file, bytes));
+    if (bytes.isNotEmpty && isWanted()) {
+      unawaited(_write(file, bytes, isWanted: isWanted));
     }
     return bytes;
   }
 
-  Future<void> _write(File file, Uint8List bytes) async {
+  Future<void> _write(File file, Uint8List bytes, {required bool Function() isWanted}) async {
     try {
       final next = File('${file.path}.new');
       await next.create(recursive: true);
@@ -105,6 +114,11 @@ class DiskPictures implements PictureStore {
     } on FileSystemException {
       // A full disk only means that the picture has to come from the server again.
       return;
+    }
+
+    if (!isWanted()) {
+      // It got into the way of removing the others.
+      return _removeFolder(file.parent);
     }
 
     final added = _added;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:client/platform/shared/disk_pictures.dart';
@@ -8,17 +9,22 @@ void main() {
   late Directory folder;
   late HttpServer server;
   late List<Uri> requests;
+
+  /// Holds back every answer until it completes.
+  late Completer<void> isReady;
   late DateTime now;
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('pictures');
     now = DateTime(2026, 12, 22);
     requests = [];
+    isReady = Completer()..complete();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((request) {
+    server.listen((request) async {
       requests.add(request.uri);
+      await isReady.future;
       request.response.statusCode = request.uri.path == '/none' ? HttpStatus.notFound : HttpStatus.ok;
       request.response.add(List.filled(100, request.uri.path.length));
-      request.response.close();
+      await request.response.close();
     });
   });
   tearDown(() async {
@@ -107,5 +113,47 @@ void main() {
     await sut.removeServer('s');
     await sut.removeServer('unknown');
     expect(files(), hasLength(1));
+  });
+
+  test('keeps nothing of a server that was removed while its pictures were on their way', () async {
+    final sut = newSut();
+    await sut.load(at('a'), serverId: 's');
+    await settle();
+    isReady = Completer();
+    final late = [
+      for (final serverId in ['s', 'new', 'other']) sut.load(at('b'), serverId: serverId),
+    ];
+    await settle();
+
+    await sut.removeServer('s');
+    await sut.removeServer('new');
+    isReady.complete();
+    expect(await Future.wait(late), everyElement(hasLength(100)));
+    await settle();
+    expect(folder.listSync(), hasLength(1));
+
+    // Someone signed in there again.
+    await sut.load(at('b'), serverId: 's');
+    await settle();
+    expect(folder.listSync(), hasLength(2));
+  });
+
+  test('keeps nothing that was being written while its server was removed', () async {
+    late final DiskPictures sut;
+    DateTime removeMeanwhile() {
+      final file = files().single;
+      unawaited(sut.removeServer('s'));
+      sleep(const Duration(milliseconds: 200));
+      // As when the system makes the file a moment later.
+      file.createSync(recursive: true);
+      return now;
+    }
+
+    sut = DiskPictures(folder, now: removeMeanwhile, tidyDelay: Duration.zero);
+
+    await sut.load(at('a'), serverId: 's');
+    await settle();
+
+    expect(folder.listSync(), isEmpty);
   });
 }
