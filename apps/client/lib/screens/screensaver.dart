@@ -30,10 +30,10 @@ class Screensaver extends StatelessWidget {
           : SessionScope(
               session: session,
               // Whoever has music on wants to know what it is.
-              child: Observe(
+              child: ObserveAll([
+                session.player.state,
                 session.player.playback.state,
-                builder: (context, _) => session.music.isOn ? const MusicRest() : _buildChosen(context, session),
-              ),
+              ], builder: (context) => session.music.isOn ? const MusicRest() : _buildChosen(context, session)),
             ),
     );
   }

@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
@@ -229,6 +231,35 @@ void main() {
 
     expect(find.descendant(of: _screensaver, matching: find.textContaining(':')), findsOneWidget);
     expect(ctx.server.to('/Items').length - before, 3);
+    await ctx.finish();
+  });
+
+  testWidgets('shows what was chosen once the music has broken off', (tester) async {
+    final song = newFilm(1, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
+    final next = Completer<Object?>();
+    final ctx = TestContext(tester, {'GET /Items/m1': song, 'GET /Items/m2': next});
+    await ctx.start();
+    ctx.services.preferences.screensaver.value = ScreensaverKind.clock;
+    unawaited(
+      ctx.session.player.playAll([
+        BaseItemDto(song),
+        BaseItemDto(newFilm(2, extra: {'Type': 'Audio', 'MediaType': 'Audio'})),
+      ]),
+    );
+    await ctx.settle();
+    ctx.services.idle.rest();
+    await ctx.settle();
+    expect(find.byType(MusicRest), findsOneWidget);
+
+    unawaited(ctx.session.player.next());
+    await ctx.settle();
+    expect(find.byType(MusicRest), findsOneWidget);
+    next.completeError(RequestRejected(500, '/Items/m2'));
+    await ctx.settle();
+
+    expect(ctx.session.player.hasFailed, isTrue);
+    expect(find.byType(MusicRest), findsNothing);
+    expect(_screensaver, findsOneWidget);
     await ctx.finish();
   });
 
