@@ -14,7 +14,8 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - It goes to the channel about 2 seconds after the last digit. It goes at once on OK, or when no longer number can match.
 - Back cancels. An unknown number says so, and the channel stays.
 - Numbers with a part after the point, such as 10.1, can be reached. Leading zeros do not matter.
-- Over a video it changes the channel. In the guide and the list it moves to that channel.
+- Over a video it changes the channel. In the guide and the list it moves to that channel, also from the buttons above them.
+- Without an answer from the server the box goes by the numbers it had. If it has none, it says that the server cannot be reached.
 - Not every remote has digits. A button in the guide and over the video opens the same box with keys on the screen.
 
 **Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist. Cancel halfway. Reach one of them with the arrows and OK alone.
@@ -23,6 +24,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 - It starts at the **beginning** of the recording, not at live.
 - It can be opened from the recordings, from the programme in the guide, and from the channel that is showing it. A programme that is being recorded offers both "from the start" and "live".
+- A programme that has a recording planned counts as being recorded as soon as it is on. The server never says when a recording begins, and lists it only some seconds later. Until then the client keeps asking for up to 10 seconds. After that it says that this is live, and plays it live.
 - The time line covers the whole programme and marks how much has been recorded, which keeps growing. Right after opening, the server is still handing over what it recorded before, for up to half a minute. The line has its full length from the start all the same.
 - "Go to live" gets there during that half minute too. It goes as far as it can at once, and on to live when the rest is there.
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
@@ -46,10 +48,11 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Up and down open the list of channels with what is on each of them, starting at this one.
 - The channel keys show the next channel at once, with its name and programme. Several presses in a row open only the last one.
 - One button leads back to the channel before, and then forth again.
-- The guide opens over the video, which plays on. It goes away when a channel is chosen in it.
+- The guide opens over the video, which plays on. It goes away when a channel is chosen in it, and so does everything else that is open over the video, wherever the channel was chosen.
+- What was chosen last is what plays. An answer that comes late changes nothing, and neither does one that comes after someone has left.
 - All of this works while a channel is still opening, and after one could not be opened.
 - A channel may take more than a minute to open. Its name and programme are on the screen meanwhile.
-- The server has the tuner back as soon as someone leaves a channel, also one that was still opening. Most servers have only a few.
+- The server has the tuner back as soon as someone leaves a channel, also one that was still opening. Most servers have only a few. It can need several seconds for that, so a channel that is refused meanwhile is asked for once more when the last one is really over.
 - After an hour of pause the tuner goes back as well. Carrying on opens the channel again.
 
 **Check:** with two tuners, go up five channels quickly, then back to the first. Leave a channel before its picture is there, and see on the server that no tuner is taken. Choose a channel that does not work, and go on from there with the channel keys.
@@ -62,6 +65,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - It stays quick with hundreds of channels: only what is on the screen, and a little around it, is asked for.
 - Channels without a guide can be watched like all others.
 - Someone who comes back from a channel finds the highlight on it.
+- Everything goes by the clock of the server, which it tells in `/LiveTv/GuideInfo`. The clock of a TV can be off by hours, and can be put right at any moment.
 
 **Check:** with 200 channels, hold down for five seconds, and right until tomorrow. Go down from a short programme past a long one, and see that the time stays. Do it again on the days when the clocks change.
 
