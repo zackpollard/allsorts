@@ -150,11 +150,12 @@ class RemoteDevices {
 
   Future<bool> _handOver(RemotePlayer remote) {
     final queue = _player.queue.state.value;
-    final PlaybackState(:source, :audioIndex, :subtitleIndex) = _player.playback.state.value;
+    final PlaybackState(:source, :audioIndex, :subtitleIndex, :isLive) = _player.playback.state.value;
     return remote.play(
       [for (final entry in queue.entries) entry.item],
       start: queue.index,
-      from: _player.playback.position.value,
+      // On a channel that is the time since it was turned on here.
+      from: isLive ? Duration.zero : _player.playback.position.value,
       tracks: TrackChoice(
         sourceId: source?.id,
         audioIndex: audioIndex,

@@ -209,6 +209,25 @@ void main() {
       expect(ctx.player.isIdle, isFalse);
     });
 
+    _check('starts a channel there where it is now, however long it was on here', (ctx) async {
+      const sources = [
+        {'Id': 'e1', 'Container': 'mkv', 'IsInfiniteStream': true, 'SupportsDirectPlay': true},
+      ];
+      const channel = {'Id': 'e1', 'Type': 'TvChannel', 'MediaSources': sources};
+      ctx.server.answers.addAll({
+        'GET /Items/e1': channel,
+        'POST /Items/e1/PlaybackInfo': {'PlaySessionId': 'e1', 'MediaSources': sources},
+      });
+      await ctx.player.play(const BaseItemDto(channel));
+      await ctx.time.settle();
+      expect(ctx.player.playback.state.value.isLive, isTrue);
+      ctx.player.playback.position.value = const Duration(minutes: 30);
+
+      await ctx.choose();
+
+      expect(ctx.sentItems!['startPositionTicks'], ['0']);
+    });
+
     for (final (what, act) in <(String, void Function(_Context ctx))>[
       ('something is sent here', (ctx) => ctx.sut.release()),
       ('another person takes over', (ctx) => ctx.sut.stop()),
