@@ -1,6 +1,7 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -53,6 +54,31 @@ void main() {
 
     expect(second, isNot('m20'));
     expect(_focused(tester), 'm20');
+    await ctx.finish();
+  });
+
+  testWidgets('does not call a long one empty when the server is lost halfway', (tester) async {
+    final films = [for (var i = 1; i <= 20; i++) newFilm(i)];
+    var isLost = true;
+    final ctx = await _open(
+      tester,
+      const [],
+      answers: {
+        'GET /Items': (ApiRequest request) => switch (request.uri.queryParameters) {
+          {'parentId': 'box', 'limit': '500'} => newPage(films, total: 501),
+          {'parentId': 'box'} => isLost ? throw const ServerUnreachable('') : newPage(films),
+          _ => newPage(const []),
+        },
+      },
+    );
+    expect(find.text('Play'), findsOneWidget);
+    expect(find.textContaining('Nothing in it yet'), findsNothing);
+
+    isLost = false;
+    await tester.pump(retryDelay);
+    await ctx.settle();
+
+    expect(find.byType(ItemCard), findsWidgets);
     await ctx.finish();
   });
 

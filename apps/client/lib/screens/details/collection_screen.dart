@@ -56,7 +56,11 @@ class _CollectionView extends StatelessWidget {
   final BaseItemDto collection;
   final CollectionContents contents;
 
-  bool get _isEmpty => contents.groups.isEmpty && (contents.list?.total ?? 0) == 0;
+  /// The grid itself says why when a long one does not come.
+  bool get _isEmpty => switch (contents.list) {
+    final PagedList<BaseItemDto> list => list.total == 0,
+    null => contents.groups.isEmpty,
+  };
 
   List<ItemAction> _special(BuildContext context, BaseItemDto item) {
     final session = SessionScope.of(context);
