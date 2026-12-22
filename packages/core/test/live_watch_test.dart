@@ -125,6 +125,15 @@ void main() {
     });
   });
 
+  test('remembers the last channel after someone has left it', () async {
+    final ctx = LiveTvContext();
+    await ctx.watch.goTo(BaseItemDto(newChannel(3)));
+
+    await ctx.queuePlayer.stop();
+
+    expect((ctx.watch.channel.value, ctx.watch.last?.id), (null, 'c3'));
+  });
+
   group('goTo', () {
     test('leaves the channel alone that is on', () async {
       final timers = HeldTimers();

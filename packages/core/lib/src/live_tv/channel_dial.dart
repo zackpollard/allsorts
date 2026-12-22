@@ -71,6 +71,23 @@ class ChannelDial {
     _match();
   }
 
+  /// Takes back what was typed last. Without anything left, someone starts over.
+  void erase() {
+    final current = state.value;
+    if (current == null) {
+      return;
+    }
+
+    if (current.isUnknown || current.text.length < 2) {
+      cancel();
+      return;
+    }
+
+    _isConfirmed = false;
+    state.value = DialState(text: current.text.substring(0, current.text.length - 1));
+    _match();
+  }
+
   /// Picks another one of several channels with the same number.
   void move(int by) {
     final current = state.value;

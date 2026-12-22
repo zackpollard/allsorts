@@ -74,3 +74,7 @@ extension ItemArtwork on BaseItemDto {
   static Artwork? _artwork(String? itemId, ImageType type, String? tag) =>
       itemId == null || tag == null ? null : Artwork(itemId: itemId, type: type, tag: tag);
 }
+
+extension RuleArtwork on SeriesTimerInfoDto {
+  Artwork? get channelLogo => ItemArtwork._artwork(channelId, ImageType.primary, channelPrimaryImageTag);
+}

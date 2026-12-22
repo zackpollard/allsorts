@@ -44,6 +44,67 @@ void main() {
     expect(shown(sut), 'a3');
   });
 
+  group('stays on its channel', () {
+    void reorder(LiveTvContext ctx, List<int> order) => ctx.server.answers['GET /LiveTv/Channels'] = {
+      'Items': [for (final number in order) newChannel(number)],
+      'TotalRecordCount': order.length,
+    };
+
+    test('when the list is in another order', () async {
+      final (:ctx, :sut) = await open();
+      sut.moveBy(1);
+      reorder(ctx, [2, 0, 1]);
+
+      ctx.guide.reloadChannels();
+      await ctx.guide.channels.value.ensure(0);
+      await pumpEventQueue();
+
+      expect((sut.place.value.row, sut.channelId), (2, 'c1'));
+    });
+
+    test('or near it when it is gone', () async {
+      final (:ctx, :sut) = await open();
+      sut.moveBy(2);
+      reorder(ctx, [0, 1]);
+
+      ctx.guide.reloadChannels();
+      await ctx.guide.channels.value.ensure(0);
+      await pumpEventQueue();
+
+      expect((sut.place.value.row, sut.channelId), (1, 'c1'));
+    });
+
+    test('unless someone moves on before the list is there', () async {
+      final (ctx: _, :sut) = await open(channels: 250);
+      final searching = sut.goToChannel('c240');
+
+      sut.goToRow(1);
+      await searching;
+
+      expect((sut.place.value.row, sut.channelId), (1, 'c1'));
+    });
+
+    test('and not on the one before when moving through what is not loaded yet', () async {
+      final (:ctx, :sut) = await open(channels: 250);
+
+      sut.goToRow(240);
+      await ctx.guide.channels.value.ensure(240);
+      await pumpEventQueue();
+
+      expect((sut.place.value.row, sut.channelId), (240, 'c240'));
+    });
+  });
+
+  test('finds a channel that is not loaded yet, and says when there is none', () async {
+    final (ctx: _, :sut) = await open(channels: 250);
+
+    expect(await sut.goToChannel('c230'), isTrue);
+    expect(sut.place.value.row, 230);
+
+    expect(await sut.goToChannel('elsewhere'), isFalse);
+    expect(sut.place.value.row, 230);
+  });
+
   test('keeps the time while going up and down', () async {
     final (ctx: _, :sut) = await open();
     sut

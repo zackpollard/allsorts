@@ -120,6 +120,32 @@ void main() {
     });
   });
 
+  group('erase', () {
+    test('takes back the last digit', () async {
+      final sut = await typing(['5', '51', '517'], '51');
+
+      sut.erase();
+
+      expect((sut.state.value!.text, sut.state.value!.channel?.name), ('5', '5'));
+      expect(found, isEmpty);
+    });
+
+    for (final (name, text) in [('the only digit is taken back', '5'), ('the number was wrong', '98')]) {
+      test('starts over when $name', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final sut = await typing(['5', '51'], text);
+
+          sut.erase();
+          await pumpEventQueue();
+
+          expect((sut.isOpen, sut.state.value), (false, null));
+          expect(found, [null]);
+        });
+      });
+    }
+  });
+
   test('stops when cancelled', () async {
     final timers = HeldTimers();
     await timers.run(() async {

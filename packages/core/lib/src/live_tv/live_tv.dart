@@ -9,6 +9,7 @@ import '../observable.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 import 'guide_settings.dart';
+import 'programme.dart';
 import 'programme_query.dart';
 
 /// Channels, programmes and recordings, as the server has them.
@@ -225,12 +226,33 @@ class LiveTv {
     limit: upcomingLimit,
   )).items;
 
+  /// Everything still to come on one channel, starting with what is on now.
+  PagedList<BaseItemDto> listComing(String channelId) => PagedList(
+    pageSize: pageSize,
+    load: (start, limit) async {
+      final page = await _client.liveTv.getLiveTvPrograms(
+        channelIds: [channelId],
+        hasAired: false,
+        sortBy: const [ItemSortBy.startDate],
+        enableImages: false,
+        enableUserData: false,
+        startIndex: start,
+        limit: limit,
+      );
+      return (items: page.items, total: page.totalRecordCount ?? page.items.length);
+    },
+  );
+
   Future<List<BaseItemDto>> getRunningRecordings() async => (await _client.liveTv.getRecordings(
     isInProgress: true,
     enableImageTypes: _cardImages,
     imageTypeLimit: 1,
     enableTotalRecordCount: false,
   )).items;
+
+  /// The recording that is being made of [programme]. Null when there is none, or not any more.
+  Future<BaseItemDto?> findRunningRecording(Programme programme) async =>
+      (await getRunningRecordings()).where((recording) => recording.timerId == programme.timerId).firstOrNull;
 
   /// Finished ones, newest first.
   PagedList<BaseItemDto> listRecordings() => PagedList(

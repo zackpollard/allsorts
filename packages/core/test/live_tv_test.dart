@@ -168,6 +168,46 @@ void main() {
       expect(query.keys, isNot(contains('isNews')));
     });
 
+    test('of a channel start with what is on now, also when the guide has more', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Programs': {
+            'Items': [newProgramme('p1', start: DateTime.utc(2026), end: DateTime.utc(2027))],
+            'TotalRecordCount': 700,
+          },
+        },
+      );
+      final sut = ctx.liveTv.listComing('c1');
+
+      await sut.ensure(0);
+
+      final query = ctx.server.to('/LiveTv/Programs').single.uri.queryParameters;
+      expect((query['channelIds'], query['hasAired'], query['sortBy']), ('c1', 'false', 'StartDate'));
+      expect((sut[0]!.id, sut.total), ('p1', 700));
+    });
+
+    for (final (name, timerId, expected) in [('that is running', 't1', 'r1'), ('that has just ended', 't9', null)]) {
+      test('of recordings have the one of a programme $name', () async {
+        final ctx = LiveTvContext(
+          answers: {
+            'GET /LiveTv/Recordings': {
+              'Items': [
+                {'Id': 'r0', 'TimerId': 't0', 'Type': 'Recording'},
+                {'Id': 'r1', 'TimerId': 't1', 'Type': 'Recording'},
+              ],
+            },
+          },
+        );
+        final programme = Programme.of(
+          BaseItemDto(
+            newProgramme('p1', start: DateTime.utc(2026), end: DateTime.utc(2027), extra: {'TimerId': timerId}),
+          ),
+        )!;
+
+        expect((await ctx.liveTv.findRunningRecording(programme))?.id, expected);
+      });
+    }
+
     test('of what is planned come soonest first and leave out what was called off', () async {
       final ctx = LiveTvContext(
         answers: {
@@ -204,6 +244,22 @@ void main() {
 
       expect(ctx.bodies('/DisplayPreferences/usersettings').last['CustomPrefs'], {'livetv-channelorder': 'DatePlayed'});
     });
+  });
+
+  test('live TV opens on the guide until someone chooses another part', () async {
+    final ctx = LiveTvContext(
+      answers: {
+        'GET /DisplayPreferences/usersettings': {
+          'CustomPrefs': {'landing-livetv': 'seriestimers'},
+        },
+      },
+    );
+    final landing = ctx.liveTv.settings.landing;
+    expect(landing.value, LiveTvTab.guide);
+
+    await ctx.profile.load();
+
+    expect(landing.value, LiveTvTab.series);
   });
 
   group('recordingActions', () {

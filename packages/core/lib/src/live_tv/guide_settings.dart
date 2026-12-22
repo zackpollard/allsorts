@@ -15,10 +15,26 @@ enum ChannelOrder {
   List<ItemSortBy>? get sortBy => this == recent ? const [ItemSortBy.datePlayed] : null;
 }
 
+/// The parts of live TV.
+enum LiveTvTab {
+  guide('guide'),
+  programmes('programs'),
+  channels('channels'),
+  recordings('recordings'),
+  schedule('schedule'),
+  series('seriestimers');
+
+  const LiveTvTab(this.id);
+
+  /// How the official apps write it.
+  final String id;
+}
+
 /// How a person likes their guide. The official apps use the same settings.
 class GuideSettings {
   GuideSettings(Profile profile)
-    : order = _choice(profile.custom('livetv-channelorder')),
+    : order = _choice(profile.custom('livetv-channelorder'), choices: ChannelOrder.values, id: (order) => order.id),
+      landing = _choice(profile.custom('landing-livetv'), choices: LiveTvTab.values, id: (tab) => tab.id),
       hasFavoritesFirst = _flag(profile.custom('livetv-favoritechannelsattop'), initial: true),
       isHdShown = _flag(profile.custom('guide-indicator-hd'), initial: false),
       isLiveShown = _flag(profile.custom('guide-indicator-live'), initial: true),
@@ -28,6 +44,9 @@ class GuideSettings {
       isColored = _flag(profile.custom('guide-colorcodedbackgrounds'), initial: false);
 
   final Observable<ChannelOrder> order;
+
+  /// Where live TV opens.
+  final Observable<LiveTvTab> landing;
   final Observable<bool> hasFavoritesFirst;
   final Observable<bool> isHdShown;
   final Observable<bool> isLiveShown;
@@ -51,11 +70,12 @@ class GuideSettings {
     isColored,
   ];
 
-  static Observable<ChannelOrder> _choice(Observable<String> text) => _read(
-    text,
-    (stored) => ChannelOrder.values.where((order) => order.id == stored).firstOrNull ?? ChannelOrder.number,
-    (order) => order.id,
-  );
+  /// The first choice counts for whoever has not chosen yet.
+  static Observable<T> _choice<T>(
+    Observable<String> text, {
+    required List<T> choices,
+    required String Function(T choice) id,
+  }) => _read(text, (stored) => choices.where((choice) => id(choice) == stored).firstOrNull ?? choices.first, id);
 
   static Observable<bool> _flag(Observable<String> text, {required bool initial}) =>
       _read(text, (stored) => stored.isEmpty ? initial : stored == 'true', (value) => '$value');

@@ -25,6 +25,9 @@ class LiveWatch {
 
   /// The channel on screen, or already the next one while it is being chosen. Null when nothing live is on.
   final channel = Observable<BaseItemDto?>(null);
+
+  /// The channel watched last, also after someone has left it.
+  BaseItemDto? get last => _tuned;
   BaseItemDto? _tuned;
 
   /// Grows whenever a channel is picked, also when it is the one that is on already.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import '../constants.dart';
@@ -29,11 +30,14 @@ class GuidePlace {
   );
 }
 
-/// Moves around in the guide, one programme or channel at a time.
+/// Moves around in the guide, one programme or channel at a time. Stays on its channel when others come or go.
 class GuideCursor {
   GuideCursor({required Guide guide, required DateTime Function() now, this.span = guideSpan})
     : _guide = guide,
-      _now = now;
+      _now = now {
+    _stopGuide = _guide.channels.listen((_) => _listen());
+    _listen();
+  }
 
   final Guide _guide;
   final DateTime Function() _now;
@@ -42,6 +46,14 @@ class GuideCursor {
   final Duration span;
 
   late final place = Observable(GuidePlace(start: earliest));
+
+  late final void Function() _stopGuide;
+  void Function()? _stopList;
+
+  /// The channel to stay on. Null until it is known.
+  String? _wanted;
+  Future<bool>? _search;
+  bool _isDisposed = false;
 
   /// Where the guide ends. The server says how far it goes.
   DateTime? end;
@@ -79,18 +91,62 @@ class GuideCursor {
     return days.length > 1 ? (days..removeLast()) : days;
   }
 
+  void dispose() {
+    _isDisposed = true;
+    _stopGuide();
+    _stopList?.call();
+  }
+
+  void _listen() {
+    _stopList?.call();
+    _stopList = _guide.channels.value.revision.listen((_) => _follow());
+  }
+
+  void _follow() {
+    if (_total == 0) {
+      return;
+    }
+
+    final hasMoved = channelId == null ? place.value.row >= _total : channelId != _wanted;
+    if (_wanted case final String wanted when hasMoved) {
+      unawaited(goToChannel(wanted));
+      return;
+    }
+
+    _wanted ??= channelId;
+  }
+
+  /// Goes to a channel wherever it is in the list. Returns false when it is not there.
+  Future<bool> goToChannel(String id) {
+    _wanted = id;
+    return _search ??= _find().whenComplete(() => _search = null);
+  }
+
+  Future<bool> _find() async {
+    int? row;
+    // Someone may move on while the list is still loading.
+    for (String? found; found != _wanted;) {
+      found = _wanted;
+      row = found == null ? place.value.row : await _guide.indexOf(found);
+    }
+    if (!_isDisposed) {
+      goToRow(row ?? place.value.row);
+    }
+    return row != null;
+  }
+
   /// Returns false at the first and last channel.
   bool moveBy(int rows) => goToRow(place.value.row + rows);
 
   bool goToRow(int row) {
     final last = max(0, _total - 1);
     final next = row.clamp(0, last);
-    if (next == place.value.row) {
-      return false;
+    final hasMoved = next != place.value.row;
+    _wanted = _guide.channels.value[next]?.id;
+    if (hasMoved) {
+      place.value = place.value.copyWith(row: next);
     }
-
-    place.value = place.value.copyWith(row: next);
-    return true;
+    return hasMoved;
   }
 
   /// To the programme before, or to the channel itself from the first one.
