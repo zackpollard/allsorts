@@ -52,14 +52,14 @@ void main() {
       final context = SecurityContext()
         ..useCertificateChainBytes(utf8.encode(_certificate))
         ..usePrivateKeyBytes(utf8.encode(_key));
-      final server = await HttpServer.bindSecure('localhost', 0, context);
+      final server = await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, context);
       addTearDown(() => server.close(force: true));
       server.listen((request) => request.response.close(), onError: (_) {});
       final sut = IoTransport(now: () => DateTime(year));
       addTearDown(sut.close);
 
       final answer = sut.send(
-        ApiRequest(method: 'GET', uri: Uri.parse('https://localhost:${server.port}/'), headers: const {}),
+        ApiRequest(method: 'GET', uri: Uri.parse('https://127.0.0.1:${server.port}/'), headers: const {}),
       );
 
       await expectLater(
@@ -70,14 +70,14 @@ void main() {
   }
 
   test('takes a server without encryption for one that does not answer', () async {
-    final server = await HttpServer.bind('localhost', 0);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((request) => request.response.close());
     final sut = IoTransport();
     addTearDown(sut.close);
 
     final answer = sut.send(
-      ApiRequest(method: 'GET', uri: Uri.parse('https://localhost:${server.port}/'), headers: const {}),
+      ApiRequest(method: 'GET', uri: Uri.parse('https://127.0.0.1:${server.port}/'), headers: const {}),
     );
 
     await expectLater(answer, throwsA(allOf(isA<ServerUnreachable>(), isNot(isA<CertificateNotTrusted>()))));
