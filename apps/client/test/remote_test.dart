@@ -1,10 +1,15 @@
 import 'package:client/components/toasts.dart';
+import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/live_tv/channel_screen.dart';
+import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'live_tv_server.dart';
 
 const _administrator = {
   'GET /Users/Me': {
@@ -110,6 +115,33 @@ void main() {
       expect(find.text('Continue watching'), findsOneWidget);
       await ctx.finish();
     });
+
+    for (final (what, itemOf, screen) in <(String, Map<String, Object?> Function(LiveTvServer server), Type)>[
+      ('a channel', (_) => newChannel(2), ChannelScreen),
+      ('what is on now', (server) => server.newShow(2, 0), ProgrammeScreen),
+      ('a recording in the making', newRecording, DetailsScreen),
+      ('a song without an album', (_) => {'Id': 'lone', 'Name': 'Alone', 'Type': 'Audio'}, DetailsScreen),
+    ]) {
+      testWidgets('shows the page of $what without playing it, and keeps the first screen', (tester) async {
+        final server = LiveTvServer(tester);
+        final item = itemOf(server);
+        final ctx = server.context;
+        ctx.server.answers['GET /Items/${item['Id']}'] = item;
+        await ctx.start();
+
+        await obey(ctx, 'DisplayContent', {'ItemId': '${item['Id']}'});
+        expect(find.byType(screen), findsOneWidget);
+        expect(ctx.session.player.isIdle, isTrue);
+
+        await obey(ctx, 'DisplayContent', {'ItemId': 'm4'});
+        expect(find.text('Film 4'), findsOneWidget);
+        await ctx.back();
+
+        expect(find.byType(DetailsScreen), findsNothing);
+        expect(find.byType(HomeShell), findsOneWidget);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('shows a message for as long as asked, or until it is read', (tester) async {
       final ctx = await newContext(tester);

@@ -14,8 +14,10 @@ import 'details/playlist_screen.dart';
 import 'details/season_screen.dart';
 import 'details_screen.dart';
 import 'item_list_view.dart';
+import 'live_tv/channel_screen.dart';
 import 'live_tv/live_tv_actions.dart';
 import 'live_tv/live_tv_view.dart';
+import 'live_tv/programme_screen.dart';
 import 'music/album_screen.dart';
 import 'music/artist_screen.dart';
 import 'music/music_list_view.dart';
@@ -38,9 +40,12 @@ void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}
   }
 
   final navigator = Navigator.of(context);
-  final route = screenRoute<void>(_screenFor(context, item));
+  final route = pageOf(context, item);
   unawaited(isReplacing ? navigator.pushReplacement(route) : navigator.push(route));
 }
+
+/// The page about an item, for someone who only wants to look at it. Never plays anything.
+Route<void> pageOf(BuildContext context, BaseItemDto item) => screenRoute(_screenFor(context, item));
 
 /// Opens any list as a page of its own, such as everything with one tag.
 void openList(
@@ -51,6 +56,8 @@ void openList(
 }) => unawaited(Navigator.of(context).push(screenRoute<void>(_ListScreen(title: title, query: query, shape: shape))));
 
 Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) {
+  _ when item.isTvChannel => ChannelScreen(channelId: item.id!),
+  _ when item.isProgramme => ProgrammeScreen(programmeId: item.id!),
   BaseItemKind.boxSet => CollectionScreen(collectionId: item.id!),
   BaseItemKind.playlist => PlaylistScreen(playlistId: item.id!),
   BaseItemKind.season => SeasonScreen(seasonId: item.id!),
@@ -61,6 +68,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
   BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),
   BaseItemKind.photo => PhotoViewer(first: item, load: () => SessionScope.of(context).photos.reelAround(item)),
   BaseItemKind.musicAlbum => AlbumScreen(albumId: item.id!),
+  BaseItemKind.audio when item.albumId != null => AlbumScreen(albumId: item.albumId!),
   BaseItemKind.musicArtist => ArtistScreen(artistId: item.id!),
   BaseItemKind.musicGenre => MusicListScreen(
     query: MusicQuery(MusicKind.albums, genreId: item.id),

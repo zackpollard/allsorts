@@ -52,19 +52,10 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   /// The page opened last from afar. The next one takes its place, so that someone browsing on a
   /// phone does not leave a pile of pages behind here.
-  Route<Object?>? _shown;
+  Route<void>? _shown;
   String? _shownId;
 
   NavigatorState get _navigator => widget.navigator.currentState!;
-
-  Route<Object?>? get _top {
-    Route<Object?>? top;
-    _navigator.popUntil((route) {
-      top = route;
-      return true;
-    });
-    return top;
-  }
 
   @override
   void initState() {
@@ -157,21 +148,14 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   @override
   void show(BaseItemDto item) {
     _services.idle.touch();
-    final isOnTop = _shown != null && _shown == _top;
+    final isOnTop = _shown?.isCurrent ?? false;
     if (isOnTop && _shownId == item.id) {
       return;
     }
 
-    if (isOnTop) {
-      _navigator.pop();
-    }
-    // Looking at a song on a phone is no reason to play it here.
-    openItem(
-      _navigator.context,
-      item.isSong && item.albumId != null ? BaseItemDto.of(id: item.albumId, type: BaseItemKind.musicAlbum) : item,
-    );
-    _shown = _top;
+    final route = _shown = pageOf(_navigator.context, item);
     _shownId = item.id;
+    unawaited(isOnTop ? _navigator.pushReplacement(route) : _navigator.push(route));
   }
 
   @override
