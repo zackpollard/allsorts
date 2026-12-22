@@ -186,6 +186,31 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('removing someone with a PIN takes their PIN', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy', pin: '1234')]);
+
+    await ctx.press([down, right, right, select]);
+    expect(find.byType(PinScreen), findsOneWidget);
+    await ctx.back();
+    expect(ctx.services.accounts.all.value, hasLength(2));
+
+    await ctx.press([select]);
+    await _typePin(tester, ctx, '1234');
+
+    expect(ctx.services.accounts.all.value.single.userName, 'Zed');
+    await ctx.finish();
+  });
+
+  testWidgets('someone the server has signed out can be removed without their PIN', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy', pin: '1234')]);
+    await ctx.services.accounts.expire('token-u2');
+
+    await ctx.press([down, right, right, select]);
+
+    expect(ctx.services.accounts.all.value.single.userName, 'Zed');
+    await ctx.finish();
+  });
+
   testWidgets('someone stays signed in when the server only refuses one request', (tester) async {
     final ctx = await _start(tester, [_newAccount('u1', 'Zed')]);
 

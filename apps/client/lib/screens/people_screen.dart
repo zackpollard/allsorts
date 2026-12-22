@@ -88,6 +88,15 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
+  /// Whoever is gone can be added again without a password if they have none, so their PIN counts here
+  /// too. Once the server has signed them out, someone who forgot it must still be able to go.
+  Future<void> _remove(Account account) async {
+    if ((account.isSignedOut || await _isAllowed(account)) && mounted) {
+      _people.requestFocus();
+      await ServicesScope.of(context).signOut(account);
+    }
+  }
+
   Future<bool> _isAllowed(Account account) async =>
       account.pin == null ||
       await enterPin(
@@ -104,14 +113,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
       onSelect: () => unawaited(_setPin(account)),
     ),
     if (account.pin != null) RowAction(label: t('pin_clear'), onSelect: () => unawaited(_clearPin(account))),
-    RowAction(
-      label: t('remove_person'),
-      icon: AppIcons.signOut,
-      onSelect: () {
-        _people.requestFocus();
-        unawaited(ServicesScope.of(context).signOut(account));
-      },
-    ),
+    RowAction(label: t('remove_person'), icon: AppIcons.signOut, onSelect: () => unawaited(_remove(account))),
   ];
 
   bool _onPress(RemotePress press) {
