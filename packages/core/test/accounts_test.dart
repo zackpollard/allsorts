@@ -19,6 +19,12 @@ Account newAccount({String userId = 'u1', String token = 't1'}) => Account(
   token: token,
 );
 
+/// Nothing fits on this TV any more.
+class _FullStore extends MemoryStore {
+  @override
+  Future<void> write(String key, String? value) async => throw const FileSystemException('No space left');
+}
+
 Matcher failsWith(ConnectFailure failure) =>
     throwsA(isA<ConnectException>().having((error) => error.failure, 'failure', failure));
 
@@ -410,6 +416,31 @@ void main() {
       );
 
       expect('${sut.active.value?.baseUrl}', 'http://server');
+    });
+
+    test('lets people in and changes between them when nothing can be stored', () async {
+      final sut = AccountStore(_FullStore());
+      final isFull = throwsA(isA<FileSystemException>());
+
+      await expectLater(sut.signIn(newAccount()), isFull);
+      expect(sut.active.value?.userId, 'u1');
+      await expectLater(sut.signIn(newAccount(userId: 'u2')), isFull);
+      await expectLater(sut.activate(sut.all.value.first), isFull);
+      expect(sut.active.value?.userId, 'u1');
+      await expectLater(sut.expire('t1'), isFull);
+      expect(sut.active.value, isNull);
+    });
+
+    test('never lets someone in for a moment who still has to enter their PIN', () async {
+      final sut = AccountStore(MemoryStore());
+      await sut.signIn(newAccount());
+      await sut.update(sut.active.value!, (account) => account.copyWith(pin: () => '1234'));
+      final seen = <String?>[];
+      sut.active.listen((account) => seen.add(account?.token));
+
+      await sut.signIn(newAccount(token: 't2'));
+
+      expect(seen, [null]);
     });
 
     test('does not bring back someone who was signed out meanwhile', () async {

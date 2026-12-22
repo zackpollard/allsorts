@@ -116,13 +116,16 @@ class AccountStore {
   /// [isProven] says a password or an approved code showed who this is, which lets them in without
   /// their PIN. It also clears a PIN they forgot, unless they are here because the server signed them
   /// out. Anyone can sign in without a password, so then the PIN is asked for.
-  Future<void> signIn(Account account, {bool isProven = false}) async {
+  Future<void> signIn(Account account, {bool isProven = false}) {
     final known = find(account.id);
     final hasForgotten = isProven && !(known?.isSignedOut ?? false);
     final kept = hasForgotten ? account : account.copyWith(pin: () => known?.pin);
-    await _setAll([for (final other in all.value) other.id == account.id ? kept : other, if (known == null) kept]);
-    await _store.write(_lastKey, kept.id);
+    all.value = List.unmodifiable([
+      for (final other in all.value) other.id == account.id ? kept : other,
+      if (known == null) kept,
+    ]);
     active.value = isProven || kept.pin == null ? kept : null;
+    return Future.wait([_store.write(_accountsKey, jsonEncode(all.value)), _store.write(_lastKey, kept.id)]);
   }
 
   /// Null asks who is watching. Ignores someone who was signed out while they entered their PIN.
@@ -132,10 +135,10 @@ class AccountStore {
       return;
     }
 
+    active.value = known;
     if (known != null) {
       await _store.write(_lastKey, known.id);
     }
-    active.value = known;
   }
 
   /// Nobody may be there from now on.
