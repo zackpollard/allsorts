@@ -55,7 +55,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - A channel may take more than a minute to open. Its name and programme are on the screen meanwhile.
 - The server has the tuner back as soon as someone leaves a channel, also one that was still opening. Most servers have only a few. It can need several seconds for that, so a channel that is refused meanwhile is asked for once more when the last one is really over.
 - After an hour of pause the tuner goes back as well. Carrying on opens the channel again.
-- Leaving a channel that is being recorded leaves the recording alone, also when someone leaves the whole app. The server counts a viewer twice who closes the web socket before it has dealt with the last report, which takes it about two seconds, and then takes the stream away from the recording. So the report goes first, and the socket is closed when it has been answered, or after 3 seconds.
+- Leaving a channel that is being recorded leaves the recording alone, also when someone leaves the whole app. The server counts a viewer twice who closes the web socket before it has dealt with the last report, which takes it about two seconds, and then takes the stream away from the recording. So the report goes first, and the socket is closed when it has been answered, or after 3 seconds. Closing the app waits for the same, so it can take that long.
 
 **Check:** with two tuners, go up five channels quickly, then back to the first. Leave a channel before its picture is there, and see on the server that no tuner is taken. Choose a channel that does not work, and go on from there with the channel keys. Leave the app on a channel that is being recorded, and see on the server that the recording keeps growing.
 

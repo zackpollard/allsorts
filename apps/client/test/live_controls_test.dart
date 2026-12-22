@@ -81,6 +81,28 @@ void main() {
       });
     }
 
+    for (final (name, isAnswered) in [
+      ('when someone closes the app right after', true),
+      ('when someone closes the app and the server never answers', false),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ctx = await watch(LiveTvServer(tester));
+        final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
+        while (find.text('Close Allsorts?').evaluate().isEmpty) {
+          await ctx.back();
+        }
+
+        await ctx.press([select]);
+        expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+        expect(ctx.platform.exits, 0);
+
+        isAnswered ? last.complete(null) : await ctx.settle(lastReportLimit);
+        await tester.pump();
+        expect(ctx.platform.exits, 1);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('unless somebody is back by then', (tester) async {
       final ctx = await watch(LiveTvServer(tester));
       final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
