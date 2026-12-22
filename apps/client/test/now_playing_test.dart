@@ -306,6 +306,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('carries a song far with the channel keys', (tester) async {
+      final ctx = await _listen(tester, songs: 20);
+      await _use(ctx, _toQueue);
+      await ctx.press([up, up, down]);
+      await ctx.hold(select);
+      await ctx.choose('Move');
+
+      await ctx.press([LogicalKeyboardKey.channelDown, down]);
+
+      expect(focusedSong(tester), 'Song 2');
+      expect(_queue(ctx).indexOf('Song 2'), greaterThan(5));
+      await ctx.press([LogicalKeyboardKey.channelUp, LogicalKeyboardKey.channelUp]);
+      expect(_queue(ctx).first, 'Song 2');
+      await ctx.finish();
+    });
+
     testWidgets('takes a song out, and stays where it was', (tester) async {
       final ctx = await _listen(tester, songs: 4);
       await _use(ctx, _toQueue);

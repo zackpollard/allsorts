@@ -28,6 +28,9 @@ class QueuePanel extends StatefulWidget {
 }
 
 class _QueuePanelState extends State<QueuePanel> {
+  /// How far the channel keys carry a song, about as many as fit on the screen.
+  static const _rowsPerPage = 6;
+
   late final PlayQueue _queue = widget.player.queue;
   late final void Function() _stop;
   late final _highlight = ValueNotifier(_queue.state.value.index);
@@ -92,6 +95,10 @@ class _QueuePanelState extends State<QueuePanel> {
           _carry(id, -1);
         case RemoteKey.down:
           _carry(id, 1);
+        case RemoteKey.channelUp:
+          _carry(id, -_rowsPerPage);
+        case RemoteKey.channelDown:
+          _carry(id, _rowsPerPage);
         case RemoteKey.select || RemoteKey.left || RemoteKey.right:
           if (!press.isRepeat) {
             _putDown();
