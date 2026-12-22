@@ -27,6 +27,7 @@ class VideoSupport {
     this.ranges = const [VideoRangeType.sdr],
     this.rangesInFiles = const [],
     this.refusedTags = const [],
+    this.refusedTagsIn = const {},
     this.profiles = const [],
     this.rates = const [],
   });
@@ -45,6 +46,9 @@ class VideoSupport {
   /// Names for this codec in an MP4 that the player does not know. Repackaged, the same video plays.
   final List<String> refusedTags;
 
+  /// The same for some kinds of file only.
+  final Map<String, List<String>> refusedTagsIn;
+
   /// The variants of the codec that play, by the server's names. Empty for all of them.
   final List<String> profiles;
   final List<RateLimit> rates;
@@ -61,6 +65,7 @@ class PlaybackCapabilities {
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
     this.surroundCodec,
+    this.codecsIn = const {},
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.canSeekGrowing = false,
@@ -72,6 +77,9 @@ class PlaybackCapabilities {
   });
 
   final List<String> containers;
+
+  /// Kinds of file that only play with some of the codecs.
+  final Map<String, List<String>> codecsIn;
   final List<VideoSupport> video;
   final List<String> audioCodecs;
   final SegmentFormat segmentFormat;

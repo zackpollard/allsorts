@@ -141,8 +141,10 @@ List<ShortFact> formatFacts(BaseItemDto item) {
   ];
 }
 
+const _codecNames = {'msmpeg4v3': 'DIVX 3', 'wmv3': 'WMV9', 'wmv2': 'WMV8', 'wmav2': 'WMA'};
+
 /// The server says `mpeg2video` for what everyone else calls MPEG2.
-String formatCodec(String codec) => codec.toUpperCase().replaceFirst(RegExp(r'VIDEO$'), '');
+String formatCodec(String codec) => _codecNames[codec] ?? codec.toUpperCase().replaceFirst(RegExp(r'VIDEO$'), '');
 
 /// How a song sounds, such as `FLAC`, `24 bit`, `96 kHz` and `2.8 Mbps`. Leaves out what is unknown.
 List<String> formatAudio(MediaStream audio) => [

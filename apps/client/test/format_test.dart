@@ -77,8 +77,8 @@ void main() {
   }
 
   test('codecs have the name everyone knows them by', () {
-    const codecs = ['h264', 'mpeg2video', 'mpeg1video', 'mpeg4', 'eac3'];
+    const codecs = ['h264', 'mpeg2video', 'mpeg1video', 'mpeg4', 'eac3', 'wmv3', 'wmav2'];
 
-    expect(codecs.map(formatCodec), ['H264', 'MPEG2', 'MPEG1', 'MPEG4', 'EAC3']);
+    expect(codecs.map(formatCodec), ['H264', 'MPEG2', 'MPEG1', 'MPEG4', 'EAC3', 'WMV9', 'WMA']);
   });
 }

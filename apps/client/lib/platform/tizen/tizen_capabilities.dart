@@ -24,6 +24,13 @@ const _sdr = [VideoRangeType.sdr];
 const _hdrInFiles = [VideoRangeType.doviWithEL, VideoRangeType.doviWithELHDR10Plus, VideoRangeType.doviInvalid];
 const _doviTags = ['dvh1', 'dvhe'];
 
+/// Refused by name. The same video plays from an MKV, or under another name.
+const _xvidTags = {
+  'avi': ['XVID'],
+};
+
+const _windowsMedia = ['vc1', 'wmv3', 'wmv2'];
+
 /// HEVC with more colour than usual is taken, and then nothing is seen.
 const _hevcProfiles = ['Main', 'Main 10'];
 
@@ -40,7 +47,10 @@ const _videoNames = {
   'mpeg2video': 'MPEG2',
   'mpeg1video': 'MPEG1',
   'mpeg4': 'MPEG4',
+  'msmpeg4v3': 'MPEG4',
   'vc1': 'WMV',
+  'wmv3': 'WMV',
+  'wmv2': 'WMV',
 };
 const _soundNames = {
   'aac': 'AAC',
@@ -54,6 +64,7 @@ const _soundNames = {
   'pcm_s16le': 'PCM',
   'pcm_s24le': 'PCM',
   'dts': 'DTS',
+  'wmav2': 'WMA',
 };
 
 /// Decoded by the player itself, so the chip knows nothing of it. The other way round, the chip knows TrueHD,
@@ -64,7 +75,7 @@ const _softwareSound = ['flac'];
 const _surroundCodec = 'ac3';
 
 /// What Samsung publishes for every TV since 2021, for TVs that do not answer.
-const _publishedSound = ['aac', 'ac3', 'eac3', 'mp3', 'mp2', 'opus', 'vorbis', 'pcm_s16le', 'pcm_s24le'];
+const _publishedSound = ['aac', 'ac3', 'eac3', 'mp3', 'mp2', 'opus', 'vorbis', 'pcm_s16le', 'pcm_s24le', 'wmav2'];
 
 /// The largest first. Cinema is a little wider than 4K, and not every TV decodes it.
 const _sizes = [(width: 7680, height: 4320), (width: 4096, height: 2160), _uhd, _fullHd];
@@ -103,8 +114,13 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
       ? _publishedVideo(isFullHd: isFullHd, hasHdr: hasHdr)
       : [for (final codec in _videoNames.keys) ?_decodedVideo(codec, decoders.video, sizes: sizes, hasHdr: hasHdr)];
   final videoCodecs = {for (final support in video) support.codec};
+  final windowsMedia = [..._windowsMedia.where(videoCodecs.contains)];
   return PlaybackCapabilities(
-    containers: const ['mkv', 'mp4', 'm4v', 'mov', 'ts', 'mpegts', 'm2ts', 'webm', 'avi'],
+    containers: const ['mkv', 'mp4', 'm4v', 'mov', 'ts', 'mpegts', 'm2ts', 'webm', 'avi', 'mpeg', 'mpg', 'vob', 'flv'],
+    // With anything else inside, the player never answers. The server calls every WMV file by its other name.
+    codecsIn: {
+      if (windowsMedia.isNotEmpty) ...{'asf': windowsMedia, 'wmv': windowsMedia},
+    },
     video: video,
     audioCodecs: sound,
     segmentFormat: SegmentFormat.ts,
@@ -161,7 +177,7 @@ VideoSupport? _decodedVideo(
 List<VideoSupport> _publishedVideo({required bool isFullHd, required bool hasHdr}) => [
   for (final (codec, bits) in const [('h264', 8), ('hevc', 10), ('av1', 10), ('vp9', 10)])
     _videoSupport(codec, size: isFullHd ? _fullHd : _uhd, bits: bits, hasHdr: hasHdr),
-  for (final codec in const ['mpeg2video', 'mpeg4', 'vc1'])
+  for (final codec in const ['mpeg2video', 'mpeg4', 'msmpeg4v3', ..._windowsMedia])
     _videoSupport(codec, size: _fullHd, bits: 8, hasHdr: hasHdr),
 ];
 
@@ -183,6 +199,7 @@ VideoSupport _videoSupport(
     ranges: isHdr ? _hdr : _sdr,
     rangesInFiles: isHdr && codec == 'hevc' ? _hdrInFiles : const [],
     refusedTags: codec == 'hevc' ? _doviTags : const [],
+    refusedTagsIn: codec == 'mpeg4' ? _xvidTags : const {},
     profiles: codec == 'hevc' ? _hevcProfiles : const [],
     rates: rates,
   );

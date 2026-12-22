@@ -361,6 +361,17 @@ Inter-|   Receive                                                |  Transmit
       });
     }
 
+    test('takes Windows Media files only with the video that the TV decodes', () {
+      final all = tizenCapabilities(const TvFacts());
+      final none = answering({
+        'H264': (width: 1920, bits: 8, rates: {1920: 60}),
+      });
+
+      expect(all.codecsIn['asf'], ['vc1', 'wmv3', 'wmv2']);
+      expect(all.containers, isNot(contains('asf')));
+      expect(none.codecsIn, isEmpty);
+    });
+
     test('never takes Dolby Vision that has no other picture in it', () {
       final capabilities = tizenCapabilities(const TvFacts());
 

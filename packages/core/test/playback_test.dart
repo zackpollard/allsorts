@@ -2023,6 +2023,42 @@ void main() {
       ]);
     });
 
+    test('has files converted that are refused by name, only where they are', () {
+      const video = VideoSupport(
+        codec: 'mpeg4',
+        refusedTagsIn: {
+          'avi': ['XVID'],
+        },
+      );
+
+      final [all, inAvi] = videoRules(video);
+
+      expect(all.conditions.map(describe), isNot(contains('VideoCodecTag XVID')));
+      expect((inAvi.codec, inAvi.container), ('mpeg4', 'avi'));
+      expect(inAvi.conditions.map(describe), ['VideoCodecTag XVID']);
+    });
+
+    test('takes some kinds of file only with the codecs that play in them', () {
+      const capabilities = PlaybackCapabilities(
+        containers: ['mkv'],
+        codecsIn: {
+          'asf': ['vc1'],
+        },
+        video: [
+          VideoSupport(codec: 'h264'),
+          VideoSupport(codec: 'vc1'),
+        ],
+        audioCodecs: ['aac'],
+        segmentFormat: SegmentFormat.ts,
+        segmentVideoCodecs: ['h264'],
+        segmentAudioCodecs: ['aac'],
+      );
+
+      final files = mapDeviceProfile(capabilities, maxBitrate: 8000000).directPlayProfiles;
+
+      expect(files.map((file) => (file.container, file.videoCodec)).take(2), [('mkv', 'h264,vc1'), ('asf', 'vc1')]);
+    });
+
     test('limits how many pictures a second by the size of the video', () {
       const video = VideoSupport(codec: 'hevc', rates: [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)]);
 

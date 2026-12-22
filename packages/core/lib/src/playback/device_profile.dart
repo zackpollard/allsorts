@@ -101,6 +101,8 @@ DeviceProfile mapDeviceProfile(
       ProfileCondition.of(condition: type, property: property, value: value, isRequired: false);
   ProfileCondition atMost(ProfileConditionValue property, int value) =>
       condition(ProfileConditionType.lessThanEqual, property, '$value');
+  ProfileCondition isNotTagged(String tag) =>
+      condition(ProfileConditionType.notEquals, ProfileConditionValue.videoCodecTag, tag);
   List<String> preferring(String? codec, List<String> codecs) =>
       codecs.contains(codec) ? [codec!, ...codecs.where((other) => other != codec)] : codecs;
 
@@ -129,6 +131,13 @@ DeviceProfile mapDeviceProfile(
         videoCodec: capabilities.video.map((video) => video.codec).join(','),
         audioCodec: capabilities.audioCodecs.join(','),
       ),
+      for (final MapEntry(key: container, value: codecs) in capabilities.codecsIn.entries)
+        DirectPlayProfile.of(
+          type: DlnaProfileType.video,
+          container: container,
+          videoCodec: codecs.join(','),
+          audioCodec: capabilities.audioCodecs.join(','),
+        ),
       DirectPlayProfile.of(
         type: DlnaProfileType.audio,
         container: capabilities.audioContainers.join(','),
@@ -185,8 +194,7 @@ DeviceProfile mapDeviceProfile(
                 ProfileConditionValue.videoRangeType,
                 ranges.map((range) => range.value).join('|'),
               ),
-              for (final tag in support.refusedTags)
-                condition(ProfileConditionType.notEquals, ProfileConditionValue.videoCodecTag, tag),
+              ...support.refusedTags.map(isNotTagged),
               if (support.profiles.isNotEmpty)
                 condition(
                   ProfileConditionType.equalsAny,
@@ -194,6 +202,13 @@ DeviceProfile mapDeviceProfile(
                   support.profiles.join('|'),
                 ),
             ],
+          ),
+        for (final MapEntry(key: container, value: tags) in support.refusedTagsIn.entries)
+          CodecProfile.of(
+            type: CodecType.video,
+            codec: support.codec,
+            container: container,
+            conditions: [...tags.map(isNotTagged)],
           ),
         for (final rate in codecsToLimit.contains(support.codec) ? support.rates : const <RateLimit>[])
           CodecProfile.of(
