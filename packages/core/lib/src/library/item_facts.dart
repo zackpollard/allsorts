@@ -25,6 +25,12 @@ extension ItemFacts on BaseItemDto {
 
   bool get isPlayed => userData?.played ?? false;
 
+  /// What is left to watch in a series, season or collection.
+  int get unplayedCount => isPlayed ? 0 : userData?.unplayedItemCount ?? 0;
+
+  /// An episode the server knows of but does not have.
+  bool get isMissing => type == BaseItemKind.episode && locationType == LocationType.virtual;
+
   bool get isFavorite => userData?.isFavorite ?? false;
 
   Duration? get runtime => runTimeTicks?.ticks;
@@ -42,6 +48,31 @@ extension ItemFacts on BaseItemDto {
     }
 
     return (resumePosition.inMilliseconds / total.inMilliseconds).clamp(0, 1);
+  }
+
+  /// How far a programme is that is on at the moment, from 0 to 1.
+  double? airingProgress(DateTime now) {
+    final (start, end) = (startDate, endDate);
+    if (start == null || end == null || !end.isAfter(start) || now.isBefore(start) || now.isAfter(end)) {
+      return null;
+    }
+
+    return now.difference(start).inSeconds / end.difference(start).inSeconds;
+  }
+
+  /// `2019`, or for a series `2019–2023`, and `2019–` while it goes on.
+  String? get years {
+    final first = productionYear;
+    if (first == null || type != BaseItemKind.series) {
+      return first?.toString();
+    }
+
+    final last = endDate?.year;
+    return switch (status) {
+      'Continuing' => '$first–',
+      _ when last == null || last == first => '$first',
+      _ => '$first–$last',
+    };
   }
 
   /// `S1 E2`, or null for anything that is not a numbered episode.

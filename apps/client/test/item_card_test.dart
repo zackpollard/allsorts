@@ -1,7 +1,10 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
 
 void main() {
   setUpAll(() {
@@ -32,5 +35,50 @@ void main() {
       detail: '2019',
     ));
     expect(captionAnywhere(const BaseItemDto({'Type': 'Movie', 'Name': 'Low Tide'})).detail, isNull);
+  });
+
+  test('a film of which there are several versions says how many', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await TestContext.loadRealText();
+
+    const film = BaseItemDto({'Type': 'Movie', 'Name': 'Low Tide', 'ProductionYear': 2019, 'MediaSourceCount': 2});
+
+    expect(captionAnywhere(film).detail, '2019 · 2 versions');
+  });
+
+  testWidgets('cards are marked with what is left to watch and what is not there', (tester) async {
+    final ctx = TestContext(tester, {
+      'GET /Items': newPage([
+        {
+          'Id': 'a',
+          'Type': 'Series',
+          'UserData': {'UnplayedItemCount': 7},
+        },
+        {
+          'Id': 'b',
+          'Type': 'Series',
+          'UserData': {'UnplayedItemCount': 250},
+        },
+        {
+          'Id': 'c',
+          'Type': 'Series',
+          'UserData': {'Played': true},
+        },
+        {'Id': 'd', 'Type': 'Episode', 'LocationType': 'Virtual', 'PremiereDate': '2001-01-01T00:00:00Z'},
+        {'Id': 'e', 'Type': 'Episode', 'LocationType': 'Virtual', 'PremiereDate': '2901-01-01T00:00:00Z'},
+        {'Id': 'f', 'Type': 'Program', 'TimerId': 't'},
+      ]),
+    });
+    await ctx.start();
+    await ctx.press([up, right, select]);
+
+    Finder markOn(int card, Finder mark) => find.descendant(of: find.byType(ItemCard).at(card), matching: mark);
+    expect(markOn(0, find.text('7')), findsOneWidget);
+    expect(markOn(1, find.text('99+')), findsOneWidget);
+    expect(markOn(2, find.byIcon(AppIcons.watched)), findsOneWidget);
+    expect(markOn(3, find.text('Missing')), findsOneWidget);
+    expect(markOn(4, find.text('Not aired yet')), findsOneWidget);
+    expect(markOn(5, find.byIcon(AppIcons.record)), findsOneWidget);
+    await ctx.finish();
   });
 }
