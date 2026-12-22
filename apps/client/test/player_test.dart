@@ -495,6 +495,24 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (what, request) in [('open', 'POST /Items/e2/PlaybackInfo'), ('be fetched', 'GET /Items/e2')]) {
+    testWidgets('trying again plays what could not $what, also after a pause', (tester) async {
+      final ctx = await play(tester);
+      final answer = ctx.server.answers[request];
+      ctx.server.answers[request] = 500;
+      await ctx.press([LogicalKeyboardKey.mediaTrackNext]);
+      expect(find.text('Try again'), findsOneWidget);
+      await ctx.press([LogicalKeyboardKey.mediaPause]);
+
+      ctx.server.answers[request] = answer;
+      await ctx.press([select]);
+
+      final PlaybackState(:item, :phase) = ctx.session.player.playback.state.value;
+      expect((item?.id, phase), ('e2', PlaybackPhase.playing));
+      await ctx.finish();
+    });
+  }
+
   testWidgets('a menu makes way when the video fails', (tester) async {
     final ctx = await play(tester);
     await open(ctx, 5);
