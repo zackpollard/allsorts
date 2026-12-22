@@ -107,6 +107,7 @@ abstract final class AppIcons {
   static const arrowLeft = IconData(0xe354, fontFamily: _family);
   static const arrowRight = IconData(0xe355, fontFamily: _family);
   static const playing = IconData(0xe2e3, fontFamily: _family);
+  static const statistics = IconData(0xe083, fontFamily: _family);
   static const brightness = IconData(0xe10f, fontFamily: _family);
 
   static const _family = 'MaterialIcons';

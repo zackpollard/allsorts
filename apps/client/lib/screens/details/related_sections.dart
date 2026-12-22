@@ -61,11 +61,11 @@ Section creditSection(
     title: title,
     items: [for (final credit in credits) credit.item],
     shape: CardShape.portrait,
-    caption: (item) => (title: item.name ?? '', detail: _describeCredit(byId[item.id]!)),
+    caption: (item) => (title: item.name ?? '', detail: describeCredit(byId[item.id]!)),
   );
 }
 
-String? _describeCredit(Credit credit) {
+String? describeCredit(Credit credit) {
   final all = [...credit.characters, ...credit.jobs.map(_describeJob).nonNulls];
   return all.isEmpty ? null : all.join(' / ');
 }

@@ -207,6 +207,15 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** play a DVD in 16:9 and one in 4:3, a channel in standard definition, and a broadcast with 1440 × 1080 pixels. A circle has to be round in each, also at a lower quality. A film in 2.40:1 has bars above and below, and no thin line at its edges.
 
+### PLY-11: what is this about, and who is that
+
+- "About this title" in the menu of a video opens beside it, with the description and everyone who is in it: pictures, names and roles, guest stars of an episode included. The video goes on.
+- A long description scrolls first. After it, each press goes to the next person.
+- Selecting someone opens their page. The video waits meanwhile, and goes on when they come back. In a group it does not wait.
+- Nothing opens by itself, also not after a long pause.
+
+**Check:** open it in an episode with guest stars and a long description. Read to the end, select someone, and go back. Do the same while the video is paused, and see that it stays paused.
+
 ## Music
 
 ### MUS-1: music goes on while someone does something else

@@ -11,6 +11,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../open_item.dart';
 import '../people_screen.dart';
 import '../remote/device_panel.dart';
 import '../remote/group_panel.dart';
@@ -18,6 +19,7 @@ import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
 import '../subtitle_files.dart';
 import '../track_options.dart';
+import 'about_panel.dart';
 import 'playing_choices.dart';
 import 'subtitle_timing.dart';
 
@@ -186,6 +188,8 @@ class PlayerMenu {
       context,
       title: t('more'),
       options: [
+        if (state.item case final BaseItemDto item when hasStory(item))
+          option(_showAbout, t('about_title'), AppIcons.info),
         if (versions.length > 1) option(_chooseVersion, t('version'), AppIcons.movie, state.source?.name),
         if (_policy?.enableVideoPlaybackTranscoding != false &&
             listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
@@ -212,11 +216,27 @@ class PlayerMenu {
         if (_session.syncPlay.canJoin)
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
         option(_switchPerson, t('switch_person'), AppIcons.switchPerson, _session.account.userName),
-        option(_switchInfo, t('playback_info'), AppIcons.info, t(hasInfo() ? 'on' : 'off')),
+        option(_switchInfo, t('playback_info'), AppIcons.statistics, t(hasInfo() ? 'on' : 'off')),
       ],
     );
     if (choice != null && context.mounted) {
       await choice.value(context);
+    }
+  }
+
+  Future<void> _showAbout(BuildContext context) =>
+      showAboutTitle(context, _state.item!, onPerson: (person) => unawaited(_showPerson(context, person)));
+
+  /// Covers the video, which waits meanwhile and then goes on. The others in a group do not have to wait.
+  Future<void> _showPerson(BuildContext context, BaseItemDto person) async {
+    final id = _state.item?.id;
+    final isWaiting = _player.isMoving && _player.director == null;
+    if (isWaiting) {
+      unawaited(_player.pause());
+    }
+    await Navigator.of(context).push(pageOf(context, person));
+    if (isWaiting && _state.item?.id == id) {
+      unawaited(_player.unpause());
     }
   }
 

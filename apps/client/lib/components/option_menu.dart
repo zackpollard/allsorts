@@ -208,7 +208,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
           _highlight(index);
           widget.onSelect(widget.options[index]);
         },
-        child: _OptionRow(
+        child: OptionRow(
           option: widget.options[index],
           isFocused: _hasFocus && index == _index,
           isSelected: _isSelected(widget.options[index].value),
@@ -218,8 +218,9 @@ class _OptionListState<T> extends State<OptionList<T>> {
   );
 }
 
-class _OptionRow extends StatelessWidget {
-  const _OptionRow({required this.option, required this.isFocused, required this.isSelected});
+/// One choice in such a list.
+class OptionRow extends StatelessWidget {
+  const OptionRow({super.key, required this.option, required this.isFocused, required this.isSelected});
 
   final Option<Object?> option;
   final bool isFocused;
