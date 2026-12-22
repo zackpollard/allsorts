@@ -208,6 +208,40 @@ void main() {
       });
     }
 
+    test('of finished recordings leave out those that are still being made', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Recordings': {
+            'Items': [
+              {'Id': 'r0', 'Type': 'Recording', 'Status': 'InProgress'},
+              for (var i = 1; i <= 25; i++) {'Id': 'r$i', 'Type': 'Movie'},
+            ],
+          },
+          'GET /LiveTv/Recordings/Folders': {'Items': <Object>[]},
+        },
+      );
+
+      final shelf = ctx.liveTv.getRecordingShelves().firstWhere((shelf) => shelf.kind == ShelfKind.recorded);
+      await shelf.load();
+
+      expect(shelf.items.value!.first.id, 'r1');
+      expect((shelf.items.value!.length, shelf.hasMore), (20, true));
+    });
+
+    test('of programmes come as one row each', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'GET /LiveTv/Programs/Recommended': <String, Object>{'Items': <Object>[]},
+        },
+      );
+
+      final shelves = ctx.liveTv.getProgrammeShelves();
+      await shelves.first.load();
+
+      expect(shelves.map((shelf) => shelf.programmes), ProgrammeShelf.values);
+      expect(ctx.server.to('/LiveTv/Programs/Recommended'), hasLength(1));
+    });
+
     test('of what is planned come soonest first and leave out what was called off', () async {
       final ctx = LiveTvContext(
         answers: {

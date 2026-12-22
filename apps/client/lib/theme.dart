@@ -65,6 +65,9 @@ abstract final class Sizes {
 
   /// Room above the title of a screen of its own.
   static const titleTop = 40.0;
+
+  /// Room above the first row of a list with something else right above it.
+  static const listTop = 8.0;
   static const radius = 10.0;
   static const cardGap = 18.0;
   static const poster = Size(146, 219);

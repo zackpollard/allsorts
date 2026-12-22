@@ -52,7 +52,7 @@ class ItemCard extends StatelessWidget {
   /// Picks another picture than the one that goes with [shape].
   final ArtworkPicker? artwork;
 
-  Caption _caption(BuildContext context) => item.type == BaseItemKind.program
+  Caption _caption(BuildContext context) => item.isProgramme || item.isRecordingNow
       ? (
           title: item.name ?? '',
           detail: _join([formatAiring(item, now: ServicesScope.of(context).now()), item.channelName]),
@@ -120,7 +120,7 @@ class ItemPicture extends StatelessWidget {
   static DateTime _now(BuildContext context) => ServicesScope.of(context).now();
 
   double? _progress(BuildContext context) =>
-      item.type == BaseItemKind.program ? item.airingProgress(_now(context)) : item.progress;
+      item.isProgramme || item.isRecordingNow ? item.airingProgress(_now(context)) : item.progress;
 
   @override
   Widget build(BuildContext context) => Stack(

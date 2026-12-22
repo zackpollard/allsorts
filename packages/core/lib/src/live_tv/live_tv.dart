@@ -4,7 +4,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/profile.dart';
 import '../constants.dart';
+import '../library/item_abilities.dart';
 import '../library/paged_list.dart';
+import '../library/shelf.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
@@ -148,6 +150,37 @@ class LiveTv {
           limit: shelfLimit,
         )).items;
 
+  /// A row for each list of programmes.
+  List<Shelf> getProgrammeShelves() => [
+    for (final shelf in ProgrammeShelf.values)
+      Shelf(
+        id: shelf.name,
+        kind: shelf == ProgrammeShelf.onNow ? ShelfKind.onNow : ShelfKind.programmes,
+        programmes: shelf,
+        limit: shelfLimit,
+        load: () => getShelf(shelf),
+        logger: _logger,
+      ),
+  ];
+
+  /// What is being recorded, what was recorded last, and where recordings are kept.
+  List<Shelf> getRecordingShelves() => [
+    Shelf(id: ShelfKind.recordings.name, kind: ShelfKind.recordings, load: getRunningRecordings, logger: _logger),
+    Shelf(
+      id: ShelfKind.recorded.name,
+      kind: ShelfKind.recorded,
+      limit: shelfLimit,
+      load: _getLastRecorded,
+      logger: _logger,
+    ),
+    Shelf(
+      id: ShelfKind.recordingFolders.name,
+      kind: ShelfKind.recordingFolders,
+      load: getRecordingFolders,
+      logger: _logger,
+    ),
+  ];
+
   /// The whole list behind a shelf.
   PagedList<BaseItemDto> listProgrammes(ProgrammeQuery query) => PagedList(
     pageSize: query.shelf == ProgrammeShelf.onNow ? onNowLimit : pageSize,
@@ -258,16 +291,26 @@ class LiveTv {
   PagedList<BaseItemDto> listRecordings() => PagedList(
     pageSize: pageSize,
     load: (start, limit) async {
-      final page = await _client.liveTv.getRecordings(
-        isInProgress: false,
-        enableImageTypes: _cardImages,
-        imageTypeLimit: 1,
-        startIndex: start,
-        limit: limit,
-      );
+      final page = await _findRecordings(start: start, limit: limit, isCounted: true);
       return (items: page.items, total: page.totalRecordCount ?? page.items.length);
     },
   );
+
+  Future<BaseItemDtoQueryResult> _findRecordings({required int start, required int limit, bool isCounted = false}) =>
+      _client.liveTv.getRecordings(
+        isInProgress: false,
+        enableImageTypes: _cardImages,
+        imageTypeLimit: 1,
+        enableTotalRecordCount: isCounted,
+        startIndex: start,
+        limit: limit,
+      );
+
+  /// Once the library was scanned, the server also gives those that are still being made.
+  Future<List<BaseItemDto>> _getLastRecorded() async {
+    final page = await _findRecordings(start: 0, limit: shelfLimit * 2);
+    return page.items.where((recording) => !recording.isRecordingNow).take(shelfLimit).toList();
+  }
 
   Future<List<BaseItemDto>> getRecordingFolders() async => (await _client.liveTv.getRecordingFolders()).items;
 

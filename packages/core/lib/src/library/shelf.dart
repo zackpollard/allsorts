@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../live_tv/programme_query.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'item_query.dart';
@@ -15,9 +16,12 @@ enum ShelfKind {
   continueListening,
   continueReading,
   onNow,
+  programmes,
   nextUp,
   latest,
   recordings,
+  recorded,
+  recordingFolders,
   playedOften,
   playedLast,
   becauseWatched,
@@ -42,6 +46,7 @@ class Shelf {
     this.name,
     this.view,
     this.all,
+    this.programmes,
     this.limit,
     this.isLazy = false,
   }) : _load = load,
@@ -56,6 +61,7 @@ class Shelf {
       _given = items,
       view = null,
       all = null,
+      programmes = null,
       limit = null,
       isLazy = false;
 
@@ -71,7 +77,10 @@ class Shelf {
   /// The whole list this row shows the start of.
   final ItemQuery? all;
 
-  /// The most it shows of [all].
+  /// The list of programmes this row shows the start of.
+  final ProgrammeShelf? programmes;
+
+  /// The most it shows of the whole list.
   final int? limit;
 
   /// The day everything in it is from, for one of [ShelfKind.day].
@@ -88,8 +97,8 @@ class Shelf {
   /// A lazy row that fails keeps its place, because the remote may be on it.
   late final items = Observable<List<BaseItemDto>?>(_given);
 
-  /// Whether [all] may hold more than what is here.
-  bool get hasMore => all != null && limit != null && (items.value?.length ?? 0) >= limit!;
+  /// Whether there may be more than what is here.
+  bool get hasMore => limit != null && (items.value?.length ?? 0) >= limit!;
 
   Exception? get failure => _failure;
   Exception? _failure;
@@ -132,15 +141,24 @@ class Shelf {
     }
   }
 
+  /// Whether something in it was on TV when it loaded, and no longer is.
+  bool isOutdatedAt(DateTime now) => switch (kind) {
+    ShelfKind.onNow ||
+    ShelfKind.programmes ||
+    ShelfKind.recordings => items.value?.any((item) => item.endDate?.isBefore(now) ?? false) ?? false,
+    _ => false,
+  };
+
   bool _isConcernedBy(LibraryChange change) {
     final isShown = change.isAbout(items.value ?? const []);
     return switch (kind) {
       ShelfKind.libraries || ShelfKind.libraryButtons => false,
-      ShelfKind.onNow => change.isAnything,
+      ShelfKind.onNow || ShelfKind.programmes => change.isAnything,
       ShelfKind.latest => isShown || change.isIn(view!),
       ShelfKind.genre || ShelfKind.suggestions => isShown,
       ShelfKind.itemKind when !all!.filters.contains(ItemFilter.isFavorite) => isShown || change.isContent,
-      ShelfKind.recordings || ShelfKind.day => isShown || change.isContent,
+      ShelfKind.recordings || ShelfKind.recorded || ShelfKind.day => isShown || change.isContent,
+      ShelfKind.recordingFolders => change.isContent,
       // Anything watched or marked could belong here now.
       _ => true,
     };
@@ -183,6 +201,18 @@ class Shelves {
   Future<void> load() => Future.wait([for (final shelf in _all) shelf.load()]);
 
   Future<void> refresh(LibraryChange change) => Future.wait([for (final shelf in _all) shelf.refresh(change)]);
+
+  /// Loads all rows of some kinds again, also those that are left out for being empty.
+  Future<void> reload(Set<ShelfKind> kinds) => Future.wait([
+    for (final shelf in _all)
+      if (kinds.contains(shelf.kind)) shelf.load(),
+  ]);
+
+  /// Programmes end while nobody touches anything.
+  Future<void> renewProgrammes(DateTime now) => Future.wait([
+    for (final shelf in _all)
+      if (shelf.isOutdatedAt(now)) shelf.load(),
+  ]);
 
   void dispose() {
     for (final stop in _stops) {

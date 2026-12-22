@@ -1,0 +1,314 @@
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../format.dart';
+import '../../i18n.dart';
+import '../../theme.dart';
+import 'live_tv_texts.dart';
+
+/// Which part of the guide is in view: the channel at the top, and the time at the left in milliseconds.
+typedef GuideWindow = ({double row, double time});
+
+/// One channel in the grid. Its cells are empty until the channel is known.
+class GuideRow {
+  const GuideRow({required this.index, required this.channel, required this.cells});
+
+  final int index;
+  final BaseItemDto? channel;
+  final List<GuideCell> cells;
+}
+
+/// Everything that is painted, and how far it moves.
+class GuideScene {
+  const GuideScene({
+    required this.rows,
+    required this.from,
+    required this.to,
+    required this.now,
+    required this.settings,
+    required this.row,
+    this.highlighted,
+  });
+
+  final List<GuideRow> rows;
+  final GuideWindow from;
+  final GuideWindow to;
+  final DateTime now;
+  final GuideSettings settings;
+
+  /// The one the remote is in, and what it is on there. Null while it is elsewhere.
+  final int row;
+  final GuideCell? highlighted;
+
+  GuideWindow at(double progress) =>
+      (row: from.row + (to.row - from.row) * progress, time: from.time + (to.time - from.time) * progress);
+}
+
+abstract final class GuideMetrics {
+  static const rowHeight = 56.0;
+  static const headerHeight = 30.0;
+  static const channelWidth = 190.0;
+  static const gap = 4.0;
+}
+
+enum _Ink { name, over, focused, detail, focusedDetail, badge, focusedBadge, empty, time, day }
+
+final _inks = {
+  _Ink.name: TextStyles.label.copyWith(fontSize: 16),
+  _Ink.over: TextStyles.label.copyWith(fontSize: 16, color: Palette.textMuted),
+  _Ink.focused: TextStyles.label.copyWith(fontSize: 16, color: Palette.onFocus),
+  _Ink.detail: TextStyles.small.copyWith(fontSize: 13),
+  _Ink.focusedDetail: TextStyles.small.copyWith(fontSize: 13, color: const Color(0xFF3B4454)),
+  _Ink.badge: TextStyles.small.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Palette.accent),
+  _Ink.focusedBadge: TextStyles.small.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: Palette.onFocus),
+  _Ink.empty: TextStyles.small.copyWith(fontSize: 14, color: const Color(0xFF5C6678)),
+  _Ink.time: TextStyles.small.copyWith(fontSize: 14),
+  _Ink.day: TextStyles.small.copyWith(fontSize: 14, fontWeight: FontWeight.w700, color: Palette.text),
+};
+
+/// Texts that were laid out before. Laying out takes far longer than painting.
+class GuideTexts {
+  static const _most = 600;
+
+  final _known = <(String, _Ink, int), TextPainter>{};
+
+  TextPainter _get(String text, _Ink ink, double width) {
+    final key = (text, ink, width.floor());
+    return _known[key] ??= _lay(text, ink, width);
+  }
+
+  TextPainter _lay(String text, _Ink ink, double width) {
+    if (_known.length >= _most) {
+      clear();
+    }
+    return TextPainter(
+      text: TextSpan(text: text, style: _inks[ink]),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: width);
+  }
+
+  void clear() {
+    for (final painter in _known.values) {
+      painter.dispose();
+    }
+    _known.clear();
+  }
+}
+
+/// Programmes as boxes along a time line, one row for each channel. One painter for all of them,
+/// because hundreds of widgets that move are too much for a TV.
+class GuidePainter extends CustomPainter {
+  GuidePainter({required this.scene, required this.motion, required this.texts}) : super(repaint: motion);
+
+  static const _inset = 10.0;
+
+  /// Narrower than this, a text says nothing.
+  static const _leastText = 26.0;
+  static final _span = guideSpan.inMilliseconds;
+
+  final GuideScene scene;
+  final Animation<double> motion;
+  final GuideTexts texts;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final view = scene.at(motion.value);
+    final perMillisecond = size.width / _span;
+    double x(DateTime time) => (time.millisecondsSinceEpoch - view.time) * perMillisecond;
+
+    final boxes = <({GuideCell cell, Rect box, bool isFocused})>[];
+    for (final row in scene.rows) {
+      final top = (row.index - view.row) * GuideMetrics.rowHeight;
+      if (top <= -GuideMetrics.rowHeight || top >= size.height) {
+        continue;
+      }
+
+      for (final cell in row.cells) {
+        final box = Rect.fromLTRB(x(cell.start), top, x(cell.end) - GuideMetrics.gap, top + _boxHeight);
+        if (box.right > 0 && box.left < size.width) {
+          boxes.add((cell: cell, box: box, isFocused: row.index == scene.row && _isHighlighted(cell)));
+        }
+      }
+    }
+
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    for (final (:cell, :box, :isFocused) in boxes) {
+      _paintBox(canvas, size, box, isFocused ? Palette.focus : _fill(cell));
+    }
+    final now = x(scene.now);
+    canvas.drawRect(Rect.fromLTWH(now - 1, 0, 2, size.height), Paint()..color = Palette.accent.withValues(alpha: 0.7));
+    for (final (:cell, :box, :isFocused) in boxes) {
+      _paintTexts(canvas, size, cell, box, isFocused: isFocused);
+    }
+    canvas.restore();
+  }
+
+  static const double _boxHeight = GuideMetrics.rowHeight - GuideMetrics.gap;
+
+  bool _isHighlighted(GuideCell cell) => scene.highlighted?.contains(cell.start) ?? false;
+
+  void _paintBox(Canvas canvas, Size size, Rect box, Color? color) {
+    if (color == null) {
+      return;
+    }
+
+    canvas.drawRRect(
+      // What goes on past the edge has no corner there.
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(max(box.left, -20), box.top, min(box.right, size.width + 20), box.bottom),
+        const Radius.circular(6),
+      ),
+      Paint()..color = color,
+    );
+  }
+
+  void _paintTexts(Canvas canvas, Size size, GuideCell cell, Rect box, {required bool isFocused}) {
+    final programme = cell.programme;
+
+    // Laid out for where the grid comes to rest, so that nothing has to be laid out on the way there.
+    final perMillisecond = size.width / _span;
+    double restingX(DateTime time) => (time.millisecondsSinceEpoch - scene.to.time) * perMillisecond;
+    final right = restingX(cell.end) - GuideMetrics.gap;
+    var width = right - max(0, restingX(cell.start)) - 2 * _inset;
+    final isCut = right < 0 || width < 0;
+    final left = max(box.left, 0) + _inset;
+    if (isCut || width < _leastText) {
+      return;
+    }
+
+    canvas
+      ..save()
+      ..clipRect(box);
+    if (programme == null) {
+      if (cell.isLoaded) {
+        final text = texts._get(t('no_guide'), isFocused ? _Ink.focusedDetail : _Ink.empty, width);
+        text.paint(canvas, Offset(left, box.center.dy - text.height / 2));
+      }
+      canvas.restore();
+      return;
+    }
+
+    if (programme.plan != RecordingPlan.none) {
+      width -= _paintMark(canvas, programme.plan, Offset(min(box.right, size.width) - _inset, box.top + 17));
+    }
+    final isOver = !cell.end.isAfter(scene.now);
+    final name = texts._get(
+      programme.name,
+      isFocused ? _Ink.focused : (isOver ? _Ink.over : _Ink.name),
+      max(_leastText, width),
+    );
+    final badge = badgeOf(programme, scene.settings);
+    final hd = programme.isHd && scene.settings.isHdShown.value ? 'HD' : null;
+    final episode = episodeOf(programme);
+    if (badge == null && hd == null && episode == null) {
+      name.paint(canvas, Offset(left, box.center.dy - name.height / 2));
+      canvas.restore();
+      return;
+    }
+
+    name.paint(canvas, Offset(left, box.top + 7));
+    var at = left;
+    for (final mark in [?badge, ?hd]) {
+      final text = texts._get(mark, isFocused ? _Ink.focusedBadge : _Ink.badge, width);
+      text.paint(canvas, Offset(at, box.top + 29));
+      at += text.width + 8;
+    }
+    if (episode != null && width - (at - left) > _leastText) {
+      texts
+          ._get(episode, isFocused ? _Ink.focusedDetail : _Ink.detail, width - (at - left))
+          .paint(canvas, Offset(at, box.top + 29));
+    }
+    canvas.restore();
+  }
+
+  Color? _fill(GuideCell cell) {
+    final programme = cell.programme;
+    if (programme == null) {
+      return cell.isLoaded ? null : Palette.surface.withValues(alpha: 0.5);
+    }
+
+    final color = scene.settings.isColored.value ? _colors[programme.kind] : null;
+    final isOn = cell.contains(scene.now);
+    if (color != null) {
+      return Color.alphaBlend(color.withValues(alpha: isOn ? 0.75 : 0.45), Palette.surface);
+    }
+
+    return isOn ? Palette.surfaceRaised : Palette.surface;
+  }
+
+  static final _colors = {
+    ProgrammeKind.kids: Palette.people[1],
+    ProgrammeKind.sports: Palette.people[3],
+    ProgrammeKind.news: Palette.people[0],
+    ProgrammeKind.movie: Palette.people[2],
+  };
+
+  /// A dot for one recording, two for a series, and a grey one where the rule leaves this showing out.
+  /// Returns the room it takes.
+  double _paintMark(Canvas canvas, RecordingPlan plan, Offset right) {
+    final paint = Paint()..color = plan == RecordingPlan.skipped ? Palette.textMuted : Palette.recording;
+    const radius = 5.0;
+    final center = right - const Offset(radius, 0);
+    canvas.drawCircle(center, radius, paint);
+    if (plan == RecordingPlan.single) {
+      return 2 * radius + 6;
+    }
+
+    canvas.drawArc(
+      Rect.fromCircle(center: center - const Offset(5, 0), radius: radius),
+      pi / 2,
+      pi,
+      false,
+      Paint()
+        ..color = paint.color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    return 2 * radius + 14;
+  }
+
+  @override
+  bool shouldRepaint(GuidePainter old) => old.scene != scene;
+}
+
+/// The times above the grid.
+class GuideHoursPainter extends CustomPainter {
+  GuideHoursPainter({required this.scene, required this.motion, required this.texts}) : super(repaint: motion);
+
+  final GuideScene scene;
+  final Animation<double> motion;
+  final GuideTexts texts;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final view = scene.at(motion.value);
+    final span = guideSpan.inMilliseconds;
+    final step = guideStep.inMilliseconds;
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size);
+    for (var time = view.time ~/ step * step; time < view.time + span; time += step) {
+      final x = (time - view.time) * size.width / span;
+      final local = DateTime.fromMillisecondsSinceEpoch(time);
+      final isMidnight = local.hour == 0 && local.minute == 0;
+      final text = isMidnight
+          ? texts._get(describeDay(local, today: scene.now), _Ink.day, 240)
+          : texts._get(formatTime(local), _Ink.time, 100);
+      text.paint(canvas, Offset(x + 2, size.height - text.height - 7));
+    }
+    final now = (scene.now.millisecondsSinceEpoch - view.time) * size.width / span;
+    canvas
+      ..drawCircle(Offset(now, size.height - 3), 4, Paint()..color = Palette.accent)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(GuideHoursPainter old) => old.scene != scene;
+}

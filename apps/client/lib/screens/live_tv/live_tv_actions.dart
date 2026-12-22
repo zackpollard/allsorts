@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../app.dart';
+import '../../components/dialog.dart';
+import '../../components/option_menu.dart';
+import '../../components/question.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../scope.dart';
+import '../attempt.dart';
+import '../item_menu.dart';
+import 'channel_screen.dart';
+import 'programme_screen.dart';
+import 'recording_options.dart';
+import 'series_rule_screen.dart';
+
+void openChannel(BuildContext context, String channelId) =>
+    unawaited(Navigator.of(context).push(screenRoute<void>(ChannelScreen(channelId: channelId))));
+
+void openProgramme(BuildContext context, String programmeId) =>
+    unawaited(Navigator.of(context).push(screenRoute<void>(ProgrammeScreen(programmeId: programmeId))));
+
+void openSeriesRule(BuildContext context, String ruleId) =>
+    unawaited(Navigator.of(context).push(screenRoute<void>(SeriesRuleScreen(ruleId: ruleId))));
+
+Future<void> watchChannel(BuildContext context, BaseItemDto channel) => SessionScope.of(context).watch.goTo(channel);
+
+/// Turns a channel on, or shows what is on it to someone who may not watch.
+void selectChannel(BuildContext context, BaseItemDto channel) =>
+    _canWatch(context) ? unawaited(watchChannel(context, channel)) : openChannel(context, channel.id!);
+
+/// Shows what is on now, and tells about what comes later.
+void selectProgramme(BuildContext context, Programme programme) =>
+    _isOnFor(context, programme) ? unawaited(watchProgramme(context, programme)) : openProgramme(context, programme.id);
+
+/// Opens a channel, a programme or a recording in the making. Returns whether [item] is one of those.
+bool openBroadcast(BuildContext context, BaseItemDto item) {
+  final programme = item.isProgramme ? Programme.of(item) : null;
+  if (item.isTvChannel) {
+    selectChannel(context, item);
+  } else if (programme != null) {
+    selectProgramme(context, programme);
+  } else if (item.isProgramme) {
+    openProgramme(context, item.id!);
+  } else if (item.isRecordingNow && _canWatch(context)) {
+    unawaited(SessionScope.of(context).player.play(item));
+  } else {
+    return false;
+  }
+  return true;
+}
+
+/// For the play key. Returns whether there was something to watch.
+bool playBroadcast(BuildContext context, BaseItemDto item) {
+  final programme = item.isProgramme ? Programme.of(item) : null;
+  final isOn = item.isTvChannel || (programme != null && _isOnFor(context, programme));
+  return isOn && _canWatch(context) && openBroadcast(context, item);
+}
+
+bool _canWatch(BuildContext context) => SessionScope.of(context).profile.canPlayMedia;
+
+bool _isOnFor(BuildContext context, Programme programme) =>
+    _canWatch(context) && programme.isOnAt(SessionScope.of(context).liveTv.now());
+
+/// Shows the channel a programme is on. One that is being recorded can also be seen from its beginning.
+Future<void> watchProgramme(BuildContext context, Programme programme) async {
+  if (!programme.isRecording) {
+    return _watchChannelOf(context, programme);
+  }
+
+  final isFromStart = await askQuestion(
+    context,
+    title: programme.name,
+    detail: t('recording_running'),
+    answers: [(t('watch_live'), false), (t('watch_from_start'), true)],
+  );
+  if (isFromStart != null && context.mounted) {
+    await (isFromStart ? watchFromStart(context, programme) : _watchChannelOf(context, programme));
+  }
+}
+
+Future<void> _watchChannelOf(BuildContext context, Programme programme) {
+  final session = SessionScope.of(context);
+  return attempt(
+    context,
+    () async => unawaited(session.watch.goTo(await session.liveTv.getChannel(programme.channelId))),
+  );
+}
+
+/// Opens the recording that is being made of [programme].
+Future<void> watchFromStart(BuildContext context, Programme programme) {
+  final session = SessionScope.of(context);
+  return attempt(context, () async {
+    final recording = await session.liveTv.findRunningRecording(programme);
+    // It has just ended, and is not in the library yet. The channel is all there is.
+    unawaited(
+      recording == null
+          ? session.watch.goTo(await session.liveTv.getChannel(programme.channelId))
+          : session.player.play(recording),
+    );
+  });
+}
+
+/// What can be done with a programme, wherever it is shown. A page about it leaves out the way to itself.
+List<ItemAction> programmeActions(BuildContext context, Programme programme, {bool isOwnPage = false}) {
+  final liveTv = SessionScope.of(context).liveTv;
+  final now = liveTv.now();
+  final isOn = _isOnFor(context, programme);
+  return [
+    if (isOn)
+      ItemAction(
+        label: programme.isRecording ? t('watch_live') : t('watch'),
+        icon: AppIcons.play,
+        onSelect: () => _watchChannelOf(context, programme),
+      ),
+    if (isOn && programme.isRecording)
+      ItemAction(
+        label: t('watch_from_start'),
+        icon: AppIcons.replay,
+        onSelect: () => watchFromStart(context, programme),
+      ),
+    for (final action in recordingActions(programme, now: now, canRecord: liveTv.canRecord))
+      _recordingAction(context, action, programme),
+    if (!isOwnPage)
+      ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openProgramme(context, programme.id)),
+    if (programme.channelId.isNotEmpty)
+      ItemAction(
+        label: t('channel_open'),
+        icon: AppIcons.liveTv,
+        onSelect: () => openChannel(context, programme.channelId),
+      ),
+  ];
+}
+
+ItemAction _recordingAction(BuildContext context, RecordingAction action, Programme programme) {
+  final liveTv = SessionScope.of(context).liveTv;
+  final isOn = programme.isOnAt(liveTv.now());
+  return switch (action) {
+    RecordingAction.record => ItemAction(
+      label: t('record'),
+      icon: AppIcons.record,
+      onSelect: () => attempt(
+        context,
+        () => liveTv.record(programme.id),
+        done: isOn ? t('recording_started') : t('recording_planned'),
+      ),
+    ),
+    RecordingAction.recordSeries => ItemAction(
+      label: t('record_series'),
+      icon: AppIcons.recordSeries,
+      onSelect: () => attempt(context, () => liveTv.recordSeries(programme.id), done: t('series_recording_planned')),
+    ),
+    RecordingAction.stop => ItemAction(
+      label: t('recording_stop'),
+      icon: AppIcons.stop,
+      onSelect: () => stopRecording(context, programme.timerId!),
+    ),
+    RecordingAction.cancel => ItemAction(
+      label: t('recording_cancel'),
+      icon: AppIcons.close,
+      onSelect: () => attempt(context, () => liveTv.cancelTimer(programme.timerId!), done: t('recording_cancelled')),
+    ),
+    RecordingAction.options => ItemAction(
+      label: t('recording_options'),
+      icon: AppIcons.timer,
+      onSelect: () => showRecordingOptions(context, programme.timerId!),
+    ),
+    RecordingAction.seriesOptions => ItemAction(
+      label: t('series_recording_options'),
+      icon: AppIcons.recordSeries,
+      onSelect: () => openSeriesRule(context, programme.seriesTimerId!),
+    ),
+    RecordingAction.cancelSeries => ItemAction(
+      label: t('series_recording_cancel'),
+      icon: AppIcons.close,
+      onSelect: () => cancelSeriesRule(context, programme.seriesTimerId!, name: programme.name),
+    ),
+  };
+}
+
+/// Asks first, because what is missed cannot be recorded again.
+Future<bool> stopRecording(BuildContext context, String timerId) async {
+  final liveTv = SessionScope.of(context).liveTv;
+  final isSure = await confirm(
+    context,
+    question: t('recording_stop_question'),
+    detail: t('recording_stop_detail'),
+    yes: t('recording_stop'),
+    isGrave: true,
+  );
+  return isSure &&
+      context.mounted &&
+      await attempt(context, () => liveTv.cancelTimer(timerId), done: t('recording_stopped'));
+}
+
+Future<bool> cancelSeriesRule(BuildContext context, String ruleId, {required String name}) async {
+  final liveTv = SessionScope.of(context).liveTv;
+  final isSure = await confirm(
+    context,
+    question: t('series_recording_cancel_question', {'name': name}),
+    detail: t('series_recording_cancel_detail'),
+    yes: t('series_recording_cancel'),
+    isGrave: true,
+  );
+  return isSure &&
+      context.mounted &&
+      await attempt(context, () => liveTv.cancelSeriesRule(ruleId), done: t('series_recording_cancelled'));
+}
+
+List<ItemAction> channelActions(BuildContext context, BaseItemDto channel, {bool isOwnPage = false}) {
+  final library = SessionScope.of(context).library;
+  return [
+    if (_canWatch(context))
+      ItemAction(label: t('watch'), icon: AppIcons.play, onSelect: () => watchChannel(context, channel)),
+    ItemAction(
+      label: channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
+      icon: channel.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+      onSelect: () => attempt(context, () => library.setFavorite(channel.id!, isFavorite: !channel.isFavorite)),
+    ),
+    if (!isOwnPage)
+      ItemAction(
+        label: t('channel_programmes'),
+        icon: AppIcons.guide,
+        onSelect: () => openChannel(context, channel.id!),
+      ),
+  ];
+}
+
+Future<void> showProgrammeMenu(BuildContext context, Programme programme) =>
+    _showMenu(context, title: programme.name, actions: programmeActions(context, programme));
+
+/// For something on TV that is shown among other things. Returns whether [item] is that.
+bool showBroadcastMenu(BuildContext context, BaseItemDto item) {
+  final programme = item.isProgramme ? Programme.of(item) : null;
+  if (item.isTvChannel) {
+    unawaited(showChannelMenu(context, item));
+  } else if (programme != null) {
+    unawaited(showProgrammeMenu(context, programme));
+  } else if (item.isRecordingNow && item.timerId != null) {
+    unawaited(_showRecordingMenu(context, item.timerId!));
+  } else {
+    return false;
+  }
+  return true;
+}
+
+/// A recording in the making says little about itself. Its timer knows the programme and the channel.
+Future<void> _showRecordingMenu(BuildContext context, String timerId) {
+  final liveTv = SessionScope.of(context).liveTv;
+  return attempt(context, () async {
+    final programme = Programme.ofTimer(await liveTv.getTimer(timerId));
+    if (programme != null && context.mounted) {
+      unawaited(showProgrammeMenu(context, programme));
+    }
+  });
+}
+
+Future<void> showChannelMenu(BuildContext context, BaseItemDto channel) =>
+    _showMenu(context, title: channel.name ?? '', actions: channelActions(context, channel));
+
+Future<void> _showMenu(BuildContext context, {required String title, required List<ItemAction> actions}) async {
+  final choice = await showOptions(
+    context,
+    title: title,
+    options: [for (final action in actions) Option(value: action, label: action.label, icon: action.icon)],
+  );
+  if (context.mounted) {
+    await choice?.value.onSelect();
+  }
+}
+
+/// Without sport and news. The server finds no channels for those.
+const _channelFilters = [
+  ChannelFilter.all,
+  ChannelFilter.favorites,
+  ChannelFilter.movies,
+  ChannelFilter.series,
+  ChannelFilter.kids,
+];
+
+String describeChannelFilter(ChannelFilter filter) => switch (filter) {
+  ChannelFilter.favorites => t('channels_favorites'),
+  ChannelFilter.movies => t('channels_movies'),
+  ChannelFilter.series => t('channels_series'),
+  ChannelFilter.kids => t('channels_kids'),
+  _ => t('channels_all'),
+};
+
+Future<ChannelFilter?> chooseChannelFilter(BuildContext context, ChannelFilter selected) async => (await showOptions(
+  context,
+  title: t('channels'),
+  selected: selected,
+  options: [for (final filter in _channelFilters) Option(value: filter, label: describeChannelFilter(filter))],
+))?.value;

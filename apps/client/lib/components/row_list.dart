@@ -21,6 +21,7 @@ class RowList extends StatefulWidget {
     this.onHold,
     this.onPlay,
     this.isAutofocused = false,
+    this.top = Sizes.titleTop,
   });
 
   final int count;
@@ -37,6 +38,9 @@ class RowList extends StatefulWidget {
   final bool Function(int index)? onPlay;
   final FocusNode focusNode;
   final bool isAutofocused;
+
+  /// Room above the first row.
+  final double top;
 
   @override
   State<RowList> createState() => _RowListState();
@@ -112,7 +116,7 @@ class _RowListState extends State<RowList> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.symmetric(vertical: Sizes.titleTop),
+      padding: EdgeInsets.only(top: widget.top, bottom: Sizes.titleTop),
       itemExtent: widget.extent,
       itemCount: widget.count,
       itemBuilder: (context, index) => GestureDetector(

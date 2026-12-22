@@ -20,6 +20,8 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'item_menu.dart';
+import 'live_tv/live_tv_lists.dart';
+import 'live_tv/live_tv_texts.dart';
 import 'open_item.dart';
 import 'play_item.dart';
 
@@ -256,13 +258,21 @@ class _ShelfViewState extends State<_ShelfView> {
   /// Null where the row has everything already.
   VoidCallback? get _showAll {
     final shelf = widget.shelf;
-    final all = shelf.all;
-    final isOffered = shelf.kind == ShelfKind.genre || shelf.hasMore;
-    return all == null || !isOffered
+    if (shelf.kind != ShelfKind.genre && !shelf.hasMore) {
+      return null;
+    }
+
+    final open = switch (shelf) {
+      Shelf(:final ItemQuery all) => () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf)),
+      Shelf(:final ProgrammeShelf programmes) => () => openProgrammeList(context, programmes),
+      Shelf(kind: ShelfKind.recorded) => () => openRecordingList(context),
+      _ => null,
+    };
+    return open == null
         ? null
         : () {
             widget.onShowAll();
-            openList(context, title: widget.title, query: all, shape: shapeOf(shelf));
+            open();
           };
   }
 }
@@ -290,10 +300,12 @@ String describeShelf(Shelf shelf, {required DateTime today}) {
     ShelfKind.continueWatching => t('continue_watching'),
     ShelfKind.continueListening => t('continue_listening'),
     ShelfKind.continueReading => t('continue_reading'),
-    ShelfKind.onNow => t('on_now'),
+    ShelfKind.onNow || ShelfKind.programmes => describeProgrammes(shelf.programmes!),
     ShelfKind.nextUp => t('next_up'),
     ShelfKind.latest => t('latest_in', {'library': shelf.view?.name ?? ''}),
     ShelfKind.recordings => t('recording_now'),
+    ShelfKind.recorded => t('recorded'),
+    ShelfKind.recordingFolders => t('folders'),
     ShelfKind.playedOften => t('played_often'),
     ShelfKind.playedLast => t('played_last'),
     ShelfKind.becauseWatched => t('because_watched', name),

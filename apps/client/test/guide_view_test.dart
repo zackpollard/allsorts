@@ -1,0 +1,216 @@
+import 'package:client/components/message_panel.dart';
+import 'package:client/i18n.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+import 'live_tv_server.dart';
+
+void main() {
+  testWidgets('opens on what is on now, and tells about it', (tester) async {
+    final ctx = await LiveTvServer(tester).open();
+
+    expect(find.text('Show 1-0'), findsOneWidget);
+    expect(find.textContaining('Channel 1   '), findsOneWidget);
+
+    await ctx.press([down, right]);
+    expect(find.text('Show 2-1'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('select watches what is on now', (tester) async {
+    final ctx = await LiveTvServer(tester).open();
+
+    await ctx.press([down, select]);
+
+    expect(ctx.server.to('/Items/c2/PlaybackInfo'), hasLength(1));
+    expect(ctx.platform.player.sessions, hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('select tells about what comes later', (tester) async {
+    final ctx = await LiveTvServer(tester).open();
+
+    await ctx.press([right, select]);
+
+    expect(find.text('Show 1-1'), findsOneWidget);
+    expect(find.text(t('record')), findsOneWidget);
+    expect(ctx.platform.player.sessions, isEmpty);
+
+    await ctx.back();
+    expect(find.text(t('programmes')), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('someone who may not watch gets to read about it', (tester) async {
+    final server = LiveTvServer(
+      tester,
+      answers: const {
+        'GET /Users/Me': {
+          'Id': 'u1',
+          'Policy': {'EnableLiveTvAccess': true, 'EnableMediaPlayback': false},
+        },
+      },
+    );
+    final ctx = await server.open();
+
+    await ctx.press([select]);
+
+    expect(ctx.platform.player.sessions, isEmpty);
+    expect(find.text('Show 1-0'), findsOneWidget);
+    expect(find.text(t('watch')), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('holding select offers recording', (tester) async {
+    final server = LiveTvServer(tester);
+    final ctx = await server.open();
+
+    await ctx.press([right]);
+    await ctx.hold(select);
+    await ctx.press([select]);
+
+    expect(server.bodies('POST', timersPath), [
+      {'ProgramId': '1-1', 'PrePaddingSeconds': 60},
+    ]);
+    expect(find.text(t('recording_planned')), findsOneWidget);
+    await ctx.settle(const Duration(seconds: 6));
+    await ctx.finish();
+  });
+
+  testWidgets('does not offer recording to those who may not', (tester) async {
+    final ctx = await LiveTvServer(tester, canRecord: false).open();
+
+    await ctx.press([right]);
+    await ctx.hold(select);
+
+    expect(find.text(t('open_details')), findsOneWidget);
+    expect(find.text(t('record')), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('shows a recording that someone else planned', (tester) async {
+    final server = LiveTvServer(tester);
+    final ctx = await server.open();
+    expect(find.textContaining(t('recording_now')), findsNothing);
+
+    server.changed['1-0'] = {'TimerId': 't1', 'Status': 'InProgress'};
+    await server.say(SessionMessageType.timerCreated);
+
+    expect(find.textContaining(t('recording_now')), findsOneWidget);
+    await ctx.finish();
+  });
+
+  group('typing a number', () {
+    testWidgets('shows the channel, and goes there after a moment', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 200).open();
+
+      await ctx.press(digits('15'));
+      expect(find.text('15'), findsOneWidget);
+      expect(find.text('Channel 15'), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 3));
+      expect(find.text('Show 15-0'), findsOneWidget);
+      expect(ctx.platform.player.sessions, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('back forgets it', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 200).open();
+
+      await ctx.press(digits('15'));
+      await ctx.back();
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(find.text('Show 1-0'), findsOneWidget);
+      await ctx.press([down]);
+      expect(find.text('Show 2-0'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says when nothing has it', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 200).open();
+
+      await ctx.press(digits('201'));
+      expect(find.text(t('channel_number_unknown')), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 3));
+      expect(find.text(t('channel_number_unknown')), findsNothing);
+      expect(find.text('Show 1-0'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('can start on another number right after one', (tester) async {
+      final ctx = await LiveTvServer(tester).open();
+
+      await ctx.press(digits('91'));
+      await ctx.settle(const Duration(seconds: 3));
+      expect(find.text('Show 1-0'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('works with arrows alone', (tester) async {
+      final ctx = await LiveTvServer(tester).open();
+
+      // Today, all channels, number.
+      await ctx.press([up, right, right, select]);
+      expect(find.text(t('channel_number_type')), findsOneWidget);
+
+      await ctx.press([right, right, select]);
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(find.text('Show 3-0'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('says so when there are no channels, and lets the remote out', (tester) async {
+    final ctx = await LiveTvServer(tester, channels: 0, answers: {'GET $guidePath': newPage(const [])}).open();
+    expect(find.byType(MessagePanel), findsOneWidget);
+    expect(find.text(t('channels_none')), findsOneWidget);
+
+    await ctx.press([up, up, right, down]);
+
+    expect(find.text(t('programmes_empty')), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('can try again when the server did not answer', (tester) async {
+    final server = LiveTvServer(tester);
+    final channels = server.context.server.answers['GET /LiveTv/Channels'];
+    server.context.server.answers['GET /LiveTv/Channels'] = const ServerUnreachable('');
+    final ctx = await server.open();
+    expect(find.text(t('try_again')), findsOneWidget);
+
+    ctx.server.answers['GET /LiveTv/Channels'] = channels;
+    await ctx.press([select]);
+    await ctx.settle();
+
+    expect(find.text('Show 1-0'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('goes to another day, and back to now', (tester) async {
+    final ctx = await LiveTvServer(tester).open();
+
+    await ctx.press([up, select]);
+    await ctx.press([down, select]);
+    expect(find.text(t('tomorrow')), findsWidgets);
+
+    await ctx.press([up, right, select]);
+    await ctx.settle();
+    expect(find.text('Show 1-0'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('the channel keys turn the page', (tester) async {
+    final ctx = await LiveTvServer(tester, channels: 200).open();
+
+    await ctx.press([LogicalKeyboardKey.channelDown]);
+
+    expect(find.text('Show 1-0'), findsNothing);
+    expect(find.textContaining(RegExp(r'^Show \d+-0$')), findsOneWidget);
+    await ctx.finish();
+  });
+}

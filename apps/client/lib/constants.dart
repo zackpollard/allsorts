@@ -37,6 +37,12 @@ const holdDelay = Duration(milliseconds: 500);
 
 /// How long an offer to skip stays while nothing else is shown.
 const offerTimeout = Duration(seconds: 8);
+
+/// How often the guide moves its line for now.
+const guideTick = Duration(seconds: 20);
+
+/// How often lists of what is on look again by themselves.
+const liveTvRefresh = Duration(minutes: 5);
 const clockRefresh = Duration(seconds: 5);
 const infoRefresh = Duration(seconds: 3);
 

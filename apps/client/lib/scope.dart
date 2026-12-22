@@ -130,6 +130,7 @@ class Session {
     profile: profile,
     preferences: preferences,
     logger: _services.logger,
+    recordings: liveTv.revision,
     now: _services.now,
   );
 
@@ -192,6 +193,19 @@ class Session {
   /// Parts of the first screen that someone asked for from elsewhere.
   final places = StreamController<Place>.broadcast();
 
+  late final liveTv = LiveTv(
+    client: client,
+    userId: account.userId,
+    profile: profile,
+    events: events,
+    logger: _services.logger,
+    now: _services.now,
+  );
+
+  late final guide = _newGuide();
+  late final watch = LiveWatch(guide: guide, player: player, now: liveTv.now);
+  late final dial = ChannelDial(liveTv: liveTv, logger: _services.logger);
+
   /// Loads the profile, again if the server could not be reached at first, and keeps the name and
   /// picture shown for this person up to date.
   Future<void> loadProfile() async {
@@ -210,6 +224,13 @@ class Session {
       (isConnected) => isConnected && profile.user.value == null ? unawaited(profile.reload()) : null,
     );
     await profile.load();
+  }
+
+  /// Favourite channels can come first, so another favourite moves them.
+  Guide _newGuide() {
+    final guide = Guide(liveTv: liveTv, logger: _services.logger);
+    library.revision.listen((_) => guide.channels.value.refresh());
+    return guide;
   }
 
   QueuePlayer _newPlayer() {

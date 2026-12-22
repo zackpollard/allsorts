@@ -1,0 +1,54 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../constants.dart';
+import '../../scope.dart';
+import '../shelves_view.dart';
+
+/// Rows of programmes or recordings. They load again when what is recorded changes, and when something in them
+/// is over.
+class LiveShelves extends StatefulWidget {
+  const LiveShelves({super.key, required this.list, required this.emptyMessage, required this.focusNode});
+
+  final List<Shelf> Function(LiveTv liveTv) list;
+  final String emptyMessage;
+  final FocusNode focusNode;
+
+  @override
+  State<LiveShelves> createState() => _LiveShelvesState();
+}
+
+class _LiveShelvesState extends State<LiveShelves> {
+  late final Session _session = SessionScope.of(context);
+  final _shelves = Shelves();
+  late final List<void Function()> _stops;
+  late final Timer _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    final (:liveTv, :library) = (liveTv: _session.liveTv, library: _session.library);
+    _shelves.show(widget.list(liveTv));
+    _stops = [
+      liveTv.revision.listen((_) => unawaited(_shelves.load())),
+      library.revision.listen((_) => unawaited(_shelves.refresh(library.change))),
+    ];
+    _clock = Timer.periodic(programmeTick, (_) => setState(() => unawaited(_shelves.renewProgrammes(liveTv.now()))));
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    for (final stop in _stops) {
+      stop();
+    }
+    _shelves.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ShelvesView(shelves: _shelves, emptyMessage: widget.emptyMessage, focusNode: widget.focusNode);
+}

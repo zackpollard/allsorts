@@ -164,6 +164,42 @@ void main() {
       expect(shown(sut), ['a', 'b']);
     });
 
+    test('loads rows of a kind again, also empty ones', () async {
+      final loads = <String>[];
+      Shelf newCounted(String id, ShelfKind kind) => newShelf(id, kind: kind, () async {
+        loads.add(id);
+        return const [];
+      });
+      final sut = Shelves()..show([newCounted('a', ShelfKind.recordings), newCounted('b', ShelfKind.nextUp)]);
+      await pumpEventQueue();
+
+      await sut.reload(const {ShelfKind.recordings});
+
+      expect(loads, ['a', 'b', 'a']);
+    });
+
+    test('loads rows again when a programme in them is over', () async {
+      final loads = <String>[];
+      Shelf newCounted(String id, ShelfKind kind, String end) => newShelf(id, kind: kind, () async {
+        loads.add(id);
+        return [
+          BaseItemDto({'Id': id, 'EndDate': end}),
+        ];
+      });
+      final sut = Shelves()
+        ..show([
+          newCounted('over', ShelfKind.programmes, '2026-05-01T12:00:00Z'),
+          newCounted('on', ShelfKind.programmes, '2026-05-01T13:00:00Z'),
+          newCounted('film', ShelfKind.recorded, '2026-05-01T12:00:00Z'),
+        ]);
+      await pumpEventQueue();
+      loads.clear();
+
+      await sut.renewProgrammes(DateTime.utc(2026, 5, 1, 12, 30));
+
+      expect(loads, ['over']);
+    });
+
     test('lazy rows take their place without loading', () async {
       var loads = 0;
       final lazy = newShelf('a', isLazy: true, () async {

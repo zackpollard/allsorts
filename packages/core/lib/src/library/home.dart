@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/profile.dart';
 import '../constants.dart';
+import '../live_tv/programme_query.dart';
 import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
@@ -59,7 +60,8 @@ const _fields = [...cardFields, ItemFields.overview];
 
 /// The home screen as its owner arranged it. Shares the arrangement with the official apps.
 ///
-/// Lives as long as the session, so that going back to it shows at once what was there.
+/// Lives as long as the session, so that going back to it shows at once what was there. What is on TV loads
+/// again when the revision of the recordings changes.
 class Home {
   Home({
     required JellyfinClient client,
@@ -67,6 +69,7 @@ class Home {
     required Profile profile,
     required PersonPreferences preferences,
     required Logger logger,
+    Observable<int>? recordings,
     DateTime Function()? now,
   }) : _client = client,
        _library = library,
@@ -75,13 +78,14 @@ class Home {
        _logger = logger,
        _now = now ?? DateTime.now {
     library.revision.listen((_) => _onChange());
+    recordings?.listen((_) => shelves.reload(const {ShelfKind.onNow, ShelfKind.recordings}));
     _arrangement = _describe(profile.user.value);
     profile.user.listen(_onPerson);
     for (final slot in slots) {
       slot.listen((_) => _arrangeSoon());
     }
     for (final setting in [preferences.nextUpDays, preferences.isRewatching]) {
-      setting.listen((_) => _reload(ShelfKind.nextUp));
+      setting.listen((_) => shelves.reload(const {ShelfKind.nextUp}));
     }
   }
 
@@ -130,13 +134,7 @@ class Home {
 
   /// Programmes end while nobody touches anything.
   void renewProgrammes() {
-    final isOver = shelves.visible.value
-        ?.where((shelf) => shelf.kind == ShelfKind.onNow)
-        .expand((shelf) => shelf.items.value ?? const <BaseItemDto>[])
-        .any((program) => program.endDate?.isBefore(_now()) ?? false);
-    if (isOver ?? false) {
-      _reload(ShelfKind.onNow);
-    }
+    unawaited(shelves.renewProgrammes(_now()));
   }
 
   void _onChange() {
@@ -174,14 +172,6 @@ class Home {
           ].join(';');
   }
 
-  void _reload(ShelfKind kind) {
-    for (final shelf in shelves.visible.value ?? const <Shelf>[]) {
-      if (shelf.kind == kind) {
-        shelf.load();
-      }
-    }
-  }
-
   /// Rows change together when the settings arrive.
   void _arrangeSoon() {
     if (!_isDue) {
@@ -213,7 +203,7 @@ class Home {
     HomeSection.continueWatching => [_shelf(section, () => _getResume(MediaType.video))],
     HomeSection.continueListening => [_shelf(section, () => _getResume(MediaType.audio))],
     HomeSection.continueReading => [_shelf(section, () => _getResume(MediaType.book))],
-    HomeSection.onNow => [_shelf(section, _getOnNow)],
+    HomeSection.onNow => [_shelf(section, _getOnNow, programmes: ProgrammeShelf.onNow, limit: nextUpLimit)],
     HomeSection.nextUp => [_shelf(section, _getNextUp)],
     HomeSection.recordings => [_shelf(section, _getRecordings)],
   };
@@ -223,8 +213,12 @@ class Home {
     return hasNews(view) && !excluded.any((id) => id.replaceAll('-', '') == view.id);
   }
 
-  Shelf _shelf(HomeSection section, Future<List<BaseItemDto>> Function() load) =>
-      Shelf(id: section.name, kind: section.kind!, load: load, logger: _logger);
+  Shelf _shelf(
+    HomeSection section,
+    Future<List<BaseItemDto>> Function() load, {
+    ProgrammeShelf? programmes,
+    int? limit,
+  }) => Shelf(id: section.name, kind: section.kind!, programmes: programmes, limit: limit, load: load, logger: _logger);
 
   Shelf _latest(BaseItemDto view) => Shelf(
     id: '${HomeSection.latest.name} ${view.id} ${view.name}',

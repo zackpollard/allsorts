@@ -76,5 +76,7 @@ extension ItemArtwork on BaseItemDto {
 }
 
 extension RuleArtwork on SeriesTimerInfoDto {
-  Artwork? get channelLogo => ItemArtwork._artwork(channelId, ImageType.primary, channelPrimaryImageTag);
+  Artwork? get wide =>
+      ItemArtwork._artwork(parentThumbItemId, ImageType.thumb, parentThumbImageTag) ??
+      ItemArtwork._artwork(parentPrimaryImageItemId, ImageType.primary, parentPrimaryImageTag);
 }

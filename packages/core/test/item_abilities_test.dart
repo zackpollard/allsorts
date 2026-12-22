@@ -47,6 +47,13 @@ void main() {
       });
     }
 
+    test('tells what is on TV from what is in the library', () {
+      expect((newItem('TvChannel').isTvChannel, newItem('TvChannel').isProgramme), (true, false));
+      expect((newItem('Program').isTvChannel, newItem('Program').isProgramme), (false, true));
+      expect(newItem('Recording', const {'Status': 'InProgress'}).isRecordingNow, isTrue);
+      expect(newItem('Movie').isRecordingNow, isFalse);
+    });
+
     test('tells an episode that is still to come from one that is gone', () {
       final now = DateTime.utc(2025, 6);
       final later = newItem('Episode', {...missing, 'PremiereDate': '2025-07-01T00:00:00Z'});

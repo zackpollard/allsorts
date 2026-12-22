@@ -62,25 +62,29 @@ extension ItemAbilities on BaseItemDto {
   };
 
   bool get canFavorite =>
-      !_libraries.contains(type) && type != BaseItemKind.channel && !_isProgram && type != BaseItemKind.year;
+      !_libraries.contains(type) && type != BaseItemKind.channel && !isProgramme && type != BaseItemKind.year;
 
   bool get canJoinPlaylist => switch (type) {
     BaseItemKind.genre || BaseItemKind.studio || BaseItemKind.person => false,
-    _ => canPlay && !_libraries.contains(type) && !_broadcasts.contains(type) && !_isRecordingNow,
+    _ => canPlay && !_libraries.contains(type) && !_broadcasts.contains(type) && !isRecordingNow,
   };
 
   bool get canJoinCollection => switch (type) {
     BaseItemKind.genre || BaseItemKind.musicGenre || BaseItemKind.studio || BaseItemKind.person => false,
     BaseItemKind.audio || BaseItemKind.photo || BaseItemKind.playlist || BaseItemKind.year => false,
-    _ => type != null && !_libraries.contains(type) && !_broadcasts.contains(type) && !_isRecordingNow,
+    _ => type != null && !_libraries.contains(type) && !_broadcasts.contains(type) && !isRecordingNow,
   };
 
   /// Reading its information again makes sense for whatever is kept in a library.
-  bool get canRefresh => type != null && !_broadcasts.contains(type) && !_isRecordingNow;
+  bool get canRefresh => type != null && !_broadcasts.contains(type) && !isRecordingNow;
 
   bool get isInProgress => (userData?.playbackPositionTicks ?? 0) > 0;
 
-  bool get _isProgram => _broadcasts.contains(type) && type != BaseItemKind.tvChannel;
+  bool get isTvChannel => type == BaseItemKind.tvChannel || type == BaseItemKind.liveTvChannel;
 
-  bool get _isRecordingNow => type == BaseItemKind.recording && status != 'Completed';
+  /// One showing of something on TV.
+  bool get isProgramme => _broadcasts.contains(type) && !isTvChannel;
+
+  /// A recording that is still being made. Finished ones are films and episodes like any other.
+  bool get isRecordingNow => type == BaseItemKind.recording && status != RecordingStatus.completed.value;
 }

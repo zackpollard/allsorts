@@ -12,6 +12,7 @@ import '../scope.dart';
 import 'attempt.dart';
 import 'details/media_info_page.dart';
 import 'item_dialogs.dart';
+import 'live_tv/live_tv_actions.dart';
 import 'open_item.dart';
 import 'photos/photo_info.dart';
 import 'play_item.dart';
@@ -169,6 +170,10 @@ Future<void> showItemMenu(
   List<ItemAction> special = const [],
   String? pageId,
 }) async {
+  if (showBroadcastMenu(context, item)) {
+    return;
+  }
+
   final library = SessionScope.of(context).library;
   final logger = ServicesScope.of(context).logger;
   List<Option<ItemAction>> list(BaseItemDto item) => [

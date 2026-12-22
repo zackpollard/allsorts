@@ -14,6 +14,8 @@ import 'details/playlist_screen.dart';
 import 'details/season_screen.dart';
 import 'details_screen.dart';
 import 'item_list_view.dart';
+import 'live_tv/live_tv_actions.dart';
+import 'live_tv/live_tv_view.dart';
 import 'photos/photo_list.dart';
 import 'photos/photo_viewer.dart';
 import 'photos/photos_view.dart';
@@ -21,6 +23,10 @@ import 'library_view.dart';
 
 /// Opens an item the way its kind asks for. With [isReplacing], Back passes over the screen it was opened from.
 void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}) {
+  if (openBroadcast(context, item)) {
+    return;
+  }
+
   final navigator = Navigator.of(context);
   final route = screenRoute<void>(_screenFor(context, item));
   unawaited(isReplacing ? navigator.pushReplacement(route) : navigator.push(route));
@@ -48,6 +54,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
 
 /// What a library shows under its tab.
 Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionType) {
+  CollectionType.livetv => LiveTvView(focusNode: focusNode),
   CollectionType.homevideos => PhotosView(view: view, focusNode: focusNode),
   _ => LibraryView(view: view, focusNode: focusNode),
 };

@@ -1,0 +1,236 @@
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../components/channel_logo.dart';
+import '../../components/row_list.dart';
+import '../../format.dart';
+import '../../icons.dart';
+import '../../input/remote.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+import 'live_tv_texts.dart';
+
+/// Showings under each other, with the day at the first one of each.
+class ProgrammeRows extends StatefulWidget {
+  const ProgrammeRows({
+    super.key,
+    required this.count,
+    required this.at,
+    required this.onSelect,
+    required this.onHold,
+    required this.focusNode,
+    this.isAutofocused = false,
+    this.hasChannel = true,
+    this.top = Sizes.listTop,
+  });
+
+  final int count;
+
+  /// Null while it is still loading. Called for the rows in view.
+  final Programme? Function(int index) at;
+  final ValueChanged<Programme> onSelect;
+  final ValueChanged<Programme> onHold;
+  final FocusNode focusNode;
+  final bool isAutofocused;
+
+  /// Whether to say where each one is on.
+  final bool hasChannel;
+
+  /// See [RowList.top].
+  final double top;
+
+  @override
+  State<ProgrammeRows> createState() => _ProgrammeRowsState();
+}
+
+class _ProgrammeRowsState extends State<ProgrammeRows> {
+  static const _extent = 84.0;
+
+  /// Rows passed at once with the channel keys, about what a screen shows.
+  static const _page = 6;
+
+  int _index = 0;
+
+  /// What the remote is on, to find it again when others come or go.
+  String? _id;
+
+  @override
+  void didUpdateWidget(ProgrammeRows old) {
+    super.didUpdateWidget(old);
+    _index = widget.count == 0 ? 0 : _index.clamp(0, widget.count - 1);
+    if (_id == null || widget.at(_index)?.id == _id) {
+      return;
+    }
+
+    // Only a few can have come or gone, so it is not far.
+    for (var i = max(0, _index - _page); i < min(widget.count, _index + _page); i++) {
+      if (widget.at(i)?.id == _id) {
+        _index = i;
+        return;
+      }
+    }
+    _id = widget.count == 0 ? _id : widget.at(_index)?.id ?? _id;
+  }
+
+  void _moveTo(int index) => setState(() {
+    _index = index.clamp(0, widget.count - 1);
+    _id = widget.at(_index)?.id;
+  });
+
+  bool _onPress(RemotePress press) {
+    final step = switch (press.key) {
+      RemoteKey.channelUp => -_page,
+      RemoteKey.channelDown => _page,
+      _ => 0,
+    };
+    if (step == 0 || widget.count == 0) {
+      return false;
+    }
+
+    _moveTo(_index + step);
+    return true;
+  }
+
+  void _use(int index, ValueChanged<Programme> onUse) {
+    if (widget.at(index) case final Programme programme) {
+      onUse(programme);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: RowList(
+      count: widget.count,
+      index: _index,
+      extent: _extent,
+      focusNode: widget.focusNode,
+      isAutofocused: widget.isAutofocused,
+      top: widget.top,
+      onMove: _moveTo,
+      onSelect: (index) => _use(index, widget.onSelect),
+      onHold: (index) => _use(index, widget.onHold),
+      builder: (context, index, {required isFocused}) {
+        final programme = widget.at(index);
+        final before = index == 0 ? null : widget.at(index - 1);
+        return programme == null
+            ? const SizedBox()
+            : _ProgrammeRow(
+                programme: programme,
+                isFirstOfDay: before == null || dayOf(before.start) != dayOf(programme.start),
+                hasChannel: widget.hasChannel,
+                isFocused: isFocused,
+              );
+      },
+    ),
+  );
+}
+
+class _ProgrammeRow extends StatelessWidget {
+  const _ProgrammeRow({
+    required this.programme,
+    required this.isFirstOfDay,
+    required this.hasChannel,
+    required this.isFocused,
+  });
+
+  static const _whenWidth = 210.0;
+
+  final Programme programme;
+  final bool isFirstOfDay;
+  final bool hasChannel;
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) {
+    final liveTv = SessionScope.of(context).liveTv;
+    final badge = badgeOf(programme, liveTv.settings);
+    return Semantics(
+      label: programme.name,
+      selected: isFocused,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isFocused ? Palette.surfaceRaised : Palette.clear,
+          borderRadius: BorderRadius.circular(Sizes.radius),
+          border: Border.all(color: isFocused ? Palette.focus : Palette.clear, width: 3),
+        ),
+        child: Row(
+          spacing: 16,
+          children: [
+            SizedBox(
+              width: _whenWidth,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isFirstOfDay)
+                    Text(
+                      describeDay(programme.start.toLocal(), today: liveTv.now()),
+                      style: TextStyles.small.copyWith(color: Palette.accent, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  Text(formatSpan(programme.start, programme.end), style: TextStyles.label, maxLines: 1),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(programme.name, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        if (badge != null)
+                          TextSpan(
+                            text: '$badge   ',
+                            style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
+                          ),
+                        TextSpan(
+                          text: episodeOf(programme) ?? formatRuntime(programme.end.difference(programme.start)),
+                        ),
+                      ],
+                    ),
+                    style: TextStyles.small,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            if (programme.plan != RecordingPlan.none) PlanMark(plan: programme.plan),
+            if (hasChannel)
+              ChannelLogo(
+                logo: programme.channelLogo,
+                name: programme.channelName ?? '',
+                size: const Size(110, 44),
+                alignment: AlignmentDirectional.centerEnd,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows that something is or will be recorded. Grey where the rule for a series leaves this showing out.
+class PlanMark extends StatelessWidget {
+  const PlanMark({super.key, required this.plan});
+
+  final RecordingPlan plan;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    plan == RecordingPlan.single ? AppIcons.record : AppIcons.recordSeries,
+    size: 22,
+    color: plan == RecordingPlan.skipped ? Palette.textMuted : Palette.recording,
+  );
+}

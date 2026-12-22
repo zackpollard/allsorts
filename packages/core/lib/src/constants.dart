@@ -149,6 +149,7 @@ const clockTolerance = Duration(minutes: 1);
 
 /// How far ahead a shelf of programmes looks. Without a limit the server searches the whole guide for seconds.
 const shelfReach = Duration(hours: 24);
+const programmeListReach = Duration(days: 7);
 const channelPageSize = 100;
 const onNowLimit = 500;
 const genreSample = 500;

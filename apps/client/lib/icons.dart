@@ -85,6 +85,10 @@ abstract final class AppIcons {
   static const refresh = IconData(0xe514, fontFamily: _family);
   static const playlist = IconData(0xe4d4, fontFamily: _family);
   static const playlistRemove = IconData(0xf0551, fontFamily: _family);
+  static const number = IconData(0xe1ce, fontFamily: _family);
+  static const now = IconData(0xe576, fontFamily: _family);
+  static const recordSeries = IconData(0xe268, fontFamily: _family);
+  static const lastChannel = IconData(0xe314, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }

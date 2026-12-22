@@ -1,0 +1,99 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../components/button_row.dart';
+import '../../components/observe.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../input/remote.dart';
+import '../../scope.dart';
+import '../../theme.dart';
+import 'channel_dial.dart';
+import 'channel_list.dart';
+import 'live_tv_actions.dart';
+
+/// The channels, with a choice of which ones. Select turns one on.
+class ChannelsView extends StatefulWidget {
+  const ChannelsView({super.key, required this.focusNode});
+
+  final FocusNode focusNode;
+
+  @override
+  State<ChannelsView> createState() => _ChannelsViewState();
+}
+
+class _ChannelsViewState extends State<ChannelsView> {
+  late final Guide _guide = SessionScope.of(context).guide;
+  final _bar = FocusNode();
+
+  @override
+  void dispose() {
+    _bar.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.up when widget.focusNode.hasFocus:
+        _bar.requestFocus();
+      case RemoteKey.down when _bar.hasFocus:
+        widget.focusNode.requestFocus();
+      case _:
+        return false;
+    }
+    return true;
+  }
+
+  Future<void> _choose() async {
+    final chosen = await chooseChannelFilter(context, _guide.filter.value);
+    if (chosen != null && mounted) {
+      _guide.filter.value = chosen;
+      widget.focusNode.requestFocus();
+    }
+  }
+
+  /// Whoever types a whole number on the screen wants to watch that channel.
+  Future<void> _dial() async {
+    final channel = await dialChannel(context);
+    if (channel != null && mounted) {
+      selectChannel(context, channel);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+          child: Observe(
+            _guide.filter,
+            builder: (context, filter) => ButtonRow(
+              focusNode: _bar,
+              actions: [
+                RowAction(
+                  label: describeChannelFilter(filter),
+                  icon: AppIcons.filter,
+                  isOn: filter != ChannelFilter.all,
+                  onSelect: () => unawaited(_choose()),
+                ),
+                RowAction(label: t('channel_number'), icon: AppIcons.number, onSelect: () => unawaited(_dial())),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 17),
+            child: ChannelList(focusNode: widget.focusNode, onSelect: (channel) => selectChannel(context, channel)),
+          ),
+        ),
+      ],
+    ),
+  );
+}

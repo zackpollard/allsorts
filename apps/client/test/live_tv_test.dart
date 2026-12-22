@@ -1,0 +1,376 @@
+import 'package:client/components/item_card.dart';
+import 'package:client/components/row_list.dart';
+import 'package:client/components/setting_list.dart';
+import 'package:client/i18n.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+import 'live_tv_server.dart';
+
+Map<String, Object?> newTimer(LiveTvServer server, String programme, {Map<String, Object?> extra = const {}}) {
+  final [channel, hour] = programme.split('-').map(int.parse).toList();
+  final show = server.newShow(channel, hour);
+  return {
+    'Id': 't$programme',
+    'Status': 'New',
+    'ProgramId': programme,
+    for (final field in ['Name', 'ChannelId', 'ChannelName', 'StartDate', 'EndDate']) field: show[field],
+    'ProgramInfo': show,
+    ...extra,
+  };
+}
+
+/// What the server says about a recording that is still being made of `2-0`.
+Map<String, Object?> newRecording(LiveTvServer server) => {
+  ...server.newShow(2, 0),
+  'Id': 'r1',
+  'Type': 'Recording',
+  'MediaType': 'Video',
+  'ChannelId': null,
+  'TimerId': 't2-0',
+  'Status': 'InProgress',
+};
+
+/// The row that the remote is on, in a list of rows.
+String? highlighted(WidgetTester tester) => tester
+    .widgetList<Semantics>(find.descendant(of: find.byType(RowList), matching: find.byType(Semantics)))
+    .where((row) => row.properties.selected ?? false)
+    .map((row) => row.properties.label)
+    .nonNulls
+    .firstOrNull;
+
+Finder card(String name) => find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name);
+
+void main() {
+  testWidgets('starts on the tab someone chose', (tester) async {
+    final server = LiveTvServer(
+      tester,
+      answers: const {
+        'GET /DisplayPreferences/usersettings': {
+          'CustomPrefs': {'landing-livetv': 'channels'},
+        },
+      },
+    );
+    final ctx = await server.open();
+
+    expect(highlighted(tester), 'Channel 1');
+    await ctx.finish();
+  });
+
+  group('channels', () {
+    testWidgets('show what is on, and what comes next', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
+
+      expect(highlighted(tester), 'Channel 1');
+      expect(find.text('Show 1-0'), findsOneWidget);
+      expect(find.textContaining('Show 1-1'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('select watches one, and coming back finds it again', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
+
+      await ctx.press([down, down, select]);
+      expect(ctx.server.to('/Items/c3/PlaybackInfo'), hasLength(1));
+
+      await ctx.back();
+      await ctx.back();
+      expect(highlighted(tester), 'Channel 3');
+      await ctx.finish();
+    });
+
+    testWidgets('typing a number moves to it', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 300).open(tab: LiveTvTab.channels);
+
+      await ctx.press(digits('250'));
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(highlighted(tester), 'Channel 250');
+      expect(ctx.platform.player.sessions, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('have a page with everything that is coming', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
+
+      await ctx.press([down]);
+      await ctx.hold(select);
+      await ctx.press([down, down, select]);
+      expect(find.text(t('watch')), findsOneWidget);
+      expect(find.text('Show 2-3'), findsOneWidget);
+
+      await ctx.press([right, down, select]);
+      expect(find.text('Show 2-1'), findsOneWidget);
+      expect(find.text(t('record')), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('programmes', () {
+    testWidgets('come in rows, without the empty ones', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.programmes);
+
+      expect(find.text(t('on_now')), findsNothing);
+      expect(find.text(t('films')), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('select watches one that is on, and tells about one that comes later', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.programmes);
+
+      await ctx.press([right, select]);
+      expect(find.text(t('record')), findsOneWidget);
+      await ctx.back();
+
+      await ctx.press([left, select]);
+      expect(ctx.server.to('/Items/c1/PlaybackInfo'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('a full row leads to the whole list, in any order and of any genre', (tester) async {
+      final server = LiveTvServer(tester);
+      final programmes = [
+        for (var i = 0; i < 40; i++)
+          {
+            ...server.newShow(1, 1),
+            'Id': 'x$i',
+            'Name': 'Film $i',
+            'Genres': ['Western'],
+          },
+      ];
+      server.context.server.answers['GET $guidePath'] = (ApiRequest request) =>
+          newPage(programmes.take(int.parse(request.uri.queryParameters['limit']!)).toList(), total: 40);
+      final ctx = await server.open(tab: LiveTvTab.programmes);
+
+      await ctx.press([for (var i = 0; i < 20; i++) right, select]);
+      expect(find.text(plural('items', 40)), findsOneWidget);
+
+      await ctx.press([up, select]);
+      await ctx.press([down, select]);
+      expect(ctx.server.to(guidePath).last.uri.queryParametersAll['sortBy'], ['SortName', 'StartDate']);
+
+      await ctx.press([right, select]);
+      await ctx.press([down, select]);
+      expect(ctx.server.to(guidePath).last.uri.queryParameters['genres'], 'Western');
+      expect(find.text('Western'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('recordings', () {
+    LiveTvServer newServer(WidgetTester tester) {
+      final server = LiveTvServer(tester);
+      server.context.server.answers.addAll({
+        'GET /LiveTv/Recordings': (ApiRequest request) =>
+            newPage([newRecording(server), if (request.uri.queryParameters['isInProgress'] == 'false') newFilm(1)]),
+        'GET $timersPath/t2-0': newTimer(server, '2-0', extra: {'Status': 'InProgress'}),
+        'GET /Items/r1': newRecording(server),
+        'POST /Items/r1/PlaybackInfo': {
+          'PlaySessionId': 'p',
+          'MediaSources': [
+            {'Id': 'r1', 'IsInfiniteStream': true, 'TranscodingUrl': '/videos/r1/master.m3u8'},
+          ],
+        },
+        'DELETE $timersPath/t2-0': 204,
+      });
+      return server;
+    }
+
+    testWidgets('show what runs apart from what is finished', (tester) async {
+      final ctx = await newServer(tester).open(tab: LiveTvTab.recordings);
+
+      expect(find.text(t('recording_now')), findsOneWidget);
+      expect(card('Show 2-0'), findsOneWidget);
+      expect(card('Film 1'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('select plays one that runs from its start', (tester) async {
+      final ctx = await newServer(tester).open(tab: LiveTvTab.recordings);
+
+      await ctx.press([select]);
+
+      expect(ctx.server.to('/Items/r1/PlaybackInfo'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('holding select offers the channel as it is now, and stopping', (tester) async {
+      final server = newServer(tester);
+      final ctx = await server.open(tab: LiveTvTab.recordings);
+
+      await ctx.hold(select);
+      expect(find.text(t('watch_live')), findsOneWidget);
+      expect(find.text(t('watch_from_start')), findsOneWidget);
+
+      await ctx.press([down, down, select]);
+      expect(find.text(t('recording_stop_question')), findsOneWidget);
+      expect(server.bodies('DELETE', '$timersPath/t2-0'), isEmpty);
+
+      await ctx.press([right, select]);
+      expect(server.bodies('DELETE', '$timersPath/t2-0'), hasLength(1));
+      await ctx.settle(const Duration(seconds: 6));
+      await ctx.finish();
+    });
+
+    testWidgets('the guide asks whether to start at the beginning', (tester) async {
+      final server = newServer(tester);
+      server.changed['2-0'] = {'TimerId': 't2-0', 'Status': 'InProgress'};
+      final ctx = await server.open();
+
+      await ctx.press([down, select]);
+      expect(find.text(t('recording_running')), findsOneWidget);
+      expect(ctx.platform.player.sessions, isEmpty);
+
+      await ctx.press([right, select]);
+      expect(ctx.server.to('/Items/r1/PlaybackInfo'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('say how to get some when there are none', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.recordings);
+
+      expect(find.text(t('recordings_empty')), findsOneWidget);
+      await ctx.press([up, left, down]);
+      expect(highlighted(tester), 'Channel 1');
+      await ctx.finish();
+    });
+  });
+
+  group('the schedule', () {
+    testWidgets('stays on its recording when others come above it', (tester) async {
+      final server = LiveTvServer(tester);
+      final answers = server.context.server.answers;
+      Object? timers(List<String> programmes) =>
+          (ApiRequest request) => newPage([
+            if (request.uri.queryParameters['isActive'] == 'false')
+              for (final programme in programmes) newTimer(server, programme),
+          ]);
+      answers['GET $timersPath'] = timers(['2-2', '3-3']);
+      final ctx = await server.open(tab: LiveTvTab.schedule);
+      await ctx.press([down]);
+      expect(highlighted(tester), 'Show 3-3');
+
+      answers['GET $timersPath'] = timers(['1-1', '2-2', '3-3']);
+      await server.say(SessionMessageType.timerCreated);
+      expect(find.text('Show 1-1'), findsOneWidget);
+      expect(highlighted(tester), 'Show 3-3');
+
+      answers['GET $timersPath'] = timers([]);
+      await server.say(SessionMessageType.timerCancelled);
+      expect(find.text(t('schedule_empty')), findsOneWidget);
+      await ctx.press([up, right, down]);
+      expect(find.text(t('rules_empty')), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('changes when a recording starts and ends', (tester) async {
+      final server = LiveTvServer(tester);
+      final timer = newTimer(server, '2-2');
+      server.context.server.answers.addAll({
+        'GET $timersPath': (ApiRequest request) =>
+            newPage([if (request.uri.queryParameters['isActive'] == 'false') timer]),
+        'GET $timersPath/t2-2': timer,
+        'POST $timersPath/t2-2': 204,
+      });
+      final ctx = await server.open(tab: LiveTvTab.schedule);
+
+      await ctx.hold(select);
+      await ctx.press([down, select]);
+      expect(find.byType(SettingList), findsOneWidget);
+
+      await ctx.press([select]);
+      await ctx.press([down, select]);
+      final body = server.bodies('POST', '$timersPath/t2-2').single! as Map<String, Object?>;
+      expect(body['ProgramId'], '2-2');
+      expect(body['PrePaddingSeconds'], isPositive);
+      await ctx.finish();
+    });
+  });
+
+  group('series', () {
+    LiveTvServer newServer(WidgetTester tester, {bool canRecord = true}) {
+      final server = LiveTvServer(tester, canRecord: canRecord);
+      final rule = {
+        'Id': 's1',
+        'Name': 'Night Boat',
+        'ChannelName': 'Channel 2',
+        'ChannelId': 'c2',
+        'RecordAnyChannel': false,
+        'RecordAnyTime': true,
+        'RecordNewOnly': false,
+        'StartDate': server.start.toUtc().toIso8601String(),
+        'Priority': 7,
+      };
+      server.context.server.answers.addAll({
+        'GET /LiveTv/SeriesTimers': newPage([rule]),
+        'GET /LiveTv/SeriesTimers/s1': rule,
+        'POST /LiveTv/SeriesTimers/s1': 204,
+        'DELETE /LiveTv/SeriesTimers/s1': 204,
+        'GET $timersPath': newPage([
+          newTimer(server, '2-2', extra: {'SeriesTimerId': 's1'}),
+        ]),
+      });
+      return server;
+    }
+
+    testWidgets('sends the whole rule back when one thing changes', (tester) async {
+      final server = newServer(tester);
+      final ctx = await server.open(tab: LiveTvTab.series);
+      expect(highlighted(tester), 'Night Boat');
+
+      await ctx.press([select]);
+      expect(find.text('Show 2-2'), findsOneWidget);
+
+      await ctx.press([select]);
+      await ctx.press([up, select]);
+      final body = server.bodies('POST', '/LiveTv/SeriesTimers/s1').single! as Map<String, Object?>;
+      expect(body['RecordNewOnly'], isTrue);
+      expect(body['Priority'], 7);
+      await ctx.finish();
+    });
+
+    testWidgets('asks before it ends one, and goes back', (tester) async {
+      final server = newServer(tester);
+      final ctx = await server.open(tab: LiveTvTab.series);
+      await ctx.press([select]);
+      await ctx.press([for (var i = 0; i < 10; i++) down, select]);
+      expect(find.text(t('series_recording_cancel_question', {'name': 'Night Boat'})), findsOneWidget);
+
+      server.context.server.answers['GET /LiveTv/SeriesTimers'] = newPage(const []);
+      await ctx.press([right, select]);
+
+      expect(server.bodies('DELETE', '/LiveTv/SeriesTimers/s1'), hasLength(1));
+      expect(find.text(t('rules_empty')), findsOneWidget);
+      await ctx.settle(const Duration(seconds: 6));
+      await ctx.finish();
+    });
+
+    testWidgets('only tells about it to those who may not record', (tester) async {
+      final ctx = await newServer(tester, canRecord: false).open(tab: LiveTvTab.series);
+
+      await ctx.press([select]);
+
+      expect(find.byType(SettingList), findsNothing);
+      expect(highlighted(tester), 'Show 2-2');
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('a favourite channel plays from anywhere', (tester) async {
+    final server = LiveTvServer(tester);
+    server.context.server.answers['GET /Items'] = (ApiRequest request) =>
+        newPage([if (request.uri.queryParameters['includeItemTypes'] == 'LiveTvChannel') newChannel(4)]);
+    final ctx = await server.open();
+
+    await ctx.press([up, up, up, right, select]);
+    expect(card('Channel 4'), findsOneWidget);
+    await ctx.press([LogicalKeyboardKey.mediaPlay]);
+
+    expect(ctx.server.to('/Items/c4/PlaybackInfo'), hasLength(1));
+    await ctx.finish();
+  });
+}

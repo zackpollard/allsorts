@@ -8,6 +8,7 @@ import '../components/notice.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import 'attempt.dart';
+import 'live_tv/live_tv_actions.dart';
 
 /// Whether there is anything to play in it, for someone who may.
 bool canPlayItem(BuildContext context, BaseItemDto item) =>
@@ -24,7 +25,15 @@ Future<void> playItem(BuildContext context, BaseItemDto item) {
 /// For the play key on something highlighted. While music plays, the key belongs to that. Returns whether
 /// it was used.
 bool playWithKey(BuildContext context, BaseItemDto item) {
-  if (!canPlayItem(context, item) || !SessionScope.of(context).player.isIdle) {
+  if (!SessionScope.of(context).player.isIdle) {
+    return false;
+  }
+
+  if (playBroadcast(context, item)) {
+    return true;
+  }
+
+  if (!canPlayItem(context, item)) {
     return false;
   }
 
