@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/profile.dart';
 import '../constants.dart';
+import '../live_tv/live_tv.dart';
 import '../live_tv/programme_query.dart';
 import '../observable.dart';
 import '../ports.dart';
@@ -69,16 +70,15 @@ class Home {
     required Profile profile,
     required PersonPreferences preferences,
     required Logger logger,
-    Observable<int>? recordings,
-    DateTime Function()? now,
+    required LiveTv liveTv,
   }) : _client = client,
        _library = library,
        _profile = profile,
        _preferences = preferences,
        _logger = logger,
-       _now = now ?? DateTime.now {
+       _liveTv = liveTv {
     library.revision.listen((_) => _onChange());
-    recordings?.listen((_) => shelves.reload(const {ShelfKind.onNow, ShelfKind.recordings}));
+    liveTv.revision.listen((_) => shelves.reload(const {ShelfKind.onNow, ShelfKind.recordings}));
     _arrangement = _describe(profile.user.value);
     profile.user.listen(_onPerson);
     for (final slot in slots) {
@@ -94,7 +94,7 @@ class Home {
   final Profile _profile;
   final PersonPreferences _preferences;
   final Logger _logger;
-  final DateTime Function() _now;
+  final LiveTv _liveTv;
   final shelves = Shelves();
 
   /// Changes when there may be other libraries, or in another order.
@@ -134,7 +134,7 @@ class Home {
 
   /// Programmes end while nobody touches anything.
   void renewProgrammes() {
-    unawaited(shelves.renewProgrammes(_now()));
+    unawaited(shelves.renewProgrammes(_liveTv.now()));
   }
 
   void _onChange() {
@@ -205,7 +205,7 @@ class Home {
     HomeSection.continueReading => [_shelf(section, () => _getResume(MediaType.book))],
     HomeSection.onNow => [_shelf(section, _getOnNow, programmes: ProgrammeShelf.onNow, limit: nextUpLimit)],
     HomeSection.nextUp => [_shelf(section, _getNextUp)],
-    HomeSection.recordings => [_shelf(section, _getRecordings)],
+    HomeSection.recordings => [_shelf(section, _liveTv.getRunningRecordings)],
   };
 
   bool _hasLatest(BaseItemDto view) {
@@ -247,7 +247,7 @@ class Home {
     final days = _preferences.nextUpDays.value;
     final result = await _client.show.getNextUp(
       limit: nextUpLimit,
-      nextUpDateCutoff: days == 0 ? null : _now().subtract(Duration(days: days)),
+      nextUpDateCutoff: days == 0 ? null : _liveTv.now().subtract(Duration(days: days)),
       enableRewatching: _preferences.isRewatching.value,
       enableResumable: false,
       fields: _fields,
@@ -261,15 +261,6 @@ class Home {
   Future<List<BaseItemDto>> _getOnNow() async => (await _client.liveTv.getRecommendedPrograms(
     isAiring: true,
     limit: nextUpLimit,
-    fields: const [ItemFields.channelInfo, ItemFields.overview],
-    enableImageTypes: cardImages,
-    imageTypeLimit: 1,
-    enableTotalRecordCount: false,
-  )).items;
-
-  Future<List<BaseItemDto>> _getRecordings() async => (await _client.liveTv.getRecordings(
-    isInProgress: true,
-    limit: shelfLimit,
     fields: const [ItemFields.channelInfo, ItemFields.overview],
     enableImageTypes: cardImages,
     imageTypeLimit: 1,

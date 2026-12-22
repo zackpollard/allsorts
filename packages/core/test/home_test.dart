@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_line.dart';
 import 'fakes.dart';
 
 const _settings = '/DisplayPreferences/usersettings';
@@ -44,6 +45,7 @@ void main() {
       'GET /LiveTv/Recordings': newPage([
         {'Id': 'recording'},
       ]),
+      'GET /LiveTv/Timers': newPage(const []),
       ...answers,
     });
     final client = server.client();
@@ -57,7 +59,15 @@ void main() {
       profile: profile,
       preferences: preferences,
       logger: logger,
-      now: () => now,
+      liveTv: LiveTv(
+        client: client,
+        userId: 'u1',
+        profile: profile,
+        events: ServerEvents(client: client, connector: FakeLine(), logger: logger),
+        logger: logger,
+        steady: () => Duration.zero,
+        now: () => now,
+      ),
     );
     return (sut: sut, server: server, library: library, profile: profile, preferences: preferences);
   }
@@ -82,6 +92,32 @@ void main() {
     expect(kinds(sut), [ShelfKind.recordings, ShelfKind.nextUp, ShelfKind.libraryButtons, ShelfKind.continueListening]);
     expect(server.to('/UserItems/Resume').single.uri.queryParameters['mediaTypes'], 'Audio');
     expect(server.to('/LiveTv/Recordings').single.uri.queryParameters['isInProgress'], 'true');
+  });
+
+  test('has the recording of a film that was recorded before, which the server leaves out', () async {
+    final context = newContext(
+      sections: const {'homesection0': 'activerecordings'},
+      answers: {
+        'GET /LiveTv/Recordings': newPage(const []),
+        'GET /LiveTv/Timers': newPage(const [
+          {'Id': 't1', 'Name': 'The Ferry', 'Status': 'InProgress'},
+        ]),
+        'GET /Items': newPage(const [
+          {
+            'Id': 'first',
+            'MediaSources': [
+              {'Id': 'second'},
+            ],
+          },
+        ]),
+        'GET /Items/second': {'Id': 'second', 'TimerId': 't1'},
+      },
+    );
+
+    await context.sut.show(const [films]);
+    await pumpEventQueue();
+
+    expect(context.sut.shelves.visible.value!.single.items.value!.map((item) => item.id), ['second']);
   });
 
   test('starts with what someone was watching when they never chose', () async {
