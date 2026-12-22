@@ -37,6 +37,7 @@ export 'src/library/library.dart';
 export 'src/library/lineups.dart';
 export 'src/library/list_settings.dart';
 export 'src/library/paged_list.dart';
+export 'src/library/people.dart';
 export 'src/library/playlists.dart';
 export 'src/live_tv/channel_dial.dart';
 export 'src/live_tv/guide.dart';
