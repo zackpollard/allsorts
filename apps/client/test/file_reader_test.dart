@@ -42,16 +42,20 @@ void main() {
     expect(headers.value('accept-encoding'), 'identity');
   });
 
-  test('takes the whole file from a server that does not do parts', () async {
-    answer = (request) => request.response
-      ..add(file)
-      ..close();
+  for (final (name, length) in [('says how long it is', file.length), ('does not say how long it is', -1)]) {
+    test('takes the whole file from a server that does not do parts and $name', () async {
+      answer = (request) => request.response
+        ..contentLength = length
+        ..add(file.sublist(0, 300))
+        ..add(file.sublist(300))
+        ..close();
 
-    final part = await read();
+      final part = await read();
 
-    expect((part.start, part.total), (0, 1000));
-    expect(part.bytes, file);
-  });
+      expect((part.start, part.total), (0, 1000));
+      expect(part.bytes, file);
+    });
+  }
 
   test('knows an empty file by its first byte missing', () async {
     answer = (request) => request.response

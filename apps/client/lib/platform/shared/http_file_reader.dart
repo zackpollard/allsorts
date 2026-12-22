@@ -64,15 +64,27 @@ class HttpFileReader implements FileReader {
   }
 
   Future<Uint8List> _collect(HttpClientResponse response, {required int limit}) async {
+    final length = response.contentLength;
     // Leaving the loop early also ends the connection.
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response.timeout(timeout)) {
-      bytes.add(chunk);
-      if (bytes.length > limit) {
-        throw const FileTooLarge();
+    if (length < 0 || length > limit) {
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in response.timeout(timeout)) {
+        bytes.add(chunk);
+        if (bytes.length > limit) {
+          throw const FileTooLarge();
+        }
       }
+      return bytes.takeBytes();
     }
-    return bytes.takeBytes();
+
+    // Putting pieces together in the end would take twice the memory, which for a whole file is a lot.
+    final bytes = Uint8List(length);
+    var at = 0;
+    await for (final chunk in response.timeout(timeout)) {
+      bytes.setAll(at, chunk);
+      at += chunk.length;
+    }
+    return bytes;
   }
 
   Future<void> _drop(HttpClientResponse response) => response.listen(null).cancel();
