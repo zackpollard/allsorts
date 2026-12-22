@@ -156,9 +156,6 @@ class QueuePlayer {
   /// Entries whose other parts are in the queue already.
   final _wholeIds = <String>{};
 
-  /// The entry last counted as an episode watched. Opening it again does not make it two.
-  String? _countedId;
-
   /// Someone took up the offer of the next episode, so it needs no announcement.
   bool _isNextChosen = false;
 
@@ -197,7 +194,7 @@ class QueuePlayer {
       return request == asked.value ? playAll([item, ...following], from: from, tracks: tracks) : null;
     }
 
-    _stillWatching.begin();
+    _stillWatching.touch();
     queue.replace([item]);
     final entry = queue.state.value.current;
     _earliestId = entry?.id;
@@ -235,7 +232,7 @@ class QueuePlayer {
       return director.play(items, start: start, from: from, tracks: tracks, isShuffled: isShuffled);
     }
 
-    _stillWatching.begin();
+    _stillWatching.touch();
     queue.replace(items, start: start, isShuffled: isShuffled);
     await _open(from: from, tracks: tracks, isFirst: true);
   }
@@ -275,7 +272,7 @@ class QueuePlayer {
 
   Future<void> next() {
     if (state.value.isAskingToGoOn) {
-      _stillWatching.begin();
+      _stillWatching.touch();
     }
     return goTo(queue.state.value.after);
   }
@@ -548,10 +545,6 @@ class QueuePlayer {
 
       state.value = QueuePlayerState(phase: QueuePhase.open, item: item);
       unawaited(_addParts(entry, item));
-      if (item.type == BaseItemKind.episode && entry.id != _countedId) {
-        _countedId = entry.id;
-        _stillWatching.countEpisode();
-      }
       final isAgain = previous?.phase == PlaybackPhase.ended && previous?.item?.id == item.id;
       final wasLeft = item.type == BaseItemKind.audioBook && !isAgain;
       await _applyLoudness();

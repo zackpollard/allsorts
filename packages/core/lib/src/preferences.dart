@@ -156,7 +156,7 @@ class PersonPreferences {
         store,
         '$accountId/still_watching',
         StillWatchingLimit.values,
-        initial: StillWatchingLimit.never,
+        initial: StillWatchingLimit.long,
       ),
       subtitleSize = Setting.number(store, '$accountId/subtitle_size', initial: 100),
       subtitleHeight = Setting.number(store, '$accountId/subtitle_height', initial: 0),

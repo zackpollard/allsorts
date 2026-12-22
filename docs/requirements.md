@@ -105,7 +105,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - It is offered when the credits start. Without credits it is offered 30 to 40 seconds before the end of an episode of at least 10 minutes. Saying no holds until the end of that episode.
 - Whoever did not get an offer sees which episode is next for 8 seconds before it starts. The parts of one film, and songs, go on without that.
 - With "play the next episode by itself" off, it waits until someone asks for it.
-- After a few hours without a key press the client asks whether anyone is still watching, instead of starting another episode. How long that takes can be chosen, also never.
+- After two and a half hours without a key press, on the remote or on a phone, the client asks whether anyone is still watching, instead of starting another episode. How long that takes can be chosen, also never.
 
 **Check:** play the last minute of an episode with credits, of one without, and of one with playing on turned off. Set asking to the shortest time and touch nothing for that long.
 

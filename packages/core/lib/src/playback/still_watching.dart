@@ -1,18 +1,17 @@
-/// After how much watching without a sign of life someone is asked whether they are still there.
+/// After how long without a sign of life someone is asked whether they are still there.
 enum StillWatchingLimit {
-  never(episodes: 0, duration: Duration.zero),
-  short(episodes: 2, duration: Duration(minutes: 60)),
-  medium(episodes: 3, duration: Duration(minutes: 90)),
-  long(episodes: 5, duration: Duration(minutes: 150)),
-  veryLong(episodes: 8, duration: Duration(minutes: 240));
+  never(Duration.zero),
+  short(Duration(minutes: 60)),
+  medium(Duration(minutes: 90)),
+  long(Duration(minutes: 150)),
+  veryLong(Duration(minutes: 240));
 
-  const StillWatchingLimit({required this.episodes, required this.duration});
+  const StillWatchingLimit(this.duration);
 
-  final int episodes;
   final Duration duration;
 }
 
-/// Counts what has been watched in one go.
+/// Knows when someone last showed that they are there.
 class StillWatching {
   StillWatching({required StillWatchingLimit Function() limit, required DateTime Function() now})
     : _limit = limit,
@@ -20,26 +19,13 @@ class StillWatching {
 
   final StillWatchingLimit Function() _limit;
   final DateTime Function() _now;
-  late DateTime _since = _now();
-  late DateTime _touched = _since;
-  int _episodes = 0;
+  late DateTime _touched = _now();
 
-  /// Someone chose to watch this, so counting starts over.
-  void begin() {
-    _since = _touched = _now();
-    _episodes = 0;
-  }
-
-  /// A key was pressed.
+  /// A key was pressed, or something was chosen.
   void touch() => _touched = _now();
-
-  void countEpisode() => _episodes++;
 
   bool get isDue {
     final limit = _limit();
-    final now = _now();
-    return limit != StillWatchingLimit.never &&
-        now.difference(_since) >= limit.duration &&
-        (now.difference(_touched) >= limit.duration || _episodes >= limit.episodes);
+    return limit != StillWatchingLimit.never && _now().difference(_touched) >= limit.duration;
   }
 }

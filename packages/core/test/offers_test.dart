@@ -295,7 +295,17 @@ void main() {
       expect(ctx.sut.state.value.isAskingToGoOn, isFalse);
     });
 
-    test('is asked after enough episodes, even when keys were pressed', () async {
+    test('is asked of everyone who never chose otherwise', () async {
+      final ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.wait(const Duration(hours: 3));
+
+      await ctx.finishItem();
+
+      expect(ctx.sut.state.value.isAskingToGoOn, isTrue);
+    });
+
+    test('is not asked of someone who presses a key now and then, however many episodes they watch', () async {
       final ctx = TestContext()..person.stillWatching.value = StillWatchingLimit.short;
       await ctx.sut.play(BaseItemDto(newItem('e1')));
       await ctx.wait(const Duration(minutes: 40));
@@ -307,7 +317,7 @@ void main() {
 
       await ctx.finishItem();
 
-      expect(ctx.sut.state.value.isAskingToGoOn, isTrue);
+      expect(ctx.sut.state.value.isAskingToGoOn, isFalse);
     });
 
     test('is not asked when someone pressed a key, or does not want to be asked', () async {
