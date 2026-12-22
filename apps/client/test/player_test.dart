@@ -478,6 +478,23 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a menu makes way when the video fails', (tester) async {
+    final ctx = await play(tester);
+    await open(ctx, 5);
+    expect(find.text('Speed'), findsOneWidget);
+    ctx.server.answers['POST /Items/e1/PlaybackInfo'] = 403;
+
+    ctx.platform.player.sessions.single.sink.add(const PlayerFailed('gone'));
+    await ctx.settle();
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Speed'), findsNothing);
+    final asked = ctx.server.to('/Items/e1/PlaybackInfo').length;
+    await ctx.press([select]);
+
+    expect(ctx.server.to('/Items/e1/PlaybackInfo'), hasLength(asked + 1));
+    await ctx.finish();
+  });
+
   testWidgets('the media keys work whatever has the remote', (tester) async {
     final ctx = await play(tester);
     await ctx.press([up, down]);

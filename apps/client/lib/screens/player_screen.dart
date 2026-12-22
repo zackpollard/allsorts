@@ -147,8 +147,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _refresh() {
+    if (_isCovered) {
+      _closeMenus();
+    }
     setState(() {});
     _settleFocus();
+  }
+
+  /// Whatever covers the video takes the remote, which a menu in front of it would hide.
+  void _closeMenus() {
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive && !route.isCurrent) {
+      Navigator.of(context).popUntil((other) => other == route);
+    }
   }
 
   void _onPlayback(PlaybackState state) {
@@ -159,11 +170,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _onQueue(QueuePlayerState state) {
-    if (state.phase == QueuePhase.upNext) {
-      // Close a menu that is still open.
-      final route = ModalRoute.of(context);
-      Navigator.of(context).popUntil((other) => other == route);
-    }
     _hasControls = _hasControls || state.phase == QueuePhase.loading;
     _refresh();
   }
@@ -264,11 +270,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _openMenu(Future<void> Function(BuildContext context) menu) async {
     setState(() => _hasPanel = true);
-    await menu(context);
-    if (mounted) {
-      _hasPanel = false;
-      _hideSoon();
-      _refresh();
+    try {
+      await menu(context);
+    } finally {
+      if (mounted) {
+        _hasPanel = false;
+        _hideSoon();
+        _refresh();
+      }
     }
   }
 
