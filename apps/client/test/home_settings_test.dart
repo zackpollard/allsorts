@@ -104,6 +104,26 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('suggestions come below the other rows, once someone wants them', (tester) async {
+    final ctx = await open(tester);
+    ctx.server.answers['GET /Movies/Recommendations'] = [
+      {
+        'RecommendationType': 'SimilarToRecentlyPlayed',
+        'BaselineItemName': 'Glass Forest',
+        'Items': [newFilm(7), newFilm(8), newFilm(9)],
+      },
+    ];
+    ctx.server.answers['GET /Items'] = newPage([newFilm(7), newFilm(8), newFilm(9)]);
+
+    await ctx.choose('Suggestions below the other rows');
+    await ctx.back();
+    await ctx.back();
+    await ctx.press([for (var i = 0; i < 5; i++) left, for (var i = 0; i < 5; i++) down]);
+
+    expect(titles(tester), contains('Because you watched Glass Forest'));
+    await ctx.finish();
+  });
+
   testWidgets('a pinned collection is moved and removed among the rows', (tester) async {
     const christmas = BaseItemDto({'Id': 'set', 'Name': 'Christmas', 'Type': 'BoxSet'});
     final ctx = await open(tester);

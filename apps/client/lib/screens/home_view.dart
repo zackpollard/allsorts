@@ -42,9 +42,9 @@ class _HomeViewState extends State<HomeView> {
   void initState() {
     super.initState();
     unawaited(_home.show(widget.views));
-    _home.renewProgrammes();
+    _home.renew();
     // What is on now moves on while nobody touches anything.
-    _clock = Timer.periodic(programmeTick, (_) => setState(_home.renewProgrammes));
+    _clock = Timer.periodic(programmeTick, (_) => setState(_home.renew));
   }
 
   @override

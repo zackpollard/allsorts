@@ -10,6 +10,7 @@ import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import 'home_rows.dart';
+import 'home_suggestions.dart';
 import 'item_query.dart';
 import 'item_source.dart';
 import 'keep_watching.dart';
@@ -93,6 +94,7 @@ class Home {
     for (final setting in [preferences.isNextUpMerged, preferences.pinnedRows]) {
       setting.listen((_) => _arrangeSoon());
     }
+    preferences.hasSuggestions.listen((_) => _suggest());
   }
 
   final JellyfinClient _client;
@@ -103,6 +105,14 @@ class Home {
   final LiveTv _liveTv;
   final shelves = Shelves();
   late final _source = ItemSource(_client, fields: _fields);
+
+  late final _suggestions = HomeSuggestions(
+    client: _client,
+    preferences: _preferences,
+    source: _source,
+    logger: _logger,
+    now: _liveTv.now,
+  );
 
   /// Changes when there may be other libraries, or in another order.
   final viewsRevision = Observable(0);
@@ -119,6 +129,7 @@ class Home {
   List<BaseItemDto>? _views;
   String? _arrangement;
   bool _isDue = false;
+  bool _isSuggesting = false;
 
   /// These can stand in one row, in the place of the first of them.
   static const _merged = {HomeSection.continueWatching, HomeSection.nextUp};
@@ -144,11 +155,29 @@ class Home {
     await _profile.load();
     _views = views;
     _arrange();
+    unawaited(_suggest());
   }
 
-  /// Programmes end while nobody touches anything.
-  void renewProgrammes() {
+  /// Programmes end while nobody touches anything, and so do days.
+  void renew() {
     unawaited(shelves.renewProgrammes(_liveTv.now()));
+    unawaited(_suggest());
+  }
+
+  /// Waits for all other rows, so that it never holds those up.
+  Future<void> _suggest() async {
+    if (_isSuggesting || _views == null) {
+      return;
+    }
+
+    _isSuggesting = true;
+    await shelves.ensure();
+    final hidden = _profile.user.value?.configuration?.myMediaExcludes ?? const [];
+    final isChanged = await _suggestions.renew(_views!, hidden: hidden);
+    _isSuggesting = false;
+    if (isChanged) {
+      _arrange();
+    }
   }
 
   void _onChange() {
@@ -215,6 +244,7 @@ class Home {
             _ => const [],
           },
         },
+      ..._suggestions.rows,
     ]);
   }
 

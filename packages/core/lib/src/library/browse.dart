@@ -62,6 +62,7 @@ class Browse {
       _resume(view, const [BaseItemKind.episode]),
       _nextUp(view),
       _latest(view, const [BaseItemKind.episode]),
+      ...await _suggest(_suggestions.getSeries([view.id!])),
     ],
     CollectionType.books => [
       _resume(view, const [BaseItemKind.book], kind: ShelfKind.continueReading, media: MediaType.book),

@@ -37,6 +37,7 @@ export 'src/library/details.dart';
 export 'src/library/filter_options.dart';
 export 'src/library/home.dart';
 export 'src/library/home_rows.dart';
+export 'src/library/home_suggestions.dart';
 export 'src/library/item_abilities.dart';
 export 'src/library/item_editor.dart';
 export 'src/library/item_facts.dart';

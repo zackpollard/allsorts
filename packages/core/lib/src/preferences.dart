@@ -7,6 +7,7 @@ import 'accounts/following_settings.dart';
 import 'constants.dart';
 import 'language/language.dart';
 import 'library/home_rows.dart';
+import 'library/home_suggestions.dart';
 import 'library/item_filters.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
@@ -219,6 +220,14 @@ class PersonPreferences {
         read: PinnedRow.readAll,
         write: (rows) => [for (final row in rows) row.toJson()],
       ),
+      hasSuggestions = Setting.flag(store, '$accountId/home_suggestions', initial: false),
+      suggestions = Setting.json(
+        store,
+        '$accountId/suggestions',
+        initial: KeptSuggestions.none,
+        read: KeptSuggestions.read,
+        write: (kept) => kept.toJson(),
+      ),
       searches = Setting.json(
         store,
         '$accountId/searches',
@@ -315,6 +324,12 @@ class PersonPreferences {
 
   /// See [HomeRows].
   final Setting<List<PinnedRow>> pinnedRows;
+
+  /// Whether the home screen has suggestions under its other rows.
+  final Setting<bool> hasSuggestions;
+
+  /// See [HomeSuggestions].
+  final Setting<KeptSuggestions> suggestions;
 
   /// What was searched for, the last one first.
   final Setting<List<String>> searches;

@@ -62,6 +62,18 @@ class ItemSource {
     return [...page.items.where((episode) => seen.add(episode.seriesId))];
   }
 
+  Future<List<String>> getSeriesIds(String libraryId) async {
+    final page = await _client.library.getItems(
+      parentId: libraryId,
+      recursive: true,
+      includeItemTypes: const [BaseItemKind.series],
+      enableImages: false,
+      enableUserData: false,
+      enableTotalRecordCount: false,
+    );
+    return [for (final series in page.items) series.id!];
+  }
+
   /// For what [pick] picks at random, or came with something else. The items stay the same ones when asked for again.
   Future<List<BaseItemDto>> Function() keep(Future<List<BaseItemDto>> Function() pick) {
     List<String>? picked;

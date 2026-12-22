@@ -49,6 +49,16 @@ const upcomingEpisodeLimit = 100;
 
 /// How many rows of recommendations there are.
 const recommendationLimit = 6;
+
+/// How many of the series watched last have others like them suggested.
+const suggestedSeriesLimit = 3;
+
+/// With fewer titles than this, a row of suggestions is left out.
+const suggestionMinimum = 3;
+const homeSuggestionLimit = 4;
+
+/// When a new day starts. An evening that goes on past midnight is still the same one.
+const dayStart = Duration(hours: 4);
 const pageSize = 60;
 
 /// How much of a long list stays in memory. A screen shows about half a page.

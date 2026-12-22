@@ -209,11 +209,7 @@ class Shelves {
     dispose();
     _all = [for (final shelf in shelves) _keep(known[shelf.id], shelf)];
     _stops = [for (final shelf in _all) shelf.items.listen((_) => _update())];
-    for (final shelf in _all) {
-      if (!shelf.isLazy) {
-        unawaited(shelf.ensure());
-      }
-    }
+    unawaited(ensure());
     _update();
   }
 
@@ -224,6 +220,12 @@ class Shelves {
 
     return old..items.value = newer._given;
   }
+
+  /// Waits until every row has had its first answer, apart from the lazy ones.
+  Future<void> ensure() => Future.wait([
+    for (final shelf in _all)
+      if (!shelf.isLazy) shelf.ensure(),
+  ]);
 
   Future<void> load() => Future.wait([for (final shelf in _all) shelf.load()]);
 

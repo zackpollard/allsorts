@@ -35,6 +35,7 @@ class FollowingSettings implements KeyValueStore {
     'comic_view',
     'dates',
     'display_size',
+    'home_suggestions',
     'language',
     'loudness',
     'lyrics',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -13,6 +15,7 @@ void main() {
   const films = BaseItemDto({'Id': 'films', 'Name': 'Films', 'CollectionType': 'movies'});
   const series = BaseItemDto({'Id': 'series', 'Name': 'Series', 'CollectionType': 'tvshows'});
   const sets = BaseItemDto({'Id': 'sets', 'Name': 'Sets', 'CollectionType': 'boxsets'});
+  final evening = DateTime(2026, 12, 22, 20);
   final now = DateTime.utc(2026, 12, 22, 20);
 
   Map<String, Object?> newPerson({Map<String, Object?> configuration = const {}, bool canWatchTv = true}) => {
@@ -24,6 +27,8 @@ void main() {
   ({Home sut, FakeServer server, Library library, Profile profile, PersonPreferences preferences}) newContext({
     Map<String, String> sections = const {},
     Map<String, Object?> answers = const {},
+    MemoryStore? store,
+    DateTime Function()? clock,
   }) {
     final server = FakeServer({
       'GET /Users/Me': newPerson(),
@@ -52,7 +57,7 @@ void main() {
     final logger = MemoryLogger();
     final library = Library(client: client, logger: logger);
     final profile = Profile(client: client, logger: logger);
-    final preferences = PersonPreferences(MemoryStore(), 'u1');
+    final preferences = PersonPreferences(store ?? MemoryStore(), 'u1');
     final sut = Home(
       client: client,
       library: library,
@@ -65,7 +70,7 @@ void main() {
         profile: profile,
         events: ServerEvents(client: client, connector: FakeLine(), logger: logger),
         logger: logger,
-        now: () => now,
+        now: clock ?? () => now,
       ),
     );
     return (sut: sut, server: server, library: library, profile: profile, preferences: preferences);
@@ -346,6 +351,133 @@ void main() {
     });
   });
 
+  group('with suggestions', () {
+    const sections = {'homesection0': 'nextup'};
+    final answers = {
+      'GET /Movies/Recommendations': [
+        {
+          'BaselineItemName': 'Glass Forest',
+          'Items': [
+            for (final id in ['a', 'b', 'c']) {'Id': id},
+          ],
+        },
+      ],
+      'GET /Items': (ApiRequest request) => newPage([
+        for (final id in request.uri.queryParametersAll['ids'] ?? const <String>[]) {'Id': id},
+      ]),
+    };
+
+    test('shows them below all others, once those are there', () async {
+      final nextUp = Completer<Object?>();
+      final context = newContext(sections: sections, answers: {...answers, 'GET /Shows/NextUp': nextUp});
+      context.preferences.hasSuggestions.value = true;
+
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+      expect(context.server.to('/Movies/Recommendations'), isEmpty);
+
+      nextUp.complete(
+        newPage([
+          {'Id': 'next'},
+        ]),
+      );
+      await pumpEventQueue();
+
+      expect(kinds(context.sut), [ShelfKind.nextUp, ShelfKind.becauseWatched]);
+      final row = context.sut.shelves.visible.value!.last;
+      expect(row.name, 'Glass Forest');
+      expect(row.items.value!.map((item) => item.id), ['a', 'b', 'c']);
+      expect(context.server.to('/Shows/NextUp'), hasLength(1));
+    });
+
+    test('has none until someone wants them, and none when they no longer do', () async {
+      final context = newContext(sections: sections, answers: answers);
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+      expect(context.server.to('/Movies/Recommendations'), isEmpty);
+
+      context.preferences.hasSuggestions.value = true;
+      await pumpEventQueue();
+      expect(kinds(context.sut), [ShelfKind.nextUp, ShelfKind.becauseWatched]);
+
+      context.preferences.hasSuggestions.value = false;
+      await pumpEventQueue();
+      expect(kinds(context.sut), [ShelfKind.nextUp]);
+    });
+
+    test('keeps them for the day, also when the app starts again', () async {
+      final store = MemoryStore();
+      var time = evening;
+      for (final (start, asked) in [(evening, 1), (DateTime(2026, 12, 23, 1), 0), (DateTime(2026, 12, 23, 9), 1)]) {
+        time = start;
+        final context = newContext(sections: sections, answers: answers, store: store, clock: () => time);
+        context.preferences.hasSuggestions.value = true;
+
+        await context.sut.show(const [films]);
+        await pumpEventQueue();
+        context.sut.renew();
+        await pumpEventQueue();
+
+        expect(kinds(context.sut), [ShelfKind.nextUp, ShelfKind.becauseWatched]);
+        expect(context.server.to('/Movies/Recommendations'), hasLength(asked), reason: '$start');
+      }
+    });
+
+    test('has others the next day, and for other libraries', () async {
+      var time = evening;
+      final context = newContext(sections: sections, answers: answers, clock: () => time);
+      context.preferences.hasSuggestions.value = true;
+      await context.sut.show(const [films]);
+      await pumpEventQueue();
+      final first = context.sut.shelves.visible.value!.last;
+
+      time = evening.add(const Duration(days: 1));
+      context.sut.renew();
+      await pumpEventQueue();
+      expect(context.sut.shelves.visible.value!.last, isNot(same(first)));
+      expect(context.server.to('/Movies/Recommendations'), hasLength(2));
+
+      await context.sut.show(const [sets]);
+      await pumpEventQueue();
+      expect(kinds(context.sut), [ShelfKind.nextUp]);
+    });
+
+    for (final (what, answer, isAskedAgain) in [
+      ('tries again when the server was not there', const ServerUnreachable(''), true),
+      ('does without when the server has none to give', 500, false),
+    ]) {
+      test(what, () async {
+        final context = newContext(sections: sections, answers: {...answers, 'GET /Movies/Recommendations': answer});
+        context.preferences.hasSuggestions.value = true;
+        await context.sut.show(const [films]);
+        await pumpEventQueue();
+        expect(kinds(context.sut), [ShelfKind.nextUp]);
+
+        context.sut.renew();
+        await pumpEventQueue();
+
+        expect(context.server.to('/Movies/Recommendations'), hasLength(isAskedAgain ? 2 : 1));
+      });
+    }
+
+    test('looks again the next time the app starts when there was nothing to base any on', () async {
+      final store = MemoryStore();
+      for (final _ in [1, 2]) {
+        final context = newContext(
+          sections: sections,
+          answers: {...answers, 'GET /Movies/Recommendations': const <Object>[]},
+          store: store,
+        );
+        context.preferences.hasSuggestions.value = true;
+
+        await context.sut.show(const [films]);
+        await pumpEventQueue();
+
+        expect(context.server.to('/Movies/Recommendations'), hasLength(1));
+      }
+    });
+  });
+
   test('loads only the rows that a change is about', () async {
     final context = newContext(sections: const {'homesection0': 'nextup', 'homesection1': 'latestmedia'});
     await context.sut.show(const [films, series]);
@@ -433,7 +565,7 @@ void main() {
       await context.sut.show(const [films]);
       await pumpEventQueue();
 
-      context.sut.renewProgrammes();
+      context.sut.renew();
       await pumpEventQueue();
 
       expect(context.server.to('/LiveTv/Programs/Recommended'), hasLength(isAsked ? 2 : 1));

@@ -119,6 +119,25 @@ void main() {
       });
     }
 
+    test('has series like those watched last', () async {
+      final (sut, _) = newSut({
+        'GET /Items': newPage(const [
+          {'Id': 'e1', 'SeriesId': 'harbour', 'SeriesName': 'Harbour'},
+        ]),
+        'GET /Items/harbour/Similar': newPage(const [
+          {'Id': 'a'},
+          {'Id': 'b'},
+          {'Id': 'c'},
+        ]),
+      });
+
+      final shelf = (await sut.getSuggestions(series)).last;
+      await shelf.load();
+
+      expect((shelf.kind, shelf.name), (ShelfKind.becauseWatched, 'Harbour'));
+      expect(shelf.items.value, hasLength(3));
+    });
+
     test('tells books that are read from books that are heard', () async {
       final (sut, server) = newSut({'GET /UserItems/Resume': newPage(const [])});
 
@@ -134,13 +153,14 @@ void main() {
         'GET /UserItems/Resume': newPage(const []),
         'GET /Shows/NextUp': newPage(const []),
         'GET /Items/Latest': <Object>[],
+        'GET /Items': newPage(const []),
       });
 
       for (final shelf in await sut.getSuggestions(series)) {
         await shelf.load();
       }
 
-      expect(server.requests, hasLength(3));
+      expect(server.requests, hasLength(4));
       expect(server.requests.map((request) => request.uri.queryParameters['parentId']).toSet(), {'series'});
     });
   });
