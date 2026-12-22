@@ -85,9 +85,6 @@ class _DetailsView extends StatefulWidget {
 }
 
 class _DetailsViewState extends State<_DetailsView> {
-  /// Stands for subtitles that are switched off.
-  static const _noTrack = -1;
-
   late final Session _session = SessionScope.of(context);
   RelatedItems _related = const RelatedItems();
   int _request = 0;
@@ -258,7 +255,7 @@ class _DetailsViewState extends State<_DetailsView> {
     final audio = widget.details.tracks(MediaStreamType.audio);
     final subtitles = widget.details.tracks(MediaStreamType.subtitle);
     final audioIndex = _audioIndex ?? widget.details.source?.defaultAudioStreamIndex;
-    final subtitleIndex = _subtitleIndex ?? widget.details.source?.defaultSubtitleStreamIndex ?? _noTrack;
+    final subtitleIndex = _subtitleIndex ?? widget.details.source?.defaultSubtitleStreamIndex ?? noSubtitles;
     return [
       if (_hasVersions)
         _choice(
@@ -282,7 +279,7 @@ class _DetailsViewState extends State<_DetailsView> {
           AppIcons.subtitles,
           selected: subtitleIndex,
           options: [
-            Option(value: _noTrack, label: t('off')),
+            Option(value: noSubtitles, label: t('off')),
             ...trackOptions(subtitles),
           ],
           onChoose: (index) => setState(() => _subtitleIndex = index),
