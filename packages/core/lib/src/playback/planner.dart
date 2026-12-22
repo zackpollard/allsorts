@@ -88,10 +88,11 @@ class PlaybackPlanner {
     null => const ConversionChoices(),
   };
 
-  /// Whether the server draws these subtitles into the picture.
-  bool isDrawnIn(MediaStream subtitle) =>
-      (subtitle.isTextSubtitleStream == false && !isPgs(subtitle)) ||
-      listDrawnInCodecs(_choices.drawnIn).contains(subtitle.codec?.toLowerCase());
+  /// Whether the server draws these subtitles into the picture. That goes for all it cannot hand out.
+  bool isDrawnIn(MediaStream subtitle) {
+    final canDraw = isPgs(subtitle) ? subtitle.supportsExternalStream : subtitle.isTextSubtitleStream;
+    return canDraw == false || listDrawnInCodecs(_choices.drawnIn).contains(subtitle.codec?.toLowerCase());
+  }
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 

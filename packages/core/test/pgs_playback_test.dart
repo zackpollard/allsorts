@@ -4,8 +4,9 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fakes.dart';
 import 'pgs_file.dart';
-import 'playback_test.dart' show TestContext;
+import 'playback_test.dart' show TestContext, testCapabilities;
 
 const _minute = Duration(minutes: 1);
 const _pgs = 6;
@@ -36,6 +37,20 @@ void main() {
     ctx.files.files['/Videos/item1/source1/Subtitles/$_pgs/Stream.pgssub'] = film.take();
     await ctx.sut.start(ctx.item, from: from);
     return ctx;
+  }
+
+  for (final (codec, facts, isDrawnIn) in [
+    ('PGSSUB', {'IsTextSubtitleStream': false, 'SupportsExternalStream': true}, false),
+    ('PGSSUB', {'IsTextSubtitleStream': false}, false),
+    ('PGSSUB', {'IsTextSubtitleStream': false, 'SupportsExternalStream': false}, true),
+    ('DVDSUB', {'IsTextSubtitleStream': false, 'SupportsExternalStream': false}, true),
+    ('subrip', {'IsTextSubtitleStream': true, 'SupportsExternalStream': true}, false),
+  ]) {
+    test('${isDrawnIn ? 'leaves' : 'does not leave'} $codec with $facts to the server', () {
+      final planner = PlaybackPlanner(client: FakeServer(const {}).client(), capabilities: testCapabilities);
+
+      expect(planner.isDrawnIn(MediaStream({'Codec': codec, ...facts})), isDrawnIn);
+    });
   }
 
   test('shows them without touching the video', () async {
