@@ -314,6 +314,12 @@ class SyncPlay implements PlaybackDirector {
       };
     }
 
+    // These two come without the ID of a group.
+    final isOut = type == GroupUpdateType.notInGroup || type == GroupUpdateType.groupDoesNotExist;
+    if (isOut && group.value?.isLost == false) {
+      return _drop();
+    }
+
     if (!_isOurs(event.fields['GroupId'] as String?)) {
       return;
     }
@@ -329,7 +335,7 @@ class SyncPlay implements PlaybackDirector {
         _onMember(GroupNoticeKind.memberJoined, '$data');
       case GroupUpdateType.userLeft:
         _onMember(GroupNoticeKind.memberLeft, '$data');
-      case GroupUpdateType.groupLeft || GroupUpdateType.notInGroup || GroupUpdateType.groupDoesNotExist:
+      case GroupUpdateType.groupLeft:
         _drop();
       case GroupUpdateType.libraryAccessDenied:
         _tell(GroupNoticeKind.notAllowed);

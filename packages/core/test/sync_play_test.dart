@@ -1263,6 +1263,18 @@ void main() {
       expect(ctx.isPlaying, isTrue);
     });
 
+    for (final type in ['NotInGroup', 'GroupDoesNotExist']) {
+      check('are gone when the server says $type, which it does without naming a group', (ctx) async {
+        await ctx.watch();
+
+        await ctx.update(type, '', group: '00000000000000000000000000000000');
+
+        expect(ctx.sut.group.value, isNull);
+        expect(ctx.notices.last, GroupNoticeKind.over);
+        expect(ctx.isPlaying, isTrue);
+      });
+    }
+
     check('are gone when the server refuses a request', (ctx) async {
       await ctx.watch();
       ctx.server.answers['POST /SyncPlay/Unpause'] = 403;
