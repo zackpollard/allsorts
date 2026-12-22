@@ -185,6 +185,80 @@ void main() {
     });
   });
 
+  group('a page', () {
+    /// Shows sections by name. Those starting with + belong to the one above, and in those starting with - there
+    /// is nothing for the remote.
+    Future<void> showPage(WidgetTester tester, List<String> names, {String? startId}) async {
+      tester.view
+        ..physicalSize = const Size(1280, 500)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SectionColumn(
+            startId: startId,
+            sections: [
+              for (final name in names)
+                Section(
+                  id: name,
+                  height: 200,
+                  isAttached: name.startsWith('+'),
+                  canFocus: !name.startsWith('-'),
+                  builder: (node, {required isAutofocused}) => name.startsWith('-')
+                      ? Text(name)
+                      : Focus(
+                          focusNode: node,
+                          autofocus: isAutofocused,
+                          child: ListenableBuilder(
+                            listenable: node,
+                            builder: (_, _) => Text(node.hasFocus ? name.toUpperCase() : name),
+                          ),
+                        ),
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('starts where told, and keeps sections that belong together in view', (tester) async {
+      await showPage(tester, ['title', '+buttons', '+tracks', 'row', 'other'], startId: '+buttons');
+      expect(highlighted(tester), '+BUTTONS');
+
+      await press(tester, [down]);
+      expect((highlighted(tester), tester.getTopLeft(find.text('title')).dy), ('+TRACKS', 0));
+
+      await press(tester, [down]);
+      expect((highlighted(tester), tester.getTopLeft(find.text('ROW')).dy), ('ROW', 0));
+
+      await press(tester, [up]);
+      expect((highlighted(tester), tester.getTopLeft(find.text('title')).dy), ('+TRACKS', 0));
+    });
+
+    testWidgets('passes over what has nothing for the remote', (tester) async {
+      await showPage(tester, ['-title', 'a', '-text', 'b', '-end'], startId: 'a');
+
+      await press(tester, [up]);
+      expect(highlighted(tester), 'A');
+      await press(tester, [down]);
+      expect(highlighted(tester), 'B');
+      await press(tester, [down]);
+      expect(highlighted(tester), 'B');
+    });
+
+    testWidgets('sends the remote back up when all below is gone', (tester) async {
+      await showPage(tester, ['-title', 'a', 'b']);
+      await press(tester, [down]);
+      expect(highlighted(tester), 'B');
+
+      await showPage(tester, ['-title', 'a', '-empty']);
+
+      expect(highlighted(tester), 'A');
+    });
+  });
+
   testWidgets('does not take the focus unless asked to', (tester) async {
     await show(tester, isAutofocused: false);
 

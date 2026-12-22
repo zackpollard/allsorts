@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
@@ -6,13 +8,19 @@ import '../input/remote.dart';
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
 
 class Section {
-  const Section({required this.height, required this.builder, this.id});
+  const Section({required this.height, required this.builder, this.id, this.isAttached = false, this.canFocus = true});
 
   final double height;
   final SectionBuilder builder;
 
   /// Keeps a section's state when others appear or disappear around it.
   final Object? id;
+
+  /// Belongs to the section above it, so moving here does not scroll away from that one.
+  final bool isAttached;
+
+  /// Whether there is anything in it for the remote. Otherwise it is passed over.
+  final bool canFocus;
 }
 
 /// Sections under each other. Up and down move between them and bring them into view.
@@ -23,6 +31,7 @@ class SectionColumn extends StatefulWidget {
     super.key,
     required this.sections,
     this.firstNode,
+    this.startId,
     this.isAutofocused = true,
     this.peek = 0,
     this.isLazy = false,
@@ -32,6 +41,9 @@ class SectionColumn extends StatefulWidget {
 
   /// Lets whatever is above send focus here. It goes to the section used last.
   final FocusNode? firstNode;
+
+  /// The section the remote starts on. The first one, unless told otherwise.
+  final Object? startId;
   final bool isAutofocused;
 
   /// How much of the section above stays visible.
@@ -55,7 +67,9 @@ class _SectionColumnState extends State<SectionColumn> {
   final _nodes = <Object, FocusNode>{};
   final _ownNode = FocusNode();
   late FocusNode _node = widget.firstNode ?? _ownNode;
-  int _index = 0;
+  late int _index = _startIndex;
+
+  int get _startIndex => _nearest(widget.startId == null ? 0 : _indexOf(widget.startId!));
 
   @override
   void initState() {
@@ -128,7 +142,7 @@ class _SectionColumnState extends State<SectionColumn> {
     final hadFocus = _nodes[id]!.hasFocus;
     final before = _topIn(old, _index);
     final index = _indexOf(id);
-    _index = index < 0 ? _index.clamp(0, widget.sections.isEmpty ? 0 : widget.sections.length - 1) : index;
+    _index = index < 0 ? _nearest(_index) : index;
     if (_scroll.hasClients && (hadFocus || _scroll.offset > 0)) {
       final offset = _scroll.offset + _topIn(widget.sections, _index) - before;
       _scroll.position.correctPixels(offset < 0 ? 0 : offset);
@@ -136,6 +150,13 @@ class _SectionColumnState extends State<SectionColumn> {
     if (index < 0 && hadFocus) {
       _node.requestFocus();
     }
+  }
+
+  /// The section at [index], or else the closest one above it or below it that the remote can go to.
+  int _nearest(int index) {
+    final last = widget.sections.length - 1;
+    final candidates = [for (var i = min(index, last); i >= 0; i--) i, for (var i = max(index, 0); i <= last; i++) i];
+    return candidates.where((candidate) => widget.sections[candidate].canFocus).firstOrNull ?? 0;
   }
 
   /// Focus sent to the column as a whole belongs to one of its sections. The column holds it while there are none.
@@ -151,8 +172,15 @@ class _SectionColumnState extends State<SectionColumn> {
       RemoteKey.down => 1,
       _ => 0,
     };
-    final target = _index + step;
-    if (step == 0 || widget.sections.isEmpty || target < 0) {
+    if (step == 0 || widget.sections.isEmpty) {
+      return false;
+    }
+
+    var target = _index + step;
+    while (target >= 0 && target < widget.sections.length && !widget.sections[target].canFocus) {
+      target += step;
+    }
+    if (target < 0) {
       return false;
     }
 
@@ -164,7 +192,11 @@ class _SectionColumnState extends State<SectionColumn> {
   }
 
   void _reveal(int index) {
-    final top = _topIn(widget.sections, index);
+    var anchor = index;
+    while (anchor > 0 && widget.sections[anchor].isAttached) {
+      anchor--;
+    }
+    final top = _topIn(widget.sections, anchor);
     final offset = top > widget.peek ? top - widget.peek : 0.0;
     if (_nodes[_id(index)]!.parent == null) {
       // The key is held down and has overtaken the scrolling. The section can only take focus once it is built.
@@ -183,7 +215,10 @@ class _SectionColumnState extends State<SectionColumn> {
     // Only sections that are built again have to remember anything.
     key: widget.isLazy ? PageStorageKey(_id(index)) : ValueKey(_id(index)),
     height: widget.sections[index].height,
-    child: widget.sections[index].builder(_nodes[_id(index)]!, isAutofocused: widget.isAutofocused && index == 0),
+    child: widget.sections[index].builder(
+      _nodes[_id(index)]!,
+      isAutofocused: widget.isAutofocused && index == _startIndex,
+    ),
   );
 
   @override
