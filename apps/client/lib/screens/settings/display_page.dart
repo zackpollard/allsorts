@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/setting_list.dart';
+import '../../components/zoom_host.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -16,6 +17,7 @@ void openDisplaySettings(BuildContext context) {
   final session = SessionScope.of(context);
   final preferences = session.preferences;
   final reading = preferences.reading;
+  final zoom = services.zoomOf(session);
   openSettings(
     context,
     title: t('display'),
@@ -28,12 +30,19 @@ void openDisplaySettings(BuildContext context) {
           choices: ['', ...languageNames.keys],
           describe: (language) => languageNames[language] ?? t('as_on_tv'),
         ),
-      SettingRow.choice(
-        preferences.displaySize,
+      SettingRow(
         label: t('display_size'),
         icon: AppIcons.textSize,
-        choices: DisplaySize.values,
-        describe: (size) => t('display_size_${size.name}'),
+        setting: zoom,
+        detail: () => _describeZoom(zoom.value),
+        onSelect: (context) => SettingRow.choose(
+          context,
+          zoom,
+          label: t('display_size'),
+          // A window may have another size by now.
+          choices: ZoomHost.roomOf(context).choices(zoom.value),
+          describe: _describeZoom,
+        ),
       ),
       SettingRow.choice(
         preferences.typeface,
@@ -79,6 +88,8 @@ void openDisplaySettings(BuildContext context) {
     ],
   );
 }
+
+String _describeZoom(int level) => t('percent', {'number': level});
 
 String _describeClock(ClockFormat format) => switch (format) {
   ClockFormat.automatic => t('as_on_tv'),

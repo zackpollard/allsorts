@@ -40,6 +40,9 @@ abstract interface class ClientPlatform {
 
   WhileHidden get whileHidden;
 
+  /// Whether people sit right in front of it, with a mouse and a keyboard, and not across the room.
+  bool get isAtDesk;
+
   /// How many bytes of memory pictures may take.
   int get pictureMemory;
 

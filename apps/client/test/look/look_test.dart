@@ -38,9 +38,11 @@ const _keys = {
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
 ///
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
-/// CHOICES="display_size=largest" are settings of the person, by the names they are kept under.
+/// CHOICES="display_size=125" are settings of the person, by the names they are kept under.
 /// OTHER=<address> is one more where the server can be reached.
 /// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
+/// DESK=yes is a computer, with a window of SCREEN=1280x800. `screen:3440x1440` gives it another size, and `zoom:150`
+/// draws everything at 150 %.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
@@ -56,11 +58,18 @@ void main() {
   testWidgets('look', timeout: const Timeout(Duration(minutes: 3)), (tester) async {
     HttpOverrides.global = null;
     final environment = Platform.environment;
-    tester.view
-      ..physicalSize = const Size(1920, 1080)
-      ..devicePixelRatio = 1.6;
-    await binding.setSurfaceSize(const Size(1200, 675));
+    final isAtDesk = environment['DESK'] != null;
+    Future<void> setScreen(String size) async {
+      final [width, height] = size.split('x').map(double.parse).toList();
+      tester.view
+        ..physicalSize = Size(width, height)
+        ..devicePixelRatio = isAtDesk ? 1 : 1.6;
+      await binding.setSurfaceSize(tester.view.physicalSize / tester.view.devicePixelRatio);
+    }
+
+    await setScreen(environment['SCREEN'] ?? '1920x1080');
     final look = await LookApp.signIn();
+    look.platform.isAtDesk = isAtDesk;
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: look.services));
@@ -90,6 +99,11 @@ void main() {
           };
           openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), item);
           await wait(2);
+        case 'screen':
+          await setScreen(rest.first);
+        case 'zoom':
+          final session = tester.widget<SessionScope>(find.byType(SessionScope)).session;
+          look.services.zoomOf(session).value = int.parse(rest.first);
         case 'back':
           await binding.handlePopRoute();
         case 'hide':

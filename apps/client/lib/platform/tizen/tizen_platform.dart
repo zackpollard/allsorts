@@ -96,6 +96,9 @@ class TizenPlatform implements ClientPlatform {
   @override
   WhileHidden get whileHidden => WhileHidden.nothing;
 
+  @override
+  bool get isAtDesk => false;
+
   /// Posters take little, and a TV has little to spare.
   @override
   int get pictureMemory => 80 << 20;

@@ -71,8 +71,10 @@ abstract final class TextStyles {
 
 abstract final class Sizes {
   /// Every TV lays out on the same canvas, so they all look the same.
-  static const canvasWidth = 1280.0;
-  static const canvasHeight = 720.0;
+  static const canvas = Size(1280, 720);
+
+  /// Pages have no room for what belongs together on one that is narrower or lower.
+  static const smallestCanvas = Size(1000, 562.5);
   static const gutter = 56.0;
 
   /// Room the navigation takes on the first screen.

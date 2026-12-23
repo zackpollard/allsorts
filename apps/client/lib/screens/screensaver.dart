@@ -175,7 +175,7 @@ class _PicturesState extends State<_Pictures> with SingleTickerProviderStateMixi
         return null;
       }
 
-      final image = artworkProvider(context, artwork, Sizes.canvasWidth, isKept: false);
+      final image = artworkProvider(context, artwork, Sizes.canvas.width, isKept: false);
       var isLoaded = true;
       await precacheImage(image, context, onError: (error, _) => isLoaded = false);
       return isLoaded ? _Picture(item!, image) : null;

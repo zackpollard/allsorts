@@ -25,13 +25,11 @@ class _Window {
     List<int> ticked = const [],
     SeerrPerson person = me,
     bool canAsk4k = false,
-    DisplaySize? displaySize,
+    int zoom = DisplayZoom.usual,
   }) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
-    if (displaySize != null) {
-      ctx.session.preferences.displaySize.value = displaySize;
-    }
+    ctx.session.preferences.zoom.value = zoom;
     final answer = chooseSeasons(
       tester.element(find.byType(HomeShell)),
       title: OutsideTitle(
@@ -270,14 +268,14 @@ void main() {
     expect(await window.finish(), '3 4 5 in 4K');
   });
 
-  for (final size in [DisplaySize.normal, DisplaySize.largest]) {
-    testWidgets('has room for everything it can say in the ${size.name} size', (tester) async {
+  for (final zoom in [DisplayZoom.usual, 125]) {
+    testWidgets('has room for everything it can say at $zoom %', (tester) async {
       final window = await _Window.open(
         tester,
         count: 4,
         canAsk4k: true,
         person: _trusted,
-        displaySize: size,
+        zoom: zoom,
         allowance: const Allowance(limit: 2),
         standings: const {2: Standing.partlyThere, 3: Standing.failed},
         standings4k: const {1: Standing.there, 2: Standing.partlyThere, 3: Standing.there, 4: Standing.loading},
@@ -286,12 +284,12 @@ void main() {
 
       await ctx.press([down, select]);
       expect(find.text("It'll be fetched right away. Nobody has to approve it."), findsOneWidget);
-      await ctx.shoot('seasons-room-${size.name}');
+      await ctx.shoot('seasons-room-$zoom');
       expect(tester.takeException(), isNull, reason: 'what happens to it');
 
       await ctx.press([down, select]);
       expect(find.text("Season 2 is partly there. Single episodes can't be requested."), findsOneWidget);
-      await ctx.shoot('seasons-room-partly-${size.name}');
+      await ctx.shoot('seasons-room-partly-$zoom');
       expect(tester.takeException(), isNull, reason: 'why a season cannot be had');
 
       await ctx.press([up, up, select]);
@@ -300,21 +298,21 @@ void main() {
 
       await ctx.press([right, down, select, left, down, down, select]);
       expect(find.text('Those seasons are already there or requested'), findsOneWidget);
-      await ctx.shoot('seasons-room-none-${size.name}');
+      await ctx.shoot('seasons-room-none-$zoom');
       expect(tester.takeException(), isNull, reason: 'nothing left in 4K');
       await ctx.back();
       expect(await window.finish(), isNull);
     });
   }
 
-  testWidgets('fits on the screen in the largest size', (tester) async {
+  testWidgets('fits on the screen at the largest level', (tester) async {
     final window = await _Window.open(
       tester,
       count: 12,
       hasSpecials: true,
       canAsk4k: true,
       person: _trusted,
-      displaySize: DisplaySize.largest,
+      zoom: 125,
       allowance: const Allowance(limit: 10, used: 3),
       standings: const {2: Standing.partlyThere, 3: Standing.loading},
     );

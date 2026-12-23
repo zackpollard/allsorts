@@ -394,11 +394,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-5: settings that follow the person
 
-- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is, the typeface, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
-- Not what belongs to the TV: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
+- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is on a TV, the typeface, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
+- Not what belongs to the device: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR, and how large everything is at a desk. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
 - The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
 - Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
-- The server keeps them in the display preferences of the person: ID `settings`, client `allsorts`, in one entry `settings` of `CustomPrefs`. Its text is JSON with `[value, milliseconds since 1970]` for each setting, with null for what the app starts with. Entries a client does not know stay as they are. The settings of the official apps are elsewhere and are not touched.
+- The server keeps them in the display preferences of the person: ID `settings`, client `allsorts`, in one entry `settings` of `CustomPrefs`. Its text is JSON with `[value, milliseconds since 1970]` for each setting, with null for what the app starts with. Entries and values a client does not know stay as they are. The zoom level (`display_size`) is a number in percent, but 110 % is called `larger` and 125 % `largest`, because clients from before the levels know only these. The settings of the official apps are elsewhere and are not touched.
 
 **Check:** change the size of the subtitles and the clock on one TV, then start the app on another where the same person is signed in: both are there. Change one of them there, bring the app back into view on the first TV, and see it change. Take the second TV off the network, change something, connect it again: the first TV has it the next time the app comes into view. Remove the app, install it and sign in: everything is as it was.
 
@@ -806,22 +806,26 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** open the first screen, slow the way to the server down to 1 Mbps, and start the client again: the posters are there as soon as the titles. Change a poster on the server, and see the new one. Remove the only person on a server, and see that the folder is gone.
 
-### ENV-6: larger texts and pictures
+### ENV-6: zoom levels
 
-- Everything on the screen is drawn in one of three sizes: normal, larger and largest. The choice belongs to the person and works at once.
-- Nothing is cut off in the largest size. Fewer cards stand beside each other, and large pictures make way for the words beside them. Buttons that do not fit beside the name of a list go below it.
-- The highlight stays on what it was on when the size changes.
-- Subtitles grow with everything else and break at the same words. They have a size of their own on top of that.
+- Everything on the screen can be drawn smaller or larger in levels, as in a browser: texts, pictures and buttons alike. The levels are 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 250 and 300 %. A choice works at once.
+- On a TV, 100 % is a page 1280 units wide, however many pixels the TV has. The level belongs to the person and follows them (PPL-5). It starts at 80 %, because texts have to be readable from the sofa.
+- At a desk, where people sit right in front of the screen, 100 % is one unit for each point of the screen, so that a larger window shows more. The level belongs to the computer, whoever uses it.
+- The settings show the level and offer only those that make a difference on this screen. A page needs 1000 by 563 units: with fewer, summaries and rows make way for each other. That makes 125 % the highest level on a TV, and in a window it depends on the size.
+- What someone chose stays chosen when the window gets too small for it. Everything is then as large as fits, and as chosen once there is room again.
+- Nothing is cut off at any level. With less room fewer cards stand beside each other, and large pictures make way for the words beside them. Buttons that do not fit beside the name of a list go below it.
+- The highlight stays on what it was on when the level changes.
+- Subtitles grow with everything else. They have a size of their own on top of that.
 
-**Check:** choose the largest size. Go through the home screen, a library, all films of a genre, a page of a title, a season, the search, the guide, the page of a series recording, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off. Change to another person and back.
+**Check:** on a TV, choose the lowest and the highest level. Go through the home screen, a library, all films of a genre, a page of a title, a season, the search, the guide, the page of a series recording, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off or too small to read from the sofa. Change to another person and back. On a computer, do the same in a small window and on a full wide screen. Choose 150 %, make the window as small as it goes and large again, and sign in as someone else: it is still 150 %.
 
 ### ENV-7: a typeface that is easier to read
 
 - Everything on the screen is written in the ordinary typeface or in one that is easier to read, which keeps letters such as I, l and 1 or O and 0 well apart. The choice belongs to the person, follows them to their other TVs and works at once.
 - It holds for the guide, lyrics, books and subtitles as well. Subtitles that are pictures stay as they are.
-- Nothing is cut off in it, in any size of ENV-6.
+- Nothing is cut off in it, at any level of ENV-6.
 
-**Check:** choose Settings > Display > Typeface > "Easier to read": the settings change at once and the highlight stays. Go through the home screen, a page of a title, the guide, a song with lyrics, a book and a video with subtitles, also in the largest size. Change to another person and back.
+**Check:** choose Settings > Display > Typeface > "Easier to read": the settings change at once and the highlight stays. Go through the home screen, a page of a title, the guide, a song with lyrics, a book and a video with subtitles, also at the highest level. Change to another person and back.
 
 ## Several devices
 

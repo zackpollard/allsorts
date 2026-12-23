@@ -23,6 +23,7 @@ export 'src/books/reading_report.dart';
 export 'src/books/text_reading.dart';
 export 'src/books/zip_archive.dart';
 export 'src/constants.dart';
+export 'src/display_zoom.dart';
 export 'src/observable.dart';
 export 'src/ports.dart';
 export 'src/preferences.dart';

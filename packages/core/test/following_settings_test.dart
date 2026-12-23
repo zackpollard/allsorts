@@ -49,6 +49,9 @@ class _Tv {
   late final person = PersonPreferences(sut, _account);
 }
 
+/// How large everything could be drawn before there were levels.
+enum _OldSize { normal, larger, largest }
+
 /// Notes which keys it is asked for.
 class _AskedStore extends MemoryStore {
   final asked = <String>{};
@@ -176,6 +179,20 @@ void main() {
     expect(server.settings, containsPair('subtitle_color', ['purple', 7]));
     expect(server.settings, containsPair('theme_songs', ['off', 7]));
   });
+
+  for (final (level, size, stored) in [(125, _OldSize.largest, 'largest'), (80, _OldSize.normal, '80')]) {
+    test('an app from before the zoom levels takes $level % for ${size.name}, and leaves it as it is', () async {
+      _Tv(server).person.zoom.value = level;
+      await pumpEventQueue();
+      final before = _Tv(server);
+      final old = Setting.choice(before.sut, '$_account/display_size', _OldSize.values, initial: _OldSize.normal);
+
+      await before.sut.sync();
+
+      expect(old.value, size);
+      expect((server.settings['display_size']! as List).first, stored);
+    });
+  }
 
   test('nonsense on the server is no obstacle', () async {
     for (final nonsense in ['{', '[1]', '{"next_up_days":"soon"}']) {

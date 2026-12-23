@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'accounts/following_settings.dart';
 import 'constants.dart';
+import 'display_zoom.dart';
 import 'language/language.dart';
 import 'library/home_rows.dart';
 import 'library/home_suggestions.dart';
@@ -44,6 +45,10 @@ class Setting<T> extends Observable<T> {
 
   static Setting<E> choice<E extends Enum>(KeyValueStore store, String key, List<E> values, {required E initial}) =>
       Setting._(store, key, initial, (stored) => values.asNameMap()[stored], (value) => value.name);
+
+  /// A level of [DisplayZoom].
+  static Setting<int> zoom(KeyValueStore store, String key) =>
+      Setting._(store, key, DisplayZoom.usual, DisplayZoom.read, DisplayZoom.nameOf);
 
   /// Something with parts. [read] returns null for what it does not know.
   static Setting<T> json<T>(
@@ -97,6 +102,7 @@ class DevicePreferences {
         initial: DrawnInSubtitles.pictures,
       ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
+      zoom = Setting.zoom(store, 'zoom'),
       isAskingWho = Setting.flag(store, 'ask_who', initial: true),
       timeZone = Setting.text(store, 'time_zone'),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
@@ -131,6 +137,9 @@ class DevicePreferences {
   final Setting<String> convertedVideoCodec;
   final Setting<String> convertedAudioCodec;
   final Setting<DrawnInSubtitles> drawnInSubtitles;
+
+  /// How large everything is drawn at a desk, where it depends on the screen.
+  final Setting<int> zoom;
 
   /// Whether several people are asked who is watching each time the app starts.
   final Setting<bool> isAskingWho;
@@ -179,9 +188,6 @@ enum SubtitleBackground { none, shaded, solid }
 /// What sets the letters apart from the picture.
 enum SubtitleEdge { shadow, outline, raised, depressed, none }
 
-/// How large everything is drawn, for people who sit far away or see less well.
-enum DisplaySize { normal, larger, largest }
-
 /// What everything is written in. The readable one sets letters apart that are easily taken for each other.
 enum Typeface { ordinary, readable }
 
@@ -193,7 +199,7 @@ class PersonPreferences {
       isCinemaModeOn = Setting.flag(store, '$accountId/cinema_mode', initial: true),
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
-      displaySize = Setting.choice(store, '$accountId/display_size', DisplaySize.values, initial: DisplaySize.normal),
+      zoom = Setting.zoom(store, '$accountId/display_size'),
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
@@ -310,7 +316,8 @@ class PersonPreferences {
   /// Whether songs that have lyrics show them.
   final Setting<bool> isShowingLyrics;
 
-  final Setting<DisplaySize> displaySize;
+  /// How large everything is drawn where the screen is across the room, for people who sit far away or see less well.
+  final Setting<int> zoom;
   final Setting<Typeface> typeface;
 
   /// Whether the time stands above the libraries.

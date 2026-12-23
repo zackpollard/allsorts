@@ -137,6 +137,10 @@ class Services {
   JellyfinClient clientOf(Account account) =>
       createClient(accounts.addressesOf(account.serverId)!, token: account.token);
 
+  /// How large everything is drawn while [session] is on screen, in percent. At a desk that goes with the computer.
+  Observable<int> zoomOf(Session? session) =>
+      platform.isAtDesk ? preferences.zoom : session?.preferences.zoom ?? Observable(DisplayZoom.usual);
+
   /// How [account] wants to read. Null when nobody is signed in, which leaves it to the TV.
   ReadingPreferences? readingOf(Account? account) =>
       account == null ? null : ReadingPreferences(platform.store, account.id);

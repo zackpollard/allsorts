@@ -21,6 +21,8 @@ import 'harness.dart';
 import 'live_tv_server.dart';
 import 'music_server.dart';
 
+/// On a TV.
+const _zooms = [80, 100, 110, 125];
 const _screen = Rect.fromLTWH(0, 0, 1200, 675);
 
 /// An episode with everything that can stand above the rows of the home screen.
@@ -35,9 +37,9 @@ final _episode = {
   'Overview': 'A summary that is long enough for more than two lines. ' * 6,
 };
 
-Future<TestContext> _start(WidgetTester tester, DisplaySize size, [Map<String, Object?> answers = const {}]) async {
+Future<TestContext> _start(WidgetTester tester, int zoom, [Map<String, Object?> answers = const {}]) async {
   final ctx = TestContext(tester, answers);
-  PersonPreferences(ctx.platform.store, 's1/u1').displaySize.value = size;
+  PersonPreferences(ctx.platform.store, 's1/u1').zoom.value = zoom;
   await ctx.start();
   return ctx;
 }
@@ -52,25 +54,57 @@ Rect _rectOf(Element element) {
 }
 
 void main() {
-  testWidgets('everything grows when someone chooses a larger size, for them only', (tester) async {
-    final ctx = await _start(tester, DisplaySize.normal);
+  testWidgets('everything grows when someone chooses a higher level, for them only', (tester) async {
+    final ctx = await _start(tester, DisplayZoom.usual);
     await ctx.openSettings('Display');
     double height() => tester.getRect(find.text('Text and picture size')).height;
     final before = height();
 
     await ctx.choose('Text and picture size');
-    await ctx.choose('Largest');
+    await ctx.choose('125%');
 
-    expect(height() / before, closeTo(1.28, 0.01));
+    expect(height() / before, closeTo(1.25, 0.01));
     expect(ctx.isHighlighted('Text and picture size'), isTrue);
-    expect(PersonPreferences(ctx.platform.store, 's1/u1').displaySize.value, DisplaySize.largest);
-    expect(PersonPreferences(ctx.platform.store, 's1/u2').displaySize.value, DisplaySize.normal);
+    expect(PersonPreferences(ctx.platform.store, 's1/u1').zoom.value, 125);
+    expect(PersonPreferences(ctx.platform.store, 's1/u2').zoom.value, 100);
     await ctx.finish();
   });
 
-  for (final size in DisplaySize.values) {
-    testWidgets('the first row of the home fits under its heading in the size ${size.name}', (tester) async {
-      final ctx = await _start(tester, size, {
+  testWidgets('at a desk the level belongs to the computer, whoever uses it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    PersonPreferences(ctx.platform.store, 's1/u1').zoom.value = 80;
+    await ctx.start(window: const Size(1920, 1080));
+    await ctx.openSettings('Display');
+    expect(find.text('100%'), findsOneWidget);
+
+    await ctx.choose('Text and picture size');
+    await ctx.choose('150%');
+
+    expect(DevicePreferences(ctx.platform.store).zoom.value, 150);
+    expect(PersonPreferences(ctx.platform.store, 's1/u1').zoom.value, 80);
+    await ctx.finish();
+  });
+
+  testWidgets('the settings offer what the window has room for at that moment', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: const Size(1920, 1080));
+    await ctx.openSettings('Display');
+    await ctx.choose('Text and picture size');
+    expect(ctx.choices, ['60%', '70%', '80%', '90%', '100%', '110%', '125%', '150%', '175%']);
+    await ctx.choose('150%');
+
+    tester.view.physicalSize = const Size(1200, 700);
+    await ctx.settle();
+    expect(find.text('150%'), findsOneWidget);
+    await ctx.press([select]);
+
+    expect(ctx.choices, ['60%', '70%', '80%', '90%', '100%', '110%', '150%']);
+    await ctx.finish();
+  });
+
+  for (final zoom in _zooms) {
+    testWidgets('the first row of the home fits under its heading at $zoom %', (tester) async {
+      final ctx = await _start(tester, zoom, {
         'GET /UserItems/Resume': newPage([_episode]),
       });
 
@@ -83,8 +117,8 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('all keys of the search are on the screen in the size ${size.name}', (tester) async {
-      final ctx = await _start(tester, size);
+    testWidgets('all keys of the search are on the screen at $zoom %', (tester) async {
+      final ctx = await _start(tester, zoom);
 
       await ctx.press([up, left]);
 
@@ -92,8 +126,8 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('the code for signing in and what to do with it fit in the size ${size.name}', (tester) async {
-      final ctx = await _start(tester, size, {
+    testWidgets('the code for signing in and what to do with it fit at $zoom %', (tester) async {
+      final ctx = await _start(tester, zoom, {
         'GET /System/Info/Public': {
           'Id': 's1',
           'ServerName': 'Home',
@@ -117,8 +151,8 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a song without words fits beside its cover in the size ${size.name}', (tester) async {
-      final ctx = await _start(tester, size, MusicServer(songs: 1).all());
+    testWidgets('a song without words fits beside its cover at $zoom %', (tester) async {
+      final ctx = await _start(tester, zoom, MusicServer(songs: 1).all());
 
       // What does not fit would fail the test by itself.
       await ctx.playSongs(1);
@@ -127,10 +161,10 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a song that plays fits beside its words in the size ${size.name}', (tester) async {
+    testWidgets('a song that plays fits beside its words at $zoom %', (tester) async {
       final ctx = await _start(
         tester,
-        size,
+        zoom,
         MusicServer(
           songs: 1,
           answers: {
@@ -151,14 +185,14 @@ void main() {
     });
   }
 
-  for (final (size, typeface) in [
-    for (final size in DisplaySize.values)
-      for (final typeface in Typeface.values) (size, typeface),
+  for (final (zoom, typeface) in [
+    for (final zoom in _zooms)
+      for (final typeface in Typeface.values) (zoom, typeface),
   ]) {
-    final look = 'in the size ${size.name} and the ${typeface.name} typeface';
+    final look = 'at $zoom % and the ${typeface.name} typeface';
 
     testWidgets('lists have room for their name and buttons beside the corner $look', (tester) async {
-      final ctx = await _start(tester, size, {
+      final ctx = await _start(tester, zoom, {
         ...songAnswers,
         'GET /Items': newPage([for (var i = 0; i < 60; i++) newFilm(i)], total: 1240),
       });
@@ -205,7 +239,7 @@ void main() {
         ]),
       });
       PersonPreferences(server.context.platform.store, 's1/u1')
-        ..displaySize.value = size
+        ..zoom.value = zoom
         ..typeface.value = typeface;
       final ctx = await server.open(tab: LiveTvTab.series);
 
@@ -218,9 +252,9 @@ void main() {
     });
   }
 
-  testWidgets('what went wrong with a channel stays above its name in the largest size', (tester) async {
+  testWidgets('what went wrong with a channel stays above its name at the largest level', (tester) async {
     final server = LiveTvServer(tester, answers: const {'POST /Items/c1/PlaybackInfo': 500});
-    PersonPreferences(server.context.platform.store, 's1/u1').displaySize.value = DisplaySize.largest;
+    PersonPreferences(server.context.platform.store, 's1/u1').zoom.value = _zooms.last;
     final ctx = await server.open();
 
     await ctx.press([select]);
@@ -231,10 +265,10 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('subtitles break at the same words in every size', (tester) async {
+  testWidgets('subtitles break at the same words at every level', (tester) async {
     final widths = <double>[];
-    for (final size in DisplaySize.values) {
-      final ctx = await _start(tester, size);
+    for (final zoom in _zooms) {
+      final ctx = await _start(tester, zoom);
       await ctx.openSettings('Subtitles');
       final example = find.byType(SubtitleView);
       widths.add(
@@ -244,6 +278,6 @@ void main() {
       await ctx.finish();
     }
 
-    expect(widths.toSet().single, closeTo(0.69, 0.01));
+    expect(widths, everyElement(closeTo(0.69, 0.01)));
   });
 }

@@ -31,15 +31,23 @@ class SettingRow {
     icon: icon,
     setting: setting,
     detail: () => describe(setting.value),
-    onSelect: (context) async {
-      // Options wrap the value, because null can be a choice and is also what a dismissed menu returns.
-      final options = [for (final choice in choices) Option(value: (choice,), label: describe(choice))];
-      final chosen = await showOptions(context, title: label, selected: (setting.value,), options: options);
-      if (chosen != null) {
-        setting.value = chosen.value.$1;
-      }
-    },
+    onSelect: (context) => choose(context, setting, label: label, choices: choices, describe: describe),
   );
+
+  static Future<void> choose<T>(
+    BuildContext context,
+    Observable<T> setting, {
+    required String label,
+    required List<T> choices,
+    required String Function(T value) describe,
+  }) async {
+    // Options wrap the value, because null can be a choice and is also what a dismissed menu returns.
+    final options = [for (final choice in choices) Option(value: (choice,), label: describe(choice))];
+    final chosen = await showOptions(context, title: label, selected: (setting.value,), options: options);
+    if (chosen != null) {
+      setting.value = chosen.value.$1;
+    }
+  }
 
   final String label;
   final IconData? icon;

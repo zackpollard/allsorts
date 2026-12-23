@@ -8,7 +8,7 @@ import 'components/observe.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
 import 'components/toasts.dart';
-import 'components/tv_canvas.dart';
+import 'components/zoom_host.dart';
 import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
@@ -39,7 +39,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   late final AppLifecycleListener _visibility;
   void Function()? _stopReading;
   late LanguageTag _language;
-  late Observable<DisplaySize> _displaySize;
+  late Observable<int> _zoom;
   late Observable<Typeface> _typeface;
   late Session? _session;
   late GlobalKey<NavigatorState> _navigator;
@@ -107,7 +107,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _session = account == null
         ? null
         : Session(account: account, client: services.clientOf(account), services: services);
-    _displaySize = _session?.preferences.displaySize ?? Observable(DisplaySize.normal);
+    _zoom = services.zoomOf(_session);
     _typeface = _session?.preferences.typeface ?? Observable(Typeface.ordinary);
     final wishes = _session?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
@@ -149,12 +149,12 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
               child: HdrShade(
                 session: session,
-                child: ObserveAll(
-                  [_displaySize, _typeface],
-                  builder: (context) => TypefaceScope(
-                    typeface: _typeface.value,
-                    child: TvCanvas(
-                      displaySize: _displaySize.value,
+                child: Observe(
+                  _typeface,
+                  builder: (context, typeface) => TypefaceScope(
+                    typeface: typeface,
+                    child: ZoomHost(
+                      level: _zoom,
                       child: ToastHost(
                         toasts: widget.services.toasts,
                         child: ScreensaverHost(

@@ -5,35 +5,45 @@ import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
 
-/// Lays everything out on a canvas 1280 units wide and scales it to the screen. A narrower canvas makes everything
-/// on it larger: texts, pictures and buttons alike. Where the screen is wider than a TV the canvas is too, because pages
-/// need the height.
+/// Lays everything out on a canvas and scales it to the screen. On a TV the canvas is usually 1280 units wide. Where the
+/// screen is wider than a TV the canvas is too, because pages need the height. At a desk it usually has as many units
+/// as the screen has points, so that a larger window shows more.
+///
+/// A smaller canvas makes everything on it larger: texts, pictures and buttons alike.
 class TvCanvas extends StatelessWidget {
-  const TvCanvas({super.key, this.displaySize = DisplaySize.normal, required this.child});
+  const TvCanvas({super.key, this.zoom = DisplayZoom.usual, this.isAtDesk = false, required this.child});
 
-  static const _widths = {
-    DisplaySize.normal: Sizes.canvasWidth,
-    DisplaySize.larger: 1120.0,
-    DisplaySize.largest: 1000.0,
-  };
+  static const _smallestZoom = 80;
+  static const _smallestDeskZoom = 60;
 
-  final DisplaySize displaySize;
+  /// In percent. More than there is room for on the screen comes to as much as there is.
+  final int zoom;
+
+  /// See [ClientPlatform.isAtDesk].
+  final bool isAtDesk;
   final Widget child;
 
-  /// How much lower the canvas is than in the normal size. Large pictures give way by this, so that the words beside
+  static DisplayZoom roomOn(Size screen, {required bool isAtDesk}) => DisplayZoom(
+    smallest: isAtDesk ? _smallestDeskZoom : _smallestZoom,
+    largest: 100 * _fit(Sizes.smallestCanvas, screen) / _usualScale(screen, isAtDesk: isAtDesk),
+  );
+
+  /// How many points of the screen a unit takes.
+  static double _usualScale(Size screen, {required bool isAtDesk}) => isAtDesk ? 1 : _fit(Sizes.canvas, screen);
+
+  static double _fit(Size canvas, Size screen) => min(screen.width / canvas.width, screen.height / canvas.height);
+
+  /// How much lower the canvas is than the usual one of a TV. Large pictures give way by this, so that the words beside
   /// them still fit.
-  static double missingHeight(BuildContext context) => max(0, Sizes.canvasHeight - MediaQuery.sizeOf(context).height);
+  static double missingHeight(BuildContext context) => max(0, Sizes.canvas.height - MediaQuery.sizeOf(context).height);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final narrowest = _widths[displaySize]!;
-      final isWide = constraints.maxWidth * Sizes.canvasHeight > constraints.maxHeight * Sizes.canvasWidth;
-      final width = isWide
-          ? narrowest * Sizes.canvasHeight / Sizes.canvasWidth * constraints.maxWidth / constraints.maxHeight
-          : narrowest;
-      final scale = constraints.maxWidth / width;
-      final size = Size(width, constraints.maxHeight / scale);
+      final screen = constraints.biggest;
+      final room = roomOn(screen, isAtDesk: isAtDesk);
+      final scale = _usualScale(screen, isAtDesk: isAtDesk) * room.shown(zoom) / 100;
+      final size = screen / scale;
       final media = MediaQuery.of(context);
       return FittedBox(
         fit: BoxFit.fill,

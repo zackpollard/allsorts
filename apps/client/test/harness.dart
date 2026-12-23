@@ -258,6 +258,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   WhileHidden whileHidden = WhileHidden.nothing;
 
   @override
+  bool isAtDesk = false;
+
+  @override
   int get pictureMemory => 80 << 20;
 
   /// What the screen shows.
@@ -449,10 +452,12 @@ class TestContext {
   /// Where the server of whoever is signed in is taken to be.
   String get serverAddress => '${services.accounts.addressesOf('s1')?.address}';
 
-  Future<void> start({bool isSignedIn = true}) async {
+  /// With a [window] it is a computer on a desk, and otherwise a TV.
+  Future<void> start({bool isSignedIn = true, Size? window}) async {
+    platform.isAtDesk = window != null;
     tester.view
-      ..physicalSize = const Size(1920, 1080)
-      ..devicePixelRatio = 1.6;
+      ..physicalSize = window ?? const Size(1920, 1080)
+      ..devicePixelRatio = window == null ? 1.6 : 1;
     tester.platformDispatcher.localeTestValue = const Locale('en', 'GB');
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -634,7 +639,7 @@ class TestContext {
 
 Future<void> saveScreen(String path) async {
   final boundary = rootBoundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  final image = await boundary.toImage(pixelRatio: 1.6);
+  final image = await boundary.toImage(pixelRatio: View.of(rootBoundary.currentContext!).devicePixelRatio);
   final bytes = await image.toByteData(format: ImageByteFormat.png);
   await File(path).writeAsBytes(bytes!.buffer.asUint8List());
 }
