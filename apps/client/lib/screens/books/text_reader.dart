@@ -40,6 +40,7 @@ class _TextReaderState extends State<TextReader> {
   late final Books _books = SessionScope.of(context).books;
   late final ReadingReport _report = _books.report(widget.item);
   late final List<void Function()> _stops;
+  Size? _screen;
   int _direction = 1;
   bool _isAnimated = false;
 
@@ -66,6 +67,16 @@ class _TextReaderState extends State<TextReader> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final before = _screen;
+    _screen = MediaQuery.sizeOf(context);
+    if (before != null && before != _screen) {
+      _changeLook();
+    }
+  }
+
+  @override
   void dispose() {
     for (final stop in _stops) {
       stop();
@@ -82,7 +93,7 @@ class _TextReaderState extends State<TextReader> {
   void _saveProgress() => _report.moveTo(textTicks(_reading.progress));
 
   void _changeLook() {
-    final look = PageLook(_preferences, screen: MediaQuery.sizeOf(context), around: DefaultTextStyle.of(context).style);
+    final look = PageLook(_preferences, screen: _screen!, around: DefaultTextStyle.of(context).style);
     unawaited(_jump(() => _reading.remake(pageMaker(_reading.book, look))));
   }
 

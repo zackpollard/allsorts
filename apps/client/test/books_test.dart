@@ -269,6 +269,23 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('lays its pages out again for another zoom level, at the same place', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory());
+      await ctx.press([right, right, right, right]);
+      final first = firstLine(tester);
+
+      for (final zoom in [80, 125, 100]) {
+        ctx.session.preferences.zoom.value = zoom;
+        await ctx.settle();
+
+        final page = tester.widget<TextPageView>(find.byType(TextPageView)).page;
+        expect(page.look.screen, tester.element(find.byType(TextPageView)).size);
+        expect(pageText(tester), contains('Line $first '));
+      }
+      expect(firstLine(tester), first);
+      await ctx.finish();
+    });
+
     testWidgets('goes anywhere with the line above the buttons', (tester) async {
       final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory());
 
