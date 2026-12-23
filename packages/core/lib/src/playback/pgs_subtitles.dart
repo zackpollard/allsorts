@@ -44,8 +44,8 @@ class PgsSubtitles {
   }) async => open(
     await RemoteFile.open(
       files,
-      client.resolve('/Videos/$itemId/$sourceId/Subtitles/$index/Stream.pgssub'),
-      authorization: client.authorization,
+      () => client.resolve('/Videos/$itemId/$sourceId/Subtitles/$index/Stream.pgssub'),
+      client: client,
     ),
     now: now,
   );

@@ -21,16 +21,16 @@ class Avatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
     final fallback = _Initial(account: account, size: size);
-    final tag = account.imageTag;
+    final (tag, addresses) = (account.imageTag, services.accounts.addressesOf(account.serverId));
     return SizedBox.square(
       dimension: size,
       child: ClipOval(
-        child: tag == null
+        child: tag == null || addresses == null
             ? fallback
             : ServerPicture(
                 image: ResizeImage(
                   StoredPicture(
-                    services.createClient(account.baseUrl).image.getUserImageUri(userId: account.userId, tag: tag),
+                    services.createClient(addresses).image.getUserImageUri(userId: account.userId, tag: tag),
                     serverId: account.serverId,
                     store: services.pictures,
                   ),

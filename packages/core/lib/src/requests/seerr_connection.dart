@@ -153,7 +153,7 @@ class SeerrConnection {
   /// Looks on the hosts of the Jellyfin server. Null when it is not there.
   Future<SeerrFacts?> find() async {
     // The second one is what the server calls itself. Away from home that may be somebody else's machine.
-    final hosts = {_account.baseUrl.host, ?await _findLocalHost()};
+    final hosts = {_client.baseUrl.host, ?await _findLocalHost()};
     try {
       return await findSeerr(_transport, [
         for (final host in hosts)
@@ -271,12 +271,18 @@ class SeerrConnection {
   /// Others on the device are signed in without being asked, where that gives nobody anything.
   Future<void> _enter() async {
     final url = address;
-    if (url == null || _hasEntered || state.value != SeerrState.off || _store.isOff(_account.id)) {
+    if (url == null) {
+      return;
+    }
+
+    // Once this device was taken elsewhere, there may be a stranger where the server was last.
+    await _client.route.confirm();
+    if (_hasEntered || state.value != SeerrState.off || _store.isOff(_account.id)) {
       return;
     }
 
     final wasSignedIn = _store.hasSession(_account.id);
-    if (isBeside(_account.baseUrl, url)) {
+    if (isBeside(_client.baseUrl, url)) {
       _hasEntered = true;
       try {
         return await _signIn(url);
@@ -318,7 +324,7 @@ class SeerrConnection {
 
       final found = _hasSearched ? null : await find();
       _hasSearched = true;
-      if (found != null && isBeside(_account.baseUrl, found.baseUrl)) {
+      if (found != null && isBeside(_client.baseUrl, found.baseUrl)) {
         return found;
       }
 
@@ -327,7 +333,7 @@ class SeerrConnection {
   }
 
   Future<void> _follow(Uri url) async {
-    if (isBeside(_account.baseUrl, url)) {
+    if (isBeside(_client.baseUrl, url)) {
       return _signInAgain(url);
     }
 

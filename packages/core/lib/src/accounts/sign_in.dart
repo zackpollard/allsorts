@@ -69,7 +69,6 @@ class SignIn {
     final account = Account(
       serverId: server.id,
       serverName: server.name,
-      baseUrl: server.baseUrl,
       userId: user!.id!,
       userName: user.name ?? '',
       token: token,
@@ -84,7 +83,7 @@ class SignIn {
       return null;
     }
 
-    await _accounts.signIn(account, isProven: isProven);
+    await _accounts.signIn(account, address: server.baseUrl, isProven: isProven);
     return account;
   }
 }

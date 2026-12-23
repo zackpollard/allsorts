@@ -24,21 +24,14 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 import 'live_tv_server.dart' show newChannel;
 
-Account _newAccount(String id, String name, {String? pin}) => Account(
-  serverId: 's1',
-  serverName: 'Home',
-  baseUrl: Uri.parse('http://server'),
-  userId: id,
-  userName: name,
-  token: 'token-$id',
-  pin: pin,
-);
+Account _newAccount(String id, String name, {String? pin}) =>
+    Account(serverId: 's1', serverName: 'Home', userId: id, userName: name, token: 'token-$id', pin: pin);
 
 Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool isAskingWho = true}) async {
   final ctx = TestContext(tester, const {'GET /Users/Me': <String, Object?>{}, 'POST /Sessions/Logout': 204});
   final store = AccountStore(ctx.platform.store);
   for (final account in accounts) {
-    await store.signIn(account);
+    await store.signIn(account, address: Uri.parse('http://server'));
     await store.update(account, (known) => known.copyWith(pin: () => account.pin));
   }
   DevicePreferences(ctx.platform.store).isAskingWho.value = isAskingWho;

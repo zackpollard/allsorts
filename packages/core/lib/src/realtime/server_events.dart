@@ -88,17 +88,17 @@ class ServerEvents {
   void send(SessionMessageType type, [Object? data]) => _socket?.send({'MessageType': type.value, 'Data': ?data});
 
   Future<void> _connect() async {
-    final line = ++_line;
+    var line = ++_line;
     try {
-      final socket = await _connector.connect(_client.resolve('/socket'), {'Authorization': _client.authorization});
-      if (line != _line) {
-        return await socket.close();
-      }
+      // For as long as the line is open, so that it follows the server to another address at once.
+      await _client.route.reach(() {
+        if (line != _line) {
+          return Future.value();
+        }
 
-      _socket = socket;
-      _signalEvery(keepAliveInterval);
-      unawaited(_waitUntilReady(line));
-      await socket.messages.forEach((message) => line == _line ? _receive(message) : null);
+        unawaited(_hangUp());
+        return _talk(line = ++_line);
+      });
     } on RequestRejected catch (error) {
       _logger.debug('Event line refused: $error');
       // This looks the same for a sign-in that ended as for a server in trouble. An ordinary
@@ -110,6 +110,18 @@ class ServerEvents {
     if (line == _line) {
       _callAgain();
     }
+  }
+
+  Future<void> _talk(int line) async {
+    final socket = await _connector.connect(_client.resolve('/socket'), {'Authorization': _client.authorization});
+    if (line != _line) {
+      return socket.close();
+    }
+
+    _socket = socket;
+    _signalEvery(keepAliveInterval);
+    unawaited(_waitUntilReady(line));
+    await socket.messages.forEach((message) => line == _line ? _receive(message) : null);
   }
 
   void _receive(Object? message) {

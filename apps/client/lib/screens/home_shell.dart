@@ -63,7 +63,6 @@ class HomeShell extends StatelessWidget {
   );
 
   Future<void> _findServer(BuildContext context, VoidCallback retry) async {
-    final accounts = ServicesScope.of(context).accounts;
     final account = SessionScope.of(context).account;
     final server = await findServer(context, account);
     if (server == null || !context.mounted) {
@@ -75,7 +74,6 @@ class HomeShell extends StatelessWidget {
     }
 
     retry();
-    accounts.startOver();
   }
 }
 

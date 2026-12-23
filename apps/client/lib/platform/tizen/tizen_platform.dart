@@ -82,7 +82,10 @@ class TizenPlatform implements ClientPlatform {
   final PlaybackCapabilities capabilities;
 
   @override
-  PictureStore openPictures(DateTime Function() now) => DiskPictures(Directory('$_directory/pictures'), now: now);
+  PictureStore openPictures(
+    DateTime Function() now, {
+    required KnownAddresses? Function(String serverId) addressesOf,
+  }) => DiskPictures(Directory('$_directory/pictures'), now: now, addressesOf: addressesOf);
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();

@@ -34,6 +34,9 @@ class Connection {
   final DevicePreferences _device;
   final Logger _logger;
   final DateTime Function() _now;
+
+  /// Where the server was for what is known here. Another address may be reached along another line.
+  Uri? _address;
   bool? _isAtHome;
   int? _measured;
   DateTime? _measuredAt;
@@ -41,6 +44,10 @@ class Connection {
   Future<bool> isReady() => isServerReady(_client, _logger);
 
   Future<bool> isAtHome() async {
+    if (_address != _client.baseUrl) {
+      _address = _client.baseUrl;
+      _isAtHome = _measured = _measuredAt = null;
+    }
     try {
       return _isAtHome ??= (await _client.system.getEndpointInfo()).isInNetwork ?? true;
     } on Exception catch (error) {

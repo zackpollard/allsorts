@@ -24,12 +24,13 @@ void main() {
     Uri? cookieFor,
     bool isOff = false,
     bool Function()? isKnown,
-    Account? account,
+    String serverAddress = 'http://home:8096',
+    ServerRoute? route,
   }) {
     final server = SeerrServer(answers);
     final kept = MemoryStore();
     final store = RequestsStore(kept);
-    final person = account ?? newAccount();
+    final person = newAccount();
     if (address != null) {
       unawaited(store.setAddress('s1', address));
     }
@@ -40,7 +41,7 @@ void main() {
     if (isOff) {
       unawaited(store.forget(person.id, isOff: true));
     }
-    final client = server.client(address: '${person.baseUrl}');
+    final client = server.client(address: serverAddress, route: route);
     final profile = Profile(client: client, logger: MemoryLogger());
     final sut = SeerrConnection(
       transport: server,
@@ -109,7 +110,7 @@ void main() {
       final kept = MemoryStore();
       final store = RequestsStore(kept);
       final accounts = AccountStore(kept);
-      await accounts.signIn(newAccount());
+      await accounts.signIn(newAccount(), address: Uri.parse('http://home:8096'));
       await store.setAddress('s1', beside);
       await store.setCookie(newAccount().id, 'one', url: beside);
 
@@ -343,7 +344,7 @@ void main() {
       test('has to say so $reason', () async {
         final (server: service, :sut, store: _, kept: _, :profile) = newContext(
           address: Uri.parse(address),
-          account: newAccount(address: server),
+          serverAddress: server,
         );
         sut.start();
 
@@ -355,6 +356,22 @@ void main() {
         expect(sut.state.value, SeerrState.off);
       });
     }
+
+    test('is not signed in by whoever is where the server was at home', () async {
+      final route = KnownAddresses([
+        Uri.parse('http://home:8096'),
+        Uri.parse('https://films.example.org'),
+      ], check: (address) async => address.host == 'home' ? const ServerUnreachable('a stranger') : null);
+      final (:server, :sut, store: _, kept: _, :profile) = newContext(address: beside, route: route);
+      profile.user.value = const UserDto({'Id': theirId, 'Policy': <String, Object?>{}});
+
+      sut.start();
+      await pumpEventQueue();
+
+      expect(server.asked, isEmpty);
+      expect(server.to('/QuickConnect/Authorize'), isEmpty);
+      expect(sut.state.value, SeerrState.off);
+    });
 
     test('stays out after they left', () async {
       final (:server, :sut, store: _, kept: _, :profile) = newContext(address: beside, isOff: true);
@@ -795,7 +812,9 @@ void main() {
 
   test('what was stored before is read as it was', () {
     final kept = MemoryStore({
-      'accounts': jsonEncode([newAccount().toJson()]),
+      'accounts': jsonEncode([
+        {...newAccount().toJson(), 'baseUrl': 'http://home:8096'},
+      ]),
       'active_account': newAccount().id,
     });
 

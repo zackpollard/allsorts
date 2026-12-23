@@ -49,7 +49,9 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _stops = [accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
     _visibility = AppLifecycleListener(
       onHide: () => accounts.leave(Absence.outOfSight),
-      onShow: () => accounts.comeBack(Absence.outOfSight),
+      onShow: () => accounts
+        ..lookAround()
+        ..comeBack(Absence.outOfSight),
     );
     WidgetsBinding.instance.addObserver(this);
   }
@@ -100,11 +102,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _language = reading.value.language;
     _session = account == null
         ? null
-        : Session(
-            account: account,
-            client: services.createClient(account.baseUrl, token: account.token),
-            services: services,
-          );
+        : Session(account: account, client: services.clientOf(account), services: services);
     _displaySize = _session?.preferences.displaySize ?? Observable(DisplaySize.normal);
     final wishes = _session?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));

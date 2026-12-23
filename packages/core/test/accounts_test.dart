@@ -10,14 +10,10 @@ import 'fakes.dart';
 
 const _info = {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
 
-Account newAccount({String userId = 'u1', String token = 't1'}) => Account(
-  serverId: 's1',
-  serverName: 'Home',
-  baseUrl: Uri.parse('http://server'),
-  userId: userId,
-  userName: 'Zed',
-  token: token,
-);
+final _home = Uri.parse('http://server');
+
+Account newAccount({String userId = 'u1', String token = 't1'}) =>
+    Account(serverId: 's1', serverName: 'Home', userId: userId, userName: 'Zed', token: token);
 
 /// Nothing fits on this TV any more.
 class _FullStore extends MemoryStore {
@@ -189,9 +185,35 @@ void main() {
     }
   });
 
+  group('checking an address', () {
+    Future<ServerUnreachable?> check(Object? answer) =>
+        ServerConnector(FakeServer({'GET /System/Info/Public': answer}), MemoryLogger()).check(_home, id: 's1');
+
+    test('finds the server', () async => expect(await check(_info), isNull));
+
+    for (final (what, answer) in [
+      ('another server', {..._info, 'Id': 's2'}),
+      ('something else', 404),
+      ('nothing', const ServerUnreachable('')),
+      ('a server that is still starting', 503),
+      // What is not a question is not passed on from there.
+      ('the way to another address', ApiResponse(200, _info, Uri.parse('https://server/System/Info/Public'))),
+    ]) {
+      test('does not take $what for it', () async => expect(await check(answer), isNotNull));
+    }
+
+    test('says when it is the certificate', () async {
+      final failure = await check(const CertificateNotTrusted('', isClockUnset: true));
+
+      expect(failure, isA<CertificateNotTrusted>().having((error) => error.isClockUnset, 'isClockUnset', isTrue));
+      expect(await check(const CertificateNotTrusted('')), isA<CertificateNotTrusted>());
+    });
+  });
+
   group('findMovedServer', () {
     Future<ServerInfo?> find(List<(String, String)> nearby, Map<String, Object?> answers) => findMovedServer(
-      newAccount(),
+      's1',
+      known: [_home],
       discovery: _Nearby(nearby),
       connector: ServerConnector(FakeServer(answers), MemoryLogger()),
     );
@@ -225,23 +247,23 @@ void main() {
   group('AccountStore', () {
     test('restores the active account after a restart', () async {
       final store = MemoryStore();
-      await AccountStore(store).signIn(newAccount());
+      await AccountStore(store).signIn(newAccount(), address: _home);
 
       expect(AccountStore(store).active.value?.token, 't1');
     });
 
     test('replaces the revoked token when the same person signs in again', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(token: 't2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(newAccount(token: 't2'), address: _home);
 
       expect(sut.all.value.single.token, 't2');
     });
 
     test('has nobody active after the active account is removed', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(userId: 'u2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(newAccount(userId: 'u2'), address: _home);
       await sut.remove(sut.active.value!);
 
       expect(sut.active.value, isNull);
@@ -252,7 +274,7 @@ void main() {
       final store = MemoryStore();
       final sut = AccountStore(store);
       for (final id in ['u1', 'u10']) {
-        await sut.signIn(newAccount(userId: id));
+        await sut.signIn(newAccount(userId: id), address: _home);
         PersonPreferences(store, 's1/$id').rememberSearch('gifts');
       }
 
@@ -272,7 +294,7 @@ void main() {
       Future<MemoryStore> newStore(List<Account> accounts) async {
         final store = MemoryStore();
         for (final account in accounts) {
-          await AccountStore(store).signIn(account);
+          await AccountStore(store).signIn(account, address: _home);
         }
         return store;
       }
@@ -340,7 +362,7 @@ void main() {
           var now = DateTime(2026, 12, 22, 20);
           final sut = AccountStore(MemoryStore(), isAskingWho: () => true, now: () => now);
           for (var i = 1; i <= people; i++) {
-            await sut.signIn(newAccount(userId: 'u$i'));
+            await sut.signIn(newAccount(userId: 'u$i'), address: _home);
           }
           await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => pin));
 
@@ -363,7 +385,7 @@ void main() {
           var now = DateTime(2026, 12, 22, 20);
           final sut = AccountStore(MemoryStore(), isAskingWho: () => true, now: () => now);
           for (var i = 1; i <= people; i++) {
-            await sut.signIn(newAccount(userId: 'u$i'));
+            await sut.signIn(newAccount(userId: 'u$i'), address: _home);
           }
           await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => pin));
 
@@ -382,7 +404,7 @@ void main() {
       test('does not take the next absence for another trailer', () async {
         var now = DateTime(2026, 12, 22, 20);
         final sut = AccountStore(MemoryStore(), now: () => now);
-        await sut.signIn(newAccount());
+        await sut.signIn(newAccount(), address: _home);
         await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
         sut
           ..sendAway()
@@ -413,7 +435,7 @@ void main() {
         test(who, () async {
           var now = DateTime(2026, 12, 22, 20);
           final sut = AccountStore(MemoryStore(), now: () => now);
-          await sut.signIn(newAccount());
+          await sut.signIn(newAccount(), address: _home);
           await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
 
           goAway(sut);
@@ -432,7 +454,7 @@ void main() {
         test(who, () async {
           var now = DateTime(2026, 12, 22, 20);
           final sut = AccountStore(MemoryStore(), now: () => now);
-          await sut.signIn(newAccount());
+          await sut.signIn(newAccount(), address: _home);
           await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
           sut.leave(Absence.idle);
           now = now.add(untouched - sincePlayed);
@@ -446,7 +468,7 @@ void main() {
       test('takes them for having been there while something played', () async {
         var now = DateTime(2026, 12, 22, 20);
         final sut = AccountStore(MemoryStore(), now: () => now);
-        await sut.signIn(newAccount());
+        await sut.signIn(newAccount(), address: _home);
         await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
         sut.leave(Absence.idle);
         now = now.add(const Duration(hours: 3));
@@ -457,7 +479,7 @@ void main() {
       test('asks for a PIN in the morning when the music went on all night', () async {
         var now = DateTime(2026, 12, 22, 23);
         final sut = AccountStore(MemoryStore(), now: () => now);
-        await sut.signIn(newAccount());
+        await sut.signIn(newAccount(), address: _home);
         await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234'));
         sut.leave(Absence.idle);
         now = now.add(const Duration(hours: 9));
@@ -469,11 +491,11 @@ void main() {
 
     test('keeps the place of someone who signs in again, and clears the PIN they forgot', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(userId: 'u2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(newAccount(userId: 'u2'), address: _home);
       await sut.update(sut.all.value.first, (account) => account.copyWith(pin: () => '1234'));
 
-      await sut.signIn(newAccount(token: 't2'), isProven: true);
+      await sut.signIn(newAccount(token: 't2'), address: _home, isProven: true);
 
       expect(sut.all.value.map((account) => account.userId), ['u1', 'u2']);
       expect(sut.active.value?.pin, isNull);
@@ -481,11 +503,11 @@ void main() {
 
     test('still asks for the PIN of someone who signs in without a password', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(), address: _home);
       await sut.update(sut.active.value!, (account) => account.copyWith(pin: () => '1234'));
-      await sut.signIn(newAccount(userId: 'u2'));
+      await sut.signIn(newAccount(userId: 'u2'), address: _home);
 
-      await sut.signIn(newAccount(token: 't2'));
+      await sut.signIn(newAccount(token: 't2'), address: _home);
 
       expect(sut.active.value, isNull);
       expect((sut.last?.userId, sut.last?.token, sut.last?.pin), ('u1', 't2', '1234'));
@@ -494,7 +516,7 @@ void main() {
     group('someone the server has signed out', () {
       Future<AccountStore> newSut() async {
         final sut = AccountStore(MemoryStore());
-        await sut.signIn(newAccount());
+        await sut.signIn(newAccount(), address: _home);
         await sut.update(sut.active.value!, (account) => account.copyWith(pin: () => '1234'));
         await sut.expire('t1');
         return sut;
@@ -512,7 +534,7 @@ void main() {
       test('gets in with a password and keeps their PIN', () async {
         final sut = await newSut();
 
-        await sut.signIn(newAccount(token: 't2'), isProven: true);
+        await sut.signIn(newAccount(token: 't2'), address: _home, isProven: true);
 
         expect((sut.active.value?.token, sut.active.value?.pin), ('t2', '1234'));
       });
@@ -520,7 +542,7 @@ void main() {
       test('still needs their PIN without a password', () async {
         final sut = await newSut();
 
-        await sut.signIn(newAccount(token: 't2'));
+        await sut.signIn(newAccount(token: 't2'), address: _home);
 
         expect(sut.active.value, isNull);
         expect((sut.last?.token, sut.last?.pin), ('t2', '1234'));
@@ -529,8 +551,8 @@ void main() {
 
     test('keeps a newer sign-in when the old one turns out to be over', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(token: 't2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(newAccount(token: 't2'), address: _home);
 
       await sut.expire('t1');
 
@@ -539,8 +561,11 @@ void main() {
 
     test('leaves whoever is watching alone when someone else is signed out', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(userId: 'u2', token: 't2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(
+        newAccount(userId: 'u2', token: 't2'),
+        address: _home,
+      );
 
       await sut.expire('t1');
 
@@ -551,55 +576,124 @@ void main() {
     test('moves everyone on a server to its new address', () async {
       final store = MemoryStore();
       final sut = AccountStore(store);
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(userId: 'u2', token: 't2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(
+        newAccount(userId: 'u2', token: 't2'),
+        address: _home,
+      );
 
       await sut.moveServer(
         ServerInfo(id: 's1', name: 'New home', version: '12.4.0', baseUrl: Uri.parse('http://elsewhere:8096')),
       );
 
-      expect('${sut.active.value?.baseUrl}', 'http://server');
-      sut.startOver();
+      final next = AccountStore(store);
       expect(sut.active.value?.token, 't2');
-      expect('${sut.active.value?.baseUrl}', 'http://elsewhere:8096');
-      expect(AccountStore(store).all.value.map((account) => '${account.serverName} ${account.baseUrl}'), [
-        'New home http://elsewhere:8096',
-        'New home http://elsewhere:8096',
-      ]);
-    });
-
-    test('does not start anyone over for the address they already have', () async {
-      final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      final seen = <Account?>[];
-      sut.active.listen(seen.add);
-
-      await sut.moveServer(
-        ServerInfo(id: 's1', name: 'New home', version: '12.4.0', baseUrl: Uri.parse('http://server')),
-      );
-      sut.startOver();
-
-      expect(seen, isEmpty);
+      expect(next.all.value.map((account) => account.serverName), ['New home', 'New home']);
+      for (final accounts in [sut, next]) {
+        expect('${accounts.addressesOf('s1')?.all.value}', '[http://elsewhere:8096]');
+      }
     });
 
     test('does not move people of another server', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(), address: _home);
 
       await sut.moveServer(
         ServerInfo(id: 's2', name: 'Other', version: '12.4.0', baseUrl: Uri.parse('http://elsewhere:8096')),
       );
 
-      expect('${sut.active.value?.baseUrl}', 'http://server');
+      expect('${sut.addressesOf('s1')?.all.value}', '[http://server]');
+      expect(sut.addressesOf('s2'), isNull);
+    });
+
+    group('addresses of a server', () {
+      final outside = Uri.parse('https://films.example.org');
+      List<Uri>? known(AccountStore sut) => sut.addressesOf('s1')?.all.value;
+
+      test('are the same for everyone here, and still there the next time', () async {
+        final store = MemoryStore();
+        final sut = AccountStore(store);
+        await sut.signIn(newAccount(), address: _home);
+        await sut.signIn(newAccount(userId: 'u2'), address: outside);
+
+        expect(known(sut), [_home, outside]);
+        expect(known(AccountStore(store)), [_home, outside]);
+
+        sut.addressesOf('s1')!.moveTo(outside);
+        expect(known(AccountStore(store)), [outside, _home]);
+      });
+
+      test('come from what each person had for themselves before, the last one first', () {
+        Map<String, Object> stored(String id, Uri address) => {
+          ...newAccount(userId: id).toJson(),
+          'baseUrl': '$address',
+        };
+        final sut = AccountStore(
+          MemoryStore({
+            'accounts': jsonEncode([stored('u1', _home), stored('u2', outside), stored('u3', _home)]),
+            'active_account': 's1/u2',
+          }),
+        );
+
+        expect(sut.active.value?.userId, 'u2');
+        expect(known(sut), [outside, _home]);
+      });
+
+      test('stay secure when someone signs in without that', () async {
+        final sut = AccountStore(MemoryStore());
+        await sut.signIn(newAccount(), address: outside);
+
+        await sut.signIn(
+          newAccount(userId: 'u2'),
+          address: outside.replace(scheme: 'http'),
+        );
+        expect(known(sut), [outside]);
+
+        await sut.signIn(
+          newAccount(userId: 'u2'),
+          address: outside.replace(path: '/media'),
+        );
+        expect(known(sut), [outside.replace(path: '/media')]);
+      });
+
+      test('go with the last person, but not from what is written down for reports', () async {
+        final sut = AccountStore(MemoryStore());
+        await sut.signIn(newAccount(), address: outside);
+
+        await sut.expire('t1');
+        expect(known(sut), [outside]);
+        await sut.remove(newAccount());
+
+        expect(known(sut), isNull);
+        expect(sut.hosts, {'films.example.org'});
+      });
+
+      test('are asked about again when this device may be somewhere else', () async {
+        final asked = <String>[];
+        final sut = AccountStore(
+          MemoryStore(),
+          check: (address, {required id}) async {
+            asked.add('$id $address');
+            return null;
+          },
+        );
+        await sut.signIn(newAccount(), address: _home);
+        sut.lookAround();
+        expect(asked, isEmpty);
+
+        sut.addressesOf('s1')!.add(outside);
+        sut.lookAround();
+        expect(asked, ['s1 http://server', 's1 https://films.example.org']);
+      });
     });
 
     test('lets people in and changes between them when nothing can be stored', () async {
       final sut = AccountStore(_FullStore());
       final isFull = throwsA(isA<FileSystemException>());
 
-      await expectLater(sut.signIn(newAccount()), isFull);
+      await expectLater(sut.signIn(newAccount(), address: _home), isFull);
       expect(sut.active.value?.userId, 'u1');
-      await expectLater(sut.signIn(newAccount(userId: 'u2')), isFull);
+      await expectLater(sut.signIn(newAccount(userId: 'u2'), address: _home), isFull);
       await expectLater(sut.activate(sut.all.value.first), isFull);
       expect(sut.active.value?.userId, 'u1');
       await expectLater(sut.expire('t1'), isFull);
@@ -608,20 +702,20 @@ void main() {
 
     test('never lets someone in for a moment who still has to enter their PIN', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(), address: _home);
       await sut.update(sut.active.value!, (account) => account.copyWith(pin: () => '1234'));
       final seen = <String?>[];
       sut.active.listen((account) => seen.add(account?.token));
 
-      await sut.signIn(newAccount(token: 't2'));
+      await sut.signIn(newAccount(token: 't2'), address: _home);
 
       expect(seen, [null]);
     });
 
     test('does not bring back someone who was signed out meanwhile', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
-      await sut.signIn(newAccount(userId: 'u2'));
+      await sut.signIn(newAccount(), address: _home);
+      await sut.signIn(newAccount(userId: 'u2'), address: _home);
       final removed = sut.all.value.first;
       await sut.remove(removed);
 
@@ -632,9 +726,9 @@ void main() {
 
     test('changes one fact without undoing a newer sign-in', () async {
       final sut = AccountStore(MemoryStore());
-      await sut.signIn(newAccount());
+      await sut.signIn(newAccount(), address: _home);
       final old = sut.active.value!;
-      await sut.signIn(newAccount(token: 't2'));
+      await sut.signIn(newAccount(token: 't2'), address: _home);
 
       await sut.update(old, (account) => account.copyWith(userName: 'Zoe'));
 
@@ -677,7 +771,7 @@ void main() {
       test('does not take over from whoever is watching now', () async {
         final held = Completer<Object?>();
         final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': held});
-        await accounts.signIn(newAccount(userId: 'u2'));
+        await accounts.signIn(newAccount(userId: 'u2'), address: _home);
         final result = sut.withPassword(username: 'zed', password: 'pw');
 
         sut.cancel();
@@ -691,8 +785,8 @@ void main() {
       test('still keeps the new token of someone known, because the server ended the old one', () async {
         final held = Completer<Object?>();
         final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': held});
-        await accounts.signIn(newAccount());
-        await accounts.signIn(newAccount(userId: 'u2'));
+        await accounts.signIn(newAccount(), address: _home);
+        await accounts.signIn(newAccount(userId: 'u2'), address: _home);
         final result = sut.withPassword(username: 'zed', password: 'pw');
 
         sut.cancel();
@@ -706,7 +800,7 @@ void main() {
       test('goes on with the new token when it was whoever is watching', () async {
         final held = Completer<Object?>();
         final (sut, accounts, server) = newSut({'POST /Users/AuthenticateByName': held});
-        await accounts.signIn(newAccount());
+        await accounts.signIn(newAccount(), address: _home);
         final result = sut.withPassword(username: 'zed', password: 'pw');
 
         sut.cancel();

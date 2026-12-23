@@ -55,11 +55,5 @@ class SeerrServer extends FakeServer {
   ];
 }
 
-Account newAccount({String userId = theirId, String address = 'http://home:8096'}) => Account(
-  serverId: 's1',
-  serverName: 'Home',
-  baseUrl: Uri.parse(address),
-  userId: userId,
-  userName: 'asker',
-  token: 'token',
-);
+Account newAccount({String userId = theirId}) =>
+    Account(serverId: 's1', serverName: 'Home', userId: userId, userName: 'asker', token: 'token');

@@ -27,9 +27,9 @@ Future<String?> enterAddress(
 
 /// Finds the server of [account] where it answers now. Servers move, because routers hand out new
 /// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up.
-/// Call [AccountStore.startOver] afterwards, once the screens may go.
 Future<ServerInfo?> findServer(BuildContext context, Account account) async {
-  final names = {'server': account.serverName, 'address': '${account.baseUrl}'};
+  final addresses = addressesOf(context, account);
+  final names = {'server': account.serverName, 'address': '${addresses.address}'};
   while (context.mounted) {
     final (:server, :hasLeft) = await holdWhile(
       context,
@@ -51,7 +51,7 @@ Future<ServerInfo?> findServer(BuildContext context, Account account) async {
       return isWanted ? server : null;
     }
 
-    if (server != null && server.baseUrl == account.baseUrl) {
+    if (server != null && addresses.all.value.contains(server.baseUrl)) {
       return server;
     }
 
@@ -62,7 +62,7 @@ Future<ServerInfo?> findServer(BuildContext context, Account account) async {
         detail: t('server_moved_detail', {'address': '${server.baseUrl}'}),
         yes: t('server_moved_use'),
       );
-      return isWanted && context.mounted ? await _move(context, server) : null;
+      return isWanted && context.mounted ? _move(context, server) : null;
     }
 
     final answer = await askQuestion(
@@ -76,7 +76,8 @@ Future<ServerInfo?> findServer(BuildContext context, Account account) async {
       ],
     );
     if (answer == _Answer.enterAddress && context.mounted) {
-      return changeAddress(context, account);
+      final server = await askWhere(context, account);
+      return server != null && context.mounted ? _move(context, server) : null;
     }
 
     if (answer != _Answer.lookAgain) {
@@ -86,11 +87,13 @@ Future<ServerInfo?> findServer(BuildContext context, Account account) async {
   return null;
 }
 
-/// Asks for the new address of the server of [account] until it answers there. Returns null when left with Back.
-/// Call [AccountStore.startOver] afterwards, once the screens may go.
-Future<ServerInfo?> changeAddress(BuildContext context, Account account) async {
-  final connector = _newConnector(context);
-  var typed = '${account.baseUrl}';
+KnownAddresses addressesOf(BuildContext context, Account account) =>
+    ServicesScope.of(context).accounts.addressesOf(account.serverId)!;
+
+/// Asks for an address of the server of [account] until it answers there. Returns null when left with Back.
+Future<ServerInfo?> askWhere(BuildContext context, Account account, {String? initial}) async {
+  final connector = ServicesScope.of(context).connector;
+  var typed = initial ?? '${addressesOf(context, account).address}';
   var detail = '';
   while (context.mounted) {
     final entered = await enterAddress(context, initial: typed, detail: detail);
@@ -106,7 +109,7 @@ Future<ServerInfo?> changeAddress(BuildContext context, Account account) async {
       }
 
       if (server.id == account.serverId) {
-        return await _move(context, server);
+        return server;
       }
 
       detail = t('server_not_this_one', {'server': account.serverName, 'other': server.name});
@@ -119,12 +122,10 @@ Future<ServerInfo?> changeAddress(BuildContext context, Account account) async {
 
 /// Lets someone sign in on the server of [account], wherever that is now. [person] comes first there.
 Future<void> signInOnServerOf(BuildContext context, Account account, {Account? person}) async {
-  final accounts = ServicesScope.of(context).accounts;
   final server = await findServer(context, account);
   if (server != null && context.mounted) {
     await openSignIn(context, server, person: person);
   }
-  accounts.startOver();
 }
 
 Future<void> openSignIn(BuildContext context, ServerInfo server, {Account? person}) =>
@@ -141,19 +142,19 @@ String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.notSetUp => t('connect_error_not_set_up'),
 };
 
-ServerConnector _newConnector(BuildContext context) {
-  final services = ServicesScope.of(context);
-  return ServerConnector(services.transport, services.logger);
-}
-
 /// Returns null when it answers nowhere.
 Future<ServerInfo?> _look(BuildContext context, Account account) async {
-  final connector = _newConnector(context);
-  final discovery = ServicesScope.of(context).platform.discovery;
+  final Services(:connector, :platform) = ServicesScope.of(context);
+  final addresses = addressesOf(context, account);
   try {
-    return await connector.connect('${account.baseUrl}');
+    return await connector.connect('${await addresses.find() ?? addresses.address}');
   } on ConnectException {
-    return findMovedServer(account, discovery: discovery, connector: connector);
+    return findMovedServer(
+      account.serverId,
+      known: addresses.all.value,
+      discovery: platform.discovery,
+      connector: connector,
+    );
   }
 }
 

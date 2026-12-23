@@ -32,14 +32,8 @@ extension on TestContext {
   String? get text => tester.widget<SettingsPage>(find.byType(SettingsPage)).text;
 
   Future<void> addPerson() => services.accounts.signIn(
-    Account(
-      serverId: 's1',
-      serverName: 'Home',
-      baseUrl: Uri.parse('http://server'),
-      userId: 'u2',
-      userName: 'Amy',
-      token: 't2',
-    ),
+    Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Amy', token: 't2'),
+    address: Uri.parse('http://server'),
   );
 }
 

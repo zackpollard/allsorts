@@ -88,7 +88,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       _message = null;
     });
     try {
-      final server = await ServerConnector(_services.transport, _services.logger).connect(address);
+      final server = await _services.connector.connect(address);
       if (mounted) {
         setState(() => _isConnecting = false);
         await openSignIn(context, server);
@@ -130,7 +130,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       Option(
                         value: _Known(account),
                         label: account.serverName,
-                        detail: '${account.baseUrl}',
+                        detail: '${addressesOf(context, account).address}',
                         icon: AppIcons.server,
                       ),
                     for (final server in _servers.where((server) => !known.containsKey(server.id)))

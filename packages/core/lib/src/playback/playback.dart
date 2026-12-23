@@ -1316,6 +1316,16 @@ class Playback {
   /// Tries the same delivery again if it had been working, else the next one down.
   Future<void> _recover(String reason, {bool isRefusal = false}) async {
     _logger.error('Player failed as ${_delivery.name}', reason);
+    final attempt = _attempt;
+    await _client.route.confirm();
+    if (attempt != _attempt) {
+      return;
+    }
+
+    if (_isServerElsewhere) {
+      return _open();
+    }
+
     if (_watched < provenAfter) {
       final next = _delivery.next;
       if (next == null) {
@@ -1330,6 +1340,9 @@ class Playback {
     }
     await _open();
   }
+
+  /// Whether what plays was opened at an address the server has left since. The player only finds that nothing comes.
+  bool get _isServerElsewhere => _plan != null && _plan!.uri.host != _client.baseUrl.host;
 
   /// Remembers what plays in the end, and that a file plays after all once someone insisted on it.
   void _learnRefusal() {
@@ -1366,6 +1379,7 @@ class Playback {
     final plan = _plan;
     final events = _events;
     final wasStarted = _isStarted;
+    final returnLimit = _isServerElsewhere ? brokenTunerReturnLimit : tunerReturnLimit;
     _session = null;
     _plan = null;
     _events = null;
@@ -1391,7 +1405,7 @@ class Playback {
     // This report is what gives the tuner back, and the server may have no other for the next channel.
     if (plan?.source.liveStreamId != null) {
       _streams.add(_client, report!);
-      await report.timeout(tunerReturnLimit, onTimeout: () {});
+      await report.timeout(returnLimit, onTimeout: () {});
     }
   }
 
@@ -1418,6 +1432,10 @@ class Playback {
     // That has a limit of its own.
     if (isSeeking.value) {
       return;
+    }
+
+    if (_isServerElsewhere) {
+      return _open();
     }
 
     // Where the video ends for now, there is nothing to do but wait for more of it.

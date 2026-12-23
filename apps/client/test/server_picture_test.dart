@@ -27,14 +27,8 @@ void main() {
     final ctx = TestContext(tester, const {});
     final accounts = ctx.services.accounts;
     Future<void> signIn(String serverId, String userId) => accounts.signIn(
-      Account(
-        serverId: serverId,
-        serverName: serverId,
-        baseUrl: Uri.parse('http://$serverId'),
-        userId: userId,
-        userName: userId,
-        token: '$serverId$userId',
-      ),
+      Account(serverId: serverId, serverName: serverId, userId: userId, userName: userId, token: '$serverId$userId'),
+      address: Uri.parse('http://$serverId'),
     );
     await signIn('s1', 'u1');
     await signIn('s1', 'u2');

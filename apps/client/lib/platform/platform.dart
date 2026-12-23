@@ -1,13 +1,13 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// Pictures from servers, kept on this device as long as there is room.
 abstract interface class PictureStore {
-  /// From here, or else from the server. Throws an [IOException] when it cannot be reached, and a
-  /// [NetworkImageLoadException] when it has no such picture.
+  /// From here, or else from the server, wherever that is by now. Throws [ServerUnreachable] when it cannot be reached,
+  /// and a [NetworkImageLoadException] when it has no such picture.
   Future<Uint8List> load(Uri uri, {required String serverId});
 
   /// Forgets one picture. Returns whether it was here.
@@ -30,8 +30,9 @@ abstract interface class ClientPlatform {
 
   DeviceClock get clock;
 
-  /// Goes by [now], because the device may not know the time.
-  PictureStore openPictures(DateTime Function() now);
+  /// Goes by [now], because the device may not know the time. [addressesOf] says where the
+  /// server with an ID is.
+  PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf});
 
   PlaybackCapabilities get capabilities;
 

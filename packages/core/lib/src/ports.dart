@@ -81,4 +81,4 @@ class FileTooLarge implements Exception {
   const FileTooLarge();
 }
 
-typedef ClientFactory = JellyfinClient Function(Uri baseUrl, {String? token});
+typedef ClientFactory = JellyfinClient Function(ServerRoute route, {String? token});

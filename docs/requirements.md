@@ -322,7 +322,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - While the server cannot be reached, the client tries again by itself every few seconds. Switching to another person stays possible.
 - A server that is still starting answers with status 503, for up to minutes. That counts as one that cannot be reached, and so do the other answers above 501.
-- "Find the server" looks for it on the network. When the same server answers at another address, the client asks before it uses that address, because anything on the network can claim to be it. The new address then counts for everyone on that server. Back calls the search off at once.
+- "Find the server" looks for it on the network. When the same server answers at another address, the client asks before it uses that address, because anything on the network can claim to be it. The new address then counts for everyone on that server, and takes the place of one at home where it no longer answers (PPL-7). Back calls the search off at once.
 - An address can also be entered. One that belongs to a different server is refused, with its name.
 - Something else can come to live at the old address, and it refuses everyone. A sign-in only counts as ended when the answer comes from the server it belongs to, by the ID it gives without a sign-in.
 
@@ -353,6 +353,18 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The same kind of QR code stands in About, for the source code.
 
 **Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number.
+
+### PPL-7: one server with an address at home and one outside
+
+- A server can have several addresses. They belong to the server on this device, not to a person. Settings > Server shows them, says which one is in use, and adds and removes them. The last one stays. Signing in at another address of a server that is known adds that one.
+- An address is only taken when the same server answers there, by its ID. There is one for each host: another one for the same host takes the place of the first, and only when someone says so. So the client never goes from `https` to `http` on a host by itself.
+- With several addresses, no request goes to any of them before the server has said its ID there, at each start and each time the app comes back into view. All are asked side by side (`/System/Info/Public`, without the sign-in). The first that answers is used. One at home (no dots in the name, a name that is only used at home such as `.local` or `.lan`, or an address of a home network) may answer 0.3 seconds later than the others and still comes first. A server with one address is asked straight away, as ever.
+- When the address in use does not answer, the others are asked at once and the client goes on there without a word. Questions that were waiting for an answer are asked again there. What changes something is only sent again when the server cannot have heard it, which is when there was no connection. A question without an answer for 2 seconds is reason enough to look. An address that still answers within a second is not left, because the server may only be busy.
+- Nobody is moved while the address in use answers, not even home. Someone who is outside gets back to the address at home at the next start, or when the app comes back into view.
+- A video, a song or a channel whose line breaks is opened at the new address, at the same place and in the same quality. If it only stops, that takes a second once the new address is known. What still plays from the old one is left alone. The line for events, pictures, books and picture subtitles follow as well. How good videos may be goes by where the server says that the client is, and that is asked again at each address.
+- When the server is gone altogether, a question fails as soon as it would with one address, or at most 2 seconds later when the other addresses say nothing.
+
+**Check:** add the address for outside at home. Take the TV to another network, or block the address at home in the router: start the client, and see "Settings > Server" say which one is in use. Block it while a film plays, while a channel plays and while music plays: each goes on by itself. Unblock it: nothing moves until the client was out of view for a moment. Stop the server: the message comes as fast as it did with one address. Enter the address of another Jellyfin server: it is refused with its name.
 
 ## Getting around
 

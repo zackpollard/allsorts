@@ -2,16 +2,24 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../platform.dart';
 
 /// Pictures in a folder of their own, so that they are there at once the next time the app starts. The ones nobody has
 /// looked at for longest make way when there are too many.
 class DiskPictures implements PictureStore {
-  DiskPictures(this._folder, {required DateTime Function() now, this.limit = 200 << 20, this.tidyDelay = _tidyDelay})
-    : _now = now;
+  DiskPictures(
+    this._folder, {
+    required DateTime Function() now,
+    required KnownAddresses? Function(String serverId) addressesOf,
+    this.limit = 200 << 20,
+    this.tidyDelay = _tidyDelay,
+  }) : _now = now,
+       _addressesOf = addressesOf;
 
   /// After starting there are more important things to do.
   static const _tidyDelay = Duration(seconds: 30);
@@ -21,6 +29,7 @@ class DiskPictures implements PictureStore {
 
   final Directory _folder;
   final DateTime Function() _now;
+  final KnownAddresses? Function(String serverId) _addressesOf;
 
   /// How many bytes there may be.
   final int limit;
@@ -47,7 +56,18 @@ class DiskPictures implements PictureStore {
   Future<Uint8List> load(Uri uri, {required String serverId}) async {
     final file = _fileOf(uri, serverId);
     final removals = _removals[serverId];
-    return await _read(file) ?? await _fetch(uri, file, isWanted: () => _removals[serverId] == removals);
+    final known = await _read(file);
+    if (known != null) {
+      return known;
+    }
+
+    final addresses = _addressesOf(serverId);
+    final bytes = await (addresses?.fetch(uri, _fetch) ?? _fetch(uri));
+    bool isWanted() => _removals[serverId] == removals;
+    if (bytes.isNotEmpty && isWanted()) {
+      _later(_write(file, bytes, isWanted: isWanted));
+    }
+    return bytes;
   }
 
   @override
@@ -97,18 +117,20 @@ class DiskPictures implements PictureStore {
     }
   }
 
-  Future<Uint8List> _fetch(Uri uri, File file, {required bool Function() isWanted}) async {
-    final response = await (await _client.getUrl(uri)).close();
-    if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>();
-      throw NetworkImageLoadException(statusCode: response.statusCode, uri: uri);
-    }
+  Future<Uint8List> _fetch(Uri uri) async {
+    try {
+      final response = await (await _client.getUrl(uri)).close();
+      if (response.statusCode == HttpStatus.ok) {
+        return await consolidateHttpClientResponseBytes(response);
+      }
 
-    final bytes = await consolidateHttpClientResponseBytes(response);
-    if (bytes.isNotEmpty && isWanted()) {
-      _later(_write(file, bytes, isWanted: isWanted));
+      await response.drain<void>();
+      throw ApiException.fromStatus(response.statusCode, uri.path) is ServerUnreachable
+          ? ServerUnreachable('${response.statusCode} for a picture')
+          : NetworkImageLoadException(statusCode: response.statusCode, uri: uri);
+    } on IOException catch (error) {
+      throw ServerUnreachable('$error');
     }
-    return bytes;
   }
 
   Future<void> _write(File file, Uint8List bytes, {required bool Function() isWanted}) async {

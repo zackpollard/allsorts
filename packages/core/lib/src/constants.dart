@@ -4,6 +4,18 @@ const minimumServerVersion = (major: 10, minor: 11);
 const defaultHttpPort = 8096;
 const connectAttemptTimeout = Duration(seconds: 6);
 
+/// A question that takes longer than this may never be answered, so the other addresses of the server are tried.
+const addressDoubtDelay = Duration(seconds: 2);
+
+/// How long a question that got no answer waits for another address. The server may be gone altogether.
+const otherAddressLimit = Duration(seconds: 2);
+
+/// How much later than another one an address at home may answer and still be used.
+const betterAddressHeadStart = Duration(milliseconds: 300);
+
+/// The same for the address in use. The server may only be busy.
+const sureAddressHeadStart = Duration(seconds: 1);
+
 /// Whoever comes to the device after this long may be someone else. Opening an app again that was out of sight is
 /// nearly the same as starting it, which always takes the PIN.
 const visitLimit = Duration(minutes: 10);
@@ -129,6 +141,10 @@ const openingLimit = Duration(minutes: 3);
 
 /// How long the next channel waits for the server to be done with the last one.
 const tunerReturnLimit = Duration(seconds: 3);
+
+/// The same after the line broke. The server then ends what it was sending by itself, and what is opened before it is
+/// done with that ends as well.
+const brokenTunerReturnLimit = Duration(seconds: 10);
 
 /// How often to look how far the server is with a video that is still being made. More often while it catches up.
 const growingListLifetime = Duration(seconds: 10);

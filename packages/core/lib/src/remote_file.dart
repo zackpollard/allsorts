@@ -2,6 +2,8 @@ import 'dart:collection';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import 'constants.dart';
 import 'ports.dart';
 
@@ -26,20 +28,21 @@ abstract interface class ByteSource {
 /// A file on the server, fetched only where it is needed. Remembers what it read last, because
 /// files are read in many small steps close together.
 class RemoteFile implements ByteSource {
-  RemoteFile._(this._reader, this._uri, this._authorization);
+  RemoteFile._(this._reader, this._client, this._address);
 
   final FileReader _reader;
-  final Uri _uri;
-  final String _authorization;
+  final JellyfinClient _client;
+  final Uri Function() _address;
   final _blocks = LinkedHashMap<int, Uint8List>();
   Uint8List? _whole;
 
   @override
   late final int length;
 
-  static Future<RemoteFile> open(FileReader reader, Uri uri, {required String authorization}) async {
-    final file = RemoteFile._(reader, uri, authorization);
-    final first = await reader.read(uri, authorization: authorization, start: 0, end: fileBlockBytes);
+  /// The one at [address], which is asked for every time because the server of [client] may have several.
+  static Future<RemoteFile> open(FileReader reader, Uri Function() address, {required JellyfinClient client}) async {
+    final file = RemoteFile._(reader, client, address);
+    final first = await file._ask(0, fileBlockBytes);
     file.length = first.total;
     if (!file._keepWhole(first)) {
       file._split(first, 0, min(first.total, first.bytes.length)).forEach(file._remember);
@@ -90,8 +93,11 @@ class RemoteFile implements ByteSource {
     return result.takeBytes();
   }
 
+  Future<FilePart> _ask(int start, int end) =>
+      _client.route.reach(() => _reader.read(_address(), authorization: _client.authorization, start: start, end: end));
+
   Future<FilePart> _fetch(int start, int end) async {
-    final part = await _reader.read(_uri, authorization: _authorization, start: start, end: end);
+    final part = await _ask(start, end);
     if (part.start > start || part.start + part.bytes.length < end) {
       throw DamagedFile('Got ${part.bytes.length} bytes for $start to $end');
     }

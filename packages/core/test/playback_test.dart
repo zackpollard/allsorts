@@ -193,6 +193,7 @@ class TestContext {
     PlayerTurns? turns,
     OpenStreams? streams,
     String address = 'http://server',
+    ServerRoute? route,
     this.relay,
     PlaybackCapabilities capabilities = testCapabilities,
     Map<String, Object?> video = const {'Codec': 'h264'},
@@ -251,7 +252,7 @@ class TestContext {
         ],
       },
     });
-    final client = server.client(address: address);
+    final client = server.client(address: address, route: route);
     sut = Playback(
       client: client,
       player: player,

@@ -30,7 +30,12 @@ class Services {
     shownRanges = ShownRanges(platform.store, software: software);
     refusedFiles = RefusedFiles(platform.store, software: software);
     idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
-    accounts = AccountStore(platform.store, isAskingWho: () => preferences.isAskingWho.value, now: clock.steadyNow);
+    accounts = AccountStore(
+      platform.store,
+      isAskingWho: () => preferences.isAskingWho.value,
+      now: clock.steadyNow,
+      check: connector.check,
+    )..lookAround();
     _servers = _findServers();
     _noteSecrets();
     accounts.all.listen((_) {
@@ -55,7 +60,11 @@ class Services {
   final ApiSocketConnector socketConnector;
   final FileReader files;
   late final clock = AppClock(platform.clock);
-  late final PictureStore pictures = platform.openPictures(now);
+  late final connector = ServerConnector(transport, logger);
+  late final PictureStore pictures = platform.openPictures(
+    now,
+    addressesOf: (serverId) => accounts.addressesOf(serverId),
+  );
   final playerTurns = PlayerTurns();
   final openStreams = OpenStreams();
   final _checking = <String>{};
@@ -64,7 +73,8 @@ class Services {
   late Set<String> _servers;
 
   /// Of everyone since the start, because what someone asked for may still fail after they have left.
-  final _secrets = <({String host, String? token})>{};
+  final _hosts = <String>{};
+  final _tokens = <String?>{};
   late final AccountStore accounts;
   late final DevicePreferences preferences;
   late final ShownRanges shownRanges;
@@ -84,19 +94,19 @@ class Services {
 
   void _noteSecrets() {
     for (final account in accounts.all.value) {
-      _secrets.add((host: account.baseUrl.host, token: account.token));
+      _tokens.add(account.token);
       if (requestsStore.addressOf(account.serverId) case final url?) {
-        _secrets.add((host: url.host, token: requestsStore.cookieOf(account.id, url: url)));
+        _hosts.add(url.host);
+        _tokens.add(requestsStore.cookieOf(account.id, url: url));
       }
     }
   }
 
   /// Reports are passed on, and where someone lives on the network is their business too.
   Map<Pattern, String> _findSecrets() => {
-    for (final (:host, :token) in _secrets) ...{
+    for (final token in _tokens)
       if (token != null && token.isNotEmpty) token: '…',
-      serverNamed(host): 'server',
-    },
+    for (final host in {..._hosts, ...accounts.hosts}) serverNamed(host): 'server',
   };
 
   Set<String> _findServers() => {for (final account in accounts.all.value) account.serverId};
@@ -123,6 +133,10 @@ class Services {
     return idle.touch() || isAsking;
   }
 
+  /// Asks the server of [account], wherever it is, in their name.
+  JellyfinClient clientOf(Account account) =>
+      createClient(accounts.addressesOf(account.serverId)!, token: account.token);
+
   /// How [account] wants to read. Null when nobody is signed in, which leaves it to the TV.
   ReadingPreferences? readingOf(Account? account) =>
       account == null ? null : ReadingPreferences(platform.store, account.id);
@@ -131,7 +145,7 @@ class Services {
   /// back what it opened, which can take minutes for a channel that nobody waited for.
   Future<void> signOut(Account account) async {
     if (!account.isSignedOut) {
-      final client = createClient(account.baseUrl, token: account.token);
+      final client = clientOf(account);
       unawaited(
         openStreams
             .whenReturned(account.token)
@@ -152,7 +166,7 @@ class Services {
     }
 
     try {
-      if (await _isRefused(account, token)) {
+      if (await _isRefused(account)) {
         toasts.show(Toast(t('signed_out_by_server', {'name': account.userName}), icon: AppIcons.signOut));
         await accounts.expire(token);
       }
@@ -164,8 +178,8 @@ class Services {
   }
 
   /// Something else may have taken over the address, and nobody has signed in there. So this also asks who answers.
-  Future<bool> _isRefused(Account account, String token) async {
-    final client = createClient(account.baseUrl, token: token);
+  Future<bool> _isRefused(Account account) async {
+    final client = clientOf(account);
     try {
       await client.user.getCurrentUser();
       return false;

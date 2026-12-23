@@ -31,12 +31,13 @@ class FakeServer implements ApiTransport {
       if (method != 'GET') '$method ${uri.path}',
   ];
 
-  JellyfinClient client({String? token = 'token', String address = 'http://server'}) => JellyfinClient(
-    route: OneAddress(Uri.parse(address)),
-    identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
-    transport: this,
-    token: token,
-  );
+  JellyfinClient client({String? token = 'token', String address = 'http://server', ServerRoute? route}) =>
+      JellyfinClient(
+        route: route ?? OneAddress(Uri.parse(address)),
+        identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
+        transport: this,
+        token: token,
+      );
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {

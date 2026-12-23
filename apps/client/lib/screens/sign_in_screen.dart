@@ -33,7 +33,7 @@ class _SignInScreenState extends State<SignInScreen> {
   late final Services _services = ServicesScope.of(context);
   late final SignIn _signIn = SignIn(
     server: widget.server,
-    client: _services.createClient(widget.server.baseUrl),
+    client: _services.createClient(OneAddress(widget.server.baseUrl)),
     accounts: _services.accounts,
   );
   late List<UserDto> _people = [?_returning];

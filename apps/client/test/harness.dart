@@ -226,7 +226,10 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   final pictures = FakePictures();
 
   @override
-  PictureStore openPictures(DateTime Function() now) => pictures;
+  PictureStore openPictures(
+    DateTime Function() now, {
+    required KnownAddresses? Function(String serverId) addressesOf,
+  }) => pictures;
 
   @override
   final FakePlayer player = FakePlayer();
@@ -407,13 +410,16 @@ class TestContext {
     transport: server,
     socketConnector: socket,
     files: server,
-    createClient: (baseUrl, {token}) => JellyfinClient(
-      route: OneAddress(baseUrl),
+    createClient: (route, {token}) => JellyfinClient(
+      route: route,
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
       transport: server,
       token: token,
     ),
   );
+
+  /// Where the server of whoever is signed in is taken to be.
+  String get serverAddress => '${services.accounts.addressesOf('s1')?.address}';
 
   Future<void> start({bool isSignedIn = true}) async {
     tester.view
@@ -425,14 +431,8 @@ class TestContext {
     await tester.runAsync(loadRealText);
     if (isSignedIn) {
       await services.accounts.signIn(
-        Account(
-          serverId: 's1',
-          serverName: 'Home',
-          baseUrl: Uri.parse('http://server'),
-          userId: 'u1',
-          userName: 'Zed',
-          token: 't1',
-        ),
+        Account(serverId: 's1', serverName: 'Home', userId: 'u1', userName: 'Zed', token: 't1'),
+        address: Uri.parse('http://server'),
       );
     }
     await tester.pumpWidget(ClientApp(services: services));

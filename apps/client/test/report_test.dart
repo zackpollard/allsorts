@@ -17,10 +17,7 @@ void main() {
     });
     await ctx.start();
     ctx.journal.add('No answer from http://nas:8096');
-    await ctx.services.accounts.update(
-      ctx.session.account,
-      (known) => known.copyWith(baseUrl: Uri.parse('http://nas:8096')),
-    );
+    ctx.services.accounts.addressesOf('s1')!.moveTo(Uri.parse('http://nas:8096'));
     ctx.journal.add('Loading failed for t1, address = nas');
     await ctx.openSettings('About Allsorts');
 
@@ -48,10 +45,7 @@ void main() {
   testWidgets('a report does not name a server that everyone has left', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
-    await ctx.services.accounts.update(
-      ctx.session.account,
-      (known) => known.copyWith(baseUrl: Uri.parse('http://films.example.org')),
-    );
+    ctx.services.accounts.addressesOf('s1')!.moveTo(Uri.parse('http://films.example.org'));
 
     await ctx.session.signOut();
     ctx.journal.add('Server did not end the session: address = films.example.org, t1');

@@ -56,6 +56,14 @@ class ServerConnector {
     throw ConnectException(failure);
   }
 
+  /// Asks whether the server with this [id] answers at [address] itself. Returns why not, or null when it does.
+  Future<ServerUnreachable?> check(Uri address, {required String id}) async => switch (await _attempt(address)) {
+    (final ServerInfo info, _) when info.id == id && info.baseUrl == address => null,
+    (_, ConnectFailure.clockUnset) => const CertificateNotTrusted('', isClockUnset: true),
+    (_, ConnectFailure.notTrusted) => const CertificateNotTrusted(''),
+    _ => const ServerUnreachable('Not at this address', wasHeard: false),
+  };
+
   Future<(ServerInfo?, ConnectFailure?)> _attempt(Uri baseUrl) async {
     final uri = baseUrl.replace(path: '${baseUrl.path}$_infoPath');
     final ApiResponse response;

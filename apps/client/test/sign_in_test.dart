@@ -101,11 +101,11 @@ void main() {
 
       await ctx.press([select]);
       expect(find.text('It answers at http://10.0.0.9:8096 now.'), findsOneWidget);
-      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://server');
+      expect(ctx.serverAddress, 'http://server');
       await ctx.shoot('server_moved');
       await ctx.press([select]);
 
-      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://10.0.0.9:8096');
+      expect(ctx.serverAddress, 'http://10.0.0.9:8096');
       expect(find.byType(SignInScreen), findsOneWidget);
       await ctx.finish();
     });
@@ -123,7 +123,7 @@ void main() {
       ctx.server.answers['GET /System/Info/Public'] = _newInfo();
       await ctx.enter('3');
 
-      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://server23');
+      expect(ctx.serverAddress, 'http://server23');
       expect(find.byType(SignInScreen), findsOneWidget);
       await ctx.finish();
     });
@@ -139,7 +139,7 @@ void main() {
 
       await ctx.press([right, select, select]);
 
-      expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://10.0.0.9:8096');
+      expect(ctx.serverAddress, 'http://10.0.0.9:8096');
       expect(ctx.server.to('/UserViews').last.uri.host, '10.0.0.9');
       await ctx.finish();
     });
@@ -158,11 +158,12 @@ void main() {
       await ctx.press([select]);
       await ctx.press([select]);
       expect(find.byType(SignInScreen), findsOneWidget);
-      expect('${ctx.services.accounts.all.value.single.baseUrl}', 'http://10.0.0.9:8096');
+      expect(ctx.serverAddress, 'http://10.0.0.9:8096');
+      await ctx.back();
       await ctx.back();
 
       expect(find.byType(HomeShell), findsOneWidget);
-      expect('${ctx.session.account.baseUrl}', 'http://10.0.0.9:8096');
+      expect(ctx.session.client.baseUrl.host, '10.0.0.9');
       await ctx.finish();
     });
 

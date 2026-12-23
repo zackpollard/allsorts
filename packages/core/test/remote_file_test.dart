@@ -7,12 +7,12 @@ import 'package:test/test.dart';
 import 'fakes.dart';
 
 void main() {
-  final uri = Uri.parse('http://server/Items/b1/File');
   final bytes = Uint8List.fromList([for (var i = 0; i < fileBlockBytes * 5 + 10; i++) i % 251]);
 
   Future<(RemoteFile, FakeFiles)> newSut({bool isWhole = false}) async {
     final files = FakeFiles({'b1': bytes}, isWhole: isWhole);
-    return (await RemoteFile.open(files, uri, authorization: ''), files);
+    final client = FakeServer().client();
+    return (await RemoteFile.open(files, () => client.resolve('/Items/b1/File'), client: client), files);
   }
 
   test('asks once for places close together', () async {

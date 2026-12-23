@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:client/platform/shared/disk_pictures.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 void main() {
   late Directory folder;
@@ -39,8 +41,14 @@ void main() {
     folder.deleteSync(recursive: true);
   });
 
-  DiskPictures newSut({int limit = 10000, DateTime Function()? at}) {
-    final sut = DiskPictures(folder, now: at ?? () => now, limit: limit, tidyDelay: Duration.zero);
+  DiskPictures newSut({int limit = 10000, DateTime Function()? at, KnownAddresses? addresses}) {
+    final sut = DiskPictures(
+      folder,
+      now: at ?? () => now,
+      addressesOf: (_) => addresses,
+      limit: limit,
+      tidyDelay: Duration.zero,
+    );
     suts.add(sut);
     return sut;
   }
@@ -59,6 +67,20 @@ void main() {
     expect(requests.map((uri) => '$uri'), ['/a?tag=1', '/a?tag=2']);
   });
 
+  test('asks where the server is by now', () async {
+    final here = Uri.parse('http://127.0.0.1:${server.port}');
+    final gone = Uri.parse('http://10.0.0.2:8096');
+    final sut = newSut(
+      addresses: KnownAddresses([
+        gone,
+        here,
+      ], check: (address) async => address == here ? null : const ServerUnreachable('')),
+    );
+
+    expect(await sut.load(gone.replace(path: 'abc'), serverId: 's'), hasLength(100));
+    expect(requests.map((uri) => '$uri'), ['/abc']);
+  });
+
   test('says what went wrong, and keeps nothing of it', () async {
     final sut = newSut();
     final gone = at('b');
@@ -68,7 +90,7 @@ void main() {
       throwsA(isA<NetworkImageLoadException>().having((error) => error.statusCode, 'statusCode', 404)),
     );
     await server.close(force: true);
-    await expectLater(sut.load(gone, serverId: 's'), throwsA(isA<IOException>()));
+    await expectLater(sut.load(gone, serverId: 's'), throwsA(isA<ServerUnreachable>()));
     await settle();
 
     expect(files(), isEmpty);

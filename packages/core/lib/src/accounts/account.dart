@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../observable.dart';
 import '../ports.dart';
+import 'known_addresses.dart';
 import 'server_connector.dart';
 
 class Account {
   const Account({
     required this.serverId,
     required this.serverName,
-    required this.baseUrl,
     required this.userId,
     required this.userName,
     required this.token,
@@ -20,7 +23,6 @@ class Account {
   Account.fromJson(Map<String, Object?> json)
     : serverId = json['serverId']! as String,
       serverName = json['serverName']! as String,
-      baseUrl = Uri.parse(json['baseUrl']! as String),
       userId = json['userId']! as String,
       userName = json['userName']! as String,
       token = json['token'] as String?,
@@ -29,7 +31,6 @@ class Account {
 
   final String serverId;
   final String serverName;
-  final Uri baseUrl;
   final String userId;
   final String userName;
 
@@ -49,7 +50,6 @@ class Account {
 
   Account copyWith({
     String? serverName,
-    Uri? baseUrl,
     String? userName,
     String? Function()? token,
     String? Function()? imageTag,
@@ -57,7 +57,6 @@ class Account {
   }) => Account(
     serverId: serverId,
     serverName: serverName ?? this.serverName,
-    baseUrl: baseUrl ?? this.baseUrl,
     userId: userId,
     userName: userName ?? this.userName,
     token: token == null ? this.token : token(),
@@ -68,7 +67,6 @@ class Account {
   Map<String, Object> toJson() => {
     'serverId': serverId,
     'serverName': serverName,
-    'baseUrl': '$baseUrl',
     'userId': userId,
     'userName': userName,
     'token': ?token,
@@ -82,9 +80,15 @@ enum Absence { outOfSight, idle }
 
 /// The people signed in on this device, and who is using it now.
 class AccountStore {
-  AccountStore(this._store, {bool Function()? isAskingWho, DateTime Function() now = DateTime.now})
-    : _isAskingWho = isAskingWho ?? (() => false),
-      _now = now {
+  /// [check] asks whether the server with an ID answers at an address, see [KnownAddresses].
+  AccountStore(
+    this._store, {
+    bool Function()? isAskingWho,
+    DateTime Function() now = DateTime.now,
+    Future<ServerUnreachable?> Function(Uri address, {required String id})? check,
+  }) : _isAskingWho = isAskingWho ?? (() => false),
+       _now = now,
+       _check = check ?? ((_, {required id}) async => const ServerUnreachable('Nobody to ask')) {
     all = Observable(_readAccounts());
     final last = this.last;
     final needsAnswer = last != null && (last.isSignedOut || last.pin != null || _isOneOfSeveral);
@@ -97,6 +101,13 @@ class AccountStore {
   final KeyValueStore _store;
   final bool Function() _isAskingWho;
   final DateTime Function() _now;
+  final Future<ServerUnreachable?> Function(Uri address, {required String id}) _check;
+
+  /// Those of each server, by its ID. They are the same for everyone here.
+  final _addresses = <String, KnownAddresses>{};
+
+  /// Where servers are or were since the start, also those that nobody uses any more.
+  final hosts = <String>{};
   final active = Observable<Account?>(null);
   late final Observable<List<Account>> all;
 
@@ -116,23 +127,31 @@ class AccountStore {
   /// Who used the app most recently, if they are still signed in. Else the only one there is.
   Account? get last => find(_store.read(_lastKey)) ?? (all.value.length == 1 ? all.value.single : null);
 
+  /// The way to the server of someone. Null when nobody here is signed in on it any more.
+  KnownAddresses? addressesOf(String serverId) => _addresses[serverId];
+
   Account? find(String? id) => all.value.where((account) => account.id == id).firstOrNull;
 
-  /// Replaces an earlier sign-in of the same person, whose token the server has revoked.
+  /// Replaces an earlier sign-in of the same person, whose token the server has revoked. The server answered at
+  /// [address], which from now on is one of its addresses for everyone here. A secure one stays, though.
   ///
   /// [isProven] says a password or an approved code showed who this is, which lets them in without
   /// their PIN. It also clears a PIN they forgot, unless they are here because the server signed them
   /// out. Anyone can sign in without a password, so then the PIN is asked for.
-  Future<void> signIn(Account account, {bool isProven = false}) {
+  Future<void> signIn(Account account, {required Uri address, bool isProven = false}) {
     final known = find(account.id);
     final hasForgotten = isProven && !(known?.isSignedOut ?? false);
     final kept = hasForgotten ? account : account.copyWith(pin: () => known?.pin);
+    final addresses = _addresses[account.serverId] ?? _open(account.serverId, [address]);
+    if (address.isScheme('https') || !(addresses.onHostOf(address)?.isScheme('https') ?? false)) {
+      addresses.add(address);
+    }
     all.value = List.unmodifiable([
       for (final other in all.value) other.id == account.id ? kept : other,
       if (known == null) kept,
     ]);
     active.value = isProven || kept.pin == null ? kept : null;
-    return Future.wait([_store.write(_accountsKey, jsonEncode(all.value)), _store.write(_lastKey, kept.id)]);
+    return Future.wait([_save(), _store.write(_lastKey, kept.id)]);
   }
 
   /// Null asks who is watching. Ignores someone who was signed out while they entered their PIN.
@@ -211,18 +230,18 @@ class AccountStore {
   Future<void> expire(String token) =>
       _setAll([for (final other in all.value) other.token == token ? other.copyWith(token: () => null) : other]);
 
-  /// Everyone on [server] reaches it at its new address from now on. Whoever is watching only does after [startOver],
-  /// because that takes the screens with it.
-  Future<void> moveServer(ServerInfo server) => _setAll([
-    for (final other in all.value)
-      other.serverId == server.id ? other.copyWith(serverName: server.name, baseUrl: server.baseUrl) : other,
-  ]);
+  /// Everyone on [server] reaches it at its new address from now on.
+  Future<void> moveServer(ServerInfo server) {
+    _addresses[server.id]?.moveTo(server.baseUrl);
+    return _setAll([
+      for (final other in all.value) other.serverId == server.id ? other.copyWith(serverName: server.name) : other,
+    ]);
+  }
 
-  /// Lets whoever is watching go to where their server is now, if it has moved.
-  void startOver() {
-    final known = find(active.value?.id);
-    if (known?.baseUrl != active.value?.baseUrl) {
-      active.value = known;
+  /// This device may have been taken elsewhere, where other addresses lead to the servers.
+  void lookAround() {
+    for (final addresses in _addresses.values) {
+      addresses.lookAround();
     }
   }
 
@@ -239,16 +258,60 @@ class AccountStore {
     if (known?.token != active.value?.token) {
       active.value = (known?.isSignedOut ?? true) ? null : known;
     }
-    return _store.write(_accountsKey, jsonEncode(accounts));
+    final servers = {for (final account in accounts) account.serverId};
+    _addresses.removeWhere((id, _) => !servers.contains(id));
+    return _save();
   }
+
+  /// The one in use goes by the name it had when there was only one.
+  Future<void> _save() => _store.write(
+    _accountsKey,
+    jsonEncode([
+      for (final account in all.value)
+        {...account.toJson(), ..._writeAddresses(_addresses[account.serverId]!.all.value)},
+    ]),
+  );
+
+  static Map<String, Object> _writeAddresses(List<Uri> addresses) => {
+    'baseUrl': '${addresses.first}',
+    if (addresses.length > 1) 'otherUrls': [for (final address in addresses.skip(1)) '$address'],
+  };
+
+  static List<Uri> _readAddresses(Map<String, Object?> json) => [
+    for (final address in [json['baseUrl'], ...?json['otherUrls'] as List<Object?>?]) Uri.parse(address! as String),
+  ];
 
   List<Account> _readAccounts() {
     try {
-      final stored = jsonDecode(_store.read(_accountsKey) ?? '[]') as List<Object?>;
-      return List.unmodifiable([for (final json in stored) Account.fromJson(json! as Map<String, Object?>)]);
+      final last = _store.read(_lastKey);
+      final accounts = <Account>[];
+      final addresses = <String, List<Uri>>{};
+      for (final stored in jsonDecode(_store.read(_accountsKey) ?? '[]') as List<Object?>) {
+        final json = stored! as Map<String, Object?>;
+        final account = Account.fromJson(json);
+        accounts.add(account);
+        // Before servers had several addresses, everyone had one of their own. The one used last counts.
+        final known = addresses[account.serverId] ??= [];
+        known.insertAll(account.id == last ? 0 : known.length, _readAddresses(json));
+      }
+      addresses.forEach(_open);
+      return List.unmodifiable(accounts);
     } on Object {
       // Settings cut short by a power loss: signing in again beats never starting.
       return const [];
     }
+  }
+
+  KnownAddresses _open(String serverId, List<Uri> addresses) {
+    final known = KnownAddresses(addresses, check: (address) => _check(address, id: serverId));
+    _addresses[serverId] = known;
+    void note(List<Uri> all) => hosts.addAll(all.map((address) => address.host));
+    note(addresses);
+    known.all.listen((all) {
+      note(all);
+      // If this cannot be kept, it only takes a moment longer to find the server next time.
+      unawaited(_save().onError<Exception>((_, _) {}));
+    });
+    return known;
   }
 }

@@ -69,6 +69,7 @@ class _AloneTransport implements ApiTransport {
 ///
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
 /// CHOICES="display_size=largest" are settings of the person, by the names they are kept under.
+/// OTHER=<address> is one more where the server can be reached.
 /// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
@@ -85,10 +86,11 @@ void main() {
     final environment = Platform.environment;
     final state = jsonDecode(File('${environment['SERVER']}/server.json').readAsStringSync()) as Map<String, Object?>;
     final baseUrl = Uri.parse(state['url']! as String);
+    final route = OneAddress(baseUrl);
     // The server signs out whoever was there before with the same ID, such as another run at the same time.
     final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
     final ApiTransport transport = environment['FOLLOW'] == null ? _AloneTransport(IoTransport()) : IoTransport();
-    final client = JellyfinClient(route: OneAddress(baseUrl), identity: identity, transport: transport);
+    final client = JellyfinClient(route: route, identity: identity, transport: transport);
 
     tester.view
       ..physicalSize = const Size(1920, 1080)
@@ -108,8 +110,8 @@ void main() {
       transport: transport,
       socketConnector: IoSocketConnector(),
       files: HttpFileReader(),
-      createClient: (baseUrl, {token}) => JellyfinClient(
-        route: OneAddress(baseUrl),
+      createClient: (route, {token}) => JellyfinClient(
+        route: route,
         identity: identity,
         token: token,
         transport: SignedInTransport(transport, onRefused: () => unawaited(services.checkSignIn(token ?? ''))),
@@ -118,7 +120,6 @@ void main() {
     final account = Account(
       serverId: signedIn.serverId!,
       serverName: 'Test server',
-      baseUrl: baseUrl,
       userId: signedIn.user!.id!,
       userName: person,
       token: signedIn.accessToken!,
@@ -130,7 +131,10 @@ void main() {
     if (state[environment['SEERR'] ?? 'seerr'] case {'url': final String url}) {
       await services.requestsStore.setAddress(account.serverId, Uri.parse(url));
     }
-    await services.accounts.signIn(account);
+    await services.accounts.signIn(account, address: baseUrl);
+    if (environment['OTHER'] case final String other) {
+      services.accounts.addressesOf(account.serverId)!.add(Uri.parse(other));
+    }
     LicenseRegistry.addLicense(readOwnLicences);
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: services));
@@ -156,7 +160,7 @@ void main() {
             OutsideKind.film => BaseItemDto.of(id: rest.first, type: BaseItemKind.movie),
             OutsideKind.series => BaseItemDto.of(id: rest.first, type: BaseItemKind.series),
             OutsideKind.person => BaseItemDto.of(id: rest.first, type: BaseItemKind.person),
-            _ => await services.createClient(baseUrl, token: signedIn.accessToken).library.getItem(itemId: rest.first),
+            _ => await services.createClient(route, token: signedIn.accessToken).library.getItem(itemId: rest.first),
           };
           openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), item);
           await wait(2);
@@ -198,7 +202,7 @@ void main() {
     await wait(lastReportLimit.inSeconds.toDouble());
     // Refused when it was signing out that was looked at.
     await services
-        .createClient(baseUrl, token: signedIn.accessToken)
+        .createClient(route, token: signedIn.accessToken)
         .session
         .reportSessionEnded()
         .onError<RequestRejected>((_, _) {});

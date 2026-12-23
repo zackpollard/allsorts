@@ -33,9 +33,12 @@ List<Uri> addressCandidates(String input, {int port = defaultHttpPort}) {
       : [address('https'), address('http', port), address('http')];
 }
 
+/// Whether an address only leads somewhere at home, as far as it shows.
+bool isHomeAddress(Uri address) =>
+    address.host.contains(':') ? RegExp('^(::1|fe[89ab]|f[cd])').hasMatch(address.host) : _isLocal(address.host);
+
 bool _isLocal(String host) =>
     !host.contains('.') ||
-    host.endsWith('.local') ||
-    host.endsWith('.lan') ||
+    RegExp(r'\.(local|lan|home|internal|localdomain|home\.arpa)$').hasMatch(host) ||
     host.contains(':') ||
-    RegExp(r'^(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.[\d.]+$').hasMatch(host);
+    RegExp(r'^(10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))\.[\d.]+$').hasMatch(host);

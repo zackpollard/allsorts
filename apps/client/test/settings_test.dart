@@ -382,8 +382,8 @@ void main() {
       await ctx.choose('Server address');
       await ctx.enter('2');
 
-      expect('${ctx.services.accounts.active.value?.baseUrl}', 'http://server2');
-      expect(ctx.server.to('/UserViews').last.uri.host, 'server2');
+      expect(ctx.serverAddress, 'http://server2');
+      expect(ctx.server.to('/System/Endpoint').last.uri.host, 'server2');
       await ctx.finish();
     });
   });

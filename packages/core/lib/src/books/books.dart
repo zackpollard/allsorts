@@ -66,7 +66,7 @@ class Books {
       throw BookException(BookProblem.unsupported, 'No reader for "${item.fileExtension}"');
     }
 
-    final file = await RemoteFile.open(_files, _addressOf(item), authorization: _client.authorization);
+    final file = await RemoteFile.open(_files, () => _addressOf(item), client: _client);
     final start = await file.read(0, file.length < _markLength ? file.length : _markLength);
     if (!ZipArchive.isZip(start)) {
       throw BookException(isText ? BookProblem.damaged : BookProblem.unsupported, 'Not a zip file');
