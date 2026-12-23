@@ -21,6 +21,7 @@ private const val REPEAT_MS = 100
 class MainActivity : FlutterActivity() {
     private var lastPress = 0L
     private lateinit var sound: Sound
+    private lateinit var controls: Controls
 
     override fun getRenderMode() = FLUTTER_IS
 
@@ -35,6 +36,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(engine)
         Device(this).answerOn(engine.dartExecutor.binaryMessenger)
         sound = Sound(this, engine.dartExecutor.binaryMessenger)
+        controls = Controls(this, engine.dartExecutor.binaryMessenger)
+    }
+
+    override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        super.cleanUpFlutterEngine(engine)
+        controls.end()
     }
 
     /** Out of sight nothing plays, and nobody is left to wait for the end of a call. */

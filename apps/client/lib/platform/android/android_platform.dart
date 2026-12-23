@@ -12,6 +12,7 @@ import '../shared/linux_clock.dart';
 import '../shared/missing_player.dart';
 import '../shared/playlist_relay.dart';
 import 'android_capabilities.dart';
+import 'android_controls.dart';
 import 'android_device.dart';
 import 'android_sound.dart';
 import 'claiming_player.dart';
@@ -97,9 +98,8 @@ class AndroidPlatform implements ClientPlatform {
   @override
   OtherApps? get otherApps => null;
 
-  /// Nothing plays yet that they could show.
   @override
-  MediaControls? get mediaControls => null;
+  final MediaControls mediaControls = AndroidControls();
 
   @override
   Observable<bool>? get hasSoundOutput => null;
