@@ -182,6 +182,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('show how far one that runs is, while nobody touches anything', (tester) async {
+      final server = LiveTvServer(tester)..record();
+      final ctx = await server.open(tab: LiveTvTab.recordings);
+      double progress() => tester.widget<ProgressLine>(find.byType(ProgressLine)).progress;
+      expect(progress(), closeTo(10 / 60, 0.01));
+
+      await ctx.settle(const Duration(minutes: 4));
+
+      expect(progress(), closeTo(14 / 60, 0.02));
+      await ctx.finish();
+    });
+
     testWidgets('select plays one that runs from its start', (tester) async {
       final ctx = await newServer(tester).open(tab: LiveTvTab.recordings);
 

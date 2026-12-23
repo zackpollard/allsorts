@@ -35,7 +35,7 @@ class _LiveShelvesState extends State<LiveShelves> {
       liveTv.revision.listen((_) => unawaited(_shelves.load())),
       library.revision.listen((_) => unawaited(_shelves.refresh(library.change))),
     ];
-    _clock = Timer.periodic(programmeTick, (_) => setState(() => unawaited(_shelves.renewProgrammes(liveTv.now()))));
+    _clock = Timer.periodic(programmeTick, (_) => unawaited(_shelves.renewProgrammes(liveTv.now())));
   }
 
   @override

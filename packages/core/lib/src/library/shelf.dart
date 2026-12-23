@@ -194,13 +194,15 @@ class Shelf {
     }
   }
 
-  /// Whether something in it was on TV when it loaded, and no longer is.
-  bool isOutdatedAt(DateTime now) => switch (kind) {
-    ShelfKind.onNow ||
-    ShelfKind.programmes ||
-    ShelfKind.recordings => items.value?.any((item) => item.endDate?.isBefore(now) ?? false) ?? false,
+  /// Whether it holds what is on TV, which moves on while nobody touches anything.
+  bool get isOnAir => switch (kind) {
+    ShelfKind.onNow || ShelfKind.programmes || ShelfKind.recordings => true,
     _ => false,
   };
+
+  /// Whether something in it was on TV when it loaded, and no longer is.
+  bool isOutdatedAt(DateTime now) =>
+      isOnAir && (items.value?.any((item) => item.endDate?.isBefore(now) ?? false) ?? false);
 
   bool _isConcernedBy(LibraryChange change) {
     final isShown = change.isAbout(items.value ?? const []);

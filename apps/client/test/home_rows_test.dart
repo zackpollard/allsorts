@@ -1,3 +1,4 @@
+import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_view.dart';
@@ -5,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
-import 'home_view_test.dart' show highlighted;
+import 'home_view_test.dart' show highlighted, newSections;
 
 /// A home screen with a row for each of these libraries, `lib1` and on.
 Map<String, Object?> newLibraries(int count) => {
@@ -41,6 +42,37 @@ void main() {
     }
 
     expect(highlighted(tester), 'Film 1');
+    await ctx.finish();
+  });
+
+  testWidgets('only the row with what is on follows the clock', (tester) async {
+    final now = tester.binding.clock.now();
+    String at(int minutes) => now.add(Duration(minutes: minutes)).toUtc().toIso8601String();
+    final ctx = TestContext(tester, {
+      ...newLibraries(3),
+      'GET /DisplayPreferences/usersettings': newSections(const ['livetv', 'latestmedia']),
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Policy': {'EnableLiveTvAccess': true},
+      },
+      'GET /LiveTv/Programs/Recommended': newPage([
+        {'Id': 'p', 'Name': 'News', 'Type': 'Program', 'StartDate': at(-15), 'EndDate': at(15)},
+      ]),
+    });
+    await ctx.start();
+    double progress() => tester.widget<ProgressLine>(find.byType(ProgressLine)).progress;
+    expect(progress(), closeTo(0.5, 0.01));
+
+    final others = await countBuilt<ShelfRow>(() async {
+      for (var i = 0; i < 8; i++) {
+        // Without a word from the server the line counts as lost, and everything is asked for again.
+        ctx.socket.emit(SessionMessageType.keepAlive);
+        await ctx.settle(const Duration(seconds: 30));
+      }
+    }, where: (row) => (row.widget as ShelfRow).title != 'On now');
+
+    expect(progress(), closeTo(19 / 30, 0.04));
+    expect(others, 0);
     await ctx.finish();
   });
 
