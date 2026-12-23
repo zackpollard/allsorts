@@ -14,6 +14,7 @@ class StyledFile {
     required this.wrapping,
     required this.isEdgeScaled,
     required this.hasKerning,
+    required this.hasOldColors,
     required List<StyledStyle> styles,
     required this.events,
     required this.fonts,
@@ -28,7 +29,9 @@ class StyledFile {
     }..remove('');
   }
 
-  factory StyledFile.read(Uint8List bytes) => _Reader().read(utf8.decode(bytes, allowMalformed: true));
+  /// [isHd] says whether the video has the colours of HD (BT.709).
+  factory StyledFile.read(Uint8List bytes, {bool isHd = false}) =>
+      _Reader(isHd: isHd).read(utf8.decode(bytes, allowMalformed: true));
 
   /// Size of the canvas that all places and lengths in the file are meant for.
   final int width;
@@ -41,6 +44,9 @@ class StyledFile {
   /// Whether edges, shadows and glows grow with the picture, as letters do. They otherwise count in dots of the video.
   final bool isEdgeScaled;
   final bool hasKerning;
+
+  /// See [readColor].
+  final bool hasOldColors;
 
   /// By their names. Of several with the same one the last counts.
   final Map<String, StyledStyle> _styles;
@@ -213,6 +219,9 @@ const _defaultCanvas = (width: 384, height: 288);
 const styledLimit = 1000000;
 
 class _Reader {
+  _Reader({required this.isHd});
+
+  final bool isHd;
   final _info = <String, String>{};
   final _styles = <StyledStyle>[];
   final _events = <StyledEvent>[];
@@ -262,6 +271,7 @@ class _Reader {
       wrapping: Wrapping.of(_readInt(_info['wrapstyle'])),
       isEdgeScaled: _readFlag('scaledborderandshadow') ?? _hasOwnFields,
       hasKerning: _readFlag('kerning') ?? false,
+      hasOldColors: _hasOldColors,
       styles: _styles,
       events: _events,
       fonts: _fonts,
@@ -285,6 +295,9 @@ class _Reader {
     null => null,
     final value => value.toLowerCase().startsWith('yes') || _readInt(value) > 0,
   };
+
+  /// Files that do not say which colours they mean come from before there were others.
+  bool get _hasOldColors => isHd && const ['', 'tv.601'].contains((_info['ycbcr matrix'] ?? '').toLowerCase());
 
   ({int width, int height}) _findCanvas() {
     final (width, height) = (_readInt(_info['playresx']), _readInt(_info['playresy']));
@@ -375,7 +388,7 @@ class _Reader {
       name: name.isEmpty ? StyledFile.defaultStyle : name,
       family: fields['fontname']?.trimRight() ?? usual.family,
       size: number('fontsize'),
-      colors: [...colors.map(toRgb)],
+      colors: [for (final color in colors) readColor(color, isOld: _hasOldColors)],
       clearness: _isOld
           ? [clearness, clearness, clearness, usual.clearness.last]
           : [for (final color in colors) color >> 24 & 0xFF],
@@ -482,8 +495,23 @@ int mapOldAlignment(int number) {
   };
 }
 
-/// Files have their colours the other way round.
-int toRgb(int color) => (color & 0xFF) << 16 | color & 0xFF00 | color >> 16 & 0xFF;
+/// Turns the colour of a file, which is the other way round, into `0xRRGGBB`.
+///
+/// The first players mixed all colours as DVDs do (BT.601), also into videos in HD, which come out differently. Makers
+/// chose what looked right with that. Without it, what they put over a wall stands out from the wall.
+int readColor(int color, {required bool isOld}) {
+  final (red, green, blue) = (color & 0xFF, color >> 8 & 0xFF, color >> 16 & 0xFF);
+  if (!isOld) {
+    return red << 16 | green << 8 | blue;
+  }
+
+  final light = 0.299 * red + 0.587 * green + 0.114 * blue;
+  final (redder, bluer) = ((red - light) / 1.402, (blue - light) / 1.772);
+  int part(double value) => value.round().clamp(0, 255);
+  return part(light + 1.5748 * redder) << 16 |
+      part(light - 0.4681 * redder - 0.1873 * bluer) << 8 |
+      part(light + 1.8556 * bluer);
+}
 
 final _wholeNumber = RegExp(r'^\s*(?:&[hH]|0[xX])([0-9a-fA-F]+)|^\s*([+-]?\d+)');
 

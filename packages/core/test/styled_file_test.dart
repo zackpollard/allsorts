@@ -58,6 +58,32 @@ void main() {
     expect(style.isDirectionFree, isTrue);
   });
 
+  group('Its colours', () {
+    // Red, green, a brown wall, white and black, as files write them.
+    const written = ['0000FF', '00FF00', '4060C0', 'FFFFFF', '000000'];
+    const kept = [0xFF0000, 0x00FF00, 0xC06040, 0xFFFFFF, 0x000000];
+    const changed = [0xFF1900, 0x00D700, 0xC9673D, 0xFFFFFF, 0x000000];
+    for (final (name, info, isHd, expected) in [
+      ('are turned into those of HD when they are meant for older video', 'YCbCr Matrix: TV.601', true, changed),
+      ('are taken for older ones when nothing is said', 'Title: Signs', true, changed),
+      ('stay as they are with older video', 'YCbCr Matrix: TV.601', false, kept),
+      ('stay as they are when they are for HD', 'YCbCr Matrix: TV.709', true, kept),
+      ('stay as they are when the file says so', 'YCbCr Matrix: None', true, kept),
+    ]) {
+      test(name, () {
+        final file = readStyled(
+          [for (final color in written) '{\\3c&H$color&}x'],
+          info: info,
+          styles: [for (final color in written) 'Style: $color,Arial,40,&H00$color'],
+          isHd: isHd,
+        );
+
+        expect(written.map((name) => file.findStyle(name)!.colors.first), expected);
+        expect(file.events.map((event) => StyledLine(event, file).lookAt(5000).pen.colors[2]), expected);
+      });
+    }
+  });
+
   test('takes the last style of a name, and the usual one for a name that is not there', () {
     final sut = readStyled(
       [newEvent('a', style: 'Twice'), newEvent('b', style: 'Gone')],

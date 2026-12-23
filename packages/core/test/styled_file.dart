@@ -33,8 +33,15 @@ String newEvent(
   String effect = '',
 }) => 'Dialogue: $layer,$start,$end,$style,,$margins,$effect,$text';
 
-StyledFile readStyled(List<String> events, {String info = 'PlayResX: 1280\nPlayResY: 720', List<String>? styles}) =>
-    StyledFile.read(styles == null ? newStyled(events, info: info) : newStyled(events, info: info, styles: styles));
+StyledFile readStyled(
+  List<String> events, {
+  String info = 'PlayResX: 1280\nPlayResY: 720',
+  List<String>? styles,
+  bool isHd = false,
+}) => StyledFile.read(
+  styles == null ? newStyled(events, info: info) : newStyled(events, info: info, styles: styles),
+  isHd: isHd,
+);
 
 /// The line that [text] makes.
 StyledLine readLine(String text, {String info = 'PlayResX: 1280\nPlayResY: 720', String effect = '', String? style}) {

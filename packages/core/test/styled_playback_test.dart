@@ -28,8 +28,9 @@ void main() {
     bool hasFile = true,
     List<Map<String, Object?>> attachments = const [],
     Map<int, Uint8List> fonts = const {},
+    Map<String, Object?> video = const {'Codec': 'h264'},
   }) async {
-    final ctx = TestContext(subtitleLook: look, attachments: attachments);
+    final ctx = TestContext(subtitleLook: look, attachments: attachments, video: video);
     if (hasFile) {
       ctx.files.files[_subtitles] =
           file ?? newStyled(['Hej'], styles: ['Style: Default,First,40', 'Style: B,Second,40']);
@@ -80,6 +81,24 @@ void main() {
 
     expect((await show(ctx))?.file.events, hasLength(2000));
   });
+
+  for (final (name, video, color) in [
+    ('has those of HD', {'ColorSpace': 'bt709'}, 0xFF1900),
+    ('is large and says nothing', {'Width': 1920, 'Height': 800}, 0xFF1900),
+    ('is small and says nothing', {'Width': 720, 'Height': 576}, 0xFF0000),
+    ('has those of HDR', {'Width': 3840, 'Height': 2160, 'ColorSpace': 'bt2020nc'}, 0xFF0000),
+  ]) {
+    test('fits the colours to a video that $name', () async {
+      final ctx = await newPlaying(
+        video: {'Codec': 'h264', ...video},
+        file: newStyled(['Hej'], styles: ['Style: Default,First,40,&H000000FF']),
+      );
+
+      final file = (await show(ctx))!.file;
+
+      expect(file.styleOf(file.events.single).colors.first, color);
+    });
+  }
 
   test('does not fetch them again when they come back on', () async {
     final ctx = await newPlaying();

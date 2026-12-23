@@ -841,7 +841,7 @@ class _Compiler {
   static int _readHex(String text) => int.tryParse(_hex.firstMatch(text)?[1] ?? '', radix: 16)?.toSigned(32) ?? 0;
 
   _Change _compileColor(int index, String? text) {
-    final color = text == null ? null : toRgb(_readHex(text));
+    final color = text == null ? null : readColor(_readHex(text), isOld: _file.hasOldColors);
     return (now, power) {
       final colors = now.pen.colors;
       colors[index] = color == null

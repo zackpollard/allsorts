@@ -49,7 +49,7 @@ class StyledSubtitles {
       client.resolve('/Videos/$itemId/${source.id}/Subtitles/$index/0/Stream.$kind'),
       limit: styledFileBytes,
     );
-    final file = await _readFile(bytes);
+    final file = await _readFile(bytes, isHd: _isHd(source.videoStream));
     if (file.events.isEmpty) {
       throw const DamagedFile('No styled subtitles');
     }
@@ -76,7 +76,14 @@ class StyledSubtitles {
   }
 
   /// By itself, as [client] and [files] cannot be handed to where it is read.
-  static Future<StyledFile> _readFile(Uint8List bytes) => runHeavy(bytes.length, () => StyledFile.read(bytes));
+  static Future<StyledFile> _readFile(Uint8List bytes, {required bool isHd}) =>
+      runHeavy(bytes.length, () => StyledFile.read(bytes, isHd: isHd));
+
+  /// Players go by the size when a video does not say which colours it has.
+  static bool _isHd(MediaStream? video) =>
+      (video?.colorSpace ?? ((video?.width ?? 0) >= 1280 || (video?.height ?? 0) > 576 ? _hdColors : '')) == _hdColors;
+
+  static const _hdColors = 'bt709';
 
   static bool _isFont(MediaAttachment attachment) {
     final kind = '${attachment.mimeType} ${attachment.codec} ${attachment.fileName}'.toLowerCase();
