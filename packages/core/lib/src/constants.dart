@@ -126,8 +126,18 @@ const seekLimit = Duration(seconds: 10);
 const convertedSeekLimit = Duration(seconds: 30);
 
 /// Files that do not say where their pictures start. A player reads around in them until it finds a place, and on a
-/// slow line that takes longer than [seekLimit] each time. What the server makes of them says where everything is.
-const containersWithoutIndex = {'ts', 'mpegts', 'm2ts', 'mpeg', 'mpg', 'vob', 'flv'};
+/// slow line that takes long each time. What the server makes of them says where everything is.
+const containersWithoutIndex = {'ts', 'mpegts', 'm2ts', 'mpeg', 'mpg', 'vob', ...containersReadInOrder};
+
+/// In these a player reads everything from the beginning up to the place it is sent to.
+const containersReadInOrder = {'flv'};
+
+/// How long a seek in one of [containersWithoutIndex] may take before the server is asked to help.
+const lostLimit = Duration(seconds: 5);
+
+/// A seek in one of [containersWithoutIndex] sooner than this after the start is left to the server. By itself the TV's
+/// player takes three times as long on a slow line, and hardly less on a fast one.
+const knownAfter = Duration(seconds: 10);
 
 /// Two versions of a video whose lengths are further apart than this are not the same film.
 const sameCutLimit = Duration(minutes: 1);

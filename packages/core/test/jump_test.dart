@@ -26,6 +26,16 @@ void main() {
       return ctx;
     }
 
+    /// What the server was asked for before each player.
+    List<Delivery> findAsked(TestContext ctx) => [
+      for (final question in ctx.bodies('/Items/item1/PlaybackInfo'))
+        switch (question) {
+          {'EnableDirectPlay': true} => Delivery.original,
+          {'AllowVideoStreamCopy': true} => Delivery.repackaged,
+          _ => Delivery.converted,
+        },
+    ];
+
     void expectRepackaged(TestContext ctx, {required Duration at}) {
       expect(ctx.player.sessions, hasLength(2));
       expect(ctx.player.current.isConverted, isTrue);
@@ -155,6 +165,7 @@ void main() {
         bool canConvert = true,
         bool isServerAway = false,
         UserPolicy? policy,
+        Duration limit = seekLimit,
       }) async {
         final ctx = await play(container: container, codec: codec, canConvert: canConvert, policy: policy);
         ctx.player.current.holdSeek = Completer();
@@ -162,13 +173,13 @@ void main() {
         if (isServerAway) {
           ctx.server.answers['POST /Items/item1/PlaybackInfo'] = const ServerUnreachable('');
         }
-        await ctx.advance(seekLimit, isMoving: false);
+        await ctx.advance(limit, isMoving: false);
         return ctx;
       }
 
-      for (final container in ['ts', 'mpegts', 'flv']) {
+      for (final container in ['ts', 'mpegts', 'mpeg']) {
         test('in a $container file, which has no index, is made in a repackaged one', () async {
-          final ctx = await wait(container: container);
+          final ctx = await wait(container: container, limit: lostLimit);
 
           expectRepackaged(ctx, at: _minute * 10);
         });
@@ -190,7 +201,11 @@ void main() {
         });
       }
 
-      for (final right in ['EnablePlaybackRemuxing', 'EnableVideoPlaybackTranscoding']) {
+      for (final right in [
+        'EnablePlaybackRemuxing',
+        'EnableVideoPlaybackTranscoding',
+        'EnableAudioPlaybackTranscoding',
+      ]) {
         test('is made again in the same file without the right $right', () async {
           final ctx = await wait(container: 'ts', policy: UserPolicy({right: false}));
 
@@ -232,12 +247,278 @@ void main() {
           await ctx.settle();
           expect(ctx.player.current.isConverted, isFalse);
 
-          await timers.elapse(seekLimit);
+          await timers.elapse(lostLimit);
+          expect(ctx.player.current.isConverted, isFalse);
+          await timers.elapse(seekLimit - lostLimit);
 
           expect(ctx.player.current.isConverted, isTrue);
           expect(ctx.player.current.log, contains('seek 60'));
         });
       });
+    });
+
+    group('in an FLV file, which a player reads from the beginning up to there,', () {
+      test('is made in a repackaged one at once', () async {
+        final ctx = await play(container: 'flv');
+
+        await ctx.sut.seekTo(_minute * 10);
+
+        expect(ctx.player.sessions.first.log, isNot(contains('seek 600')));
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.player.current.isConverted, isTrue);
+        expect(ctx.player.current.log, contains('seek 600'));
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('ends where someone went last', () async {
+        final ctx = await play(container: 'flv');
+
+        await [ctx.sut.seekTo(_minute * 2), ctx.sut.seekTo(_minute * 3), ctx.sut.seekTo(_minute * 4)].wait;
+        await ctx.settle();
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.sut.position.value, _minute * 4);
+        expect(ctx.player.current.log.lastWhere((line) => line.startsWith('seek')), 'seek 240');
+      });
+
+      test('stays paused when it was', () async {
+        final ctx = await play(container: 'flv');
+        await ctx.sut.pause();
+
+        await ctx.sut.seekTo(_minute * 10);
+
+        expect(ctx.player.current.isConverted, isTrue);
+        expect(ctx.phase, PlaybackPhase.paused);
+      });
+
+      test('is made in the file itself when someone chose that', () async {
+        final ctx = await play(container: 'flv');
+        await ctx.sut.selectDelivery(Delivery.original);
+
+        await ctx.sut.seekTo(_minute * 10);
+
+        expect(ctx.player.current.isConverted, isFalse);
+        expect(ctx.player.current.log, contains('seek 600'));
+      });
+
+      test('is made in the file itself when the server cannot copy the picture', () async {
+        final ctx = await play(container: 'flv', codec: 'vp6f');
+
+        await ctx.sut.seekTo(_minute * 10);
+
+        expect(ctx.player.sessions.single.log, contains('seek 600'));
+      });
+    });
+
+    group('in a file without an index of which nothing plays that the server makes', () {
+      TestContext newContext(String container) {
+        final ctx = TestContext(container: container);
+        ctx.player.onOpen = (session) => ctx.player.failures.add(session.isConverted ? 'no' : null);
+        return ctx;
+      }
+
+      test('is made in the file after all when it goes on in the middle', () async {
+        final ctx = newContext('ts');
+
+        await ctx.sut.start(ctx.item, from: _minute);
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions.map((session) => session.isConverted), [true, false]);
+        expect(ctx.player.current.log, contains('seek 60'));
+      });
+
+      test('is made in the file after all when it is the first one in an FLV file, and so are the next', () async {
+        final ctx = newContext('flv');
+        await ctx.sut.start(ctx.item);
+        await ctx.advance(_minute);
+
+        await ctx.sut.seekTo(_minute * 10);
+        await ctx.settle();
+        await ctx.sut.seekTo(_minute * 20);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions.map((session) => session.isConverted), [false, true, false]);
+        expect(ctx.player.current.log, containsAllInOrder(['seek 600', 'seek 1200']));
+      });
+
+      test('is made in the file after all when the server has no stream to offer', () async {
+        final ctx = TestContext(container: 'ts');
+        final source = ctx.item.mediaSources.single.json;
+        ctx.server.answers['POST /Items/item1/PlaybackInfo'] = (ApiRequest request) => {
+          'PlaySessionId': 'session1',
+          'MediaSources': [
+            {...source, if (request.body case {'EnableDirectPlay': false}) 'TranscodingUrl': null},
+          ],
+        };
+
+        await ctx.sut.start(ctx.item, from: _minute);
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.sessions.single.isConverted, isFalse);
+      });
+
+      test('ends as any other when the file does not play either', () async {
+        final ctx = TestContext(container: 'ts');
+        ctx.player.onOpen = (_) => ctx.player.failures.add('no');
+
+        await ctx.sut.start(ctx.item, from: _minute);
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.failed);
+        expect(findAsked(ctx), [Delivery.original, Delivery.repackaged, Delivery.original, Delivery.converted]);
+      });
+
+      for (final (name, error) in [
+        ('refuses to make one', const RequestRejected(500, '')),
+        ('takes too long to make one', TimeoutException('')),
+      ]) {
+        test('is made in the file after all when the server $name', () async {
+          final ctx = TestContext(container: 'flv');
+          final answer = {
+            'PlaySessionId': 'session1',
+            'MediaSources': [ctx.item.mediaSources.single.json],
+          };
+          ctx.server.answers['POST /Items/item1/PlaybackInfo'] = (ApiRequest request) =>
+              (request.body! as Map<String, Object?>)['EnableDirectPlay'] == false ? throw error : answer;
+          await ctx.sut.start(ctx.item);
+          await ctx.advance(_minute);
+
+          await ctx.sut.seekTo(_minute * 10);
+          await ctx.settle();
+
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.player.current.log, contains('seek 600'));
+        });
+      }
+
+      test('is made in the file after all when the picture never moves on a good line', () async {
+        final ctx = TestContext(container: 'ts');
+        await ctx.sut.start(ctx.item, from: _minute);
+        ctx.player.current.arrival = (received: 0, buffered: null);
+        await ctx.advance(const Duration(seconds: 1), isMoving: false);
+
+        ctx.player.current.arrival = (received: 100000000, buffered: null);
+        await ctx.advance(stallLimit, isMoving: false);
+
+        expect(ctx.player.current.isConverted, isFalse);
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('has the quality lowered when the picture never moves on a slow line', () async {
+        final ctx = TestContext(container: 'ts');
+        await ctx.sut.start(ctx.item, from: _minute);
+        for (var second = 0; second <= stallLimit.inSeconds; second++) {
+          ctx.player.current.arrival = (received: second * 100000, buffered: null);
+          await ctx.advance(const Duration(seconds: 1), isMoving: false);
+        }
+
+        expect(ctx.player.current.isConverted, isTrue);
+        expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+      });
+
+      test('is made in the file after all when it takes too long in the other, and then has time', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = TestContext(container: 'ts');
+          ctx.player.onOpen = (session) => session.holdSeek = Completer();
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+          await ctx.settle();
+
+          await timers.elapse(convertedSeekLimit);
+          expect(ctx.player.sessions.map((session) => session.isConverted), [true, false]);
+
+          await timers.elapse(convertedSeekLimit - const Duration(seconds: 1));
+          ctx.player.current.holdSeek!.complete();
+          await ctx.settle();
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.player.sessions, hasLength(2));
+        });
+      });
+
+      test('has the video converted after a jump that already took too long in the file', () async {
+        final ctx = await play(container: 'ts');
+        ctx.player.current.holdSeek = Completer();
+        ctx.player.onOpen = (_) => ctx.player.failures.add(findAsked(ctx).last == Delivery.repackaged ? 'no' : null);
+        unawaited(ctx.sut.seekTo(_minute * 10));
+
+        await ctx.advance(lostLimit, isMoving: false);
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(findAsked(ctx), [Delivery.original, Delivery.repackaged, Delivery.converted]);
+      });
+    });
+
+    group('soon after the beginning of a file without an index', () {
+      test('is made in a repackaged one, because it would hold the player for long', () async {
+        final ctx = TestContext(container: 'ts');
+        await ctx.sut.start(ctx.item);
+        await ctx.advance(const Duration(seconds: 1));
+
+        await ctx.sut.seekTo(_minute * 10);
+
+        expect(ctx.player.sessions.first.log, isNot(contains('seek 600')));
+        expect(ctx.player.current.isConverted, isTrue);
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('is made in a repackaged one also while the player is told to play', () async {
+        final ctx = TestContext(container: 'ts')..player.holdPlay = Completer();
+        final started = ctx.sut.start(ctx.item);
+        await ctx.settle();
+        expect(ctx.player.current.log, contains('play'));
+
+        unawaited(ctx.sut.seekTo(_minute * 10));
+        ctx.player.holdPlay!.complete();
+        await started;
+        await ctx.settle();
+
+        expect(ctx.player.sessions.first.log, isNot(contains('seek 600')));
+        expect(ctx.player.current.isConverted, isTrue);
+      });
+
+      test('is made in the file itself once that has played for a while', () async {
+        final ctx = TestContext(container: 'ts');
+        await ctx.sut.start(ctx.item);
+        await ctx.advance(knownAfter);
+
+        await ctx.sut.seekTo(_minute * 10);
+
+        expect(ctx.player.sessions.single.log, contains('seek 600'));
+      });
+    });
+
+    test('a file without an index that is slow to begin at its beginning is left alone', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = TestContext(container: 'ts')..player.holdPlay = Completer();
+        unawaited(ctx.sut.start(ctx.item));
+        await ctx.settle();
+
+        await timers.elapse(seekLimit - const Duration(seconds: 1));
+        ctx.player.holdPlay!.complete();
+        await ctx.settle();
+
+        expect(ctx.player.sessions.single.isConverted, isFalse);
+        expect(ctx.phase, PlaybackPhase.playing);
+      });
+    });
+
+    test('a file without an index that is shorter than it says is not repackaged at its end', () async {
+      final ctx = TestContext(container: 'ts', length: _minute * 60);
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute * 57);
+
+      for (var time = 0; time < 2; time++) {
+        ctx.player.current.emit(const PlayerEnded());
+        await ctx.settle();
+      }
+
+      expect(ctx.phase, PlaybackPhase.ended);
+      expect(ctx.player.sessions.map((session) => session.isConverted), [false, false]);
     });
 
     group('to where someone stopped', () {
@@ -283,6 +564,34 @@ void main() {
           expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
         });
       }
+
+      for (final container in ['ts', 'flv']) {
+        test('goes to a repackaged one in a $container file also when someone jumps while that opens', () async {
+          final ctx = TestContext(container: container)..player.holdPrepare = Completer();
+          final started = ctx.sut.start(ctx.item);
+          await ctx.settle();
+
+          unawaited(ctx.sut.seekTo(_minute * 10));
+          ctx.player.holdPrepare!.complete();
+          await started;
+          await ctx.settle();
+
+          expect(ctx.player.sessions.first.log, isNot(contains('seek 600')));
+          expect(ctx.player.current.isConverted, isTrue);
+          expect(ctx.sut.position.value, _minute * 10);
+        });
+      }
+
+      test(
+        'stays in the original file when the bitrate of its picture is not known, which the server would convert',
+        () async {
+          final ctx = TestContext(container: 'ts', video: const {'Codec': 'h264', 'BitRate': null});
+
+          await ctx.sut.start(ctx.item, from: _minute);
+
+          expect(ctx.player.sessions.single.isConverted, isFalse);
+        },
+      );
 
       test('goes to the original file when someone chose that', () async {
         final ctx = await goOn();

@@ -227,7 +227,7 @@ class TestContext {
       'SupportsTranscoding': canConvert,
       'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
       'MediaStreams': [
-        {'Type': 'Video', 'Index': 0, ...video},
+        {'Type': 'Video', 'Index': 0, 'BitRate': 8000000, ...video},
         {'Type': 'Audio', 'Index': 1, ...firstAudio},
         {'Type': 'Audio', 'Index': 2, ...secondAudio},
         {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
