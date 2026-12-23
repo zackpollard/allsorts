@@ -55,16 +55,21 @@ class FakeServer implements ApiTransport, FileReader {
   }
 
   @override
-  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end}) async =>
-      switch (files[uri.path]) {
-        final Exception error => throw error,
-        final Uint8List bytes => FilePart(
-          bytes: Uint8List.sublistView(bytes, min(start, bytes.length), min(end, bytes.length)),
-          start: start,
-          total: bytes.length,
-        ),
-        _ => throw RequestRejected(404, uri.path),
-      };
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async => switch (files[uri.path]) {
+    final Exception error => throw error,
+    final Uint8List bytes => FilePart(
+      bytes: Uint8List.sublistView(bytes, min(start, bytes.length), min(end, bytes.length)),
+      start: start,
+      total: bytes.length,
+    ),
+    _ => throw RequestRejected(404, uri.path),
+  };
 }
 
 class MemoryStore implements KeyValueStore {

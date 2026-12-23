@@ -19,8 +19,13 @@ void main() {
   });
   tearDown(() => server.close(force: true));
 
-  Future<FilePart> read({int start = 100, int end = 110}) =>
-      sut.read(Uri.parse('http://127.0.0.1:${server.port}/file'), authorization: 'me', start: start, end: end);
+  Future<FilePart> read({int start = 100, int end = 110, int wholeLimit = wholeFileLimit}) => sut.read(
+    Uri.parse('http://127.0.0.1:${server.port}/file'),
+    authorization: 'me',
+    start: start,
+    end: end,
+    wholeLimit: wholeLimit,
+  );
 
   test('asks for a part, and says who is asking', () async {
     late HttpHeaders headers;
@@ -74,6 +79,18 @@ void main() {
 
     await expectLater(read(), throwsA(isA<FileTooLarge>()));
   });
+
+  for (final (name, length) in [('says how long it is', file.length), ('does not say how long it is', -1)]) {
+    test('refuses a whole file beyond a limit of its own from a server that $name', () async {
+      answer = (request) => request.response
+        ..contentLength = length
+        ..add(file)
+        ..close();
+
+      await expectLater(read(wholeLimit: file.length - 1), throwsA(isA<FileTooLarge>()));
+      expect((await read(wholeLimit: file.length)).bytes, file);
+    });
+  }
 
   test('says what the server refuses', () async {
     answer = (request) => request.response

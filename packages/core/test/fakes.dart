@@ -72,8 +72,8 @@ class FakeFiles implements FileReader {
 
   final Map<String, Uint8List> files;
 
-  /// Always answers with the whole file, as some servers in between do.
-  final bool isWhole;
+  /// Always answers with the whole file, as Jellyfin does with subtitles and fonts, and some servers in between with all.
+  bool isWhole;
   final reads = <(int, int)>[];
 
   /// The paths of all that was read.
@@ -85,7 +85,13 @@ class FakeFiles implements FileReader {
   void Function()? onRead;
 
   @override
-  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end}) async {
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async {
     onRead?.call();
     if (failure case final Exception error) {
       throw error;
@@ -97,6 +103,10 @@ class FakeFiles implements FileReader {
     final bytes = files.entries.where((file) => uri.path.contains(file.key)).firstOrNull?.value;
     if (bytes == null) {
       throw RequestRejected(404, uri.path);
+    }
+
+    if (isWhole && bytes.length > wholeLimit) {
+      throw const FileTooLarge();
     }
 
     return isWhole

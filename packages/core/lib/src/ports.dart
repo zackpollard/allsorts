@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'constants.dart';
 import 'time_zones.dart';
 
 /// Small settings that survive a restart. Reads are immediate, from memory.
@@ -72,8 +73,14 @@ class FilePart {
 /// Reads files from the server in parts.
 abstract interface class FileReader {
   /// The bytes from [start] up to [end], or the whole file when the server does not do parts.
-  /// Throws [ServerUnreachable], [RequestRejected] or [FileTooLarge].
-  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end});
+  /// Throws [ServerUnreachable], [RequestRejected], or [FileTooLarge] for a whole file beyond [wholeLimit].
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  });
 }
 
 /// The server only offers a file whole, and it is more than a TV can hold.

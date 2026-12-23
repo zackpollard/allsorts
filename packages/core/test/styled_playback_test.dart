@@ -29,8 +29,10 @@ void main() {
     List<Map<String, Object?>> attachments = const [],
     Map<int, Uint8List> fonts = const {},
     Map<String, Object?> video = const {'Codec': 'h264'},
+    bool isWhole = false,
   }) async {
     final ctx = TestContext(subtitleLook: look, attachments: attachments, video: video);
+    ctx.files.isWhole = isWhole;
     if (hasFile) {
       ctx.files.files[_subtitles] =
           file ?? newStyled(['Hej'], styles: ['Style: Default,First,40', 'Style: B,Second,40']);
@@ -220,6 +222,17 @@ void main() {
     expect((ctx.sut.subtitle.value.main.text, ctx.sut.subtitle.value.second.text), ('Hello', 'Hej'));
   });
 
+  for (final (name, isWhole) in [('in parts', false), ('only whole', true)]) {
+    test('shows the words alone when a file that comes $name is more than a TV can hold', () async {
+      final ctx = await newPlaying(file: newStyled([...List.filled(3000, 'x' * 10000)]), isWhole: isWhole);
+      expect(ctx.files.files[_subtitles]!.length, inExclusiveRange(styledFileBytes, wholeFileLimit));
+
+      expect(await show(ctx), isNull);
+
+      expect(ctx.sut.subtitle.value.main.text, 'Hej');
+    });
+  }
+
   group('The fonts', () {
     final attachments = [
       _newAttachment(1, 'cover.jpg', kind: 'image/jpeg'),
@@ -290,6 +303,23 @@ void main() {
       final shown = await show(ctx);
 
       expect(shown?.fonts.value.map((face) => face.weight), [400, 700]);
+    });
+
+    test('are passed over when one alone is more than a video may bring', () async {
+      final ctx = await newPlaying(
+        file: newFile(['First', 'Second']),
+        attachments: attachments,
+        fonts: {
+          3: newFont(family: 'First', filling: styledFontBytes),
+          4: newFont(family: 'Second'),
+        },
+        isWhole: true,
+      );
+
+      final shown = await show(ctx);
+
+      expect(shown?.fonts.value.single.families, {'second'});
+      expect(ctx.logger.notes, contains(contains('FileTooLarge')));
     });
 
     test('do not keep the subtitles waiting for ever', () async {

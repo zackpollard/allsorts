@@ -38,7 +38,7 @@ class StyledSubtitles {
     Duration fontPatience = styledFontPatience,
   }) async {
     Future<Uint8List> read(Uri uri, {required int limit}) async {
-      final part = await files.read(uri, authorization: client.authorization, start: 0, end: limit);
+      final part = await files.read(uri, authorization: client.authorization, start: 0, end: limit, wholeLimit: limit);
       return part.total > part.bytes.length ? throw const FileTooLarge() : part.bytes;
     }
 

@@ -14,7 +14,13 @@ class HttpFileReader implements FileReader {
   final HttpClient _http;
 
   @override
-  Future<FilePart> read(Uri uri, {required String authorization, required int start, required int end}) async {
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async {
     try {
       final request = await _http.getUrl(uri);
       request.headers
@@ -42,11 +48,11 @@ class HttpFileReader implements FileReader {
             start: range.start,
             total: range.total,
           );
-        case HttpStatus.ok when response.contentLength > wholeFileLimit:
+        case HttpStatus.ok when response.contentLength > wholeLimit:
           await _drop(response);
           throw const FileTooLarge();
         case HttpStatus.ok:
-          final bytes = await _collect(response, limit: wholeFileLimit);
+          final bytes = await _collect(response, limit: wholeLimit);
           return FilePart(bytes: bytes, start: 0, total: bytes.length);
         case HttpStatus.requestedRangeNotSatisfiable when start == 0:
           // Even the first byte is past the end, so the file is empty.
