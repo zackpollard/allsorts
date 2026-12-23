@@ -188,6 +188,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('keeps what was just changed before it closes', (tester) async {
+      final writing = Completer<void>();
+      final ctx = TestContext(tester, const {});
+      ctx.platform
+        ..asksBeforeExit = false
+        ..store.writing = writing.future;
+      await ctx.start();
+
+      await ctx.back();
+      await ctx.back();
+      expect(ctx.platform.exits, 0);
+      writing.complete();
+      await ctx.settle();
+
+      expect(ctx.platform.exits, 1);
+      await ctx.finish();
+    });
+
     for (final (name, canClose) in [
       ('tells the server where the music stopped before it closes', true),
       ('closes also when the player does not let go', false),

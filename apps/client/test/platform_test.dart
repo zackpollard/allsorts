@@ -93,6 +93,21 @@ void main() {
       expect((await FileStore.open(folder, protect: closeToOthers)).read('a'), '2');
     });
 
+    test('says when all is on the disk, also after something could not be kept', () async {
+      final sut = await FileStore.open(folder);
+      final inTheWay = Directory('${folder.path}/settings.json.new')..createSync();
+      final failure = expectLater(sut.write('a', '1'), throwsA(isA<FileSystemException>()));
+      await sut.flush();
+      await failure;
+      inTheWay.deleteSync();
+
+      unawaited(sut.write('b', '2'));
+      await sut.flush();
+
+      final reopened = await FileStore.open(folder);
+      expect([reopened.read('a'), reopened.read('b')], ['1', '2']);
+    });
+
     test('starts empty when the file is damaged', () async {
       File('${folder.path}/settings.json').writeAsStringSync('{"a": ');
 

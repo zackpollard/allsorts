@@ -147,6 +147,16 @@ class Services {
   ReadingPreferences? readingOf(Account? account) =>
       account == null ? null : ReadingPreferences(platform.store, account.id);
 
+  /// What has to be done before the app ends, while [session] is on screen. A server or a disk that does not answer
+  /// holds nobody for longer than [lastReportLimit].
+  Future<void> leave(Session? session) => _finish(session).timeout(lastReportLimit, onTimeout: () {});
+
+  Future<void> _finish(Session? session) async {
+    await session?.leave();
+    // Stopping writes something down as well, such as how far subtitles were moved.
+    await platform.store.flush();
+  }
+
   /// Ends a sign-in on the server too, but signs out here even when that fails. The server hears of it once it has
   /// back what it opened, which can take minutes for a channel that nobody waited for.
   Future<void> signOut(Account account) async {

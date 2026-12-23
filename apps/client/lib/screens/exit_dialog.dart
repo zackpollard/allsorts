@@ -7,14 +7,14 @@ import '../scope.dart';
 
 /// For Back on the first screen.
 Future<void> leaveApp(BuildContext context) async {
-  final platform = ServicesScope.of(context).platform;
+  final services = ServicesScope.of(context);
   final session = SessionScope.maybeOf(context);
-  if (platform.asksBeforeExit && !await _isSure(context)) {
+  if (services.platform.asksBeforeExit && !await _isSure(context)) {
     return;
   }
 
-  await session?.leave();
-  await platform.exit();
+  await services.leave(session);
+  await services.platform.exit();
 }
 
 Future<bool> _isSure(BuildContext context) async =>

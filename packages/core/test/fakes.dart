@@ -134,6 +134,9 @@ class MemoryStore implements KeyValueStore {
 
   @override
   Future<void> removeAll(String prefix) async => values.removeWhere((key, _) => key.startsWith(prefix));
+
+  @override
+  Future<void> flush() async {}
 }
 
 class MemoryLogger implements Logger {

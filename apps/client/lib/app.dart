@@ -119,7 +119,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   /// Someone closed the window. Nobody is asked, but the server still hears where they stopped.
   Future<AppExitResponse> _onExitRequested() async {
-    await _session?.leave();
+    await widget.services.leave(_session);
     return AppExitResponse.exit;
   }
 

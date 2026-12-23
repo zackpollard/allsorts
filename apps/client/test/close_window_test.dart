@@ -30,6 +30,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('what was just changed is kept before the window closes, unless the disk hangs', (tester) async {
+    for (final isWritten in [true, false]) {
+      final writing = Completer<void>();
+      final ctx = TestContext(tester, const {});
+      ctx.platform.store.writing = writing.future;
+      await ctx.start();
+      answer = null;
+
+      closeWindow();
+      await ctx.settle();
+      expect(answer, isNull);
+      isWritten ? writing.complete() : await tester.pump(lastReportLimit);
+      await tester.pump();
+
+      expect(answer, AppExitResponse.exit);
+      await ctx.finish();
+    }
+  });
+
   testWidgets('a server that is away does not hold the window', (tester) async {
     final ctx = TestContext(tester, {'POST /Sessions/Playing/Stopped': Completer<Object?>()});
     await ctx.start();

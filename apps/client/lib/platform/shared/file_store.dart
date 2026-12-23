@@ -43,10 +43,13 @@ class FileStore implements KeyValueStore {
     return _save();
   }
 
+  @override
+  Future<void> flush() => _lastWrite.onError((_, _) {});
+
   Future<void> _save() {
     final content = jsonEncode(_values);
     // A failed write must not stop later ones.
-    return _lastWrite = _lastWrite.onError((_, _) {}).then((_) async {
+    return _lastWrite = flush().then((_) async {
       final next = File('${_file.path}.new');
       if (_protect case final protect?) {
         protect(await next.create());

@@ -78,6 +78,9 @@ class FakeServer implements ApiTransport, FileReader {
 class MemoryStore implements KeyValueStore {
   final values = <String, String>{};
 
+  /// What a slow disk is still busy with.
+  Future<void> writing = Future.value();
+
   @override
   String? read(String key) => values[key];
 
@@ -86,6 +89,9 @@ class MemoryStore implements KeyValueStore {
 
   @override
   Future<void> removeAll(String prefix) async => values.removeWhere((key, _) => key.startsWith(prefix));
+
+  @override
+  Future<void> flush() => writing;
 }
 
 class MemoryLogger implements Logger {
@@ -273,7 +279,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   final FakePlayer player = FakePlayer();
 
   @override
-  final KeyValueStore store = MemoryStore();
+  final MemoryStore store = MemoryStore();
 
   @override
   String get deviceName => 'Test TV';

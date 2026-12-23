@@ -166,7 +166,7 @@ const outageLimit = Duration(minutes: 10);
 const cutShortLimit = Duration(minutes: 2);
 const samePlace = Duration(seconds: 5);
 
-/// How long signing out waits for the server to hear where someone stopped.
+/// How long signing out, and leaving the app, wait for the server to hear where someone stopped.
 const lastReportLimit = Duration(seconds: 3);
 
 /// How long someone waits for the server to open what they want to watch. It may examine a channel for longer.

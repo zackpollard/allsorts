@@ -13,6 +13,9 @@ abstract interface class KeyValueStore {
 
   /// Forgets every key that starts with [prefix].
   Future<void> removeAll(String prefix);
+
+  /// Completes when all that was written so far survives a restart, or could not be kept.
+  Future<void> flush();
 }
 
 /// The clocks of a device.

@@ -120,6 +120,9 @@ class FollowingSettings implements KeyValueStore {
   @override
   Future<void> removeAll(String prefix) => _store.removeAll(prefix);
 
+  @override
+  Future<void> flush() => _store.flush();
+
   /// Calls [onChange] when the setting behind [key] was changed on another TV.
   void listen(String key, void Function() onChange) {
     if (_nameOf(key) case final name?) {
