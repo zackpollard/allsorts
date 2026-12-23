@@ -11,6 +11,7 @@ import 'package:client/platform/shared/mpv/mpv_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../harness.dart';
+import 'memory_screen.dart';
 import 'player_promises.dart';
 
 /// Pictures and sound go nowhere, at the pace at which someone would see and hear them.
@@ -26,12 +27,25 @@ class _NoScreen implements MpvScreen {
 
 void main() {
   final library = Platform.environment['MPV_LIBRARY']!;
-  Future<Mpv> open() => Mpv.open(() => library, options: const {...mpvOptions, ..._nowhere});
+  final videos = Directory(Platform.environment['TEST_VIDEOS']!);
+  Future<Mpv> open([Map<String, String> options = const {}]) =>
+      Mpv.open(() => library, options: {...mpvOptions, ..._nowhere, ...options});
 
-  describePlayer(
-    () async => MpvPlayer(await open(), screen: _NoScreen(), logger: MemoryLogger()),
-    videos: Directory(Platform.environment['TEST_VIDEOS']!),
-  );
+  describePlayer(() async => MpvPlayer(await open(), screen: _NoScreen(), logger: MemoryLogger()), videos: videos);
+
+  test('mpv fills all it is given to draw in, because the app gives that the right shape', () async {
+    final screen = MemoryScreen(library);
+    final sut = MpvPlayer(await open(const {'vo': 'libmpv'}), screen: screen, logger: MemoryLogger());
+    final session = await sut.open(Uri.file('${videos.path}/white.mkv'));
+    addTearDown(session.close);
+    await session.prepare();
+
+    final picture = screen.draw(160, 90);
+
+    for (final (x, y) in const [(80, 45), (0, 0), (159, 0), (0, 89), (159, 89)]) {
+      expect(picture.brightnessAt(x, y), greaterThan(250), reason: 'at $x, $y');
+    }
+  });
 
   final folder = File(library).parent;
   final isOurs = File('${folder.parent.path}/licences/sources.txt').existsSync();

@@ -51,6 +51,8 @@ const mpvOptions = {
   'audio-display': 'no',
   'cover-art-auto': 'no',
   'audio-file-auto': 'no',
+  // The screen gives the picture its shape and leaves room for bars, as someone wants it and the server knows it.
+  'keepaspect': 'no',
   'hr-seek': 'yes',
   'deinterlace': 'auto',
   'cache': 'yes',

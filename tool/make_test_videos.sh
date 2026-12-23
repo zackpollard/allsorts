@@ -17,6 +17,8 @@ make -i film.mkv -t 2 -c copy short.mkv
 # What says that it is in HDR, whatever it looks like.
 make -f lavfi -i "$(picture 2)" "${x264[@]}" \
   -x264-params colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc hdr.mkv
+# White up to its edges, in the shape of old films.
+make -f lavfi -i color=white:size=320x240:rate=25:duration=2 "${x264[@]}" white.mkv
 make -f lavfi -i "$(tone 440 2)" song.flac
 make -f lavfi -i "$(picture 12)" -f lavfi -i "$(tone 440 12)" "${x264[@]}" -g 25 -c:a aac \
   -f hls -hls_time 1 -hls_list_size 0 -hls_playlist_type event -hls_segment_filename 'live%d.ts' live.m3u8
