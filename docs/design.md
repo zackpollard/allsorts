@@ -437,8 +437,16 @@ The first version for Linux was tried on 23 December 2026, on screens that exist
 | Typing with Fcitx 5 in a Debian 12 container, Japanese (Mozc) and Chinese (Pinyin) | Its window stands below the cursor. The arrows, digits and Enter choose words, and only the next Enter goes on. It stays out of passwords |
 | The first use with real keys and with a real pointer, on Sway: address, wrong password, right password, the browser, a second person, a PIN | Every step can be done with either, except that letters and PINs need the keyboard |
 | Starting it a second time | The first one comes to the front on X11. Sway marks it, or shows it if it is set to do so |
+| Films in H.264, HEVC, VC-1, WMV and Xvid, up to 4K HDR10, with AAC, AC3, E-AC3, DTS and TrueHD, on a PC that was busy with other work | All play untouched, decoded by an Intel chip, on Wayland and on X11. A moving picture is there 0.15 to 0.35 seconds after OK. One core works 6 to 21%, also on a screen in 4K. A few pictures come late at the start, and none afterwards |
+| The same without a driver for decoding (VA-API) | The processor decodes. 1080p takes 14% of a core and 4K in HDR a whole one, and nothing comes late either |
+| Jumps of 30 seconds in a 4K film of 90 minutes | 0.05 to 0.08 seconds, to the exact picture |
+| A channel | A picture 4 to 9 seconds after OK, of which about 3.7 are the first piece of the HLS stream. It pauses, goes back and returns to live, and so does a running recording |
+| HDR10, HLG and Dolby Vision 8.1 as test cards | The same colours as cards made without HDR |
+| Picture and sound of a film with flashes and tones | The picture is about 40 ms behind the sound, and a part of that comes from measuring it |
+| The server away in the middle of a 4K film | It plays on for 50 seconds, then says that the server cannot be reached. "Try again" goes on at the same place |
+| Ubuntu 22.04 and Fedora 45 in containers without a player, codecs, a graphics chip or sound | A film plays there, decoded by the processor and without sound |
 
-Not yet checked on Linux: GNOME and KDE; a real screen with a real keyboard; several screens; a screen that really stays on.
+Not yet checked on Linux: GNOME and KDE; a real screen with a real keyboard; several screens; a screen that really stays on; real loudspeakers; graphics chips of AMD and NVIDIA; Dolby Vision 5, which the test server is too slow to convert in 4K.
 
 ## Getting it on the TV
 
