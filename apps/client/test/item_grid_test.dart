@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
+import 'package:client/components/picture_card.dart';
 import 'package:client/constants.dart';
 import 'package:client/input/remote.dart';
 import 'package:core/core.dart';
@@ -61,6 +62,15 @@ void main() {
   );
 
   const toSecondPage = [down, down, down, down];
+
+  testWidgets('a step builds the two cards it is between, and those that come into view', (tester) async {
+    final items = newList();
+    await show(tester, items);
+
+    expect(await countBuilt<PictureCard>(() => press(tester, [right])), 2);
+    final columns = CardShape.poster.columnsIn(1280);
+    expect(await countBuilt<PictureCard>(() => press(tester, [down])), lessThanOrEqualTo(2 + columns));
+  });
 
   testWidgets('shows where the remote is among titles that are still loading', (tester) async {
     await show(tester, newList(later: () => Completer<void>().future));

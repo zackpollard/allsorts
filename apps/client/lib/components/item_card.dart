@@ -9,6 +9,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
 import 'focus_frame.dart';
+import 'kept.dart';
 import 'picture_card.dart';
 import 'request_mark.dart';
 
@@ -58,19 +59,25 @@ class ItemCard extends StatelessWidget {
   /// Picks another picture than the one that goes with [shape].
   final ArtworkPicker? artwork;
 
-  Caption _caption(BuildContext context) => item.isProgramme || item.isRecordingNow
-      ? (
-          title: item.name ?? '',
-          detail: _join([formatAiring(item, now: SessionScope.of(context).liveTv.now()), item.channelName]),
-        )
-      : caption(item);
+  Caption _caption(DateTime? now) => now == null
+      ? caption(item)
+      : (title: item.name ?? '', detail: _join([formatAiring(item, now: now), item.channelName]));
 
   /// Genres of music seldom have a picture, so their name becomes one.
   bool get _isNamePicture => item.type == BaseItemKind.musicGenre && item.poster == null;
 
+  /// A press in a grid is about two of its cards, and building all the others with them is too much for a TV.
   @override
   Widget build(BuildContext context) {
-    final (:title, :detail) = _caption(context);
+    final now = item.isProgramme || item.isRecordingNow ? SessionScope.of(context).liveTv.now() : null;
+    return Kept(
+      looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, now),
+      builder: () => _card(now),
+    );
+  }
+
+  Widget _card(DateTime? now) {
+    final (:title, :detail) = _caption(now);
     return PictureCard(
       size: shape.size,
       title: title,
