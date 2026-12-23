@@ -58,4 +58,13 @@ void main() {
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
     expect(sut.capabilities.video, isNotEmpty, reason: 'the server is asked all the same');
   });
+
+  test('closes its window to end the app', () async {
+    final computer = PretendComputer();
+    final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+    await sut.exit();
+
+    expect(computer.calls.last.method, 'close');
+  });
 }

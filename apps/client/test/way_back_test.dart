@@ -121,9 +121,8 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('on the first screen Back goes to its start, and then out of the app', (tester) async {
+  testWidgets('on the first screen Back goes to its start, and never out of the app', (tester) async {
     final ctx = TestContext(tester, const {});
-    ctx.platform.asksBeforeExit = false;
     await ctx.start(window: _window);
     await ctx.press([up, left, select]);
     expect(find.byType(SearchView), findsOneWidget);
@@ -133,17 +132,16 @@ void main() {
     expect(find.byType(SearchView), findsOneWidget);
     await pressWith(ctx, null, _escape);
     expect(find.byType(HomeView), findsOneWidget);
-    expect(ctx.platform.exits, 0);
     await ctx.press([up]);
     await pressWith(ctx, null, _escape);
 
-    expect(ctx.platform.exits, 1);
+    expect(ctx.platform.exits, 0);
+    expect(find.text('Close Allsorts?'), findsNothing);
     await ctx.finish();
   });
 
-  testWidgets('with the mouse, the start is one press away, and the way out is not', (tester) async {
+  testWidgets('with the mouse, the start is one press away, and there Back does nothing', (tester) async {
     final ctx = TestContext(tester, const {});
-    ctx.platform.asksBeforeExit = false;
     await ctx.start(window: _window);
     final mouse = TestMouse(ctx);
     await mouse.click(find.byIcon(AppIcons.search));
@@ -152,12 +150,56 @@ void main() {
 
     await pressWith(ctx, null, _escape);
     expect(find.byType(HomeView), findsOneWidget);
-    await mouse.press(button: kBackMouseButton);
-    expect(ctx.platform.exits, 0);
-    await mouse.press(button: kBackMouseButton);
+    await mouse.pointAt(find.text('Film 1'));
+    for (var i = 0; i < 2; i++) {
+      await mouse.press(button: kBackMouseButton);
+    }
 
-    expect(ctx.platform.exits, 1);
+    expect(ctx.isHighlighted('Home'), isFalse);
+    expect(ctx.platform.exits, 0);
+    expect(find.text('Close Allsorts?'), findsNothing);
     await ctx.finish();
+  });
+
+  testWidgets('Back does nothing where someone has to sign in first', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(isSignedIn: false, window: _window);
+
+    await pressWith(ctx, null, _escape);
+
+    expect(ctx.platform.exits, 0);
+    await ctx.finish();
+  });
+
+  group('Ctrl and Q', () {
+    const q = LogicalKeyboardKey.keyQ;
+
+    testWidgets('closes the app from everywhere', (tester) async {
+      final ctx = await openTwoPages(tester);
+      await ctx.type('q');
+      expect(ctx.platform.exits, 0);
+
+      await pressWith(ctx, LogicalKeyboardKey.controlLeft, q);
+      expect(ctx.platform.exits, 1);
+      await ctx.chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.keyF);
+      await pressWith(ctx, LogicalKeyboardKey.controlLeft, q);
+
+      expect(ctx.platform.exits, 2);
+      await ctx.finish();
+    });
+
+    for (final (where, window, menus) in [('on a TV', null, null), ('on a Mac', _window, FakeMenus())]) {
+      testWidgets('does nothing $where', (tester) async {
+        final ctx = TestContext(tester, const {});
+        ctx.platform.menus = menus;
+        await ctx.start(window: window);
+
+        await pressWith(ctx, LogicalKeyboardKey.controlLeft, q);
+
+        expect(ctx.platform.exits, 0);
+        await ctx.finish();
+      });
+    }
   });
 
   testWidgets('with the mouse, Back leaves the page also from its corner', (tester) async {

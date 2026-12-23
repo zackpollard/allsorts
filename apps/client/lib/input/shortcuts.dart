@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -74,6 +76,9 @@ class _ShortcutHostState extends State<ShortcutHost> {
       LogicalKeyboardKey.f11 => fullScreen?.toggle,
       // As in the players and games of Windows.
       LogicalKeyboardKey.enter when keyboard.isAltPressed => fullScreen?.toggle,
+      LogicalKeyboardKey.keyQ when keyboard.isControlPressed && isShortcut(event) && _canQuit => () => unawaited(
+        platform.exit(),
+      ),
       _ when DeskText.inUse != null => null,
       // With both, a Mac fills the screen.
       LogicalKeyboardKey.keyF when keyboard.isControlPressed != keyboard.isMetaPressed => _search,
@@ -83,6 +88,9 @@ class _ShortcutHostState extends State<ShortcutHost> {
       _ => null,
     };
   }
+
+  /// A Mac has it in its menu, and with another key.
+  bool get _canQuit => widget.services.platform.isAtDesk && widget.services.platform.menus == null;
 
   /// Nothing over a video, which someone is watching.
   VoidCallback? get _search => switch (widget.session) {

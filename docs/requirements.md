@@ -480,7 +480,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - OK pressed twice in a row opens a page once. The second press does not count for the page it has opened, such as for its button to play. That goes for the person chosen in "Who's watching?" as well. Whoever goes on pressing means it, and typing with the keys on the screen is never taken for a double press.
-- On a Samsung TV, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On Android TV and on a computer it leaves there without asking, as every other app does (ATV-1, DSK-1).
+- On a Samsung TV, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On Android TV it leaves there without asking, as every other app does (ATV-1), and on a computer it does nothing there (DSK-1).
 
 **Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. On a Samsung TV, press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
 
@@ -951,10 +951,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - It never opens larger than the screen, nor where there is no screen any more. It can be made as small as 640 by 360 points.
 - It appears with its first picture in it, never empty.
 - The app runs once. Starting it again brings the window that is there to the front, as far as the desktop lets it.
-- Closing the window ends the app, except on a Mac (DSK-12). It asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. A book or comic that is open is ended first, as if someone had gone back out of it (BKS-1). What was changed a moment before is kept. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
-- Back on the first screen closes the app, also without asking. The server hears of it in the same way.
+- Closing the window ends the app, except on a Mac (DSK-12). So does Ctrl+Q, from anywhere. It asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. A book or comic that is open is ended first, as if someone had gone back out of it (BKS-1). What was changed a moment before is kept. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
+- Going back never closes the app. Where there is nothing left to go back to, Escape and the button of the mouse for it do nothing, and nothing is asked. A computer has a window to close: with its own button, the key of the desktop for that, such as Alt+F4, and Ctrl+Q (Cmd+Q on a Mac).
 
-**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Read a short book up to its last page and close the window there: on another device it is marked as read. Close the window ten times right after it opened: the system reports no crash. Go back on the first screen, also on "Who's watching?": the app is gone without a question.
+**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Read a short book up to its last page and close the window there: on another device it is marked as read. Close the window ten times right after it opened: the system reports no crash. On the first screen, and on "Who's watching?", press Escape and the button of the mouse for going back a few times: the app stays, and asks nothing. Press Ctrl+Q there, in the search, and over a film: the window is gone at once each time.
 
 ### DSK-2: other people on the computer
 
@@ -1002,11 +1002,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Escape, Alt with the left arrow (Cmd with [ on a Mac), the button for it on a mouse or a keyboard, and an arrow at the top left of every page but the first all do what Back does. One press goes back once, however long it lasts.
 - A click beside a menu or a question closes it, and does nothing else.
-- With the pointer on the screen, Back leaves the page at once. With the keys, it first leaves what only they went to, such as the buttons of a book. On the first page the highlight goes to the bar before Back closes the app (DSK-1), so that one press too many does not.
+- With the pointer on the screen, Back leaves the page at once. With the keys, it first leaves what only they went to, such as the buttons of a book. On the first page it leads the keys to the bar and to the start, and then does nothing (DSK-1).
 - On what fills the screen, the arrow comes and goes with the pointer.
 - A TV answers its own key for Back, as in every other app. The client does nothing of its own with it.
 
-**Check:** open a film, one like it, and its menu. Go back with each of these, once in between with the key held down. Click beside the menu, and on its title. Press Escape once on the first page: the app is still there. Double-click "More" on the page of a film: its menu stays open.
+**Check:** open a film, one like it, and its menu. Go back with each of these, once in between with the key held down. Click beside the menu, and on its title. Press Escape three times on the first page: the app is still there. Double-click "More" on the page of a film: its menu stays open.
 
 ### DSK-7: full screen
 
@@ -1062,7 +1062,6 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The app needs a Mac with Apple silicon and macOS 12. It is one file that goes into the folder with the programs, and nothing else is installed.
 - Closing the window, with its button or Cmd+W, leaves the app in the Dock. A film stops then, and the server hears where. Music goes on. A click in the Dock, or opening the app again, brings the window back with the page that was there. For the PIN of a person that counts as leaving the app. Behind other windows, in the Dock and on another desktop everything goes on, as on every computer (DSK-3).
 - Cmd+Q ends the app, from anywhere and without a question. The window is gone at once, and the rest is as in DSK-1. It never holds up logging out or shutting down.
-- Back on the first page closes the window too, after it has ended what plays.
 - The menus at the top of the screen have what people expect there, with the usual keys: about the app, the settings (Cmd+,), hiding and ending; closing the window; undo, redo, cut, copy, paste and select all; the search (Cmd+F); the zoom levels (Cmd with 0, plus and minus) and full screen (Ctrl+Cmd+F); the Dock (Cmd+M), and what macOS itself adds. They are in the language of the app.
 - What would do nothing right now is grey: the settings and the search over a video and while nobody is signed in, copying where nothing is marked, the zoom levels without a window. The settings and the search bring the window back first.
 - The green button fills the screen in a space of its own, and so do F and the menu (DSK-7).

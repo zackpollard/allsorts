@@ -117,7 +117,7 @@ abstract interface class ClientPlatform {
   /// Whether the screensaver of the device puts the app out of sight, and so ends what [whileHidden] does not let go on.
   bool get screensaverEndsMusic;
 
-  /// Whether Back on the first screen asks before it closes the app.
+  /// Whether Back on the first screen asks before it closes the app. At a desk it does not close it.
   bool get asksBeforeExit;
 
   Future<void> exit();

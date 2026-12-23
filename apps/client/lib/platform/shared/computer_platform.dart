@@ -91,6 +91,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   bool get asksBeforeExit => false;
 
+  /// The app is asked first, as when someone closes its window.
   @override
-  Future<void> exit() => ServicesBinding.instance.exitApplication(AppExitType.required);
+  Future<void> exit() => ServicesBinding.instance.exitApplication(AppExitType.cancelable);
 }

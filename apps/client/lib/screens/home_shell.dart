@@ -299,9 +299,9 @@ class _TabsState extends State<_Tabs> {
   }
 
   void _onBack() {
-    // With the mouse nobody goes to the bar for another page. On the first one, it keeps Back from leaving too soon.
-    final isStep = _index == _homeIndex || !(Mouse.of(context)?.isShown.value ?? false);
-    if (!_navigation.hasFocus && isStep) {
+    // With the mouse nobody goes to the bar for another page.
+    final isPointing = Mouse.of(context)?.isShown.value ?? false;
+    if (!_navigation.hasFocus && !isPointing) {
       _navigation.requestFocus();
     } else if (_index != _homeIndex) {
       _open(_homeIndex);

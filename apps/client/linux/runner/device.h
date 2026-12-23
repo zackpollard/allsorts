@@ -21,6 +21,7 @@ class Device {
 
   FlMethodResponse* Answer(const gchar* method, FlValue* value);
 
+  GtkWindow* window_;
   ScreenKeeper screen_;
   FlMethodChannel* channel_;
 };

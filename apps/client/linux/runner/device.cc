@@ -21,7 +21,7 @@ FlMethodResponse* failure(const gchar* reason) {
 
 std::string data_folder() { return app_folder_in(g_get_user_data_dir()); }
 
-Device::Device(FlView* view, GtkWindow* window) : screen_(window) {
+Device::Device(FlView* view, GtkWindow* window) : window_(window), screen_(window) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   channel_ = fl_method_channel_new(fl_engine_get_binary_messenger(fl_view_get_engine(view)), "client/device",
                                    FL_METHOD_CODEC(codec));
@@ -49,6 +49,11 @@ FlMethodResponse* Device::Answer(const gchar* method, FlValue* value) {
 
   if (strcmp(method, "keepScreenOn") == 0) {
     return screen_.Keep(fl_value_get_bool(value)) ? success() : failure("Nobody here to ask for it");
+  }
+
+  if (strcmp(method, "close") == 0) {
+    gtk_window_close(window_);
+    return success();
   }
 
   if (strcmp(method, "open") == 0) {
