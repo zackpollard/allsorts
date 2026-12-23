@@ -331,32 +331,35 @@ class Requests {
 
   /// Without an answer as many as they like, because the service itself refuses what is too much.
   Future<Allowance> getAllowance(OutsideKind kind) async {
+    final Allowance allowance;
     try {
-      return await _connection.runWithoutPictures((service) async {
-        final personId = _connection.person!.id;
-        final (:films, :seasons) = await service.getAllowances(personId);
-        final allowance = kind == OutsideKind.film ? films : seasons;
-        return allowance.left == 0 ? await _findNext(service, allowance, kind: kind, personId: personId) : allowance;
-      });
+      final (:films, :seasons) = await _connection.runWithoutPictures(
+        (service) => service.getAllowances(_connection.person!.id),
+      );
+      allowance = kind == OutsideKind.film ? films : seasons;
     } on Exception catch (error) {
       _logger.debug('Nobody knows how many requests are left: $error');
       return const Allowance();
     }
+
+    try {
+      return allowance.left == 0 ? await _findNext(allowance, kind: kind) : allowance;
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows when the next request is possible: $error');
+      return allowance;
+    }
   }
 
   /// The day enough of what was asked for no longer counts.
-  Future<Allowance> _findNext(
-    SeerrClient service,
-    Allowance allowance, {
-    required OutsideKind kind,
-    required int personId,
-  }) async {
+  Future<Allowance> _findNext(Allowance allowance, {required OutsideKind kind}) async {
     final Allowance(:limit, :used, :days) = allowance;
     if (days == null) {
       return allowance;
     }
 
-    final (:entries, total: _) = await service.getRequests(personId: personId, start: 0, limit: pageSize);
+    final (:entries, total: _) = await _connection.runWithoutPictures(
+      (service) => service.getRequests(personId: _connection.person!.id, start: 0, limit: pageSize),
+    );
     final period = Duration(days: days);
     final since = _now().subtract(period);
     final counted = [

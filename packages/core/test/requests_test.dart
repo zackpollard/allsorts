@@ -845,6 +845,15 @@ void main() {
       expect((await silent.getAllowance(OutsideKind.film)).left, isNull);
     });
 
+    test('that is used up still counts when nobody can say until when', () async {
+      final (:server, :sut, connection: _, logger: _) = newLimited(newQuota(limit: 2, used: 2));
+      server.answers['GET /api/v1/user/2/requests'] = const ServerUnreachable('');
+
+      final allowance = await sut.getAllowance(OutsideKind.film);
+
+      expect((allowance.left, allowance.nextOn), (0, null));
+    });
+
     test('that is not used up says how much is left, and asks nothing else', () async {
       final (:server, :sut, connection: _, logger: _) = newLimited(newQuota(limit: 5, used: 2));
 
