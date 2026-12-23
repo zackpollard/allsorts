@@ -420,6 +420,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       child: RemoteArea(
         focusNode: _screen,
         isAutofocused: true,
+        takesLetters: true,
         onPress: _onPress,
         onNumber: _live.isOn ? _live.onNumber : null,
         child: Stack(

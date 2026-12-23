@@ -364,5 +364,6 @@ class _SessionHostState extends State<SessionHost> {
   }
 
   @override
-  Widget build(BuildContext context) => RemoteArea(canFocus: false, onPress: _onPress, child: widget.child);
+  Widget build(BuildContext context) =>
+      RemoteArea(canFocus: false, takesLetters: true, onPress: _onPress, child: widget.child);
 }

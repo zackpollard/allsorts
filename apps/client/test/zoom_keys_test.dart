@@ -62,7 +62,7 @@ void main() {
     }
     expect(DevicePreferences(ctx.platform.store).zoom.value, 100);
 
-    await ctx.settle(zoomSignDuration * 1.1);
+    await ctx.settle(signDuration * 1.1);
     expect(find.textContaining('%'), findsNothing);
     await ctx.finish();
   });

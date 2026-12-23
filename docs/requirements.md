@@ -979,6 +979,15 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** with two screens, move the window to the second one and press F. Play an episode, press F, and let it go on to the next one. Go back: the window is as it was. Press F on the first page, play something and go back: it still fills the screen. Press Escape twice in a film in full screen. Fill the screen with the keys of the desktop, and leave with F.
 
+### DSK-8: keys for playing
+
+- Space and K pause and go on, and J and L jump back and ahead, over a video and wherever music plays. M turns the sound off and on, and says so. F is full screen (DSK-7). Ctrl+F (Cmd+F on a Mac) opens the search from everywhere but a video.
+- They work on every keyboard, also on one at a TV. Digits stay channel numbers.
+- They never start or open what is highlighted, and do nothing while someone types.
+- On the page for another device they are for that device, and among photos they are for the slideshow.
+
+**Check:** play a film and press each. Open the menu for subtitles, and press Space. Put on some music, go to a page with films, and press Space on a film: the music pauses. Press L, and then M twice. Press Ctrl+F there, and type a word that has all of these letters. Type the number of a channel over another one.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen

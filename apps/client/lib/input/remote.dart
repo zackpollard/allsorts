@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../components/desk_text.dart';
 import '../constants.dart';
 import 'front_screen.dart';
 import 'shortcuts.dart';
@@ -66,6 +67,14 @@ final _keys = {
   LogicalKeyboardKey.pageDown: RemoteKey.channelDown,
 };
 
+/// What people press for this on a keyboard, which rarely has keys for it.
+final _letters = {
+  LogicalKeyboardKey.space: RemoteKey.playPause,
+  LogicalKeyboardKey.keyK: RemoteKey.playPause,
+  LogicalKeyboardKey.keyJ: RemoteKey.rewind,
+  LogicalKeyboardKey.keyL: RemoteKey.forward,
+};
+
 final _digits = {
   for (var digit = 0; digit <= 9; digit++) ...{
     LogicalKeyboardKey(LogicalKeyboardKey.digit0.keyId + digit): '$digit',
@@ -98,6 +107,7 @@ class RemoteArea extends StatefulWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.canFocus = true,
+    this.takesLetters = false,
     this.onFocusChange,
     this.onCharacter,
     this.onErase,
@@ -113,6 +123,10 @@ class RemoteArea extends StatefulWidget {
   final FocusNode? focusNode;
   final bool isAutofocused;
   final bool canFocus;
+
+  /// Whether Space, K, J and L are keys for playing here. Only for what plays: in a list, those keys start what is
+  /// highlighted.
+  final bool takesLetters;
   final ValueChanged<bool>? onFocusChange;
 
   /// Typing on a real keyboard.
@@ -170,7 +184,8 @@ class _RemoteAreaState extends State<RemoteArea> {
       return false;
     }
 
-    final key = _mirror(_keys[event.logicalKey]);
+    final isLetter = widget.takesLetters && DeskText.inUse == null;
+    final key = _mirror(_keys[event.logicalKey] ?? (isLetter ? _letters[event.logicalKey] : null));
     if (key == RemoteKey.select &&
         event is KeyDownEvent &&
         FrontScreen.notePress(context, isTyping: widget.onCharacter != null)) {

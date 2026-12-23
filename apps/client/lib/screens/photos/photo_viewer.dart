@@ -610,6 +610,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
         child: RemoteArea(
           focusNode: _screen,
           isAutofocused: true,
+          takesLetters: true,
           onPress: _onPress,
           onHold: _zoomCloser,
           child: ColoredBox(

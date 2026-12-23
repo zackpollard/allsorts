@@ -307,6 +307,7 @@ class _ControlsState extends State<_Controls> {
     final item = _remote.item;
     return RemoteArea(
       canFocus: false,
+      takesLetters: true,
       onPress: _onPress,
       child: Stack(
         fit: StackFit.expand,
