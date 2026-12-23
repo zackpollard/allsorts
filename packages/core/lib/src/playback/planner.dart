@@ -82,10 +82,12 @@ class PlaybackPlanner {
     required JellyfinClient client,
     required PlaybackCapabilities capabilities,
     DevicePreferences? device,
+    UserPolicy? Function()? findPolicy,
     DateTime Function()? now,
   }) : _client = client,
        _capabilities = capabilities,
        _device = device,
+       _findPolicy = findPolicy,
        _early = Beforehand(now: now ?? DateTime.now);
 
   final JellyfinClient _client;
@@ -98,6 +100,9 @@ class PlaybackPlanner {
 
   /// Without these there are no limits but those of the device.
   final DevicePreferences? _device;
+
+  /// What the server lets this person do. Without it, everything.
+  final UserPolicy? Function()? _findPolicy;
 
   ConversionChoices get _choices => switch (_device) {
     final DevicePreferences device => ConversionChoices.of(device),
@@ -113,9 +118,15 @@ class PlaybackPlanner {
   /// Whether the server can put the picture into a stream of its own without converting it. It cannot with MPEG-2, for
   /// one, which many recordings are in. A file that it would not hand out as it is, such as one with more bits than were
   /// asked for, it converts as well.
-  bool canCopyPicture(MediaSourceInfo version) =>
-      (version.supportsDirectPlay ?? false) &&
-      _capabilities.segmentVideoCodecs.contains(version.videoStream?.codec?.toLowerCase());
+  ///
+  /// Someone who may not have videos converted gets one long stream instead, in which a jump leads nowhere.
+  bool canCopyPicture(MediaSourceInfo version) {
+    final policy = _findPolicy?.call();
+    final isAllowed = policy?.enablePlaybackRemuxing != false && policy?.enableVideoPlaybackTranscoding != false;
+    return isAllowed &&
+        (version.supportsDirectPlay ?? false) &&
+        _capabilities.segmentVideoCodecs.contains(version.videoStream?.codec?.toLowerCase());
+  }
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 

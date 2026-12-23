@@ -474,6 +474,7 @@ class Session {
           client: client,
           capabilities: _services.platform.capabilities,
           device: _services.preferences,
+          findPolicy: () => profile.policy,
           now: _services.clock.steadyNow,
         ),
         reporter: PlaybackReporter(

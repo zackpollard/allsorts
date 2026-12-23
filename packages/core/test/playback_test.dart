@@ -214,6 +214,7 @@ class TestContext {
     SubtitleShifts? shifts,
     Observable<SubtitleLook>? subtitleLook,
     List<Map<String, Object?>> attachments = const [],
+    UserPolicy? policy,
   }) {
     final source = {
       'Id': 'source1',
@@ -271,7 +272,7 @@ class TestContext {
     sut = Playback(
       client: client,
       player: player,
-      planner: PlaybackPlanner(client: client, capabilities: capabilities),
+      planner: PlaybackPlanner(client: client, capabilities: capabilities, findPolicy: () => policy),
       reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: (_) => stops++),
       files: files,
       logger: logger,

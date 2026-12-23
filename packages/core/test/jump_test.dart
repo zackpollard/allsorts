@@ -14,8 +14,13 @@ const _moment = Duration(milliseconds: 500);
 void main() {
   group('a jump in the original file', () {
     /// Has played a minute.
-    Future<TestContext> play({bool canConvert = true, String container = 'mkv', String codec = 'h264'}) async {
-      final ctx = TestContext(canConvert: canConvert, container: container, video: {'Codec': codec});
+    Future<TestContext> play({
+      bool canConvert = true,
+      String container = 'mkv',
+      String codec = 'h264',
+      UserPolicy? policy,
+    }) async {
+      final ctx = TestContext(canConvert: canConvert, container: container, video: {'Codec': codec}, policy: policy);
       await ctx.sut.start(ctx.item);
       await ctx.advance(_minute);
       return ctx;
@@ -149,8 +154,9 @@ void main() {
         String codec = 'h264',
         bool canConvert = true,
         bool isServerAway = false,
+        UserPolicy? policy,
       }) async {
-        final ctx = await play(container: container, codec: codec, canConvert: canConvert);
+        final ctx = await play(container: container, codec: codec, canConvert: canConvert, policy: policy);
         ctx.player.current.holdSeek = Completer();
         unawaited(ctx.sut.seekTo(_minute * 10));
         if (isServerAway) {
@@ -181,6 +187,15 @@ void main() {
           expect(ctx.player.sessions, hasLength(2));
           expect(ctx.player.current.isConverted, isFalse);
           expect(ctx.player.current.log, contains('seek 600'));
+        });
+      }
+
+      for (final right in ['EnablePlaybackRemuxing', 'EnableVideoPlaybackTranscoding']) {
+        test('is made again in the same file without the right $right', () async {
+          final ctx = await wait(container: 'ts', policy: UserPolicy({right: false}));
+
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.current.isConverted, isFalse);
         });
       }
 
