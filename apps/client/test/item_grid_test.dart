@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/constants.dart';
+import 'package:client/input/remote.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -20,18 +21,17 @@ void main() {
     PagedList<BaseItemDto> items, {
     CardShape shape = CardShape.poster,
     Size screen = const Size(1280, 720),
+    Widget Function(Widget grid)? around,
   }) async {
     tester.view
       ..physicalSize = screen
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    final grid = ItemGrid(items: items, isAutofocused: true, shape: shape, onSelect: (_) {});
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: MediaQuery.fromView(
-          view: tester.view,
-          child: ItemGrid(items: items, isAutofocused: true, shape: shape, onSelect: (_) {}),
-        ),
+        child: MediaQuery.fromView(view: tester.view, child: around?.call(grid) ?? grid),
       ),
     );
     await tester.pumpAndSettle();
@@ -107,6 +107,42 @@ void main() {
     expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 562 - CardShape.poster.size.height));
     await press(tester, [down]);
     expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 154');
+  });
+
+  testWidgets('leaves its last row with a new press, not with a held key', (tester) async {
+    final unused = <RemoteKey>[];
+    await show(
+      tester,
+      PagedList.of([for (var i = 0; i < 9; i++) BaseItemDto(newFilm(i))]),
+      around: (grid) => RemoteArea(
+        canFocus: false,
+        onPress: (press) {
+          unused.add(press.key);
+          return true;
+        },
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: Builder(
+            builder: (context) => SizedBox(
+              height: ItemGrid.heightFor(context, count: 9, shape: CardShape.poster),
+              child: grid,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.sendKeyDownEvent(down);
+    await tester.sendKeyRepeatEvent(down);
+    await tester.sendKeyUpEvent(down);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 7');
+    expect(unused, isEmpty);
+    // All of it was in sight.
+    expect(tester.state<ScrollableState>(find.byType(Scrollable)).position.maxScrollExtent, 0);
+    await press(tester, [down]);
+    expect(unused, [RemoteKey.down]);
   });
 
   testWidgets('starts at the top of another list', (tester) async {

@@ -52,13 +52,20 @@ class ItemGrid extends StatefulWidget {
   final RowAction? emptyAction;
   final ValueChanged<BaseItemDto>? onHighlight;
 
+  /// How much room [count] cards with titles take.
+  static double heightFor(BuildContext context, {required int count, required CardShape shape}) {
+    final columns = shape.columnsIn(MediaQuery.sizeOf(context).width);
+    final rows = (count + columns - 1) ~/ columns;
+    return ItemGridState._padding.vertical + rows * (shape.heightWithLabel + ItemGridState._rowGap);
+  }
+
   @override
   State<ItemGrid> createState() => ItemGridState();
 }
 
 class ItemGridState extends State<ItemGrid> {
   /// Focused cards grow past the edge of the first row.
-  static const _topSpace = 10.0;
+  static const _padding = EdgeInsets.fromLTRB(Sizes.gutter, 10, Sizes.gutter, 40);
   static const _rowGap = 16.0;
 
   /// Rows moved by at once with the channel keys, about what a screen shows.
@@ -215,7 +222,8 @@ class ItemGridState extends State<ItemGrid> {
         // The last row may be shorter.
         _highlight((_index + _columns).clamp(0, _total - 1));
       case RemoteKey.down:
-        break;
+        // Holding the key stops at the last row.
+        return press.isRepeat;
       case RemoteKey.select:
         if (!press.isRepeat) {
           final item = widget.items[_index];
@@ -295,7 +303,7 @@ class ItemGridState extends State<ItemGrid> {
   Widget _grid() => GridView.builder(
     key: _listKey,
     controller: _scroll,
-    padding: const EdgeInsets.fromLTRB(Sizes.gutter, _topSpace, Sizes.gutter, 40),
+    padding: _padding,
     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: _columns,
       mainAxisExtent: _cardExtent,

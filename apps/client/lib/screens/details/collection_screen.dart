@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -131,9 +132,18 @@ class _CollectionView extends StatelessWidget {
 
   BaseItemDto? get _firstItem => contents.groups.firstOrNull?.items.firstOrNull ?? contents.list?[0];
 
+  /// No higher than its cards, so that what comes after it is in sight.
+  double _gridHeight(BuildContext context, PagedList<BaseItemDto> list) => switch (list.total) {
+    null => DetailsPage.heightLeft(context),
+    final total => min(
+      DetailsPage.heightLeft(context),
+      ItemGrid.heightFor(context, count: total, shape: _shapeOf(list[0]?.type)),
+    ),
+  };
+
   Section _grid(BuildContext context, PagedList<BaseItemDto> list) => Section(
     id: 'all',
-    height: DetailsPage.heightLeft(context),
+    height: _gridHeight(context, list),
     builder: (node, {required isAutofocused}) => Observe(
       list.revision,
       builder: (context, _) => ItemGrid(
