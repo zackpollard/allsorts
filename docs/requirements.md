@@ -12,8 +12,10 @@ It has to feel excellent: as quick as it can be made without anything that could
 
 - The first thing to see is there as soon as the device can draw, and the home screen follows without waiting for anything it does not show. What only other pages need is loaded later.
 - The highlight can be moved as soon as the home screen stands, also while its rows are still loading. Rows that arrive later do not move what someone is looking at.
+- The tabs are those from last time until the server has said which libraries there are. What is in a library, and its row on the home screen, wait for that answer, because the server also hands it out to people who may no longer see it. When libraries have come, gone or moved meanwhile, the highlight and the open tab stay on the same one.
+- Someone else never sees the tabs of the person before. Whoever signs out leaves none on the device.
 
-**Check:** close the client completely and open it, five times, and note the time to the home screen, to its first row and to its last picture. Do it again with every answer of the server delayed by 200 ms: the time grows by a few answers, not by one for each row. Come back to it from another app.
+**Check:** close the client completely and open it, five times, and note the time to the home screen, to its first row and to its last picture. Do it again with every answer of the server delayed by 200 ms: the time grows by a few answers, not by one for each row. The tabs are there before the first answer. Take a library away from someone, add one and open the client as that person: its tab goes once the server has answered, nothing from it is ever seen, and the remote stays where it was. With the server switched off, the message to try again takes the place of the tabs. Come back to it from another app.
 
 ### SPD-2: moving around
 

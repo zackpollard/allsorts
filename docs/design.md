@@ -70,6 +70,8 @@ Dependencies point one way: `client` uses `core`, and `core` knows only interfac
 
 The interface is built on Flutter's base widgets, not Material. Flutter 3.50 is moving Material out of the framework, and a TV interface should not look like an Android phone.
 
+Two things about Flutter that cost time to find: whatever asks for its route is built again each time a page opens or closes over it, so that question stands in a small widget of its own beside the rows. And a row that starts beyond its end glides back while someone looks at it, so it starts at its end.
+
 ## Playback
 
 This is where TV clients fail, so it gets the most structure.
@@ -182,6 +184,7 @@ Facts about Jellyfin 12.4 that the client depends on, each covered by a test:
 - Hanging up while a channel is being opened does not stop the server. Only its answer says what to give back, and the server itself never closes a channel that nobody has started to watch. So the app tells whoever waits after 3 minutes that it did not work, but goes on listening for the answer for as long as it runs, and gives the channel back as soon as it is there. That also holds after going to another channel or to another person. After signing out, the server hears of the end of the sign-in only once it has everything back, because it takes nothing back without one.
 - A channel that is refused is asked for again each time one of the tuners from before comes back, whoever had it. One that takes longer than those 3 minutes is not waited for.
 - What the server found out about a channel it remembers, so the same channel opens within a second the next time.
+- What is new in a library and its genres are handed out also to people who may not see that library, and for one that is gone the server answers with what is new anywhere. Only its list of titles is refused. So the app asks for nothing in a library that `/UserViews` has not just named.
 - In the rows of what is new, `ChildCount` of a series is the number of its new episodes, on 10.11 at least, and everywhere else that of its seasons. So a page says how many seasons there are only once it has the series itself.
 - Signing in again as the same person on the same device revokes the earlier token.
 - Reporting that playback stopped is also what ends a conversion. For a video that never started, the report is marked as failed, which leaves the watch history alone.

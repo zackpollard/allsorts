@@ -14,6 +14,7 @@ import 'home_suggestions.dart';
 import 'item_query.dart';
 import 'item_source.dart';
 import 'keep_watching.dart';
+import 'kept_views.dart';
 import 'library.dart';
 import 'shelf.dart';
 
@@ -75,12 +76,14 @@ class Home {
     required PersonPreferences preferences,
     required Logger logger,
     required LiveTv liveTv,
+    required KeptViews kept,
   }) : _client = client,
        _library = library,
        _profile = profile,
        _preferences = preferences,
        _logger = logger,
-       _liveTv = liveTv {
+       _liveTv = liveTv,
+       _kept = kept {
     library.revision.listen((_) => _onChange());
     liveTv.revision.listen((_) => shelves.reload(const {ShelfKind.onNow, ShelfKind.recordings}));
     _arrangement = _describe(profile.user.value);
@@ -103,6 +106,7 @@ class Home {
   final PersonPreferences _preferences;
   final Logger _logger;
   final LiveTv _liveTv;
+  final KeptViews _kept;
   final shelves = Shelves();
   late final _source = ItemSource(_client, fields: _fields);
 
@@ -127,6 +131,7 @@ class Home {
   late final rows = HomeRows(preferences: _preferences, slots: slots.length);
 
   List<BaseItemDto>? _views;
+  int _attempt = 0;
   String? _arrangement;
   bool _isDue = false;
   bool _isSuggesting = false;
@@ -148,6 +153,21 @@ class Home {
       }
     }
     slots[slot].value = section.stored;
+  }
+
+  /// The libraries there were last time. They never make a row: the server hands out what is new in a library also to
+  /// people who may no longer see it, and what is new anywhere for one that is gone.
+  List<BaseItemDto>? get keptViews => _kept.read();
+
+  /// Asks which libraries there are, and shows the rows for them.
+  Future<List<BaseItemDto>> loadViews() async {
+    final attempt = ++_attempt;
+    final views = await _library.getViews();
+    if (attempt == _attempt) {
+      unawaited(_kept.write(views));
+      unawaited(show(views));
+    }
+    return views;
   }
 
   /// Shows rows for these libraries, once it is known which rows.
@@ -201,7 +221,10 @@ class Home {
     _arrangement = arrangement;
     if (isChanged) {
       viewsRevision.value++;
-      _arrange();
+    }
+    // Someone the server could not tell about at first may have more rows than were known.
+    _arrange();
+    if (isChanged) {
       shelves.load();
     }
   }

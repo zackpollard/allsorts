@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/observe.dart';
 import '../components/shelves_with_heading.dart';
@@ -11,9 +10,8 @@ import '../scope.dart';
 
 /// The rows someone chose for their home, with the highlighted item described above them.
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.views, required this.focusNode});
+  const HomeView({super.key, required this.focusNode});
 
-  final List<BaseItemDto> views;
   final FocusNode focusNode;
 
   @override
@@ -27,18 +25,9 @@ class _HomeViewState extends State<HomeView> {
   @override
   void initState() {
     super.initState();
-    unawaited(_home.show(widget.views));
     _home.renew();
     // What is on now moves on while nobody touches anything.
     _clock = Timer.periodic(programmeTick, (_) => _home.renew());
-  }
-
-  @override
-  void didUpdateWidget(HomeView old) {
-    super.didUpdateWidget(old);
-    if (old.views != widget.views) {
-      unawaited(_home.show(widget.views));
-    }
   }
 
   @override

@@ -203,6 +203,9 @@ class Session {
   /// Whether someone else is watching by now, or nobody. The screens follow a moment later.
   bool get isOver => _services.accounts.active.value?.id != account.id;
 
+  /// Whether this person is still on this device. If not, nothing of theirs may come back to it.
+  bool _isKnown() => _services.accounts.find(account.id) != null;
+
   /// The server has to hear where they stopped while it still knows them.
   Future<void> signOut() async {
     await untilReported(player.close());
@@ -222,7 +225,7 @@ class Session {
     client: client,
     accountId: account.id,
     now: _services.now,
-    isKnown: () => _services.accounts.find(account.id) != null,
+    isKnown: _isKnown,
     logger: _services.logger,
   );
   late final preferences = PersonPreferences(settings, account.id);
@@ -237,7 +240,7 @@ class Session {
     client: client,
     own: own,
     profile: profile,
-    isKnown: () => _services.accounts.find(account.id) != null,
+    isKnown: _isKnown,
     logger: _services.logger,
   )..state.listen((_) => _services._noteSecrets());
   late final requests = Requests(
@@ -284,6 +287,7 @@ class Session {
     preferences: preferences,
     logger: _services.logger,
     liveTv: liveTv,
+    kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
   );
 
   late final arrangement = LibraryArrangement(client: client, profile: profile);

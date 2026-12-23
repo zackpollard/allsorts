@@ -29,6 +29,7 @@ void main() {
     Map<String, Object?> answers = const {},
     MemoryStore? store,
     DateTime Function()? clock,
+    bool Function()? isKnown,
   }) {
     final server = FakeServer({
       'GET /Users/Me': newPerson(),
@@ -57,7 +58,8 @@ void main() {
     final logger = MemoryLogger();
     final library = Library(client: client, logger: logger);
     final profile = Profile(client: client, logger: logger);
-    final preferences = PersonPreferences(store ?? MemoryStore(), 'u1');
+    store ??= MemoryStore();
+    final preferences = PersonPreferences(store, 'u1');
     final sut = Home(
       client: client,
       library: library,
@@ -72,6 +74,7 @@ void main() {
         logger: logger,
         now: clock ?? () => now,
       ),
+      kept: KeptViews(store: store, accountId: 'u1', isKnown: () => isKnown?.call() ?? true),
     );
     return (sut: sut, server: server, library: library, profile: profile, preferences: preferences);
   }
@@ -494,6 +497,70 @@ void main() {
         expect(context.server.to('/Movies/Recommendations'), hasLength(1));
       }
     });
+  });
+
+  group('the libraries', () {
+    const sections = {'homesection0': 'latestmedia'};
+    final both = {
+      'GET /UserViews': newPage([films.json, series.json]),
+    };
+    final kept = MemoryStore({'u1/libraries': '[{"Id": "gone", "Name": "Gone", "CollectionType": "movies"}]'});
+    List<String?> asked(FakeServer server) => [
+      for (final request in server.to('/Items/Latest')) request.uri.queryParameters['parentId'],
+    ];
+
+    test('from last time are there at once, but only those the server names get rows', () async {
+      final held = Completer<Object?>();
+      final context = newContext(sections: sections, store: kept, answers: {'GET /UserViews': held});
+      final loaded = context.sut.loadViews();
+      context.sut.renew();
+      await pumpEventQueue();
+      expect(context.sut.keptViews!.single.name, 'Gone');
+      expect(asked(context.server), isEmpty);
+      expect(context.sut.shelves.visible.value, isNull);
+
+      held.complete(both['GET /UserViews']);
+      expect((await loaded).map((view) => view.id), ['films', 'series']);
+      await pumpEventQueue();
+
+      expect(asked(context.server), ['films', 'series']);
+      expect(context.sut.keptViews!.map((view) => view.id), ['films', 'series']);
+    });
+
+    test('of a late answer never take the place of newer ones', () async {
+      final (first, second) = (Completer<Object?>(), Completer<Object?>());
+      final context = newContext(
+        sections: sections,
+        answers: {
+          'GET /UserViews': Sequence([first, second]),
+        },
+      );
+      unawaited(context.sut.loadViews());
+      unawaited(context.sut.loadViews());
+
+      second.complete(newPage([series.json]));
+      await pumpEventQueue();
+      first.complete(newPage([films.json]));
+      await pumpEventQueue();
+
+      expect(asked(context.server), ['series']);
+      expect(context.sut.keptViews!.single.id, 'series');
+    });
+  });
+
+  test('has the rows of someone the server could not tell about at first', () async {
+    final context = newContext(
+      sections: const {'homesection0': 'livetv'},
+      answers: {'GET /Users/Me': const ServerUnreachable('')},
+    );
+    await context.sut.show(const [films]);
+    expect(kinds(context.sut), isEmpty);
+
+    context.server.answers['GET /Users/Me'] = newPerson();
+    await context.profile.reload();
+    await pumpEventQueue();
+
+    expect(kinds(context.sut), [ShelfKind.onNow]);
   });
 
   test('loads only the rows that a change is about', () async {

@@ -13,6 +13,7 @@ class RowAction {
   const RowAction({
     required this.label,
     required this.onSelect,
+    this.id,
     this.icon,
     this.picture,
     this.count = 0,
@@ -22,6 +23,9 @@ class RowAction {
   });
 
   final String label;
+
+  /// Lets the highlight stay on it when its label changes. Without one it goes by the label.
+  final String? id;
   final IconData? icon;
 
   /// Shown instead of an icon.
@@ -39,6 +43,8 @@ class RowAction {
 
   /// Brings the highlight here each time it is a new one, such as the end of the episode before this.
   final Object? summons;
+
+  String get _key => id ?? label;
 }
 
 /// Buttons side by side, as one stop for the remote.
@@ -121,15 +127,15 @@ class _ButtonRowState extends State<ButtonRow> {
       return _revealAfterLayout();
     }
 
-    final isOtherOpen = _openIn(old)?.label != _openIn(widget)?.label;
+    final isOtherOpen = _openIn(old)?._key != _openIn(widget)?._key;
     // The highlight goes to what was opened since, unless that comes after a highlight that has moved on.
     // Someone who has not been here yet comes in at the start.
     _index = (isOtherOpen && !_isMoving) || (!_hasFocus && !_wasReached)
         ? _start
         : followHighlight(
             _index,
-            from: [for (final action in old.actions) action.label],
-            to: [for (final action in widget.actions) action.label],
+            from: [for (final action in old.actions) action._key],
+            to: [for (final action in widget.actions) action._key],
           );
     if (_index != index || widget.actions.length != count) {
       _revealAfterLayout();
