@@ -1056,6 +1056,158 @@ void main() {
       expect(playing(ctx), (1, 3));
     });
 
+    group('stay away after a choice by hand', () {
+      /// Someone who wants Danish gets it only in the last one of these. [seriesIds] are null for films.
+      TestContext newLineup({
+        required List<String?> seriesIds,
+        List<String> second = const ['eng', 'dan'],
+        bool isUnnoted = false,
+      }) {
+        final ctx = newContext(
+          newVersion('e1', audio: ['jpn', 'eng'], subtitles: ['eng'], given: 0, givenSubtitle: 2),
+          newVersion(
+            'e2',
+            audio: ['jpn', 'eng'],
+            subtitles: second,
+            given: 0,
+            givenSubtitle: second.contains('dan') ? 3 : null,
+          ),
+        );
+        final version = newVersion(
+          'e3',
+          audio: ['jpn', 'dan', 'eng'],
+          subtitles: ['eng', 'dan'],
+          given: 1,
+          givenSubtitle: 4,
+        );
+        ctx.server.answers['GET /Items/e3'] = {
+          ...newItem('e3'),
+          'MediaSources': [version],
+        };
+        ctx.server.answers['POST /Items/e3/PlaybackInfo'] = {
+          'PlaySessionId': 'e3',
+          'MediaSources': [version],
+        };
+        for (final (index, seriesId) in seriesIds.indexed) {
+          final answer = 'GET /Items/e${index + 1}';
+          ctx.server.answers[answer] = {
+            ...ctx.server.answers[answer]! as Map<String, Object?>,
+            'Type': seriesId == null ? 'Movie' : 'Episode',
+            'SeriesId': seriesId,
+          };
+        }
+        ctx.sut.isUnnoted.value = isUnnoted;
+        return ctx;
+      }
+
+      Future<void> playAll(TestContext ctx) => ctx.sut.playAll([
+        for (final id in ['e1', 'e2', 'e3']) BaseItemDto(ctx.server.answers['GET /Items/$id']! as Map<String, Object?>),
+      ]);
+
+      Future<void> goOn(TestContext ctx) async {
+        await ctx.sut.next();
+        await pumpEventQueue();
+      }
+
+      const films = [null, null, null];
+      const episodes = ['s1', 's1', 's1'];
+      for (final (name, seriesIds, isUnnoted) in [
+        ('films', films, false),
+        ('films while nothing is noted', films, true),
+        ('episodes', episodes, false),
+        ('episodes while nothing is noted', episodes, true),
+        ('a film between episodes', ['s1', null, 's1'], false),
+        ('episodes of several series', ['s1', 's2', 's3'], false),
+      ]) {
+        test('that was to have no subtitles, for $name', () async {
+          final ctx = newLineup(seriesIds: seriesIds, isUnnoted: isUnnoted);
+          await playAll(ctx);
+          expect(playing(ctx), (0, 2));
+          await ctx.sut.selectSubtitle(null);
+
+          await goOn(ctx);
+          expect(playing(ctx).$2, isNull);
+
+          await goOn(ctx);
+          expect(playing(ctx).$2, isNull);
+        });
+      }
+
+      test('that was for other sound', () async {
+        final ctx = newLineup(seriesIds: films);
+        await playAll(ctx);
+        await ctx.sut.selectAudio(1);
+
+        await goOn(ctx);
+        expect(playing(ctx), (1, 3));
+
+        await goOn(ctx);
+        expect(playing(ctx), (2, 4));
+      });
+
+      test('also when there was nothing to choose from in between', () async {
+        final ctx = newLineup(seriesIds: films, second: const []);
+        await playAll(ctx);
+        await ctx.sut.selectSubtitle(null);
+
+        await goOn(ctx);
+        await goOn(ctx);
+
+        expect((ctx.playing, playing(ctx).$2), ('e3', null));
+      });
+
+      test('that differs from what was kept for the series before', () async {
+        final ctx = newLineup(seriesIds: episodes, isUnnoted: true);
+        ctx.person.rememberTracks('s1', const SeriesTracks(subtitle: TrackTraits(language: 'eng', place: 0)));
+        await playAll(ctx);
+        expect(playing(ctx).$2, 2);
+        await ctx.sut.selectSubtitle(null);
+
+        await goOn(ctx);
+
+        expect(playing(ctx).$2, isNull);
+      });
+
+      test('but not in a series with a choice of its own, which is kept as it is', () async {
+        final ctx = newLineup(seriesIds: ['s1', 's2', 's2']);
+        const ofOther = SeriesTracks(subtitle: TrackTraits(language: 'eng', place: 0));
+        ctx.person.rememberTracks('s2', ofOther);
+        await playAll(ctx);
+        await ctx.sut.selectSubtitle(null);
+
+        await goOn(ctx);
+        expect(playing(ctx).$2, 2);
+        await ctx.sut.selectAudio(1);
+        await goOn(ctx);
+
+        expect(playing(ctx), (2, 3));
+        expect(ctx.person.tracksOfSeries('s2').toJson(), containsPair('subtitle', ofOther.subtitle!.toJson()));
+      });
+
+      test('until something else is asked for', () async {
+        final ctx = newLineup(seriesIds: films);
+        await playAll(ctx);
+        await ctx.sut.selectSubtitle(null);
+
+        await playAll(ctx);
+        expect(playing(ctx).$2, 2);
+        await goOn(ctx);
+
+        expect(playing(ctx).$2, 3);
+      });
+
+      test('unless the person does not want it remembered', () async {
+        final ctx = newLineup(seriesIds: films);
+        ctx.profile.areSubtitlesRemembered.value = false;
+        await playAll(ctx);
+        await ctx.sut.selectSubtitle(null);
+
+        await goOn(ctx);
+
+        expect(playing(ctx).$2, 3);
+      });
+    });
+
     group('when the first is missing', () {
       final version = newVersion(
         'e1',

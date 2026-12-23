@@ -35,7 +35,7 @@ class TrackTraits {
   Map<String, Object?> toJson() => {'language': ?language, 'title': ?title, 'codec': ?codec, 'place': place};
 }
 
-/// What someone chose by hand while watching a series. Null for what they left alone.
+/// What someone chose by hand, such as while watching a series. Null for what they left alone.
 class SeriesTracks {
   const SeriesTracks({this.audio, this.subtitle, this.secondSubtitle, this.areSubtitlesOff = false});
 
@@ -72,6 +72,19 @@ class SeriesTracks {
     secondSubtitle: _describe(source, MediaStreamType.subtitle, second),
     areSubtitlesOff: index < 0,
   );
+
+  /// With what [other] has where nothing was chosen here.
+  SeriesTracks or(SeriesTracks other) {
+    final SeriesTracks(:subtitle, :secondSubtitle, :areSubtitlesOff) = this.subtitle == null && !this.areSubtitlesOff
+        ? other
+        : this;
+    return SeriesTracks(
+      audio: audio ?? other.audio,
+      subtitle: subtitle,
+      secondSubtitle: secondSubtitle,
+      areSubtitlesOff: areSubtitlesOff,
+    );
+  }
 
   /// The same choice in another file. Whatever has no counterpart there is null.
   TrackChoice findIn(MediaSourceInfo source) => TrackChoice(

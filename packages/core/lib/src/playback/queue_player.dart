@@ -162,6 +162,11 @@ class QueuePlayer {
   /// Entries that only lead up to the film. One that cannot be played is no reason to stop.
   Set<String> _introIds = const {};
 
+  /// What someone chose by hand since they asked for something to play, and in which series that was last. It goes for
+  /// all that follows, also where nothing is kept for another day.
+  ({SeriesTracks tracks, String? seriesId}) _chosen = _nothingChosen;
+  static const _nothingChosen = (tracks: SeriesTracks(), seriesId: null);
+
   /// Picked for the film, which has to wait for its intros.
   TrackChoice _tracksAfterIntros = const TrackChoice();
   Duration _countdown = Duration.zero;
@@ -228,6 +233,7 @@ class QueuePlayer {
     }
 
     _stillWatching.touch();
+    _chosen = _nothingChosen;
     _rememberTracks(item, _findVersion(item, tracks.sourceId), tracks);
     queue.replace([item]);
     final entry = queue.state.value.current;
@@ -321,6 +327,7 @@ class QueuePlayer {
     }
 
     _stillWatching.touch();
+    _chosen = _nothingChosen;
     queue.replace(items, start: start, isShuffled: isShuffled);
     await _open(from: from, tracks: tracks, isFirst: true);
   }
@@ -477,32 +484,45 @@ class QueuePlayer {
     }
   }
 
-  /// Keeps for the whole series what someone chose by hand. What merely happened to be on is nobody's wish.
+  /// Keeps for what follows, and for the whole series, what someone chose by hand. What merely happened to be on is
+  /// nobody's wish.
   void _rememberTracks(BaseItemDto item, MediaSourceInfo? source, TrackChoice chosen) {
     final audio = _profile.isAudioRemembered.value ? chosen.audioIndex : null;
     final subtitle = _profile.areSubtitlesRemembered.value ? chosen.subtitleIndex : null;
-    final seriesId = item.seriesId;
-    if (isUnnoted.value || seriesId == null || source == null || (audio == null && subtitle == null)) {
+    if (source == null || (audio == null && subtitle == null)) {
       return;
     }
 
-    var tracks = _person.tracksOfSeries(seriesId);
-    if (audio != null) {
-      tracks = tracks.withAudio(audio, source);
+    SeriesTracks change(SeriesTracks tracks) {
+      final changed = audio == null ? tracks : tracks.withAudio(audio, source);
+      return subtitle == null ? changed : changed.withSubtitles(subtitle, source, second: chosen.secondSubtitleIndex);
     }
-    if (subtitle != null) {
-      tracks = tracks.withSubtitles(subtitle, source, second: chosen.secondSubtitleIndex);
+
+    final seriesId = item.seriesId;
+    _chosen = (tracks: change(_findChosen(item)), seriesId: seriesId);
+    if (seriesId != null && !isUnnoted.value) {
+      _person.rememberTracks(seriesId, change(_person.tracksOfSeries(seriesId)));
     }
-    _person.rememberTracks(seriesId, tracks);
+  }
+
+  SeriesTracks _tracksOfSeries(BaseItemDto item) => switch (item.seriesId) {
+    final String id => _person.tracksOfSeries(id),
+    null => const SeriesTracks(),
+  };
+
+  /// All that was chosen by hand and goes for [item]. What was chosen for its series counts more than what was chosen
+  /// just now in something else.
+  SeriesTracks _findChosen(BaseItemDto item) {
+    final ofSeries = _tracksOfSeries(item);
+    return item.seriesId == _chosen.seriesId ? _chosen.tracks.or(ofSeries) : ofSeries.or(_chosen.tracks);
   }
 
   /// The audio and subtitles for one version of a video as chosen for its series, as far as the person's settings say
   /// so. Null for what the server decides.
-  TrackChoice recallTracks(BaseItemDto item, MediaSourceInfo source) {
-    final TrackChoice(:audioIndex, :subtitleIndex, :secondSubtitleIndex) = switch (item.seriesId) {
-      final String id => _person.tracksOfSeries(id).findIn(source),
-      null => const TrackChoice(),
-    };
+  TrackChoice recallTracks(BaseItemDto item, MediaSourceInfo source) => _recall(_tracksOfSeries(item), source);
+
+  TrackChoice _recall(SeriesTracks chosen, MediaSourceInfo source) {
+    final TrackChoice(:audioIndex, :subtitleIndex, :secondSubtitleIndex) = chosen.findIn(source);
     final areSubtitlesKept = _profile.areSubtitlesRemembered.value;
     return TrackChoice(
       audioIndex: _profile.isAudioRemembered.value ? audioIndex : null,
@@ -856,8 +876,8 @@ class QueuePlayer {
     }
   }
 
-  /// What was picked for this video comes first, then what was chosen for its series, then what the last video had, and
-  /// in the end what the server has least work with.
+  /// What was picked for this video comes first, then what was chosen by hand for its series or what came before it, then
+  /// what the last video had, and in the end what the server has least work with.
   TrackChoice _findTracks(BaseItemDto item, {required TrackChoice picked, PlaybackState? previous}) {
     final other = previous == null ? picked : _carryTracks(previous, item);
     final source = _findVersion(item, other.sourceId);
@@ -865,7 +885,7 @@ class QueuePlayer {
       return other;
     }
 
-    final recalled = recallTracks(item, source);
+    final recalled = previous == null ? recallTracks(item, source) : _recall(_findChosen(item), source);
     final hasSubtitle = picked.subtitleIndex == null && recalled.subtitleIndex != null;
     final audioIndex = picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source);
     return TrackChoice(
