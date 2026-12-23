@@ -95,6 +95,7 @@ Opening the player takes two answers from the server: the title as it is now, an
 - Where to go on is never taken from an early answer. Whoever presses Play says it.
 - Asking how to play a file starts nothing on the server: it converts only once the video is fetched. But it opens channels and streams from elsewhere for that question, and looks into files it knows nothing about. Those are never asked about beforehand.
 - Away from home the first start measures the line, which takes a second or more. That is not done beforehand, because the pictures of the page would make the line look slower than it is.
+- Pictures are all asked for at once, and do not take turns. With six at a time and the newest first, the row in sight was full in half the time on a line of 5 Mbit/s. But those passed over while a key was held then kept the line busy for four seconds longer: a film started meanwhile had its first 2 MB after 5.6 seconds instead of 3.1, and measuring the line gave a fifth of its speed.
 
 ### Samsung specifics
 
