@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/components/stored_picture.dart';
 import 'package:client/components/toasts.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/music/music_rest.dart';
@@ -217,7 +218,11 @@ void main() {
     expect(tester.getTopLeft(find.text('Film 2 · 2002')), isNot(corner));
     expect(find.descendant(of: _screensaver, matching: find.byType(Image)), findsOneWidget);
     final old = pictures.addresses.firstWhere((address) => '$address'.contains('b3') && '$address'.contains('1920'));
-    expect(PaintingBinding.instance.imageCache.containsKey(NetworkImage('$old')), isFalse);
+    bool isAtHand(Uri uri) => PaintingBinding.instance.imageCache.containsKey(
+      StoredPicture(uri, serverId: 's1', store: ctx.platform.pictures),
+    );
+    expect(pictures.addresses.where(isAtHand).map((address) => address.pathSegments[1]), contains('m2'));
+    expect(isAtHand(old), isFalse);
     await ctx.finish();
     debugNetworkImageHttpClientProvider = null;
   });

@@ -104,6 +104,23 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('comes from the other address of the server when the one in use falls silent', (tester) async {
+    final ctx = await play(tester);
+    await ctx.addAddress('https://films.example.org', silentHost: () => pictures.silentHost);
+    pictures.silentHost = 'server';
+
+    await move(ctx, right);
+    expect(drawn(tester), isNull);
+    // Without another press the video goes to the place, and there is nothing to preview any more.
+    for (final key in [right, left, right, left]) {
+      await ctx.settle((addressDoubtDelay + sureAddressHeadStart) ~/ 4);
+      await move(ctx, key);
+    }
+
+    expect(drawn(tester), isNotNull);
+    await ctx.finish();
+  });
+
   testWidgets('shows none rather than one of another place', (tester) async {
     final ctx = await play(tester);
     await move(ctx, right);

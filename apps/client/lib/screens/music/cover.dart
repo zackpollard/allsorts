@@ -77,7 +77,7 @@ class _CoverGlowState extends State<CoverGlow> {
   }
 
   ImageProvider _provider(Artwork artwork) =>
-      keptPicture(context, artwork.uri(SessionScope.of(context).client, width: _width, blur: _blur));
+      pictureAt(context, artwork.uri(SessionScope.of(context).client, width: _width, blur: _blur));
 
   @override
   Widget build(BuildContext context) {

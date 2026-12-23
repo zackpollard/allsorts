@@ -81,7 +81,17 @@ void main() {
     );
 
     expect(await sut.load(gone.replace(path: 'abc'), serverId: 's'), hasLength(100));
-    expect(requests.map((uri) => '$uri'), ['/abc']);
+    expect(await sut.load(gone.replace(path: 'large'), serverId: 's', isKept: false), hasLength(100));
+    expect(requests.map((uri) => '$uri'), ['/abc', '/large']);
+  });
+
+  test('keeps nothing of what is only looked at once', () async {
+    final sut = newSut();
+
+    await sut.load(at('a'), serverId: 's', isKept: false);
+    await settle();
+
+    expect(files(), isEmpty);
   });
 
   test('asks for one that is not of the server where it is, also below an address of the server', () async {

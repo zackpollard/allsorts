@@ -118,6 +118,28 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('goes on at the other address of the server when the one in use falls silent', (tester) async {
+    final (ctx, pictures) = await startShow(tester);
+    List<String> asked(String host) => [
+      for (final uri in pictures.requests)
+        if (uri.host == host && uri.queryParameters['maxWidth'] == '1920') uri.pathSegments[1],
+    ];
+    await ctx.addAddress('https://films.example.org', silentHost: () => pictures.silentHost);
+    pictures.silentHost = 'server';
+
+    await ctx.press([right]);
+    await ctx.settle(addressDoubtDelay + sureAddressHeadStart);
+    await ctx.settlePictures();
+    await ctx.press([right]);
+    await ctx.settlePictures();
+
+    expect(shown(tester), 'Photo 3');
+    expect(find.text("Can't reach your server"), findsNothing);
+    expect(asked('server').toSet(), {'p1', 'p2', 'p3'});
+    expect(asked('films.example.org'), ['p3', 'p4'], reason: 'those at hand are not fetched again');
+    await ctx.finish();
+  });
+
   testWidgets('says that the server is away, and shows the picture once it is back', (tester) async {
     final ctx = await openLibrary(tester);
     final pictures = ctx.servePictures();

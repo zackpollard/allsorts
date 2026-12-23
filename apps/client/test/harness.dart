@@ -188,9 +188,13 @@ class FakeDeviceClock implements DeviceClock {
 class FakePictures implements PictureStore {
   final dropped = <Uri>[];
   final removed = <String>[];
+  KnownAddresses? Function(String serverId) addressesOf = (_) => null;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false}) async {
+  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) =>
+      (isOutside ? null : addressesOf(serverId))?.fetch(uri, _fetch) ?? _fetch(uri);
+
+  static Future<Uint8List> _fetch(Uri uri) async {
     final client = debugNetworkImageHttpClientProvider?.call() ?? HttpClient();
     final response = await (await client.getUrl(uri)).close();
     return response.statusCode == HttpStatus.ok
@@ -235,7 +239,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   PictureStore openPictures(
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
-  }) => pictures;
+  }) => pictures..addressesOf = addressesOf;
 
   @override
   final FakePlayer player = FakePlayer();
@@ -332,6 +336,9 @@ class PictureServer implements HttpClient {
   /// Takes requests and never answers.
   bool isSilent = false;
 
+  /// Where it does so.
+  String? silentHost;
+
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
     requests.add(url);
@@ -339,7 +346,7 @@ class PictureServer implements HttpClient {
       throw const SocketException('');
     }
 
-    if (isSilent) {
+    if (isSilent || url.host == silentHost) {
       await Completer<void>().future;
     }
 
@@ -516,6 +523,16 @@ class TestContext {
         ..clearLiveImages();
     });
     return pictures;
+  }
+
+  /// The server also answers at [address], and goes on doing so when it falls silent at a host.
+  Future<void> addAddress(String address, {required String? Function() silentHost}) async {
+    server.answers['GET /System/Info/Public'] = (ApiRequest request) => request.uri.host == silentHost()
+        ? Completer<Object?>().future
+        : {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
+    final addresses = services.accounts.addressesOf('s1')!..add(Uri.parse(address));
+    unawaited(addresses.find());
+    await settle();
   }
 
   Future<void> settlePictures() async {

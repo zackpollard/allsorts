@@ -53,7 +53,12 @@ class DiskPictures implements PictureStore {
   int get _room => limit ~/ 10;
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false}) async {
+  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false, bool isKept = true}) async {
+    Future<Uint8List> fetch() => (isOutside ? null : _addressesOf(serverId))?.fetch(uri, _fetch) ?? _fetch(uri);
+    if (!isKept) {
+      return fetch();
+    }
+
     final file = _fileOf(uri, serverId);
     final removals = _removals[serverId];
     final known = await _read(file);
@@ -61,8 +66,7 @@ class DiskPictures implements PictureStore {
       return known;
     }
 
-    final addresses = isOutside ? null : _addressesOf(serverId);
-    final bytes = await (addresses?.fetch(uri, _fetch) ?? _fetch(uri));
+    final bytes = await fetch();
     bool isWanted() => _removals[serverId] == removals;
     if (bytes.isNotEmpty && isWanted()) {
       _later(_write(file, bytes, isWanted: isWanted));

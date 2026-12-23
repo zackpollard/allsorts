@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
+import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
@@ -63,7 +64,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   late final Session _session = SessionScope.of(context);
   late final Photos _photos = _session.photos;
   late final Logger _logger = ServicesScope.of(context).logger;
-  late final _loader = PhotoLoader(_session.client);
+  late final _loader = PhotoLoader(_session.client, pictureAt: (uri) => pictureAt(context, uri, isKept: false));
   late final List<void Function()> _stops;
   final _screen = FocusNode();
   final _buttons = FocusNode();

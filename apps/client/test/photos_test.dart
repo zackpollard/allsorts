@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/stored_picture.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/photos/photo_controls.dart';
@@ -516,14 +517,16 @@ void main() {
         await ctx.settlePictures();
       }
 
-      final cache = PaintingBinding.instance.imageCache;
+      bool isAtHand(Uri uri) => PaintingBinding.instance.imageCache.containsKey(
+        StoredPicture(uri, serverId: 's1', store: ctx.platform.pictures),
+      );
       final large = pictures.requests.where((uri) => uri.queryParameters['maxWidth'] == '1920').toSet();
       expect(large, hasLength(14));
-      expect(large.where((uri) => cache.containsKey(NetworkImage('$uri'))), hasLength(3));
+      expect(large.where(isAtHand), hasLength(3));
 
       await ctx.back();
       await ctx.settle();
-      expect(large.where((uri) => cache.containsKey(NetworkImage('$uri'))), isEmpty);
+      expect(large.where(isAtHand), isEmpty);
       await ctx.finish();
     });
 

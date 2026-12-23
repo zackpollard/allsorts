@@ -62,14 +62,15 @@ ImageProvider artworkProvider(BuildContext context, Artwork artwork, double widt
       // Without an address it fails like any other picture that cannot be had.
       ? session.seerr.pictureUri(artwork.tag, width: rounded) ?? Uri()
       : artwork.uri(session.client, width: rounded);
-  return isKept ? keptPicture(context, uri, isOutside: isOutside) : NetworkImage('$uri');
+  return pictureAt(context, uri, isOutside: isOutside, isKept: isKept);
 }
 
 /// Of the server of whoever is watching.
-ImageProvider keptPicture(BuildContext context, Uri uri, {bool isOutside = false}) => StoredPicture(
+ImageProvider pictureAt(BuildContext context, Uri uri, {bool isOutside = false, bool isKept = true}) => StoredPicture(
   uri,
   serverId: SessionScope.of(context).account.serverId,
   isOutside: isOutside,
+  isKept: isKept,
   store: ServicesScope.of(context).pictures,
 );
 

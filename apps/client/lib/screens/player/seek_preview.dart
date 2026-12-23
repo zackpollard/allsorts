@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/artwork_image.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 
@@ -89,7 +90,7 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
     final uri = widget.previews.sheetUri(SessionScope.of(context).client, sheet);
     // A sheet holds a hundred pictures, so decoding more pixels than are shown is a waste of memory.
     final pixels = (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).round();
-    final picture = NetworkImage('$uri');
+    final picture = pictureAt(context, uri, isKept: false);
     return widget.previews.width > pixels ? ResizeImage(picture, width: pixels * widget.previews.columns) : picture;
   }
 

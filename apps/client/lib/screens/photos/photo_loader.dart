@@ -7,13 +7,17 @@ import '../../constants.dart';
 
 /// Gets pictures at the size of the screen. A few stay ready around the one shown.
 class PhotoLoader {
-  PhotoLoader(this._client);
+  PhotoLoader(this._client, {required ImageProvider Function(Uri uri) pictureAt}) : _pictureAt = pictureAt;
 
   static const _screen = (width: 1920, height: 1080);
   static const _close = (width: 3840, height: 2160);
 
   final JellyfinClient _client;
+  final ImageProvider Function(Uri uri) _pictureAt;
   final _keeper = PictureKeeper();
+
+  /// What is at hand stays so when the server is found at another address.
+  final _pictures = <(Artwork, int), ImageProvider>{};
 
   /// Null when the server has no picture of it.
   ImageProvider? getPicture(BaseItemDto item) => _provide(item, _screen);
@@ -43,7 +47,11 @@ class PhotoLoader {
   };
 
   /// Gives back every picture but those of [items].
-  void keepOnly(Iterable<BaseItemDto> items) => _keeper.keepOnly({for (final item in items) ?getPicture(item)});
+  void keepOnly(Iterable<BaseItemDto> items) {
+    final wanted = {for (final item in items) ?getPicture(item)};
+    _keeper.keepOnly(wanted);
+    _pictures.removeWhere((_, picture) => !wanted.contains(picture));
+  }
 
   /// Four times as large as the others, so it goes as soon as nobody looks closely.
   void dropCloser(BaseItemDto item) {
@@ -58,6 +66,8 @@ class PhotoLoader {
     final artwork = item.wide;
     return artwork == null
         ? null
-        : NetworkImage('${artwork.uriWithin(_client, width: size.width, height: size.height)}');
+        : _pictures[(artwork, size.width)] ??= _pictureAt(
+            artwork.uriWithin(_client, width: size.width, height: size.height),
+          );
   }
 }

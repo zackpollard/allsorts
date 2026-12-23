@@ -6,17 +6,24 @@ import 'package:flutter/widgets.dart';
 
 import '../platform/platform.dart';
 
-/// A picture from the server that is kept on this device, for those that are seen again and again. Its address has to
-/// change whenever the picture does.
+/// A picture from the server, wherever that is by now. Its address has to change whenever the picture does.
 class StoredPicture extends ImageProvider<StoredPicture> {
-  const StoredPicture(this.uri, {required this.serverId, this.isOutside = false, required PictureStore store})
-    : _store = store;
+  const StoredPicture(
+    this.uri, {
+    required this.serverId,
+    this.isOutside = false,
+    this.isKept = true,
+    required PictureStore store,
+  }) : _store = store;
 
   final Uri uri;
   final String serverId;
 
   /// Whether it is of a title that is not on the server. It may still be on the same host.
   final bool isOutside;
+
+  /// Whether it stays on this device, which is for those that are seen again and again.
+  final bool isKept;
   final PictureStore _store;
 
   @override
@@ -36,8 +43,10 @@ class StoredPicture extends ImageProvider<StoredPicture> {
     }
   }
 
+  Future<Uint8List> _fetch() => _store.load(uri, serverId: serverId, isOutside: isOutside, isKept: isKept);
+
   Future<Codec> _load(ImageDecoderCallback decode) async {
-    final bytes = await _store.load(uri, serverId: serverId, isOutside: isOutside);
+    final bytes = await _fetch();
     try {
       return await decode(await ImmutableBuffer.fromUint8List(bytes));
     } on Exception {
@@ -46,8 +55,7 @@ class StoredPicture extends ImageProvider<StoredPicture> {
         rethrow;
       }
 
-      final fresh = await _store.load(uri, serverId: serverId, isOutside: isOutside);
-      return decode(await ImmutableBuffer.fromUint8List(fresh));
+      return decode(await ImmutableBuffer.fromUint8List(await _fetch()));
     }
   }
 
