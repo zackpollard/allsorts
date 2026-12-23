@@ -1444,6 +1444,20 @@ void main() {
       expect(ctx.isPlaying, isTrue);
     });
 
+    check('that the group stopped meanwhile lets it hear what comes after', (ctx) async {
+      await lose(ctx);
+
+      await ctx.command('Stop');
+      await ctx.time.pass(minute);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+      await ctx.queue(['b1']);
+      await ctx.time.pass(_second);
+      await unpause(ctx, entry: 'b1');
+
+      expect(ctx.player.playback.state.value.item!.id, 'b');
+      expect(ctx.isPlaying, isTrue);
+    });
+
     for (final (what, isAsked) in [('by itself is not heard', false), ('for a viewer who tried again is', true)]) {
       check('and what plays after it failed $what', (ctx) async {
         await lose(ctx);

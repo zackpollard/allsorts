@@ -556,6 +556,7 @@ class GroupFollower {
   /// The group has nothing more to show, so the next thing it plays opens here again.
   void _stopHere() {
     _timeline = null;
+    _letGo();
     if (!_isShowing) {
       return;
     }
