@@ -295,7 +295,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     final sign = signOf(standing);
     return _SeasonRow(
       name: season.name ?? '',
-      detail: isOpen ? _describe(season) : _describeStanding(standing),
+      detail: isOpen ? _describe(season) : describeSeason(standing),
       icon: isOpen ? _tickIcon(isTicked: _ticked.contains(season.indexNumber)) : sign?.icon,
       color: isOpen ? null : sign?.color,
       isFocused: isFocused,
@@ -310,12 +310,6 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
       'date': formatDate(release),
     }),
     _ => plural('episode_count', season.childCount ?? 0),
-  };
-
-  static String _describeStanding(Standing standing) => switch (standing) {
-    Standing.there => t('in_library'),
-    Standing.failed => t('not_passed_on'),
-    _ => describeProgress(standing) ?? '',
   };
 
   /// What will happen, and the answers below it.

@@ -60,6 +60,18 @@ class Report {
 
   /// Whether the service knows which item of our server it is.
   final bool isNamed;
+
+  Report _having(Iterable<int> numbers) => Report(
+    standing: standing,
+    download: download,
+    requests: requests,
+    seasons: {
+      ...seasons,
+      for (final number in numbers)
+        if (seasons[number] != Standing.partlyThere) number: Standing.there,
+    },
+    isNamed: isNamed,
+  );
 }
 
 /// What a card says about both qualities. A film that is there only in 4K is there.
@@ -103,9 +115,11 @@ class OutsideTitle {
 
   Report report({required bool is4k}) => is4k ? in4k : normal;
 
-  OutsideTitle foundAs(BaseItemDto? ours) => OutsideTitle(
+  /// With our own item for it, and the numbers of the seasons we have. The service can be behind on those, but it knows
+  /// best when only some episodes are there.
+  OutsideTitle foundAs(BaseItemDto? ours, {Iterable<int> ownSeasons = const []}) => OutsideTitle(
     item: item,
-    normal: normal,
+    normal: normal._having(ownSeasons),
     in4k: in4k,
     seasons: seasons,
     collection: collection,

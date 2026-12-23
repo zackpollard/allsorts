@@ -394,19 +394,41 @@ void main() {
       await expectLater(sut.getTitle(newOutside(2)), throwsA(isA<ServerUnreachable>()));
     });
 
-    test('of the library is asked for by its number', () async {
+    test('of the library lacks the seasons that neither has', () async {
       final (:server, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/tv/6': newTitle(6, status: 4),
+        'GET /Shows/b/Seasons': {
+          'Items': [
+            {'IndexNumber': 1},
+            {'Name': 'Season Unknown'},
+            {'IndexNumber': 3},
+          ],
+        },
         'GET /Items/b': newOurs('b', 6, type: 'Series'),
         'GET /Items/c': {'Id': 'c', 'Type': 'Series'},
       });
 
       final outside = await sut.getOutside(const BaseItemDto({'Id': 'b', 'Type': 'Series'}));
 
-      expect(outside!.openSeasons(is4k: false), [1, 2, 3, 4]);
+      expect(outside!.inLibrary!.id, 'b');
+      expect(outside.openSeasons(is4k: false), [2, 4]);
       expect(sut.canAsk(outside.item), isTrue);
+      expect(server.to('/Shows/b/Seasons').single.uri.queryParameters['isMissing'], 'false');
       expect(await sut.getOutside(const BaseItemDto({'Id': 'c', 'Type': 'Series'})), isNull);
       expect(server.asked.where((call) => call.startsWith('GET /tv')), hasLength(1));
+    });
+
+    test('of the library can only lack its version in 4K', () async {
+      final answers = {'GET /api/v1/movie/6': newTitle(6, status: 5)};
+      final film = BaseItemDto(newOurs('b', 6));
+      final (server: _, sut: allowed, connection: _, logger: _) = newContext(answers, permissions: 32 | 2048);
+      final (:server, :sut, connection: _, logger: _) = newContext(answers);
+
+      final outside = await allowed.getOutside(film);
+
+      expect((outside!.normal.standing, outside.in4k.standing), (Standing.there, Standing.free));
+      expect(await sut.getOutside(film), isNull);
+      expect(server.asked, isNot(contains('GET /movie/6')));
     });
   });
 

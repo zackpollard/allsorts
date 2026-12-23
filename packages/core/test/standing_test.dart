@@ -15,6 +15,23 @@ void main() {
       expect(sut.openSeasons(is4k: false), [Standing.free.index + 1, Standing.declined.index + 1]);
       expect(sut.openSeasons(is4k: true), [2, 3, 4, 5, 6, 7, 8, 9]);
     });
+
+    test('a season of ours is there, whatever the service knows, unless some of it is missing', () {
+      const sut = OutsideTitle(
+        item: BaseItemDto({}),
+        normal: Report(seasons: {1: Standing.partlyThere, 2: Standing.waiting, 3: Standing.waiting}),
+      );
+
+      final found = sut.foundAs(const BaseItemDto({'Id': 'a'}), ownSeasons: [1, 2, 4]);
+
+      expect(found.inLibrary!.id, 'a');
+      expect(found.normal.seasons, {
+        1: Standing.partlyThere,
+        2: Standing.there,
+        3: Standing.waiting,
+        4: Standing.there,
+      });
+    });
   });
 
   group('Allowance', () {

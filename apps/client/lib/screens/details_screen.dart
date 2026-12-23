@@ -27,6 +27,7 @@ import 'details/season_episodes.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
+import 'requests/more_to_ask.dart';
 import 'track_options.dart';
 
 /// One film, episode, series or anything else without a page of its own kind.
@@ -88,6 +89,9 @@ class _DetailsView extends StatefulWidget {
 class _DetailsViewState extends State<_DetailsView> {
   late final Session _session = SessionScope.of(context);
   RelatedItems _related = const RelatedItems();
+
+  /// Whether all of that has come.
+  bool _hasRelated = false;
   int _request = 0;
   Timer? _retry;
 
@@ -177,7 +181,10 @@ class _DetailsViewState extends State<_DetailsView> {
       return;
     }
 
-    setState(() => _related = related);
+    setState(() {
+      _related = related;
+      _hasRelated = _hasRelated || related.isComplete;
+    });
     if (!related.isComplete) {
       _retry = Timer(retryDelay, () => unawaited(_loadRelated()));
     }
@@ -244,7 +251,7 @@ class _DetailsViewState extends State<_DetailsView> {
     null => null,
   };
 
-  List<RowAction> _actions() {
+  List<RowAction> _actions({required List<ItemAction> special}) {
     final library = _session.library;
     return [
       if (canReadItem(context, _item)) ...[
@@ -292,7 +299,7 @@ class _DetailsViewState extends State<_DetailsView> {
         ),
       // The film itself, because that is what lists show.
       if (_item.canFavorite) favoriteButton(context, _item),
-      ?moreAction(context, _version),
+      ?moreAction(context, _version, special: special),
     ];
   }
 
@@ -379,10 +386,11 @@ class _DetailsViewState extends State<_DetailsView> {
     return (seasons.where((season) => season.id == wanted).firstOrNull ?? seasons.firstOrNull)?.id;
   }
 
-  /// Waits for the highlight to rest, so passing over a season does not load it.
+  /// Waits for the highlight to rest, so passing over a season does not load it. What comes after the seasons has no
+  /// episodes, so there those on screen stay.
   void _onSeason(int index) {
     _seasonChange?.cancel();
-    _highlightedSeasonId = _related.seasons[index].id;
+    _highlightedSeasonId = _related.seasons.elementAtOrNull(index)?.id;
     _seasonChange = Timer(backdropDelay, _showSeason);
   }
 
@@ -401,10 +409,11 @@ class _DetailsViewState extends State<_DetailsView> {
     return false;
   }
 
-  List<Section> _seasonSections() {
+  /// With [more] at the end, for the seasons that are not here.
+  List<Section> _seasonSections({required RowAction? more}) {
     final seasonId = _shownSeasonId;
     final seriesId = _isSeries ? _item.id : _item.seriesId;
-    if (seasonId == null || seriesId == null) {
+    if (seriesId == null || (seasonId == null && more == null)) {
       return const [];
     }
 
@@ -427,32 +436,34 @@ class _DetailsViewState extends State<_DetailsView> {
                   isOn: season.id == seasonId,
                   onSelect: () => openItem(context, season),
                 ),
+              ?more,
             ],
           ),
         ),
       ),
-      Section(
-        id: 'episodes',
-        height: SeasonEpisodes.height,
-        builder: (node, {required isAutofocused}) => SeasonEpisodes(
-          // Each season keeps a place of its own in the row.
-          key: PageStorageKey(seasonId),
-          seriesId: seriesId,
-          seasonId: seasonId,
-          currentId: widget.details.nextUp?.id ?? _item.id,
-          lastPlayed: _lastPlayed,
-          pageId: _item.id,
-          focusNode: node,
-          // From one episode to the next, Back still leads out of the series in one step.
-          onSelect: (episode) => openItem(context, episode, isReplacing: _item.type == BaseItemKind.episode),
+      if (seasonId != null)
+        Section(
+          id: 'episodes',
+          height: SeasonEpisodes.height,
+          builder: (node, {required isAutofocused}) => SeasonEpisodes(
+            // Each season keeps a place of its own in the row.
+            key: PageStorageKey(seasonId),
+            seriesId: seriesId,
+            seasonId: seasonId,
+            currentId: widget.details.nextUp?.id ?? _item.id,
+            lastPlayed: _lastPlayed,
+            pageId: _item.id,
+            focusNode: node,
+            // From one episode to the next, Back still leads out of the series in one step.
+            onSelect: (episode) => openItem(context, episode, isReplacing: _item.type == BaseItemKind.episode),
+          ),
         ),
-      ),
     ];
   }
 
   void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
 
-  List<Section> _sections() {
+  List<Section> _sections({required RowAction? moreSeasons}) {
     final castAndCrew = _item.castAndCrew;
     final guests = _item.guestStars;
     return [
@@ -483,7 +494,7 @@ class _DetailsViewState extends State<_DetailsView> {
           // As with episodes, Back leads out of the series in one step.
           onSelect: (volume) => volume.id == _item.id ? null : openItem(context, volume, isReplacing: true),
         ),
-      ..._seasonSections(),
+      ..._seasonSections(more: moreSeasons),
       if (castAndCrew.isNotEmpty)
         creditSection(context, id: 'cast', title: t(_item.isBook ? 'people' : 'cast_and_crew'), credits: castAndCrew),
       if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
@@ -532,14 +543,19 @@ class _DetailsViewState extends State<_DetailsView> {
   }
 
   @override
-  Widget build(BuildContext context) => DetailsPage(
-    backdrop: _item.backdrop ?? _item.wide,
-    theme: _item,
-    heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
-    canOpenHeading: hasAbout(_item),
-    onPlay: _onPlayKey,
-    actions: _actions(),
-    choices: _choices(),
-    sections: _sections(),
+  Widget build(BuildContext context) => MoreToAsk(
+    item: _item,
+    isReady: _hasRelated,
+    about: [for (final season in _related.seasons) season.id].join(' '),
+    builder: (_, {seasons, required actions}) => DetailsPage(
+      backdrop: _item.backdrop ?? _item.wide,
+      theme: _item,
+      heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
+      canOpenHeading: hasAbout(_item),
+      onPlay: _onPlayKey,
+      actions: _actions(special: actions),
+      choices: _choices(),
+      sections: _sections(moreSeasons: seasons),
+    ),
   );
 }

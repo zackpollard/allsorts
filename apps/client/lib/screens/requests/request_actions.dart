@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/dialog.dart';
 import '../../components/question.dart';
+import '../../components/request_mark.dart';
 import '../../components/toasts.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -20,20 +21,33 @@ import 'season_choice.dart';
 
 const _openStandings = {Standing.free, Standing.declined};
 
+/// Of seasons that were asked for, from what says most.
+const _askedStandings = [Standing.loading, Standing.waiting, Standing.approved, Standing.failed];
+
 /// What there is to say about a film or series outside to someone, and how much more of its kind they may ask for.
 typedef OutsideFacts = ({OutsideTitle title, SeerrPerson me, Allowance allowance});
 
 Future<OutsideFacts> loadOutside(BuildContext context, BaseItemDto item) async {
-  final Session(:requests, :seerr) = SessionScope.of(context);
-  final asked = requests.getAllowance(item.outside!.kind);
-  final title = await requests.getTitle(item);
-  final allowance = await asked;
-  return switch (seerr.person) {
-    final me? => (title: title, me: me, allowance: allowance),
-    // Signed out meanwhile.
-    null => throw const SeerrRefused(Refusal.signedOut),
-  };
+  final session = SessionScope.of(context);
+  final asked = session.requests.getAllowance(item.outside!.kind);
+  final title = await session.requests.getTitle(item);
+  return _complete(session, title, await asked);
 }
+
+/// The same for a film or series of ours. Null when there can be nothing more to ask for.
+Future<OutsideFacts?> loadOwn(BuildContext context, BaseItemDto ours) async {
+  final session = SessionScope.of(context);
+  final title = await session.requests.getOutside(ours);
+  return title == null
+      ? null
+      : _complete(session, title, await session.requests.getAllowance(title.item.outside!.kind));
+}
+
+OutsideFacts _complete(Session session, OutsideTitle title, Allowance allowance) => switch (session.seerr.person) {
+  final me? => (title: title, me: me, allowance: allowance),
+  // Signed out meanwhile.
+  null => throw const SeerrRefused(Refusal.signedOut),
+};
 
 /// The screen is held, so that nothing is asked for twice. Back ends the wait and not the act, whose message still
 /// comes. Returns whether it worked.
@@ -48,7 +62,6 @@ VoidCallback? outsideTrailer(BuildContext context, BaseItemDto item) =>
 /// up to our own page.
 List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
   final (:title, :me, allowance: _) = facts;
-  final requests = SessionScope.of(context).requests;
   final item = title.item;
   final trailer = outsideTrailer(context, item);
   final watchTrailer = [
@@ -59,10 +72,8 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
   }
 
   final report = title.normal;
-  final waiting = requests.ownWaiting(report) ?? requests.ownWaiting(title.in4k);
-  final failed = report.standing == Standing.failed && me.canDecide
-      ? report.requests.where((request) => request.status == RequestStatus.failed).firstOrNull
-      : null;
+  final waiting = _findOwn(context, title);
+  final failed = report.standing == Standing.failed ? _findFailed(report, me: me) : null;
   return [
     if (waiting != null)
       ItemAction(label: t('take_back'), icon: AppIcons.close, onSelect: () => takeBack(context, item, waiting)),
@@ -77,13 +88,93 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
         onSelect: () => requestTitle(context, facts),
       ),
     if (failed != null)
-      ItemAction(
-        label: t('try_again'),
-        icon: AppIcons.refresh,
-        onSelect: () => _hold(context, () => requests.retry(failed), done: t('request_done_now')),
-      ),
+      ItemAction(label: t('try_again'), icon: AppIcons.refresh, onSelect: () => _retry(context, failed)),
     ...watchTrailer,
   ];
+}
+
+/// What is left to do about a film or series of ours, in the menu of its page: the film in 4K, and what became of
+/// requests for more of it.
+List<ItemAction> ownPageActions(BuildContext context, OutsideFacts facts) {
+  final (:title, :me, :allowance) = facts;
+  final waiting = _findOwn(context, title);
+  final failed = _findFailed(title.normal, me: me) ?? _findFailed(title.in4k, me: me);
+  final canAsk4k =
+      title.item.type == BaseItemKind.movie &&
+      _openStandings.contains(title.in4k.standing) &&
+      allowance.allows(1) &&
+      _findObstacle(context, title, is4k: true) == null;
+  return [
+    if (canAsk4k)
+      ItemAction(
+        label: t('request_in_4k'),
+        icon: AppIcons.add,
+        onSelect: () => requestTitle(context, facts, is4k: true),
+      ),
+    if (waiting != null)
+      ItemAction(
+        label: t('request_take_back'),
+        icon: AppIcons.close,
+        onSelect: () => takeBack(context, title.item, waiting),
+      ),
+    if (failed != null)
+      ItemAction(label: t('request_retry'), icon: AppIcons.refresh, onSelect: () => _retry(context, failed)),
+  ];
+}
+
+/// For the end of the seasons we have: how many more can be asked for, or else how it stands with those that were.
+ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
+  final title = facts.title;
+  final open = _findObstacle(context, title) == null ? title.openSeasons(is4k: false) : const <int>[];
+  if (open.isNotEmpty) {
+    final count = open.where((number) => number != specialsSeason).length;
+    return ItemAction(
+      label: count == 0 ? t('specials') : plural('more_seasons', count),
+      icon: AppIcons.add,
+      onSelect: () => requestTitle(context, facts),
+    );
+  }
+
+  final standings = {for (final season in title.seasons) season: title.normal.seasons[season.indexNumber]};
+  final standing = _askedStandings.where(standings.containsValue).firstOrNull;
+  if (standing == null) {
+    return null;
+  }
+
+  final asked = [
+    for (final MapEntry(key: season, :value) in standings.entries)
+      if (value == standing) season,
+  ];
+  final waiting = standing == Standing.waiting ? SessionScope.of(context).requests.ownWaiting(title.normal) : null;
+  final name = asked.length == 1 ? asked.single.name : null;
+  final numbers = [for (final season in asked) season.indexNumber!];
+  return ItemAction(
+    label: '${name ?? describeSeasons(numbers)} · ${describeSeason(standing)}',
+    icon: signOf(standing)?.icon ?? AppIcons.error,
+    onSelect: () => waiting == null
+        ? requestTitle(context, facts, ticked: [numbers.first])
+        : takeBack(context, title.item, waiting),
+  );
+}
+
+/// What this person can still take back, in any quality.
+TitleRequest? _findOwn(BuildContext context, OutsideTitle title) {
+  final requests = SessionScope.of(context).requests;
+  return requests.ownWaiting(title.normal) ?? requests.ownWaiting(title.in4k);
+}
+
+/// What could not be passed on and did not come in another way since, for whoever can try again.
+TitleRequest? _findFailed(Report report, {required SeerrPerson me}) {
+  bool isMissing(TitleRequest request) =>
+      report.standing == Standing.failed || request.seasons.any((number) => report.seasons[number] == Standing.failed);
+  return me.canDecide
+      ? report.requests.where((request) => request.status == RequestStatus.failed && isMissing(request)).firstOrNull
+      : null;
+}
+
+Future<void> _retry(BuildContext context, TitleRequest request) {
+  final requests = SessionScope.of(context).requests;
+  return _hold(context, () => requests.retry(request), done: t('request_done_now'));
 }
 
 bool _canRequest(BuildContext context, OutsideFacts facts) {
@@ -95,8 +186,8 @@ bool _canRequest(BuildContext context, OutsideFacts facts) {
 }
 
 /// Why this person can ask for none of it. Null when they can.
-String? _findObstacle(BuildContext context, OutsideTitle title) => switch (title.normal) {
-  _ when !SessionScope.of(context).requests.canAsk(title.item) => t('error_not_allowed'),
+String? _findObstacle(BuildContext context, OutsideTitle title, {bool is4k = false}) => switch (title.normal) {
+  _ when !SessionScope.of(context).requests.canAsk(title.item, is4k: is4k) => t('error_not_allowed'),
   Report(standing: Standing.blocked) => t('request_blocked'),
   Report(standing: Standing.there || Standing.partlyThere, isNamed: true) when title.inLibrary == null => t(
     'request_hidden_library',
@@ -105,10 +196,16 @@ String? _findObstacle(BuildContext context, OutsideTitle title) => switch (title
   _ => null,
 };
 
-/// Asks what has to be asked, and then for the title. For a series that is about the seasons in [ticked] first.
-Future<void> requestTitle(BuildContext context, OutsideFacts facts, {List<int> ticked = const []}) async {
+/// Asks what has to be asked, and then for the title. For a series that is about the seasons in [ticked] first. With
+/// [is4k] a film is only wanted that way.
+Future<void> requestTitle(
+  BuildContext context,
+  OutsideFacts facts, {
+  List<int> ticked = const [],
+  bool is4k = false,
+}) async {
   final (:title, :me, allowance: _) = facts;
-  if (_findObstacle(context, title) case final String obstacle) {
+  if (_findObstacle(context, title, is4k: is4k) case final String obstacle) {
     return ServicesScope.of(context).toasts.show(Toast(obstacle));
   }
 
@@ -116,7 +213,7 @@ Future<void> requestTitle(BuildContext context, OutsideFacts facts, {List<int> t
   final kind = title.item.outside!.kind;
   final answer = kind == OutsideKind.series
       ? await _askSeasons(context, facts, ticked: ticked)
-      : await _askFilm(context, facts);
+      : await _askFilm(context, facts, is4k: is4k);
   if (answer == null || !context.mounted) {
     return;
   }
@@ -130,15 +227,16 @@ Future<void> requestTitle(BuildContext context, OutsideFacts facts, {List<int> t
 }
 
 /// Only asks when there is something to choose, or when a slip could not be taken back.
-Future<SeasonAnswer?> _askFilm(BuildContext context, OutsideFacts facts) async {
+Future<SeasonAnswer?> _askFilm(BuildContext context, OutsideFacts facts, {required bool is4k}) async {
   final (:title, :me, allowance: _) = facts;
-  final isAgain = title.normal.standing == Standing.declined;
+  final isAgain = title.report(is4k: is4k).standing == Standing.declined;
   final canAsk4k =
       !isAgain &&
       _openStandings.contains(title.in4k.standing) &&
       SessionScope.of(context).requests.canAsk(title.item, is4k: true);
-  if (!isAgain && !canAsk4k && !me.isApprovedAtOnce(OutsideKind.film)) {
-    return (seasons: const <int>[], is4k: false);
+  final choices = [if (!is4k) false, if (is4k || canAsk4k) true];
+  if (!isAgain && choices.length == 1 && !me.isApprovedAtOnce(OutsideKind.film, is4k: is4k)) {
+    return (seasons: const <int>[], is4k: is4k);
   }
 
   final name = {'name': title.item.name ?? ''};
@@ -147,7 +245,7 @@ Future<SeasonAnswer?> _askFilm(BuildContext context, OutsideFacts facts) async {
     question: isAgain ? t('request_again_question', name) : t('request_question', name),
     kind: OutsideKind.film,
     me: me,
-    canAsk4k: canAsk4k,
+    choices: choices,
   );
 }
 
@@ -171,26 +269,33 @@ Future<SeasonAnswer?> _askSeasons(BuildContext context, OutsideFacts facts, {req
       allowance.allows(1) &&
       (!canAsk4k || listEquals(open, title.openSeasons(is4k: true)));
   return isOnlyChoice
-      ? _confirm(context, question: question(open), kind: OutsideKind.series, me: me, canAsk4k: canAsk4k, seasons: open)
+      ? _confirm(
+          context,
+          question: question(open),
+          kind: OutsideKind.series,
+          me: me,
+          choices: [false, if (canAsk4k) true],
+          seasons: open,
+        )
       : chooseSeasons(context, title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k);
 }
 
+/// The [choices] are whether it is in 4K.
 Future<SeasonAnswer?> _confirm(
   BuildContext context, {
   required String question,
   required OutsideKind kind,
   required SeerrPerson me,
-  required bool canAsk4k,
+  required List<bool> choices,
   List<int> seasons = const [],
 }) async {
-  final isAtOnce = me.isApprovedAtOnce(kind);
-  // Where that depends on the quality, only the message afterwards can tell.
-  final isCertain = !canAsk4k || isAtOnce == me.isApprovedAtOnce(kind, is4k: true);
+  final areAtOnce = {for (final is4k in choices) me.isApprovedAtOnce(kind, is4k: is4k)};
   final is4k = await askQuestion<bool?>(
     context,
     title: question,
-    detail: isCertain ? t(isAtOnce ? 'request_right_away' : 'request_needs_approval') : null,
-    answers: [(t('request'), false), if (canAsk4k) (t('request_in_4k'), true), (t('cancel'), null)],
+    // Where that depends on the quality, only the message afterwards can tell.
+    detail: areAtOnce.length == 1 ? t(areAtOnce.single ? 'request_right_away' : 'request_needs_approval') : null,
+    answers: [for (final is4k in choices) (t(is4k ? 'request_in_4k' : 'request'), is4k), (t('cancel'), null)],
   );
   return is4k == null ? null : (seasons: seasons, is4k: is4k);
 }

@@ -568,6 +568,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-7: requesting
 
 - At most one question, and only when there is something to choose or the request cannot be taken back because nobody has to approve it. 4K is only offered where both the server and the person can.
+- For a film that is in the library, the menu of its page offers it in 4K under the same rules, and there it can be taken back as well.
 - Limits are shown before someone presses. With none left there is no button, but the day the next one is possible.
 - Every refusal has its reason. Without an answer the client looks how it stands before it says that anything failed. Pressing twice asks once.
 - The highlight stays. One's own request can be taken back as long as it waits.
@@ -579,7 +580,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Nothing is ticked beforehand. Seasons that are there, partly there or requested are marked and cannot be ticked. Specials come last and only where the server takes them.
 - The limit is kept while ticking, because Seerr refuses a request that is too large as a whole.
 - More seasons for a request that still waits are added to it.
-- From the page of a series in the library, the seasons that are missing can be requested.
+- On the page of a series in the library, the row of seasons ends with how many more can be requested, or else with how it stands with those that were. OK opens the same choice. What the library has counts as there, whatever Seerr knows.
 
 **Check:** request two seasons of a series that has five, with three left. Add another before it is approved, and see one request. Open a series of which the library has two seasons.
 

@@ -63,11 +63,15 @@ class Requests {
   /// As far as anything has said so.
   Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
 
-  bool canAsk(BaseItemDto item, {bool is4k = false}) {
-    final kind = item.outside?.kind;
+  bool canAsk(BaseItemDto item, {bool is4k = false}) => switch (item.outside) {
+    (:final kind, number: _) => _canAsk(kind, is4k: is4k),
+    null => false,
+  };
+
+  bool _canAsk(OutsideKind kind, {required bool is4k}) {
     final facts = _connection.facts;
     final has4k = kind == OutsideKind.film ? facts?.hasFilms4k : facts?.hasSeries4k;
-    return kind != null && (!is4k || (has4k ?? false)) && (_connection.person?.canAsk(kind, is4k: is4k) ?? false);
+    return (!is4k || (has4k ?? false)) && (_connection.person?.canAsk(kind, is4k: is4k) ?? false);
   }
 
   /// The row below what the library has. Null for a library of neither films nor series, and when not connected.
@@ -273,12 +277,30 @@ class Requests {
     _ => item.tmdbNumber,
   };
 
-  /// How it stands with a film or series of the library, such as with the seasons it lacks. Null when its number is not
-  /// known.
-  Future<OutsideTitle?> getOutside(BaseItemDto ours) async => switch ((_kinds[ours.type], await _findNumber(ours))) {
-    (final kind?, final number?) => await _getTitle((kind: kind, number: number)),
-    _ => null,
-  };
+  /// What more there is to ask for around a film or series of the library: the seasons it lacks, or the film in 4K. Null
+  /// when there can be nothing, or when its number is not known.
+  Future<OutsideTitle?> getOutside(BaseItemDto ours) async {
+    final kind = _kinds[ours.type];
+    final number = kind == null ? null : await _findNumber(ours);
+    if (kind == null || number == null) {
+      return null;
+    }
+
+    final title = (kind: kind, number: number);
+    if (kind == OutsideKind.series) {
+      final ownSeasons = await _getOwnSeasons(ours.id!);
+      return (await _getTitle(title)).foundAs(ours, ownSeasons: ownSeasons);
+    }
+
+    final has4k = await _connection.run((_) async => _canAsk(kind, is4k: true));
+    return has4k ? (await _getTitle(title)).foundAs(ours) : null;
+  }
+
+  /// Those with something in them. For whoever wants to see what is missing, our server lists the others as well.
+  Future<List<int>> _getOwnSeasons(String seriesId) async => [
+    for (final season in (await _client.show.getSeasons(seriesId: seriesId, isMissing: false)).items)
+      ?season.indexNumber,
+  ];
 
   /// Without an answer as many as they like, because the service itself refuses what is too much.
   Future<Allowance> getAllowance(OutsideKind kind) async {

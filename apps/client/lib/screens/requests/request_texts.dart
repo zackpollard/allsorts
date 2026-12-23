@@ -169,6 +169,13 @@ String? describeProgress(Standing standing) => switch (standing) {
   _ => null,
 };
 
+/// The same for a season that cannot be asked for.
+String describeSeason(Standing standing) => switch (standing) {
+  Standing.there => t('in_library'),
+  Standing.failed => t('not_passed_on'),
+  _ => describeProgress(standing) ?? '',
+};
+
 /// Below a card: how it stands with it, and the year.
 Caption captionOutside(Requests requests, BaseItemDto item) {
   final name = item.name ?? '';
