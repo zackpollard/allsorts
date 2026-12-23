@@ -30,6 +30,11 @@ class PlayerException implements Exception {
   String toString() => 'Player failed: $reason';
 }
 
+/// The server has nothing to play at this address, as for a channel whose sender is still busy with the last one.
+class StreamRefused extends PlayerException {
+  const StreamRefused(super.reason);
+}
+
 /// How loud the player is within what the device is set to.
 class PlaybackVolume {
   const PlaybackVolume({this.level = highest, this.isMuted = false});

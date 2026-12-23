@@ -13,6 +13,10 @@ class FakeRelay implements PlaylistRelay {
   bool isComplete = false;
   bool isDown = false;
 
+  /// Whether the server says no to the list of pieces, as it does when nothing comes from the sender of a channel. The
+  /// list that leads to it is there all the same.
+  bool isRefused = false;
+
   /// Older servers may hand out nothing but the whole list.
   bool canReadRest = true;
   final reads = <String>[];
@@ -31,6 +35,9 @@ class FakeRelay implements PlaylistRelay {
     await holdReads?.future;
     if (isDown) {
       throw const PlayerException('down');
+    }
+    if (isRefused && !uri.path.endsWith('master.m3u8')) {
+      throw const StreamRefused('500');
     }
 
     final text = uri.path.endsWith('master.m3u8')
@@ -101,6 +108,48 @@ void main() {
 
     expect(ctx.player.current.uri.host, 'server');
     expect(await sut.getPosition(), Duration.zero);
+  });
+
+  group('while the player says nothing yet', () {
+    late _Context ctx;
+    late GrowingSession sut;
+    setUp(() {
+      ctx = _Context()..player.holdPrepare = Completer();
+      sut = ctx.session(canPlayerSeek: true);
+    });
+
+    test('a server that says no counts at once, because the player goes on asking for a minute', () async {
+      ctx.relay.isRefused = true;
+
+      await expectLater(sut.prepare(), throwsA(isA<StreamRefused>()));
+    });
+
+    test('a server that takes long is asked again, in case it says no in the end', () async {
+      final timers = HeldTimers();
+      ctx.relay.isDown = true;
+      Object? outcome;
+      unawaited(timers.run(() => sut.prepare().onError((error, _) => outcome = error)));
+
+      await timers.elapse(growingListQuickLifetime);
+      expect(outcome, isNull);
+      ctx.relay
+        ..isDown = false
+        ..isRefused = true;
+      await timers.elapse(growingListQuickLifetime);
+
+      expect(outcome, isA<StreamRefused>());
+    });
+
+    test('nobody asks any more once the list is there', () async {
+      final timers = HeldTimers();
+      unawaited(timers.run(sut.prepare));
+      await timers.elapse(Duration.zero);
+      final reads = ctx.relay.reads.length;
+
+      await timers.elapse(growingListQuickLifetime * 5);
+
+      expect(ctx.relay.reads, hasLength(reads));
+    });
   });
 
   test('shows a picture without waiting for much of the video', () async {

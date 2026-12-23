@@ -181,11 +181,30 @@ class GrowingSession implements PlayerSession {
       return _openAt(from);
     }
 
-    await _open(_uri, base: Duration.zero);
+    final opening = _open(_uri, base: Duration.zero);
+    await Future.any([opening, _findRefusal(opening)]);
     if (from != null) {
       await _waitFor(from);
     }
     _start = canPlayerSeek ? from ?? Duration.zero : null;
+  }
+
+  /// Fails as soon as the server says no, and otherwise ends with [opening]. The player of a Samsung TV goes on asking
+  /// for the list for a minute, and does not tell.
+  Future<void> _findRefusal(Future<void> opening) async {
+    var isOpening = true;
+    opening.whenComplete(() => isOpening = false).ignore();
+    while (isOpening) {
+      try {
+        await _relay.read(findPieceList(await _relay.read(_uri), of: _uri));
+        break;
+      } on StreamRefused {
+        rethrow;
+      } on PlayerException {
+        await Future<void>.delayed(growingListQuickLifetime);
+      }
+    }
+    return opening;
   }
 
   @override

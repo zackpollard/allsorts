@@ -621,8 +621,8 @@ void main() {
         await ctx.advance(liveStatsRefresh);
       }
 
-      // The address leads to the list, which is then read every ten seconds.
-      expect(relay.reads.where((name) => name != 'master.m3u8').length, lessThanOrEqualTo(4));
+      // The address leads to the list, which is read to see whether there is anything, and then every ten seconds.
+      expect(relay.reads.where((name) => name != 'master.m3u8').length, lessThanOrEqualTo(5));
       expect(relay.weighed, isEmpty);
     });
   });

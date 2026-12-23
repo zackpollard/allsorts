@@ -266,6 +266,9 @@ class Playback {
 
   /// How long the picture has moved since the player was opened, wherever that was in the video.
   Duration _watched = Duration.zero;
+
+  /// How many times in a row a channel did not open.
+  int _refusals = 0;
   DateTime? _reportedAt;
   Subtitles? _subtitles;
   Subtitles? _secondSubtitles;
@@ -412,6 +415,7 @@ class Playback {
 
   void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source) {
     _delivery = _firstDelivery(item, source);
+    _refusals = 0;
     _refusedTo = null;
     _stallBitrate = null;
     _canLowerQuality = true;
@@ -1212,7 +1216,7 @@ class Playback {
         throw PlayerException(reason, isRefusal: isRefusal);
       }
     } on PlayerException catch (error) {
-      return isStale() ? null : _recover(error.reason, isRefusal: error.isRefusal);
+      return isStale() ? null : _recover(error.reason, isRefusal: error.isRefusal, isServers: error is StreamRefused);
     } on Exception catch (error, stack) {
       if (isStale()) {
         return;
@@ -1235,6 +1239,7 @@ class Playback {
     }
 
     _isStarted = true;
+    _refusals = 0;
     _startedAt = _movedAt = _seenAt = _reportedAt = _now();
     _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
     unawaited(_reporter.start(_snapshot(_plan!)));
@@ -1420,18 +1425,19 @@ class Playback {
   }
 
   /// Tries the same delivery again if it had been working, else the next one down.
-  Future<void> _recover(String reason, {bool isRefusal = false}) async {
+  Future<void> _recover(String reason, {bool isRefusal = false, bool isServers = false}) async {
     _logger.error('Player failed as ${_delivery.name}', reason);
     final attempt = _attempt;
     await _client.route.confirm();
-    if (!_isStarted && (_plan?.isShared ?? false)) {
-      await Future<void>.delayed(refusedChannelRest);
+    final isChannel = !_isStarted && (_plan?.isShared ?? false);
+    if (isChannel) {
+      await Future<void>.delayed(refusedChannelRest * ++_refusals);
     }
     if (attempt != _attempt) {
       return;
     }
 
-    if (_isServerElsewhere) {
+    if (_isServerElsewhere || (isChannel && isServers && _refusals < refusedChannelTries)) {
       return _open();
     }
 

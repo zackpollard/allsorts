@@ -106,9 +106,9 @@ void main() {
       final sut = LoopbackRelay();
 
       expect(await sut.read(address), '#EXTM3U');
-      await expectLater(sut.read(address.resolve('/other')), throwsA(isA<PlayerException>()));
+      await expectLater(sut.read(address.resolve('/other')), throwsA(isA<StreamRefused>()));
       await server.close(force: true);
-      await expectLater(sut.read(address), throwsA(isA<PlayerException>()));
+      await expectLater(sut.read(address), throwsA(allOf(isA<PlayerException>(), isNot(isA<StreamRefused>()))));
     });
 
     test('reads the rest of a list where the server hands out parts', () async {

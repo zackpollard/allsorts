@@ -132,6 +132,54 @@ void main() {
     });
   });
 
+  group('a channel that the server says no to', () {
+    late HeldTimers timers;
+    late TestContext ctx;
+    bool isConverted() => ctx.player.current.uri.queryParameters['allowVideoStreamCopy'] == 'false';
+
+    /// Goes to a channel that comes after as many tries.
+    Future<void> start({required int refusals}) async {
+      timers = HeldTimers();
+      ctx = TestContext(playbackInfo: _opened)..player.serverRefusals = refusals;
+      unawaited(timers.run(() => ctx.sut.start(_channel)));
+      await ctx.settle();
+    }
+
+    test('is asked for again as it is, because nothing is wrong with how it is sent', () async {
+      await start(refusals: 2);
+
+      await timers.elapse(refusedChannelRest);
+      expect(ctx.phase, PlaybackPhase.loading);
+      await timers.elapse(refusedChannelRest * 2);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(isConverted(), isFalse);
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+    });
+
+    test('is converted when it still does not come, in case it is that', () async {
+      await start(refusals: 3);
+
+      for (var i = 1; i <= 3; i++) {
+        await timers.elapse(refusedChannelRest * i);
+      }
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(isConverted(), isTrue);
+    });
+
+    test('ends with a word when nothing helps', () async {
+      await start(refusals: 9);
+
+      for (var i = 1; i <= 4; i++) {
+        await timers.elapse(refusedChannelRest * i);
+      }
+
+      expect(ctx.phase, PlaybackPhase.failed);
+      expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+    });
+  });
+
   test('asks for a stream that can be paused, starting with its first piece', () async {
     final ctx = TestContext(playbackInfo: _opened);
 

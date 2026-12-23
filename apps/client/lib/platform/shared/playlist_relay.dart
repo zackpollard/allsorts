@@ -42,7 +42,7 @@ class LoopbackRelay implements PlaylistRelay {
     final response = await (await _client.getUrl(uri)).close();
     if (response.statusCode != HttpStatus.ok) {
       await response.drain<void>();
-      throw PlayerException('The server answered ${response.statusCode}');
+      throw StreamRefused('The server answered ${response.statusCode}');
     }
 
     return utf8.decodeStream(response);

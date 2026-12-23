@@ -53,6 +53,10 @@ class FakeSession implements PlayerSession {
   Future<void> prepare() async {
     log.add('prepare');
     await _player.holdPrepare?.future;
+    if (_player.serverRefusals > 0) {
+      _player.serverRefusals--;
+      throw const StreamRefused('500');
+    }
     if (_player.failures.isNotEmpty) {
       final reason = _player.failures.removeAt(0);
       if (reason != null) {
@@ -123,6 +127,9 @@ class FakeSession implements PlayerSession {
 class FakePlayer implements VideoPlayer {
   /// One entry per prepare: a reason to fail, or null to succeed.
   final failures = <String?>[];
+
+  /// How many of the next streams the server has nothing for.
+  int serverRefusals = 0;
 
   /// The reason of a player that does not know the file.
   static const refusal = 'refused';
