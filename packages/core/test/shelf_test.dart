@@ -283,6 +283,33 @@ void main() {
       expect(shown(sut), ['a', 'slow', 'b']);
     });
 
+    test('says when it is about what came last', () async {
+      final answers = [Completer<List<BaseItemDto>>(), Completer<List<BaseItemDto>>()];
+      var answered = 0;
+      final sut = Shelves()..show([filled('old')]);
+      await sut.answer;
+
+      sut.show([newShelf('empty', () => answers[0].future), newShelf('new', () => answers[1].future)]);
+      unawaited(sut.answer.then((_) => answered++));
+      answers[0].complete(const []);
+      await pumpEventQueue();
+      expect(shown(sut), ['old']);
+      expect(answered, 0);
+
+      answers[1].complete([newItem('1')]);
+      await pumpEventQueue();
+      expect(shown(sut), ['new']);
+      expect(answered, 1);
+    });
+
+    test('has an answer also when nothing could be loaded', () async {
+      final sut = Shelves()..show([newShelf('a', () async => throw const ServerUnreachable(''))]);
+
+      await sut.answer;
+
+      expect(sut.failure, isA<ServerUnreachable>());
+    });
+
     test('asks again only for what could not be reached', () async {
       final asked = <String>[];
       Shelf newFailing(String id, {Exception? failure, bool isLazy = false}) => newShelf(id, isLazy: isLazy, () async {

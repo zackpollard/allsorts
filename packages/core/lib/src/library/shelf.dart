@@ -258,9 +258,13 @@ class Shelf {
 class Shelves {
   List<Shelf> _all = const [];
   List<void Function()> _stops = const [];
+  var _answer = Completer<void>();
 
   /// Null until there is something to show, or nothing to wait for.
   final visible = Observable<List<Shelf>?>(null);
+
+  /// Waits until [visible] is about the rows that came last, and not about those before them.
+  Future<void> get answer => _answer.future;
 
   /// Set when nothing at all could be loaded. Rows that still have something from before are not nothing.
   Exception? get failure => _all.every((shelf) => shelf.failure.value != null && (shelf.items.value?.isEmpty ?? true))
@@ -272,6 +276,9 @@ class Shelves {
     final known = {for (final shelf in _all) shelf.id: shelf};
     dispose();
     _all = [for (final shelf in shelves) _keep(known[shelf.id], shelf)];
+    if (_answer.isCompleted) {
+      _answer = Completer();
+    }
     _stops = [
       for (final shelf in _all) ...[shelf.items.listen((_) => _update()), shelf.failure.listen((_) => _update())],
     ];
@@ -342,6 +349,9 @@ class Shelves {
         shown != null && shown.length == filled.length && filled.indexed.every((at) => shown[at.$1] == at.$2);
     if (!isSame || filled.isEmpty) {
       visible.value = filled;
+    }
+    if (!_answer.isCompleted) {
+      _answer.complete();
     }
   }
 }

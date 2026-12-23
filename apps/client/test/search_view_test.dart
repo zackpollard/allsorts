@@ -226,6 +226,90 @@ void main() {
       await ctx.finish();
     });
 
+    group('leads to what Enter was for', () {
+      /// The server takes its time, and finds one film with the name of what was looked for.
+      Future<TestContext> openSlowly(WidgetTester tester) async {
+        final ctx = await openAtDesk(tester);
+        ctx.server.answers['GET /Items'] = (ApiRequest request) async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          final query = request.uri.queryParameters;
+          return newPage([
+            if (query['includeItemTypes'] == 'Movie') {'Id': query['searchTerm'], 'Name': query['searchTerm']},
+          ]);
+        };
+        return ctx;
+      }
+
+      /// Presses the keys of a word and Enter, faster than anything can be found.
+      Future<void> typeQuickly(WidgetTester tester, String word) async {
+        for (final character in word.split('')) {
+          await sendKey(tester, LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+        }
+        await sendKey(tester, enterKey);
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      testWidgets('once it is there', variant: linux, (tester) async {
+        final ctx = await openSlowly(tester);
+
+        await typeQuickly(tester, 'm');
+        expect(DeskText.inUse, isNotNull);
+        await ctx.settle();
+
+        expect(highlighted(tester), 'm');
+        await ctx.finish();
+      });
+
+      testWidgets('and not to what was found before', variant: linux, (tester) async {
+        final ctx = await openSlowly(tester);
+        await ctx.type('m');
+        expect(titles(tester), ['Films', 'People']);
+
+        await typeQuickly(tester, 'at');
+        expect(DeskText.inUse, isNotNull);
+        await ctx.settle();
+
+        expect(highlighted(tester), 'mat');
+        await ctx.finish();
+      });
+
+      testWidgets('also when it was looked up already', variant: linux, (tester) async {
+        final ctx = await openSlowly(tester);
+        await sendKey(tester, LogicalKeyboardKey.keyM, character: 'm');
+        await tester.pump(searchDelay);
+        expect(ctx.server.to('/Persons'), hasLength(1));
+
+        await sendKey(tester, enterKey);
+        await ctx.settle();
+
+        expect(highlighted(tester), 'm');
+        expect(ctx.server.to('/Persons'), hasLength(1));
+        await ctx.finish();
+      });
+
+      testWidgets('unless someone types on', variant: linux, (tester) async {
+        final ctx = await openSlowly(tester);
+
+        await typeQuickly(tester, 'm');
+        await ctx.type('a');
+
+        expect(DeskText.inUse?.textEditingValue.text, 'ma');
+        await ctx.finish();
+      });
+
+      testWidgets('unless someone goes elsewhere', variant: linux, (tester) async {
+        final ctx = await openSlowly(tester);
+
+        await typeQuickly(tester, 'm');
+        await ctx.press([up]);
+
+        expect(DeskText.inUse, isNull);
+        expect(titles(tester), ['Films', 'People']);
+        expect(highlighted(tester), isNull);
+        await ctx.finish();
+      });
+    });
+
     testWidgets('has the choice of where to look beside the field', variant: linux, (tester) async {
       final ctx = TestContext(tester, answers());
       await ctx.start(window: const Size(1280, 800));

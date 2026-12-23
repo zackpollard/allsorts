@@ -178,13 +178,21 @@ class _SearchViewState extends State<SearchView> {
     }
   }
 
-  /// Enter does not wait for more letters.
+  /// Enter does not wait for more letters. It leads to what they find once that is there. Until then, what was found for
+  /// the letters before may still be on the screen.
   Future<void> _findNow() async {
     _wait?.cancel();
-    if (_term.trim() != _searched) {
-      await _find(_term);
+    final term = _term;
+    if (term.trim() != _searched) {
+      await _find(term);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted && widget.focusNode.hasFocus ? _goToResults() : null);
+    if (_searched.isNotEmpty) {
+      await _found.answer;
+    }
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && term == _term && widget.focusNode.hasFocus) {
+      _goToResults();
+    }
   }
 
   /// Stays where it is while there is nothing to go to.
