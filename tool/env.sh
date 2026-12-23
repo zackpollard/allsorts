@@ -13,10 +13,11 @@ dart=$FLUTTER_TIZEN_ROOT/flutter/bin/cache/dart-sdk/bin/dart
 flutter_tizen=$FLUTTER_TIZEN_ROOT/bin/flutter-tizen
 flutter=$OFFICIAL_FLUTTER_ROOT/bin/flutter
 tizen_image=${TIZEN_IMAGE:-tizen-build}
+linux_image=${LINUX_IMAGE:-allsorts-linux-build}
 
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code
 # about the packages it found, and two of them in one place take each other's.
 copy_code() {
   mkdir -p "$1"
-  rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party} "$1/"
+  rsync -a --delete --exclude-from="$root/.gitignore" "$root"/{apps,packages,third_party,docs} "$1/"
 }
