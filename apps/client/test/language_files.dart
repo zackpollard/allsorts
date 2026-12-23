@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Danish and Arabic with only a few texts, and one text more than the app has in English.
-const _files = {
+/// Danish and Arabic with only a few texts, and one text more than the app has in English. Arabic has a very long one.
+final _files = {
   'en': {'apples_one': '{count} apple', 'apples_other': '{count} apples'},
   'languages': {'en': 'English', 'da': 'Dansk', 'ar': 'العربية'},
   'da': {
@@ -17,7 +17,7 @@ const _files = {
     'month_12': 'december',
     'apples_other': '{count} æbler',
   },
-  'ar': {'home': 'الرئيسية', 'settings': 'الإعدادات', 'apples_two': 'تفاحتان'},
+  'ar': {'home': 'الرئيسية', 'settings': 'الإعدادات', 'apples_two': 'تفاحتان', 'long': 'ا' * 50000},
 };
 
 /// Call before anything is read, because what was read is kept.

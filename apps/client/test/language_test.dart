@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -50,6 +51,15 @@ void main() {
       await loadStrings();
 
       expect(t('home'), 'Home');
+    });
+
+    testWidgets('are there without a detour, however many there are', (tester) async {
+      var isThere = false;
+
+      unawaited(loadStrings(_newWishes(language: 'ar')).then((_) => isThere = true));
+      await tester.pump();
+
+      expect(isThere, isTrue);
     });
 
     testWidgets('use the forms a language has', (tester) async {

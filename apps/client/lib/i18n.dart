@@ -64,8 +64,14 @@ Future<void> loadStrings([ReadingPreferences? person]) async {
   );
 }
 
-Future<Map<String, String>> _load(String name) async => _files[name] ??=
-    (jsonDecode(await rootBundle.loadString('assets/i18n/$name.json')) as Map<String, Object?>).cast<String, String>();
+Future<Map<String, String>> _load(String name) async =>
+    _files[name] ??= _decode(await rootBundle.load('assets/i18n/$name.json'));
+
+/// Not through [AssetBundle.loadString], which starts an isolate for more than 50 KB. The start waits for these texts, and
+/// reading them here takes less time than that.
+Map<String, String> _decode(ByteData file) =>
+    (utf8.decoder.fuse(json.decoder).convert(Uint8List.sublistView(file))! as Map<String, Object?>)
+        .cast<String, String>();
 
 /// The text for a key, with `{name}` replaced by the value called `name`. What has not been
 /// translated yet is shown in English.
