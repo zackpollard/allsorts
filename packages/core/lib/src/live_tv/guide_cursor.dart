@@ -8,7 +8,7 @@ import 'guide_cells.dart';
 
 /// Where someone is in the guide, and the stretch of time that is on screen.
 class GuidePlace {
-  const GuidePlace({required this.start, this.row = 0, this.time, this.isOnChannel = false});
+  const GuidePlace({required this.start, this.row = 0, this.time, this.isOnChannel = false, this.top});
 
   /// The channel, counted from the first.
   final int row;
@@ -22,19 +22,29 @@ class GuidePlace {
   /// On the channel itself, rather than on something it shows.
   final bool isOnChannel;
 
-  GuidePlace copyWith({int? row, DateTime? Function()? time, DateTime? start, bool? isOnChannel}) => GuidePlace(
+  /// The first channel in view, where a hand has moved that. Null while the channel someone is on is kept in the middle.
+  final double? top;
+
+  GuidePlace copyWith({
+    int? row,
+    DateTime? Function()? time,
+    DateTime? start,
+    bool? isOnChannel,
+    double? Function()? top,
+  }) => GuidePlace(
     row: row ?? this.row,
     time: time == null ? this.time : time(),
     start: start ?? this.start,
     isOnChannel: isOnChannel ?? this.isOnChannel,
+    top: top == null ? this.top : top(),
   );
 }
 
 /// Moves around in the guide, one programme or channel at a time. Stays on its channel when others come or go.
+///
+/// A hand moves what is in view, and points at something there. Keys go on from what is on the screen then.
 class GuideCursor {
-  GuideCursor({required Guide guide, required DateTime Function() now, this.span = guideSpan})
-    : _guide = guide,
-      _now = now {
+  GuideCursor({required Guide guide, required DateTime Function() now}) : _guide = guide, _now = now {
     _stopGuide = _guide.channels.listen((_) => _listen());
     _listen();
   }
@@ -43,7 +53,12 @@ class GuideCursor {
   final DateTime Function() _now;
 
   /// How much time fits on the screen.
-  final Duration span;
+  Duration get span => _span;
+  Duration _span = guideSpan;
+
+  /// How many channels do, most likely not a whole number.
+  double get rows => _rows;
+  double _rows = 1;
 
   late final place = Observable(GuidePlace(start: earliest));
 
@@ -72,6 +87,22 @@ class GuideCursor {
   }
 
   int get _total => _guide.channels.value.total ?? 0;
+
+  /// Another size of the screen, or of what is on it.
+  void fit({required double rows, Duration span = guideSpan}) {
+    _rows = rows;
+    if (span != _span) {
+      _span = span;
+      final start = limit(place.value.start);
+      place.value = place.value.copyWith(start: start, time: () => _timeInView(channelId, start));
+    }
+  }
+
+  /// The first channel in view. That of the highlight is in the middle, unless that goes past an end or a hand has
+  /// moved the view.
+  double get top => limitTop(place.value.top ?? (place.value.row - rows.floor() ~/ 2).toDouble());
+
+  double limitTop(double top) => top.clamp(0, max(0, _total - rows.floor())).toDouble();
 
   String? get channelId => _guide.channels.value[place.value.row]?.id;
 
@@ -149,9 +180,51 @@ class GuideCursor {
     final hasMoved = next != place.value.row;
     _wanted = _guide.channels.value[next]?.id;
     if (hasMoved) {
-      place.value = place.value.copyWith(row: next);
+      final isInView = next >= top && next + 1 <= top + rows;
+      place.value = place.value.copyWith(row: next, top: isInView ? null : () => null);
     }
     return hasMoved;
+  }
+
+  /// Goes to what a hand points at, on the channel itself when there is no [time]. What is in view stays where it is.
+  void point(int row, {DateTime? time}) {
+    final id = _guide.channels.value[row]?.id;
+    final now = place.value;
+    final next = now.copyWith(
+      row: row,
+      isOnChannel: time == null,
+      time: time == null ? null : () => id == null ? time : _timeOf(_cellAt(id, time), start: now.start),
+      top: () => top,
+    );
+    if ((next.row, next.isOnChannel, next.time, next.top) != (now.row, now.isOnChannel, now.time, now.top)) {
+      _wanted = id;
+      place.value = next;
+    }
+  }
+
+  /// Puts something else in view, from the mark along the time that is next to [start]. Whoever would be left behind
+  /// comes along at the edge.
+  void moveView({double? top, DateTime? start}) {
+    final from = limit(_floor((start ?? place.value.start).add(guideStep ~/ 2)));
+    final first = limitTop(top ?? this.top);
+    final highest = first.ceil();
+    final int row = min(max(place.value.row, highest), max(highest, (first + rows).floor() - 1));
+    final id = _guide.channels.value[row]?.id;
+    _wanted = id;
+    place.value = place.value.copyWith(row: row, start: from, time: () => _timeInView(id, from), top: () => first);
+  }
+
+  DateTime? _timeInView(String? channelId, DateTime start) {
+    if (channelId == null) {
+      return time.isBefore(start) ? start : place.value.time;
+    }
+
+    final last = start.add(span);
+    final cell = _cellAt(channelId, time);
+    final isAfter = !cell.start.isBefore(last);
+    final isBefore = !cell.end.isAfter(start);
+    final next = isAfter ? _cellAt(channelId, last.subtract(guideStep)) : (isBefore ? _cellAt(channelId, start) : cell);
+    return _timeOf(next, start: start);
   }
 
   /// To the programme before, or to the channel itself from the first one.
@@ -189,22 +262,25 @@ class GuideCursor {
   }
 
   void _highlight(GuideCell cell, {required DateTime start}) {
-    final limited = _limit(start);
-    final isNow = cell.contains(_now());
+    final limited = limit(start);
     place.value = place.value.copyWith(
       start: limited,
-      time: () => isNow ? null : (cell.start.isBefore(limited) ? limited : cell.start),
+      time: () => _timeOf(cell, start: limited),
     );
   }
+
+  /// What [GuidePlace.time] is for someone on [cell], where only what is after [start] is in view.
+  DateTime? _timeOf(GuideCell cell, {required DateTime start}) =>
+      cell.contains(_now()) ? null : (cell.start.isBefore(start) ? start : cell.start);
 
   /// Keeps the time of day, also when the clocks change in between.
   void goToDay(DateTime day) {
     final shown = place.value.start.toLocal();
-    final start = _limit(DateTime(day.year, day.month, day.day, shown.hour, shown.minute).toUtc());
+    final start = limit(DateTime(day.year, day.month, day.day, shown.hour, shown.minute).toUtc());
     place.value = place.value.copyWith(start: start, time: () => start == earliest ? null : start, isOnChannel: false);
   }
 
-  void goToNow() => place.value = GuidePlace(row: place.value.row, start: earliest);
+  void goToNow() => place.value = GuidePlace(row: place.value.row, start: earliest, top: place.value.top);
 
   /// Lets go of what is over. Call it now and then.
   void tick() {
@@ -217,7 +293,8 @@ class GuideCursor {
     }
   }
 
-  DateTime _limit(DateTime start) =>
+  /// The nearest place that the guide can begin at on the screen.
+  DateTime limit(DateTime start) =>
       start.isBefore(earliest) ? earliest : (start.isAfter(_latestStart) ? _latestStart : start);
 
   static DateTime _floor(DateTime time) {

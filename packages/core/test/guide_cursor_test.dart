@@ -232,6 +232,127 @@ void main() {
     });
   });
 
+  group('the view', () {
+    Future<GuideCursor> openMany() async => (await open(channels: 20)).sut..fit(rows: 6.5);
+
+    test('has the channel in the middle, but nothing past an end', () async {
+      final sut = await openMany();
+      expect(sut.top, 0);
+
+      sut.goToRow(10);
+      expect(sut.top, 7);
+      sut.goToRow(19);
+
+      expect(sut.top, 14);
+    });
+
+    test('stays where a hand put it until the highlight would leave it', () async {
+      final sut = await openMany();
+      sut.moveView(top: 4.5);
+      expect((sut.top, sut.place.value.row), (4.5, 5));
+
+      sut
+        ..goToRow(9)
+        ..moveBy(1);
+      expect((sut.top, sut.place.value.row), (4.5, 10));
+      sut.moveBy(1);
+
+      expect((sut.top, sut.place.value.row), (8, 11));
+    });
+
+    test('takes the highlight along at its edges', () async {
+      final sut = await openMany();
+      sut
+        ..goToRow(3)
+        ..moveView(top: 8);
+      expect(sut.place.value.row, 8);
+      sut.moveView(top: 0.5);
+      expect(sut.place.value.row, 6);
+
+      sut.moveView(top: 100);
+
+      expect((sut.top, sut.place.value.row), (14, 14));
+    });
+
+    test('goes to the nearest mark, never before now or past the end', () async {
+      final (ctx: _, :sut) = await open();
+      sut.moveView(start: at(13, 16));
+      expect((sut.place.value.start, sut.place.value.time, shown(sut)), (at(13, 30), at(13, 30), 'a4'));
+
+      sut.moveView(start: at(3));
+      expect((sut.place.value.start, shown(sut)), (at(12), 'a4'));
+      sut.moveView(start: DateTime.utc(2026, 6));
+
+      expect(sut.place.value.start, DateTime.utc(2026, 5, 4, 9, 30));
+      sut.moveView(start: at(9));
+      expect((sut.place.value.start, shown(sut), sut.time), (at(12), 'a4', at(13)));
+    });
+
+    test('goes back to what is on now, also as time goes by', () async {
+      final (ctx: _, :sut) = await open();
+
+      sut
+        ..moveView(start: at(16))
+        ..moveView(start: at(12))
+        ..left()
+        ..left();
+
+      expect((shown(sut), sut.place.value.time), ('a2', null));
+    });
+
+    test('shows more time where there is room, and keeps what someone is on in it', () async {
+      final (ctx: _, :sut) = await open();
+      sut
+        ..end = at(18)
+        ..moveView(start: at(15, 30))
+        ..right();
+      expect((shown(sut), sut.place.value.start), ('a5', at(15, 30)));
+
+      sut.fit(rows: 3, span: const Duration(hours: 4));
+      expect((shown(sut), sut.place.value.start), ('a5', at(14)));
+      sut.fit(rows: 3, span: const Duration(hours: 1));
+
+      expect((shown(sut), sut.place.value.start), ('a4', at(14)));
+    });
+  });
+
+  group('a hand', () {
+    test('points at a programme or a channel, and the view stays', () async {
+      final (ctx: _, :sut) = await open(channels: 20);
+      sut
+        ..fit(rows: 2.5)
+        ..goToRow(5);
+      expect(sut.top, 4);
+
+      sut.point(6, time: at(12, 20));
+      expect((sut.top, sut.place.value.row, sut.place.value.time), (4, 6, null));
+      sut.point(4);
+      expect((sut.top, sut.place.value.row, sut.place.value.isOnChannel), (4, 4, true));
+      sut.point(4, time: at(14));
+
+      expect((sut.top, sut.place.value.isOnChannel), (4, false));
+    });
+
+    test('that stays on one programme changes nothing', () async {
+      final (ctx: _, :sut) = await open();
+      sut.point(0, time: at(13, 10));
+      final before = sut.place.value;
+      expect((shown(sut), before.time), ('a4', at(13)));
+
+      sut.point(0, time: at(15, 50));
+
+      expect(sut.place.value, same(before));
+    });
+
+    test('points at a channel that is not loaded yet', () async {
+      final (ctx: _, :sut) = await open(channels: 250);
+
+      sut.point(240, time: at(13, 10));
+
+      expect((sut.place.value.row, sut.place.value.time, sut.cell), (240, at(13, 10), null));
+    });
+  });
+
   test('goes on while the end of the guide is not known', () async {
     final (ctx: _, :sut) = await open();
     sut
