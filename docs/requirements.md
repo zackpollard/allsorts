@@ -1097,14 +1097,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The app needs Windows 11, or Windows 10 from version 1809 on, and a 64-bit processor from Intel or AMD. Nothing else has to be installed, no Visual C++ and no .NET.
 - The installer takes one press, is for one person and asks for no administrator. The app is in the start menu then, and nowhere else. A folder out of a zip does the same wherever it is put, with the same settings.
 - A new version goes over the old one, also while that runs: it closes as with its button, and everybody stays signed in. Files that the new version no longer has are gone.
-- Removing it closes it as well, and asks whether the settings and sign-ins should go. "No" is what Enter does. Apart from those, nothing of it is left.
+- Removing it asks first, then closes it as well, and asks whether the settings and sign-ins should go. "No" is what Enter does. Apart from those, nothing of it is left.
 - Alt+F4 closes the window, and Alt with the space bar opens its menu. Alt alone does nothing, and no key makes Windows beep. The window goes to a half of the screen, to its top and back as every other one does.
 - The title bar is dark, whatever colours the rest of Windows has.
 - Every screen can show things in a size of its own. The window follows when it goes to another one, and texts stay sharp.
 - Signing out and shutting down end the app as its button does, and it never holds them up for more than 5 seconds.
 - While nothing moves, nothing is drawn, and the processor has nothing to do.
 
-**Check:** install it on a PC that has never seen it, as someone without the rights of an administrator. Sign in, play a film, and install a newer version meanwhile: the film's place is on the server, and the sign-in is still there. Remove the app and keep the settings, install it again, and then remove it with them: `%LOCALAPPDATA%` and `%LOCALAPPDATA%\Programs` have nothing of it. Press Alt+F4, Alt+Enter, Alt alone, and the Windows key with each arrow. Move the window between a screen at 100 % and one at 150 %. Sign out of Windows while a film plays, and look at its place on another device. Leave the first page open for a minute, and look at the processor time in the Task Manager: it stands still.
+**Check:** install it on a PC that has never seen it, as someone without the rights of an administrator. Sign in, play a film, and install a newer version meanwhile: the film's place is on the server, and the sign-in is still there. Press Uninstall while the app runs, and answer No: it goes on as if nothing had been. Remove the app and keep the settings, install it again, and then remove it with them: `%LOCALAPPDATA%` and `%LOCALAPPDATA%\Programs` have nothing of it. Press Alt+F4, Alt+Enter, Alt alone, and the Windows key with each arrow. Move the window between a screen at 100 % and one at 150 %. Sign out of Windows while a film plays, and look at its place on another device. Leave the first page open for a minute, and look at the processor time in the Task Manager: it stands still.
 
 ### DSK-14: the mouse in the guide
 

@@ -606,7 +606,7 @@ The first version for Windows was tried on the same day, on a gaming PC with Win
 | Memory | 99 MB after the start, up to 140 in use |
 | `icacls` on what is kept | Only the account and the system |
 | `powercfg /requests` while the screen has to stay on, and after | Names the app, and then no longer |
-| Installing, updating a copy that runs, removing one that runs | 1.3, 2.2 and 1.1 seconds. Everybody stays signed in. What the PC knew of before, it knows of after |
+| Installing, updating a copy that runs, removing one that runs | 1.3, 2.2 and 1.1 seconds. It runs on when someone answers No to removing it. Everybody stays signed in. What the PC knew of before, it knows of after |
 
 `tool/device/tour.py` went the same way as on the Mac, three times, with the test server on the Linux PC. The figures are milliseconds, the middle and the worst, and for the start the quickest and the slowest.
 

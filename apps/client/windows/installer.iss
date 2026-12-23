@@ -61,7 +61,7 @@ const
   Step = 100;
 
 { Only the installer can have Windows do this, so when removing the app it is done here. }
-function InitializeUninstall: Boolean;
+procedure CloseApp;
 var
   Waited: Integer;
 begin
@@ -72,11 +72,13 @@ begin
     Sleep(Step);
     Waited := Waited + Step;
   end;
-  Result := True;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
+  { Only now has it been asked whether it really should go. }
+  if CurUninstallStep = usUninstall then
+    CloseApp;
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent
     and (MsgBox(CustomMessage('RemoveSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
     DelTree(ExpandConstant('{localappdata}\{#Id}'), True, True, True);
