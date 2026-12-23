@@ -20,6 +20,7 @@ private const val REPEAT_MS = 100
 /** The app may be seen through, for the video that lies below it. */
 class MainActivity : FlutterActivity() {
     private var lastPress = 0L
+    private lateinit var sound: Sound
 
     override fun getRenderMode() = FLUTTER_IS
 
@@ -33,6 +34,13 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         Device(this).answerOn(engine.dartExecutor.binaryMessenger)
+        sound = Sound(this, engine.dartExecutor.binaryMessenger)
+    }
+
+    /** Out of sight nothing plays, and nobody is left to wait for the end of a call. */
+    override fun onStop() {
+        super.onStop()
+        sound.giveBack()
     }
 
     /** Only the app knows whether Back leaves it: it may just put the screensaver away. */

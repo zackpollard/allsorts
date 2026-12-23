@@ -781,7 +781,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Comes later over something that is read, however short a time was chosen: ten minutes after the last key in a book, a comic or a page of long text, five in lyrics. Not never, because people leave a book lying open.
 - Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
-- Does not keep the screensaver of the device itself away. Only a running video does.
+- Does not keep the screensaver of the device itself away. Only a running video does, and on Android TV music as well (ATV-4).
 - On a computer it only comes in full screen (DSK-9).
 
 **Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Dim it to 30 % and look at a picture and at music in the dark. Choose the black screen and start music: nothing shows, and the first key only brings the page back. Leave it on until the device's own takes over.
@@ -935,6 +935,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
 **Check:** `adb shell bmgr backupnow io.github.zackpollard.allsorts` says that a backup is not allowed. In the settings of the TV the app has no permissions.
+
+### ATV-4: the screen
+
+- While a video or music plays, the screen stays on and the screensaver of the TV stays away, because it would end both. When either is paused, the TV does as it is set.
+- While music plays, what is on becomes small on black and moves after five minutes on every page (MUS-5), also for someone who has turned the screensaver of the app off.
+
+**Check:** `adb shell settings put system screen_off_timeout 60000`. Play a film for two minutes, and then an album with the screensaver of the app turned off, on the home page: both go on. Pause: the screensaver of the TV comes after a minute.
 
 ## On a computer
 

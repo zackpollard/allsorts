@@ -13,6 +13,8 @@ import '../shared/missing_player.dart';
 import '../shared/playlist_relay.dart';
 import 'android_capabilities.dart';
 import 'android_device.dart';
+import 'android_sound.dart';
+import 'claiming_player.dart';
 
 class AndroidPlatform implements ClientPlatform {
   AndroidPlatform._({required this.store, required AndroidFacts facts, required HttpClient http})
@@ -51,7 +53,7 @@ class AndroidPlatform implements ClientPlatform {
   final DeviceClock clock = LinuxClock();
 
   @override
-  final VideoPlayer player = const MissingPlayer();
+  final VideoPlayer player = ClaimingPlayer(const MissingPlayer(), AndroidSound());
 
   @override
   final PlaylistRelay relay = LoopbackRelay();
