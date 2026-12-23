@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -283,6 +284,27 @@ void main() {
         expect(pageText(tester), contains('Line $first '));
       }
       expect(firstLine(tester), first);
+      await ctx.finish();
+    });
+
+    testWidgets('lays its first page out for the level chosen while the book was loading', (tester) async {
+      final item = Completer<Object?>();
+      final ctx = await openBookOf(
+        tester,
+        item: newBook('b1'),
+        file: newStory(),
+        extra: {'GET /Items/b1': (ApiRequest _) => item.future},
+      );
+      expect(find.byType(TextReader), findsNothing);
+
+      ctx.session.preferences.zoom.value = 125;
+      await ctx.settle();
+      item.complete(newBook('b1'));
+      await ctx.settle();
+
+      final page = tester.widget<TextPageView>(find.byType(TextPageView)).page;
+      expect(page.look.screen, tester.element(find.byType(TextPageView)).size);
+      expect(firstLine(tester), '1.1');
       await ctx.finish();
     });
 
