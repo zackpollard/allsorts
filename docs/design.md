@@ -47,7 +47,8 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | --- | --- |
 | Video player | Samsung's public player, drawn into Flutter's window |
 | Supported formats | MPEG-TS segments only, no DTS or TrueHD |
-| Input | Which key means Back. Whether people sit at a desk, and type on a real keyboard |
+| Input | Which key means Back. Whether people sit at a desk, and type on a real keyboard. Whether the highlight follows a mouse |
+| Full screen | None, it always fills the screen |
 | Lifecycle | Sleep, wake, Art Mode |
 | Storage and device details | Where settings are kept, model and system version |
 | What texts call it | A TV. The start file says it, because the page for a failed start needs it as well |
@@ -76,6 +77,20 @@ A TV gets our own keyboard on the screen, and a desk Flutter's own text field wi
 | Windows | The same. Flutter does not tell Windows what a field is for |
 | Mac | The fields say that they are for a name and a password, which Flutter passes on. macOS can then offer what it has saved. Not tried yet |
 | Android | The same as on a Mac. Not tried yet |
+
+### A mouse, and the keys of a computer
+
+A list is one stop for the remote, and moves a highlight of its own (`RemoteArea`). The mouse moves the same one, so there is never a second.
+
+- `Pressable` is around everything the mouse can press. Going over it moves the highlight and leaves the page where it is. A click is OK, and the other button is holding OK. What opens under a mouse at rest keeps its own highlight.
+- There is one way back, `goBack()`. It sends the app what a TV sends for its Back key. Escape, the mouse and the arrow at the top left all use it, so no page has to know of them.
+- A key first goes to what has focus. `ShortcutHost` gets only what nobody had a use for, so a letter that someone types is never a shortcut.
+- A wheel can turn many small steps or a few large ones. `WheelSteps` makes whole ones of them, for how loud it is and for the pages of a book.
+- Going over a page builds the two cards it is between and never a row or a page. The tests count that. On this Linux PC, busy with other work, 95 of 100 pictures were built in under 2 ms and drawn in under 9 ms, over the rows of the first page as well as over a library.
+
+**Full screen** is a small port, and null where the app always fills the screen. On Linux the runner asks the desktop for it, on the screen where the window is. The desktop can also do that itself, so the app goes by what the window says it is, and not by what it asked for.
+
+**Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `followsMouse` is false, and the highlight belongs to the remote alone.
 
 ## Structure
 
