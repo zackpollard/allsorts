@@ -127,11 +127,14 @@ class _ProgrammeBandState extends State<ProgrammeBand> {
       ),
       const SizedBox(height: 5),
       if (summary != null)
-        Text(
-          summary,
-          style: TextStyles.small.copyWith(height: 1.35, fontWeight: FontWeight.w400),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: Sizes.widestText),
+          child: Text(
+            summary,
+            style: TextStyles.small.copyWith(height: 1.35, fontWeight: FontWeight.w400),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
     ],
   );

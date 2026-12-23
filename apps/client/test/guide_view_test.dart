@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:client/components/button_row.dart';
 import 'package:client/components/channel_logo.dart';
 import 'package:client/components/message_panel.dart';
@@ -5,6 +7,7 @@ import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
+import 'package:client/screens/live_tv/programme_band.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -25,6 +28,24 @@ void main() {
     expect(find.text('Show 2-1'), findsOneWidget);
     await ctx.finish();
   });
+
+  for (final (screen, window) in const [('a TV', null), ('a wide window', Size(3440, 1440))]) {
+    testWidgets('a long description has room on $screen, but no more than can be read across', (tester) async {
+      final summary = 'A summary that goes on for a while. ' * 30;
+      final server = LiveTvServer(
+        tester,
+        answers: {
+          'GET $guidePath/1-0': {'Id': '1-0', 'Overview': summary},
+        },
+      );
+      final ctx = await server.open(window: window);
+
+      final room = tester.getSize(find.byType(ProgrammeBand)).width;
+      expect(tester.getSize(find.text(summary)).width, min(room, 780));
+      expect(room, window == null ? lessThan(780) : greaterThan(780));
+      await ctx.finish();
+    });
+  }
 
   testWidgets('asks again how far the guide goes when that failed', (tester) async {
     final server = LiveTvServer(tester);
