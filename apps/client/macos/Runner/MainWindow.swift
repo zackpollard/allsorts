@@ -10,6 +10,10 @@ final class MainWindow: NSWindow {
   private let flutter = FlutterViewController()
   private var device: Device!
   private var parts: [AnyObject] = []
+  /// Those for other scripts would show a password in a window of their own, and make other letters of it.
+  var allowsInputMethods = true {
+    didSet { limitInput(of: firstResponder) }
+  }
 
   init() {
     super.init(
@@ -56,6 +60,19 @@ final class MainWindow: NSWindow {
     }
     makeKeyAndOrderFront(nil)
     device.hasWindow = true
+  }
+
+  /// The field of Flutter gets the keys before or after the app has said what is typed there.
+  override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    limitInput(of: responder)
+    return super.makeFirstResponder(responder)
+  }
+
+  private func limitInput(of responder: NSResponder?) {
+    guard let field = responder as? NSTextView else { return }
+
+    field.inputContext?.allowedInputSourceLocales =
+      allowsInputMethods ? nil : [NSAllRomanInputSourcesLocaleIdentifier]
   }
 
   /// The app hears of it before it goes out of sight.

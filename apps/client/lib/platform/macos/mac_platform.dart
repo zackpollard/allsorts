@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../constants.dart';
 import '../platform.dart';
 import '../shared/computer_platform.dart';
+import '../shared/input_methods.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
 import '../shared/mpv/mpv_capabilities.dart';
@@ -21,6 +22,7 @@ class MacPlatform extends ComputerPlatform {
   /// [http] fetches the pictures.
   static Future<MacPlatform> load(Logger logger, {required HttpClient http}) async {
     final computer = MacComputer(logger);
+    InputMethods().follow();
     final (deviceName, files) = await (computer.findName(), computer.openFolders()).wait;
     return MacPlatform._(deviceName: deviceName, computer: computer, files: files, http: http);
   }

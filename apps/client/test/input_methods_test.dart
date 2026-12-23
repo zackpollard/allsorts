@@ -1,6 +1,6 @@
 import 'package:client/components/desk_text.dart';
 import 'package:client/platform/shared/computer.dart';
-import 'package:client/platform/windows/input_methods.dart';
+import 'package:client/platform/shared/input_methods.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 

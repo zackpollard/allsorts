@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../shared/computer.dart';
+import 'computer.dart';
 
-/// Lets input methods for other scripts work only where words are typed. On Windows, Flutter leaves them on wherever
-/// someone is: they would show a password in a window of their own, and take the letters and digits that are commands.
+/// Lets input methods for other scripts work only where words are typed. On Windows and a Mac, Flutter leaves them on for
+/// passwords too: they would show one in a window of their own. On Windows they would also take the letters and digits
+/// that are commands.
 class InputMethods {
   bool? _isOn;
 

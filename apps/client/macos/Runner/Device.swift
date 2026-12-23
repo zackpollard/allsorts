@@ -4,7 +4,7 @@ import SystemConfiguration
 
 /// What `lib/platform/shared/computer.dart` and `lib/platform/macos/mac_computer.dart` ask of the Mac.
 final class Device {
-  private let window: NSWindow
+  private let window: MainWindow
   private let channel: FlutterMethodChannel
   /// While this is here, the screen stays on.
   private var watching: NSObjectProtocol?
@@ -13,7 +13,7 @@ final class Device {
     didSet { channel.invokeMethod("hasWindow", arguments: hasWindow) }
   }
 
-  init(_ messenger: FlutterBinaryMessenger, window: NSWindow) {
+  init(_ messenger: FlutterBinaryMessenger, window: MainWindow) {
     self.window = window
     channel = FlutterMethodChannel(name: "client/device", binaryMessenger: messenger)
     channel.setMethodCallHandler { [unowned self] call, result in result(answer(call)) }
@@ -31,6 +31,9 @@ final class Device {
     case ("open", let page as String):
       let isOpen = URL(string: page).map(NSWorkspace.shared.open) ?? false
       return isOpen ? nil : FlutterError(code: "failed", message: "Nothing here opens it", details: nil)
+    case ("allowInputMethods", let isOn as Bool):
+      window.allowsInputMethods = isOn
+      return nil
     case ("close", _):
       window.close()
       return nil

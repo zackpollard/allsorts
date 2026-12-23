@@ -7,12 +7,12 @@ import 'package:flutter/widgets.dart';
 import '../../constants.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
+import '../shared/input_methods.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import 'account_seal.dart';
 import 'closed_files.dart';
-import 'input_methods.dart';
 import 'windows_clock.dart';
 
 class WindowsPlatform extends ComputerPlatform {
