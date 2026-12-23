@@ -27,7 +27,7 @@ class PlainText {
 }
 
 class ApiResponse {
-  const ApiResponse(this.statusCode, [this.body, this.redirectedTo, this.cookies = const {}]);
+  const ApiResponse(this.statusCode, [this.body, this.redirectedTo, this.cookies = const {}, this.mimeType]);
 
   final int statusCode;
 
@@ -39,6 +39,9 @@ class ApiResponse {
 
   /// Those it came with, by their name, as they were written. Jellyfin sends none.
   final Map<String, String> cookies;
+
+  /// What it is, such as `image/jpeg`. Null when the server did not say.
+  final String? mimeType;
 }
 
 /// Carries requests to the server. Throws [ServerUnreachable] when it cannot.

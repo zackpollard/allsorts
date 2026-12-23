@@ -533,12 +533,16 @@ void main() {
     const small = '/imageproxy/tmdb/t/p/w185/a.jpg';
     final onPage = 'http://seerr:5055/_next/image?url=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw185%2Fa.jpg&w=256&q=75';
 
-    for (final (way, answers) in [
-      (PictureWay.service, {'GET $small': 200}),
-      (PictureWay.page, {'GET $small': 404, 'GET $onPage': 200}),
-      (PictureWay.internet, {'GET $small': 404, 'GET $onPage': 400}),
+    // A proxy may want people to sign in first for everything but the questions of apps.
+    const page = ApiResponse(200, null, null, {}, 'text/html');
+
+    for (final (reason, way, answers) in [
+      ('when it hands them on', PictureWay.service, {'GET $small': aPicture}),
+      ('when it does not', PictureWay.page, {'GET $small': 404, 'GET $onPage': aPicture}),
+      ('when neither has any', PictureWay.internet, {'GET $small': 404, 'GET $onPage': 400}),
+      ('when a page to sign in at comes instead', PictureWay.internet, {'GET $small': page, 'GET $onPage': page}),
     ]) {
-      test('come from the ${way.name}', () async {
+      test('come from the ${way.name} $reason', () async {
         final (:server, :sut, cookies: _) = newClient({
           'GET /backdrops': const ['/a.jpg', '/b.jpg'],
         });

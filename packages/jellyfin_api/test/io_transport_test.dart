@@ -161,6 +161,27 @@ void main() {
     expect(answer.cookies, {'connect.sid': 's%3Aab%2Bc.d%3D', '_csrf': '"a b",c', 'empty': ''});
   });
 
+  test('says what came, also when it is nothing it reads', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response
+        ..headers.set('content-type', request.uri.path == '/page' ? 'text/html; charset=utf-8' : 'image/jpg')
+        ..write('any');
+      unawaited(request.response.close());
+    });
+    final sut = IoTransport();
+    addTearDown(sut.close);
+
+    for (final (path, mimeType) in [('page', 'text/html'), ('picture', 'image/jpg')]) {
+      final answer = await sut.send(
+        ApiRequest(method: 'GET', uri: Uri.parse('http://127.0.0.1:${server.port}/$path'), headers: const {}),
+      );
+
+      expect((answer.body, answer.mimeType), (null, mimeType));
+    }
+  });
+
   test('passes on what time it is on the server', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

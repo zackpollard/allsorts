@@ -28,7 +28,7 @@ Map<String, Object?> newSeerrAnswers({int permissions = 32, Map<String, Object?>
   'GET /api/v1/auth/me': newSeerrPerson(permissions: permissions),
   'POST /api/v1/auth/logout': {'status': 'ok'},
   'GET /api/v1/backdrops': ['/a.jpg'],
-  'GET /imageproxy/tmdb/t/p/w185/a.jpg': 200,
+  'GET /imageproxy/tmdb/t/p/w185/a.jpg': const ApiResponse(200, null, null, {}, 'image/jpeg'),
 };
 
 extension Seerr on TestContext {

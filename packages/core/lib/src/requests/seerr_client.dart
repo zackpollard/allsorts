@@ -444,7 +444,8 @@ class SeerrClient {
   /// It answers the same for a title that does not exist and when it cannot look one up.
   static const _noDetails = {500: Refusal.noDetails};
 
-  /// The first way it answers a small picture. That it hands them on is a setting which few people switch on.
+  /// The first way a small picture comes. That it hands them on is a setting which few people switch on. A proxy may
+  /// have a page to sign in at instead.
   Future<PictureWay> findPictureWay() async {
     final files = await _ask('GET', '/backdrops', refusals: _noDetails);
     final file = files is List<Object?> ? files.whereType<String>().firstOrNull?.split('/').last : null;
@@ -458,7 +459,8 @@ class SeerrClient {
         uri: pictureUri(file, width: 0, way: way),
         headers: const {},
       );
-      if ((await _carry(request, path: 'a picture', timeout: seerrTimeout)).statusCode == 200) {
+      final response = await _carry(request, path: 'a picture', timeout: seerrTimeout);
+      if (response.statusCode == 200 && (response.mimeType?.startsWith('image/') ?? false)) {
         return way;
       }
     }

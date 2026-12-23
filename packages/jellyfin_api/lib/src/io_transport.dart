@@ -73,16 +73,16 @@ class IoTransport implements ApiTransport {
     final builder = BytesBuilder(copy: false);
     await response.forEach(builder.add);
     final bytes = builder.takeBytes();
-    final isJson = response.headers.contentType?.mimeType.endsWith('json') ?? false;
+    final mimeType = response.headers.contentType?.mimeType;
     final landed = response.redirects.fold(request.uri, (uri, redirect) => uri.resolveUri(redirect.location));
     final redirectedTo = response.redirects.isEmpty ? null : landed;
     final cookies = _readCookies(response.headers);
-    if (bytes.isEmpty || !isJson) {
-      return ApiResponse(response.statusCode, null, redirectedTo, cookies);
+    if (bytes.isEmpty || !(mimeType?.endsWith('json') ?? false)) {
+      return ApiResponse(response.statusCode, null, redirectedTo, cookies, mimeType);
     }
 
     final decoded = bytes.length < _backgroundDecodeBytes ? _decode(bytes) : await Isolate.run(() => _decode(bytes));
-    return ApiResponse(response.statusCode, decoded, redirectedTo, cookies);
+    return ApiResponse(response.statusCode, decoded, redirectedTo, cookies, mimeType);
   }
 
   /// Not through [HttpClientResponse.cookies], which refuses whole answers for a value that servers do use.

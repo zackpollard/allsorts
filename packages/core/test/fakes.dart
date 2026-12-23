@@ -15,6 +15,8 @@ class Sequence {
   Object? at(int index) => answers[index < answers.length ? index : answers.length - 1];
 }
 
+const aPicture = ApiResponse(200, null, null, {}, 'image/jpeg');
+
 /// Answers requests by `METHOD /path`, or `METHOD <full address>`.
 class FakeServer implements ApiTransport {
   FakeServer([Map<String, Object?> answers = const {}]) : answers = {...answers};

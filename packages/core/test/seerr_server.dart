@@ -23,7 +23,7 @@ class SeerrServer extends FakeServer {
         initiate: recorded('initiate'),
         'POST /api/v1/auth/logout': {'status': 'ok'},
         'GET /api/v1/backdrops': ['/a.jpg'],
-        'GET /imageproxy/tmdb/t/p/w185/a.jpg': 200,
+        'GET /imageproxy/tmdb/t/p/w185/a.jpg': aPicture,
       }) {
     this.answers.addAll({
       'GET /api/v1/settings/public': recorded('settings-public'),
