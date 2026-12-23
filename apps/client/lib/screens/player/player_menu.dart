@@ -68,7 +68,7 @@ class PlayerMenu {
 
   UserPolicy? get _policy => _session.profile.policy;
 
-  /// The way out when subtitles that are pictures take long to come, or do not come at all.
+  /// The way out when subtitles that are pictures take long to come, or when there are some that only the server can show.
   bool get canDrawInSubtitles => _playback.canDrawInSubtitles && _policy?.enableVideoPlaybackTranscoding != false;
 
   bool get _canSearch => _session.profile.canManageSubtitles && (_state.item?.canFindSubtitles ?? false);

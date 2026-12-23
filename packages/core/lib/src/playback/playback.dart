@@ -274,6 +274,9 @@ class Playback {
   /// Those last shown as the file has them, in case they come on again, and which ones of a video they are.
   ({MediaSourceInfo source, int index, StyledSubtitles subtitles})? _keptStyled;
 
+  /// Whether the file of those that are on is more than a TV can hold. Their words alone are no smaller.
+  bool _areSubtitlesTooLarge = false;
+
   /// Whether the server draws in the subtitles that are on although the app could. See [drawInSubtitles].
   bool _areSubtitlesDrawnIn = false;
   Timer? _subtitleTurn;
@@ -776,8 +779,10 @@ class Playback {
 
   bool get canShiftSubtitles => state.value.subtitleStream != null && !_isDrawnIn(state.value.subtitleIndex);
 
-  /// Whether someone waits for pictures that the server is still getting out of the file, or cannot get at all.
-  bool get canDrawInSubtitles => _pgs == null && canShiftSubtitles && isPgs(state.value.subtitleStream!);
+  /// Whether someone waits for pictures that the server is still getting out of the file, or cannot get at all. Or for
+  /// subtitles that only the server can hold.
+  bool get canDrawInSubtitles =>
+      canShiftSubtitles && (_areSubtitlesTooLarge || (_pgs == null && isPgs(state.value.subtitleStream!)));
 
   /// Whether the subtitles that are on have a look of their own, which the app can show.
   bool get areSubtitlesStyled => canShiftSubtitles && isStyled(state.value.subtitleStream!);
@@ -1613,6 +1618,7 @@ class Playback {
     _subtitles = null;
     _secondSubtitles = null;
     _pgs = null;
+    _areSubtitlesTooLarge = false;
     subtitle.value = const SubtitleText();
     subtitlePictures.value = null;
     styledSubtitles.value = null;
@@ -1658,7 +1664,8 @@ class Playback {
     }
   }
 
-  /// Returns whether they are shown as the file has them. The words alone are always better than nothing.
+  /// Returns whether they are shown as the file has them. The words alone are better than nothing. Throws [FileTooLarge]
+  /// where they are more than a TV can hold as well.
   Future<bool> _loadStyled(int index, {required bool Function() isWanted}) async {
     if (_subtitleLook?.value == SubtitleLook.own || !_isSubtitle(index, isStyled)) {
       return false;
@@ -1686,6 +1693,13 @@ class Playback {
       _keptStyled = (source: source, index: index, subtitles: loaded);
       styledSubtitles.value = loaded;
       return true;
+    } on FileTooLarge {
+      if (!isWanted()) {
+        return true;
+      }
+
+      _areSubtitlesTooLarge = true;
+      rethrow;
     } on Exception catch (error) {
       _logger.debug('Only the words of these subtitles: $error');
       return !isWanted();

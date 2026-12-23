@@ -495,6 +495,26 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says so when the file is more than a TV can hold, and how the server can help', (tester) async {
+      final ctx = await play(tester, file: Uint8List(styledFileBytes + 1));
+
+      // Only what happens while the video is on screen is told.
+      for (final choice in ['Off', 'Signs']) {
+        await ctx.press([down, select]);
+        await ctx.choose(choice);
+      }
+      expect(find.text('In words'), findsNothing);
+      expect(find.textContaining("The subtitles couldn't be loaded. Under Subtitles"), findsOneWidget);
+
+      await ctx.press([down, select]);
+      await ctx.shoot('styled_too_large');
+      final plays = ctx.platform.player.sessions.length;
+      await ctx.choose('Let your server draw them in');
+
+      expect(ctx.platform.player.sessions.length, plays + 1);
+      await ctx.finish();
+    });
+
     testWidgets('leaves everything as it was for those who want their own look', (tester) async {
       final ctx = await play(tester, prefer: (person) => person.subtitleLook.value = SubtitleLook.own);
 

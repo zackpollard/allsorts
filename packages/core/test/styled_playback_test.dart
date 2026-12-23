@@ -223,13 +223,19 @@ void main() {
   });
 
   for (final (name, isWhole) in [('in parts', false), ('only whole', true)]) {
-    test('shows the words alone when a file that comes $name is more than a TV can hold', () async {
+    test('leaves it to the server to draw what is more than a TV can hold and comes $name', () async {
       final ctx = await newPlaying(file: newStyled([...List.filled(3000, 'x' * 10000)]), isWhole: isWhole);
       expect(ctx.files.files[_subtitles]!.length, inExclusiveRange(styledFileBytes, wholeFileLimit));
 
       expect(await show(ctx), isNull);
 
-      expect(ctx.sut.subtitle.value.main.text, 'Hej');
+      expect(ctx.server.to('/Videos/item1/source1/Subtitles/$_styled/0/Stream.js'), isEmpty);
+      expect(ctx.sut.subtitle.value.isEmpty, isTrue);
+      expect(ctx.notices, [PlaybackNotice.subtitlesFailed]);
+      expect(ctx.sut.canDrawInSubtitles, isTrue);
+
+      await ctx.sut.selectSubtitle(3);
+      expect((ctx.sut.canDrawInSubtitles, ctx.sut.subtitle.value.main.text), (false, 'Hello'));
     });
   }
 
