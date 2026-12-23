@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
@@ -11,6 +12,7 @@ import '../components/dialog.dart';
 import '../components/focus_frame.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
+import '../components/pressable.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -134,6 +136,12 @@ class _PeopleScreenState extends State<PeopleScreen> {
   final _people = FocusNode();
   final _actions = FocusNode();
 
+  /// At a desk each person has a menu, because nobody can see whose buttons those below them are.
+  late final bool _hasMenus = ServicesScope.of(context).platform.isAtDesk;
+
+  /// Whether the highlight is on the button of the person for that menu.
+  bool _isOnMore = false;
+
   @override
   void dispose() {
     _people.dispose();
@@ -192,14 +200,67 @@ class _PeopleScreenState extends State<PeopleScreen> {
       icon: AppIcons.lock,
       onSelect: () => unawaited(_setPin(account)),
     ),
-    if (account.pin != null) RowAction(label: t('pin_clear'), onSelect: () => unawaited(_clearPin(account))),
+    if (account.pin != null)
+      RowAction(
+        label: t('pin_clear'),
+        icon: _hasMenus ? AppIcons.lockOpen : null,
+        onSelect: () => unawaited(_clearPin(account)),
+      ),
     RowAction(label: t('remove_person'), icon: AppIcons.signOut, onSelect: () => unawaited(_remove(account))),
   ];
+
+  Future<void> _openMenu(Account account) async {
+    final choice = await showOptions(
+      context,
+      title: account.userName,
+      options: [
+        for (final action in _actionsFor(account))
+          Option(value: action.onSelect, label: action.label, icon: action.icon),
+      ],
+    );
+    if (choice != null && mounted) {
+      _goToMore(isOnMore: false);
+      choice.value();
+    }
+  }
+
+  void _goToMore({required bool isOnMore}) {
+    if (isOnMore != _isOnMore) {
+      setState(() => _isOnMore = isOnMore);
+    }
+  }
+
+  void _point(PointerHoverEvent event, {required bool isOnMore}) {
+    if (event.delta != Offset.zero) {
+      _goToMore(isOnMore: isOnMore);
+    }
+  }
+
+  void _highlight(int index) => setState(() {
+    _isOnMore = _isOnMore && index == _index;
+    _index = index;
+  });
+
+  void _select(Account? account) {
+    if (account == null) {
+      return addPerson(context);
+    }
+
+    unawaited(_isOnMore ? _openMenu(account) : switchTo(context, account));
+  }
+
+  void _hold(Account? account) {
+    if (account != null) {
+      unawaited(_openMenu(account));
+    }
+  }
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.down when _people.hasFocus && _index < _accounts.all.value.length:
-        _actions.requestFocus();
+        _hasMenus ? _goToMore(isOnMore: true) : _actions.requestFocus();
+      case RemoteKey.up when _isOnMore:
+        _goToMore(isOnMore: false);
       case RemoteKey.up when _actions.hasFocus:
         _people.requestFocus();
       case _:
@@ -227,30 +288,82 @@ class _PeopleScreenState extends State<PeopleScreen> {
               CardRow(
                 count: accounts.length + 1,
                 extent: _PersonCard.extent,
-                height: _PersonCard.height,
+                height: _PersonCard.height + (_hasMenus ? _MoreButton.height : 0),
                 initialIndex: index,
                 isCentred: true,
                 isAutofocused: true,
                 focusNode: _people,
-                onHighlight: (index) => setState(() => _index = index),
-                onSelect: (index) =>
-                    index < accounts.length ? unawaited(switchTo(context, accounts[index])) : addPerson(context),
-                builder: (context, index, {required isFocused}) => _PersonCard(
-                  account: accounts.elementAtOrNull(index),
-                  hasServer: accounts.map((account) => account.serverId).toSet().length > 1,
-                  isFocused: isFocused,
+                onHighlight: _highlight,
+                onSelect: (index) => _select(accounts.elementAtOrNull(index)),
+                onHold: _hasMenus ? (index) => _hold(accounts.elementAtOrNull(index)) : null,
+                builder: (context, index, {required isFocused}) => _card(accounts, index, isFocused: isFocused),
+              ),
+              if (!_hasMenus) ...[
+                const SizedBox(height: 40),
+                SizedBox(
+                  height: 48,
+                  child: person == null ? null : ButtonRow(focusNode: _actions, actions: _actionsFor(person)),
                 ),
-              ),
-              const SizedBox(height: 40),
-              SizedBox(
-                height: 48,
-                child: person == null ? null : ButtonRow(focusNode: _actions, actions: _actionsFor(person)),
-              ),
+              ],
             ],
           ),
         ),
       );
     },
+  );
+
+  Widget _card(List<Account> accounts, int index, {required bool isFocused}) {
+    final account = accounts.elementAtOrNull(index);
+    final card = _PersonCard(
+      account: account,
+      hasServer: accounts.map((account) => account.serverId).toSet().length > 1,
+      isFocused: isFocused && !_isOnMore,
+    );
+    if (!_hasMenus) {
+      return card;
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MouseRegion(onHover: (event) => _point(event, isOnMore: false), child: card),
+        if (isFocused && account != null)
+          MouseRegion(
+            onHover: (event) => _point(event, isOnMore: true),
+            child: _MoreButton(isFocused: _isOnMore, onPress: () => unawaited(_openMenu(account))),
+          ),
+      ],
+    );
+  }
+}
+
+/// Opens the menu of a person.
+class _MoreButton extends StatelessWidget {
+  const _MoreButton({required this.isFocused, required this.onPress});
+
+  static const _size = 36.0;
+  static const _gap = 12.0;
+  static const height = _gap + _size;
+
+  final bool isFocused;
+  final VoidCallback onPress;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: _gap),
+    child: Semantics(
+      button: true,
+      label: t('more'),
+      child: Pressable(
+        onPress: onPress,
+        child: Container(
+          width: _size,
+          height: _size,
+          decoration: BoxDecoration(color: isFocused ? Palette.focus : Palette.surfaceRaised, shape: BoxShape.circle),
+          child: Icon(AppIcons.more, size: 22, color: isFocused ? Palette.onFocus : Palette.text),
+        ),
+      ),
+    ),
   );
 }
 

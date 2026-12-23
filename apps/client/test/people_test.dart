@@ -5,6 +5,7 @@ import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/card_row.dart';
 import 'package:client/components/reading_page.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
@@ -17,6 +18,7 @@ import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,11 +26,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart' show newChannel;
+import 'test_mouse.dart';
 
 Account _newAccount(String id, String name, {String? pin}) =>
     Account(serverId: 's1', serverName: 'Home', userId: id, userName: name, token: 'token-$id', pin: pin);
 
-Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool isAskingWho = true}) async {
+Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool isAskingWho = true, Size? window}) async {
   final ctx = TestContext(tester, const {'GET /Users/Me': <String, Object?>{}, 'POST /Sessions/Logout': 204});
   final store = AccountStore(ctx.platform.store);
   for (final account in accounts) {
@@ -36,7 +39,7 @@ Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool is
     await store.update(account, (known) => known.copyWith(pin: () => account.pin));
   }
   DevicePreferences(ctx.platform.store).isAskingWho.value = isAskingWho;
-  await ctx.start(isSignedIn: false);
+  await ctx.start(isSignedIn: false, window: window);
   return ctx;
 }
 
@@ -631,6 +634,86 @@ void main() {
 
     expect(ctx.services.accounts.all.value.single.userName, 'Zed');
     await ctx.finish();
+  });
+
+  group('at a desk', () {
+    final more = find.byIcon(AppIcons.more);
+
+    Future<TestContext> startAtDesk(WidgetTester tester, {String? pin}) =>
+        _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy', pin: pin)], window: const Size(1280, 800));
+
+    testWidgets('everyone has a button of their own, for whoever points at them', (tester) async {
+      final ctx = await startAtDesk(tester);
+      expect(find.byType(ButtonRow), findsNothing);
+      final mouse = TestMouse(ctx);
+
+      await mouse.pointAt(find.text('Zed'));
+      expect(more, findsOneWidget);
+      await ctx.shoot('desk_people');
+      await mouse.pointAt(more);
+      await ctx.shoot('desk_people_more');
+      await mouse.press();
+
+      expect(ctx.choices, ['Set a PIN', 'Remove from this computer']);
+      await ctx.shoot('desk_people_menu');
+      await mouse.click(find.text('Remove from this computer'));
+      await mouse.click(find.text('Remove'));
+      expect(ctx.services.accounts.all.value.single.userName, 'Amy');
+      await ctx.finish();
+    });
+
+    testWidgets('the other button of the mouse opens the same, but not for adding someone', (tester) async {
+      final ctx = await startAtDesk(tester);
+      final mouse = TestMouse(ctx);
+
+      await mouse.click(find.text('Add someone'), button: kSecondaryButton);
+      expect(more, findsNothing);
+      expect(find.text('Set a PIN'), findsNothing);
+      await mouse.click(find.text('Zed'), button: kSecondaryButton);
+      await mouse.click(find.text('Set a PIN'));
+
+      expect(find.text('Choose a PIN for Zed'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('a click on someone is still them', (tester) async {
+      final ctx = await startAtDesk(tester);
+      final mouse = TestMouse(ctx);
+
+      await mouse.pointAt(find.text('Zed'));
+      await mouse.pointAt(more);
+      await mouse.click(find.text('Zed'));
+
+      expect(ctx.services.accounts.active.value?.userName, 'Zed');
+      await ctx.finish();
+    });
+
+    testWidgets('the keys reach the button from the person, and leave it again', (tester) async {
+      final ctx = await startAtDesk(tester, pin: '1234');
+
+      await ctx.press([down, select]);
+      expect(ctx.choices, ['Change PIN', 'Remove PIN', 'Remove from this computer']);
+      await ctx.back();
+      await ctx.press([up, select]);
+      expect(find.text('PIN for Amy'), findsOneWidget);
+      await ctx.back();
+
+      await ctx.press([down, left, select]);
+      expect(ctx.services.accounts.active.value?.userName, 'Zed');
+      await ctx.finish();
+    });
+
+    testWidgets('the menu key opens it, and after a PIN was removed the keys are on the person', (tester) async {
+      final ctx = await startAtDesk(tester, pin: '1234');
+
+      await ctx.press([LogicalKeyboardKey.contextMenu, down, select]);
+      await ctx.type('1234');
+      expect(ctx.services.accounts.all.value.last.pin, isNull);
+      await ctx.press([select]);
+
+      expect(ctx.services.accounts.active.value?.userName, 'Amy');
+      await ctx.finish();
+    });
   });
 
   testWidgets('someone the server has signed out can be removed without their PIN', (tester) async {
