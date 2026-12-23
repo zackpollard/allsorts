@@ -133,7 +133,7 @@ class PlaybackSettings extends StatelessWidget {
       setting,
       label: label,
       choices: ['', ...codecs],
-      describe: (codec) => codec.isEmpty ? t('automatic') : codec.toUpperCase(),
+      describe: (codec) => codec.isEmpty ? t('automatic') : formatCodec(codec),
     );
 
     openSettings(

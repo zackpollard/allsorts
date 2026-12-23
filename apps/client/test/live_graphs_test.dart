@@ -282,7 +282,7 @@ void main() {
     final rows = describePlayback(state, conversion, null, measuredBitrate: 6000000);
 
     expect(rows, contains(('Picture', 'HEVC  ·  30 Mbps')));
-    expect(rows, contains(('Sent as', 'H264  ·  6 Mbps')));
+    expect(rows, contains(('Sent as', 'H.264  ·  6 Mbps')));
     await ctx.finish();
   });
 }

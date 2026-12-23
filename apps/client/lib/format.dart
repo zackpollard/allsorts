@@ -160,14 +160,29 @@ List<ShortFact> formatFacts(BaseItemDto item) {
   ];
 }
 
-const _codecNames = {'msmpeg4v3': 'DIVX 3', 'wmv3': 'WMV9', 'wmv2': 'WMV8', 'wmav2': 'WMA'};
+const _codecNames = {
+  'h264': 'H.264',
+  'mpeg1video': 'MPEG-1',
+  'mpeg2video': 'MPEG-2',
+  'mpeg4': 'MPEG-4',
+  'msmpeg4v3': 'DivX 3',
+  'opus': 'Opus',
+  'pcm_s16le': 'PCM 16 bit',
+  'pcm_s24le': 'PCM 24 bit',
+  'truehd': 'TrueHD',
+  'vc1': 'VC-1',
+  'vorbis': 'Vorbis',
+  'wmav2': 'WMA',
+  'wmv2': 'WMV 8',
+  'wmv3': 'WMV 9',
+};
 
-/// The server says `mpeg2video` for what everyone else calls MPEG2.
-String formatCodec(String codec) => _codecNames[codec] ?? codec.toUpperCase().replaceFirst(RegExp(r'VIDEO$'), '');
+/// What people call it. The server uses the names of its converter, such as `mpeg2video`.
+String formatCodec(String codec) => _codecNames[codec.toLowerCase()] ?? codec.toUpperCase();
 
 /// How a song sounds, such as `FLAC`, `24 bit`, `96 kHz` and `2.8 Mbps`. Leaves out what is unknown.
 List<String> formatAudio(MediaStream audio) => [
-  if (audio.codec case final String codec) codec.toUpperCase(),
+  if (audio.codec case final String codec) formatCodec(codec),
   if (audio.bitDepth case final int depth when depth > 0) '$depth bit',
   if (audio.sampleRate case final int rate when rate > 0) '${formatShort(rate / 1000)} kHz',
   if (audio.bitRate case final int rate when rate > 0) formatBitrate(rate),

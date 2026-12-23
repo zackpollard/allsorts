@@ -147,7 +147,7 @@ List<(String label, String value)> describePlayback(
     (
       t('info_picture'),
       [
-        video?.codec?.toUpperCase(),
+        if (video?.codec case final String codec) formatCodec(codec),
         _describeSize(video?.width, video?.height),
         video?.videoRangeType?.value,
         if (video?.realFrameRate ?? video?.averageFrameRate case final double rate) _describeRate(rate),
@@ -158,7 +158,7 @@ List<(String label, String value)> describePlayback(
     (
       t('audio'),
       [
-        audio?.codec?.toUpperCase(),
+        if (audio?.codec case final String codec) formatCodec(codec),
         audio?.channelLayout,
         if (audio?.sampleRate case final int rate) '${formatShort(rate / 1000)} kHz',
         if (audio?.bitRate case final int bitrate) formatBitrate(bitrate),
@@ -169,9 +169,9 @@ List<(String label, String value)> describePlayback(
       (
         t('info_sent_as'),
         [
-          conversion.videoCodec?.toUpperCase(),
+          if (conversion.videoCodec case final String codec) formatCodec(codec),
           _describeSize(conversion.width, conversion.height),
-          conversion.audioCodec?.toUpperCase(),
+          if (conversion.audioCodec case final String codec) formatCodec(codec),
           if (measuredBitrate ?? conversion.bitrate case final int bitrate) formatBitrate(bitrate),
         ],
       ),
