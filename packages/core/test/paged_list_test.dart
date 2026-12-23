@@ -239,6 +239,153 @@ void main() {
     });
   });
 
+  group('visit', () {
+    late Map<int, Completer<List<String>>> held;
+    late List<int> asked;
+    late Future<void> Function() settle;
+    setUp(() => settle = pumpEventQueue);
+
+    /// A list whose answers are given one by one, with [answer].
+    PagedList<String> newList({required int total}) {
+      (held, asked) = ({}, []);
+      return PagedList(
+        pageSize: 10,
+        load: (start, _) async {
+          asked.add(start);
+          return (items: await (held[start] = Completer()).future, total: total);
+        },
+      );
+    }
+
+    Future<void> answer(int start, [Object? failure]) async {
+      failure == null ? held[start]!.complete(['$start']) : held[start]!.completeError(failure);
+      await settle();
+    }
+
+    test('loads the page someone goes to, and those beside it once that one is there', () async {
+      final sut = newList(total: 100);
+
+      unawaited(sut.visit(53));
+      await pumpEventQueue();
+      expect(asked, [50]);
+      await answer(50);
+
+      expect(asked, [50, 60, 40]);
+      await answer(40);
+      await answer(60);
+      unawaited(sut.visit(54));
+      unawaited(sut.visit(60));
+      await pumpEventQueue();
+      expect(asked, [50, 60, 40, 70]);
+    });
+
+    for (final (total, index, others) in [
+      (10, 4, const <int>[]),
+      (15, 4, [10]),
+      (25, 24, [10]),
+    ]) {
+      test('of $index in a list of $total stays within it', () async {
+        final sut = newList(total: total);
+
+        unawaited(sut.visit(index));
+        await answer(index ~/ 10 * 10);
+
+        expect(asked.skip(1), others);
+      });
+    }
+
+    test('prepares nothing around a page that was only passed', () async {
+      final sut = newList(total: 100);
+
+      unawaited(sut.visit(20));
+      unawaited(sut.visit(70));
+      await answer(20);
+      expect(asked, [20, 70]);
+      await answer(70);
+
+      expect(asked, [20, 70, 80, 60]);
+    });
+
+    for (final failure in const [ServerUnreachable(''), RequestRejected(500, '')]) {
+      test('says nothing of a page ahead that fails with $failure until someone gets there', () async {
+        final time = FakeTime();
+        settle = time.settle;
+        await time.run(() async {
+          final sut = newList(total: 20);
+          unawaited(sut.visit(0));
+          await answer(0);
+          await answer(10, failure);
+          unawaited(sut.visit(1));
+          await time.pass(retryDelay * 3);
+          expect(sut.failure, isNull);
+          expect(asked, [0, 10]);
+
+          unawaited(sut.ensure(10));
+          expect(asked, [0, 10, 10]);
+          await answer(10, failure);
+
+          expect(sut.failure, failure);
+        });
+      });
+    }
+
+    test('says what is wrong with a page ahead that someone got to before it failed', () async {
+      final sut = newList(total: 20);
+      unawaited(sut.visit(0));
+      await answer(0);
+
+      unawaited(sut.ensure(10));
+      await answer(10, const RequestRejected(500, ''));
+
+      expect(asked, [0, 10]);
+      expect(sut.failure, isA<RequestRejected>());
+    });
+
+    test('leaves a page alone that has failed before, and prepares nothing around one that does not come', () async {
+      final sut = newList(total: 30);
+      unawaited(sut.visit(0));
+      await answer(0);
+      unawaited(sut.visit(10));
+      await answer(10, const RequestRejected(500, ''));
+      expect(asked, [0, 10]);
+
+      unawaited(sut.visit(0));
+      await pumpEventQueue();
+
+      expect(asked, [0, 10]);
+      expect(sut.failure, isA<RequestRejected>());
+    });
+
+    test('brings nothing back that was on its way ahead before the list changed', () async {
+      final sut = newList(total: 20);
+      unawaited(sut.visit(0));
+      await answer(0);
+      final old = held[10]!;
+
+      sut.refresh();
+      unawaited(sut.ensure(10));
+      held[10]!.complete(['new']);
+      await pumpEventQueue();
+      old.complete(['old']);
+      await pumpEventQueue();
+
+      expect(sut[10], 'new');
+      expect(asked, [0, 10, 10]);
+    });
+
+    test('does not ask again for a page ahead that nobody waited for when the list changed', () async {
+      final sut = newList(total: 20);
+      unawaited(sut.visit(0));
+      await answer(0);
+
+      sut.refresh();
+      await answer(10, const ServerUnreachable(''));
+
+      expect(asked, [0, 10]);
+      expect(sut.failure, isNull);
+    });
+  });
+
   test('of has everything from the start', () {
     final sut = PagedList.of(['a', 'b']);
 

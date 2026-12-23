@@ -30,6 +30,13 @@ class PagedList<T> {
   final _stale = <int>{};
   final _loading = <int, Future<void>>{};
   final _failed = <int, Exception>{};
+
+  /// Pages on their way that nobody has looked at yet, each with its version.
+  final _ahead = <(int, int)>{};
+
+  /// The page someone is on, and the one whose neighbours have been asked for.
+  int? _visited;
+  int? _prepared;
   Timer? _again;
 
   /// Answers from before the last [refresh] come too late. Whoever waits for one gets the new version.
@@ -68,26 +75,54 @@ class PagedList<T> {
       return _done;
     }
 
+    _ahead.remove((page, _version));
     _touch(page);
     final isKnown = _pages.containsKey(page) && !_stale.contains(page);
     return isKnown || _failed.containsKey(page) ? _done : _loading[page] ??= _loadPage(page, _version);
   }
 
+  /// Loads the page someone has gone to, also one that has failed, and then those beside it, so that they are there
+  /// before anyone gets to them.
+  Future<void> visit(int index) async {
+    final page = _visited = index ~/ _pageSize;
+    await retry(index);
+    // Nothing is prepared around a page that someone has only passed, or that does not come. Once is enough, or every
+    // press would ask again for what cannot be had.
+    if (page == _visited && page != _prepared && _pages.containsKey(page)) {
+      _prepared = page;
+      _prepare(page + 1);
+      _prepare(page - 1);
+    }
+  }
+
+  /// When this fails, nobody has to hear of it: whoever gets there asks again.
+  void _prepare(int page) {
+    final isInList = page >= 0 && page * _pageSize < _total!;
+    if (isInList && ![_pages, _loading, _failed].any((pages) => pages.containsKey(page))) {
+      _ahead.add((page, _version));
+      _loading[page] = _loadPage(page, _version);
+    }
+  }
+
   Future<void> _loadPage(int page, int version) async {
+    Exception? failure;
     try {
       final result = await _load(page * _pageSize, _pageSize);
-      if (version != _version) {
-        return await ensure(page * _pageSize);
+      if (version == _version) {
+        _receive(page, result.items, total: result.total);
       }
-
-      _receive(page, result.items, total: result.total);
     } on Exception catch (error) {
-      if (version != _version) {
-        return ensure(page * _pageSize);
-      }
+      failure = error;
+    }
 
-      _failure = _failed[page] = error;
-      if (error is ServerUnreachable) {
+    final isAwaited = !_ahead.remove((page, version));
+    if (version != _version) {
+      return isAwaited ? ensure(page * _pageSize) : null;
+    }
+
+    if (failure != null && isAwaited) {
+      _failure = _failed[page] = failure;
+      if (failure is ServerUnreachable) {
         _again ??= Timer(retryDelay, _askAgain);
       }
     }

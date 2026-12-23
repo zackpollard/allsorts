@@ -477,6 +477,47 @@ void main() {
     await ctx.finish();
   });
 
+  group('the titles after those in sight', () {
+    /// A library whose first 60 films are there. [ahead] answers for the others.
+    Future<TestContext> openLong(WidgetTester tester, Object? Function(int start) ahead) => open(tester, {
+      'GET /Items': (ApiRequest request) => switch (int.parse(request.uri.queryParameters['startIndex'] ?? '0')) {
+        0 => newPage([for (var i = 0; i < 60; i++) newFilm(i)], total: 300),
+        final start => ahead(start),
+      },
+    });
+    Map<String, Object?> after(int start, {int total = 300}) =>
+        newPage([for (var i = start; i < start + 60 && i < total; i++) newFilm(i)], total: total);
+
+    testWidgets('are not missed before the remote gets to them, when they cannot be had', (tester) async {
+      final asked = <int>[];
+      final ctx = await openLong(tester, (start) {
+        asked.add(start);
+        return const ApiResponse(500);
+      });
+
+      await ctx.press([down]);
+      expect(asked, [60]);
+      expect(find.text('Something went wrong'), findsNothing);
+      expect(find.byType(EmptyCard, skipOffstage: false), findsNothing);
+      await ctx.press([for (var i = 0; i < 7; i++) down]);
+
+      expect(find.text('Something went wrong'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leave the remote where it is when there are fewer or more of them than before', (tester) async {
+      for (final total in [61, 900]) {
+        final ctx = await openLong(tester, (start) => after(start, total: total));
+
+        await ctx.press([down, right]);
+
+        expect(find.text('$total items'), findsOneWidget);
+        expect(highlighted(tester), 'Film 8');
+        await ctx.finish();
+      }
+    });
+  });
+
   testWidgets('keeps the remote on the same film when others arrive before it', (tester) async {
     var added = 0;
     final ctx = await open(tester, {

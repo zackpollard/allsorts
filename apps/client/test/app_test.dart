@@ -255,9 +255,10 @@ void main() {
           ctx.server.to('/Items').where((request) => request.uri.queryParameters['startIndex'] == '60');
       await ctx.start();
       await ctx.press([up, right, select]);
-      await ctx.press([for (var i = 0; i < 7; i++) down]);
-      await ctx.settle();
+      await ctx.press([down, down, down]);
       expect(second(), hasLength(1));
+      await ctx.press([down, down, down, down]);
+      expect(second(), hasLength(2));
 
       isBroken = false;
       await ctx.press([down, down]);

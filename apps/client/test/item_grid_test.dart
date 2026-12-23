@@ -46,8 +46,8 @@ void main() {
   }
 
   /// Films by number, a few rows to a page. What comes after the first page is up to [later].
-  PagedList<BaseItemDto> newList({Future<void> Function()? later}) => PagedList(
-    pageSize: perPage,
+  PagedList<BaseItemDto> newList({Future<void> Function()? later, int pageSize = perPage}) => PagedList(
+    pageSize: pageSize,
     load: (start, limit) async {
       if (start > 0) {
         await later?.call();
@@ -68,6 +68,22 @@ void main() {
     await press(tester, toSecondPage);
 
     expect(tester.widget(highlighted()), isA<EmptyCard>());
+  });
+
+  testWidgets('has every title before a held key gets to it, also when the server takes its time', (tester) async {
+    await show(tester, newList(pageSize: 60, later: () => Future.delayed(const Duration(milliseconds: 400))));
+
+    await tester.sendKeyDownEvent(down);
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(EmptyCard, skipOffstage: false), findsNothing);
+      await tester.sendKeyRepeatEvent(down);
+    }
+    await tester.sendKeyUpEvent(down);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 182');
   });
 
   testWidgets('asks again for titles that failed when one of them is pressed', (tester) async {

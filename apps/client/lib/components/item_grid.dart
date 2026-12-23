@@ -252,7 +252,7 @@ class ItemGridState extends State<ItemGrid> {
     _moves++;
     setState(() => _index = index);
     _id = widget.items[index]?.id;
-    unawaited(widget.items.retry(index));
+    unawaited(widget.items.visit(index));
     _reveal(duration);
     _announce();
   }

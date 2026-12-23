@@ -162,6 +162,25 @@ void main() {
       expect(numberOf(list[24]!), 24);
     });
 
+    test('prepares the next page only, for someone who goes through it', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        trending: pages({
+          for (var page = 1; page <= 9; page++) page: [for (var i = 0; i < 20; i++) newCard(page * 20 + i)],
+        }),
+      });
+      final list = sut.newList(SeerrList.trending);
+      List<String> asked() => [...server.asked.where((call) => call == 'GET /discover/trending')];
+      await list.ensure(0);
+
+      await list.visit(1);
+      await pumpEventQueue();
+      expect((asked().length, list.total), (2, 60));
+      await list.visit(20);
+      await pumpEventQueue();
+
+      expect((asked().length, list.total), (3, 80));
+    });
+
     test('ends when there is nothing but what is left out', () async {
       final (:server, :sut, connection: _, logger: _) = newContext({trending: pages(const {}, total: 500)});
       final list = sut.newList(SeerrList.trending);
