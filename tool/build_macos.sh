@@ -18,6 +18,8 @@ export FLUTTER_MACOS_ARM64_ONLY=true
 flutter=("$flutter" --no-version-check)
 copy=$root/.toolchain/macos
 copy_code "$copy"
+# Xcode would sign only what it made anew, and the app counts as changed once the code in it is.
+rm -rf "$copy/apps/client/build/macos/Build/Products"
 (
   cd "$copy/apps/client"
   "${flutter[@]}" pub get --enforce-lockfile
