@@ -6,10 +6,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/facts_line.dart';
+import '../../components/highlight_scroll.dart';
 import '../../components/option_menu.dart';
+import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
+import '../../input/mouse.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 import '../details/related_sections.dart';
@@ -45,10 +48,9 @@ class _AboutTitleState extends State<_AboutTitle> {
   static const _none = -1;
 
   late final List<Credit> _credits = [...widget.item.castAndCrew, ...widget.item.guestStars];
-  final _scroll = ScrollController();
+  late final _scroll = ListScroll(onHand: Mouse.follow(context, _stayInSight));
   final _text = GlobalKey();
   int _index = _none;
-  double _target = 0;
 
   /// Where the text is over.
   double get _textEnd => _text.currentContext!.size!.height;
@@ -71,8 +73,8 @@ class _AboutTitleState extends State<_AboutTitle> {
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
-      case RemoteKey.down when _index == _none && _target + _viewHeight < _textEnd:
-        _scrollTo(_target + _step);
+      case RemoteKey.down when _index == _none && _scroll.destination + _viewHeight < _textEnd:
+        _scroll.moveBy(_step);
       case RemoteKey.down when _index < _credits.length - 1:
         _highlight(_index + 1);
       case RemoteKey.up when _index > 0:
@@ -80,8 +82,8 @@ class _AboutTitleState extends State<_AboutTitle> {
       case RemoteKey.up when _index == 0:
         setState(() => _index = _none);
         _scrollTo(_textEnd - _viewHeight);
-      case RemoteKey.up when _target > 0:
-        _scrollTo(_target - _step);
+      case RemoteKey.up when _scroll.destination > 0:
+        _scroll.moveBy(-_step);
       case RemoteKey.select when _index != _none && !press.isRepeat:
         widget.onPerson(_credits[_index].item);
       case _:
@@ -95,13 +97,25 @@ class _AboutTitleState extends State<_AboutTitle> {
     _scrollTo(_offset);
   }
 
-  double get _offset => _index == _none ? _target : _textEnd + (_index + 0.5) * _rowHeight - _viewHeight / 2;
+  /// Moves the highlight without the list.
+  void _point(int index) => index == _index ? null : setState(() => _index = index);
+
+  /// Goes on from the people in sight, and from the text while only that is.
+  void _stayInSight() {
+    final top = _scroll.offset;
+    final isInText = _index == _none ? top < _textEnd : top + _viewHeight <= _textEnd;
+    final line = _scroll.lineInSight(_index, extent: _rowHeight, before: _textEnd);
+    _point(isInText ? _none : min(line, _credits.length - 1));
+  }
+
+  double get _offset =>
+      _index == _none ? _scroll.destination : _textEnd + (_index + 0.5) * _rowHeight - _viewHeight / 2;
 
   void _scrollTo(double offset, {Duration duration = scrollDuration}) {
-    _target = min(max(0, offset), _scroll.position.maxScrollExtent);
+    final target = min(max(0.0, offset), _scroll.position.maxScrollExtent);
     duration == Duration.zero
-        ? _scroll.jumpTo(_target)
-        : _scroll.animateTo(_target, duration: duration, curve: Curves.easeOutCubic);
+        ? _scroll.jumpTo(target)
+        : _scroll.animateTo(target, duration: duration, curve: Curves.easeOutCubic);
   }
 
   @override
@@ -121,8 +135,11 @@ class _AboutTitleState extends State<_AboutTitle> {
         SliverFixedExtentList.builder(
           itemExtent: _rowHeight,
           itemCount: _credits.length,
-          itemBuilder: (context, index) =>
-              OptionRow(option: _describe(_credits[index]), isFocused: index == _index, isSelected: false),
+          itemBuilder: (context, index) => Pressable(
+            onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
+            onPress: () => widget.onPerson(_credits[index].item),
+            child: OptionRow(option: _describe(_credits[index]), isFocused: index == _index, isSelected: false),
+          ),
         ),
       ],
     ),
