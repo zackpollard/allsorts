@@ -271,8 +271,8 @@ class Playback {
   Subtitles? _secondSubtitles;
   PgsSubtitles? _pgs;
 
-  /// Those last shown as the file has them, in case they come on again.
-  ({String? sourceId, int index, StyledSubtitles subtitles})? _keptStyled;
+  /// Those last shown as the file has them, in case they come on again, and which ones of a video they are.
+  ({MediaSourceInfo source, int index, StyledSubtitles subtitles})? _keptStyled;
 
   /// Whether the server draws in the subtitles that are on although the app could. See [drawInSubtitles].
   bool _areSubtitlesDrawnIn = false;
@@ -1595,20 +1595,18 @@ class Playback {
       return false;
     }
 
-    final PlaybackState(:item, :source) = state.value;
-    if (_keptStyled case (
-      :final sourceId,
-      index: final kept,
-      :final subtitles,
-    ) when sourceId == source?.id && kept == index) {
-      styledSubtitles.value = subtitles;
+    final PlaybackState(:item, :source!) = state.value;
+    final kept = _keptStyled;
+    final isKept = kept != null && kept.source.id == source.id;
+    if (isKept && findRenumbered(kept.index, before: kept.source, after: source) == index) {
+      styledSubtitles.value = kept.subtitles;
       return true;
     }
 
     _dropStyled();
     try {
       final loaded = await _untilReady(
-        () => StyledSubtitles.load(_client, _files, itemId: item!.id!, source: source!, index: index, logger: _logger),
+        () => StyledSubtitles.load(_client, _files, itemId: item!.id!, source: source, index: index, logger: _logger),
         isWanted: isWanted,
       );
       if (!isWanted()) {
@@ -1616,7 +1614,7 @@ class Playback {
         return true;
       }
 
-      _keptStyled = (sourceId: source?.id, index: index, subtitles: loaded);
+      _keptStyled = (source: source, index: index, subtitles: loaded);
       styledSubtitles.value = loaded;
       return true;
     } on Exception catch (error) {

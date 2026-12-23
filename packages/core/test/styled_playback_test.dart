@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'playback_test.dart' show TestContext;
@@ -88,6 +89,36 @@ void main() {
 
     expect(await show(ctx), first);
     expect(ctx.files.reads, isEmpty);
+  });
+
+  test('fetches those that get the number of others', () async {
+    final ctx = await newPlaying();
+    final first = await show(ctx);
+    final json = ctx.item.mediaSources.single.json;
+    // A file that is added beside the video comes before all others. The one of before has become the sixth.
+    final streams = [
+      {'Type': 'Subtitle', 'Index': 0, 'Codec': 'subrip', 'IsExternal': true, 'Path': '/films/new.srt'},
+      for (final stream in json['MediaStreams']! as List<Map<String, Object?>>)
+        {
+          ...stream,
+          'Index': (stream['Index']! as int) + 1,
+          if (stream['Index'] == 4) ...{'Codec': 'ass', 'IsTextSubtitleStream': true},
+        },
+    ];
+    ctx.sut.updateItem(
+      BaseItemDto({
+        ...ctx.item.json,
+        'MediaSources': [
+          {...json, 'MediaStreams': streams},
+        ],
+      }),
+    );
+    expect(ctx.sut.state.value.subtitleIndex, _styled + 1);
+
+    ctx.files.files[_subtitles] = newStyled(['Ho']);
+    final other = await show(ctx);
+    expect(other?.file.events.single.text, 'Ho');
+    expect(other, isNot(first));
   });
 
   for (final (name, file) in [
