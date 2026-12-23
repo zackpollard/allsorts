@@ -103,6 +103,14 @@ const progressReportInterval = Duration(seconds: 10);
 /// How long the picture may stand still before the quality is lowered.
 const stallLimit = Duration(seconds: 15);
 
+/// A line that is a little too slow stops the picture for a few seconds, again and again. After [mostDroughts] of these
+/// within [droughtMemory], the next one lowers the quality as soon as it has lasted for [droughtLimit]. When nothing
+/// came in for a [droughtStep], it was a gap in the line instead.
+const mostDroughts = 2;
+const droughtMemory = Duration(minutes: 5);
+const droughtLimit = Duration(seconds: 3);
+const droughtStep = Duration(seconds: 1);
+
 /// How long nothing may come in while such a picture waits for more. A video can come in pieces with nothing in between.
 const arrivalGapLimit = Duration(seconds: 10);
 

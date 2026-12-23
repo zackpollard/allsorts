@@ -428,6 +428,27 @@ void main() {
     expect(ctx.notices, isEmpty);
   });
 
+  test(
+    'leaves the quality of a recording alone when it stops now and then, because it never comes in faster',
+    () async {
+      final ctx = newContext();
+      await ctx.sut.start(_recording);
+
+      for (var time = 0; time < mostDroughts + 1; time++) {
+        await ctx.advance(at(20));
+        for (var second = 0; second < 6; second++) {
+          final received = ctx.player.current.arrival.received ?? 0;
+          ctx.player.current.arrival = (received: received + 500000, buffered: null);
+          await ctx.advance(at(1), isMoving: false);
+        }
+        await ctx.advance(at(1));
+      }
+
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.notices, isEmpty);
+    },
+  );
+
   group('left early', () {
     for (final (name, isPlayedBefore, isPlayedAfter, hasEnded, isUndone) in [
       ('is not watched, whatever the server thinks', false, true, false, true),

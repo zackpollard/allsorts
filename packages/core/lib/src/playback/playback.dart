@@ -249,6 +249,9 @@ class Playback {
   /// When the picture was seen standing still since it last moved, and what had come in by then.
   final _standstill = <({DateTime at, Future<Arrival> arrival})>[];
 
+  /// When the picture went on after the line had been too slow for it, for as long as the quality stays as it is.
+  final _droughts = <DateTime>[];
+
   /// Where someone wanted to go back to. Null after a jump ahead, which may land a little later.
   Duration? _backTo;
 
@@ -423,6 +426,7 @@ class Playback {
     _stallBitrate = null;
     _canLowerQuality = true;
     _patience = stallLimit;
+    _droughts.clear();
   }
 
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
@@ -738,18 +742,52 @@ class Playback {
     return rate != null && rate < _neededRate * lineOverhead && recentRate != null && recentRate > restingRate;
   }
 
+  /// Whether the line is too slow for the video, and did not just have a gap: something came in with every second of
+  /// [droughtLimit], and it was not enough. How much a scene needs at this speed does not matter then. After a jump
+  /// the picture always waits.
+  Future<bool> _isDrought() async {
+    final now = _now();
+    final looks = _standstill.where((look) => now.difference(look.at) <= droughtLimit).toList();
+    final isShort = now.difference(_movedAt!) < droughtLimit;
+    if (isShort || looks.isEmpty || _jump != null || state.value.isGrowing) {
+      return false;
+    }
+
+    var last = looks.first;
+    for (final look in looks) {
+      final time = look.at.difference(last.at);
+      if (time < droughtStep) {
+        continue;
+      }
+
+      final rate = _findRate(await last.arrival, await look.arrival, time);
+      if (rate == null || rate <= restingRate) {
+        return false;
+      }
+      last = look;
+    }
+    return last != looks.first;
+  }
+
+  /// Remembers that the picture stood still until now because the line is too slow.
+  Future<void> _noteDrought(PlayerSession session) async {
+    _standstill.removeWhere((look) => !look.at.isAfter(_movedAt!));
+    if (await _isDrought() && session == _session) {
+      _droughts.add(_now());
+    }
+  }
+
   /// How many bits a second came in since then. Null when the device does not say.
   Future<double?> _measureLine(
     PlayerSession session, {
     required DateTime since,
     required Future<Arrival> before,
-  }) async {
-    final (:received, buffered: _) = await session.getArrival();
-    final (received: receivedBefore, buffered: _) = await before;
-    return received == null || receivedBefore == null
-        ? null
-        : (received - receivedBefore) * 8000 / max(1, _now().difference(since).inMilliseconds);
-  }
+  }) async => _findRate(await before, await session.getArrival(), _now().difference(since));
+
+  double? _findRate(Arrival before, Arrival after, Duration time) => switch ((before.received, after.received)) {
+    (final before?, final after?) => (after - before) * 8000 / max(1, time.inMilliseconds),
+    _ => null,
+  };
 
   /// How many bits a second the video has. What the server converts has no more than it was asked for.
   num get _neededRate {
@@ -1082,6 +1120,7 @@ class Playback {
       _moved += current - position.value;
       position.value = current;
       _watched += _now().difference(_seenAt!);
+      unawaited(_noteDrought(session));
       _movedAt = _now();
       if (_jump case (:final watched, to: _, at: _, arrival: _) when _watched - watched >= landedAfter) {
         _jump = null;
@@ -1633,11 +1672,13 @@ class Playback {
       ..removeWhere((look) => !look.at.isAfter(_movedAt!))
       ..add((at: _now(), arrival: session.getArrival()));
     final patience = _watched >= provenAfter ? stallLimit : _patience;
-    if (stoodStill < patience) {
+    final lower = _findLowerQuality();
+    _droughts.removeWhere((at) => _now().difference(at) > droughtMemory);
+    final isTooOften = lower != null && _droughts.length >= mostDroughts && await _isDrought();
+    if (session != _session || (stoodStill < patience && !isTooOften)) {
       return;
     }
 
-    final lower = _findLowerQuality();
     final isStuck = await _isStuckAfterJump(session);
     final isWorthWaiting = lower == null && stoodStill < patience * 2 && await _isStarved(session);
     if (session != _session) {
@@ -1648,8 +1689,8 @@ class Playback {
       return _repackage('stands still after a jump');
     }
 
-    // A smaller picture may be within the reach of a slow server. If not, it is no help.
-    if (_stallBitrate != null && _acceptLook()) {
+    // A smaller picture may be within the reach of a slow server. If not, it is no help. On a slow line it is.
+    if (_stallBitrate != null && !isTooOften && _acceptLook()) {
       _stallBitrate = null;
       _notices.add(PlaybackNotice.deliveryChanged);
       return _open();
@@ -1664,6 +1705,7 @@ class Playback {
       _patience = patience * 2;
     } else {
       _stallBitrate = lower;
+      _droughts.clear();
       _notices.add(PlaybackNotice.qualityLowered);
     }
     await _open();

@@ -196,7 +196,7 @@ class TestContext {
   TestContext({
     this.isDirect = true,
     bool canConvert = true,
-    int bitrate = 20000000,
+    int? bitrate = 20000000,
     Duration length = _length,
     Object? playbackInfo,
     PlayerTurns? turns,
