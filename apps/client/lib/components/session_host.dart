@@ -35,6 +35,7 @@ class _SessionHostState extends State<SessionHost> {
   late final QueuePlayer _player = _session.player;
   late final Session _session = SessionScope.of(context);
   late final IdleWatch _idle = ServicesScope.of(context).idle;
+  late final ClientPlatform _platform = ServicesScope.of(context).platform;
   late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
   late final AppLifecycleListener _visibility;
@@ -78,7 +79,7 @@ class _SessionHostState extends State<SessionHost> {
     for (final stop in _stops) {
       stop();
     }
-    _awake?.call();
+    _rest();
     _ticker?.cancel();
     _refresh?.cancel();
     unawaited(_hangUp(_player.close()));
@@ -96,7 +97,7 @@ class _SessionHostState extends State<SessionHost> {
     }
   }
 
-  bool get _goesOn => switch (ServicesScope.of(context).platform.whileHidden) {
+  bool get _goesOn => switch (_platform.whileHidden) {
     WhileHidden.nothing => false,
     WhileHidden.music => !_player.isIdle && !_isVideo,
     WhileHidden.everything => true,
@@ -195,13 +196,22 @@ class _SessionHostState extends State<SessionHost> {
 
   /// A paused film does not hold the screensaver back, because that is when a picture burns in.
   void _stayAwake() {
-    if (_player.isMoving && _isVideo) {
-      _awake ??= _idle.stayAwake();
-      return;
+    if (!_player.isMoving || !_isVideo) {
+      return _rest();
     }
 
-    _awake?.call();
-    _awake = null;
+    if (_awake == null) {
+      _awake = _idle.stayAwake();
+      unawaited(_platform.keepScreenOn(isOn: true));
+    }
+  }
+
+  void _rest() {
+    if (_awake case final void Function() end) {
+      _awake = null;
+      end();
+      unawaited(_platform.keepScreenOn(isOn: false));
+    }
   }
 
   void _show() {

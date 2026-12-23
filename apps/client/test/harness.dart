@@ -295,6 +295,11 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   @override
   Widget buildVideo(BuildContext context) => const SizedBox.expand(key: ValueKey('video'));
 
+  bool isScreenKeptOn = false;
+
+  @override
+  Future<void> keepScreenOn({required bool isOn}) async => isScreenKeptOn = isOn;
+
   @override
   bool asksBeforeExit = true;
 

@@ -58,6 +58,10 @@ abstract interface class ClientPlatform {
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);
 
+  /// Called with true when a video starts to move, and with false once it no longer does. Between the two, the device
+  /// must neither darken the screen nor put something of its own over it.
+  Future<void> keepScreenOn({required bool isOn});
+
   /// Whether Back on the first screen asks before it closes the app.
   bool get asksBeforeExit;
 
