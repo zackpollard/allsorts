@@ -1,0 +1,93 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:client/platform/android/android_platform.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+void main() {
+  const channel = MethodChannel('client/device');
+  final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  late Directory home;
+  late List<MethodCall> calls;
+  late Map<String, Object?> description;
+  setUp(() {
+    home = Directory.systemTemp.createTempSync('android');
+    calls = [];
+    description = {
+      'givenName': 'Living room',
+      'maker': 'NVIDIA',
+      'model': 'SHIELD Android TV',
+      'version': '11',
+      'build': 'NVIDIA/mdarcy/mdarcy:11/RQ1A.210105.003/7825230:user/release-keys',
+      'memory': 3 << 30,
+      'data': '${home.path}/no_backup',
+      'cache': '${home.path}/cache',
+    };
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return call.method == 'describe' ? description : null;
+    });
+  });
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    home.deleteSync(recursive: true);
+  });
+
+  Future<AndroidPlatform> load() => AndroidPlatform.load(MemoryLogger(), http: HttpClient());
+
+  test('keeps what it knows where the system never copies it from', () async {
+    final sut = await load();
+    await sut.store.write('token', 'secret');
+
+    expect(jsonDecode(File('${home.path}/no_backup/settings.json').readAsStringSync()), {'token': 'secret'});
+  });
+
+  for (final (given, maker, model, name) in [
+    ('Living room', 'NVIDIA', 'SHIELD Android TV', 'Living room'),
+    (null, 'NVIDIA', 'SHIELD Android TV', 'NVIDIA SHIELD Android TV'),
+    (' ', 'Sony', 'BRAVIA 4K VH2', 'Sony BRAVIA 4K VH2'),
+    (null, 'Google', 'google tv streamer', 'google tv streamer'),
+  ]) {
+    test('calls a $maker $model that its owner named "$given" $name', () async {
+      description.addAll({'givenName': given, 'maker': maker, 'model': model});
+
+      expect((await load()).deviceName, name);
+    });
+  }
+
+  test('counts every update of the device as another one', () async {
+    final before = (await load()).software;
+    description['build'] = 'NVIDIA/mdarcy/mdarcy:11/RQ1A.210105.003/7999999:user/release-keys';
+
+    expect((await load()).software, isNot(before));
+  });
+
+  for (final (memory, share) in [(900, 40), (1920, 80), (2880, 120), (8192, 128)]) {
+    test('has $share MB for pictures where there are $memory MB', () async {
+      description['memory'] = memory << 20;
+
+      expect((await load()).pictureMemory >> 20, share);
+    });
+  }
+
+  test('has the screen stay on, and lets it go', () async {
+    final sut = await load();
+    await sut.keepScreenOn(isOn: true);
+    await sut.keepScreenOn(isOn: false);
+
+    expect(calls.skip(1).map((call) => (call.method, call.arguments)), [
+      ('keepScreenOn', true),
+      ('keepScreenOn', false),
+    ]);
+  });
+
+  test('plays nothing yet, and says so', () async {
+    final sut = await load();
+
+    await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
+  });
+}
