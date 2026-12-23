@@ -24,6 +24,16 @@ class SignIn {
 
   Future<List<UserDto>> getPublicUsers() => _client.user.getPublicUsers();
 
+  /// [user] as someone on this server, who is signed in when there is a [token].
+  Account accountOf(UserDto user, {String? token}) => Account(
+    serverId: server.id,
+    serverName: server.name,
+    userId: user.id!,
+    userName: user.name ?? '',
+    token: token,
+    imageTag: user.primaryImageTag,
+  );
+
   Future<bool> isQuickConnectEnabled() => _client.authentication.getQuickConnectEnabled();
 
   /// What whoever runs the server has to say before someone signs in. Empty when that is nothing.
@@ -66,14 +76,7 @@ class SignIn {
       throw const FormatException('Sign-in answer is incomplete');
     }
 
-    final account = Account(
-      serverId: server.id,
-      serverName: server.name,
-      userId: user!.id!,
-      userName: user.name ?? '',
-      token: token,
-      imageTag: user.primaryImageTag,
-    );
+    final account = accountOf(user!, token: token);
     if (_isCancelled) {
       if (_accounts.find(account.id) == null) {
         await _client.withToken(token).session.reportSessionEnded().onError<ApiException>((_, _) {});

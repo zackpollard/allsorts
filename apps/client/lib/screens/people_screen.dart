@@ -63,7 +63,7 @@ Future<void> choosePerson(
           value: () => unawaited(switchTo(context, account)),
           label: account.userName,
           detail: account.isSignedOut ? t('signed_out') : account.serverName,
-          picture: Avatar(account: account, size: 38),
+          picture: Avatar(account: account, size: Avatar.inList),
         ),
       ...more,
       Option(value: () => addPerson(context), label: t('add_person'), icon: AppIcons.add),

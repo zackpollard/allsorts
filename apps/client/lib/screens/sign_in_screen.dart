@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../components/avatar.dart';
 import '../components/dialog.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
@@ -33,9 +34,10 @@ class _SignInScreenState extends State<SignInScreen> {
   static const _helpWidth = 540.0;
 
   late final Services _services = ServicesScope.of(context);
+  late final _route = OneAddress(widget.server.baseUrl);
   late final SignIn _signIn = SignIn(
     server: widget.server,
-    client: _services.createClient(OneAddress(widget.server.baseUrl)),
+    client: _services.createClient(_route),
     accounts: _services.accounts,
   );
   late List<UserDto> _people = [?_returning];
@@ -46,7 +48,7 @@ class _SignInScreenState extends State<SignInScreen> {
   String _notice = '';
 
   UserDto? get _returning => switch (widget.person) {
-    final Account person => UserDto.of(id: person.userId, name: person.userName),
+    final Account person => UserDto.of(id: person.userId, name: person.userName, primaryImageTag: person.imageTag),
     null => null,
   };
 
@@ -61,6 +63,10 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void dispose() {
     _signIn.cancel();
+    // Nothing of a server that nobody here is on stays on the device, not even who is on it.
+    if (_services.accounts.addressesOf(widget.server.id) == null) {
+      unawaited(_services.pictures.removeServer(widget.server.id));
+    }
     super.dispose();
   }
 
@@ -294,7 +300,11 @@ class _SignInScreenState extends State<SignInScreen> {
           onSelect: (option) => unawaited(option.value()),
           options: [
             for (final person in _people)
-              Option(value: () => _signInAs(person), label: person.name ?? '', icon: AppIcons.person),
+              Option(
+                value: () => _signInAs(person),
+                label: person.name ?? '',
+                picture: Avatar(account: _signIn.accountOf(person), size: Avatar.inList, route: _route),
+              ),
             Option(value: () => _signInAs(null), label: t('another_person'), icon: AppIcons.add),
             Option(value: _resetPassword, label: t('password_forgotten'), icon: AppIcons.password),
           ],

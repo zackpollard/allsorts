@@ -309,6 +309,67 @@ void main() {
     await ctx.finish();
   });
 
+  group('the people on the page for signing in', () {
+    List<Uri> facesOf(PictureServer pictures) => [
+      for (final uri in pictures.requests)
+        if (uri.path == '/UserImage') uri,
+    ];
+
+    testWidgets('have their faces, which go again when nobody signs in', (tester) async {
+      final ctx = TestContext(tester, {
+        'GET /System/Info/Public': _newInfo(id: 's2', name: 'Cabin'),
+        'GET /QuickConnect/Enabled': false,
+        'GET /Users/Public': [
+          {'Id': 'u2', 'Name': 'Amy', 'PrimaryImageTag': 'tag'},
+          {'Id': 'u3', 'Name': 'Ben'},
+        ],
+      });
+      final pictures = ctx.servePictures();
+      await ctx.start(isSignedIn: false);
+      await ctx.press([select]);
+      await ctx.enter('2');
+      await ctx.settlePictures();
+
+      expect(facesOf(pictures), [Uri.parse('http://2:8096/UserImage?userId=u2&tag=tag')]);
+      expect(find.text('B'), findsOneWidget, reason: 'the letter of whoever has no picture');
+      final [amy, other] = [
+        for (final label in ['Amy', 'Someone else']) tester.getTopLeft(find.text(label)).dx,
+      ];
+      expect(amy, other);
+      expect(ctx.platform.pictures.removed, isEmpty);
+      await ctx.shoot('faces');
+
+      await ctx.back();
+      expect(ctx.platform.pictures.removed, ['s2']);
+      await ctx.finish();
+    });
+
+    testWidgets('keep their faces on a server that someone here is on', (tester) async {
+      final ctx = TestContext(tester, {});
+      final pictures = ctx.servePictures();
+      await ctx.start();
+      final accounts = ctx.services.accounts;
+      await accounts.update(accounts.all.value.single, (known) => known.copyWith(imageTag: () => 'mine'));
+      ctx.server.answers.addAll({
+        'GET /System/Info/Public': _newInfo(),
+        'GET /QuickConnect/Enabled': false,
+        'GET /Users/Public': 401,
+      });
+      await accounts.expire('t1');
+      await ctx.settle();
+      pictures.requests.clear();
+
+      await ctx.press([select]);
+      await ctx.settlePictures();
+      expect(find.byType(SignInScreen), findsOneWidget);
+      expect(facesOf(pictures), [Uri.parse('http://server/UserImage?userId=u1&tag=mine')]);
+
+      await ctx.back();
+      expect(ctx.platform.pictures.removed, isEmpty);
+      await ctx.finish();
+    });
+  });
+
   group('signing in', () {
     testWidgets('shows what whoever runs the server has to say', (tester) async {
       final ctx = await _startSignedOut(tester, {

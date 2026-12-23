@@ -4,6 +4,7 @@ import '../constants.dart';
 import '../icons.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'avatar.dart';
 import 'highlight.dart';
 import 'running_text.dart';
 
@@ -195,38 +196,53 @@ class _OptionListState<T> extends State<OptionList<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    focusNode: widget.focusNode,
-    isAutofocused: widget.isAutofocused,
-    onPress: _onPress,
-    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: ListView.builder(
-      controller: _scroll,
-      shrinkWrap: true,
-      itemExtent: widget.rowHeight,
-      itemCount: widget.options.length,
-      itemBuilder: (context, index) => GestureDetector(
-        onTap: () {
-          _highlight(index);
-          widget.onSelect(widget.options[index]);
-        },
-        child: OptionRow(
-          option: widget.options[index],
-          isFocused: _hasFocus && index == _index,
-          isSelected: _isSelected(widget.options[index].value),
+  Widget build(BuildContext context) {
+    final hasFaces = widget.options.any((option) => option.picture is Avatar);
+    return RemoteArea(
+      focusNode: widget.focusNode,
+      isAutofocused: widget.isAutofocused,
+      onPress: _onPress,
+      onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+      child: ListView.builder(
+        controller: _scroll,
+        shrinkWrap: true,
+        itemExtent: widget.rowHeight,
+        itemCount: widget.options.length,
+        itemBuilder: (context, index) => GestureDetector(
+          onTap: () {
+            _highlight(index);
+            widget.onSelect(widget.options[index]);
+          },
+          child: OptionRow(
+            option: widget.options[index],
+            isFocused: _hasFocus && index == _index,
+            isSelected: _isSelected(widget.options[index].value),
+            iconWidth: hasFaces ? Avatar.inList : OptionRow.iconSize,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// One choice in such a list.
 class OptionRow extends StatelessWidget {
-  const OptionRow({super.key, required this.option, required this.isFocused, required this.isSelected});
+  const OptionRow({
+    super.key,
+    required this.option,
+    required this.isFocused,
+    required this.isSelected,
+    this.iconWidth = iconSize,
+  });
+
+  static const iconSize = 24.0;
 
   final Option<Object?> option;
   final bool isFocused;
   final bool isSelected;
+
+  /// As wide as the faces in other rows, so that all labels start in one line.
+  final double iconWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -247,7 +263,10 @@ class OptionRow extends StatelessWidget {
             if (option.picture case final Widget picture)
               picture
             else if (option.icon case final IconData icon)
-              Icon(icon, size: 24, color: color),
+              SizedBox(
+                width: iconWidth,
+                child: Icon(icon, size: iconSize, color: color),
+              ),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -267,7 +286,7 @@ class OptionRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (isSelected) Icon(AppIcons.check, size: 24, color: isFocused ? Palette.onFocus : Palette.accent),
+            if (isSelected) Icon(AppIcons.check, size: iconSize, color: isFocused ? Palette.onFocus : Palette.accent),
           ],
         ),
       ),

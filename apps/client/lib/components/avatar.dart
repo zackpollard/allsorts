@@ -10,27 +10,32 @@ import 'stored_picture.dart';
 
 /// Someone's profile picture, or their initial on a colour of their own.
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.account, required this.size});
+  const Avatar({super.key, required this.account, required this.size, this.route});
 
+  /// The size in a list of options.
+  static const inList = 38.0;
   static const _pixels = 2.0;
 
   final Account account;
   final double size;
 
+  /// To their server, where nobody may be signed in yet.
+  final ServerRoute? route;
+
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
     final fallback = _Initial(account: account, size: size);
-    final (tag, addresses) = (account.imageTag, services.accounts.addressesOf(account.serverId));
+    final (tag, route) = (account.imageTag, this.route ?? services.accounts.addressesOf(account.serverId));
     return SizedBox.square(
       dimension: size,
       child: ClipOval(
-        child: tag == null || addresses == null
+        child: tag == null || route == null
             ? fallback
             : ServerPicture(
                 image: ResizeImage(
                   StoredPicture(
-                    services.createClient(addresses).image.getUserImageUri(userId: account.userId, tag: tag),
+                    services.createClient(route).image.getUserImageUri(userId: account.userId, tag: tag),
                     serverId: account.serverId,
                     store: services.pictures,
                   ),
