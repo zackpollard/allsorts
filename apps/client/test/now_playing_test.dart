@@ -28,6 +28,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'music_server.dart';
+import 'test_mouse.dart';
 
 /// Plays some songs, with the screen for that open.
 Future<TestContext> _listen(
@@ -344,6 +345,77 @@ void main() {
 
       expect(ctx.playing.log, contains('seek 20'));
       await ctx.finish();
+    });
+
+    group('with a mouse', () {
+      /// Sixty lines, one every three seconds.
+      final many = {
+        ..._lyrics,
+        'GET /Audio/s1/Lyrics': {
+          'Lyrics': [
+            for (var i = 1; i <= 60; i++) {'Text': 'Verse $i', 'Start': Duration(seconds: 3 * i).inTicks},
+          ],
+        },
+      };
+
+      List<int> seen(WidgetTester tester) => [
+        for (final text in tester.widgetList<Text>(
+          find.descendant(of: find.byType(LyricsPanel), matching: find.textContaining('Verse')).hitTestable(),
+        ))
+          int.parse(text.textSpan!.toPlainText().split(' ').last),
+      ];
+
+      Future<(TestContext, TestMouse)> open(WidgetTester tester) async {
+        final ctx = await _listen(tester, answers: many, window: const Size(1280, 800));
+        await ctx.playUntil(const Duration(seconds: 4));
+        final mouse = TestMouse(ctx);
+        await mouse.pointAt(find.byType(LyricsPanel));
+        return (ctx, mouse);
+      }
+
+      testWidgets('are read ahead with the wheel, and follow the song again later', (tester) async {
+        final (ctx, mouse) = await open(tester);
+        final before = seen(tester);
+        expect(before, contains(1));
+
+        await mouse.scroll(900);
+        final ahead = seen(tester);
+        expect(ahead, hasLength(greaterThanOrEqualTo(before.length)));
+        expect(ahead, isNot(contains(before.last)));
+        await ctx.playUntil(const Duration(seconds: 7));
+        expect(seen(tester), ahead);
+        await ctx.settle(lyricsReturnDelay);
+
+        expect(seen(tester), contains(2));
+        await ctx.finish();
+      });
+
+      testWidgets('are sung from the line that is clicked', (tester) async {
+        final (ctx, mouse) = await open(tester);
+        await mouse.scroll(900);
+        final verse = seen(tester)[2];
+
+        await mouse.click(find.text('Verse $verse'));
+
+        expect(ctx.playing.log, contains('seek ${3 * verse}'));
+        await ctx.playUntil(Duration(seconds: 3 * verse));
+        expect(seen(tester), contains(verse));
+        await ctx.finish();
+      });
+
+      testWidgets('go on from what is on the screen with the arrows', (tester) async {
+        final (ctx, mouse) = await open(tester);
+        await ctx.press([up, up]);
+        await mouse.scroll(900);
+        final ahead = seen(tester);
+        expect(ahead.first, greaterThan(9));
+
+        await ctx.press([down, select]);
+
+        final sung = int.parse(ctx.playing.log.lastWhere((entry) => entry.startsWith('seek')).split(' ').last) ~/ 3;
+        expect(sung, inInclusiveRange(ahead.first, ahead.last));
+        await ctx.finish();
+      });
     });
 
     testWidgets('without times are read with the arrow keys', (tester) async {

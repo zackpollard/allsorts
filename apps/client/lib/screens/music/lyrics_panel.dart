@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/highlight_scroll.dart';
 import '../../components/pressable.dart';
 import '../../constants.dart';
+import '../../input/mouse.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -94,7 +96,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
   static const _readStep = 0.4;
 
   late final _clock = LyricsClock(playback: widget.player.playback, lyrics: widget.lyrics);
-  final _scroll = ScrollController();
+  late final _scroll = ListScroll(onHand: Mouse.follow(context, _onHand));
   Timer? _return;
 
   /// What [_tops] were measured for. 0 when that has to be done again.
@@ -115,6 +117,9 @@ class _LyricsPanelState extends State<LyricsPanel> {
 
   /// The verse someone moved to. Null while following the song.
   int? _chosen;
+
+  /// How far the wheel has scrolled timed words. Null while they are where [_highlighted] is.
+  double? _turned;
   bool _hasFocus = false;
 
   List<LyricVerse> get _verses => widget.lyrics.verses;
@@ -192,10 +197,27 @@ class _LyricsPanelState extends State<LyricsPanel> {
   }
 
   void _choose(int index) {
-    _return?.cancel();
-    _return = Timer(lyricsReturnDelay, _followAgain);
+    _followLater();
     setState(() => _chosen = index);
     _reveal();
+  }
+
+  /// The arrows go on from what is on the screen now.
+  void _onHand() {
+    if (!_isTimed) {
+      return;
+    }
+
+    _followLater();
+    setState(() {
+      _turned = _scroll.offset;
+      _chosen = min(_verseAt(_scroll.offset), _verses.length - 1);
+    });
+  }
+
+  void _followLater() {
+    _return?.cancel();
+    _return = Timer(lyricsReturnDelay, _followAgain);
   }
 
   void _followAgain() {
@@ -224,7 +246,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
     _firstOffset = _scroll.offset;
   }
 
-  /// The verse at the top of the panel, when it is scrolled this far.
+  /// The verse at the top of the panel, or at the eye line when they are timed, when it is scrolled this far.
   int _verseAt(double offset) => max(0, _tops.lastIndexWhere((top) => top <= offset));
 
   void _reveal({bool isAtOnce = false}) {
@@ -232,6 +254,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
       return;
     }
 
+    _turned = null;
     _scrollTo(_middle, isAtOnce: isAtOnce);
   }
 
@@ -239,9 +262,11 @@ class _LyricsPanelState extends State<LyricsPanel> {
   double get _middle => (_tops[_highlighted] + _tops[_highlighted + 1]) / 2;
 
   /// Verses that would stick out of the panel are left away, rather than cut in half.
-  bool _isWhole(int index, double height) =>
-      !_isTimed ||
-      (_tops[index] >= _middle - height * _eyeLine && _tops[index + 1] <= _middle + height * (1 - _eyeLine));
+  bool _isWhole(int index, double height) {
+    final middle = _turned ?? _middle;
+    return !_isTimed ||
+        (_tops[index] >= middle - height * _eyeLine && _tops[index + 1] <= middle + height * (1 - _eyeLine));
+  }
 
   void _scrollTo(double offset, {bool isAtOnce = false}) {
     final target = offset.clamp(0.0, _scroll.position.maxScrollExtent);
