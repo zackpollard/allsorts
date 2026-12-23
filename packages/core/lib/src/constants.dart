@@ -473,6 +473,9 @@ const fewestScrubSteps = 60;
 /// The timeline stops this long before the end, because the end itself would start the next video.
 const scrubMargin = Duration(seconds: 2);
 
+/// How much of the way from one chapter to the next pulls a hand on the timeline to the nearer one.
+const largestPull = 0.25;
+
 /// The server looks for a new file by itself, a while after it was saved.
 const subtitleArrivalInterval = Duration(seconds: 1);
 const subtitleArrivalTries = 15;

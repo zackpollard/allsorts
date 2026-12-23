@@ -71,6 +71,9 @@ class OfferWatch {
   OfferWatch(this._person);
 
   final PersonPreferences _person;
+
+  /// Each only once, however many detectors found it.
+  List<Segment> get segments => _segments;
   List<Segment> _segments = const [];
   Segment? _current;
 

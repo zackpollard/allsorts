@@ -5,9 +5,14 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../accounts/profile.dart';
 import '../constants.dart';
 import '../observable.dart';
+import 'chapters.dart';
+import 'offers.dart';
 import 'playback.dart';
 import 'queue_player.dart';
 import 'viewing_settings.dart';
+
+/// Where a hand on the timeline gets to. At live there is nothing newer.
+typedef Aim = ({Duration place, bool isLive});
 
 /// Moves a mark along the timeline, and the video only once someone has found the place they want.
 class Scrubber {
@@ -25,6 +30,10 @@ class Scrubber {
   bool _isAtLive = false;
   String? _itemId;
   int _repeats = 0;
+
+  /// Whether a hand holds the mark, which then goes nowhere before that lets go.
+  bool get isHeld => _isHeld && target.value != null;
+  bool _isHeld = false;
 
   /// Goes one way, 1 or -1. Holding the key covers ground faster and faster.
   void move(int direction, {bool isRepeat = false}) {
@@ -67,14 +76,58 @@ class Scrubber {
     }
   }
 
+  /// Where someone gets to who points at [wanted]. That is always a place there is, and exactly where a chapter or a
+  /// part begins or ends that is nearer than [reach].
+  Aim aim(Duration wanted, {required Duration reach}) {
+    final playback = _player.playback;
+    final PlaybackState(:duration, :isGrowing) = playback.state.value;
+    final length = isGrowing ? playback.reach.value : duration;
+    final margin = reach > liveLag ? reach : liveLag;
+    if (playback.isComingIn && length - wanted <= margin) {
+      return (place: playback.landingFor(length), isLive: true);
+    }
+
+    final place = _clamp(_attract(wanted, reach), playback.isComingIn ? length : length - scrubMargin);
+    return (place: playback.landingFor(place), isLive: false);
+  }
+
+  /// Where marks are close together, the places between them can still be reached.
+  Duration _attract(Duration wanted, Duration reach) {
+    final marks = [
+      for (final Chapter(:start) in _player.chapters.value) start,
+      for (final Segment(:start, :end) in _player.parts.value) ...[start, end],
+    ]..sort();
+    final before = marks.where((mark) => mark <= wanted).lastOrNull;
+    final after = marks.where((mark) => mark > wanted).firstOrNull;
+    final most = before == null || after == null ? reach : (after - before) * largestPull;
+    final limit = most < reach ? most : reach;
+    if (before != null && wanted - before <= limit) {
+      return before;
+    }
+
+    return after != null && after - wanted <= limit ? after : wanted;
+  }
+
+  /// Takes the mark along with a hand that holds it, until [confirm] or [cancel].
+  void hold(Aim aim) {
+    if (!_player.canSeek) {
+      return;
+    }
+
+    _isHeld = true;
+    _isAtLive = aim.isLive;
+    _mark(aim.place);
+  }
+
   Duration get _rest => _player.playback.state.value.method == PlayMethod.directPlay ? fileScrubDelay : scrubDelay;
 
-  void _mark(Duration place, {required Duration delay}) {
+  /// Goes there after [delay]. Without one it waits for [confirm].
+  void _mark(Duration place, {Duration? delay}) {
     final playback = _player.playback;
     _itemId = playback.state.value.item?.id;
     target.value = playback.landingFor(place);
     _settling?.cancel();
-    _settling = Timer(delay, confirm);
+    _settling = delay == null ? null : Timer(delay, confirm);
   }
 
   /// Goes to the mark without waiting for the hand to rest.
@@ -97,6 +150,7 @@ class Scrubber {
 
   void cancel() {
     _settling?.cancel();
+    _isHeld = false;
     target.value = null;
   }
 

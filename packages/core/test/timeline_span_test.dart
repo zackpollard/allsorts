@@ -53,6 +53,8 @@ void main() {
     expect((span.start, span.end), (Duration.zero, ctx.sut.state.value.duration));
     expect(span.shareOf(span.end * 0.25), 0.25);
     expect((span.shareOf(-minute), span.shareOf(span.end + minute)), (0, 1));
+    expect(span.placeAt(0.25), span.end * 0.25);
+    expect(const TimelineSpan(start: minute, end: Duration(minutes: 5)).placeAt(0.5), minute * 3);
   });
 
   for (final (name, ago, end) in [

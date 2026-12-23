@@ -46,9 +46,13 @@ class TimelineSpan {
   final Duration start;
   final Duration end;
 
+  Duration get length => end - start;
+
   /// How far along the line something is, from 0 to 1.
   double shareOf(Duration position) {
-    final length = end - start;
     return length <= Duration.zero ? 0 : ((position - start).inMilliseconds / length.inMilliseconds).clamp(0, 1);
   }
+
+  /// What is at [share] of the line. That can be a time that there is no video of.
+  Duration placeAt(double share) => start + length * share;
 }

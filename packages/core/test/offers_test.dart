@@ -316,6 +316,18 @@ void main() {
         expect(ctx.sut.offer.value, isA<NextOffer>());
       });
 
+      test('are there for the timeline until the next video, without those nobody wants to hear of', () async {
+        final ctx = newContextWithChapters(const []);
+        ctx.person.segmentAction(MediaSegmentType.outro).value = SegmentAction.none;
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+        await ctx.wait(Duration.zero);
+        expect([for (final part in ctx.sut.parts.value) (part.type, part.end)], [(MediaSegmentType.intro, _at(1, 30))]);
+
+        await ctx.sut.stop();
+
+        expect(ctx.sut.parts.value, isEmpty);
+      });
+
       test('asks nothing about an audiobook', () async {
         final ctx = newContextWithChapters(const []);
         final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;

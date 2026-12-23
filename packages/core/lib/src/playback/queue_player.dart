@@ -139,6 +139,9 @@ class QueuePlayer {
 
   /// Of the version that plays.
   final chapters = Observable<List<Chapter>>(const []);
+
+  /// The intro, the credits and so on, as far as this person wants to hear of them.
+  final parts = Observable<List<Segment>>(const []);
   late final _offers = OfferWatch(_person);
   late final sleep = SleepTimer(now: _now);
   late final _stillWatching = StillWatching(limit: () => _person.stillWatching.value, now: _now);
@@ -710,6 +713,7 @@ class QueuePlayer {
     _attempt++;
     offer.value = null;
     chapters.value = const [];
+    parts.value = const [];
     state.value = const QueuePlayerState();
     queue.clear();
     _wholeIds.clear();
@@ -836,6 +840,7 @@ class QueuePlayer {
     _offers.begin();
     offer.value = null;
     chapters.value = const [];
+    parts.value = const [];
     state.value = QueuePlayerState(phase: QueuePhase.loading, item: entry.item);
     // The previous item must not run on, or even end, while the next one loads.
     final stopped = playback.stop();
@@ -1026,6 +1031,10 @@ class QueuePlayer {
     if (attempt == _attempt && source?.id == playback.state.value.source?.id) {
       final known = {for (final segment in segments) segment.type};
       _offers.begin([...segments, ..._getNamedParts().where((part) => !known.contains(part.type))]);
+      parts.value = [
+        for (final part in _offers.segments)
+          if (_person.segmentAction(part.type).value != SegmentAction.none) part,
+      ];
     }
   }
 

@@ -162,6 +162,72 @@ void main() {
     });
   });
 
+  group('a mouse', () {
+    const reach = Duration(seconds: 20);
+
+    test('takes the mark along, and the video only once it lets go', () async {
+      for (final minute in [3, 4, 5]) {
+        sut.hold(sut.aim(Duration(minutes: minute), reach: reach));
+        await timers.elapse(heldScrubDelay);
+      }
+      expect((seconds(), sut.isHeld), (300, true));
+      expect(ctx.player.current.log, isEmpty);
+
+      sut.confirm();
+      await pumpEventQueue();
+
+      expect(ctx.player.current.log, ['seek 300']);
+      expect((seconds(), sut.isHeld), (null, false));
+    });
+
+    test('leaves everything as it was when called off', () async {
+      sut
+        ..hold(sut.aim(const Duration(minutes: 3), reach: reach))
+        ..cancel()
+        ..confirm();
+      await pumpEventQueue();
+
+      expect(ctx.player.current.log, isEmpty);
+      expect((seconds(), sut.isHeld), (null, false));
+    });
+
+    test('points at nothing outside of the video', () {
+      int secondsOf(Duration wanted) => sut.aim(wanted, reach: reach).place.inSeconds;
+
+      expect(secondsOf(const Duration(minutes: -2)), 0);
+      expect(secondsOf(const Duration(minutes: 40)), 20 * 60 - scrubMargin.inSeconds);
+    });
+
+    group('hits a chapter or a part that is near', () {
+      setUp(() {
+        ctx.sut.chapters.value = [
+          for (final minute in [0, 5, 6, 12])
+            Chapter(
+              name: '$minute',
+              start: Duration(minutes: minute),
+            ),
+        ];
+        ctx.sut.parts.value = const [
+          Segment(type: MediaSegmentType.intro, start: Duration(minutes: 1), end: Duration(seconds: 91)),
+        ];
+      });
+
+      for (final (what, wanted, place) in const [
+        ('from before', 11 * 60 + 41, 12 * 60),
+        ('from behind', 12 * 60 + 19, 12 * 60),
+        ('at its beginning', 45, 60),
+        ('at its end', 98, 91),
+        ('only when it is near enough', 12 * 60 + 21, 12 * 60 + 21),
+        ('and leaves room between two that are close', 5 * 60 + 16, 5 * 60 + 16),
+        ('which is the nearer one of those', 5 * 60 + 15, 5 * 60),
+      ]) {
+        test(what, () {
+          expect(sut.aim(Duration(seconds: wanted), reach: reach).place.inSeconds, place);
+        });
+      }
+    });
+  });
+
   test('takes the lengths this person chose', () {
     ctx.profile.skipForwardSetting.value = '5000';
     timers.run(() => sut.move(1));
@@ -239,11 +305,39 @@ void main() {
       });
     });
 
+    test('lets a mouse point only at what is there, with live at the end', () async {
+      await timers.run(() async {
+        await tuneIn(behind: const Duration(minutes: 1), relay: newRelay());
+
+        for (final (wanted, reach, place, isLive) in const [
+          (-600, 1, 0, false),
+          (120, 1, 120, false),
+          (4 * 60 + 39, 1, 4 * 60 + 39, false),
+          (4 * 60 + 40, 1, 4 * 60 + 51, true),
+          (4 * 60 + 20, 45, 4 * 60 + 51, true),
+          (900, 1, 4 * 60 + 51, true),
+        ]) {
+          final aim = sut.aim(
+            Duration(seconds: wanted),
+            reach: Duration(seconds: reach),
+          );
+          expect((aim.place.inSeconds, aim.isLive), (place, isLive), reason: '$wanted');
+        }
+
+        sut
+          ..hold(sut.aim(const Duration(minutes: 15), reach: Duration.zero))
+          ..confirm();
+        expect(playback.position.value, const Duration(minutes: 4, seconds: 51));
+      });
+    });
+
     test('goes nowhere on a device that cannot follow', () async {
       await timers.run(() async {
         await tuneIn(behind: const Duration(minutes: 1));
 
-        sut.move(-1);
+        sut
+          ..move(-1)
+          ..hold(sut.aim(Duration.zero, reach: Duration.zero));
 
         expect(sut.target.value, isNull);
       });
