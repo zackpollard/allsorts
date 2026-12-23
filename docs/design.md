@@ -251,7 +251,7 @@ The host is a small program in Kotlin (`apps/client/android`) with one page that
 - **There is one page and nothing starts it anew.** Android would otherwise throw it away when the resolution, the language or a keyboard changes, in the middle of a film.
 - **Settings are in the folder for files that are not copied** (`noBackupFilesDir`), because they hold the sign-ins. The manifest also forbids both the copy in the cloud and the move to a new device, which newer versions ask about separately. Pictures are where Android may clear up.
 - **The search for servers needs no permission.** Android holds back what is sent to everybody at once unless an app has a lock for it, but servers answer only whoever asked. From Android 17 on an app has to ask before it may look around at home, and that goes for apps made for 17. This one is made for 16.
-- **One file for 32 and 64 bits**, 36 MB. Each half alone would be about 18, but hardly anybody knows which one their TV needs, and many TVs with a 64-bit chip run a 32-bit Android.
+- **One file for 32 and 64 bits**, 37 MB. Each half alone would be about 18, but hardly anybody knows which one their TV needs, and many TVs with a 64-bit chip run a 32-bit Android.
 - **It runs from Android 7.1 on.** Each version of the app counts higher than the last for Android as well: 1.2.3 is 10203.
 - **It is built in a container** from exact versions of Flutter, Gradle, its plugins and Google's tools. What Gradle fetches for that, about 500 parts, is in `gradle/verification-metadata.xml` with checksums, and anything else stops the build.
 
@@ -493,9 +493,13 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 | Holding Down in a library, once it has been scrolled before | 60 pictures a second at best. While the PC was very busy a tenth of them came late, with Flutter as a surface and as a texture |
 | Back, Home, the screen off and on, a second start | It comes back in 0.1 to 0.3 seconds, as it was left |
 | Ended by Android while away | Starts on the home page, everybody signed in |
-| Turned, 720p, 4K, other sizes of text and of the screen | The page stays, with the highlight where it was |
+| Turned, 720p, 4K, other sizes of text and of the screen, another language | The page stays, with the highlight where it was |
+| Another time zone while it runs | The clock is right from the next minute on |
+| A copy in the cloud, and moving to a new device | Android refuses the first and finds nothing to take along for the second |
+| The search for servers on Android TV 16, with a pretended one | Found |
+| `tool/setup.sh android` and `tool/build_android.sh` in a new clone | 3 minutes. The file from `tool/release.sh` starts on Android TV 16, which translates the 64-bit half |
 
-Not yet checked on Android: any real device. What only one can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
+Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
 
 The first version for the Mac was tried on the same day, on a MacBook Pro with an M3 Pro and macOS 26.6. It stayed behind the windows of its owner.
 
