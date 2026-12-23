@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/platform/shared/computer.dart';
+import 'package:client/platform/shared/computer_platform.dart';
 import 'package:client/platform/shared/folder_lock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,20 @@ void main() {
       ]);
       expect(next.stderr, contains('BlockingIOError'));
     });
+  });
+
+  group('ComputerPlatform', () {
+    for (final (host, name) in [
+      ('study', 'study'),
+      ('study.fritz.box', 'study'),
+      ('localhost', 'Linux'),
+      ('localhost.localdomain', 'Linux'),
+      ('', 'Linux'),
+    ]) {
+      test('calls a computer named "$host" $name', () {
+        expect(ComputerPlatform.nameDevice(host, system: 'Linux'), name);
+      });
+    }
   });
 
   group('Computer', () {

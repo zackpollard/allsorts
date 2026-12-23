@@ -9,18 +9,6 @@ import 'harness.dart';
 import 'pretend_computer.dart';
 
 void main() {
-  group('LinuxPlatform', () {
-    for (final (host, name) in [
-      ('study', 'study'),
-      ('study.fritz.box', 'study'),
-      ('localhost', 'Linux'),
-      ('localhost.localdomain', 'Linux'),
-      ('', 'Linux'),
-    ]) {
-      test('calls a computer named "$host" $name', () => expect(LinuxPlatform.nameDevice(host), name));
-    }
-  });
-
   group('readPlayerLicences', () {
     late Directory home;
 

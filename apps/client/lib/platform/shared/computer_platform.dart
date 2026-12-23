@@ -1,0 +1,85 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show AppExitType;
+
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+
+import '../platform.dart';
+import 'computer.dart';
+import 'disk_pictures.dart';
+import 'lan_discovery.dart';
+import 'playlist_relay.dart';
+import 'window_full_screen.dart';
+
+/// What is the same on every computer.
+abstract class ComputerPlatform implements ClientPlatform {
+  /// [http] fetches the pictures.
+  ComputerPlatform({required this.computer, required KeptFiles files, required HttpClient http})
+    : store = files.store,
+      _cache = files.cache,
+      _http = http;
+
+  /// The name of the computer without the network it is in, as most routers add one.
+  static String nameDevice(String host, {required String system}) => switch (host.split('.').first) {
+    '' || 'localhost' => system,
+    final name => name,
+  };
+
+  /// For asking the server where there is no player. What it answers then does not play, and the app says why.
+  static const withoutPlayer = (codecs: {'h264', 'aac'}, files: {'mov', 'mpegts'});
+
+  final Computer computer;
+  final Directory _cache;
+  final HttpClient _http;
+
+  @override
+  String get software => Platform.operatingSystemVersion;
+
+  @override
+  final KeyValueStore store;
+
+  @override
+  final PlaylistRelay relay = LoopbackRelay();
+
+  @override
+  bool get isAtDesk => true;
+
+  @override
+  bool get followsMouse => true;
+
+  @override
+  final FullScreen fullScreen = WindowFullScreen();
+
+  @override
+  WhileHidden get whileHidden => WhileHidden.everything;
+
+  /// Large screens have large pictures, and a computer has memory for more of them than a TV.
+  @override
+  int get pictureMemory => 256 << 20;
+
+  @override
+  PictureStore openPictures(
+    DateTime Function() now, {
+    required KnownAddresses? Function(String serverId) addressesOf,
+  }) => DiskPictures(Directory('${_cache.path}/pictures'), http: _http, now: now, addressesOf: addressesOf);
+
+  @override
+  ServerDiscovery get discovery => const LanDiscovery();
+
+  @override
+  OtherApps get otherApps => computer;
+
+  /// The media keys of a desktop, and what it shows of the music, are not connected yet.
+  @override
+  MediaControls? get mediaControls => null;
+
+  @override
+  Future<void> keepScreenOn({required bool isOn}) => computer.keepScreenOn(isOn: isOn);
+
+  @override
+  bool get asksBeforeExit => false;
+
+  @override
+  Future<void> exit() => ServicesBinding.instance.exitApplication(AppExitType.required);
+}
