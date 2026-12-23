@@ -5,6 +5,8 @@
 #include <flutter/method_channel.h>
 #include <windows.h>
 
+#include "window_place.h"
+
 // The window filling the screen it is on, for lib/platform/shared/window_full_screen.dart.
 class FullScreen {
  public:
@@ -14,7 +16,7 @@ class FullScreen {
   void Follow();
 
   // Where the window is, or will be again when it no longer fills the screen.
-  WINDOWPLACEMENT PlaceWithout() const;
+  WindowPlace PlaceWithout() const;
 
  private:
   void Set(bool is_on);
@@ -22,7 +24,7 @@ class FullScreen {
   HWND window_;
   flutter::MethodChannel<flutter::EncodableValue> channel_;
   bool is_on_ = false;
-  WINDOWPLACEMENT before_ = {sizeof(WINDOWPLACEMENT)};
+  WindowPlace before_;
 };
 
 #endif  // RUNNER_FULL_SCREEN_H_

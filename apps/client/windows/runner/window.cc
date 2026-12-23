@@ -92,7 +92,7 @@ Window::Window(int show) : show_(show) {
 }
 
 Window::~Window() {
-  WindowPlace::Save(full_screen_->PlaceWithout());
+  full_screen_->PlaceWithout().Save();
   UnregisterPowerSettingNotification(display_);
   sleep_.reset();
   full_screen_.reset();
@@ -163,7 +163,7 @@ void Window::Leave() {
 void Window::LeaveNow() {
   Leave();
   run_until(has_left_, kCloseLimit);
-  WindowPlace::Save(full_screen_->PlaceWithout());
+  full_screen_->PlaceWithout().Save();
 }
 
 LRESULT CALLBACK Window::OnMessage(HWND handle, UINT message, WPARAM wide, LPARAM low) {

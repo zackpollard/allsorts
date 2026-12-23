@@ -10,16 +10,11 @@ FullScreen::FullScreen(flutter::BinaryMessenger* messenger, HWND window)
   });
 }
 
-WINDOWPLACEMENT FullScreen::PlaceWithout() const {
-  WINDOWPLACEMENT place = before_;
-  if (!is_on_) {
-    GetWindowPlacement(window_, &place);
-  }
-  return place;
-}
+WindowPlace FullScreen::PlaceWithout() const { return is_on_ ? before_ : WindowPlace::Of(window_); }
 
 void FullScreen::Set(bool is_on) {
-  if (is_on == is_on_) {
+  // A window that is closed is hidden first. The video that ends then must not bring it back.
+  if (is_on == is_on_ || !IsWindowVisible(window_)) {
     return;
   }
 
@@ -31,7 +26,7 @@ void FullScreen::Set(bool is_on) {
     Follow();
   } else {
     SetWindowLongPtr(window_, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
-    SetWindowPlacement(window_, &before_);
+    before_.Give(window_);
   }
   // The frame around it is only drawn anew when it is asked for.
   SetWindowPos(window_, nullptr, 0, 0, 0, 0,

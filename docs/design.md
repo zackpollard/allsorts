@@ -294,7 +294,8 @@ The window is made by a small program in C++ (`apps/client/windows/runner`) with
 - **Before the PC sleeps** Windows waits 2 seconds for all programs together. The app takes 1.5 of them at most to tell the server, and closes its line to it. The PC can also wake up by itself at night. The line comes back only when someone is there (`PBT_APMRESUMESUSPEND`).
 - **A display that was off** shows what was drawn meanwhile only after another picture. So one is drawn when it goes on. Without that, the window stayed white.
 - **Alt** belongs to the menu that a window of Windows has, and Flutter's part of the window asks for one. Without a menu that is a beep, or a key that goes missing. The runner lets only Alt with the space bar through.
-- **Sizes** are up to the app on every screen (`PerMonitorV2`). The place of the window is kept in points of the interface, and moved into sight if its screen is gone.
+- **Sizes** are up to the app on every screen (`PerMonitorV2`). The place of the window is kept in points of the screen, together with the scale of that, both from one start to the next and while the app fills the screen. When it is used again it is made to fit the screen that is there now. On the way to a screen of another scale Windows also wants another size for the window, so it is put there twice.
+- **A video that ends** takes the window out of full screen, wherever that is by then. Windows would show it and bring it to the front for that. So one that was put away stays so, and one that is closing stays hidden.
 - **Settings** are in `%LOCALAPPDATA%\<ID of the app>`, which does not go along to other computers of a company. Only the account itself and the system may open the folder, whatever goes for the folders around it.
 - **The settings are also sealed** with the data protection of Windows (DPAPI), because they hold the sign-ins. The rights of a folder count only while this Windows runs. The seal also holds on a disk that was taken out, in a backup, and for another administrator. It does not hold against a program that the same person starts. The price: when an administrator sets a new password for someone, Windows can no longer open it, and that person signs in again. Pictures are not sealed.
 - **No time zone of its own.** Windows has one for all programs, so nobody is asked for one.
@@ -599,6 +600,8 @@ The first version for Windows was tried on the same day, on a gaming PC with Win
 | Being told that Windows shuts down, and that the PC sleeps and wakes, as messages to the window | It ends after 32 ms. Before sleeping the line to the server closes within 5 ms, and comes back once someone is there |
 | F11, Alt+Enter, Alt alone, Alt with a letter and with the space bar, arrows, zoom, Ctrl+F, the button for Back on a keyboard, all as real keys, and the one on a mouse as a message | Each does what it should, and Windows never beeps |
 | The window put away, made large, on a half of the screen, larger than the screen, on a screen that is gone, saved at 150 % | It comes back in sight and in the same size |
+| Out of full screen when a video ends, with the window closed, put away, behind another, made large, on a half of the screen | It stays closed, away or behind, and comes back as it was |
+| The same on a screen of another scale, with a build that pretends there is one | It comes back as large as it looked |
 | The first page for 40 seconds | No picture is drawn, and the processor does nothing |
 | Memory | 99 MB after the start, up to 140 in use |
 | `icacls` on what is kept | Only the account and the system |
@@ -619,7 +622,7 @@ The first version for Windows was tried on the same day, on a gaming PC with Win
 
 In twenty steps along the rows no picture was left out. All of this took longer on Linux, as the table above shows, but on a PC that was busy with other work. So it does not say which is quicker.
 
-Not yet checked on Windows: everything that plays, and with it the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; a screen at 150 % and several screens; a precise touchpad; a browser that opens; an input method; Windows 10; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
+Not yet checked on Windows: everything that plays, and with it the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; a real screen at 150 % and several screens; a precise touchpad; a browser that opens; an input method; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
 
 ## Getting it on the TV
 
