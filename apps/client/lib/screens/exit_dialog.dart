@@ -5,16 +5,11 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../scope.dart';
 
-/// Samsung asks TV apps to check before closing, and Back is easily pressed once too often.
-Future<void> confirmExit(BuildContext context) async {
+/// For Back on the first screen.
+Future<void> leaveApp(BuildContext context) async {
   final platform = ServicesScope.of(context).platform;
   final session = SessionScope.maybeOf(context);
-  final isLeaving = await askQuestion(
-    context,
-    title: t('exit_question', {'app': appName}),
-    answers: [(t('exit'), true), (t('stay'), false)],
-  );
-  if (!(isLeaving ?? false)) {
+  if (platform.asksBeforeExit && !await _isSure(context)) {
     return;
   }
 
@@ -22,3 +17,11 @@ Future<void> confirmExit(BuildContext context) async {
   await session?.untilReported(session.player.stop());
   await platform.exit();
 }
+
+Future<bool> _isSure(BuildContext context) async =>
+    await askQuestion(
+      context,
+      title: t('exit_question', {'app': appName}),
+      answers: [(t('exit'), true), (t('stay'), false)],
+    ) ??
+    false;

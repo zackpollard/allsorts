@@ -296,6 +296,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   Widget buildVideo(BuildContext context) => const SizedBox.expand(key: ValueKey('video'));
 
   @override
+  bool asksBeforeExit = true;
+
+  @override
   Future<void> exit() async => exits++;
 }
 

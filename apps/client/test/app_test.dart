@@ -174,6 +174,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('closes without a question where the platform wants none', (tester) async {
+      final ctx = TestContext(tester, const {});
+      ctx.platform.asksBeforeExit = false;
+      await ctx.start();
+
+      await ctx.back();
+      expect(ctx.platform.exits, 0);
+      await ctx.back();
+
+      expect(ctx.platform.exits, 1);
+      expect(find.text('Close Allsorts?'), findsNothing);
+      await ctx.finish();
+    });
+
     for (final (name, canClose) in [
       ('tells the server where the music stopped before it closes', true),
       ('closes also when the player does not let go', false),

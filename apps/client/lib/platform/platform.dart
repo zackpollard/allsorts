@@ -58,5 +58,8 @@ abstract interface class ClientPlatform {
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);
 
+  /// Whether Back on the first screen asks before it closes the app.
+  bool get asksBeforeExit;
+
   Future<void> exit();
 }

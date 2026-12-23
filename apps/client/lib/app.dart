@@ -123,7 +123,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
     final navigator = _navigator.currentState!;
     if (!await navigator.maybePop() && navigator.mounted) {
-      unawaited(confirmExit(navigator.context));
+      unawaited(leaveApp(navigator.context));
     }
     return true;
   }

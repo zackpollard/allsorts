@@ -303,7 +303,7 @@ class _TabsState extends State<_Tabs> {
     } else if (_index != _homeIndex) {
       _open(_homeIndex);
     } else {
-      unawaited(confirmExit(context));
+      unawaited(leaveApp(context));
     }
   }
 
