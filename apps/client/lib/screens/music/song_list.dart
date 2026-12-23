@@ -11,6 +11,7 @@ import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
+import '../../components/pressable.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -351,8 +352,8 @@ class _SongListState extends State<SongList> {
               : index == widget.playingIndex,
         ),
       );
-      final tappable = GestureDetector(
-        onTap: () {
+      final tappable = Pressable(
+        onPress: () {
           _highlight.value = index;
           widget.onSelect(index);
         },

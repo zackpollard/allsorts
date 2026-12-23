@@ -8,6 +8,7 @@ import '../../components/artwork_image.dart';
 import '../../components/focus_frame.dart';
 import '../../components/item_card.dart';
 import '../../components/kept.dart';
+import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
@@ -145,8 +146,8 @@ class _PhotoGridState extends State<PhotoGrid> {
       itemBuilder: (context, index) {
         unawaited(widget.items.ensure(index));
         final item = widget.items[index];
-        return GestureDetector(
-          onTap: item == null ? null : () => widget.onSelect(index),
+        return Pressable(
+          onPress: item == null ? null : () => widget.onSelect(index),
           child: PhotoTile(item: item, isFocused: _hasFocus && index == _index),
         );
       },

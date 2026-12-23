@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
@@ -284,8 +285,8 @@ class _LyricsPanelState extends State<LyricsPanel> {
     padding: _isTimed ? EdgeInsets.only(top: height * _eyeLine, bottom: height * (1 - _eyeLine)) : null,
     itemCount: _verses.length,
     itemExtentBuilder: (index, _) => index < _verses.length ? _tops[index + 1] - _tops[index] : null,
-    itemBuilder: (context, index) => GestureDetector(
-      onTap: () {
+    itemBuilder: (context, index) => Pressable(
+      onPress: () {
         _chosen = index;
         _sing();
       },

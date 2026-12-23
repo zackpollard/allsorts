@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/remote.dart';
 import '../theme.dart';
+import 'pressable.dart';
 
 /// The alphabet down the side of a long list. A letter that is [selected] cuts the list down to its names, until it is
 /// chosen again.
@@ -60,9 +61,8 @@ class _LetterRailState extends State<LetterRail> {
         children: [
           for (var i = 0; i < _letters.length; i++)
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _select(i),
+              child: Pressable(
+                onPress: () => _select(i),
                 child: _Letter(
                   _letters[i],
                   isFocused: _hasFocus && i == _index,

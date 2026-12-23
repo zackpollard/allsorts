@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/avatar.dart';
 import '../components/observe.dart';
+import '../components/pressable.dart';
 import '../components/session_host.dart';
 import '../constants.dart';
 import '../i18n.dart';
@@ -237,14 +238,14 @@ class _ScreenCornerState extends State<ScreenCorner> {
                   spacing: ScreenCorner._gap,
                   children: [
                     if (song != null || isFetching)
-                      GestureDetector(
-                        onTap: song == null ? null : () => SessionHost.showMusic(context),
+                      Pressable(
+                        onPress: song == null ? null : () => SessionHost.showMusic(context),
                         child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
                       ),
                     if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
                     if (widget.hasPerson)
-                      GestureDetector(
-                        onTap: _openPeople,
+                      Pressable(
+                        onPress: _openPeople,
                         child: _Person(isFocused: _hasFocus && _isOnPerson),
                       ),
                   ],

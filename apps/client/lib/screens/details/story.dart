@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../components/pressable.dart';
 import '../../i18n.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
@@ -52,8 +53,8 @@ class _StoryState extends State<Story> {
       focusNode: widget.focusNode,
       onPress: _onPress,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-      child: GestureDetector(
-        onTap: widget.onSelect,
+      child: Pressable(
+        onPress: widget.onSelect,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: Story.inset, vertical: Story._space),
           decoration: BoxDecoration(

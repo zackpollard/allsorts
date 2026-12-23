@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/option_menu.dart';
+import '../../components/pressable.dart';
 import '../../components/request_mark.dart';
 import '../../components/row_list.dart';
 import '../../constants.dart';
@@ -361,8 +362,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
           child: Column(
             children: [
               for (final (index, answer) in _answers.indexed)
-                GestureDetector(
-                  onTap: () => _choose(answer),
+                Pressable(
+                  onPress: () => _choose(answer),
                   child: SizedBox(
                     height: _answerHeight,
                     child: OptionRow(

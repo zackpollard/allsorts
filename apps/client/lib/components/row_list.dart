@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'pressable.dart';
 
 /// Wide rows under each other, as one stop for the remote. They are built as they come into view, so there
 /// can be thousands. Whoever shows the list keeps [index], and can move the highlight with it.
@@ -123,8 +124,8 @@ class _RowListState extends State<RowList> {
       itemCount: widget.count,
       itemBuilder: (context, index) {
         final isFocused = _hasFocus && index == widget.index;
-        return GestureDetector(
-          onTap: () {
+        return Pressable(
+          onPress: () {
             widget.onMove(index);
             widget.onSelect(index);
           },

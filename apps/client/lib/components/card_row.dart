@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'pressable.dart';
 
 /// Things side by side, as one stop for the remote. Keeps its place when you leave and come back.
 class CardRow extends StatefulWidget {
@@ -242,8 +243,8 @@ class _CardRowState extends State<CardRow> {
           itemCount: widget.count,
           itemBuilder: (context, index) => Align(
             alignment: AlignmentDirectional.topStart,
-            child: GestureDetector(
-              onTap: () {
+            child: Pressable(
+              onPress: () {
                 _highlight(index);
                 widget.onSelect(index);
               },

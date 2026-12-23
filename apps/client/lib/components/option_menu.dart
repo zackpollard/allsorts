@@ -6,6 +6,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'highlight.dart';
+import 'pressable.dart';
 import 'running_text.dart';
 
 class Option<T> {
@@ -208,8 +209,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
         shrinkWrap: true,
         itemExtent: widget.rowHeight,
         itemCount: widget.options.length,
-        itemBuilder: (context, index) => GestureDetector(
-          onTap: () {
+        itemBuilder: (context, index) => Pressable(
+          onPress: () {
             _highlight(index);
             widget.onSelect(widget.options[index]);
           },

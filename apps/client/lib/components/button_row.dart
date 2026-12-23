@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight.dart';
+import 'pressable.dart';
 
 class RowAction {
   const RowAction({
@@ -230,9 +231,9 @@ class _ButtonRowState extends State<ButtonRow> {
 
   Widget _button(int index) {
     final action = widget.actions[index];
-    return GestureDetector(
+    return Pressable(
       key: _keys[index],
-      onTap: () {
+      onPress: () {
         _highlight(index);
         action.onSelect();
       },

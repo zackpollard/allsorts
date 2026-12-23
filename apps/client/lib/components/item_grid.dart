@@ -14,6 +14,7 @@ import 'button_row.dart';
 import 'item_card.dart';
 import 'load_view.dart';
 import 'message_panel.dart';
+import 'pressable.dart';
 import 'spinner.dart';
 
 /// A grid of cards that loads as you go, as one stop for the remote.
@@ -330,8 +331,8 @@ class ItemGridState extends State<ItemGrid> {
         alignment: AlignmentDirectional.topStart,
         child: item == null
             ? EmptyCard(shape: widget.shape, isFocused: _hasFocus && index == _index)
-            : GestureDetector(
-                onTap: () {
+            : Pressable(
+                onPress: () {
                   _highlight(index);
                   widget.onSelect(item);
                 },

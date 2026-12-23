@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/item_card.dart';
 import '../../components/observe.dart';
+import '../../components/pressable.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -208,8 +209,8 @@ class _TransportRowState extends State<TransportRow> {
       spacing: 14,
       children: [
         for (final (index, button) in widget.buttons.indexed)
-          GestureDetector(
-            onTap: () {
+          Pressable(
+            onPress: () {
               _highlight(index);
               button.onSelect();
             },

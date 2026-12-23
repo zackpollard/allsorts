@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'pressable.dart';
 import 'tv_canvas.dart';
 
 enum _KeyAction { type, shift, symbols, space, erase, done }
@@ -197,8 +198,8 @@ class _TvKeyboardState extends State<TvKeyboard> {
                 for (final (column, key) in keys.indexed)
                   Expanded(
                     flex: key.width,
-                    child: GestureDetector(
-                      onTap: () => _use(key),
+                    child: Pressable(
+                      onPress: () => _use(key),
                       child: _KeyCap(
                         label: key.text,
                         // Seven rows of keys stand under a line of text in the search.
