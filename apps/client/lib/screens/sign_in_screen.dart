@@ -186,7 +186,9 @@ class _SignInScreenState extends State<SignInScreen> {
         return;
       }
 
-      _typedName = username;
+      if (name == null) {
+        _typedName = username;
+      }
       await _submit(username, typed.last);
     } while (mounted && _message != null);
   }

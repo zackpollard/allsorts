@@ -273,6 +273,12 @@ void main() {
 
       await ctx.enter('other');
       expect(_attempts(ctx).last, ('Zed', 'other'));
+
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await ctx.settleMessages();
+      await ctx.settle();
+      await ctx.choose('Someone else');
+      expect(DeskText.inUse?.textEditingValue.text, isEmpty);
       await ctx.finish();
     });
 
