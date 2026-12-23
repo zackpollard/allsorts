@@ -215,6 +215,18 @@ void main() {
       expect(ctx.rows(4000), ['two']);
     });
 
+    test('tells for how long a line looks the same, wherever it goes', () {
+      for (final (code, moment, lasting) in [
+        ('', 2000, 9000),
+        (r'{\move(0,0,9,9)\fad(500,500)}', 2000, 9000),
+        (r'{\t(3000,4000,\frz90)}', 2000, 2000),
+        (r'{\t(3000,4000,\frz90)}', 4500, 0),
+        (r'{\t(3000,4000,\frz90)}', 6000, 5000),
+      ]) {
+        expect(_TestContext(['${code}ab']).sut.at(moment).single.lasting, lasting);
+      }
+    });
+
     test('does not have the same words measured again', () {
       final ctx = _TestContext([r'{\move(0,0,100,0)}Hello']);
       final first = ctx.sut.at(2000).single;

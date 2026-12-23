@@ -35,7 +35,7 @@ class _Frame {
 
 /// A line that has been drawn, kept to be shown again.
 class _Picture {
-  _Picture(StyledSprite sprite, this._frame, this._detail, {required this.image, required this.corner})
+  _Picture(StyledSprite sprite, this._frame, this._detail, {this.image, this.corner = Offset.zero, this.window})
     : madeAt = sprite.place,
       _block = sprite.block,
       _center = _centerOf(sprite);
@@ -45,6 +45,9 @@ class _Picture {
 
   /// In dots of the screen, from the upper left of the canvas.
   final Offset corner;
+
+  /// What it was cut to, seen from the line. Null when nothing is gained by trying again with another one.
+  final Rect? window;
 
   /// Where the line was then.
   final StyledPlace madeAt;
@@ -59,8 +62,14 @@ class _Picture {
   static StyledPlace _centerOf(StyledSprite sprite) =>
       (x: sprite.center.x - sprite.place.x, y: sprite.center.y - sprite.place.y);
 
-  bool shows(StyledSprite sprite, _Frame frame, StyledDetail detail) =>
-      identical(sprite.block, _block) &&
+  bool _isOf(StyledSprite sprite) => identical(sprite.block, _block);
+
+  /// Whether the line has moved around its centre since.
+  bool isTurned(StyledSprite sprite) => _isOf(sprite) && _centerOf(sprite) != _center;
+
+  /// Whether the line still looks like this, wherever it is.
+  bool looksLike(StyledSprite sprite, _Frame frame, StyledDetail detail) =>
+      _isOf(sprite) &&
       _centerOf(sprite) == _center &&
       detail == _detail &&
       frame.pixelsX == _frame.pixelsX &&
@@ -77,8 +86,8 @@ class StyledSheet extends ChangeNotifier {
   List<StyledSprite> _sprites = const [];
   final _pictures = <StyledLine, _Picture>{};
 
-  /// What stays for less than this, in milliseconds, is drawn as it comes.
-  static const _shortStay = 200;
+  /// What looks the same for less than this, in milliseconds, is drawn as it comes.
+  static const _shortStay = 100;
 
   /// How much room all pictures may take, in screens.
   static const _mostScreens = 4;
@@ -170,9 +179,9 @@ class StyledSheet extends ChangeNotifier {
     }
 
     final picture = _findPicture(sprite, frame);
-    if (picture?.image case final ui.Image image) {
+    if (picture.image case final ui.Image image) {
       canvas
-        ..translate(sprite.place.x - picture!.madeAt.x, sprite.place.y - picture.madeAt.y)
+        ..translate(sprite.place.x - picture.madeAt.x, sprite.place.y - picture.madeAt.y)
         ..scale(1 / frame.pixelsX, 1 / frame.pixelsY)
         ..drawImage(image, picture.corner, paint);
       return;
@@ -191,43 +200,54 @@ class StyledSheet extends ChangeNotifier {
 
   StyledGeometry _measureIn(_Frame frame) => StyledGeometry(_stage, dot: 1 / frame.pixelsY);
 
-  /// Null when it is not worth to have one.
-  _Picture? _findPicture(StyledSprite sprite, _Frame frame) {
+  _Picture _findPicture(StyledSprite sprite, _Frame frame) {
     final known = _pictures[sprite.line];
-    // What is drawn for the second time will be drawn for a third time.
-    final isKnown = known != null && known.shows(sprite, frame, _stage.detail);
-    if (isKnown && known.image != null) {
+    final seen = _findWindow(sprite);
+    final isAlike = known != null && known.looksLike(sprite, frame, _stage.detail);
+    if (isAlike && (known.window == null || known.window == seen)) {
       return known;
     }
 
     _forget(sprite.line);
-    return _pictures[sprite.line] = isKnown || sprite.stay >= _shortStay
-        ? _takePicture(sprite, frame)
-        : _Picture(sprite, frame, _stage.detail, image: null, corner: Offset.zero);
+    final isTurning = known != null && known.isTurned(sprite);
+    // A line that is seen through a window that moves is drawn as a whole.
+    final window = isTurning ? Rect.zero : (isAlike ? null : seen);
+    final picture = isTurning || sprite.lasting < _shortStay ? null : _takePicture(sprite, frame, window: window);
+    return _pictures[sprite.line] = picture ?? _Picture(sprite, frame, _stage.detail, window: window);
   }
 
-  _Picture _takePicture(StyledSprite sprite, _Frame frame) {
+  /// All of a line that can be seen, from where the line is.
+  Rect _findWindow(StyledSprite sprite) {
+    final StyledCanvas(:width, :height, :across) = _stage.canvas;
+    final StyledSprite(:look, :place, :shift) = sprite;
+    var window = Rect.fromLTWH(0, 0, width, height);
+    if (look.window case final StyledBox box when !look.isWindowInverted) {
+      window = window.intersect(Rect.fromLTRB(box.left * across, box.top, box.right * across, box.bottom));
+    }
+    return window.shift(Offset(-place.x, -place.y - shift));
+  }
+
+  /// Null when it would be too large.
+  _Picture? _takePicture(StyledSprite sprite, _Frame frame, {required Rect? window}) {
     final geometry = _measureIn(frame);
     final StyledCanvas(:width, :height) = _stage.canvas;
-    final all = Rect.fromLTWH(0, -sprite.shift, width, height);
-    // What stays needs no picture of what lies beside the screen.
-    final extent = switch (geometry.measure(sprite)) {
-      final Rect extent when sprite.stay >= _shortStay => extent.intersect(all),
-      final extent => extent,
-    };
-    final area = extent == null
-        ? Rect.zero
-        : Rect.fromLTRB(
-            (extent.left * frame.pixelsX).floorToDouble(),
-            (extent.top * frame.pixelsY).floorToDouble(),
-            (extent.right * frame.pixelsX).ceilToDouble(),
-            (extent.bottom * frame.pixelsY).ceilToDouble(),
-          );
+    final all = geometry.measure(sprite) ?? Rect.zero;
+    final seen = window == null ? all : all.intersect(window.shift(Offset(sprite.place.x, sprite.place.y)));
+    if (seen.isEmpty) {
+      return null;
+    }
+
+    final area = Rect.fromLTRB(
+      (seen.left * frame.pixelsX).floorToDouble(),
+      (seen.top * frame.pixelsY).floorToDouble(),
+      (seen.right * frame.pixelsX).ceilToDouble(),
+      (seen.bottom * frame.pixelsY).ceilToDouble(),
+    );
     final screen = width * frame.pixelsX * height * frame.pixelsY;
     final room = screen * _mostScreens - _pictures.values.fold(0, (sum, picture) => sum + picture.size);
     final size = area.width * area.height;
-    if (area.isEmpty || area.longestSide > _longestSide || size > screen * 1.1 || size > room) {
-      return _Picture(sprite, frame, _stage.detail, image: null, corner: Offset.zero);
+    if (area.longestSide > _longestSide || size > screen * 1.1 || size > room) {
+      return null;
     }
 
     final recorder = ui.PictureRecorder();
@@ -238,6 +258,13 @@ class StyledSheet extends ChangeNotifier {
     final drawing = recorder.endRecording();
     final image = drawing.toImageSync(area.width.round(), area.height.round());
     drawing.dispose();
-    return _Picture(sprite, frame, _stage.detail, image: image, corner: area.topLeft);
+    return _Picture(
+      sprite,
+      frame,
+      _stage.detail,
+      image: image,
+      corner: area.topLeft,
+      window: seen == all ? null : window,
+    );
   }
 }

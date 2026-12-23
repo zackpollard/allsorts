@@ -175,6 +175,31 @@ void main() {
       }
     });
 
+    test('shows all of what waits beside the screen once it moves in', () async {
+      final sut = _Drawing(['{\\an7\\move(-60,200,300,200,5000,6000)}$_block']);
+
+      expect((await sut.draw(4000))?.place, within(distance: 1, from: const Rect.fromLTRB(0, 200, 40, 300)));
+      expect((await sut.draw(8000))?.place, within(distance: 1, from: middle));
+    });
+
+    test('keeps no more of a line than its window shows, such as a strip of many', () async {
+      var dots = 0;
+      ui.Image.onCreate = (image) => dots += image.width * image.height;
+      addTearDown(() => ui.Image.onCreate = null);
+      final recorder = ui.PictureRecorder();
+      final sut = _Drawing([
+        for (var i = 0; i < 50; i++) '$place{\\clip(0,${200 + i * 2},1280,${202 + i * 2})}$_block',
+      ]);
+
+      sut.sheet
+        ..show(sut.stage.at(5000))
+        ..paint(Canvas(recorder), video: _screen, free: _screen, pixelRatio: 1);
+      recorder.endRecording().dispose();
+
+      expect(dots, inInclusiveRange(100 * 100, 100 * 100 * 3));
+      expect((await sut.draw(5000))?.place, within(distance: 1, from: middle));
+    });
+
     test('draws what is wider than any picture may be, such as news that run across', () async {
       final sut = _Drawing([
         '{\\an7\\move(-3000,200,-3100,200,0,10000)\\p1\\bord0\\shad0}m 0 0 l 40000 0 40000 10 0 10',

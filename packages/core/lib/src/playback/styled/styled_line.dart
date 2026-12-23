@@ -298,10 +298,15 @@ class StyledLine {
   }
 
   /// When it begins to change after [moment], or does so at once. Null when it stays as it is.
-  int? changeAfter(int moment) {
+  int? changeAfter(int moment) => _edgeAfter(_moves.followedBy(_changes), moment);
+
+  /// The same for its look, apart from its place and its fading.
+  int? lookChangeAfter(int moment) => _edgeAfter(_changes, moment);
+
+  int? _edgeAfter(Iterable<_Span> spans, int moment) {
     final at = moment - event.start;
     int? next;
-    for (final span in _moves.followedBy(_changes)) {
+    for (final span in spans) {
       for (final edge in [span.from, span.to]) {
         if (edge > at && (next == null || edge < next)) {
           next = edge;

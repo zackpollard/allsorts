@@ -13,6 +13,7 @@ class StyledSprite {
     this.look,
     this.block, {
     required this.phase,
+    required this.lasting,
     required this.place,
     required this.center,
     required ({int from, int to}) stays,
@@ -34,8 +35,8 @@ class StyledSprite {
   /// From when to when it looks just like this.
   final ({int from, int to}) _stays;
 
-  /// For how many milliseconds it stays as it is, which is hardly any time while it moves.
-  int get stay => _stays.to - _stays.from;
+  /// For how many milliseconds it looks the same from now on, apart from its place and its fading.
+  final int lasting;
 
   /// How far it has moved down, or up when below 0, to make room for others.
   double shift = 0;
@@ -240,6 +241,7 @@ class StyledStage {
       look,
       block,
       phase: phase,
+      lasting: line.isChangingAt(moment) ? 0 : (line.lookChangeAfter(moment) ?? event.end) - moment,
       stays: (from: moment, to: line.isMovingAt(moment) ? moment + 1 : line.changeAfter(moment) ?? event.end),
       place: place,
       center: _findCenter(look, block, place),
