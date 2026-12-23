@@ -1,4 +1,5 @@
 import 'package:client/components/desk_text.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/search_view.dart';
@@ -97,6 +98,29 @@ void main() {
     await ctx.settle(const Duration(seconds: 2));
 
     expect(find.text('Volume 100%'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('without speakers this is said once, and again to whoever makes it louder', (tester) async {
+    final output = Observable(true);
+    final ctx = TestContext(tester, songAnswers)..platform.hasSoundOutput = output;
+    await ctx.start(window: _window);
+    await ctx.playSongs(1);
+    final words = find.textContaining('No speakers or headphones found');
+    expect(words, findsNothing);
+
+    output.value = false;
+    await ctx.settle();
+    expect(words, findsOneWidget);
+    await ctx.settle(noticeDuration);
+    expect(words, findsNothing);
+    await ctx.press([_m]);
+    expect(words, findsOneWidget);
+    output.value = true;
+    await ctx.press([_m]);
+
+    expect(words, findsNothing);
+    expect(find.text('Volume 100%'), findsOneWidget);
     await ctx.finish();
   });
 

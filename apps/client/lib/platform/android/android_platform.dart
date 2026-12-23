@@ -102,6 +102,9 @@ class AndroidPlatform implements ClientPlatform {
   MediaControls? get mediaControls => null;
 
   @override
+  Observable<bool>? get hasSoundOutput => null;
+
+  @override
   Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
 
   @override

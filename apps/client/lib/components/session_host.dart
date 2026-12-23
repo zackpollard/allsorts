@@ -16,6 +16,7 @@ import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player_screen.dart';
 import 'toasts.dart';
+import 'volume.dart';
 
 /// Keeps the player and the line to the server going wherever someone is in the app, and brings up the video
 /// screen whenever a video starts, whoever started it.
@@ -35,8 +36,9 @@ class SessionHost extends StatefulWidget {
 class _SessionHostState extends State<SessionHost> {
   late final QueuePlayer _player = _session.player;
   late final Session _session = SessionScope.of(context);
-  late final IdleWatch _idle = ServicesScope.of(context).idle;
-  late final ClientPlatform _platform = ServicesScope.of(context).platform;
+  late final Services _services = ServicesScope.of(context);
+  late final IdleWatch _idle = _services.idle;
+  late final ClientPlatform _platform = _services.platform;
   late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
   late final AppLifecycleListener _visibility;
@@ -66,6 +68,8 @@ class _SessionHostState extends State<SessionHost> {
       _player.state.listen((_) => _follow()),
       _player.playback.state.listen((_) => _stayAwake()),
       _player.offer.listen(_onOffer),
+      if (_platform.hasSoundOutput case final Observable<bool> output)
+        output.listen((hasOne) => hasOne ? null : _services.toasts.show(newSilenceToast())),
       if (_platform.fullScreen case final FullScreen screen)
         screen.isOn.listen((isOn) => _isFilled = isOn && _video != null),
       if (_platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _suspend, onWake: _onShow),
@@ -75,7 +79,7 @@ class _SessionHostState extends State<SessionHost> {
       _music.notices.listen(_onNotice).cancel,
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
-      ServicesScope.of(context).accounts.active.listen((_) => _onPerson()),
+      _services.accounts.active.listen((_) => _onPerson()),
     ];
     _session.events.open();
     _session.controls?.start();
@@ -317,7 +321,7 @@ class _SessionHostState extends State<SessionHost> {
     final isWarning = offer is SleepOffer;
     if (isWarning && !_isWarned && !_player.hasVideo && !(_listening?.isCurrent ?? false)) {
       final time = formatClock(Duration(seconds: offer.secondsLeft));
-      ServicesScope.of(context).toasts.show(
+      _services.toasts.show(
         Toast(t('sleep_ends', {'time': time}), title: t('sleep_timer'), icon: AppIcons.sleep, duration: offerTimeout),
       );
     }
@@ -340,7 +344,7 @@ class _SessionHostState extends State<SessionHost> {
       ),
     };
     if (toast != null) {
-      ServicesScope.of(context).toasts.show(toast);
+      _services.toasts.show(toast);
     }
   }
 

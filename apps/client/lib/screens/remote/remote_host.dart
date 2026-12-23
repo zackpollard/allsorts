@@ -216,7 +216,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   }
 
   @override
-  void showVolume(PlaybackVolume volume) => _toasts.show(newVolumeToast(volume));
+  void showVolume(PlaybackVolume volume) => tellVolume(_services, volume);
 
   @override
   void explain(RemoteProblem problem) => _toasts.show(

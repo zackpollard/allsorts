@@ -95,6 +95,9 @@ abstract interface class ClientPlatform {
 
   VideoPlayer get player;
 
+  /// False from when a video finds nowhere to send its sound until there is something. Null where that cannot happen.
+  Observable<bool>? get hasSoundOutput;
+
   /// Null where the player cannot be given lists of our own.
   PlaylistRelay? get relay;
 

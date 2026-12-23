@@ -10,27 +10,35 @@ import 'observe.dart';
 import 'pressable.dart';
 import 'toasts.dart';
 
-Toast newVolumeToast(PlaybackVolume volume, {Duration duration = noticeDuration}) => Toast(
-  volume.isMuted ? t('volume_muted') : t('volume_level', {'level': volume.level}),
-  icon: volume.isMuted ? AppIcons.muted : AppIcons.volume,
-  subject: 'volume',
-  duration: duration,
+/// Why nothing is heard, however loud it is.
+Toast newSilenceToast() => Toast(t('no_sound_output'), icon: AppIcons.muted, subject: 'volume');
+
+/// Says how loud it is now.
+void tellVolume(Services services, PlaybackVolume volume, {Duration duration = noticeDuration}) => services.toasts.show(
+  services.platform.hasSoundOutput?.value ?? true
+      ? Toast(
+          volume.isMuted ? t('volume_muted') : t('volume_level', {'level': volume.level}),
+          icon: volume.isMuted ? AppIcons.muted : AppIcons.volume,
+          subject: 'volume',
+          duration: duration,
+        )
+      : newSilenceToast(),
 );
 
 /// Turns the sound of what plays off or on, and says so.
 void toggleMute(Services services, QueuePlayer player) {
   player.toggleMute();
-  _showVolume(services, player);
+  _showTurned(services, player);
 }
 
 /// Makes what plays louder, or quieter with less than none, and says how loud it is now.
 void turnVolume(Services services, QueuePlayer player, {required int steps}) {
   player.setLevel(player.playback.volume.value.level + steps * volumeStep);
-  _showVolume(services, player);
+  _showTurned(services, player);
 }
 
-void _showVolume(Services services, QueuePlayer player) =>
-    services.toasts.show(newVolumeToast(player.playback.volume.value, duration: signDuration));
+void _showTurned(Services services, QueuePlayer player) =>
+    tellVolume(services, player.playback.volume.value, duration: signDuration);
 
 IconData volumeIcon(PlaybackVolume volume) => volume.factor > 0 ? AppIcons.volume : AppIcons.muted;
 

@@ -552,6 +552,7 @@
   "no_hdr": "This {device} doesn't show HDR",
   "no_hdr_on_computer": "This version shows HDR in normal brightness",
   "no_preference": "No preference",
+  "no_sound_output": "No speakers or headphones found. The sound comes by itself once there are some",
   "not_in_library": "Not in your library",
   "not_on_server": "Not on your server",
   "not_passed_on": "Not passed on",

@@ -81,6 +81,65 @@ void main() {
 
       expect(await ending.timeout(const Duration(seconds: 10)), isA<PlayerEnded>());
     });
+
+    group('that comes later', () {
+      late File outputs;
+      late MpvPlayer sut;
+      setUp(() async {
+        final folder = await Directory.systemTemp.createTemp('sound');
+        addTearDown(() => folder.delete(recursive: true));
+        // ALSA reads this again whenever it has changed.
+        outputs = File('${folder.path}/outputs')..writeAsStringSync('');
+        final setVariable = cLibrary
+            .lookupFunction<
+              Int Function(Pointer<Uint8>, Pointer<Uint8>, Int),
+              int Function(Pointer<Uint8>, Pointer<Uint8>, int)
+            >('setenv');
+        withText('ALSA_CONFIG_PATH', (name) => withText(outputs.path, (path) => setVariable(name, path, 1)));
+        sut = MpvPlayer(
+          await open(const {'ao': 'alsa', 'audio-device': 'alsa/later'}),
+          screen: _NoScreen(),
+          logger: MemoryLogger(),
+          findSoundOutputs: () async => {if (outputs.lengthSync() > 0) 'later'},
+        );
+      });
+
+      Future<PlayerSession> play({required Duration from}) async {
+        final session = await sut.open(Uri.file('${videos.path}/film.mkv'));
+        addTearDown(session.close);
+        await session.prepare(start: from);
+        await session.play();
+        return session;
+      }
+
+      Future<void> waitFor({required bool isThere}) async {
+        final watch = Stopwatch()..start();
+        while (sut.sound.isThere.value != isThere) {
+          expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
+
+      test('says so, and has sound in the middle of a film', () async {
+        expect(sut.sound.isThere.value, isTrue, reason: 'nobody has looked yet');
+        await play(from: Duration.zero);
+        await waitFor(isThere: false);
+
+        outputs.writeAsStringSync('pcm.later { type null }');
+
+        await waitFor(isThere: true);
+      });
+
+      test('comes to its end all the same when that is near', () async {
+        final session = await play(from: const Duration(seconds: 17));
+        final ending = session.events.first;
+        await waitFor(isThere: false);
+
+        outputs.writeAsStringSync('pcm.later { type null }');
+
+        expect(await ending.timeout(const Duration(seconds: 10)), isA<PlayerEnded>());
+      });
+    });
   });
 
   test('mpv fills all it is given to draw in, because the app gives that the right shape', () async {

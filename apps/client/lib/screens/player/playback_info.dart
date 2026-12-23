@@ -103,6 +103,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
               state,
               conversion,
               _shown,
+              hasSoundOutput: ServicesScope.of(context).platform.hasSoundOutput?.value ?? true,
               decoder: _decoder,
               measuredBitrate: _measuredBitrate,
             ))
@@ -132,6 +133,7 @@ List<(String label, String value)> describePlayback(
   PlaybackState state,
   TranscodingInfo? conversion,
   ShownRange? shown, {
+  bool hasSoundOutput = true,
   PictureDecoder? decoder,
   int? measuredBitrate,
 }) {
@@ -177,6 +179,7 @@ List<(String label, String value)> describePlayback(
         audio?.channelLayout,
         if (audio?.sampleRate case final int rate) '${formatShort(rate / 1000)} kHz',
         if (audio?.bitRate case final int bitrate) formatBitrate(bitrate),
+        if (!hasSoundOutput) t('no_sound_output'),
       ],
     ),
     (t('subtitles'), [state.subtitleStream?.displayTitle]),

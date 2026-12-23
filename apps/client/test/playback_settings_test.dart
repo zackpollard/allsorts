@@ -99,6 +99,9 @@ void main() {
       ]) {
         expect(describePlayback(const PlaybackState(), null, null, decoder: decoder), [('Decoded by', words)]);
       }
+      final [(label, words)] = describePlayback(const PlaybackState(), null, null, hasSoundOutput: false);
+      expect(label, 'Audio');
+      expect(words, startsWith('No speakers or headphones found'));
       await ctx.finish();
     });
 

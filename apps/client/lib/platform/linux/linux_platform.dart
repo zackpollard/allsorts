@@ -12,6 +12,7 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import 'mpv_library.dart';
+import 'sound_outputs.dart';
 import 'video_texture.dart';
 
 class LinuxPlatform extends ComputerPlatform {
@@ -24,7 +25,9 @@ class LinuxPlatform extends ComputerPlatform {
     required Logger logger,
   }) : _texture = texture,
        capabilities = mpvCapabilities(mpv?.abilities ?? ComputerPlatform.withoutPlayer),
-       _player = mpv == null ? null : MpvPlayer(mpv, screen: texture, logger: logger);
+       _player = mpv == null
+           ? null
+           : MpvPlayer(mpv, screen: texture, logger: logger, findSoundOutputs: findSoundOutputs);
 
   /// [http] fetches the pictures.
   static Future<LinuxPlatform> load(

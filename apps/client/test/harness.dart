@@ -376,6 +376,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeControls? mediaControls;
 
   @override
+  Observable<bool>? hasSoundOutput;
+
+  @override
   Stream<DiscoveredServer> search() async* {
     for (final server in nearby) {
       yield server;

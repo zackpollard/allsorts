@@ -11,6 +11,7 @@ import '../../../constants.dart';
 import '../../../dev/timing.dart';
 import '../../../picture_area.dart';
 import 'mpv.dart';
+import 'sound_output.dart';
 
 /// Where mpv shows its picture. Each platform has its own.
 abstract interface class MpvScreen {
@@ -69,7 +70,15 @@ const mpvOptions = {
 
 /// libmpv as the player. There is one for as long as the app runs, and each video is a file it is told to play.
 class MpvPlayer implements VideoPlayer {
-  MpvPlayer(this._mpv, {required MpvScreen screen, required Logger logger}) : _screen = screen, _logger = logger {
+  /// [findSoundOutputs] is for a [SoundOutput].
+  MpvPlayer(
+    this._mpv, {
+    required MpvScreen screen,
+    required Logger logger,
+    Future<Set<String>> Function()? findSoundOutputs,
+  }) : _screen = screen,
+       _logger = logger,
+       sound = SoundOutput(_mpv, find: findSoundOutputs) {
     _mpv.onEvent = _onEvent;
     MpvSession._watched.forEach(_mpv.watch);
   }
@@ -78,6 +87,7 @@ class MpvPlayer implements VideoPlayer {
   static const _mostWords = 30;
 
   final Mpv _mpv;
+  final SoundOutput sound;
   final MpvScreen _screen;
   final Logger _logger;
   final _pictureSize = ValueNotifier<Size?>(null);
@@ -101,7 +111,7 @@ class MpvPlayer implements VideoPlayer {
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
     try {
       // Where there is nothing to draw on when a file is loaded, mpv plays its sound only.
-      await (_attaching ??= _screen.attach(_mpv.address));
+      await (_attaching ??= _attach());
     } on PlayerException catch (error) {
       _attaching = null;
       // That is so for every video, whatever the server makes of it.
@@ -111,6 +121,11 @@ class MpvPlayer implements VideoPlayer {
     mark(Moment.answered);
     _forgetPicture();
     return _session = MpvSession._(this, uri, aspectRatio: picture?.aspectRatio, isGrowing: isGrowing);
+  }
+
+  Future<void> _attach() async {
+    await _screen.attach(_mpv.address);
+    sound.watch();
   }
 
   void _forgetPicture() {
@@ -154,6 +169,9 @@ class MpvPlayer implements VideoPlayer {
       case MpvEnded(:final number):
         _tell(event, of: number);
         _file = null;
+      case MpvChanged():
+        sound.onChange(event);
+        _tell(event, of: _file);
       case _:
         _tell(event, of: _file);
     }

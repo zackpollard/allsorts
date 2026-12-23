@@ -10,6 +10,7 @@ import 'computer.dart';
 import 'computer_sleep.dart';
 import 'disk_pictures.dart';
 import 'lan_discovery.dart';
+import 'mpv/mpv_player.dart';
 import 'playlist_relay.dart';
 import 'window_full_screen.dart';
 
@@ -70,6 +71,12 @@ abstract class ComputerPlatform implements ClientPlatform {
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => DiskPictures(Directory('${_cache.path}/pictures'), http: _http, now: now, addressesOf: addressesOf);
+
+  @override
+  Observable<bool>? get hasSoundOutput => switch (player) {
+    MpvPlayer(:final sound) => sound.isThere,
+    _ => null,
+  };
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();
