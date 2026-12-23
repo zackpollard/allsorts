@@ -278,6 +278,10 @@ class Playback {
   bool _areSubtitlesDrawnIn = false;
   Timer? _subtitleTurn;
 
+  /// Goes up whenever other subtitles are to be shown, or the same ones in another look. What was asked for before that
+  /// comes too late.
+  int _subtitleChanges = 0;
+
   /// The position whose subtitles are on screen.
   Duration _shownAt = Duration.zero;
 
@@ -1604,6 +1608,7 @@ class Playback {
       state.value.subtitleStreams.any((stream) => stream.index == index && test(stream));
 
   void _clearSubtitles() {
+    _subtitleChanges++;
     _subtitleTurn?.cancel();
     _subtitles = null;
     _secondSubtitles = null;
@@ -1615,10 +1620,10 @@ class Playback {
 
   Future<void> _loadSubtitles() async {
     _clearSubtitles();
-    final attempt = _attempt;
+    final change = _subtitleChanges;
     final PlaybackState(:item, :source, subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     bool isWanted() =>
-        attempt == _attempt && first == state.value.subtitleIndex && second == state.value.secondSubtitleIndex;
+        change == _subtitleChanges && first == state.value.subtitleIndex && second == state.value.secondSubtitleIndex;
     Future<void> load<T>(Future<T> Function() ask, void Function(T loaded) keep) async {
       final loaded = await _untilReady(ask, isWanted: isWanted);
       if (isWanted()) {

@@ -171,6 +171,32 @@ void main() {
     expect((ctx.sut.styledSubtitles.value, ctx.sut.subtitle.value.main.text), (null, 'Hej'));
   });
 
+  for (final (name, part) in [('lines', '/Subtitles/'), ('fonts', '/Attachments/')]) {
+    test('keeps the look of the person when the $name of the other one only come in after it was chosen', () async {
+      final look = Observable(SubtitleLook.asMade);
+      final ctx = await newPlaying(
+        look: look,
+        attachments: [_newAttachment(1, 'first.ttf')],
+        fonts: {1: newFont(family: 'First')},
+      );
+      final hold = Completer<void>();
+      ctx.files.hold = (path) => path.contains(part) ? hold.future : null;
+      unawaited(ctx.sut.selectSubtitle(_styled));
+      await ctx.settle();
+
+      look.value = SubtitleLook.own;
+      await ctx.settle();
+      hold.complete();
+      await ctx.settle();
+
+      expect((ctx.sut.styledSubtitles.value, ctx.sut.subtitle.value.main.text), (null, 'Hej'));
+
+      look.value = SubtitleLook.asMade;
+      await ctx.settle();
+      expect((ctx.sut.styledSubtitles.value != null, ctx.sut.subtitle.value.isEmpty), (true, true));
+    });
+  }
+
   test('has a second language at the top, away from what the file has at the bottom', () async {
     final ctx = await newPlaying();
     await show(ctx);
