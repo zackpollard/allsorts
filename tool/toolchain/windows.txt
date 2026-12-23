@@ -1,0 +1,5 @@
+# What tool/build_windows.ps1 fetches, and what each file has to be: name, version, SHA-256, address.
+# Flutter is the version in tool/env.sh.
+flutter 3.50.4 e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2 https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip
+git 2.56.1.2 e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28 https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip
+innosetup 7.1.1 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0 https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
