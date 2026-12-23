@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Builds the package that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
-# The version is the one in the manifest. It lands in .toolchain/release/allsorts-<version>.tpk; publishing it is a step of its own.
+# Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
+# The version is the one in the manifest. They land in .toolchain/release: allsorts-<version>.tpk for Samsung TVs, and with
+# ANDROID_KEYS, which tool/build_android.sh explains, allsorts-<version>.apk for Android TV. Publishing is a step of its own.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}
 folder=$root/.toolchain/release
-export FLUTTER_TIZEN_ROOT TIZEN_IMAGE=$tizen_image
+export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT TIZEN_IMAGE=$tizen_image ANDROID_IMAGE=$android_image
 unset DEV_BRIDGE
 
 rm -rf "$folder"
@@ -18,17 +19,43 @@ PLACE=/build/allsorts "$folder/code/tool/build_tizen.sh"
 package=$folder/allsorts-$version.tpk
 cp "$folder"/code/apps/client/build/tizen/tpk/*.tpk "$package"
 
-# Nothing from the PC it was built on belongs in there.
-mkdir "$folder/opened" && unzip -q "$package" -d "$folder/opened"
-person=$(id -un)
-wide=$(sed "s/./&\\\\x00/g" <<<"/$person/")
-if grep -rlaE "/$person/|$root|$FLUTTER_TIZEN_ROOT|192\.168\.[0-9]+\.[0-9]+" "$folder/opened" || grep -rlaP "$wide" "$folder/opened"; then
-  echo "The files above name this PC or its network"
-  exit 1
-fi
+# Nothing from the PC it was built on belongs in there. Prints what is inside.
+open_package() {
+  local package=$1 opened=$folder/opened
+  rm -rf "$opened" && mkdir "$opened" && unzip -q "$package" -d "$opened"
+  local person wide
+  person=$(id -un)
+  wide=$(sed "s/./&\\\\x00/g" <<<"/$person/")
+  if grep -rlaE "/$person/|$root|$FLUTTER_TIZEN_ROOT|$OFFICIAL_FLUTTER_ROOT|192\.168\.[0-9]+\.[0-9]+" "$opened" >&2 || grep -rlaP "$wide" "$opened" >&2; then
+    echo "The files above name this PC or its network" >&2
+    return 1
+  fi
+  (cd "$opened" && find . -type f -printf '%P\n')
+}
+
 # The package has what it always had, and nothing that is meant for another device.
-if ! diff "$folder/code/tool/toolchain/package.txt" <(cd "$folder/opened" && find . -type f -printf '%P\n' | LC_ALL=C sort); then
-  echo "The files above are missing in the package (<) or new (>). tool/toolchain/package.txt says what belongs in there"
-  exit 1
+check_content() {
+  local list=tool/toolchain/$1
+  if ! diff "$folder/code/$list" <(LC_ALL=C sort <<<"$2"); then
+    echo "What is above is missing in the package (<) or new (>). $list says what belongs in there"
+    exit 1
+  fi
+}
+
+content=$(open_package "$package")
+check_content package.txt "$content"
+sha256sum "$package"
+
+if [ -z "${ANDROID_KEYS:-}" ]; then
+  echo "Nothing for Android TV, because ANDROID_KEYS is not set"
+  exit
 fi
+"$folder/code/tool/build_android.sh"
+package=$folder/allsorts-$version.apk
+cp "$folder/code/apps/client/build/android/allsorts.apk" "$package"
+# Android's tools choose the names in these two folders. Libraries bring permissions along, so those count as well.
+content=$(open_package "$package" | grep -vE '^(META-INF|res)/')
+permissions=$(docker run --rm -v "$package:/app.apk:ro" "$android_image" bash -c '"$ANDROID_HOME"/build-tools/*/aapt2 dump permissions /app.apk' |
+  sed -nE "s/^uses-permission: name='(android\..*)'.*/\1/p")
+check_content package_android.txt "$content"$'\n'"$permissions"
 sha256sum "$package"

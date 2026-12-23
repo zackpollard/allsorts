@@ -66,3 +66,27 @@ jobs:
             .toolchain/pub-cache
             .toolchain/player
           key: ${{ steps.tools.outputs.cache-primary-key }}
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: tools
+        with:
+          path: |
+            .toolchain/flutter
+            .toolchain/pub-cache
+          key: android-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
+      - run: tool/setup.sh android
+      - run: tool/build_android.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .toolchain/flutter
+            .toolchain/pub-cache
+          key: ${{ steps.tools.outputs.cache-primary-key }}

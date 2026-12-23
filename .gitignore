@@ -5,6 +5,9 @@ build/
 pubspec_overrides.yaml
 *.tpk
 *.p12
+*.apk
+*.jks
+key.properties
 apps/client/tizen/bin/
 apps/client/tizen/obj/
 apps/client/tizen/flutter/ephemeral/

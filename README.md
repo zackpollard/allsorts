@@ -28,9 +28,10 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | --- | --- |
 | Install the pinned toolchain | `tool/setup.sh` |
 | Check everything | `tool/check.sh` |
-| Build the TV app | `tool/build_tizen.sh` |
-| Build the package for a release | `tool/release.sh` |
+| Build the app for Samsung TVs | `tool/build_tizen.sh` |
+| Build the packages for a release | `tool/release.sh` |
 | Build the app for Linux, with a player of its own | `tool/build_linux.sh` |
+| Build the app for Android TV, which cannot play anything yet | `tool/build_android.sh` |
 | Try a real player with real videos | `tool/test_players.sh` |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs the pinned toolchain. Safe to run again. With "check" only what tool/check.sh needs, and with "linux" only what
-# tool/build_linux.sh does.
+# Installs the pinned toolchain. Safe to run again. With "check" only what tool/check.sh needs, with "linux" only what
+# tool/build_linux.sh does, and with "android" only what tool/build_android.sh does.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 part=${1:-all}
@@ -15,20 +15,26 @@ fetch() {
   fi
 }
 
-if [ "$part" != linux ]; then
+needs() { [ "$part" = all ] || [ "$part" = "$1" ]; }
+
+if needs check; then
   fetch https://github.com/flutter-tizen/flutter-tizen.git "$flutter_tizen_version" "$flutter_tizen_commit" "$FLUTTER_TIZEN_ROOT"
   "$flutter_tizen" --version
 fi
 fetch https://github.com/flutter/flutter.git "$flutter_version" "$flutter_commit" "$OFFICIAL_FLUTTER_ROOT"
 "$flutter" --version
-if [ "$part" != check ]; then
+if needs linux; then
   "$flutter" precache --linux --no-android --no-ios --no-web
   docker build -t "$linux_image" -f "$root/tool/toolchain/linux.Dockerfile" "$root/tool/toolchain"
+fi
+if needs android; then
+  "$flutter" precache --android --no-linux --no-ios --no-web
+  docker build -t "$android_image" -f "$root/tool/toolchain/android.Dockerfile" "$root/tool/toolchain"
 fi
 if [ "$part" = all ]; then
   docker build -t "$tizen_image" "$root/tool/toolchain"
 fi
-if [ "$part" != linux ]; then
+if needs check; then
   for package in packages/jellyfin_api packages/core; do (cd "$root/$package" && "$dart" pub get --enforce-lockfile); done
   (cd "$root/apps/client" && "$flutter_tizen" pub get --enforce-lockfile)
 fi
