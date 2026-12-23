@@ -111,6 +111,17 @@ class _DeskTextState extends State<DeskText> {
     super.initState();
     // Whatever had it before may have listened to its keys, and Flutter's text field would leave that as it is.
     widget.focusNode?.onKeyEvent = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeOver());
+  }
+
+  /// Flutter makes a field ready when it gets the focus, and so does everything that asks for [DeskText.inUse]. One that
+  /// has it from the page before would show no cursor, and no letter would arrive.
+  void _takeOver() {
+    if (mounted && (widget.focusNode?.hasPrimaryFocus ?? false)) {
+      widget.focusNode!.unfocus();
+      FocusManager.instance.applyFocusChangesIfNeeded();
+      widget.focusNode!.requestFocus();
+    }
   }
 
   @override

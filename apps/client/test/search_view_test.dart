@@ -7,6 +7,7 @@ import 'package:client/constants.dart';
 import 'package:client/scope.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/search_view.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -206,6 +207,19 @@ void main() {
       expect(find.text('Nothing found for "ab"'), findsOneWidget);
       await ctx.press([down]);
       expect(DeskText.inUse, isNotNull);
+      await ctx.finish();
+    });
+
+    testWidgets('takes letters after another page that had the keys', variant: desks, (tester) async {
+      final ctx = await openAtDesk(tester);
+      for (final place in [Place.settings, Place.search]) {
+        ctx.session.places.add(place);
+        await ctx.settle();
+      }
+
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      await ctx.type('a');
+      expect(titles(tester), ['Films', 'People']);
       await ctx.finish();
     });
 

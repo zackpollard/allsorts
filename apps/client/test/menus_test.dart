@@ -49,6 +49,17 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('offer to paste into the search right after another page', (tester) async {
+    final (ctx, menus) = await start(tester);
+    for (final place in [MenuChoice.settings, MenuChoice.search]) {
+      menus.sink.add(place);
+      await ctx.settle();
+    }
+
+    expect(menus.offered, {..._zooms, ..._places, ..._always});
+    await ctx.finish();
+  });
+
   testWidgets('change how large everything is', (tester) async {
     final (ctx, menus) = await start(tester);
     int zoom() => ctx.services.preferences.zoom.value;
