@@ -1,15 +1,18 @@
 import 'package:client/constants.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'music_server.dart';
+import 'test_mouse.dart';
 
 const _commands = [
   'SetVolume',
@@ -61,7 +64,7 @@ Map<String, Object?> _newPlaying(int number) => {
 };
 
 void main() {
-  Future<TestContext> newContext(WidgetTester tester, {List<Object>? devices}) async {
+  Future<TestContext> newContext(WidgetTester tester, {List<Object>? devices, Size? window}) async {
     final ctx = TestContext(tester, {
       'GET /Sessions': devices ?? [_newDevice()],
       'POST /Sessions/s2/Playing': 204,
@@ -77,7 +80,7 @@ void main() {
         ),
       'POST /UserFavoriteItems/m3': {'IsFavorite': true},
     });
-    await ctx.start();
+    await ctx.start(window: window);
     return ctx;
   }
 
@@ -474,6 +477,20 @@ void main() {
 
       await ctx.back();
       expect(find.text('Send a message'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('lend it clicks as well', (tester) async {
+      final ctx = await newContext(tester, window: const Size(1280, 800));
+      await control(ctx);
+      await ctx.press([down, down, right, right, right, select]);
+      await ctx.press([down, select]);
+      final mouse = TestMouse(ctx);
+
+      await mouse.click(find.byIcon(AppIcons.arrowUp));
+      await mouse.click(find.byIcon(AppIcons.check).last, button: kSecondaryButton);
+
+      expect(commandsTo(ctx).map((body) => (body! as Map<String, Object?>)['Name']), ['MoveUp', 'Back']);
       await ctx.finish();
     });
 

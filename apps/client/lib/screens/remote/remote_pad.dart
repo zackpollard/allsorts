@@ -4,8 +4,10 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/option_menu.dart';
+import '../../components/pressable.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/mouse.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -67,11 +69,13 @@ class _RemotePadState extends State<_RemotePad> {
     _isSending = false;
   }
 
+  void _goBackThere() => unawaited(_send(RemoteButton.back));
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     isAutofocused: true,
     onPress: _onPress,
-    onHold: () => unawaited(_send(RemoteButton.back)),
+    onHold: _goBackThere,
     child: Column(
       children: [
         Padding(
@@ -98,7 +102,7 @@ class _RemotePadState extends State<_RemotePad> {
 
   Widget _key(RemoteButton button, IconData icon) {
     final isPressed = button == _pressed;
-    return Container(
+    final key = Container(
       width: 84,
       height: 84,
       margin: const EdgeInsets.all(5),
@@ -108,5 +112,8 @@ class _RemotePadState extends State<_RemotePad> {
       ),
       child: Icon(icon, size: 40, color: isPressed ? Palette.onFocus : Palette.text),
     );
+    return Mouse.of(context) == null
+        ? key
+        : Pressable(onPress: () => unawaited(_send(button)), onHold: _goBackThere, child: key);
   }
 }
