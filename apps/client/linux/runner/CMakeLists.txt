@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(runner LANGUAGES C CXX)
 
+# GTK brings this one too. It finds the functions of the graphics driver.
+pkg_check_modules(EPOXY REQUIRED IMPORTED_TARGET epoxy)
+
 # How Wayland is asked to leave the screen on. GTK links the library already, and this makes the few lines that go with it.
 pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
 pkg_get_variable(WAYLAND_PROTOCOLS wayland-protocols pkgdatadir)
@@ -18,6 +21,7 @@ add_executable(${BINARY_NAME}
   "device.cc"
   "full_screen.cc"
   "screen_keeper.cc"
+  "video_texture.cc"
   "window_place.cc"
   "${CMAKE_CURRENT_BINARY_DIR}/idle-inhibit.c"
   "${CMAKE_CURRENT_BINARY_DIR}/idle-inhibit.h"
@@ -26,5 +30,6 @@ add_executable(${BINARY_NAME}
 apply_standard_settings(${BINARY_NAME})
 target_compile_definitions(${BINARY_NAME} PRIVATE
   APPLICATION_ID="${APPLICATION_ID}" APPLICATION_NAME="${APPLICATION_NAME}")
-target_link_libraries(${BINARY_NAME} PRIVATE flutter PkgConfig::GTK PkgConfig::WAYLAND)
-target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(${BINARY_NAME} PRIVATE flutter PkgConfig::GTK PkgConfig::EPOXY PkgConfig::WAYLAND)
+target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}"
+  "${CMAKE_SOURCE_DIR}/../../../third_party/mpv")

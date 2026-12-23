@@ -3,3 +3,4 @@
 | Folder | From | Changed by us |
 | --- | --- | --- |
 | `video_player_videohole` | [flutter-tizen/plugins](https://github.com/flutter-tizen/plugins/tree/master/packages/video_player_videohole), version 0.6.3 at commit `03fdad4ef7`, without its example | The player options `prebufferMs` and `rebufferMs`. A position that cannot be read is an error instead of 0. An interruption is an error too. Every player is called on a thread of its own (`player_line.dart`), so that nothing on the screen waits for it. A call that takes long is reported |
+| `mpv` | [mpv-player/mpv](https://github.com/mpv-player/mpv/tree/v0.42.0/include/mpv), version 0.42.0. Only the three headers that the window for Linux is built with, which have the ISC licence | Nothing |

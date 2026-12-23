@@ -16,6 +16,7 @@ void main() {
   late Directory home;
   late List<MethodCall> calls;
   PlatformException? refusal;
+  Future<LinuxPlatform> load() => LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
   setUp(() {
     home = Directory.systemTemp.createTempSync('linux');
     calls = [];
@@ -36,7 +37,7 @@ void main() {
 
   group('LinuxPlatform', () {
     test('keeps what it knows in the folders of the system, closed to other people', () async {
-      final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient());
+      final sut = await load();
       await sut.store.write('token', 'secret');
 
       final settings = File('${home.path}/data/app/settings.json');
@@ -124,9 +125,10 @@ void main() {
     }
   });
 
-  testWidgets('plays nothing yet, and says so', (tester) async {
-    final sut = await tester.runAsync(() => LinuxPlatform.load(MemoryLogger(), http: HttpClient()));
+  test('says that nothing plays where there is no mpv', () async {
+    final sut = await load();
 
-    await expectLater(sut!.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
+    await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
+    expect(sut.capabilities.video, isNotEmpty, reason: 'the server is asked all the same');
   });
 }

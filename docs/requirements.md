@@ -995,7 +995,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When the client cannot start, it says so, with the reason, its version and what it knows about the device, so that a photo of the page tells enough. "Try again" starts over, and Back leaves the client. The page needs nothing that may be what failed: no texts from a file, no settings, no answers of the device.
 - A device that does not answer within 30 seconds counts as failed. A sign that it is still starting is there after half a second.
 - A page that cannot be shown says so, and Back leaves it. Anything smaller that cannot be shown leaves a sign in its place, and the rest of the page works.
-- A version for a new kind of device that has no player yet says that it cannot play anything, and not that something is wrong with the title or the server.
+- Where the player itself does not start, as in an installation with parts missing, the client says that nothing can play, and not that something is wrong with the title or the server.
 
 **Check:** make the device refuse to name its folder for settings in a test build, and see the page. Let it work again, and start with "Try again".
 

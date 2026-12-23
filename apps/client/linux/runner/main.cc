@@ -1,11 +1,13 @@
 #include <flutter_linux/flutter_linux.h>
 #include <unistd.h>
 
+#include <clocale>
 #include <memory>
 
 #include "device.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "full_screen.h"
+#include "video_texture.h"
 #include "window_place.h"
 
 namespace {
@@ -20,6 +22,7 @@ struct App {
   std::unique_ptr<WindowPlace> place;
   std::unique_ptr<Device> device;
   std::unique_ptr<FullScreen> full_screen;
+  std::unique_ptr<VideoTexture> video;
   bool is_closing = false;
   bool is_wanted_again = false;
 };
@@ -62,6 +65,9 @@ void open_window(GtkApplication* application, App* app) {
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   app->device = std::make_unique<Device>(view, app->window);
   app->full_screen = std::make_unique<FullScreen>(view, app->window);
+  // GTK writes numbers the way the desktop does, and mpv does not start where that is with a comma.
+  setlocale(LC_NUMERIC, "C");
+  app->video = std::make_unique<VideoTexture>(view);
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 

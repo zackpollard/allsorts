@@ -4,7 +4,7 @@ import 'harness.dart';
 import 'music_server.dart';
 
 void main() {
-  const reason = "This version of Allsorts can't play anything yet";
+  const reason = "Nothing can play, because the player of Allsorts didn't start. Installing Allsorts again may help";
 
   testWidgets('a film says that there is no player, and Back leaves it', (tester) async {
     final film = newFilm(1);

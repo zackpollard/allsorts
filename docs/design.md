@@ -224,6 +224,21 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 - **Settings** are in `$XDG_DATA_HOME/<ID of the app>`, and pictures in `$XDG_CACHE_HOME/<ID of the app>`. Both folders are closed to other people on the computer, because the settings hold the sign-ins. The development version has an ID of its own, so it never touches those of the real one.
 - **Pages open in the browser** through GTK. It is asked without naming our window: with one it says yes before it has looked whether there is a browser.
 
+### The player on a computer
+
+Films, channels and music play through libmpv. What it does for Linux it can do for Windows and the Mac too, so `platform/shared/mpv` knows nothing of the system: it is told which library to load and where to draw (`MpvScreen`).
+
+- **Nothing waits for it.** Loading and starting it happens on a thread of its own, and every question is one that mpv answers later. So a server that hangs never stops the interface, and closing a video takes effect at once.
+- **There is one player for as long as the app runs.** Each video is a file it is told to play. What the app wants of it, such as the speed or the place to begin at, goes along with the file, so nothing of the last video is left. A film that is resumed is opened at its place and never shows its beginning.
+- **It has nothing of its own.** No settings that someone made for their own mpv, no keys, no window, no scripts. Scripts would even end the app: Flutter's library takes over how Lua reports errors ([flutter/flutter#196402](https://github.com/flutter/flutter/issues/196402)).
+- **The picture is a texture of Flutter**, which `video_texture.cc` fills on a thread of its own. mpv draws straight into the memory that Flutter shows, in the size it has on the screen, and nothing is copied. Drawing stops while nobody can see it, and the sound goes on.
+- **The graphics chip decodes** where the driver of the system can (VA-API), and otherwise the processor does. It is the same chip that draws, so this works on Wayland and on X11.
+- **HDR is made ordinary by mpv**, because a texture has no more than ordinary colours. For real HDR the video has to be a surface below the app, which then takes the place of the texture and changes nothing else.
+- **Dolby Vision without another picture inside goes to the server.** Drawn this way, mpv shows it in green and purple.
+- What it can play is what this mpv was built with. It is asked, and nothing is assumed.
+- What it says goes to our log, up to 30 lines for each video and without the keys in addresses.
+- `tool/test_players.sh` has a real mpv play short videos and checks everything the rest of the app counts on. Any other player can go through the same (`test/players/player_promises.dart`).
+
 ### Subtitles
 
 Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
@@ -393,7 +408,7 @@ HDR and live TV were checked the same day, with the whole app and, for the kinds
 
 Not yet checked: how surround sound is output; the number and media keys of the real remote; standby and Art Mode; films longer than a few minutes; large libraries; any other TV.
 
-The first version for Linux was tried on 23 December 2026, on screens that exist only in memory. It has no player yet.
+The first version for Linux was tried on 23 December 2026, on screens that exist only in memory.
 
 | Check | Result |
 | --- | --- |
