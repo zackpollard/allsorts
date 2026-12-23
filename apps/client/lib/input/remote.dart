@@ -117,7 +117,8 @@ class RemoteArea extends StatefulWidget {
   /// Returns whether the press was used. Unused presses go to the area around this one.
   final bool Function(RemotePress press) onPress;
 
-  /// Called when select is held down. With this, select itself counts only once it is let go.
+  /// Called when select is held down, and for the menu key that some remotes and keyboards have. With this, select itself
+  /// counts only once it is let go.
   final VoidCallback? onHold;
   final Widget child;
   final FocusNode? focusNode;
@@ -194,6 +195,13 @@ class _RemoteAreaState extends State<RemoteArea> {
 
     if (key == RemoteKey.select && widget.onHold != null) {
       return _select(event);
+    }
+
+    if (event.logicalKey == LogicalKeyboardKey.contextMenu && widget.onHold != null) {
+      if (event is KeyDownEvent) {
+        widget.onHold!();
+      }
+      return true;
     }
 
     if (event is KeyUpEvent) {

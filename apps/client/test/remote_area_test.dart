@@ -57,4 +57,35 @@ void main() {
 
     expect(typed, ['7', '0']);
   });
+
+  testWidgets('the menu key is what holding select is', (tester) async {
+    final pressed = <String>[];
+    Future<void> pumpHold({VoidCallback? onHold}) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: RemoteArea(
+            isAutofocused: true,
+            onPress: (press) {
+              pressed.add(press.key.name);
+              return true;
+            },
+            onHold: onHold,
+            child: const SizedBox(),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pumpHold(onHold: () => pressed.add('hold'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.contextMenu);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.contextMenu);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.contextMenu);
+    expect(pressed, ['hold']);
+
+    await pumpHold();
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu), isFalse);
+    expect(pressed, ['hold']);
+  });
 }
