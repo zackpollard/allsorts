@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../constants.dart';
 import '../platform.dart';
 
 /// Pictures in a folder of their own, so that they are there at once the next time the app starts. The ones nobody has
@@ -19,7 +22,9 @@ class DiskPictures implements PictureStore {
     required KnownAddresses? Function(String serverId) addressesOf,
     this.limit = 200 << 20,
     this.tidyDelay = _tidyDelay,
-  }) : _http = http,
+    Duration patience = pictureLimit,
+  }) : _patience = patience,
+       _http = http,
        _now = now,
        _addressesOf = addressesOf;
 
@@ -31,6 +36,7 @@ class DiskPictures implements PictureStore {
 
   final Directory _folder;
   final HttpClient _http;
+  final Duration _patience;
   final DateTime Function() _now;
   final KnownAddresses? Function(String serverId) _addressesOf;
 
@@ -125,17 +131,23 @@ class DiskPictures implements PictureStore {
 
   Future<Uint8List> _fetch(Uri uri) async {
     try {
-      final response = await (await _http.getUrl(uri)).close();
+      final request = await _http.getUrl(uri);
+      final silence = Timer(_patience, request.abort);
+      final response = await request.close().whenComplete(silence.cancel);
+      final bytes = BytesBuilder(copy: false);
+      // Not a limit for all of it, because a large one takes long on a slow line.
+      await response.timeout(_patience).forEach(bytes.add);
       if (response.statusCode == HttpStatus.ok) {
-        return await consolidateHttpClientResponseBytes(response);
+        return bytes.takeBytes();
       }
 
-      await response.drain<void>();
       throw ApiException.fromStatus(response.statusCode, uri.path) is ServerUnreachable
           ? ServerUnreachable('${response.statusCode} for a picture')
           : NetworkImageLoadException(statusCode: response.statusCode, uri: uri);
     } on IOException catch (error) {
       throw ServerUnreachable('$error');
+    } on TimeoutException {
+      throw const ServerUnreachable('The rest of a picture never came');
     }
   }
 

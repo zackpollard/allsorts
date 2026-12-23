@@ -47,7 +47,8 @@ const titleRefresh = Duration(seconds: 30);
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 
-/// How long a picture for the whole screen may take to come. After that the connection is taken for lost.
+/// How long a picture for the whole screen may take to come, and how long nothing may come of any other one. After that
+/// the connection is taken for lost.
 const pictureLimit = Duration(seconds: 30);
 const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);

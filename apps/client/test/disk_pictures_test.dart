@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/shared/disk_pictures.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -56,7 +58,12 @@ void main() {
     folder.deleteSync(recursive: true);
   });
 
-  DiskPictures newSut({int limit = 10000, DateTime Function()? at, KnownAddresses? addresses}) {
+  DiskPictures newSut({
+    int limit = 10000,
+    DateTime Function()? at,
+    KnownAddresses? addresses,
+    Duration patience = pictureLimit,
+  }) {
     final sut = DiskPictures(
       folder,
       http: http,
@@ -64,6 +71,7 @@ void main() {
       addressesOf: (_) => addresses,
       limit: limit,
       tidyDelay: Duration.zero,
+      patience: patience,
     );
     suts.add(sut);
     return sut;
@@ -134,6 +142,48 @@ void main() {
     await settle();
 
     expect(files(), isEmpty);
+  });
+
+  group('gives up on a line that has died', () {
+    const patience = Duration(milliseconds: 100);
+    late ServerSocket others;
+    late Completer<void> isHungUp;
+    setUp(() async {
+      isHungUp = Completer();
+      others = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    });
+    tearDown(() => others.close());
+
+    Future<Uint8List> loadFrom(void Function(Socket line) answer) {
+      others.listen((line) {
+        line.done.ignore();
+        line.listen((_) => answer(line), onDone: isHungUp.complete);
+      });
+      return newSut(patience: patience).load(Uri.parse('http://127.0.0.1:${others.port}/a'), serverId: 's');
+    }
+
+    for (final (name, answer) in [
+      ('before anything came', ''),
+      ('in the middle of one', 'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nshort'),
+    ]) {
+      test(name, () async {
+        await expectLater(loadFrom((line) => line.write(answer)), throwsA(isA<ServerUnreachable>()));
+
+        await isHungUp.future.timeout(const Duration(seconds: 5));
+      });
+    }
+
+    test('but not on one that is slow', () async {
+      final picture = loadFrom((line) async {
+        line.write('HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n');
+        for (var i = 0; i < 5; i++) {
+          await Future<void>.delayed(patience ~/ 2);
+          line.write('$i');
+        }
+      });
+
+      expect(await picture, hasLength(5));
+    });
   });
 
   test('goes past a file that was cut off when the power went', () async {
