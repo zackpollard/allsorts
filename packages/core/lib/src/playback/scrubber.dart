@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import '../accounts/profile.dart';
 import '../constants.dart';
 import '../observable.dart';
@@ -44,7 +46,7 @@ class Scrubber {
     final from = target.value ?? playback.position.value;
     final place = from + (isRepeat ? _speedUp(skip, length) : skip) * direction;
     _isAtLive = playback.isComingIn && direction > 0 && last - place <= liveLag;
-    _mark(_isAtLive ? last : _clamp(place, last), delay: isRepeat ? heldScrubDelay : scrubDelay);
+    _mark(_isAtLive ? last : _clamp(place, last), delay: isRepeat ? heldScrubDelay : _rest);
   }
 
   /// Goes to where the next chapter starts, or with -1 this one, and then the one before.
@@ -61,9 +63,11 @@ class Scrubber {
         : chapters.where((chapter) => chapter.start < from - margin).lastOrNull?.start ?? Duration.zero;
     if (place != null) {
       _isAtLive = false;
-      _mark(place, delay: scrubDelay);
+      _mark(place, delay: _rest);
     }
   }
+
+  Duration get _rest => _player.playback.state.value.method == PlayMethod.directPlay ? fileScrubDelay : scrubDelay;
 
   void _mark(Duration place, {required Duration delay}) {
     final playback = _player.playback;

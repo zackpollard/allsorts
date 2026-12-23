@@ -423,8 +423,9 @@ const usableSpeed = 0.7;
 const defaultSkipForward = Duration(seconds: 30);
 const defaultSkipBack = Duration(seconds: 10);
 
-/// How long the hand has to rest before the video follows the mark on the timeline. After holding the key
-/// someone is still looking for the place.
+/// How long the hand has to rest before the video follows the mark on the timeline. A file is there in a moment, but what
+/// the server converts starts anew for every jump. After holding the key someone is still looking for the place.
+const fileScrubDelay = Duration(milliseconds: 400);
 const scrubDelay = Duration(milliseconds: 700);
 const heldScrubDelay = Duration(milliseconds: 1500);
 

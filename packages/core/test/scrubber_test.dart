@@ -42,6 +42,35 @@ void main() {
     expect(sut.target.value, isNull);
   });
 
+  for (final (name, delivery, rest) in [
+    ('a file soon, because it is there in a moment', null, fileScrubDelay),
+    ('what the server converts later, because it starts anew for every jump', Delivery.converted, scrubDelay),
+  ]) {
+    test('moves $name', () async {
+      if (delivery != null) {
+        ctx.server.answers['POST /Items/e1/PlaybackInfo'] = {
+          'PlaySessionId': 'e1',
+          'MediaSources': [
+            {
+              ...(newItem('e1')['MediaSources']! as List).first as Map<String, Object?>,
+              'TranscodingUrl': '/videos/e1/master.m3u8',
+            },
+          ],
+        };
+        await ctx.sut.playback.selectDelivery(delivery);
+        await pumpEventQueue();
+      }
+      ctx.player.current.log.clear();
+      timers.run(() => sut.move(1));
+
+      await timers.elapse(rest - const Duration(milliseconds: 1));
+      expect(ctx.player.current.log, isEmpty);
+      await timers.elapse(const Duration(milliseconds: 1));
+
+      expect(ctx.player.current.log, [startsWith('seek')]);
+    });
+  }
+
   group('with chapters', () {
     // The video is at 10:00, in the second chapter.
     setUp(
