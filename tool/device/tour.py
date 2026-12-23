@@ -41,6 +41,8 @@ FRAME = 1000 / 60
 LAUNCH_SECONDS = 120
 # The app looks at its lists again two seconds after something was watched.
 REFRESH_SECONDS = 3
+# When the app closes, the TV goes back to what was on before and loads that. An app opened meanwhile has to share with it.
+SETTLE_SECONDS = 20
 LONG_ROW = 10
 MOST_ROWS = 8
 
@@ -204,7 +206,7 @@ class Tour:
         if is_there():
             last = self.app.do("opening")["process id"]
             self.app.do("leave")
-            time.sleep(REFRESH_SECONDS)
+            time.sleep(SETTLE_SECONDS)
         subprocess.Popen(self.launch, shell=True, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end = time.monotonic() + LAUNCH_SECONDS
         while time.monotonic() < end:
