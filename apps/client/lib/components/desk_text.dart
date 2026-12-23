@@ -68,8 +68,8 @@ class DeskText extends StatefulWidget {
   /// Shows only how long the text is.
   final bool isHidden;
 
-  /// For passwords and PINs. Nothing may learn from it, such as the word suggestions of the device, and on Linux input
-  /// methods for other scripts leave it alone.
+  /// For passwords and PINs. Nothing may learn from it, such as the word suggestions of the device, and on Linux and
+  /// Windows input methods for other scripts leave it alone.
   final bool isPrivate;
 
   /// Something else shows what is typed. The arrows then go straight past it.
@@ -238,7 +238,7 @@ class _DeskTextState extends State<DeskText> {
     rendererIgnoresPointer: true,
     obscureText: widget.isHidden,
     // Otherwise the window of an input method shows in clear what is hidden here, and makes other letters of it. The
-    // engines for Windows and the Mac do not pass this on.
+    // engine for the Mac does not pass this on.
     keyboardType: widget.isPrivate ? TextInputType.visiblePassword : TextInputType.text,
     autocorrect: false,
     enableSuggestions: !widget.isPrivate,

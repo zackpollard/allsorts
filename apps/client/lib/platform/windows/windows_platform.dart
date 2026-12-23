@@ -12,6 +12,7 @@ import '../shared/missing_player.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import 'account_seal.dart';
 import 'closed_files.dart';
+import 'input_methods.dart';
 import 'windows_clock.dart';
 
 class WindowsPlatform extends ComputerPlatform {
@@ -20,6 +21,7 @@ class WindowsPlatform extends ComputerPlatform {
   /// [http] fetches the pictures.
   static Future<WindowsPlatform> load(Logger logger, {required HttpClient http}) async {
     final computer = Computer(logger, close: closeToOthers, writing: utf8.fuse(accountSeal));
+    InputMethods().follow();
     return WindowsPlatform._(computer: computer, files: await computer.openFolders(), http: http);
   }
 

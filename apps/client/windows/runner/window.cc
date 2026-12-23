@@ -117,11 +117,11 @@ void Window::AddFlutter() {
   flutter_ = std::make_unique<flutter::FlutterViewController>(area.right, area.bottom, project);
   flutter::FlutterEngine* engine = flutter_->engine();
   RegisterPlugins(engine);
-  device_ = std::make_unique<Device>(engine->messenger());
+  HWND view = flutter_->view()->GetNativeWindow();
+  device_ = std::make_unique<Device>(engine->messenger(), view);
   full_screen_ = std::make_unique<FullScreen>(engine->messenger(), handle_);
   sleep_ = std::make_unique<SleepWatch>(engine->messenger());
 
-  HWND view = flutter_->view()->GetNativeWindow();
   SetParent(view, handle_);
   SetWindowSubclass(view, pass_commands_on, 0, 0);
   MoveWindow(view, 0, 0, area.right, area.bottom, TRUE);

@@ -1,6 +1,7 @@
 #include "device.h"
 
 #include <flutter/standard_method_codec.h>
+#include <imm.h>
 #include <shellapi.h>
 #include <shlobj_core.h>
 #include <windows.h>
@@ -46,8 +47,8 @@ std::filesystem::path data_folder() {
   return folder;
 }
 
-Device::Device(flutter::BinaryMessenger* messenger)
-    : channel_(messenger, "client/device", &flutter::StandardMethodCodec::GetInstance()) {
+Device::Device(flutter::BinaryMessenger* messenger, HWND view)
+    : view_(view), channel_(messenger, "client/device", &flutter::StandardMethodCodec::GetInstance()) {
   channel_.SetMethodCallHandler([this](const auto& call, auto result) { Answer(call, std::move(result)); });
 }
 
@@ -59,6 +60,11 @@ void Device::Answer(const flutter::MethodCall<flutter::EncodableValue>& call, st
   if (call.method_name() == "keepScreenOn") {
     return screen_.Keep(std::get<bool>(*call.arguments())) ? result->Success()
                                                            : result->Error("failed", "The system does not do it");
+  }
+
+  if (call.method_name() == "allowInputMethods") {
+    ImmAssociateContextEx(view_, nullptr, std::get<bool>(*call.arguments()) ? IACE_DEFAULT : 0);
+    return result->Success();
   }
 
   if (call.method_name() == "open") {
