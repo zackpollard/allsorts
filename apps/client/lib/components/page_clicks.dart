@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/front_screen.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
+import '../input/wheel.dart';
 
 /// Something that fills the screen and has others before and after it, for whoever turns them with the mouse. The
 /// pointer goes away when it rests.
@@ -42,7 +42,6 @@ class _PageClicksState extends State<PageClicks> {
   static const _side = 0.3;
 
   Timer? _rest;
-  double _turned = 0;
 
   @override
   void dispose() {
@@ -71,23 +70,6 @@ class _PageClicksState extends State<PageClicks> {
     widget.onPress(RemotePress(key, isRepeat: false));
   }
 
-  void _onSignal(PointerSignalEvent event) {
-    if (event is PointerScrollEvent) {
-      GestureBinding.instance.pointerSignalResolver.register(
-        event,
-        (event) => _scroll((event as PointerScrollEvent).scrollDelta.dy),
-      );
-    }
-  }
-
-  void _scroll(double by) {
-    _turned = by.sign == _turned.sign ? _turned + by : by;
-    if (_turned.abs() >= wheelNotch) {
-      widget.onTurn(_turned.sign.toInt());
-      _turned = 0;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final mouse = Mouse.of(context);
@@ -98,14 +80,15 @@ class _PageClicksState extends State<PageClicks> {
     return Listener(
       onPointerHover: (_) => _onMove(mouse),
       onPointerDown: (_) => _onMove(mouse),
-      onPointerSignal: _onSignal,
-      onPointerPanZoomUpdate: (event) => _scroll(-event.panDelta.dy),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTapUp: _onClick,
-        onSecondaryTap: widget.onHold,
-        child: widget.child,
+      child: WheelSteps(
+        onStep: widget.onTurn,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapUp: _onClick,
+          onSecondaryTap: widget.onHold,
+          child: widget.child,
+        ),
       ),
     );
   }

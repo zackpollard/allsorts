@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +16,9 @@ class Mouse {
   /// Whether its pointer is on the screen. A key takes it away, and the mouse brings it back.
   final isShown = Observable(true);
 
+  /// Each time it is moved, turned or pressed.
+  final uses = StreamController<void>.broadcast(sync: true);
+
   /// Whether the last thing it did was to scroll. Then it points at what comes under it, and otherwise only at what it
   /// is moved to: a page that opens there has a highlight of its own.
   bool get isScrolling => _isScrolling;
@@ -29,6 +34,7 @@ class Mouse {
   void show({bool isScrolling = false}) {
     _isScrolling = isScrolling;
     isShown.value = true;
+    uses.add(null);
   }
 
   void hide() {
@@ -90,6 +96,7 @@ class _MouseHostState extends State<MouseHost> {
 
     return Listener(
       onPointerDown: _onDown,
+      onPointerMove: (_) => mouse.show(),
       // Some desktops say that it moved when only the window did.
       onPointerHover: (event) => event.delta == Offset.zero ? null : mouse.show(),
       onPointerSignal: (event) {

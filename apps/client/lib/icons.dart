@@ -107,6 +107,8 @@ abstract final class AppIcons {
   static const send = IconData(0xe571, fontFamily: _family, matchTextDirection: true);
   static const message = IconData(0xe3e0, fontFamily: _family);
   static const disconnect = IconData(0xe381, fontFamily: _family);
+  static const fullScreen = IconData(0xe2cb, fontFamily: _family);
+  static const leaveFullScreen = IconData(0xe2cc, fontFamily: _family);
   static const back = IconData(0xe092, fontFamily: _family, matchTextDirection: true);
   static const arrowUp = IconData(0xe356, fontFamily: _family);
   static const arrowDown = IconData(0xe353, fontFamily: _family);

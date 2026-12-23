@@ -21,6 +21,7 @@ class RowAction {
     this.count = 0,
     this.isOn = false,
     this.isIconOnly = false,
+    this.beside,
     this.summons,
   });
 
@@ -43,6 +44,9 @@ class RowAction {
   /// Shows just the icon. The label is still read aloud.
   final bool isIconOnly;
 
+  /// Stands after it, for the mouse alone. Only for those at the other end of the line, see [ButtonRow.trailing].
+  final Widget? beside;
+
   /// Brings the highlight here each time it is a new one, such as the end of the episode before this.
   final Object? summons;
 
@@ -59,6 +63,7 @@ class ButtonRow extends StatefulWidget {
     this.isQuiet = false,
     this.isOpenEnded = false,
     this.pinned = 0,
+    this.trailing = 0,
     this.onHighlight,
     this.onPress,
   });
@@ -75,6 +80,9 @@ class ButtonRow extends StatefulWidget {
 
   /// How many of the first buttons stay in place while the others scroll.
   final int pinned;
+
+  /// How many of the last buttons stay at the other end of the line.
+  final int trailing;
 
   /// Called when another button is highlighted.
   final ValueChanged<int>? onHighlight;
@@ -103,6 +111,8 @@ class _ButtonRowState extends State<ButtonRow> {
   /// What is open, in a row for navigation.
   static RowAction? _openIn(ButtonRow row) =>
       row.isQuiet ? row.actions.where((action) => action.isOn).firstOrNull : null;
+
+  int get _trailingStart => widget.actions.length - widget.trailing;
 
   int get _start => switch (_openIn(widget)) {
     final RowAction open => widget.actions.indexOf(open),
@@ -202,7 +212,7 @@ class _ButtonRowState extends State<ButtonRow> {
 
     // Whoever has gone on from a button that stays in place still wants to see what is open.
     final index = _index < widget.pinned && !_hasFocus ? _start : _index;
-    if (index < widget.pinned) {
+    if (index < widget.pinned || index >= _trailingStart) {
       return;
     }
 
@@ -244,16 +254,21 @@ class _ButtonRowState extends State<ButtonRow> {
       child: _line([
         for (var index = 0; index < pinned; index++) _button(index),
         Flexible(
+          fit: widget.trailing > 0 ? FlexFit.tight : FlexFit.loose,
           child: RowEnds(
             size: 32,
             margin: 0,
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              clipBehavior: pinned > 0 ? Clip.hardEdge : Clip.none,
-              child: _line([for (var index = pinned; index < widget.actions.length; index++) _button(index)]),
+              clipBehavior: pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
+              child: _line([for (var index = pinned; index < _trailingStart; index++) _button(index)]),
             ),
           ),
         ),
+        for (var index = _trailingStart; index < widget.actions.length; index++) ...[
+          _button(index),
+          ?widget.actions[index].beside,
+        ],
       ]),
     );
   }

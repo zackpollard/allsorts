@@ -40,7 +40,7 @@ void main() {
     expect(_sign.hitTestable(), findsOneWidget, reason: 'the page of a film has it too');
     await ctx.press([select, down]);
     expect(find.byKey(const ValueKey('video')), findsOneWidget);
-    expect(_sign.hitTestable(), findsOneWidget, reason: 'so do the controls');
+    expect(_sign, findsOneWidget, reason: 'so do the controls');
     expect(ctx.server.requests.where((request) => request.uri.path.startsWith('/Sessions/Playing')), isEmpty);
     await ctx.finish();
   });

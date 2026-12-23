@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/load_view.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
+import '../../components/volume.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -323,6 +324,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               ],
             ),
           ),
+          if (ServicesScope.of(context).platform.isAtDesk)
+            // In line with the buttons.
+            Positioned(
+              right: Sizes.gutter,
+              bottom: 64,
+              child: VolumeControl(player: _player),
+            ),
           if (_offer case final SleepOffer offer)
             Positioned(
               top: 44,

@@ -11,9 +11,13 @@ import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/spinner.dart';
 import '../components/toasts.dart';
+import '../components/volume.dart';
+import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
+import '../input/wheel.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'live_tv/live_controls.dart';
@@ -25,6 +29,7 @@ import 'player/playback_info.dart';
 import 'player/player_menu.dart';
 import 'player/styled_view.dart';
 import 'player/subtitle_view.dart';
+import 'player/video_clicks.dart';
 import 'player_controls.dart';
 import 'remote/group_badge.dart';
 
@@ -41,6 +46,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Session _session = SessionScope.of(context);
   late final QueuePlayer _player = _session.player;
   late final Playback _playback = _player.playback;
+  late final Mouse? _mouse = _services.mouse;
   late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
   late final PlayerMenu _menu = PlayerMenu(
     session: _session,
@@ -144,6 +150,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
+      if (_mouse case final Mouse mouse) mouse.uses.stream.listen((_) => _onMouse()).cancel,
     ];
     _notices = _playback.notices.listen(_onNotice);
     HardwareKeyboard.instance.addHandler(_onAnyKey);
@@ -273,6 +280,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return false;
   }
 
+  /// It has moved, wherever on the screen that was. Someone who does that wants to see what there is to press.
+  void _onMouse() {
+    _player.noteActivity();
+    if (!_hasControls && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      _hasControls = true;
+      _refresh();
+    }
+    _hideSoon();
+  }
+
   void _hideSoon() {
     _hide?.cancel();
     _hide = Timer(controlsTimeout, () {
@@ -292,6 +309,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _hideControls() {
     _hasControls = false;
+    _mouse?.hide();
     _refresh();
   }
 
@@ -393,6 +411,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(_player.togglePause());
   }
 
+  /// A click on the picture itself.
+  void _onClick() {
+    if (_isReady && !_isCovered) {
+      _select();
+    }
+  }
+
   void _scrub(int direction, RemotePress press) {
     if (!_isReady) {
       return;
@@ -414,97 +439,109 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final state = _playback.state.value;
     final queue = _player.state.value;
     final offer = _player.offer.value;
-    return PopScope(
-      canPop: _canLeave,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
+    return BackForKeys(
+      isKept: !_canLeave,
+      isBegun: _isScrubbing,
+      onBack: _onBack,
       child: RemoteArea(
         focusNode: _screen,
         isAutofocused: true,
         takesLetters: true,
         onPress: _onPress,
         onNumber: _live.isOn ? _live.onNumber : null,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Nothing may be painted under this: the video is behind the app.
-            _services.platform.buildVideo(context),
-            if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
-            if (_hasInfo && _isReady && !_isCovered)
-              PlaybackInfo(playback: _playback)
-            else
-              GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
-            if (_isCovered) const ColoredBox(color: Palette.scrim),
-            // Whoever goes from channel to channel has to see which one it was that failed.
-            if (queue.item case final BaseItemDto item when _isCovered ? _live.isOn : _hasControls)
-              _live.isOn
-                  ? LiveControls(
-                      scrubber: _scrubber,
-                      timelineNode: _timeline,
-                      buttonsNode: _buttons,
-                      actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
-                      isReady: _isReady && !_isCovered,
-                    )
-                  : PlayerControls(
-                      item: item,
-                      player: _player,
-                      scrubber: _scrubber,
-                      timelineNode: _timeline,
-                      buttonsNode: _buttons,
-                      actions: _isReady ? _menu.actionsWith(const []) : const [],
-                      isReady: _isReady,
-                    ),
-            if (_isCovered)
-              Padding(
-                padding: EdgeInsets.only(bottom: _live.isOn ? LiveControls.height : 0),
-                child: _buildCover(state, queue),
-              ),
-            if (_isReady && !_isCovered && !_isScrubbing) ...[
-              Observe(
-                _playback.subtitle,
-                builder: (context, text) =>
-                    SubtitleView(text: text, preferences: _session.preferences, insets: _subtitleInsets),
-              ),
-              ObserveAll(
-                [_playback.subtitlePictures, _services.preferences.pictureShape],
-                builder: (context) => PgsView(
-                  cue: _playback.subtitlePictures.value,
-                  source: state.source,
-                  shape: _services.preferences.pictureShape.value,
-                  insets: _subtitleInsets,
+        child: WheelSteps(
+          onStep: (direction) => turnVolume(_services, _player, steps: -direction),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Nothing may be painted under this: the video is behind the app.
+              _services.platform.buildVideo(context),
+              if (_mouse != null) VideoClicks(onPress: _onClick),
+              if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
+              if (_hasInfo && _isReady && !_isCovered)
+                PlaybackInfo(playback: _playback)
+              else
+                GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
+              if (_isCovered) const ColoredBox(color: Palette.scrim),
+              // Whoever goes from channel to channel has to see which one it was that failed.
+              if (queue.item case final BaseItemDto item when _isCovered ? _live.isOn : _hasControls)
+                _live.isOn
+                    ? LiveControls(
+                        scrubber: _scrubber,
+                        timelineNode: _timeline,
+                        buttonsNode: _buttons,
+                        actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
+                        isReady: _isReady && !_isCovered,
+                      )
+                    : PlayerControls(
+                        item: item,
+                        player: _player,
+                        scrubber: _scrubber,
+                        timelineNode: _timeline,
+                        buttonsNode: _buttons,
+                        actions: _isReady ? _menu.actionsWith(const []) : const [],
+                        isReady: _isReady,
+                      ),
+              if (_isCovered)
+                Padding(
+                  padding: EdgeInsets.only(bottom: _live.isOn ? LiveControls.height : 0),
+                  child: _buildCover(state, queue),
                 ),
-              ),
-              ObserveAll(
-                [
-                  _playback.styledSubtitles,
-                  _playback.position,
-                  _playback.subtitleOffset,
-                  _services.preferences.pictureShape,
-                ],
-                builder: (context) => switch (_playback.styledSubtitles.value) {
-                  null => const SizedBox.shrink(),
-                  final StyledSubtitles subtitles => StyledView(
-                    subtitles: subtitles,
-                    clock: _playback.clock,
-                    offset: _playback.subtitleOffset.value,
-                    source: state.source,
-                    shape: _services.preferences.pictureShape.value,
-                    insets: _subtitleInsets,
+              // Clicks on the words are for the picture behind them.
+              if (_isReady && !_isCovered && !_isScrubbing)
+                IgnorePointer(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Observe(
+                        _playback.subtitle,
+                        builder: (context, text) =>
+                            SubtitleView(text: text, preferences: _session.preferences, insets: _subtitleInsets),
+                      ),
+                      ObserveAll(
+                        [_playback.subtitlePictures, _services.preferences.pictureShape],
+                        builder: (context) => PgsView(
+                          cue: _playback.subtitlePictures.value,
+                          source: state.source,
+                          shape: _services.preferences.pictureShape.value,
+                          insets: _subtitleInsets,
+                        ),
+                      ),
+                      ObserveAll(
+                        [
+                          _playback.styledSubtitles,
+                          _playback.position,
+                          _playback.subtitleOffset,
+                          _services.preferences.pictureShape,
+                        ],
+                        builder: (context) => switch (_playback.styledSubtitles.value) {
+                          null => const SizedBox.shrink(),
+                          final StyledSubtitles subtitles => StyledView(
+                            subtitles: subtitles,
+                            clock: _playback.clock,
+                            offset: _playback.subtitleOffset.value,
+                            source: state.source,
+                            shape: _services.preferences.pictureShape.value,
+                            insets: _subtitleInsets,
+                          ),
+                        },
+                      ),
+                    ],
                   ),
-                },
-              ),
-            ],
-            if (_isOfferShown)
-              Positioned(
-                right: Sizes.gutter,
-                bottom: _offerInset,
-                child: OfferView(
-                  offer: offer!,
-                  focusNode: _offer,
-                  onAccept: () => unawaited(_player.acceptOffer()),
-                  onDismiss: _player.dismissOffer,
                 ),
-              ),
-          ],
+              if (_isOfferShown)
+                Positioned(
+                  right: Sizes.gutter,
+                  bottom: _offerInset,
+                  child: OfferView(
+                    offer: offer!,
+                    focusNode: _offer,
+                    onAccept: () => unawaited(_player.acceptOffer()),
+                    onDismiss: _player.dismissOffer,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

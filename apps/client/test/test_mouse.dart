@@ -35,6 +35,7 @@ class TestMouse {
     for (var i = 0; i < times; i++) {
       // Every click has a number of its own, as from a real mouse. What sees them goes by that.
       final click = TestPointer(++_clicks, PointerDeviceKind.mouse);
+      await _tester.pump(const Duration(milliseconds: 60));
       await _tester.sendEventToBinding(click.down(_pointer.location!, buttons: button));
       await _tester.sendEventToBinding(click.up());
     }
@@ -45,6 +46,18 @@ class TestMouse {
   Future<void> click(Finder what, {int button = kPrimaryButton}) async {
     await pointAt(what);
     await press(button: button);
+  }
+
+  Future<void> drag(Finder what, {required Offset by}) async {
+    await pointAt(what);
+    final hand = TestPointer(++_clicks, PointerDeviceKind.mouse);
+    await _tester.sendEventToBinding(hand.down(_pointer.location!));
+    for (var i = 1; i <= 4; i++) {
+      await _tester.sendEventToBinding(hand.move(_pointer.location! + by * (i / 4)));
+      await _tester.pump();
+    }
+    await _tester.sendEventToBinding(hand.up());
+    await ctx.settle();
   }
 
   /// Turns the wheel where it is, one notch at a time.

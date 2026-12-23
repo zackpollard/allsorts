@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -6,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/observe.dart';
+import '../../components/pressable.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -58,7 +60,7 @@ class _TimelineState extends State<Timeline> {
           return Row(
             spacing: 18,
             children: [
-              Icon(state.phase == PlaybackPhase.paused ? AppIcons.pause : AppIcons.play, size: 26, color: Palette.text),
+              _PlaySign(player: widget.player),
               SizedBox(
                 width: 74,
                 child: Text(
@@ -140,6 +142,30 @@ class _TimelineState extends State<Timeline> {
 
   /// A little more than is shown still beats stretching the next size down.
   int _previewPixels(BuildContext context) => (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).ceil();
+}
+
+/// Whether it plays. At a desk this is a button, which shows what it does instead.
+class _PlaySign extends StatelessWidget {
+  const _PlaySign({required this.player});
+
+  final QueuePlayer player;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPaused = player.playback.state.value.phase == PlaybackPhase.paused;
+    final isButton = ServicesScope.of(context).platform.isAtDesk;
+    final sign = Icon(isPaused == isButton ? AppIcons.play : AppIcons.pause, size: 26, color: Palette.text);
+    if (!isButton) {
+      return sign;
+    }
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: t(isPaused ? 'play' : 'pause'),
+      child: Pressable(onPress: () => unawaited(player.togglePause()), child: sign),
+    );
+  }
 }
 
 /// The line itself, for whatever plays.

@@ -7,9 +7,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/button_row.dart';
 import '../components/item_card.dart';
 import '../components/observe.dart';
+import '../components/volume.dart';
 import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
+import '../icons.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'player/timeline.dart';
@@ -58,38 +61,61 @@ class PlayerControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.bottomCenter,
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(Sizes.gutter, 90, Sizes.gutter, 34),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Palette.clear, Palette.scrim],
-          stops: [0, 0.55],
+    child: Stack(
+      children: [
+        const Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Palette.clear, Palette.scrim],
+                  stops: [0, 0.55],
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // The preview above the timeline takes its place.
-          Observe(
-            scrubber.target,
-            builder: (context, target) => Visibility.maintain(visible: target == null, child: _buildTitle()),
-          ),
-          SizedBox(
-            height: _timelineRoom,
-            child: isReady && player.canSeek
-                ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode, programme: programme)
-                : line,
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: _buttonsRoom,
-            child: isReady ? ButtonRow(focusNode: buttonsNode, actions: actions, isQuiet: true) : null,
-          ),
-        ],
-      ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // A click up here is for the picture, and one that just misses a button is for nothing.
+            IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Sizes.gutter, 90, Sizes.gutter, 0),
+                // The preview above the timeline takes its place.
+                child: Observe(
+                  scrubber.target,
+                  builder: (context, target) => Visibility.maintain(visible: target == null, child: _buildTitle()),
+                ),
+              ),
+            ),
+            Listener(
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 34),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      height: _timelineRoom,
+                      child: isReady && player.canSeek
+                          ? Timeline(player: player, scrubber: scrubber, focusNode: timelineNode, programme: programme)
+                          : line,
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: _buttonsRoom,
+                      child: isReady ? _Buttons(player: player, focusNode: buttonsNode, actions: actions) : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
   );
 
@@ -113,6 +139,53 @@ class PlayerControls extends StatelessWidget {
           Text(detail!, style: TextStyles.body, maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+/// What there is to do about the video, and at the other end of the line what there is for a window: how loud it is,
+/// and full screen.
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.player, required this.focusNode, required this.actions});
+
+  final QueuePlayer player;
+  final FocusNode focusNode;
+  final List<RowAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = ServicesScope.of(context).platform;
+    final volume = platform.isAtDesk ? player.playback.volume : null;
+    final isFull = platform.fullScreen?.isOn;
+    return ObserveAll(
+      [?volume, ?isFull],
+      builder: (context) {
+        final forWindow = [
+          if (volume != null)
+            RowAction(
+              id: 'volume',
+              label: t(volume.value.isMuted ? 'unmute' : 'mute'),
+              icon: volumeIcon(volume.value),
+              isIconOnly: true,
+              beside: VolumeSlider(player: player),
+              onSelect: player.toggleMute,
+            ),
+          if (isFull != null)
+            RowAction(
+              id: 'full_screen',
+              label: t(isFull.value ? 'full_screen_leave' : 'full_screen'),
+              icon: isFull.value ? AppIcons.leaveFullScreen : AppIcons.fullScreen,
+              isIconOnly: true,
+              onSelect: platform.fullScreen!.toggle,
+            ),
+        ];
+        return ButtonRow(
+          focusNode: focusNode,
+          actions: [...actions, ...forWindow],
+          trailing: forWindow.length,
+          isQuiet: true,
+        );
+      },
     );
   }
 }

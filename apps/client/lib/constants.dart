@@ -55,6 +55,9 @@ const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 
+/// How soon after the window came to the front a click on it was only for that.
+const arrivalDelay = Duration(milliseconds: 200);
+
 /// How far one notch of a wheel scrolls. A touchpad gets there in small steps.
 const wheelNotch = 50.0;
 const noticeDuration = Duration(seconds: 4);

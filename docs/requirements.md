@@ -998,6 +998,17 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** choose one minute, play music and leave its page open in a window for three minutes: it stays as it is. Fill the screen, and wait for the screensaver. Tap the desk, then move the mouse. Choose "Show it now" with a click: it stays until the mouse is moved.
 
+### DSK-10: the mouse over a video
+
+- Moving the mouse brings the controls, and they go together with the pointer once it rests. While the video is paused, or a menu is open, both stay.
+- A click on the picture pauses or goes on, but not the click that brings the window to the front. A double click is full screen (DSK-7), and pauses nothing.
+- At a desk the sign before the timeline is a button, which shows what it does: pause while it plays. On a TV it shows what the video is doing.
+- The wheel makes it louder and quieter, and a sign says for a moment how loud it is. At a desk there are also a button and a line for that among the controls, and with the music that plays. How loud it is stays for the next time, on this computer.
+- With the pointer on the screen, Back leaves the video at once.
+- "Are you still watching?" is not asked of someone who moved the mouse.
+
+**Check:** play a film and leave the mouse alone: controls and pointer are gone after four seconds. Move it, and click the picture twice slowly, then twice quickly. Pause and wait. Put another window in front of a part of the film, and click on the film: it comes to the front and plays on. Turn the wheel, look at the line, and drag it to the other end. Turn the sound off there. Start the app again and play something: it is as loud as it was.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen
