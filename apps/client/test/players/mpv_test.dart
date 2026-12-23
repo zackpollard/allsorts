@@ -52,7 +52,12 @@ void main() {
 
   final folder = File(library).parent;
   final isOurs = File('${folder.parent.path}/licences/sources.txt').existsSync();
-  group('The mpv that comes with the app', skip: isOurs ? null : 'This is the one of the PC', () {
+  if (!isOurs) {
+    // This is the mpv of the PC. The group cannot be skipped, because all of this only runs with --run-skipped.
+    return;
+  }
+
+  group('The mpv that comes with the app', () {
     test('has no part that is under the GPL', () async {
       expect(await (await open()).get('mpv-configuration'), contains('-Dgpl=false'));
       for (final (name, file) in [
