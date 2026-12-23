@@ -5,23 +5,29 @@ import 'package:core/core.dart';
 
 /// Settings in one JSON file, replaced as a whole so a power cut cannot leave half of it.
 class FileStore implements KeyValueStore {
-  FileStore._(this._file, this._values, this._protect);
+  FileStore._(this._file, this._values, this._protect, this._writing);
 
   /// [protect] gets the folder and every file, new ones before anything is in them. For devices that several people have
-  /// an account on, because the sign-ins are in there.
-  static Future<FileStore> open(Directory directory, {void Function(FileSystemEntity entity)? protect}) async {
+  /// an account on, because the sign-ins are in there. With [writing] the file can be something that only this device
+  /// understands.
+  static Future<FileStore> open(
+    Directory directory, {
+    void Function(FileSystemEntity entity)? protect,
+    Codec<String, List<int>> writing = utf8,
+  }) async {
     await directory.create(recursive: true);
     protect?.call(directory);
     final file = File('${directory.path}/settings.json');
     if (protect != null && await file.exists()) {
       protect(file);
     }
-    return FileStore._(file, await _read(file), protect);
+    return FileStore._(file, await _read(file, writing), protect, writing);
   }
 
   final File _file;
   final Map<String, String> _values;
   final void Function(FileSystemEntity entity)? _protect;
+  final Codec<String, List<int>> _writing;
   Future<void> _lastWrite = Future.value();
 
   @override
@@ -54,14 +60,15 @@ class FileStore implements KeyValueStore {
       if (_protect case final protect?) {
         protect(await next.create());
       }
-      await next.writeAsString(content, flush: true);
+      await next.writeAsBytes(_writing.encode(content), flush: true);
       await next.rename(_file.path);
     });
   }
 
-  static Future<Map<String, String>> _read(File file) async {
+  static Future<Map<String, String>> _read(File file, Codec<String, List<int>> writing) async {
     try {
-      return (jsonDecode(await file.readAsString()) as Map<String, Object?>).cast<String, String>().map(MapEntry.new);
+      final content = writing.decode(await file.readAsBytes());
+      return (jsonDecode(content) as Map<String, Object?>).cast<String, String>().map(MapEntry.new);
     } on Object {
       return {};
     }

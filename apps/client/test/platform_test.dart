@@ -93,6 +93,15 @@ void main() {
       expect((await FileStore.open(folder, protect: closeToOthers)).read('a'), '2');
     });
 
+    test('is written in a way that only the device understands', () async {
+      final sut = await FileStore.open(folder, writing: utf8.fuse(gzip));
+      await sut.write('token', 'secret');
+
+      final written = File('${folder.path}/settings.json').readAsBytesSync();
+      expect(utf8.decode(gzip.decode(written)), '{"token":"secret"}');
+      expect((await FileStore.open(folder, writing: utf8.fuse(gzip))).read('token'), 'secret');
+    });
+
     test('says when all is on the disk, also after something could not be kept', () async {
       final sut = await FileStore.open(folder);
       final inTheWay = Directory('${folder.path}/settings.json.new')..createSync();

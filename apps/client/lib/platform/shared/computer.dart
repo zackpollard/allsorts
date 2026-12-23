@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core/core.dart';
@@ -10,9 +11,9 @@ import 'folder_lock.dart';
 /// What the app keeps on a computer.
 typedef KeptFiles = ({KeyValueStore store, Directory cache});
 
-/// The computer, reached through the program around the app: `linux/runner/device.cc` on Linux.
+/// The computer, reached through the program around the app: `device.cc` on Linux and Windows.
 class Computer implements OtherApps {
-  const Computer(this.logger);
+  const Computer(this.logger, {this.close = closeToOthers, this.writing = utf8});
 
   static const channel = MethodChannel('client/device');
 
@@ -21,17 +22,23 @@ class Computer implements OtherApps {
 
   final Logger logger;
 
+  /// Keeps everyone else who uses this computer out of a file or a folder. Returns false where that cannot be.
+  final bool Function(FileSystemEntity entity) close;
+
+  /// See [FileStore.open].
+  final Codec<String, List<int>> writing;
+
   /// Opens what is kept in the folders that the system has for it. Nobody else on this computer can read it.
   Future<KeptFiles> openFolders() async {
     void protect(FileSystemEntity entity) {
-      if (!closeToOthers(entity)) {
+      if (!close(entity)) {
         logger.error('Other people on this computer may be able to read what is kept here');
       }
     }
 
     final folders = (await channel.invokeMapMethod<String, String>('folders'))!;
     final data = Directory(folders['data']!);
-    final store = await FileStore.open(data, protect: protect);
+    final store = await FileStore.open(data, protect: protect, writing: writing);
     await lockFolder(data);
     // The pictures tell what someone looks at.
     final cache = await Directory(folders['cache']!).create(recursive: true);
