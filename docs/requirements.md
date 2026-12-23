@@ -163,7 +163,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PLY-2: passing over intros, recaps, credits, previews and commercials
 
-- Each kind has a choice of its own: ask, skip or nothing. Asking shows a button while that part is on. Back takes it away for this part only.
+- Each kind has a choice of its own: ask, skip or nothing. Asking shows a button for 8 seconds, and with the controls for as long as that part is on. Back takes it away for this part only.
 - A part that is skipped by itself is shown to someone who goes back into it. What counts is the place they asked for, because the video may begin a little before that (PLY-1).
 - Credits up to the end of a video end it, so that it counts as watched and the next one starts.
 - Two parts of the same kind that overlap count as one, because servers can have two detectors that disagree about a second.
@@ -461,9 +461,10 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A row starts at the title it is about, such as the episode to watch, with the highlight in sight, however far along that is. It comes back at the title the remote was on last, also when it had scrolled away and has to load again. The episodes of each season have a place of their own.
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
+- OK pressed twice in a row opens a page once. The second press does not count for the page it has opened, such as for its button to play.
 - Back never closes the client by itself. Where there is nothing left to go back to, it asks first.
 
-**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. Press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back.
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. Press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
 
 ### NAV-4: the search
 
