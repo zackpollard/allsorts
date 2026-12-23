@@ -239,7 +239,7 @@ class PlayerMenu {
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
         option(_switchPerson, t('switch_person'), AppIcons.switchPerson, _session.account.userName),
         if (_session.canGoUnnoted)
-          option(_switchUnnoted, t('unnoted'), AppIcons.unnoted, t(_player.isUnnoted.value ? 'on' : 'off')),
+          option(_switchUnnoted, t('unnoted'), AppIcons.visibilityOff, t(_player.isUnnoted.value ? 'on' : 'off')),
         if (_player.deliveries.isNotEmpty)
           option(chooseDelivery, t('how_played'), AppIcons.server, _describeDelivery(_playback.chosenDelivery)),
         option(_switchInfo, t('playback_info'), AppIcons.statistics, t(hasInfo() ? 'on' : 'off')),

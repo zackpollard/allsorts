@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/desk_text.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
 import '../../i18n.dart';
@@ -118,7 +119,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   @override
   void type(String text) {
-    if (_isAsking()) {
+    if (_isAsking() || DeskText.fill(text)) {
       return;
     }
 

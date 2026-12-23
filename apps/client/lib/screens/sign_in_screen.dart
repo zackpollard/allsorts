@@ -15,6 +15,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'form_screen.dart';
 import 'text_entry_screen.dart';
 
 /// Quick Connect first, because typing a password with a remote is miserable.
@@ -46,6 +47,7 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _isBusy = false;
   String? _message;
   String _notice = '';
+  String _typedName = '';
 
   UserDto? get _returning => switch (widget.person) {
     final Account person => UserDto.of(id: person.userId, name: person.userName, primaryImageTag: person.imageTag),
@@ -123,6 +125,10 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
+    if (person == null && _services.platform.isAtDesk) {
+      return _signInAsAnother();
+    }
+
     final name = person?.name ?? await enterText(context, title: t('username'));
     if (name == null || name.isEmpty || !mounted) {
       return;
@@ -133,6 +139,27 @@ class _SignInScreenState extends State<SignInScreen> {
         ? await enterText(context, title: t('password', {'name': name}), detail: t('password_none'), isSecret: true)
         : '';
     if (password != null && mounted) {
+      await _submit(name, password);
+    }
+  }
+
+  /// Both at once, as people with a keyboard and password managers expect it.
+  Future<void> _signInAsAnother() async {
+    final typed = await fillIn(
+      context,
+      title: t('sign_in_title', {'server': widget.server.name}),
+      lines: [
+        FormLine(label: t('username'), initial: _typedName, autofillHints: const [AutofillHints.username]),
+        FormLine(
+          label: t('password_label'),
+          hint: t('password_none'),
+          isSecret: true,
+          autofillHints: const [AutofillHints.password],
+        ),
+      ],
+    );
+    if (typed case [final String name, final String password] when name.isNotEmpty && mounted) {
+      _typedName = name;
       await _submit(name, password);
     }
   }

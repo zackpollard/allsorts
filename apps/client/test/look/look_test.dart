@@ -26,6 +26,8 @@ const _keys = {
   'left': left,
   'right': right,
   'select': select,
+  'enter': enterKey,
+  'tab': LogicalKeyboardKey.tab,
   'playpause': LogicalKeyboardKey.mediaPlayPause,
   'stop': LogicalKeyboardKey.mediaStop,
   'forward': LogicalKeyboardKey.mediaFastForward,
@@ -125,7 +127,7 @@ void main() {
           await tester.sendKeyUpEvent(_keys[rest.first]!);
         case 'type':
           for (final character in rest.first.split('')) {
-            await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+            await sendKey(tester, LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
           }
         case 'run':
           final result = await Process.run('sh', ['-c', environment[rest.first]!]);
@@ -137,7 +139,7 @@ void main() {
           stdout.writeln(tester.widgetList<Text>(find.byType(Text)).map((text) => text.data).join(' | '));
         case _:
           for (var i = 0; i < int.parse(times.firstOrNull ?? '1'); i++) {
-            await tester.sendKeyEvent(_keys[key]!);
+            await sendKey(tester, _keys[key]!);
             await wait(0.12);
           }
       }

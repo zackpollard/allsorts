@@ -7,7 +7,7 @@ import 'harness.dart';
 import 'music_server.dart';
 
 const _switch = "Don't note what I watch";
-final _sign = find.descendant(of: find.byType(UnnotedSign), matching: find.byIcon(AppIcons.unnoted));
+final _sign = find.descendant(of: find.byType(UnnotedSign), matching: find.byIcon(AppIcons.visibilityOff));
 
 Map<String, Object?> _newMe([Map<String, Object?> policy = const {}]) => {
   'GET /Users/Me': {

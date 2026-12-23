@@ -48,7 +48,7 @@ Future<void> openPersonMenu(BuildContext context) {
           value: () => switchUnnoted(context),
           label: t('unnoted'),
           detail: t(session.player.isUnnoted.value ? 'on' : 'off'),
-          icon: AppIcons.unnoted,
+          icon: AppIcons.visibilityOff,
         ),
     ],
   );

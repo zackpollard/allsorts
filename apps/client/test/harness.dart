@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:client/app.dart';
+import 'package:client/components/desk_text.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
@@ -610,12 +611,13 @@ class TestContext {
   Future<void> press(List<LogicalKeyboardKey> keys) async {
     var hasSelected = false;
     for (final key in keys) {
-      if (key == select && hasSelected) {
+      final isSelect = key == select || key == enterKey;
+      if (isSelect && hasSelected) {
         // Someone looks at what the last one has opened first.
         await tester.pump(doublePressDelay);
       }
-      hasSelected |= key == select;
-      await tester.sendKeyEvent(key);
+      hasSelected |= isSelect;
+      await sendKey(tester, key);
       await tester.pump();
     }
     await settle();
@@ -629,7 +631,7 @@ class TestContext {
       }
     }
     expect(isHighlighted(label), isTrue, reason: '$label is out of reach');
-    await press([select]);
+    await press([platform.isAtDesk ? enterKey : select]);
   }
 
   /// Opens a page of the settings, which are behind the last button in the bar.
@@ -653,15 +655,23 @@ class TestContext {
   /// Types on a keyboard, as a remote with keys or a phone does.
   Future<void> type(String text) async {
     for (final character in text.split('')) {
-      await tester.sendKeyEvent(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
+      await sendKey(tester, LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
     }
     await settle();
   }
 
-  /// Types a line and goes to Done, the last key of the last row.
+  /// Types a line and is done: with Enter at a desk, and otherwise with the last key of the last row.
   Future<void> enter(String text) async {
     await type(text);
-    await press([down, down, down, down, right, right, right, right, select]);
+    await press(platform.isAtDesk ? [enterKey] : [down, down, down, down, right, right, right, right, select]);
+  }
+
+  /// Presses keys together, such as Ctrl and A.
+  Future<void> chord(LogicalKeyboardKey held, LogicalKeyboardKey key) async {
+    await tester.sendKeyDownEvent(held);
+    await tester.sendKeyEvent(key);
+    await tester.sendKeyUpEvent(held);
+    await settle();
   }
 
   /// What the open menu offers.
@@ -679,6 +689,24 @@ class TestContext {
   Future<void> finish() async {
     await tester.pumpWidget(const SizedBox());
     await settle(retryDelay * 2);
+  }
+}
+
+/// Computers offer every key to the app first. What it has no use for goes to the text field.
+Future<void> sendKey(WidgetTester tester, LogicalKeyboardKey key, {String? character}) async {
+  final isUsed = await tester.sendKeyEvent(key, character: character);
+  final field = DeskText.inUse;
+  if (isUsed || field == null) {
+    return;
+  }
+
+  if (character != null) {
+    final value = field.textEditingValue;
+    final end = TextSelection.collapsed(offset: value.selection.start + character.length);
+    tester.testTextInput.updateEditingValue(value.replaced(value.selection, character).copyWith(selection: end));
+  }
+  if (key == enterKey) {
+    await tester.testTextInput.receiveAction(TextInputAction.done);
   }
 }
 
@@ -719,6 +747,7 @@ const down = LogicalKeyboardKey.arrowDown;
 const left = LogicalKeyboardKey.arrowLeft;
 const right = LogicalKeyboardKey.arrowRight;
 const select = LogicalKeyboardKey.select;
+const enterKey = LogicalKeyboardKey.enter;
 
 Map<String, Object?> newPage(List<Map<String, Object?>> items, {int? total}) => {
   'Items': items,

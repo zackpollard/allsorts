@@ -15,7 +15,7 @@ void switchUnnoted(BuildContext context) {
     Toast(
       t(isUnnoted.value ? 'unnoted_on' : 'unnoted_off'),
       title: isUnnoted.value ? t('unnoted') : null,
-      icon: isUnnoted.value ? AppIcons.unnoted : AppIcons.visibility,
+      icon: isUnnoted.value ? AppIcons.visibilityOff : AppIcons.visibility,
       subject: 'unnoted',
     ),
   );
@@ -35,7 +35,7 @@ class UnnotedSign extends StatelessWidget {
     builder: (context, isUnnoted) => isUnnoted
         ? Padding(
             padding: padding,
-            child: Icon(AppIcons.unnoted, size: size, color: Palette.textMuted, semanticLabel: t('unnoted')),
+            child: Icon(AppIcons.visibilityOff, size: size, color: Palette.textMuted, semanticLabel: t('unnoted')),
           )
         : const SizedBox.shrink(),
   );

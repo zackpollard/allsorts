@@ -12,6 +12,9 @@ abstract final class Palette {
   static const onFocus = Color(0xFF0A0D13);
   static const scrim = Color(0xD90A0D13);
   static const clear = Color(0x000A0D13);
+
+  /// Behind text that someone has marked.
+  static const marked = Color(0x596FE0CF);
   static const recording = Color(0xFFE5484D);
 
   /// Dark pixels rest on many TVs.

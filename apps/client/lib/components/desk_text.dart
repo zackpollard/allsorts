@@ -1,0 +1,223 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../input/front_screen.dart';
+import '../theme.dart';
+import 'edit_menu.dart';
+
+/// One line of text that is typed on a real keyboard, as in every program on a computer: with a cursor, a selection,
+/// copy and paste, undo, and whatever other scripts are typed with. [DeskField] puts it in a box.
+///
+/// Enter goes on. So do the arrows once they have nowhere to go in the text: to what is around it. Letters stay here,
+/// also those that do something else on the same page.
+class DeskText extends StatefulWidget {
+  const DeskText({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.textKey,
+    this.focusNode,
+    this.onChanged,
+    this.onDone,
+    this.isAutofocused = true,
+    this.isHidden = false,
+    this.isPrivate = false,
+    this.isUnseen = false,
+    this.formatters = const [],
+    this.autofillHints = const [],
+  });
+
+  /// The one that someone types into now.
+  static EditableTextState? get inUse =>
+      FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+
+  /// Puts [text] in place of what is in the one in use. Returns false where there is none.
+  static bool fill(String text) {
+    final field = inUse;
+    field?.userUpdateTextEditingValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+      SelectionChangedCause.keyboard,
+    );
+    return field != null;
+  }
+
+  final TextEditingController controller;
+
+  /// What it is for, read aloud.
+  final String label;
+
+  /// For what marks text with the mouse.
+  final GlobalKey<EditableTextState>? textKey;
+  final FocusNode? focusNode;
+
+  /// Called for what is typed or pasted, not for what is put into [controller].
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onDone;
+  final bool isAutofocused;
+
+  /// Shows only how long the text is.
+  final bool isHidden;
+
+  /// Nothing may learn from it, such as the word suggestions of the device.
+  final bool isPrivate;
+
+  /// Something else shows what is typed. The arrows then go straight past it.
+  final bool isUnseen;
+
+  final List<TextInputFormatter> formatters;
+
+  /// What a password manager can fill in, see [AutofillHints].
+  final List<String> autofillHints;
+
+  @override
+  State<DeskText> createState() => _DeskTextState();
+}
+
+class _DeskTextState extends State<DeskText> {
+  static final _enter = {LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter};
+
+  /// What someone presses who uses their phone as the remote.
+  static final _select = {LogicalKeyboardKey.select, LogicalKeyboardKey.gameButtonA};
+  static final _sideways = {LogicalKeyboardKey.arrowLeft: false, LogicalKeyboardKey.arrowRight: true};
+
+  final _ownNode = FocusNode();
+  late final _actions = {
+    ExtendSelectionByCharacterIntent: _Within<ExtendSelectionByCharacterIntent>(
+      (intent) => !intent.collapseSelection || _canGo(isForward: intent.forward),
+    ),
+    ExtendSelectionVerticallyToAdjacentLineIntent: _Within<ExtendSelectionVerticallyToAdjacentLineIntent>(
+      (intent) => !intent.collapseSelection,
+    ),
+  };
+
+  TextEditingValue get _value => widget.controller.value;
+
+  /// Whether someone is choosing the right words for what they typed, as in Japanese.
+  bool get _isComposing => _value.isComposingRangeValid && !_value.composing.isCollapsed;
+
+  @override
+  void dispose() {
+    _ownNode.dispose();
+    super.dispose();
+  }
+
+  bool _canGo({required bool isForward}) {
+    if (widget.isUnseen) {
+      return false;
+    }
+
+    final selection = _value.selection;
+    return !selection.isCollapsed || selection.extentOffset != (isForward ? _value.text.length : 0);
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
+    if (_isComposing) {
+      return KeyEventResult.skipRemainingHandlers;
+    }
+
+    if (event is KeyUpEvent) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    if (_enter.contains(key) || _select.contains(key)) {
+      return _onEnter(event);
+    }
+
+    // Whoever holds an arrow wants the end of the text, and not what comes after it.
+    final isHeldAtEnd = event is KeyRepeatEvent && _sideways[key] != null && !_canGo(isForward: _sideways[key]!);
+    return isHeldAtEnd ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  KeyEventResult _onEnter(KeyEvent event) {
+    if (event is KeyRepeatEvent || FrontScreen.notePress(context, isTyping: _value.text.isNotEmpty)) {
+      return KeyEventResult.handled;
+    }
+
+    if (_select.contains(event.logicalKey)) {
+      widget.onDone?.call();
+      return KeyEventResult.handled;
+    }
+
+    // Comes back as the end of typing, unless whatever other scripts are typed with has a use for it.
+    return KeyEventResult.skipRemainingHandlers;
+  }
+
+  /// Leaves letters to the text, before anything around it takes them for a command.
+  static KeyEventResult _keepLetters(FocusNode _, KeyEvent event) {
+    final character = event.character;
+    final keyboard = HardwareKeyboard.instance;
+    // On Windows, Ctrl and Alt together type what is third on a key.
+    final isCommand = keyboard.isMetaPressed || (keyboard.isControlPressed && !keyboard.isAltPressed);
+    final isLetter = character != null && character.isNotEmpty && character.codeUnitAt(0) >= 0x20;
+    return isLetter && !isCommand ? KeyEventResult.skipRemainingHandlers : KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) => Actions(
+    actions: _actions,
+    child: Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _keepLetters,
+      child: DefaultTextEditingShortcuts(
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onKey,
+          child: MergeSemantics(
+            child: Semantics(label: widget.label, child: _text(context)),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _text(BuildContext context) => EditableText(
+    key: widget.textKey,
+    controller: widget.controller,
+    focusNode: widget.focusNode ?? _ownNode,
+    autofocus: widget.isAutofocused,
+    style: DefaultTextStyle.of(
+      context,
+    ).style.merge(TextStyles.heading).copyWith(color: widget.isUnseen ? Palette.clear : null),
+    cursorColor: Palette.accent,
+    backgroundCursorColor: Palette.textMuted,
+    showCursor: !widget.isUnseen,
+    selectionColor: widget.isUnseen ? Palette.clear : Palette.marked,
+    selectionControls: _NoHandles(),
+    contextMenuBuilder: widget.isUnseen ? null : EditMenu.of,
+    rendererIgnoresPointer: true,
+    obscureText: widget.isHidden,
+    autocorrect: false,
+    enableSuggestions: !widget.isPrivate,
+    enableIMEPersonalizedLearning: !widget.isPrivate,
+    keyboardAppearance: Brightness.dark,
+    autofillHints: widget.autofillHints,
+    inputFormatters: widget.formatters,
+    onChanged: widget.onChanged,
+    // Without this it would lose focus.
+    onEditingComplete: () => widget.onDone?.call(),
+    // So would a click beside it.
+    onTapOutside: (_) => widget.textKey?.currentState?.hideToolbar(),
+  );
+}
+
+/// Nothing to drag at the ends of what is marked: that is for fingers.
+class _NoHandles extends EmptyTextSelectionControls with TextSelectionHandleControls {}
+
+/// Moves the cursor where [canMove] says so. Elsewhere the key goes on to what is around the text.
+class _Within<T extends Intent> extends Action<T> {
+  _Within(this.canMove);
+
+  final bool Function(T intent) canMove;
+
+  @override
+  bool isEnabled(T intent) => canMove(intent);
+
+  @override
+  Object? invoke(T intent) => callingAction?.invoke(intent);
+}

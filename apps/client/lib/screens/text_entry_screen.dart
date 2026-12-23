@@ -2,9 +2,13 @@ import 'package:flutter/widgets.dart';
 
 import '../app.dart';
 import '../components/text_input.dart';
+import '../components/tv_keyboard.dart';
+import '../scope.dart';
 import '../theme.dart';
+import 'form_screen.dart';
 
-/// Asks for one line of text. Returns null when left with Back.
+/// Asks for one line of text. Returns null when left with Back. The [shortcuts] are for the keyboard on the screen of a
+/// TV, see [TvKeyboard.shortcuts].
 Future<String?> enterText(
   BuildContext context, {
   required String title,
@@ -12,13 +16,26 @@ Future<String?> enterText(
   String initial = '',
   bool isSecret = false,
   List<String> shortcuts = const [],
-}) => Navigator.of(context).push(
-  screenRoute(
-    TextEntryScreen(title: title, detail: detail, initial: initial, isSecret: isSecret, shortcuts: shortcuts),
-    hasPerson: false,
-  ),
-);
+}) async {
+  if (ServicesScope.of(context).platform.isAtDesk) {
+    final line = FormLine(
+      label: title,
+      initial: initial,
+      isSecret: isSecret,
+      autofillHints: [if (isSecret) AutofillHints.password],
+    );
+    return (await fillIn(context, title: title, detail: detail, lines: [line]))?.single;
+  }
 
+  return Navigator.of(context).push(
+    screenRoute(
+      TextEntryScreen(title: title, detail: detail, initial: initial, isSecret: isSecret, shortcuts: shortcuts),
+      hasPerson: false,
+    ),
+  );
+}
+
+/// A line of text with the keyboard of a TV below it.
 class TextEntryScreen extends StatefulWidget {
   const TextEntryScreen({
     super.key,

@@ -944,6 +944,17 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Leave the mouse in the middle of the screen, and open a library with the keys.
 
+### DSK-5: typing
+
+- Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
+- Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab and Shift+Tab go through the fields and buttons of the page.
+- Passwords are hidden. The eye at the end of the field shows one, and hides it again.
+- Whoever is not in the list types name and password on one page. When they do not match, the name is still there.
+- Letters that do something elsewhere do nothing but type here. The mouse on its way over a button does not end the typing, and a click does.
+- A phone that is used as the remote fills in the field that someone is in.
+
+**Check:** sign in with "Someone else", once with the keyboard alone and once with only the mouse for everything but the letters. Type a wrong password first, and look at it with the eye. Mark a word with a double click, and copy and paste it with the mouse. With an input method such as Fcitx, type a Japanese title into the name of a playlist: the arrows and Enter choose the words, and the next Enter goes on. Hold Enter when opening a page with a field.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen

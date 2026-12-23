@@ -10,6 +10,7 @@ class TestMouse {
 
   final TestContext ctx;
   final _pointer = TestPointer(1, PointerDeviceKind.mouse);
+  int _clicks = 1;
 
   WidgetTester get _tester => ctx.tester;
 
@@ -29,10 +30,14 @@ class TestMouse {
 
   Future<void> pointAt(Finder what) => moveTo(_tester.getCenter(what.first));
 
-  /// Clicks where it is.
-  Future<void> press({int button = kPrimaryButton}) async {
-    await _tester.sendEventToBinding(_pointer.down(_pointer.location!, buttons: button));
-    await _tester.sendEventToBinding(_pointer.up());
+  /// Clicks where it is, twice for a double click.
+  Future<void> press({int button = kPrimaryButton, int times = 1}) async {
+    for (var i = 0; i < times; i++) {
+      // Every click has a number of its own, as from a real mouse. What sees them goes by that.
+      final click = TestPointer(++_clicks, PointerDeviceKind.mouse);
+      await _tester.sendEventToBinding(click.down(_pointer.location!, buttons: button));
+      await _tester.sendEventToBinding(click.up());
+    }
     await ctx.settleMessages();
     await ctx.settle();
   }

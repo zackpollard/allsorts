@@ -179,7 +179,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       if (_session.canGoUnnoted)
         ItemAction(
           label: '${t('unnoted')}  ·  ${t(_player.isUnnoted.value ? 'on' : 'off')}',
-          icon: AppIcons.unnoted,
+          icon: AppIcons.visibilityOff,
           onSelect: () => switchUnnoted(context),
         ),
       ItemAction(label: t('music_settings'), icon: AppIcons.volume, onSelect: () => openMusicSettings(context)),

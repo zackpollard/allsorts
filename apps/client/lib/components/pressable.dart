@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../input/front_screen.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
+import 'desk_text.dart';
 
 /// One of the things in an area that a mouse or a finger can press. The remote moves the highlight of the area instead,
 /// so this has no focus of its own.
@@ -20,14 +21,15 @@ class Pressable extends StatelessWidget {
   final VoidCallback? onHold;
   final Widget child;
 
-  void _point(BuildContext context) {
+  /// Going over it leaves someone's typing alone. A click does not.
+  void _point(BuildContext context, {bool isClick = false}) {
     if (onHighlight == null) {
       return;
     }
 
     onHighlight!(isPointed: true);
     final area = Focus.maybeOf(context, createDependency: false);
-    if (area != null && !area.hasPrimaryFocus) {
+    if (area != null && !area.hasPrimaryFocus && (isClick || DeskText.inUse == null)) {
       area.requestFocus();
     }
   }
@@ -36,7 +38,7 @@ class Pressable extends StatelessWidget {
   void _press(BuildContext context) {
     final isTyping = context.findAncestorWidgetOfExactType<RemoteArea>()?.onCharacter != null;
     if (!FrontScreen.notePress(context, isTyping: isTyping)) {
-      _point(context);
+      _point(context, isClick: true);
       onPress!();
     }
   }
@@ -67,7 +69,7 @@ class Pressable extends StatelessWidget {
         onSecondaryTap: onHold == null
             ? null
             : () {
-                _point(context);
+                _point(context, isClick: true);
                 onHold!();
               },
         child: child,

@@ -47,7 +47,7 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | --- | --- |
 | Video player | Samsung's public player, drawn into Flutter's window |
 | Supported formats | MPEG-TS segments only, no DTS or TrueHD |
-| Input | Which key means Back, how text is typed |
+| Input | Which key means Back. Whether people sit at a desk, and type on a real keyboard |
 | Lifecycle | Sleep, wake, Art Mode |
 | Storage and device details | Where settings are kept, model and system version |
 | What texts call it | A TV. The start file says it, because the page for a failed start needs it as well |
@@ -59,6 +59,23 @@ Shared code never asks which platform it is on. It reads what the platform suppl
 Texts speak of the device they are on, and there are two ways for that in a language file. Most need only the word: `{device}` stands for "TV", "computer" or "device" in every text. Where the whole sentence is another one, as for what to press, `favorites_hint` has `favorites_hint_on_tv` and `favorites_hint_on_computer` beside it, the way plurals have `_one` and `_other`. A language whose grammar does not get by with one word uses the second way for any text. Both are settled when the file is read: 0.05 ms on a PC for all of them, and nothing afterwards.
 
 Fully native apps per platform were considered. They would mean building each screen, and fixing each bug, once per platform. On the Frame every quirk found so far was in playback, which is already separate. Platforms that cannot run Flutter get their own app and must pass the shared `conformance/` cases.
+
+### Typing at a desk
+
+A TV gets our own keyboard on the screen, and a desk Flutter's own text field without anything of Material (`DeskText`). That one knows cursors, input methods and the clipboard of every system. What we add is where keys go, because every page listens for arrows and letters:
+
+- Every key reaches the app first, and the input method only what the app has no use for. So while words are being chosen, the field lets all keys pass. Enter is never used up either. It comes back from the system as "done", unless the input method took it.
+- Letters stop at the field, before a page takes them for a shortcut.
+- An arrow that has nowhere to go in the text is not the field's any more, and does what it does everywhere: it leaves for whatever is next to it.
+
+**Password managers.** How much they can do depends on the system, and the most works with Quick Connect in the browser, where they are at home.
+
+| | What works |
+| --- | --- |
+| Linux | No way for a manager to find the fields of another program. Copying and pasting works, and so does a manager that types for you, such as KeePassXC: name, Tab, password, Enter. On Wayland the desktop has to allow that |
+| Windows | The same. Flutter does not tell Windows what a field is for |
+| Mac | The fields say that they are for a name and a password, which Flutter passes on. macOS can then offer what it has saved. Not tried yet |
+| Android | The same as on a Mac. Not tried yet |
 
 ## Structure
 
