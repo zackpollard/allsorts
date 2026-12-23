@@ -347,7 +347,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### MUS-3: lyrics
 
 - With times, the line being sung stays at the same height and the words move. Where each word has its own time, the words light up one by one.
-- Moving through them stops the following, and selecting a line goes to it in the song. Eight seconds after the last key press they follow the song again.
+- Moving through them stops the following, and selecting a line goes to it in the song. Eight seconds after the last key press they follow the song again. The wheel does the same: one can read ahead with it, and click a line.
 - Without times they stay still and are read with the arrow keys. Words that fit on the screen do not take the remote.
 - Whether they are shown is remembered for the person.
 
@@ -938,16 +938,16 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DSK-4: the mouse
 
 - Everything that can be pressed can be clicked, and the pointer is a hand over it. The highlight goes along with the mouse, and nothing scrolls or opens because of it. The other button of the mouse does what holding OK does.
-- After the wheel, an arrow goes on from what is on the screen, and not from where the highlight was before.
+- After the wheel, an arrow goes on from what is on the screen, and not from where the highlight was before. A long text goes on from there as well.
 - The wheel moves the page also from its margin, or from what is said above the rows. Over the bar at the top it moves the bar.
 - A row that is longer than the screen has an arrow at each end where it goes on, while the mouse is over it. A list has a bar at its side at a desk, while it moves and while the mouse is there.
-- A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does.
+- A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does, and one that is left with it shows what was opened there, also right after the wheel.
 - A double click on a title opens one page.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
 - In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
 - A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote.
 
-**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone.
+**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone. Turn the wheel over the page about a title, and over the words of a song, and press Down.
 
 ### DSK-5: typing
 
@@ -968,7 +968,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A click beside a menu or a question closes it, and does nothing else.
 - With the pointer on the screen, Back leaves the page at once. With the keys, it first leaves what only they went to, such as the buttons of a book. On the first page the highlight goes to the bar before Back closes the app (DSK-1), so that one press too many does not.
 - On what fills the screen, the arrow comes and goes with the pointer.
-- On a keyboard at a TV, Escape goes back too.
+- A TV answers its own key for Back, as in every other app. The client does nothing of its own with it.
 
 **Check:** open a film, one like it, and its menu. Go back with each of these, once in between with the key held down. Click beside the menu, and on its title. Press Escape once on the first page: the app is still there. Double-click "More" on the page of a film: its menu stays open.
 
@@ -1005,9 +1005,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - At a desk the sign before the timeline is a button, which shows what it does: pause while it plays. On a TV it shows what the video is doing.
 - The wheel makes it louder and quieter, and a sign says for a moment how loud it is. At a desk there are also a button and a line for that among the controls, and with the music that plays. How loud it is stays for the next time, on this computer.
 - With the pointer on the screen, Back leaves the video at once.
+- The people in "About this title" can be clicked. The box for the timing of subtitles has arrows at a desk, for small steps and for large ones, and a click beside it closes it.
 - "Are you still watching?" is not asked of someone who moved the mouse.
 
-**Check:** play a film and leave the mouse alone: controls and pointer are gone after four seconds. Move it, and click the picture twice slowly, then twice quickly. Pause and wait. Put another window in front of a part of the film, and click on the film: it comes to the front and plays on. Turn the wheel, look at the line, and drag it to the other end. Turn the sound off there. Start the app again and play something: it is as loud as it was.
+**Check:** play a film and leave the mouse alone: controls and pointer are gone after four seconds. Move it, and click the picture twice slowly, then twice quickly. Pause and wait. Put another window in front of a part of the film, and click on the film: it comes to the front and plays on. Turn the wheel, look at the line, and drag it to the other end. Turn the sound off there. Shift the subtitles with the mouse alone. Start the app again and play something: it is as loud as it was.
 
 ### DSK-11: films, channels and music on a computer
 

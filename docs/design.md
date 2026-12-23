@@ -83,7 +83,7 @@ A TV gets our own keyboard on the screen, and a desk Flutter's own text field wi
 A list is one stop for the remote, and moves a highlight of its own (`RemoteArea`). The mouse moves the same one, so there is never a second.
 
 - `Pressable` is around everything the mouse can press. Going over it moves the highlight and leaves the page where it is. A click is OK, and the other button is holding OK. What opens under a mouse at rest keeps its own highlight.
-- There is one way back, `goBack()`. It sends the app what a TV sends for its Back key. Escape, the mouse and the arrow at the top left all use it, so no page has to know of them.
+- There is one way back, `goBack()`. It sends the app what a TV sends for its Back key. Escape, the mouse and the arrow at the top left all use it, so no page has to know of them. Escape does so only at a desk: Flutter for Tizen gives that name to the Back key of the remote, and sends the message by itself once the key is let go (read in its source).
 - A key first goes to what has focus. `ShortcutHost` gets only what nobody had a use for, so a letter that someone types is never a shortcut.
 - A wheel can turn many small steps or a few large ones. `WheelSteps` makes whole ones of them, for how loud it is and for the pages of a book.
 - Going over a page builds the two cards it is between and never a row or a page. The tests count that. On this Linux PC, busy with other work, 95 of 100 pictures were built in under 2 ms and drawn in under 9 ms, over the rows of the first page as well as over a library.
