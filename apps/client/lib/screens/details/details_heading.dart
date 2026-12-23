@@ -47,7 +47,6 @@ class DetailsHeading extends StatefulWidget {
 }
 
 class _DetailsHeadingState extends State<DetailsHeading> {
-  static const _width = 780.0;
   static const _smallLine = 22.0;
 
   /// Longer names than this are written smaller, so they still fit.
@@ -97,7 +96,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - Story.inset, bottom: 12),
         child: SizedBox(
-          width: _width,
+          width: Sizes.widestText,
           child: DefaultTextStyle.merge(
             overflow: TextOverflow.ellipsis,
             child: Column(

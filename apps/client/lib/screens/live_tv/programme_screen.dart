@@ -137,7 +137,7 @@ class _ProgrammePageState extends State<_ProgrammePage> {
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - Story.inset, bottom: 12),
         child: SizedBox(
-          width: 780,
+          width: Sizes.widestText,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             crossAxisAlignment: CrossAxisAlignment.start,

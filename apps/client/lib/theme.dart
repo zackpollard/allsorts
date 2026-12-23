@@ -92,6 +92,9 @@ abstract final class Sizes {
 
   /// In a wider row it is hard to see what at one end belongs to what at the other.
   static const widestRow = 1200.0;
+
+  /// In longer lines it is hard to find the next one.
+  static const widestText = 780.0;
   static const cardGap = 18.0;
   static const poster = Size(146, 219);
   static const wide = Size(262, 147);
