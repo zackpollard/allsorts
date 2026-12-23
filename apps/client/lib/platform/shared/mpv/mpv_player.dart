@@ -329,6 +329,13 @@ class MpvSession implements PlayerSession {
       : (range: VideoRangeType.sdr, isConverted: const {'pq', 'hlg'}.contains(_picture?['gamma']));
 
   @override
+  Future<PictureDecoder?> getDecoder() async => switch (await _run(() => _mpv.get('hwdec-current'))) {
+    null || '' => null,
+    'no' => PictureDecoder.processor,
+    _ => PictureDecoder.graphicsChip,
+  };
+
+  @override
   Future<Arrival> getArrival() async {
     final buffered = double.tryParse(await _run(() => _mpv.get('demuxer-cache-duration')) ?? '');
     _count();

@@ -121,6 +121,9 @@ class FakeSession implements PlayerSession {
   Future<ShownRange?> getShownRange() async => _player.shown;
 
   @override
+  Future<PictureDecoder?> getDecoder() async => null;
+
+  @override
   Future<Arrival> getArrival() async => arrival;
 
   @override

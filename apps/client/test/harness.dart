@@ -111,6 +111,7 @@ class FakeSession implements PlayerSession {
   Duration position = Duration.zero;
   Arrival arrival = unknownArrival;
   ShownRange? shown;
+  PictureDecoder? decoder;
   bool canSetSpeed = true;
   bool canClose = true;
 
@@ -149,6 +150,9 @@ class FakeSession implements PlayerSession {
 
   @override
   Future<ShownRange?> getShownRange() async => shown;
+
+  @override
+  Future<PictureDecoder?> getDecoder() async => decoder;
 
   @override
   Future<Arrival> getArrival() async => arrival;

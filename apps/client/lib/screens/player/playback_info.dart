@@ -32,6 +32,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   late final Timer _looks;
   TranscodingInfo? _conversion;
   ShownRange? _shown;
+  PictureDecoder? _decoder;
   int? _measuredBitrate;
   bool _isAsking = false;
 
@@ -58,15 +59,17 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 
     _isAsking = true;
     final isAsMade = widget.playback.state.value.method == PlayMethod.directPlay;
-    final (conversion, shown) = await (
+    final (conversion, shown, decoder) = await (
       isAsMade ? Future<TranscodingInfo?>.value() : _extras.getConversion(),
       widget.playback.getShownRange(),
+      widget.playback.getDecoder(),
     ).wait;
     _isAsking = false;
     if (mounted) {
       setState(() {
         _conversion = conversion;
         _shown = shown;
+        _decoder = decoder;
       });
     }
   }
@@ -96,7 +99,13 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
           mainAxisSize: MainAxisSize.min,
           spacing: 5,
           children: [
-            for (final (label, value) in describePlayback(state, conversion, _shown, measuredBitrate: _measuredBitrate))
+            for (final (label, value) in describePlayback(
+              state,
+              conversion,
+              _shown,
+              decoder: _decoder,
+              measuredBitrate: _measuredBitrate,
+            ))
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -123,6 +132,7 @@ List<(String label, String value)> describePlayback(
   PlaybackState state,
   TranscodingInfo? conversion,
   ShownRange? shown, {
+  PictureDecoder? decoder,
   int? measuredBitrate,
 }) {
   final source = state.source;
@@ -150,6 +160,16 @@ List<(String label, String value)> describePlayback(
       ],
     ),
     (t('info_shown'), [shown?.range.value, if (shown?.isConverted ?? false) t('info_hdr_converted')]),
+    (
+      t('info_decoder'),
+      [
+        switch (decoder) {
+          PictureDecoder.graphicsChip => t('info_graphics_chip'),
+          PictureDecoder.processor => t('info_processor'),
+          null => null,
+        },
+      ],
+    ),
     (
       t('audio'),
       [

@@ -93,6 +93,12 @@ void main() {
       ]) {
         expect(describePlayback(const PlaybackState(), null, shown), [('On screen', words)]);
       }
+      for (final (decoder, words) in const [
+        (PictureDecoder.graphicsChip, 'The graphics chip'),
+        (PictureDecoder.processor, 'The processor'),
+      ]) {
+        expect(describePlayback(const PlaybackState(), null, null, decoder: decoder), [('Decoded by', words)]);
+      }
       await ctx.finish();
     });
 

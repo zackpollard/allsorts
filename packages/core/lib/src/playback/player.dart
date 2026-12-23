@@ -41,6 +41,9 @@ class PlayerReleased extends PlayerEvent {
 /// in HDR by itself, so that it looks right on a screen without.
 typedef ShownRange = ({VideoRangeType range, bool isConverted});
 
+/// What makes pictures of a video. The processor can do so too, but takes more power, and may be too slow for large ones.
+enum PictureDecoder { graphicsChip, processor }
+
 class PlayerException implements Exception {
   const PlayerException(this.reason, {this.isRefusal = false});
 
@@ -109,6 +112,9 @@ abstract interface class PlayerSession {
 
   /// Null when the device does not say what the screen shows.
   Future<ShownRange?> getShownRange();
+
+  /// Null when the device does not say, or when there is no picture.
+  Future<PictureDecoder?> getDecoder();
 
   Future<Arrival> getArrival();
 
