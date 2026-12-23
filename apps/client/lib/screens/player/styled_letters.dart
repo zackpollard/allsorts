@@ -52,8 +52,10 @@ class StyledScribe {
 
   final _paragraphs = <Object, ui.Paragraph>{};
   final _widths = <StyledLetters, double>{};
-  final _paths = <StyledShape, Path>{};
-  final _cuts = <Object, Path>{};
+
+  /// Those of a shape go together with it, as there may be a new one of thousands of points for every picture of a film.
+  final _paths = Expando<Path>();
+  final _cuts = Expando<Map<Object, Path>>();
 
   double measure(StyledLetters letters) => _keep(_widths, letters, () => _set(letters, Paint()).maxIntrinsicWidth / em);
 
@@ -89,12 +91,12 @@ class StyledScribe {
     return builder.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
   }
 
-  Path outline(StyledShape shape) => _keep(_paths, shape, () => _trace(shape));
+  Path outline(StyledShape shape) => _paths[shape] ??= _trace(shape);
 
   /// What a shape shows of a line, or leaves of [outOf] when it takes something away. Lines often share one, and to work
   /// it out takes longer than to draw them.
   Path cut(StyledShape shape, {required double scaleX, required double scaleY, Rect? outOf}) =>
-      _keep(_cuts, (shape, scaleX, scaleY, outOf), () {
+      (_cuts[shape] ??= {}).putIfAbsent((scaleX, scaleY, outOf), () {
         final inner = outline(shape).transform(Matrix4.diagonal3Values(scaleX, scaleY, 1).storage);
         return outOf == null ? inner : Path.combine(PathOperation.difference, Path()..addRect(outOf), inner);
       });

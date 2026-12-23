@@ -333,6 +333,18 @@ void main() {
     });
   });
 
+  test('What a shape cuts is worked out once for as long as the shape is there', () {
+    final sut = StyledScribe(const TextStyle());
+    final shape = StyledShape.read('m 0 0 l 100 0 100 100 0 100');
+    Path cut(StyledShape shape, {Rect? outOf}) => sut.cut(shape, scaleX: 2, scaleY: 1, outOf: outOf);
+
+    final (inner, outer) = (cut(shape), cut(shape, outOf: _screen));
+
+    expect((inner.contains(const Offset(150, 50)), outer.contains(const Offset(150, 50))), (true, false));
+    expect(cut(shape), same(inner));
+    expect(cut(shape, outOf: _screen), same(outer));
+  });
+
   test('A font is handed to the engine once, and no more when there are too many', () async {
     FontFace newFace(String name, {int filling = 0}) =>
         FontFace.readAll(newFont(family: name, filling: filling)).single;
