@@ -210,7 +210,10 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     navigator: _navigator,
     child: Navigator(
       key: _navigator,
-      observers: [if (devBridgeUrl.isNotEmpty) PageObserver()],
+      observers: [
+        if (devBridgeUrl.isNotEmpty) PageObserver(),
+        if (widget.services.mouse case final Mouse mouse) MousePages(mouse),
+      ],
       onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
     ),
   );

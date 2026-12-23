@@ -113,6 +113,32 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (name, leave) in [
+    ('Escape', (TestContext ctx, TestMouse mouse) => ctx.press([LogicalKeyboardKey.escape])),
+    ('Alt and left', (TestContext ctx, TestMouse mouse) => ctx.chord(LogicalKeyboardKey.altLeft, left)),
+    ('its button for that', (TestContext ctx, TestMouse mouse) => mouse.press(button: kBackMouseButton)),
+    ('nothing, because it is over', (TestContext ctx, TestMouse mouse) => ctx.back()),
+  ]) {
+    testWidgets('a page that is left after the wheel with $name shows what was opened there', (tester) async {
+      final ctx = await openHome(tester);
+      final mouse = TestMouse(ctx);
+      final other = tester.getCenter(card('Film 4').last);
+      await mouse.click(card('Film 2').last);
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      await mouse.moveTo(other);
+      await mouse.scroll(120);
+
+      await leave(ctx, mouse);
+      await ctx.settleMessages();
+      await ctx.settle();
+
+      expect(find.byType(DetailsScreen), findsNothing);
+      expect(highlighted(tester), 'Film 2');
+      expect(mouse.isShown, isTrue);
+      await ctx.finish();
+    });
+  }
+
   testWidgets('after the wheel, an arrow goes on from what is on the screen', (tester) async {
     final ctx = await openLibrary(tester);
     final mouse = TestMouse(ctx);

@@ -19,8 +19,8 @@ class Mouse {
   /// Each time it is moved, turned or pressed.
   final uses = StreamController<void>.broadcast(sync: true);
 
-  /// Whether the last thing it did was to scroll. Then it points at what comes under it, and otherwise only at what it
-  /// is moved to: a page that opens there has a highlight of its own.
+  /// Whether the last thing that happened was that it scrolled. Then it points at what comes under it, and otherwise only
+  /// at what it is moved to: a page that opens there has a highlight of its own.
   bool get isScrolling => _isScrolling;
   bool _isScrolling = false;
 
@@ -38,9 +38,21 @@ class Mouse {
   }
 
   void hide() {
-    _isScrolling = false;
+    endScroll();
     isShown.value = false;
   }
+
+  void endScroll() => _isScrolling = false;
+}
+
+/// Sees every page come and go. What was scrolled is then not in front any more.
+class MousePages extends NavigatorObserver {
+  MousePages(this._mouse);
+
+  final Mouse _mouse;
+
+  @override
+  void didChangeTop(Route<Object?> top, Route<Object?>? previous) => _mouse.endScroll();
 }
 
 /// Notes what the mouse does anywhere on the screen, and hides its pointer. Its button for going back works everywhere.
@@ -76,6 +88,8 @@ class _MouseHostState extends State<MouseHost> {
   bool _onKey(KeyEvent event) {
     if (event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
       widget.mouse!.hide();
+    } else if (event is KeyDownEvent) {
+      widget.mouse!.endScroll();
     }
     return false;
   }
