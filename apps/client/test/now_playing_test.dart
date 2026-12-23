@@ -416,6 +416,22 @@ void main() {
         expect(sung, inInclusiveRange(ahead.first, ahead.last));
         await ctx.finish();
       });
+
+      testWidgets('without times stay where they are when they are clicked', (tester) async {
+        final ctx = await _listen(tester, songs: 2, start: 1, answers: _lyrics, window: const Size(1280, 800));
+        final mouse = TestMouse(ctx);
+        await mouse.pointAt(find.byType(LyricsPanel));
+        await mouse.scroll(300);
+        expect(find.text('Line 1 without a time').hitTestable(), findsNothing);
+        final line = find.textContaining('without a time').hitTestable().first;
+        final place = tester.getTopLeft(line);
+
+        await mouse.click(line);
+
+        expect(tester.getTopLeft(find.textContaining('without a time').hitTestable().first), place);
+        expect(mouse.cursor, SystemMouseCursors.basic);
+        await ctx.finish();
+      });
     });
 
     testWidgets('without times are read with the arrow keys', (tester) async {

@@ -334,10 +334,12 @@ class _LyricsPanelState extends State<LyricsPanel> {
     itemCount: _verses.length,
     itemExtentBuilder: (index, _) => index < _verses.length ? _tops[index + 1] - _tops[index] : null,
     itemBuilder: (context, index) => Pressable(
-      onPress: () {
-        _chosen = index;
-        _sing();
-      },
+      onPress: _isTimed
+          ? () {
+              _chosen = index;
+              _sing();
+            }
+          : null,
       child: _Verse(
         verse: _verses[index],
         style: _style,
