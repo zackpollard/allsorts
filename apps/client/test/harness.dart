@@ -184,7 +184,7 @@ class FakePictures implements PictureStore {
   final removed = <String>[];
 
   @override
-  Future<Uint8List> load(Uri uri, {required String serverId}) async {
+  Future<Uint8List> load(Uri uri, {required String serverId, bool isOutside = false}) async {
     final client = debugNetworkImageHttpClientProvider?.call() ?? HttpClient();
     final response = await (await client.getUrl(uri)).close();
     return response.statusCode == HttpStatus.ok

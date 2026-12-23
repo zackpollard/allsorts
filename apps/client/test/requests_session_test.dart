@@ -54,18 +54,20 @@ void main() {
     await ctx.start();
     await ctx.session.seerr.prepare();
     final context = tester.element(find.byType(HomeView));
-    Uri addressOf(String itemId) =>
-        (artworkProvider(
-                  context,
-                  Artwork(itemId: itemId, type: ImageType.primary, tag: 'a.jpg'),
-                  // Drawn at 1.6 times the size.
-                  200,
-                )
-                as StoredPicture)
-            .uri;
+    StoredPicture pictureOf(String itemId) =>
+        artworkProvider(
+              context,
+              Artwork(itemId: itemId, type: ImageType.primary, tag: 'a.jpg'),
+              // Drawn at 1.6 times the size.
+              200,
+            )
+            as StoredPicture;
 
-    expect('${addressOf('tmdb-film-603')}', '$seerrAddress/imageproxy/tmdb/t/p/w342/a.jpg');
-    expect('${addressOf('m1')}', startsWith('http://server/Items/m1/Images/Primary'));
+    final (outside, ours) = (pictureOf('tmdb-film-603'), pictureOf('m1'));
+    expect('${outside.uri}', '$seerrAddress/imageproxy/tmdb/t/p/w342/a.jpg');
+    expect('${ours.uri}', startsWith('http://server/Items/m1/Images/Primary'));
+    // The server may be at another address by now, and only its own pictures move with it.
+    expect((outside.isOutside, ours.isOutside), (true, false));
     await ctx.finish();
   });
 

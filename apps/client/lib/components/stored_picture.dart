@@ -9,10 +9,14 @@ import '../platform/platform.dart';
 /// A picture from the server that is kept on this device, for those that are seen again and again. Its address has to
 /// change whenever the picture does.
 class StoredPicture extends ImageProvider<StoredPicture> {
-  const StoredPicture(this.uri, {required this.serverId, required PictureStore store}) : _store = store;
+  const StoredPicture(this.uri, {required this.serverId, this.isOutside = false, required PictureStore store})
+    : _store = store;
 
   final Uri uri;
   final String serverId;
+
+  /// Whether it is of a title that is not on the server. It may still be on the same host.
+  final bool isOutside;
   final PictureStore _store;
 
   @override
@@ -33,7 +37,7 @@ class StoredPicture extends ImageProvider<StoredPicture> {
   }
 
   Future<Codec> _load(ImageDecoderCallback decode) async {
-    final bytes = await _store.load(uri, serverId: serverId);
+    final bytes = await _store.load(uri, serverId: serverId, isOutside: isOutside);
     try {
       return await decode(await ImmutableBuffer.fromUint8List(bytes));
     } on Exception {
@@ -42,7 +46,7 @@ class StoredPicture extends ImageProvider<StoredPicture> {
         rethrow;
       }
 
-      final fresh = await _store.load(uri, serverId: serverId);
+      final fresh = await _store.load(uri, serverId: serverId, isOutside: isOutside);
       return decode(await ImmutableBuffer.fromUint8List(fresh));
     }
   }

@@ -11,6 +11,7 @@ void main() {
   late Directory folder;
   late HttpServer server;
   late List<Uri> requests;
+  late List<String?> hosts;
 
   /// Holds back every answer until it completes.
   late Completer<void> isReady;
@@ -25,10 +26,12 @@ void main() {
     folder = Directory.systemTemp.createTempSync('pictures');
     now = DateTime(2026, 12, 22);
     requests = [];
+    hosts = [];
     isReady = Completer()..complete();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       requests.add(request.uri);
+      hosts.add(request.headers.host);
       await isReady.future;
       request.response.statusCode = request.uri.path == '/none' ? HttpStatus.notFound : HttpStatus.ok;
       request.response.add(List.filled(100, request.uri.path.length));
@@ -79,6 +82,20 @@ void main() {
 
     expect(await sut.load(gone.replace(path: 'abc'), serverId: 's'), hasLength(100));
     expect(requests.map((uri) => '$uri'), ['/abc']);
+  });
+
+  test('asks for one that is not of the server where it is, also below an address of the server', () async {
+    final sut = newSut(
+      addresses: KnownAddresses(
+        [at('', host: 'localhost'), at('')].map((uri) => uri.replace(path: '')),
+        check: (_) async => null,
+      ),
+    );
+
+    await sut.load(at('requests/a'), serverId: 's', isOutside: true);
+    await sut.load(at('b'), serverId: 's');
+
+    expect(hosts, ['127.0.0.1', 'localhost']);
   });
 
   test('says what went wrong, and keeps nothing of it', () async {
