@@ -138,8 +138,9 @@ class _StyledViewState extends State<StyledView> {
     }
 
     _effort = timings.last.buildDuration + timings.last.rasterDuration;
-    if (_effort > _mostEffort) {
-      _stage.easeOff();
+    // The engine tells about its pictures once a second. Until then, those with less in them would come as rarely.
+    if (_effort > _mostEffort && _stage.easeOff()) {
+      _effort = Duration.zero;
     }
   }
 

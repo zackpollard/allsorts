@@ -1,11 +1,13 @@
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'dart:ui' show FrameTiming;
 
 import 'package:client/screens/player/styled_letters.dart';
 import 'package:client/screens/player/styled_sheet.dart';
 import 'package:client/screens/player/styled_view.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -470,6 +472,41 @@ void main() {
       ctx.platform.player.sessions.last.position = const Duration(seconds: 12);
       await ctx.settle();
       expect((await ctx.brightestIn(const Rect.fromLTWH(910, 90, 80, 80))).a, 0);
+      await ctx.finish();
+    });
+
+    testWidgets('moves at its pace again as soon as less is drawn', (tester) async {
+      final ctx = await play(tester, file: newStyled([r'{\an7\pos(500,300)\blur5\t(\frz3600)}Turning']));
+      final canvas = tester.renderObject(
+        find.descendant(of: find.byType(StyledView), matching: find.byType(CustomPaint)),
+      );
+      var pictures = 0;
+      debugOnProfilePaint = (object) => pictures += object == canvas ? 1 : 0;
+      addTearDown(() => debugOnProfilePaint = null);
+      Future<int> countPictures() async {
+        pictures = 0;
+        for (var i = 0; i < 10; i++) {
+          ctx.platform.player.sessions.last.position += const Duration(milliseconds: 33);
+          await tester.pump(const Duration(milliseconds: 33));
+        }
+        return pictures;
+      }
+
+      expect(await countPictures(), greaterThan(7));
+
+      tester.binding.platformDispatcher.onReportTimings!([
+        FrameTiming(
+          vsyncStart: 0,
+          buildStart: 0,
+          buildFinish: 0,
+          rasterStart: 0,
+          rasterFinish: const Duration(milliseconds: 150).inMicroseconds,
+          rasterFinishWallTime: 0,
+        ),
+      ]);
+
+      expect(await countPictures(), greaterThan(7));
+      debugOnProfilePaint = null;
       await ctx.finish();
     });
 

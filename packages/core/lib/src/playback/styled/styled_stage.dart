@@ -139,8 +139,12 @@ class StyledStage {
   /// Shapes that cut lines are of the same kind as those that are drawn.
   StyledShape readShape(String commands) => _setter.readShape(commands);
 
-  /// Draws less from now on, as the device does not keep up.
-  void easeOff() => _mostWork = max(_leastWork, _mostWork ~/ 2);
+  /// Draws less from now on, as the device does not keep up. Returns whether there was anything left to save.
+  bool easeOff() {
+    final before = _mostWork;
+    _mostWork = max(_leastWork, _mostWork ~/ 2);
+    return _mostWork < before;
+  }
 
   /// Draws as much as at first again.
   void recover() {

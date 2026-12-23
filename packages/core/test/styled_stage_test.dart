@@ -318,12 +318,20 @@ void main() {
 
       expect(draw(5000), StyledDetail.full);
 
-      ctx.sut.easeOff();
+      expect(ctx.sut.easeOff(), isTrue);
       expect(draw(5033), StyledDetail.noGlow);
       expect(draw(7000), StyledDetail.noGlow);
 
       ctx.sut.recover();
       expect(draw(7033), StyledDetail.full);
+    });
+
+    test('there is an end to drawing less', () {
+      final ctx = _TestContext([newEvent('said')]);
+
+      final eased = [for (var i = 0; i < 6; i++) ctx.sut.easeOff()];
+
+      expect(eased, [true, true, true, true, false, false]);
     });
 
     test('a file with a hundred thousand lines is gone through in time', () {
