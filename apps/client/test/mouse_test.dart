@@ -1,4 +1,5 @@
 import 'package:client/components/item_card.dart';
+import 'package:client/components/item_grid.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/picture_card.dart';
 import 'package:client/constants.dart';
@@ -67,6 +68,36 @@ void main() {
       await countBuilt<PictureCard>(() => mouse.moveTo(tester.getCenter(card('Film 3').last) + const Offset(9, 9))),
       0,
     );
+    await ctx.finish();
+  });
+
+  testWidgets('hovering a grid builds the two cards it is between', (tester) async {
+    final ctx = await openLibrary(tester);
+    final mouse = TestMouse(ctx);
+    await mouse.pointAt(card('Film 2'));
+
+    expect(await countBuilt<PictureCard>(() => mouse.pointAt(card('Film 3'))), 2);
+    expect(await countBuilt<PictureCard>(() => mouse.pointAt(card('Film 9'))), 2);
+    final withinTheCard = tester.getCenter(card('Film 9')) + const Offset(9, 9);
+    expect(await countBuilt<ItemGrid>(() => mouse.moveTo(withinTheCard)), 0);
+    await ctx.finish();
+  });
+
+  testWidgets('a click on what helps after a failure does the same as OK', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: window);
+    final films = ctx.server.answers['GET /Items'];
+    ctx.server.answers['GET /Items'] = 500;
+    await ctx.press([up, right, select]);
+    final mouse = TestMouse(ctx);
+    await mouse.pointAt(find.text('Try again'));
+    expect(mouse.cursor, SystemMouseCursors.click);
+    expect(card('Film 1'), findsNothing);
+
+    ctx.server.answers['GET /Items'] = films;
+    await mouse.press();
+
+    expect(card('Film 1'), findsOneWidget);
     await ctx.finish();
   });
 

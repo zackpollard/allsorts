@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 
+import '../input/mouse.dart';
+import '../input/remote.dart';
 import '../theme.dart';
+import 'pressable.dart';
 
 /// Says why there is nothing to see, with at most one thing to do about it. The area around it takes the presses.
 class MessagePanel extends StatelessWidget {
@@ -12,6 +15,10 @@ class MessagePanel extends StatelessWidget {
   /// What select does here.
   final String? action;
   final bool isFocused;
+
+  static void _select(BuildContext context) => context.findAncestorWidgetOfExactType<RemoteArea>()?.onPress(
+    const RemotePress(RemoteKey.select, isRepeat: false),
+  );
 
   @override
   Widget build(BuildContext context) => Center(
@@ -30,23 +37,24 @@ class MessagePanel extends StatelessWidget {
                 : TextStyles.heading.copyWith(color: Palette.textMuted),
             textAlign: TextAlign.center,
           ),
-          if (action case final String action)
-            Semantics(
-              button: true,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                decoration: BoxDecoration(
-                  color: isFocused ? Palette.focus : Palette.surfaceRaised,
-                  borderRadius: BorderRadius.circular(Sizes.radius),
-                ),
-                child: Text(
-                  action,
-                  style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.text),
-                ),
-              ),
-            ),
+          if (action case final String action) _button(context, action),
         ],
       ),
     ),
   );
+
+  Widget _button(BuildContext context, String action) {
+    final button = Semantics(
+      button: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+        decoration: BoxDecoration(
+          color: isFocused ? Palette.focus : Palette.surfaceRaised,
+          borderRadius: BorderRadius.circular(Sizes.radius),
+        ),
+        child: Text(action, style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.text)),
+      ),
+    );
+    return Mouse.of(context) == null ? button : Pressable(onPress: () => _select(context), child: button);
+  }
 }
