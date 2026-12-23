@@ -14,11 +14,43 @@ class _FakeTransport implements ApiTransport {
   }
 }
 
+/// Is at a second address as soon as anything fails at the first.
+class _TwoAddresses implements ServerRoute {
+  final asked = <bool>[];
+
+  @override
+  Uri address = Uri.parse('http://home');
+
+  @override
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true}) async {
+    asked.add(isRepeatable);
+    try {
+      return await ask();
+    } on ServerUnreachable {
+      address = Uri.parse('https://outside/media');
+      return ask();
+    }
+  }
+
+  @override
+  Future<void> confirm() async {}
+}
+
+class _OutsideOnly implements ApiTransport {
+  final requests = <ApiRequest>[];
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async {
+    requests.add(request);
+    return ApiResponse(request.uri.host == 'outside' ? 200 : 503, const {'Items': [], 'TotalRecordCount': 0});
+  }
+}
+
 const _identity = ClientIdentity(client: 'Client', version: '1.0', device: 'Zoë\'s "TV"', deviceId: 'abc');
 
 JellyfinClient newClient({String baseUrl = 'http://server:8096', ApiTransport? transport, String? token}) =>
     JellyfinClient(
-      baseUrl: Uri.parse(baseUrl),
+      route: OneAddress(Uri.parse(baseUrl)),
       identity: _identity,
       transport: transport ?? _FakeTransport(const ApiResponse(204)),
       token: token,
@@ -90,6 +122,23 @@ void main() {
         'includeItemTypes': ['Movie', 'Series'],
         'limit': ['5'],
       });
+    });
+
+    test('go to wherever the server is, also when a proxy answers for it at the old address', () async {
+      final (route, transport) = (_TwoAddresses(), _OutsideOnly());
+      final sut = JellyfinClient(route: route, identity: _identity, transport: transport);
+
+      await sut.library.getItems(limit: 5);
+      await sut.session.reportSessionEnded();
+      await sut.send('POST', '/Items/item1/PlaybackInfo');
+
+      expect(transport.requests.map((request) => '${request.uri}'), [
+        'http://home/Items?limit=5',
+        'https://outside/media/Items?limit=5',
+        'https://outside/media/Sessions/Logout',
+        'https://outside/media/Items/item1/PlaybackInfo',
+      ]);
+      expect(route.asked, [true, false, true], reason: 'only what does no harm may be asked twice');
     });
 
     test('throws RequestRejected on an error status', () {

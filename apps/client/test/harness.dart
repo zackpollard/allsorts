@@ -408,7 +408,7 @@ class TestContext {
     socketConnector: socket,
     files: server,
     createClient: (baseUrl, {token}) => JellyfinClient(
-      baseUrl: baseUrl,
+      route: OneAddress(baseUrl),
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
       transport: server,
       token: token,

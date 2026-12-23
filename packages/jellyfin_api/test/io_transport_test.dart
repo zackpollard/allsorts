@@ -47,6 +47,34 @@ void main() {
     await expectLater(ask('/Items/i1'), throwsA(isA<ServerUnreachable>()));
   });
 
+  group('tells whether a question may have been heard', () {
+    Future<Object?> fail(int port) async {
+      final sut = IoTransport();
+      addTearDown(sut.close);
+      try {
+        return await sut.send(ApiRequest(method: 'POST', uri: Uri.parse('http://127.0.0.1:$port/'), headers: const {}));
+      } on ServerUnreachable catch (error) {
+        return error.wasHeard;
+      }
+    }
+
+    test('by a server that hung up on it', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((line) => line.listen((_) => line.destroy(), onError: (_) {}));
+
+      expect(await fail(server.port), isTrue);
+    });
+
+    test('where nobody is', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = server.port;
+      await server.close();
+
+      expect(await fail(port), isFalse);
+    });
+  });
+
   for (final (year, isClockUnset) in [(1970, true), (2027, false)]) {
     test('says when it is the certificate that keeps it from a server, in $year', () async {
       final context = SecurityContext()

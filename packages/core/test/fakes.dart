@@ -32,7 +32,7 @@ class FakeServer implements ApiTransport {
   ];
 
   JellyfinClient client({String? token = 'token', String address = 'http://server'}) => JellyfinClient(
-    baseUrl: Uri.parse(address),
+    route: OneAddress(Uri.parse(address)),
     identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
     transport: this,
     token: token,

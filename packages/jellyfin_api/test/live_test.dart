@@ -19,7 +19,7 @@ void main() {
   final server = jsonDecode(state.readAsStringSync()) as Map<String, dynamic>;
   final transport = IoTransport();
   final anonymous = JellyfinClient(
-    baseUrl: Uri.parse(server['url'] as String),
+    route: OneAddress(Uri.parse(server['url'] as String)),
     identity: const ClientIdentity(client: 'api-test', version: '1', device: 'test', deviceId: 'api-test'),
     transport: transport,
   );
@@ -45,7 +45,7 @@ void main() {
   test('approves a Quick Connect code from another session', () async {
     // Signing in again on the same device revokes that device's earlier token.
     final anonymous = JellyfinClient(
-      baseUrl: client.baseUrl,
+      route: client.route,
       identity: const ClientIdentity(client: 'api-test', version: '1', device: 'other', deviceId: 'api-test-2'),
       transport: transport,
     );
@@ -69,7 +69,7 @@ void main() {
 
   test('reports an unreachable server', () {
     final offline = JellyfinClient(
-      baseUrl: Uri.parse('http://127.0.0.1:9'),
+      route: OneAddress(Uri.parse('http://127.0.0.1:9')),
       identity: anonymous.identity,
       transport: transport,
     );

@@ -71,9 +71,12 @@ sealed class ApiException implements Exception {
 }
 
 class ServerUnreachable extends ApiException {
-  const ServerUnreachable(this.reason);
+  const ServerUnreachable(this.reason, {this.wasHeard = true});
 
   final String reason;
+
+  /// Whether the question may have got there all the same, and only the answer did not come back.
+  final bool wasHeard;
 
   @override
   String toString() => 'Server unreachable: $reason';
@@ -81,7 +84,7 @@ class ServerUnreachable extends ApiException {
 
 /// Something answered, but nobody we trust says that it is the server. Its certificate may also be out of date.
 class CertificateNotTrusted extends ServerUnreachable {
-  const CertificateNotTrusted(super.reason, {this.isClockUnset = false});
+  const CertificateNotTrusted(super.reason, {this.isClockUnset = false}) : super(wasHeard: false);
 
   /// This device believes it is in the past, when no certificate of today was valid yet.
   final bool isClockUnset;
@@ -99,16 +102,51 @@ class RequestRejected extends ApiException {
   String toString() => 'Request rejected: $statusCode for $path';
 }
 
-class JellyfinClient {
-  const JellyfinClient({required this.baseUrl, required this.identity, required this.transport, this.token});
+/// The way to a server.
+abstract interface class ServerRoute {
+  /// Where the server is now. It may have more than one address, so this can change at any time.
+  Uri get address;
 
-  final Uri baseUrl;
+  /// Has [ask] ask something at [address], and once more when the server turns out to be at another one. What must not
+  /// happen twice is no [isRepeatable] question. That is only asked again when the server cannot have heard it.
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true});
+
+  /// Something that was coming from [address] broke off. Finds out whether the server is still there, before anyone asks
+  /// for the rest.
+  Future<void> confirm();
+}
+
+/// To a server that is there or nowhere.
+class OneAddress implements ServerRoute {
+  const OneAddress(this.address);
+
+  @override
+  final Uri address;
+
+  @override
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true}) => ask();
+
+  @override
+  Future<void> confirm() async {}
+}
+
+class JellyfinClient {
+  const JellyfinClient({required this.route, required this.identity, required this.transport, this.token});
+
+  static const _questions = {'GET', 'HEAD'};
+
+  /// May be sent twice as well. A server that opens a channel twice shares it.
+  static const _harmless = ['/PlaybackInfo', '/Sessions/Playing/Progress'];
+
+  final ServerRoute route;
   final ClientIdentity identity;
   final ApiTransport transport;
   final String? token;
 
+  Uri get baseUrl => route.address;
+
   JellyfinClient withToken(String? token) =>
-      JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport, token: token);
+      JellyfinClient(route: route, identity: identity, transport: transport, token: token);
 
   /// The only sign-in header Jellyfin 12 accepts by default. 10.11 accepts it too.
   String get authorization {
@@ -123,13 +161,15 @@ class JellyfinClient {
   }
 
   Future<Object?> send(String method, String path, {Map<String, Object?> query = const {}, Object? body}) async {
-    final response = await transport.send(
-      ApiRequest(method: method, uri: resolve(path, query), headers: {'Authorization': authorization}, body: body),
-    );
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException.fromStatus(response.statusCode, path);
-    }
-
+    final isRepeatable = _questions.contains(method) || _harmless.any(path.endsWith);
+    final response = await route.reach(isRepeatable: isRepeatable, () async {
+      final response = await transport.send(
+        ApiRequest(method: method, uri: resolve(path, query), headers: {'Authorization': authorization}, body: body),
+      );
+      return response.statusCode < 200 || response.statusCode >= 300
+          ? throw ApiException.fromStatus(response.statusCode, path)
+          : response;
+    });
     return response.body;
   }
 

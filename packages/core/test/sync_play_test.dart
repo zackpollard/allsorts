@@ -1589,7 +1589,7 @@ class _SlowServer implements ApiTransport {
   int _asked = 0;
 
   JellyfinClient get client => JellyfinClient(
-    baseUrl: Uri.parse('http://server'),
+    route: OneAddress(Uri.parse('http://server')),
     identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
     transport: this,
   );

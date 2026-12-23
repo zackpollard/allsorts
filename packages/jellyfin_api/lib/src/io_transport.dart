@@ -38,22 +38,25 @@ class IoTransport implements ApiTransport {
     // The server may examine a channel for many minutes before it answers. Whoever hangs up meanwhile never learns what
     // to give back, and the tuner stays taken.
     final isOpening = request.uri.path.endsWith('/PlaybackInfo');
+    var isConnected = false;
+    final answer = _send(request, onConnected: () => isConnected = true);
     try {
-      return await (isOpening ? _send(request) : _send(request).timeout(_patience));
+      return await (isOpening ? answer : answer.timeout(_patience));
     } on TimeoutException {
       throw const ServerUnreachable('No answer in time');
     } on IOException catch (error) {
       // There is no type of its own for this. A server that does not encrypt fails the handshake too.
       throw '$error'.contains('CERTIFICATE_VERIFY_FAILED')
           ? CertificateNotTrusted('$error', isClockUnset: _now().year < _firstYear)
-          : ServerUnreachable('$error');
+          : ServerUnreachable('$error', wasHeard: isConnected);
     }
   }
 
   void close() => _client.close(force: true);
 
-  Future<ApiResponse> _send(ApiRequest request) async {
+  Future<ApiResponse> _send(ApiRequest request, {required void Function() onConnected}) async {
     final outgoing = await _client.openUrl(request.method, request.uri);
+    onConnected();
     request.headers.forEach(outgoing.headers.set);
     if (request.body case final Object body) {
       final (type, text) = body is PlainText ? (ContentType.text, body.text) : (ContentType.json, jsonEncode(body));

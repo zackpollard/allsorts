@@ -88,7 +88,7 @@ void main() {
     // The server signs out whoever was there before with the same ID, such as another run at the same time.
     final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
     final ApiTransport transport = environment['FOLLOW'] == null ? _AloneTransport(IoTransport()) : IoTransport();
-    final client = JellyfinClient(baseUrl: baseUrl, identity: identity, transport: transport);
+    final client = JellyfinClient(route: OneAddress(baseUrl), identity: identity, transport: transport);
 
     tester.view
       ..physicalSize = const Size(1920, 1080)
@@ -109,7 +109,7 @@ void main() {
       socketConnector: IoSocketConnector(),
       files: HttpFileReader(),
       createClient: (baseUrl, {token}) => JellyfinClient(
-        baseUrl: baseUrl,
+        route: OneAddress(baseUrl),
         identity: identity,
         token: token,
         transport: SignedInTransport(transport, onRefused: () => unawaited(services.checkSignIn(token ?? ''))),
