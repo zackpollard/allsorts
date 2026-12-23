@@ -1041,11 +1041,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A click on the picture pauses or goes on, but not the click that brings the window to the front. A double click is full screen (DSK-7), and pauses nothing.
 - At a desk the sign before the timeline is a button, which shows what it does: pause while it plays. On a TV it shows what the video is doing.
 - The wheel makes it louder and quieter, and a sign says for a moment how loud it is. At a desk there are also a button and a line for that among the controls, and with the music that plays. How loud it is stays for the next time, on this computer.
+- Pointing at the timeline says what is there: the time, the name of the chapter or the part, and the picture that the TV shows while jumping. Nothing else happens. A click goes there. Dragging shows the way, and the video jumps once, when the mouse lets go. Escape in between leaves everything as it was.
+- A press near the beginning of a chapter goes to its beginning. The same goes for both ends of the parts that can be skipped, which are lighter on the line at a desk.
+- On a channel and in a running recording only what there is can be reached. At a desk "Live" stands at the end of the line: lit while that is on the screen, and otherwise the way there.
 - With the pointer on the screen, Back leaves the video at once.
 - The people in "About this title" can be clicked. The box for the timing of subtitles has arrows at a desk, for small steps and for large ones, and a click beside it closes it.
 - "Are you still watching?" is not asked of someone who moved the mouse.
 
-**Check:** play a film and leave the mouse alone: controls and pointer are gone after four seconds. Move it, and click the picture twice slowly, then twice quickly. Pause and wait. Put another window in front of a part of the film, and click on the film: it comes to the front and plays on. Turn the wheel, look at the line, and drag it to the other end. Turn the sound off there. Shift the subtitles with the mouse alone. Start the app again and play something: it is as loud as it was.
+**Check:** play a film and leave the mouse alone: controls and pointer are gone after four seconds. Move it, and click the picture twice slowly, then twice quickly. Pause and wait. Put another window in front of a part of the film, and click on the film: it comes to the front and plays on. Turn the wheel, look at the line, and drag it to the other end. Turn the sound off there. Shift the subtitles with the mouse alone. Start the app again and play something: it is as loud as it was. In an episode with chapters and an intro, go along the timeline, click just beside where the intro ends, and drag through the whole episode: the picture stands still until the mouse lets go. Press Escape while dragging, in full screen: it stays full, and the video plays on where it was. Click twice in a row while the first jump is still loading. On a channel, click some minutes back, and then on "Live".
 
 ### DSK-11: films, channels and music on a computer
 

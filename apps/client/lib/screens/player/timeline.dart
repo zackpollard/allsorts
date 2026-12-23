@@ -3,11 +3,15 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/line_mouse.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -34,9 +38,18 @@ class Timeline extends StatefulWidget {
 }
 
 class _TimelineState extends State<Timeline> {
+  /// Across the room the line is only for where someone is.
+  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
   bool _hasFocus = false;
 
   Playback get _playback => widget.player.playback;
+
+  Scrubber get _scrubber => widget.scrubber;
+
+  void _drop() {
+    _scrubber.confirm();
+    widget.focusNode.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,50 +63,66 @@ class _TimelineState extends State<Timeline> {
       onPress: (_) => false,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       child: ObserveAll(
-        [_playback.position, _playback.reach, widget.scrubber.target, widget.player.chapters],
+        [_playback.position, _playback.reach, _scrubber.target, widget.player.chapters, widget.player.parts],
         builder: (context) {
           final now = SessionScope.of(context).liveTv.now();
-          final target = widget.scrubber.target.value;
+          final target = _scrubber.target.value;
           final programme = widget.programme;
           final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
           final (:text, :isLive) = _describeRest(target);
+          final span = TimelineSpan.of(_playback, now: now, programme: programme);
+          Aim aim(LineSpot spot) => _scrubber.aim(span.placeAt(spot.share), reach: span.length * spot.reach);
           return Row(
             spacing: 18,
             children: [
               _PlaySign(player: widget.player),
-              SizedBox(
-                width: 74,
+              ConstrainedBox(
+                constraints: _widthOf(74),
                 child: Text(
                   programme == null ? formatClock(target ?? _playback.position.value) : formatTime(programme.start),
                   style: style,
                 ),
               ),
               Expanded(
-                child: TimelineTrack(
-                  span: TimelineSpan.of(_playback, now: now, programme: programme),
-                  position: _playback.position.value,
-                  reach: _playback.isComingIn ? _playback.reach.value : null,
-                  target: target,
-                  chapters: widget.player.chapters.value,
-                  hasFocus: _hasFocus,
-                  bubble: target == null
-                      ? null
-                      : _Bubble(
-                          text: _describePlace(target, now),
-                          picture: previews == null
-                              ? _pictureOf(_chapterAt(target))
-                              : SeekPreviewImage(previews: previews, position: target),
-                        ),
+                child: LineMouse(
+                  // What someone takes hold of in one video is no place in the next.
+                  key: ValueKey(state.item?.id),
+                  describe: (context, spot) {
+                    final (:place, :isLive) = aim(spot);
+                    return (
+                      share: span.shareOf(place),
+                      child: SizedBox(
+                        width: SeekPreviewImage.width,
+                        child: _buildBubble(place, now, previews, isLive: isLive, rest: previewDelay),
+                      ),
+                    );
+                  },
+                  onHold: (spot) => _scrubber.hold(aim(spot)),
+                  onDrop: _drop,
+                  onCancel: _scrubber.cancel,
+                  child: TimelineTrack(
+                    span: span,
+                    position: _playback.position.value,
+                    reach: _playback.isComingIn ? _playback.reach.value : null,
+                    target: target,
+                    chapters: widget.player.chapters.value,
+                    parts: _isAtDesk ? widget.player.parts.value : const [],
+                    hasFocus: _hasFocus,
+                    bubble: target == null || _scrubber.isHeld
+                        ? null
+                        : _buildBubble(target, now, previews, isLive: _scrubber.isAtLive),
+                  ),
                 ),
               ),
-              SizedBox(
-                width: 82,
+              ConstrainedBox(
+                constraints: _widthOf(82),
                 child: Text(
                   text,
                   style: isLive ? style.copyWith(color: Palette.accent) : style,
                   textAlign: TextAlign.right,
                 ),
               ),
+              if (_isAtDesk && _playback.isComingIn) _LiveSign(player: widget.player),
             ],
           );
         },
@@ -101,13 +130,34 @@ class _TimelineState extends State<Timeline> {
     );
   }
 
+  /// The room for a time. "10:00 pm" needs more of it, which the line can give at a desk.
+  BoxConstraints _widthOf(double width) =>
+      _isAtDesk ? BoxConstraints(minWidth: width) : BoxConstraints.tightFor(width: width);
+
+  Widget _buildBubble(
+    Duration place,
+    DateTime now,
+    SeekPreviews? previews, {
+    required bool isLive,
+    Duration rest = Duration.zero,
+  }) => _Bubble(
+    text: _describePlace(place, now, isLive: isLive),
+    picture: previews == null
+        ? _pictureOf(_chapterAt(place))
+        : SeekPreviewImage(previews: previews, position: place, rest: rest),
+  );
+
   /// How much is left, or how far behind the broadcast it is. On a channel that is at live, when the programme ends.
   ({String text, bool isLive}) _describeRest(Duration? target) {
     final shown = target ?? _playback.position.value;
-    final isLive = target == null ? _playback.isAtLive : widget.scrubber.isAtLive;
+    final isLive = target == null ? _playback.isAtLive : _scrubber.isAtLive;
     if (_playback.isComingIn && isLive) {
-      final programme = widget.programme;
-      return programme == null ? (text: t('live'), isLive: true) : (text: formatTime(programme.end), isLive: false);
+      return switch (widget.programme) {
+        final ProgrammeTimes programme => (text: formatTime(programme.end), isLive: false),
+        // The sign for it says so.
+        null when _isAtDesk => (text: '', isLive: true),
+        null => (text: t('live'), isLive: true),
+      };
     }
 
     final state = _playback.state.value;
@@ -116,16 +166,27 @@ class _TimelineState extends State<Timeline> {
     return (text: end == Duration.zero ? '' : '-${formatClock(left.isNegative ? Duration.zero : left)}', isLive: false);
   }
 
-  String _describePlace(Duration target, DateTime now) {
-    if (widget.scrubber.isAtLive) {
+  String _describePlace(Duration place, DateTime now, {required bool isLive}) {
+    if (isLive) {
       return t('live');
     }
 
     return [
-      widget.programme == null ? formatClock(target) : formatTime(now.subtract(_playback.reach.value - target)),
-      ?_chapterAt(target)?.name,
+      widget.programme == null ? formatClock(place) : formatTime(now.subtract(_playback.reach.value - place)),
+      ?_partAt(place) ?? _chapterAt(place)?.name,
     ].join('   ');
   }
+
+  String? _partAt(Duration place) => _isAtDesk
+      ? switch (widget.player.parts.value.where((part) => part.contains(place)).firstOrNull?.type) {
+          MediaSegmentType.intro => t('part_intro'),
+          MediaSegmentType.outro => t('part_credits'),
+          MediaSegmentType.recap => t('part_recap'),
+          MediaSegmentType.preview => t('part_preview'),
+          MediaSegmentType.commercial => t('part_commercial'),
+          _ => null,
+        }
+      : null;
 
   Chapter? _chapterAt(Duration place) {
     final chapters = widget.player.chapters.value;
@@ -168,6 +229,44 @@ class _PlaySign extends StatelessWidget {
   }
 }
 
+/// The way to what is broadcast now, at the end of the line. Lit while that is on the screen.
+class _LiveSign extends StatelessWidget {
+  const _LiveSign({required this.player});
+
+  static const _dot = 8.0;
+
+  final QueuePlayer player;
+
+  @override
+  Widget build(BuildContext context) {
+    final isBehind = player.playback.isBehind;
+    final color = isBehind ? Palette.textMuted : Palette.accent;
+    return Semantics(
+      container: true,
+      button: true,
+      label: t('go_to_live'),
+      child: Pressable(
+        onPress: isBehind ? () => unawaited(player.catchUp()) : null,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 7,
+          children: [
+            SizedBox.square(
+              dimension: _dot,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            ),
+            ExcludeSemantics(
+              child: Text(t('live'), style: TextStyles.label.copyWith(color: color)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The line itself, for whatever plays.
 class TimelineTrack extends StatelessWidget {
   const TimelineTrack({
@@ -178,6 +277,7 @@ class TimelineTrack extends StatelessWidget {
     this.reach,
     this.target,
     this.chapters = const [],
+    this.parts = const [],
     this.bubble,
   });
 
@@ -192,6 +292,9 @@ class TimelineTrack extends StatelessWidget {
   /// Where the mark is while it is being moved.
   final Duration? target;
   final List<Chapter> chapters;
+
+  /// Stand out, so that they can be hit.
+  final List<Segment> parts;
   final bool hasFocus;
 
   /// What stands above the mark while it is being moved.
@@ -215,6 +318,7 @@ class TimelineTrack extends StatelessWidget {
                   for (final chapter in chapters)
                     if (chapter.start > Duration.zero) span.shareOf(chapter.start),
                 ],
+                parts: [for (final Segment(:start, :end) in parts) (from: span.shareOf(start), to: span.shareOf(end))],
                 hasFocus: hasFocus || target != null,
               ),
             ),
@@ -243,6 +347,7 @@ class _TrackPainter extends CustomPainter {
     required this.progress,
     required this.mark,
     required this.cuts,
+    required this.parts,
     required this.hasFocus,
   });
 
@@ -257,6 +362,7 @@ class _TrackPainter extends CustomPainter {
 
   /// Where chapters begin.
   final List<double> cuts;
+  final List<({double from, double to})> parts;
   final bool hasFocus;
 
   @override
@@ -278,8 +384,11 @@ class _TrackPainter extends CustomPainter {
       ..drawRect(line, Paint()..color = const Color(0x33FFFFFF))
       ..drawRect(between(first, last), Paint()..color = const Color(0x4DFFFFFF))
       ..drawRect(between(first, max(progress, mark)), Paint()..color = Palette.accent.withValues(alpha: 0.45))
-      ..drawRect(between(first, min(progress, mark)), Paint()..color = Palette.accent)
-      ..restore();
+      ..drawRect(between(first, min(progress, mark)), Paint()..color = Palette.accent);
+    for (final (:from, :to) in parts) {
+      canvas.drawRect(between(from, to), Paint()..color = const Color(0x66FFFFFF));
+    }
+    canvas.restore();
     if (hasFocus) {
       canvas.drawCircle(Offset(size.width * mark, middle), 11, Paint()..color = Palette.focus);
     }
@@ -292,7 +401,8 @@ class _TrackPainter extends CustomPainter {
       old.progress != progress ||
       old.mark != mark ||
       old.hasFocus != hasFocus ||
-      old.cuts.length != cuts.length;
+      old.cuts.length != cuts.length ||
+      !listEquals(old.parts, parts);
 }
 
 /// What is at the mark.

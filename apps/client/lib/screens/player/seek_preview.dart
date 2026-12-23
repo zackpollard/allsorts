@@ -10,12 +10,15 @@ import '../../theme.dart';
 
 /// The picture at one moment of the video, cut from a sheet of them.
 class SeekPreviewImage extends StatefulWidget {
-  const SeekPreviewImage({super.key, required this.previews, required this.position});
+  const SeekPreviewImage({super.key, required this.previews, required this.position, this.rest = Duration.zero});
 
   static const width = 256.0;
 
   final SeekPreviews previews;
   final Duration position;
+
+  /// How long to wait for another sheet. A mouse can pass all of them at once, and only the last one matters.
+  final Duration rest;
 
   @override
   State<SeekPreviewImage> createState() => _SeekPreviewImageState();
@@ -24,6 +27,7 @@ class SeekPreviewImage extends StatefulWidget {
 class _SeekPreviewImageState extends State<SeekPreviewImage> {
   late final _listener = ImageStreamListener(_onImage, onError: _onError);
   ImageStream? _stream;
+  Timer? _rest;
 
   /// Which sheet is wanted. It may still be on its way.
   int? _number;
@@ -55,6 +59,7 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
 
   @override
   void dispose() {
+    _rest?.cancel();
     _stream?.removeListener(_listener);
     _shown?.sheet.dispose();
     super.dispose();
@@ -72,9 +77,14 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
     }
 
     _stream?.removeListener(_listener);
+    _stream = null;
+    _rest?.cancel();
     _number = preview.sheet;
-    _stream = _pictureOf(preview.sheet).resolve(createLocalImageConfiguration(context))..addListener(_listener);
+    widget.rest == Duration.zero ? _fetch() : _rest = Timer(widget.rest, _fetch);
   }
+
+  void _fetch() =>
+      _stream = _pictureOf(_number!).resolve(createLocalImageConfiguration(context))..addListener(_listener);
 
   /// The next sheet, for someone who keeps going the same way. Not before half of this one is behind them, because
   /// each takes a lot of memory.

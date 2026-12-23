@@ -48,6 +48,15 @@ class TestMouse {
     await press(button: button);
   }
 
+  /// Presses at [place], and leaves it to the caller where that goes and when it ends.
+  Future<TestHand> hold(Offset place) async {
+    await moveTo(place);
+    final hand = TestHand._(ctx, TestPointer(++_clicks, PointerDeviceKind.mouse));
+    await _tester.sendEventToBinding(hand._pointer.down(place));
+    await _tester.pump();
+    return hand;
+  }
+
   Future<void> drag(Finder what, {required Offset by}) async {
     await pointAt(what);
     final hand = TestPointer(++_clicks, PointerDeviceKind.mouse);
@@ -69,5 +78,23 @@ class TestMouse {
       await _tester.pump();
     }
     await ctx.settle();
+  }
+}
+
+/// A mouse with its button down.
+class TestHand {
+  TestHand._(this._ctx, this._pointer);
+
+  final TestContext _ctx;
+  final TestPointer _pointer;
+
+  Future<void> moveTo(Offset place) async {
+    await _ctx.tester.sendEventToBinding(_pointer.move(place));
+    await _ctx.tester.pump();
+  }
+
+  Future<void> release() async {
+    await _ctx.tester.sendEventToBinding(_pointer.up());
+    await _ctx.settle();
   }
 }

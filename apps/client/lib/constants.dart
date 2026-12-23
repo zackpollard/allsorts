@@ -109,6 +109,9 @@ const repeatsPerRowStep = 6;
 /// How often a list asks for the songs it is passing. A held key passes more than anyone reads.
 const passingDelay = Duration(milliseconds: 200);
 
+/// How long a mouse has to stay at a place on the timeline before its picture is asked for.
+const previewDelay = Duration(milliseconds: 60);
+
 /// How long the screen of what is playing may stand still before it protects the TV.
 const musicRestDelay = Duration(minutes: 5);
 
