@@ -36,9 +36,12 @@ final class FullScreen: NSObject, NSWindowDelegate {
     channel.invokeMethod("isOn", arguments: isOn)
   }
 
+  /// While it says that it is there, the system does not turn back.
   private func arrive() {
-    isOnTheWay = false
-    go()
+    DispatchQueue.main.async { [self] in
+      isOnTheWay = false
+      go()
+    }
   }
 
   func windowWillEnterFullScreen(_ notification: Notification) { leave(to: true) }
