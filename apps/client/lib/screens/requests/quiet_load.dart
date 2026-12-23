@@ -18,7 +18,7 @@ class QuietLoad<T extends Object> extends StatefulWidget {
   final Object? about;
 
   /// Gets null as long as there is no answer, and when nobody is connected any more.
-  final Widget Function(BuildContext context, T? answer, VoidCallback reload) builder;
+  final Widget Function(BuildContext context, T? answer) builder;
 
   @override
   State<QuietLoad<T>> createState() => _QuietLoadState<T>();
@@ -78,5 +78,5 @@ class _QuietLoadState<T extends Object> extends State<QuietLoad<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _answer, _load);
+  Widget build(BuildContext context) => widget.builder(context, _answer);
 }

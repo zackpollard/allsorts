@@ -66,6 +66,8 @@ class _OutsideScreenState extends State<OutsideScreen> {
     _stops = [
       _session.requests.revision.listen((_) => _compare()),
       _session.seerr.state.listen((state) => state == SeerrState.on ? _askAgain() : null),
+      // It can end long after someone stopped waiting for it. After a no the page may have been behind.
+      if (widget.item.type != BaseItemKind.person) _session.requests.acts.listen((_) => _askAgain()),
     ];
   }
 
@@ -146,14 +148,6 @@ class _OutsideScreenState extends State<OutsideScreen> {
     }
   }
 
-  /// After a no as well, which may mean that the page was behind.
-  Future<void> _act(FutureOr<void> Function() act) async {
-    await act();
-    if (mounted) {
-      _askAgain();
-    }
-  }
-
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
@@ -225,7 +219,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
       if (ours != null)
         RowAction(label: t('open'), icon: iconOf(ours), onSelect: () => openItem(context, ours, isReplacing: true)),
       for (final action in outsideActions(context, facts))
-        RowAction(label: action.label, icon: action.icon, onSelect: () => unawaited(_act(action.onSelect))),
+        RowAction(label: action.label, icon: action.icon, onSelect: action.onSelect),
     ];
     return actions.isEmpty
         ? [RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, item))]
@@ -251,7 +245,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
         RowAction(
           label: season.name ?? '',
           icon: signOf(facts.title.normal.seasons[season.indexNumber] ?? Standing.free)?.icon,
-          onSelect: () => unawaited(_act(() => requestTitle(context, facts, ticked: [season.indexNumber!]))),
+          onSelect: () => unawaited(requestTitle(context, facts, ticked: [season.indexNumber!])),
         ),
     ],
   );

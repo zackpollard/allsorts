@@ -227,26 +227,31 @@ void main() {
   });
 
   testWidgets('an answer from before the request does not stay', (tester) async {
-    final server = OutsideServer();
-    final ctx = await openOutside(tester, server);
+    const path = 'GET /api/v1/tv/12';
+    Map<String, Object?> asked(List<int> seasons) => newMedia(2, requests: [newRequestAnswer(1, seasons: seasons)]);
+    final server = OutsideServer(series: asked([1]));
+    final ctx = await openOutside(tester, server, item: newOutsideSeries());
     final request = Completer<Object?>();
-    ctx.server.answers['POST /api/v1/request'] = request;
-    await ctx.press([select]);
-    final page = ctx.server.answers['GET /api/v1/movie/11']! as Object? Function(ApiRequest);
+    ctx.server.answers['PUT /api/v1/request/7'] = request;
+    await ctx.settle(titleRefresh ~/ 2);
+    await ctx.press([right, select, select, right, select]);
+    await ctx.back();
+    final page = ctx.server.answers[path]! as Object? Function(ApiRequest);
     final before = page(ctx.server.requests.first);
     final answer = Completer<Object?>();
-    ctx.server.answers['GET /api/v1/movie/11'] = answer;
+    ctx.server.answers[path] = answer;
 
     // The page asks how it stands while the request is still on its way.
-    await ctx.back();
-    server.film = newMedia(2, requests: [newRequestAnswer(1)]);
-    ctx.server.answers['GET /api/v1/movie/11'] = page;
-    request.complete(newRequestAnswer(1));
+    await ctx.settle(titleRefresh ~/ 2);
+    expect(ctx.askedSeerr.last, 'GET /tv/12');
+    server.series = asked([1, 2, 3]);
+    ctx.server.answers[path] = page;
+    request.complete(newRequestAnswer(1, seasons: [1, 2, 3]));
     await ctx.settle();
     answer.complete(before);
     await ctx.settle();
 
-    expect(ctx.buttons, ['Take back']);
+    expect(find.text('Seasons 1–3 requested today. Waiting for approval.'), findsOneWidget);
     await ctx.finish();
   });
 
@@ -364,6 +369,32 @@ void main() {
           'seasons': [2],
         },
       ]);
+      await ctx.finish();
+    });
+
+    testWidgets('come to those that wait already, also when Back ended the wait for the answer', (tester) async {
+      final server = OutsideServer(
+        series: newMedia(
+          2,
+          requests: [
+            newRequestAnswer(1, seasons: [1]),
+          ],
+        ),
+      );
+      final ctx = await openOutside(tester, server, item: newOutsideSeries());
+      final answer = Completer<Object?>();
+      ctx.server.answers['PUT /api/v1/request/7'] = answer;
+
+      await ctx.press([right, select, select, right, select]);
+      await ctx.back();
+      expect(find.text('Season 1 requested today. Waiting for approval.'), findsOneWidget);
+      final asked = newRequestAnswer(1, seasons: [1, 2, 3]);
+      server.series = newMedia(2, requests: [asked]);
+      answer.complete(asked);
+      await ctx.settle();
+
+      expect(find.text('Seasons 1–3 requested today. Waiting for approval.'), findsOneWidget);
+      expect(ctx.buttons, ['Take back']);
       await ctx.finish();
     });
 

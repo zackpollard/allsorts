@@ -22,7 +22,7 @@ class MissingAround extends StatelessWidget {
   Widget build(BuildContext context) => QuietLoad(
     isReady: isReady,
     load: () => SessionScope.of(context).requests.getMissingAround(item),
-    builder: (context, missing, _) => builder(context, missing ?? const []),
+    builder: (context, missing) => builder(context, missing ?? const []),
   );
 }
 

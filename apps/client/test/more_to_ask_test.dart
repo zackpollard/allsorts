@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +84,29 @@ void main() {
       await ctx.press([select]);
 
       expect(server.sent, hasLength(1));
+      expect(ctx.isHighlighted('Season 2 · Requested'), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('are requested also when Back ended the wait for the answer', (tester) async {
+      final server = OutsideServer(seasonCount: 2);
+      final ctx = await _openSeries(tester, server);
+      final answer = Completer<Object?>();
+      ctx.server.answers['POST /api/v1/request'] = answer;
+
+      await ctx.press([right, select, select]);
+      await ctx.back();
+      expect(ctx.isHighlighted('1 more season'), isTrue);
+      server.series = newMedia(
+        2,
+        requests: [
+          newRequestAnswer(1, seasons: [2]),
+        ],
+      );
+      answer.complete(newRequestAnswer(1, seasons: [2]));
+      await ctx.settle();
+
+      expect(find.text('Requested. It has to be approved first'), findsOneWidget);
       expect(ctx.isHighlighted('Season 2 · Requested'), isTrue);
       await ctx.finish();
     });

@@ -1,9 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/observe.dart';
+import '../../scope.dart';
 import '../item_menu.dart';
 import 'quiet_load.dart';
 import 'request_actions.dart';
@@ -20,33 +20,26 @@ class MoreToAsk extends StatelessWidget {
   final Object about;
   final Widget Function(BuildContext context, {RowAction? seasons, required List<ItemAction> actions}) builder;
 
+  /// Asks again after everything someone here did about a request. That can end long after they stopped waiting for it.
   @override
-  Widget build(BuildContext context) => QuietLoad(
-    load: () => loadOwn(context, item),
-    isReady: isReady,
-    about: about,
-    builder: (context, facts, reload) {
-      if (facts == null) {
-        return builder(context, actions: const []);
-      }
+  Widget build(BuildContext context) => Observe(
+    SessionScope.of(context).requests.acts,
+    builder: (context, acts) => QuietLoad(
+      load: () => loadOwn(context, item),
+      isReady: isReady,
+      about: (about, acts),
+      builder: (context, facts) {
+        if (facts == null) {
+          return builder(context, actions: const []);
+        }
 
-      // After a no as well, which may mean that the page was behind.
-      Future<void> act(FutureOr<void> Function() act) async {
-        await act();
-        reload();
-      }
-
-      final more = moreSeasons(context, facts);
-      return builder(
-        context,
-        seasons: more == null
-            ? null
-            : RowAction(label: more.label, icon: more.icon, onSelect: () => unawaited(act(more.onSelect))),
-        actions: [
-          for (final action in ownPageActions(context, facts))
-            ItemAction(label: action.label, icon: action.icon, onSelect: () => act(action.onSelect)),
-        ],
-      );
-    },
+        final more = moreSeasons(context, facts);
+        return builder(
+          context,
+          seasons: more == null ? null : RowAction(label: more.label, icon: more.icon, onSelect: more.onSelect),
+          actions: ownPageActions(context, facts),
+        );
+      },
+    ),
   );
 }
