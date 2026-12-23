@@ -278,7 +278,8 @@ void main() {
       await ctx.settleMessages();
       await ctx.settle();
       await ctx.choose('Someone else');
-      expect(DeskText.inUse?.textEditingValue.text, isEmpty);
+      final fields = tester.widgetList<EditableText>(find.byType(EditableText));
+      expect(fields.map((field) => field.controller.text), ['', '']);
       await ctx.finish();
     });
 
