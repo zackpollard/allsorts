@@ -262,7 +262,7 @@ class SyncPlay implements PlaybackDirector {
       members: info.participants,
       activity: info.state ?? GroupStateType.idle,
     );
-    _follower.begin(isAside: loss?.wasAside ?? false);
+    _follower.begin(isAside: loss?.wasAside ?? false, isReturning: loss != null);
     _player.director = this;
     _measuring?.cancel();
     _measuring = Timer.periodic(clockInterval, (_) => unawaited(_measure()));
@@ -548,7 +548,10 @@ class SyncPlay implements PlaybackDirector {
   }
 
   @override
-  Future<void> unpause() => _ask((api) => api.syncPlayUnpause());
+  Future<void> unpause() {
+    _follower.goOn();
+    return _ask((api) => api.syncPlayUnpause());
+  }
 
   @override
   Future<void> pause() {
@@ -571,8 +574,10 @@ class SyncPlay implements PlaybackDirector {
   }
 
   @override
-  Future<void> goTo(QueueEntry entry) =>
-      _ask((api) => api.syncPlaySetPlaylistItem(body: SetPlaylistItemRequestDto.of(playlistItemId: entry.id)));
+  Future<void> goTo(QueueEntry entry) {
+    _follower.goOn();
+    return _ask((api) => api.syncPlaySetPlaylistItem(body: SetPlaylistItemRequestDto.of(playlistItemId: entry.id)));
+  }
 
   @override
   Future<void> onEnded() async => _follower.onEnded();

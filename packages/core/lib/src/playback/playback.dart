@@ -205,12 +205,16 @@ class Playback {
     now: _now,
   );
   final _notices = StreamController<PlaybackNotice>.broadcast();
+  final _releases = StreamController<void>.broadcast(sync: true);
 
   /// The device's player is in use. It is not while the app is out of sight, even though the video is only paused.
   bool get isOpen => _isStarted;
 
   /// Things worth a short message while playback carries on.
   Stream<PlaybackNotice> get notices => _notices.stream;
+
+  /// The device lets what [isInterrupted] go on. Whoever decides about playing has it do so.
+  Stream<void> get releases => _releases.stream;
 
   /// Every open and stop takes a new number. Work that finds its number is old gives up.
   int _attempt = 0;
@@ -219,6 +223,7 @@ class Playback {
   PlaybackPlan? _plan;
   bool _isStarted = false;
   bool _isPauseWanted = false;
+  bool _isInterrupted = false;
 
   Delivery _delivery = Delivery.original;
 
@@ -456,8 +461,13 @@ class Playback {
   };
 
   Future<void> play() async {
-    _isPauseWanted = false;
+    final wasInterrupted = _isInterrupted;
+    _isPauseWanted = _isInterrupted = false;
     if (state.value.phase != PlaybackPhase.paused) {
+      if (wasInterrupted) {
+        // While it still opens, nobody else asks the device again.
+        await _command((session) => session.play());
+      }
       return;
     }
 
@@ -474,22 +484,34 @@ class Playback {
   }
 
   Future<void> pause() async {
+    final wasInterrupted = _isInterrupted;
     _isPauseWanted = true;
-    _isCatchingUp = false;
+    _isInterrupted = _isCatchingUp = false;
     if (state.value.phase != PlaybackPhase.playing) {
+      if (wasInterrupted) {
+        // Else the player would go on by itself once the device lets it.
+        await _command((session) => session.pause());
+      }
       return;
     }
 
-    _set(phase: PlaybackPhase.paused);
-    _subtitleTurn?.cancel();
+    _showPaused();
     await _command((session) => session.pause());
     _reportProgress();
   }
 
-  Future<void> togglePause() => _isPauseWanted ? play() : pause();
+  void _showPaused() {
+    _set(phase: PlaybackPhase.paused);
+    _subtitleTurn?.cancel();
+  }
+
+  Future<void> togglePause() => isPaused ? play() : pause();
 
   /// Whether what is on, or comes next, waits for [play].
-  bool get isPauseWanted => _isPauseWanted;
+  bool get isPaused => _isPauseWanted || _isInterrupted;
+
+  /// Whether the device paused it, and nobody has asked for anything since.
+  bool get isInterrupted => _isInterrupted;
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
 
@@ -933,7 +955,7 @@ class Playback {
   /// Stays for the videos after this one, also past music in between. An audiobook hands it on to audiobooks only.
   Future<void> setSpeed(double speed) async {
     _set(speed: speed);
-    if (_isStarted && !_isPauseWanted) {
+    if (_isStarted && !isPaused) {
       await _applySpeed();
     }
   }
@@ -1038,7 +1060,7 @@ class Playback {
   /// Pausing from here on is meant for what comes next.
   Future<void> stop() async {
     _attempt++;
-    _isPauseWanted = false;
+    _isPauseWanted = _isInterrupted = false;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
     unawaited(_reporter.end());
@@ -1349,7 +1371,7 @@ class Playback {
     _isStarted = true;
     _refusals = 0;
     _startedAt = _movedAt = _seenAt = _reportedAt = _now();
-    _set(phase: _isPauseWanted ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
+    _set(phase: isPaused ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
     unawaited(_reporter.start(_snapshot(_plan!)));
     unawaited(_applySpeed());
     if (_session case GrowingSession(hasMissedStart: true)) {
@@ -1495,12 +1517,17 @@ class Playback {
   }
 
   void _onEvent(PlayerEvent event) {
-    if (!_isStarted) {
-      _earlyFailure = event is PlayerFailed ? event : _earlyFailure;
-      return;
-    }
-
     switch (event) {
+      case PlayerInterrupted():
+        _interrupt();
+      case PlayerReleased():
+        if (_isInterrupted) {
+          _releases.add(null);
+        }
+      case PlayerFailed() when !_isStarted:
+        _earlyFailure = event;
+      case PlayerEnded() when !_isStarted:
+        break;
       case PlayerFailed(:final reason, :final isRefusal):
         unawaited(_recover(reason, isRefusal: isRefusal));
       case PlayerEnded() when _isCutShort || state.value.isLive:
@@ -1508,6 +1535,20 @@ class Playback {
         unawaited(_recover('Ended at ${position.value} of ${state.value.duration}'));
       case PlayerEnded():
         unawaited(_finish());
+    }
+  }
+
+  /// The player is not told to pause: having paused by itself, it may go on by itself as well.
+  void _interrupt() {
+    if (_isPauseWanted) {
+      return;
+    }
+
+    _isInterrupted = true;
+    _isCatchingUp = false;
+    if (state.value.phase == PlaybackPhase.playing) {
+      _showPaused();
+      _reportProgress();
     }
   }
 
@@ -1616,6 +1657,9 @@ class Playback {
     _starts = null;
     _isAstray = false;
     _isCatchingUp = false;
+    // The device lets only the player go on that it interrupted, so the next one has to be asked for.
+    _isPauseWanted = isPaused;
+    _isInterrupted = false;
     isSeeking.value = isInHdr.value = false;
     _sessionSpeed = 1;
     _earlyFailure = null;
@@ -1938,7 +1982,7 @@ class Playback {
   Future<void> _applySpeed() async {
     final session = _session;
     final speed = _pace;
-    if (session == null || _isPauseWanted || speed == _sessionSpeed) {
+    if (session == null || isPaused || speed == _sessionSpeed) {
       return;
     }
 
@@ -1994,7 +2038,7 @@ class Playback {
     entryId: _entryId,
     plan: plan,
     position: position.value,
-    isPaused: _isPauseWanted,
+    isPaused: isPaused,
     audioIndex: state.value.audioIndex,
     subtitleIndex: state.value.subtitleIndex,
     canSeek: canSeek,

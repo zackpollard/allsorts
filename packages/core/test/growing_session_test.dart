@@ -261,6 +261,35 @@ void main() {
     expect(ctx.player.current.log, ['prepare']);
   });
 
+  test('stays paused after a jump when the device paused it, until it is asked to go on', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    final events = <PlayerEvent>[];
+    sut.events.listen(events.add);
+    await sut.prepare();
+    await sut.play();
+
+    ctx.player.current.emit(const PlayerInterrupted());
+    await sut.seek(at(60));
+    await sut.seek(at(30));
+    expect(ctx.player.current.log, ['prepare']);
+    await sut.play();
+
+    expect(ctx.player.current.log, ['prepare', 'play']);
+    expect(events, [isA<PlayerInterrupted>()]);
+  });
+
+  test('passes on that the device lets it go on', () async {
+    final ctx = _Context();
+    final sut = ctx.session();
+    await sut.prepare();
+
+    final released = expectLater(sut.events, emits(isA<PlayerReleased>()));
+    ctx.player.current.emit(const PlayerReleased());
+
+    await released;
+  });
+
   test('goes no closer to the end than a player can start', () async {
     final ctx = _Context();
     final sut = ctx.session();

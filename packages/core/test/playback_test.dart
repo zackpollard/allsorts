@@ -977,6 +977,165 @@ void main() {
     });
   });
 
+  test('an end that is said before it has begun means nothing', () async {
+    final ctx = TestContext()..player.holdPlay = Completer();
+    final done = ctx.sut.start(ctx.item);
+    await ctx.settle();
+
+    ctx.player.current.emit(const PlayerEnded());
+    ctx.player.holdPlay!.complete();
+    await done;
+
+    expect(ctx.phase, PlaybackPhase.playing);
+  });
+
+  group('when the device takes the sound away', () {
+    Future<TestContext> given() async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+      ctx.player.current.log.clear();
+      ctx.player.current.emit(const PlayerInterrupted());
+      await ctx.settle();
+      return ctx;
+    }
+
+    test('it is paused, here and for the server, and the player is not told to', () async {
+      final ctx = await given();
+
+      expect(ctx.phase, PlaybackPhase.paused);
+      expect(ctx.sut.isPaused, isTrue);
+      expect(ctx.sut.isInterrupted, isTrue);
+      expect(ctx.player.current.log, isEmpty);
+      expect(ctx.bodies('/Sessions/Playing/Progress').last['IsPaused'], isTrue);
+    });
+
+    test('standing still is no reason to open it again', () async {
+      final ctx = await given();
+
+      await ctx.advance(stallLimit, isMoving: false);
+      await ctx.advance(stallLimit, isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.sut.state.value.isStalled, isFalse);
+      expect(ctx.notices, isEmpty);
+    });
+
+    test('says when the device lets it go on, and leaves that to others', () async {
+      final ctx = await given();
+      var releases = 0;
+      ctx.sut.releases.listen((_) => releases++);
+
+      ctx.player.current.emit(const PlayerReleased());
+
+      expect(releases, 1);
+      expect(ctx.phase, PlaybackPhase.paused);
+    });
+
+    test('going on asks the device, which may say no again', () async {
+      final ctx = await given();
+
+      await ctx.sut.togglePause();
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.current.log, ['play']);
+      ctx.player.current.emit(const PlayerInterrupted());
+
+      expect(ctx.phase, PlaybackPhase.paused);
+      expect(ctx.sut.isInterrupted, isTrue);
+    });
+
+    test('a pause since then is not overruled', () async {
+      final ctx = await given();
+      var releases = 0;
+      ctx.sut.releases.listen((_) => releases++);
+
+      await ctx.sut.pause();
+      ctx.player.current.emit(const PlayerReleased());
+
+      expect(ctx.player.current.log, ['pause'], reason: 'else the player would go on by itself');
+      expect(releases, 0);
+      expect(ctx.phase, PlaybackPhase.paused);
+      expect(ctx.sut.isInterrupted, isFalse);
+    });
+
+    test('what is paused already stays the wish of whoever paused it', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.pause();
+
+      ctx.player.current.emit(const PlayerInterrupted());
+
+      expect(ctx.sut.isInterrupted, isFalse);
+    });
+
+    test('another speed waits until it goes on', () async {
+      final ctx = await given();
+
+      await ctx.sut.setSpeed(1.5);
+      expect(ctx.player.current.log, isEmpty);
+      await ctx.sut.play();
+
+      expect(ctx.player.current.log, ['play', 'speed 1.5']);
+    });
+
+    test('a video that has to be opened again waits for someone', () async {
+      final ctx = await given();
+      final interrupted = ctx.player.current;
+
+      await ctx.sut.setMaxBitrate(4000000);
+      interrupted.emit(const PlayerReleased());
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.log, isNot(contains('play')));
+      expect(ctx.phase, PlaybackPhase.paused);
+      expect(ctx.sut.isInterrupted, isFalse);
+    });
+
+    test('that says nothing about what is played next', () async {
+      final ctx = await given();
+
+      await ctx.sut.stop();
+      expect(ctx.sut.isPaused, isFalse);
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.phase, PlaybackPhase.playing);
+    });
+
+    group('before it has begun', () {
+      Future<(TestContext, Future<void>)> given() async {
+        final ctx = TestContext()..player.holdPlay = Completer();
+        final done = ctx.sut.start(ctx.item);
+        await ctx.settle();
+        ctx.player.current.emit(const PlayerInterrupted());
+        return (ctx, done);
+      }
+
+      test('it opens paused', () async {
+        final (ctx, done) = await given();
+        expect(ctx.phase, PlaybackPhase.loading);
+
+        ctx.player.holdPlay!.complete();
+        await done;
+        await ctx.settle();
+
+        expect(ctx.phase, PlaybackPhase.paused);
+        expect(ctx.bodies('/Sessions/Playing').single['IsPaused'], isTrue);
+      });
+
+      test('going on asks the device once more', () async {
+        final (ctx, done) = await given();
+
+        ctx.player.current.log.clear();
+        unawaited(ctx.sut.play());
+        ctx.player.holdPlay!.complete();
+        await done;
+
+        expect(ctx.player.current.log, ['play']);
+        expect(ctx.phase, PlaybackPhase.playing);
+      });
+    });
+  });
+
   group('stalls', () {
     test('opens the video again when a seek gets stuck, without lowering the quality', () async {
       final ctx = TestContext();

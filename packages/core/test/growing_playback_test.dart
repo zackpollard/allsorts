@@ -270,20 +270,25 @@ void main() {
       });
     });
 
-    test('leaves someone alone who paused meanwhile', () async {
-      final timers = HeldTimers();
-      await timers.run(() async {
-        final ctx = await catchUp(timers);
-        await ctx.sut.pause();
-        final place = ctx.sut.position.value;
+    for (final (who, stop) in <(String, Future<void> Function(TestContext ctx))>[
+      ('someone alone who paused meanwhile', (ctx) => ctx.sut.pause()),
+      ('it where the device paused it meanwhile', (ctx) async => ctx.player.current.emit(const PlayerInterrupted())),
+    ]) {
+      test('leaves $who', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = await catchUp(timers);
+          await stop(ctx);
+          final place = ctx.sut.position.value;
 
-        await settle(ctx, timers);
-        await ctx.sut.play();
-        await settle(ctx, timers);
+          await settle(ctx, timers);
+          await ctx.sut.play();
+          await settle(ctx, timers);
 
-        expect(ctx.sut.position.value, lessThan(place + at(30)));
+          expect(ctx.sut.position.value, lessThan(place + at(30)));
+        });
       });
-    });
+    }
   });
 
   test('opens the player once for several quick jumps', () async {

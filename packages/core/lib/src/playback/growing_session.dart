@@ -421,6 +421,10 @@ class GrowingSession implements PlayerSession {
   }
 
   Future<void> _onEvent(PlayerEvent event) async {
+    if (event is PlayerInterrupted) {
+      // A jump that opens another player must not start it.
+      _isPlaying = false;
+    }
     if (event is! PlayerEnded) {
       return _emit(event);
     }

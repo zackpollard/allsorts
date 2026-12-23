@@ -526,6 +526,17 @@ void main() {
     expect(ctx.sut.isOn, isFalse);
   });
 
+  test('is off while the device takes the sound away, and goes on where the device says so', () async {
+    final ctx = _Context(songs: 1);
+    await ctx.sut.playAll(ctx.songs);
+
+    ctx.device.current.emit(const PlayerInterrupted());
+    expect(ctx.sut.isOn, isFalse);
+    ctx.device.current.emit(const PlayerReleased());
+
+    expect(ctx.sut.isOn, isTrue);
+  });
+
   group('favourite', () {
     test('shows at once', () async {
       final ctx = _Context(songs: 1);

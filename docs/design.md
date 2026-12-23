@@ -97,6 +97,15 @@ Opening the player takes two answers from the server: the title as it is now, an
 - Away from home the first start measures the line, which takes a second or more. That is not done beforehand, because the pictures of the page would make the line look slower than it is.
 - Pictures are all asked for at once, and do not take turns. With six at a time and the newest first, the row in sight was full in half the time on a line of 5 Mbit/s. But those passed over while a key was held then kept the line busy for four seconds longer: a film started meanwhile had its first 2 MB after 5.6 seconds instead of 3.1, and measuring the line gave a fifth of its speed.
 
+### When the device takes the sound away
+
+On Android a call, another app or pulled out headphones pause the player without anyone asking. To our own code that looked like a picture that stands still, which is opened again after 15 seconds. So a player says it (`PlayerInterrupted`), and says when it may go on (`PlayerReleased`).
+
+- It is kept apart from a pause that someone asked for, because only that one outlives everything. The player is not told to pause either: on Android that gives up the claim to the sound, and then nobody says that a call is over.
+- Only the player that was interrupted can hear that it may go on. If it had to be opened again meanwhile, that is an ordinary pause from then on.
+- Whether to go on is decided where playing is decided: here, or by the group. A group is not paused, because nobody there wished for it. The official web client does the same: a pause that comes from the browser is not passed on, and once it plays again it tells the group that it is ready. The official app for Android TV has no groups. Here the device also asks not to be waited for in the meantime, and does not carry out what the group says, because playing would take the sound from the call.
+- The player of a Samsung TV says neither, so nothing changes there.
+
 ### Samsung specifics
 
 Measured on the Frame unless a source is named.

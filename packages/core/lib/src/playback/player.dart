@@ -20,6 +20,18 @@ class PlayerFailed extends PlayerEvent {
   final bool isRefusal;
 }
 
+/// The device paused it by itself, because someone calls, another app plays or the headphones were pulled out. Said
+/// again whenever the device does not let it play after [PlayerSession.play]. A pause that was asked for is not said.
+class PlayerInterrupted extends PlayerEvent {
+  const PlayerInterrupted();
+}
+
+/// The device lets it play again after [PlayerInterrupted]. Only said where the device wants what played to go on, as
+/// Android does after a call, and not once [PlayerSession.pause] was asked for since.
+class PlayerReleased extends PlayerEvent {
+  const PlayerReleased();
+}
+
 class PlayerException implements Exception {
   const PlayerException(this.reason, {this.isRefusal = false});
 

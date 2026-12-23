@@ -216,6 +216,7 @@ class ThemePlayer {
         return true;
       }
 
+      // One that the device interrupts is over as well, for by the time it could go on nobody expects it any more.
       session.events.listen((_) => unawaited(_close(session)));
       await session.prepare();
       await _applyVolume(session);

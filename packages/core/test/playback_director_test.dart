@@ -99,6 +99,18 @@ void main() {
       });
     }
 
+    test('the device giving the sound back is left to them', () async {
+      final (ctx, director) = await newDirected();
+
+      ctx.player.current
+        ..emit(const PlayerInterrupted())
+        ..emit(const PlayerReleased());
+      await pumpEventQueue();
+
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+      expect(director.log, isEmpty);
+    });
+
     test('an episode is asked for together with the ones after it', () async {
       final (ctx, director) = await newDirected();
 

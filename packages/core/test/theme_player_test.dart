@@ -180,6 +180,20 @@ void main() {
     expect(ctx.opened, hasLength(1));
   });
 
+  test('is over for good when the device takes the sound away', () async {
+    final ctx = TestContext();
+    await ctx.show('series page', 'series');
+
+    ctx.player.current.emit(const PlayerInterrupted());
+    ctx.player.current.emit(const PlayerReleased());
+    await pumpEventQueue();
+    await ctx.show('episode page', 'episode', type: 'Episode');
+
+    expect(ctx.player.current.isClosed, isTrue);
+    expect(ctx.opened, hasLength(1));
+    expect(ctx.player.current.log.where((entry) => entry == 'play'), hasLength(1));
+  });
+
   test('is quiet at once when stopped, whatever it was waiting for', () async {
     final ctx = TestContext();
     await ctx.show('page', 'series');

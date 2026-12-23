@@ -92,6 +92,13 @@ class _ClockSession implements PlayerSession {
 
   void end() => _events.add(const PlayerEnded());
 
+  void interrupt() {
+    freeze();
+    _events.add(const PlayerInterrupted());
+  }
+
+  void release() => _events.add(const PlayerReleased());
+
   @override
   Stream<PlayerEvent> get events => _events.stream;
 
@@ -1221,6 +1228,267 @@ void main() {
     });
   });
 
+  group('a device that takes the sound away', () {
+    const minute = Duration(minutes: 1);
+    const near = Duration(milliseconds: 20);
+
+    /// The group plays from [position] on. Getting there takes a moment.
+    Future<void> unpause(_Context ctx, {String entry = 'a1', Duration position = Duration.zero}) async {
+      await ctx.command('Unpause', entry: entry, position: position);
+      await ctx.time.pass(_second * 2);
+    }
+
+    /// The group plays, and has done so for a minute since the sound was gone here.
+    Future<List<String>> lose(_Context ctx) async {
+      await ctx.watch();
+      ctx.device.current.interrupt();
+      ctx.device.current.log.clear();
+      await ctx.time.pass(minute);
+      return ctx.device.current.log;
+    }
+
+    check('leaves the others alone, and nobody waits for it', (ctx) async {
+      await lose(ctx);
+
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+      expect(ctx.asked, isNot(contains('Pause')));
+      expect(ctx.asked, isNot(contains('Buffering')));
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
+    });
+
+    check('does nothing the group says, because that would take the sound from whoever has it', (ctx) async {
+      final log = await lose(ctx);
+
+      for (final order in ['Pause', 'Seek', 'Unpause']) {
+        await ctx.command(order, position: minute * 5);
+        await ctx.time.pass(_second);
+      }
+
+      expect(log, isEmpty);
+      expect(ctx.isPlaying, isFalse);
+    });
+
+    check('joins in where the group is once it gives the sound back', (ctx) async {
+      await lose(ctx);
+      await ctx.command('Unpause', position: minute * 5);
+      await ctx.time.pass(minute);
+
+      ctx.device.current.release();
+      await ctx.time.settle();
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+      expect(ctx.asked.last, 'Ready');
+      expect(ctx.lastTo('Ready'), containsPair('PositionTicks', (minute * 6).inTicks));
+      expect(ctx.isPlaying, isFalse, reason: 'only the group knows whether it plays');
+      await unpause(ctx, position: minute * 6);
+
+      expect(ctx.isPlaying, isTrue);
+      expect((ctx.position - minute * 6 - _second * 2).abs(), lessThan(near));
+    });
+
+    check('leaves a group paused that was paused meanwhile', (ctx) async {
+      await lose(ctx);
+      await ctx.command('Pause', position: minute * 2);
+
+      ctx.device.current.release();
+      await ctx.time.pass(_second);
+
+      expect(ctx.lastTo('Ready'), containsPair('PositionTicks', (minute * 2).inTicks));
+      expect(ctx.asked, isNot(contains('Unpause')));
+      expect((ctx.isPlaying, ctx.position), (false, minute * 2));
+    });
+
+    check('has a viewer who presses play back in the group', (ctx) async {
+      await lose(ctx);
+
+      await ctx.player.togglePause();
+      await ctx.time.settle();
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+      expect(ctx.asked, containsAll(['Ready', 'Unpause']));
+      await unpause(ctx, position: minute);
+
+      expect(ctx.isPlaying, isTrue);
+    });
+
+    check('does not overrule a viewer who presses pause, for the whole group', (ctx) async {
+      await lose(ctx);
+
+      await ctx.player.pause();
+      await ctx.time.settle();
+      ctx.device.current.release();
+      await ctx.time.settle();
+      expect(ctx.asked.last, 'Pause');
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+      expect(ctx.isPlaying, isFalse);
+      await unpause(ctx, position: minute);
+
+      expect(ctx.isPlaying, isTrue, reason: 'someone in the group wants to go on');
+    });
+
+    check('still goes on by itself after a viewer moved around meanwhile', (ctx) async {
+      final log = await lose(ctx);
+
+      await ctx.player.seekTo(minute * 3);
+      await ctx.time.pass(groupSeekRest);
+      expect(log, ['seek 180000']);
+      expect(ctx.lastTo('Seek'), containsPair('PositionTicks', (minute * 3).inTicks));
+      ctx.device.current.release();
+      await ctx.time.settle();
+
+      expect(ctx.asked.last, 'Ready');
+    });
+
+    check('keeps quiet in what the group plays next, until a viewer wants it', (ctx) async {
+      await lose(ctx);
+
+      await ctx.queue(['a1', 'b1'], index: 1, reason: 'NextItem');
+      await ctx.time.pass(_second);
+      await unpause(ctx, entry: 'b1');
+      expect(ctx.player.playback.state.value.item!.id, 'b');
+      expect(ctx.device.current.log, isNot(contains('play')));
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
+      await ctx.player.unpause();
+      await ctx.time.settle();
+      await unpause(ctx, entry: 'b1');
+
+      expect(ctx.isPlaying, isTrue);
+    });
+
+    check('has a viewer hear what the group plays next when they press play while that loads', (ctx) async {
+      await lose(ctx);
+      ctx.device.openTime = const Duration(seconds: 3);
+      await ctx.queue(['a1', 'b1'], index: 1, reason: 'NextItem');
+
+      await ctx.player.unpause();
+      await ctx.time.pass(const Duration(seconds: 4));
+      await unpause(ctx, entry: 'b1');
+
+      expect(ctx.isPlaying, isTrue);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+    });
+
+    check('while it is stuck does not have the others wait', (ctx) async {
+      await ctx.watch();
+      await ctx.time.pass(_second);
+      ctx.device.current.freeze();
+      await ctx.time.pass(_second * 2);
+
+      ctx.device.current.interrupt();
+      await ctx.time.pass(groupPatience * 2);
+
+      expect(ctx.asked, isNot(contains('Buffering')));
+    });
+
+    check('while the others wait for it is ready once', (ctx) async {
+      await ctx.watch();
+      await ctx.time.pass(_second);
+      ctx.device.current.freeze();
+      await ctx.time.pass(groupPatience * 2);
+      expect(ctx.asked.last, 'Buffering');
+      final before = ctx.asked.length;
+
+      ctx.device.current.interrupt();
+      await ctx.time.settle();
+      ctx.device.current.release();
+      await ctx.time.pass(_second);
+
+      expect(ctx.asked.skip(before), ['SetIgnoreWait', 'SetIgnoreWait', 'Ready']);
+    });
+
+    check('has a viewer hear what they choose next', (ctx) async {
+      await lose(ctx);
+
+      await ctx.player.next();
+      await ctx.queue(['a1', 'b1'], index: 1, reason: 'SetCurrentItem');
+      await ctx.time.pass(_second);
+      await unpause(ctx, entry: 'b1');
+
+      expect(ctx.isPlaying, isTrue);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+    });
+
+    check('has a viewer hear what they put on for the group', (ctx) async {
+      await lose(ctx);
+
+      await ctx.player.playAll([BaseItemDto(_film('c'))]);
+      await ctx.queue(['c1']);
+      await ctx.time.pass(_second);
+      await unpause(ctx, entry: 'c1');
+
+      expect(ctx.isPlaying, isTrue);
+    });
+
+    check('has a viewer hear what they come back to', (ctx) async {
+      await lose(ctx);
+
+      await ctx.player.stop();
+      await ctx.time.settle();
+      ctx.sut.comeBack();
+      await ctx.time.pass(_second);
+      await unpause(ctx, position: minute);
+
+      expect(ctx.isPlaying, isTrue);
+    });
+
+    for (final (what, isAsked) in [('by itself is not heard', false), ('for a viewer who tried again is', true)]) {
+      check('and what plays after it failed $what', (ctx) async {
+        await lose(ctx);
+        ctx.device.isBroken = true;
+        await ctx.queue(['b1'], reason: 'NextItem');
+        await ctx.time.pass(_second);
+
+        ctx.device.isBroken = false;
+        await (isAsked ? ctx.player.unpause() : ctx.player.retry());
+        await ctx.time.pass(_second);
+        await unpause(ctx, entry: 'b1');
+
+        expect(ctx.isPlaying, isAsked);
+        expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': !isAsked});
+      });
+    }
+
+    group('while the line drops', () {
+      Future<void> comeBack(_Context ctx) async {
+        await ctx.watch();
+        ctx.device.current.interrupt();
+        await ctx.time.settle();
+        ctx.line.drop();
+        await ctx.time.settle();
+        ctx.line.open();
+        await ctx.time.settle();
+        await ctx.welcome();
+        await ctx.queue(['a1', 'b1'], from: minute, stamp: 1);
+        await unpause(ctx, position: minute);
+      }
+
+      check('is as quiet back in the group', (ctx) async {
+        await comeBack(ctx);
+
+        expect(ctx.isPlaying, isFalse);
+        expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
+      });
+
+      check('joins in once it gives the sound back', (ctx) async {
+        await comeBack(ctx);
+
+        ctx.device.current.release();
+        await ctx.time.settle();
+        await unpause(ctx, position: minute);
+
+        expect(ctx.isPlaying, isTrue);
+      });
+    });
+
+    check('before someone joins a group does not count there', (ctx) async {
+      await ctx.player.playAll([BaseItemDto(_film('a'))]);
+      ctx.device.current.interrupt();
+
+      await ctx.watch();
+
+      expect(ctx.isPlaying, isTrue);
+      expect(ctx.asked, isNot(contains('SetIgnoreWait')));
+    });
+  });
+
   group('a channel', () {
     Iterable<String> moves(_Context ctx) => ctx.device.current.log.where((entry) => entry.startsWith('seek'));
 
@@ -1273,6 +1541,23 @@ void main() {
       await ctx.time.pass(groupPatience * 2);
 
       expect(ctx.asked, isNot(contains('Buffering')));
+    });
+
+    check('that goes on after the device took the sound away holds nobody up', (ctx) async {
+      await ctx.enter();
+      await ctx.queue(['t1']);
+      await ctx.command('Unpause', entry: 't1');
+      await ctx.time.pass(_second * 10);
+
+      ctx.device.current.interrupt();
+      await ctx.time.settle();
+      ctx.device.current.release();
+      await ctx.time.settle();
+      await ctx.command('Unpause', position: _second * 10, entry: 't1');
+
+      expect(ctx.isPlaying, isTrue);
+      expect(ctx.device.sessions, hasLength(1));
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': true});
     });
 
     check('goes to live by tuning in again, together', (ctx) async {

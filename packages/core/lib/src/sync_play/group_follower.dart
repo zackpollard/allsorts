@@ -72,6 +72,10 @@ class GroupFollower {
   /// The viewer left the video, while the group goes on without this device.
   final isAside = Observable(false);
 
+  /// The device took the sound away, and has not let the player here go on since. That is nobody's wish, so the group
+  /// goes on without waiting, as it does for the official web client.
+  bool _isHeld = false;
+
   /// The viewer sent something to the group, and comes along when it takes that.
   bool _isComingAlong = false;
 
@@ -132,11 +136,14 @@ class GroupFollower {
   /// The server takes every place in a channel but its beginning for wrong, and asks again after each answer.
   bool get _isPastStart => _isLive && _place > Duration.zero;
 
-  /// Follows a new group, or the same one again as if it were new.
-  void begin({bool isAside = false}) {
+  /// Follows a new group, or with [isReturning] the same one again as if it were new.
+  void begin({bool isAside = false, bool isReturning = false}) {
     end();
     this.isAside.value = isAside;
+    _isHeld = isReturning && _playback.isInterrupted;
+    final releases = _playback.releases.listen((_) => goOn());
     _stops = [
+      () => unawaited(releases.cancel()),
       _player.state.listen(_onPlayer),
       _playback.state.listen((_) => _watch()),
       _playback.isSeeking.listen((_) => _settle()),
@@ -224,8 +231,9 @@ class GroupFollower {
       return _load();
     }
 
-    // While the item still loads this is enough. Being ready asks the group once more.
-    if (_openId == null || _openId != _wantedId) {
+    // While the item still loads this is enough. Being ready asks the group once more. And what the device holds would
+    // ask it for the sound again.
+    if (_openId == null || _openId != _wantedId || _isHeld) {
       return;
     }
 
@@ -249,13 +257,15 @@ class GroupFollower {
 
     _timeline = null;
     _run((_) async {
-      unawaited(_playback.pause());
+      unawaited(_halt());
       await _moveTo(position);
     });
     _askSoon();
   }
 
   void pauseAhead() {
+    _isHeld = false;
+    _tellIgnored();
     if (_openId == null) {
       return;
     }
@@ -263,6 +273,21 @@ class GroupFollower {
     _timeline = null;
     _run((_) => _playback.pause());
     _askSoon();
+  }
+
+  /// The device or the viewer lets the player here go on after the device held it. The group says where and whether.
+  void goOn() {
+    if (!_isHeld) {
+      return;
+    }
+
+    _isHeld = false;
+    _place = _timeline?.at(_clock.now) ?? _place;
+    _isLate = _isLate || _isPastStart;
+    _tellIgnored();
+    if (_openId != null) {
+      _run((_) => _seek(_place));
+    }
   }
 
   /// What played here is over. Every member says so, and the first one takes the group along.
@@ -287,7 +312,7 @@ class GroupFollower {
   void stayAside() => _isComingAlong = false;
 
   void _return() {
-    isAside.value = false;
+    isAside.value = _isHeld = false;
     _tellIgnored();
   }
 
@@ -313,7 +338,7 @@ class GroupFollower {
     var entry = _player.queue.state.value.current!;
     _run((isStale) async {
       if (_canReuse(entry)) {
-        await _playback.pause();
+        await _halt();
       } else {
         if (entry.item.type == null) {
           // Only then is it known whether this is a video or a song.
@@ -523,7 +548,7 @@ class GroupFollower {
   void _stepAside() {
     _interrupt();
     _doubt?.cancel();
-    _isShowing = false;
+    _isShowing = _isHeld = false;
     _forgetVideo();
     isAside.value = true;
     _tellIgnored();
@@ -567,9 +592,18 @@ class GroupFollower {
     }
 
     if (_hasFailed && _isSettled) {
-      // The viewer tried again, and this time it worked.
+      // The viewer tried again, and this time it worked. Or it did by itself, which does not get it the sound.
+      _isHeld = _isHeld && _playback.isPaused;
       _place = _timeline?.at(_clock.now) ?? _place;
       return _load();
+    }
+
+    if (_isHeld) {
+      return;
+    }
+
+    if (_openId != null && _playback.isInterrupted) {
+      return _hold();
     }
 
     final state = _playback.state.value;
@@ -592,6 +626,16 @@ class GroupFollower {
       _goOn(isPlaying: state.phase == PlaybackPhase.playing);
     }
   }
+
+  void _hold() {
+    _interrupt();
+    _isHeld = true;
+    _isBuffering = false;
+    _tellIgnored();
+  }
+
+  /// Told to pause, a player that the device holds would never hear that it may go on.
+  Future<void> _halt() async => _isHeld ? null : await _playback.pause();
 
   void _askToWait() {
     _isBuffering = true;
@@ -670,7 +714,7 @@ class GroupFollower {
 
   /// Whether the others go on without waiting for this device.
   void _tellIgnored() {
-    final isIgnored = isAside.value || _hasFailed || _isLate || !_settings.isWaitedFor.value;
+    final isIgnored = isAside.value || _isHeld || _hasFailed || _isLate || !_settings.isWaitedFor.value;
     if (isIgnored != _isIgnored) {
       _isIgnored = isIgnored;
       _ignoring.begin(() => _requests.ignore(isIgnored: isIgnored));
