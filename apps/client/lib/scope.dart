@@ -480,6 +480,7 @@ class Session {
         ranges: _services.shownRanges,
         refused: _services.refusedFiles,
         shifts: _services.subtitleShifts,
+        subtitleLook: preferences.subtitleLook,
         now: _services.clock.steadyNow,
       ),
     );

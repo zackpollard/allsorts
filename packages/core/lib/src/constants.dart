@@ -246,6 +246,13 @@ const pgsNear = Duration(minutes: 2);
 /// How often to try to read on, 5 seconds apart, before giving up on them.
 const pgsTries = 12;
 
+/// The largest styled subtitles that are read, and how much of their fonts is kept for a video.
+const styledFileBytes = 24 * 1024 * 1024;
+const styledFontBytes = 32 * 1024 * 1024;
+
+/// How long subtitles wait for their fonts.
+const styledFontPatience = Duration(seconds: 8);
+
 /// Shown between two episodes.
 const upNextCountdown = Duration(seconds: 8);
 

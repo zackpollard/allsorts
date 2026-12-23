@@ -1,0 +1,129 @@
+import 'dart:ui' as ui;
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+/// The fonts that come with videos, as the engine knows them. It cannot forget one again, so none is handed to it twice,
+/// and no more than fits.
+class StyledFonts {
+  StyledFonts._();
+
+  static final shared = StyledFonts._();
+
+  static const _mostBytes = 96 * 1024 * 1024;
+
+  final _names = <String, String>{};
+  int _bytes = 0;
+
+  /// Returns whether letters can be drawn with it from now on.
+  Future<bool> add(FontFace face) async {
+    if (_names.containsKey(face.id)) {
+      face.takeBytes();
+      return true;
+    }
+
+    final bytes = _bytes + face.size > _mostBytes ? null : face.takeBytes();
+    if (bytes == null) {
+      return false;
+    }
+
+    final name = 'styled ${_names.length}';
+    _bytes += face.size;
+    _names[face.id] = name;
+    await ui.loadFontFromList(bytes, fontFamily: name);
+    return true;
+  }
+
+  String? _nameOf(FontFace? face) => _names[face?.id];
+}
+
+/// Turns letters into something that can be drawn, and keeps what it made last.
+///
+/// Letters are set at one size and then scaled, so that the same ones serve while a line grows or shrinks.
+class StyledScribe {
+  StyledScribe(this.around);
+
+  /// Letters are set this high.
+  static const em = 64.0;
+  static const _kept = 600;
+
+  /// The style of what is around the subtitles. Letters that no font of the video has come in its typeface.
+  final TextStyle around;
+
+  final _paragraphs = <Object, ui.Paragraph>{};
+  final _widths = <StyledLetters, double>{};
+  final _paths = <StyledShape, Path>{};
+
+  double measure(StyledLetters letters) => _keep(_widths, letters, () => _set(letters, Paint()).maxIntrinsicWidth / em);
+
+  ui.Paragraph write(StyledLetters letters, {required int color, double? stroke}) =>
+      _keep(_paragraphs, (letters, color, stroke), () => _set(letters, paintWith(color, stroke: stroke)));
+
+  ui.Paragraph _set(StyledLetters letters, Paint paint) {
+    final usual = [?around.fontFamily, ...?around.fontFamilyFallback];
+    final builder =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: TextAlign.left,
+              textDirection: letters.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
+            ),
+          )
+          ..pushStyle(
+            ui.TextStyle(
+              foreground: paint,
+              fontFamily: StyledFonts.shared._nameOf(letters.face) ?? usual.firstOrNull,
+              fontFamilyFallback: usual,
+              fontSize: em,
+              fontWeight: FontWeight.w400,
+              letterSpacing: letters.spacing * em,
+              fontFeatures: [
+                if (!letters.hasKerning) const FontFeature.disable('kern'),
+                if (letters.spacing != 0) const FontFeature.disable('liga'),
+              ],
+            ),
+          )
+          // The engine would leave out a space at the end of what is read from the right.
+          ..addText(letters.isRightToLeft ? letters.text.replaceAll(' ', '\u00a0') : letters.text);
+    return builder.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
+  }
+
+  Path outline(StyledShape shape) => _keep(_paths, shape, () => _trace(shape));
+
+  static V _keep<K, V>(Map<K, V> all, K key, V Function() make) {
+    final known = all.remove(key);
+    if (known == null && all.length >= _kept) {
+      all.keys.take(_kept ~/ 2).toList().forEach(all.remove);
+    }
+    return all[key] = known ?? make();
+  }
+}
+
+Paint paintWith(int color, {double? stroke}) {
+  final paint = Paint()..color = Color(0xFF000000 | color);
+  if (stroke != null) {
+    paint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+  }
+  return paint;
+}
+
+Path _trace(StyledShape shape) {
+  final path = Path();
+  for (final (index, (:step, :points)) in shape.steps.indexed) {
+    switch ((step, points)) {
+      case (ShapeStep.start, [final to]):
+        if (index > 0) {
+          path.close();
+        }
+        path.moveTo(to.x, to.y);
+      case (ShapeStep.line, [final to]):
+        path.lineTo(to.x, to.y);
+      case (ShapeStep.curve, [final a, final b, final to]):
+        path.cubicTo(a.x, a.y, b.x, b.y, to.x, to.y);
+    }
+  }
+  return path..close();
+}

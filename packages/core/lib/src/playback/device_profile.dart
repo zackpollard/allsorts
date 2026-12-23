@@ -13,7 +13,8 @@ const imageSubtitleCodecs = ['dvdsub', 'dvbsub', 'xsub', 'dvd_subtitle', 'dvb_su
 /// The pictures of Blu-ray discs. The app draws them by itself, as it does with text.
 const pgsCodecs = ['pgssub', 'hdmv_pgs_subtitle'];
 
-/// Text that comes with positions, colours and movement, which only the server draws faithfully.
+/// Text that comes with places, fonts, colours and movement. The app draws it as well, but some devices are too slow for
+/// the busiest files.
 const styledSubtitleCodecs = ['ass', 'ssa'];
 const _plainSubtitleCodecs = ['subrip', 'srt', 'vtt', 'webvtt', 'mov_text', 'text', 'ttml'];
 
@@ -62,6 +63,8 @@ List<String> listDrawnInCodecs(DrawnInSubtitles drawnIn) => [
 ];
 
 bool isPgs(MediaStream subtitle) => pgsCodecs.contains(subtitle.codec?.toLowerCase());
+
+bool isStyled(MediaStream subtitle) => styledSubtitleCodecs.contains(subtitle.codec?.toLowerCase());
 
 /// Whether the device plays a track of a file without help, by the same rules as in the profile below.
 bool canPlaySound(
@@ -256,7 +259,8 @@ DeviceProfile mapDeviceProfile(
     ],
     subtitleProfiles: [
       if (drawnIn != DrawnInSubtitles.all)
-        for (final codec in ['vtt', ...pgsCodecs])
+        // Without a word about these the server draws them in, since it turns them into nothing else.
+        for (final codec in ['vtt', if (drawnIn == DrawnInSubtitles.pictures) ...styledSubtitleCodecs, ...pgsCodecs])
           SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.external),
       for (final codec in listDrawnInCodecs(drawnIn))
         SubtitleProfile.of(format: codec, method: SubtitleDeliveryMethod.encode),

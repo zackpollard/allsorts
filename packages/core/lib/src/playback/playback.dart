@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
+import '../preferences.dart';
 import '../report.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
@@ -21,6 +22,8 @@ import 'player.dart';
 import 'refused_files.dart';
 import 'reporter.dart';
 import 'shown_ranges.dart';
+import 'styled/position_clock.dart';
+import 'styled/styled_subtitles.dart';
 import 'subtitle_shifts.dart';
 import 'subtitles.dart';
 import 'track_memory.dart';
@@ -126,6 +129,7 @@ class Playback {
     ShownRanges? ranges,
     RefusedFiles? refused,
     SubtitleShifts? shifts,
+    Observable<SubtitleLook>? subtitleLook,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
@@ -133,13 +137,19 @@ class Playback {
        _ranges = ranges,
        _refused = refused,
        _shifts = shifts,
+       _subtitleLook = subtitleLook,
        _planner = planner,
        _reporter = reporter,
        _files = files,
        _logger = logger,
        _turns = turns ?? PlayerTurns(),
        _streams = streams ?? OpenStreams(),
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now {
+    for (final change in <Observable<Object?>>[state, position, isSeeking]) {
+      change.listen((_) => _keepTime());
+    }
+    subtitleLook?.listen((_) => unawaited(_changeLook()));
+  }
 
   final JellyfinClient _client;
   final VideoPlayer _player;
@@ -149,6 +159,7 @@ class Playback {
   final ShownRanges? _ranges;
   final RefusedFiles? _refused;
   final SubtitleShifts? _shifts;
+  final Observable<SubtitleLook>? _subtitleLook;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final FileReader _files;
@@ -169,6 +180,12 @@ class Playback {
 
   /// How much earlier the subtitles come than their file says. Negative makes them later.
   final subtitleOffset = Observable(Duration.zero);
+
+  /// Subtitles that are shown as the file has them. They say by themselves what is on screen at any moment.
+  final styledSubtitles = Observable<StyledSubtitles?>(null);
+
+  /// Knows the position more exactly than [position].
+  late final clock = PositionClock(_now);
   final volume = Observable(const PlaybackVolume());
 
   /// The player is on its way to where someone wanted to be.
@@ -254,6 +271,9 @@ class Playback {
   Subtitles? _secondSubtitles;
   PgsSubtitles? _pgs;
 
+  /// Those last shown as the file has them, in case they come on again.
+  ({String? sourceId, int index, StyledSubtitles subtitles})? _keptStyled;
+
   /// Whether the server draws in the subtitles that are on although the app could. See [drawInSubtitles].
   bool _areSubtitlesDrawnIn = false;
   Timer? _subtitleTurn;
@@ -318,6 +338,7 @@ class Playback {
     position.value = reach.value = from;
     subtitleOffset.value = Duration.zero;
     _areSubtitlesDrawnIn = false;
+    _dropStyled();
     final speed = _getSpeedFor(item);
     if (chosen == null) {
       state.value = PlaybackState(
@@ -706,6 +727,9 @@ class Playback {
   /// Whether someone waits for pictures that the server is still getting out of the file, or cannot get at all.
   bool get canDrawInSubtitles => _pgs == null && canShiftSubtitles && isPgs(state.value.subtitleStream!);
 
+  /// Whether the subtitles that are on have a look of their own, which the app can show.
+  bool get areSubtitlesStyled => canShiftSubtitles && isStyled(state.value.subtitleStream!);
+
   /// Has the server draw the subtitles that are on into the picture, which it can do at once. It converts the video for
   /// that. This holds until other ones are chosen.
   Future<void> drawInSubtitles() {
@@ -862,6 +886,7 @@ class Playback {
     _isPauseWanted = false;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
+    _dropStyled();
     // The last report has the place by now.
     position.value = reach.value = Duration.zero;
     await closing;
@@ -1521,6 +1546,7 @@ class Playback {
     _pgs = null;
     subtitle.value = const SubtitleText();
     subtitlePictures.value = null;
+    styledSubtitles.value = null;
   }
 
   Future<void> _loadSubtitles() async {
@@ -1546,7 +1572,10 @@ class Playback {
         if (first != null && !_isDrawnIn(first))
           _isSubtitle(first, isPgs)
               ? load(() => readPgs(first), (loaded) => _pgs = loaded)
-              : load(() => readText(first), (loaded) => _subtitles = loaded),
+              : _loadStyled(
+                  first,
+                  isWanted: isWanted,
+                ).then((isStyled) => isStyled ? null : load(() => readText(first), (loaded) => _subtitles = loaded)),
         if (second != null) load(() => readText(second), (loaded) => _secondSubtitles = loaded),
       ]);
     } on Exception catch (error, stack) {
@@ -1558,6 +1587,58 @@ class Playback {
     if (isWanted()) {
       _showSubtitle();
     }
+  }
+
+  /// Returns whether they are shown as the file has them. The words alone are always better than nothing.
+  Future<bool> _loadStyled(int index, {required bool Function() isWanted}) async {
+    if (_subtitleLook?.value == SubtitleLook.own || !_isSubtitle(index, isStyled)) {
+      return false;
+    }
+
+    final PlaybackState(:item, :source) = state.value;
+    if (_keptStyled case (
+      :final sourceId,
+      index: final kept,
+      :final subtitles,
+    ) when sourceId == source?.id && kept == index) {
+      styledSubtitles.value = subtitles;
+      return true;
+    }
+
+    _dropStyled();
+    try {
+      final loaded = await _untilReady(
+        () => StyledSubtitles.load(_client, _files, itemId: item!.id!, source: source!, index: index, logger: _logger),
+        isWanted: isWanted,
+      );
+      if (!isWanted()) {
+        loaded.close();
+        return true;
+      }
+
+      _keptStyled = (sourceId: source?.id, index: index, subtitles: loaded);
+      styledSubtitles.value = loaded;
+      return true;
+    } on Exception catch (error) {
+      _logger.debug('Only the words of these subtitles: $error');
+      return !isWanted();
+    }
+  }
+
+  void _dropStyled() {
+    _keptStyled?.subtitles.close();
+    _keptStyled = null;
+  }
+
+  Future<void> _changeLook() async {
+    if (_isStarted && areSubtitlesStyled) {
+      await _loadSubtitles();
+    }
+  }
+
+  void _keepTime() {
+    final isRunning = state.value.phase == PlaybackPhase.playing && !state.value.isStalled && !isSeeking.value;
+    clock.follow(position.value, pace: isRunning ? _pace : 0);
   }
 
   /// The server takes minutes to find the subtitles in a large file. It carries on when we stop
@@ -1589,11 +1670,15 @@ class Playback {
     final moment = _shownAt + offset;
     final first = _subtitles?.at(moment);
     final second = _secondSubtitles?.at(moment);
-    subtitle.value = SubtitleText(
-      main: first?.main ?? SubtitleWords.empty,
-      top: first?.top ?? SubtitleWords.empty,
-      second: SubtitleWords.join([?second?.top, ?second?.main]),
-    );
+    final secondWords = SubtitleWords.join([?second?.top, ?second?.main]);
+    // The bottom belongs to the file then.
+    subtitle.value = styledSubtitles.value == null
+        ? SubtitleText(
+            main: first?.main ?? SubtitleWords.empty,
+            top: first?.top ?? SubtitleWords.empty,
+            second: secondWords,
+          )
+        : SubtitleText(top: secondWords);
 
     if (_pgs case final PgsSubtitles pgs) {
       subtitlePictures.value = pgs.at(moment);

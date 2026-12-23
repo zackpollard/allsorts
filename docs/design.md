@@ -143,7 +143,7 @@ The server converts HDR to ordinary colours well only when tone mapping is turne
 
 ### Subtitles
 
-Text subtitles are drawn by the app, and so are the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
+Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
 
 PGS comes from `/Videos/{id}/{source}/Subtitles/{index}/Stream.pgssub` as the disc has it, which can be tens of megabytes for one film. Asked for as a file, it leaves direct play alone in 10.11 and in 12.4.
 
@@ -152,6 +152,14 @@ PGS comes from `/Videos/{id}/{source}/Subtitles/{index}/Stream.pgssub` as the di
 - The app reads on in pieces of 128 KB, 30 seconds ahead. A far jump looks for the place by halving the file, which took 9 requests and 1.3 MB in a file of 57 MB.
 - Decoding a line takes a quarter of a millisecond on a PC and a full screen 5 to 8, so it stays on the main thread. On the TV this has not been measured yet.
 - The segments that say which windows of the screen are in use are passed over. Other players do so too, and nothing in the files we have lies outside of them.
+
+Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0/Stream.ass`, their fonts from the attachments of the video.
+
+- Both have to be in the device profile as external, or the server draws them in: it turns them into nothing else by itself.
+- 10.11 rewrites a file that is asked for in the other of the two formats, and only the words are left. The path of a file beside the video tells which one it is. 12.4 hands out the file as it is, or converts it with everything in it.
+- The rules are in `core/src/playback/styled/`: `StyledFile` reads, `StyledLine` knows what a line looks like at any moment, `StyledSetter` breaks and stacks, `StyledStage` says what is on screen. Only measuring and drawing letters is left to the engine (`StyledSheet`, `StyledBrush`).
+- How much is drawn is limited by counting it. While something moves, there are at most 30 pictures a second and fewer on a device that does not keep up, so that the video and the remote have their turn.
+- On a PC a picture with dialogue, a sign and a song takes 0.5 ms to work out, and one with 200 new shapes 8 ms. On the TV this has not been measured yet.
 
 ## Server support
 

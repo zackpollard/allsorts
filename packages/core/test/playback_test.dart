@@ -202,6 +202,8 @@ class TestContext {
     ShownRanges? ranges,
     RefusedFiles? refused,
     SubtitleShifts? shifts,
+    Observable<SubtitleLook>? subtitleLook,
+    List<Map<String, Object?>> attachments = const [],
   }) {
     final source = {
       'Id': 'source1',
@@ -222,6 +224,7 @@ class TestContext {
         {'Type': 'Subtitle', 'Index': 5, 'Codec': 'ass', 'IsTextSubtitleStream': true, 'Language': 'dan'},
         {'Type': 'Subtitle', 'Index': 6, 'Codec': 'PGSSUB', 'IsTextSubtitleStream': false},
       ],
+      'MediaAttachments': attachments,
     };
     item = BaseItemDto({
       'Id': 'item1',
@@ -266,6 +269,7 @@ class TestContext {
       ranges: ranges,
       refused: refused,
       shifts: shifts,
+      subtitleLook: subtitleLook,
       now: () => now,
     );
     sut.notices.listen(notices.add);
@@ -2406,7 +2410,7 @@ void main() {
     });
 
     for (final (drawnIn, delivered, isDrawn) in [
-      (DrawnInSubtitles.pictures, ['vtt', 'pgssub', 'hdmv_pgs_subtitle'], ['dvdsub']),
+      (DrawnInSubtitles.pictures, ['vtt', 'ass', 'ssa', 'pgssub', 'hdmv_pgs_subtitle'], ['dvdsub']),
       (DrawnInSubtitles.styled, ['vtt', 'pgssub', 'hdmv_pgs_subtitle'], ['dvdsub', 'ass']),
       (DrawnInSubtitles.all, isEmpty, ['dvdsub', 'pgssub', 'ass', 'subrip']),
     ]) {

@@ -195,7 +195,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - When controls, a menu or the edge of a zoomed film would cover such a picture, it moves out of the way. A line that is too long for the room beside a menu gets smaller.
 - The film starts at once, and the pictures follow when the server has got them out of the file, which takes minutes for a large one. After 20 seconds the client says so. As long as they are not there, or when they cannot be had, the menu of subtitles offers to have the server draw them in, for this video. It does not for someone whose videos the server may not convert.
 - A file with pictures is read a piece at a time, near the place that is watched. One that is damaged costs the pictures that are broken, never the video.
-- Subtitles in formats with a layout, such as ASS, are shown as readable text. Signs that belong at the top stay at the top.
+- Subtitles that bring a look of their own, such as ASS, are shown as the file has them (PLY-13). For those who want all subtitles in their own look they are readable text, and signs that belong at the top stay at the top.
 - Italics, bold letters and, in SRT, the colours of the file are kept, because they tell who speaks and from where. A colour too dark to read is made lighter. Whoever chooses a colour gets that one for everything.
 - A line that would stay for less than a second after the next one has come goes when that one comes. People who talk at the same time are shown together.
 - A second language can be shown together with the first, smaller and above it.
@@ -277,6 +277,18 @@ Some players cannot move around in a stream that is still growing. The platform 
 - When the TV was off as the time came, or nothing played, it is forgotten. What someone starts then is not stopped.
 
 **Check:** set 30 minutes during an episode, wait for the question, take ten more minutes, and let it run out. Resume the episode at the same place. Choose the end of the episode and watch it through. Do both with music, and with a channel.
+
+### PLY-13: styled subtitles
+
+- Subtitles in ASS and SSA, as anime has them, look as their makers meant them: their fonts, colours, edges and glows, signs in their place in the picture, shapes, movement, fading, and songs that change colour as they are sung. The client draws them itself, so that the video need not be converted and HDR stays. libass, which most other players use, is the measure: where the two differ, this client is wrong.
+- One choice stands with the look of subtitles, in the settings and during a video: "As the file has them", which it starts with, or "In my own look". It belongs to the person and works at once. Size, colour, background, edge and height, and how large everything is (ENV-6), are for the second one. The timing and the brightness in HDR are for both.
+- The fonts come from the video or from the file itself, and are found by the names within them, not by the names of their files. Those that the lines ask for are fetched first and no others are kept, 32 MB at most for a video. Subtitles wait up to 8 seconds for them, the video never does. A font that cannot be read is passed over, and letters that no font has come in the typeface of everything else (ENV-7).
+- The canvas of the file lies exactly over the video, also when that is zoomed or has black bars. When controls, a menu or the edge of a zoomed video are in the way, lines without a place of their own move, and get smaller where there is no room. Signs stay. What runs out of the video is meant to.
+- A second language is plain text, at the top, as the bottom belongs to the file.
+- The video never waits for subtitles. Lines that stand still are drawn once. When too much comes together for the device, glows go first, then shadows and the edges of shapes, then shapes. Words stay.
+- What the client does not know in a file it leaves out, and never shows it as text. A damaged file costs what is damaged. When the file cannot be had at all, its words are shown as plain text, without a notice.
+
+**Check:** play an episode of an anime with signs and a song, and compare it with VLC or mpv on a computer, at the same moments: dialogue, a sign that moves with the picture, and the song. Open the controls and a menu, zoom in, and jump back and forth. Change to "In my own look" and back while it plays. Show a second language. Shift the timing. Do it with a film in HDR as well: the TV keeps showing HDR, and the server does not convert. Take subtitles that lie beside the video, and an old file in SSA. Stay on a busy scene: the video does not stutter.
 
 ## Music
 

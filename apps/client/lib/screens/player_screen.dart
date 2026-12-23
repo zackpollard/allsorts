@@ -23,6 +23,7 @@ import 'player/offer_view.dart';
 import 'player/pgs_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
+import 'player/styled_view.dart';
 import 'player/subtitle_view.dart';
 import 'player_controls.dart';
 import 'remote/group_badge.dart';
@@ -474,6 +475,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   shape: _services.preferences.pictureShape.value,
                   insets: _subtitleInsets(),
                 ),
+              ),
+              ObserveAll(
+                [
+                  _playback.styledSubtitles,
+                  _playback.position,
+                  _playback.subtitleOffset,
+                  _services.preferences.pictureShape,
+                ],
+                builder: (context) => switch (_playback.styledSubtitles.value) {
+                  null => const SizedBox.shrink(),
+                  final StyledSubtitles subtitles => StyledView(
+                    subtitles: subtitles,
+                    clock: _playback.clock,
+                    offset: _playback.subtitleOffset.value,
+                    source: state.source,
+                    shape: _services.preferences.pictureShape.value,
+                    insets: _subtitleInsets(),
+                  ),
+                },
               ),
             ],
             if (_isOfferShown)

@@ -73,6 +73,12 @@ class FakeFiles implements FileReader {
   /// Always answers with the whole file, as some servers in between do.
   final bool isWhole;
   final reads = <(int, int)>[];
+
+  /// The paths of all that was read.
+  final asked = <String>[];
+
+  /// What a file waits for before it comes.
+  Future<void>? Function(String path)? hold;
   Exception? failure;
   void Function()? onRead;
 
@@ -83,8 +89,14 @@ class FakeFiles implements FileReader {
       throw error;
     }
 
+    asked.add(uri.path);
+    await hold?.call(uri.path);
     reads.add((start, end));
-    final bytes = files.entries.firstWhere((file) => uri.path.contains(file.key)).value;
+    final bytes = files.entries.where((file) => uri.path.contains(file.key)).firstOrNull?.value;
+    if (bytes == null) {
+      throw RequestRejected(404, uri.path);
+    }
+
     return isWhole
         ? FilePart(bytes: bytes, start: 0, total: bytes.length)
         : FilePart(

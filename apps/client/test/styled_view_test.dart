@@ -1,0 +1,399 @@
+import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:client/screens/player/styled_letters.dart';
+import 'package:client/screens/player/styled_sheet.dart';
+import 'package:client/screens/player/styled_view.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../packages/core/test/styled_file.dart';
+import 'harness.dart';
+
+const _screen = Rect.fromLTWH(0, 0, 1280, 720);
+
+/// A white block, 100 wide and high.
+const _block = r'{\bord0\shad0\p1}m 0 0 l 100 0 100 100 0 100';
+
+/// What can be seen of subtitles: where it is and what colour the middle of it has.
+typedef _Ink = ({Rect place, Color middle});
+
+class _Drawing {
+  _Drawing(List<String> events, {FontBook? fonts, ({int width, int height})? video}) {
+    stage = StyledStage(readStyled(events), fonts: fonts ?? FontBook(), measure: scribe.measure, video: video);
+    sheet = StyledSheet(stage, scribe);
+    addTearDown(sheet.dispose);
+  }
+
+  final scribe = StyledScribe(const TextStyle(fontFamily: 'Figtree'));
+  late final StyledStage stage;
+  late final StyledSheet sheet;
+
+  Future<_Ink?> draw(int moment, {Rect video = _screen, Rect free = _screen, double pixelRatio = 1}) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(pixelRatio);
+    (sheet..show(stage.at(moment))).paint(canvas, video: video, free: free, pixelRatio: pixelRatio);
+    final (width, height) = ((_screen.width * pixelRatio).round(), (_screen.height * pixelRatio).round());
+    final image = await recorder.endRecording().toImage(width, height);
+    final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
+    Rect? all;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        if (bytes.getUint8((y * width + x) * 4 + 3) > 20) {
+          final dot = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+          all = all?.expandToInclude(dot) ?? dot;
+        }
+      }
+    }
+    if (all == null) {
+      return null;
+    }
+
+    final at = (all.center.dy.floor() * width + all.center.dx.floor()) * 4;
+    final [red, green, blue, cover] = [for (var part = 0; part < 4; part++) bytes.getUint8(at + part)];
+    return (
+      place: Rect.fromLTRB(
+        all.left / pixelRatio,
+        all.top / pixelRatio,
+        all.right / pixelRatio,
+        all.bottom / pixelRatio,
+      ),
+      middle: Color.fromARGB(cover, red, green, blue),
+    );
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await TestContext.loadRealText();
+  });
+
+  group('Drawing', () {
+    const middle = Rect.fromLTWH(300, 200, 100, 100);
+    const place = r'{\an7\pos(300,200)}';
+
+    for (final (name, code, expected, color) in [
+      ('a shape', '', middle, 0xFFFFFFFF),
+      ('a colour', r'{\c&H0000FF&}', middle, 0xFFFF0000),
+      ('what is half clear', r'{\1a&H80&}', middle, 0x7FFFFFFF),
+      ('what has half faded', r'{\fade(128,128,128,0,0,0,0)}', middle, 0x7FFFFFFF),
+      ('an edge', r'{\bord10}', middle.inflate(10), 0xFFFFFFFF),
+      ('an edge that is wider than high', r'{\xbord20}', const Rect.fromLTRB(280, 200, 420, 300), 0xFFFFFFFF),
+      ('an edge alone', r'{\bord10\1a&HFF&}', middle.inflate(10), 0x00000000),
+      ('a shadow', r'{\xshad20\yshad10}', const Rect.fromLTRB(300, 200, 420, 310), 0xFFFFFFFF),
+      ('what is stretched', r'{\fscx200\fscy50}', const Rect.fromLTWH(300, 200, 200, 50), 0xFFFFFFFF),
+      ('what is turned', r'{\frz90}', const Rect.fromLTWH(300, 100, 100, 100), 0xFFFFFFFF),
+      ('what is cut off', r'{\clip(0,0,340,720)}', const Rect.fromLTRB(300, 200, 340, 300), 0xFFFFFFFF),
+      ('what is cut out', r'{\iclip(0,0,340,720)}', const Rect.fromLTRB(340, 200, 400, 300), 0xFFFFFFFF),
+      (
+        'what is cut by a shape',
+        r'{\clip(m 0 0 l 320 0 320 720 0 720)}',
+        const Rect.fromLTRB(300, 200, 320, 300),
+        0xFFFFFFFF,
+      ),
+    ]) {
+      test('shows $name', () async {
+        final ink = await _Drawing([place + _block.replaceFirst('}', '}$code')]).draw(5000);
+
+        expect(ink?.place, within(distance: 1.5, from: expected));
+        expect(ink?.middle, within(distance: 0.02, from: Color(color)));
+      });
+    }
+
+    test('shows a glow around the edge', () async {
+      final ink = await _Drawing([place + _block.replaceFirst('}', r'}{\blur8}')]).draw(5000);
+
+      expect(ink!.place.width, inExclusiveRange(110, 200));
+    });
+
+    test('shows nothing of what is gone, behind the eye or larger than anything', () async {
+      for (final code in [
+        ...[r'{\fade(255,255,255,0,0,0,0)}', r'{\frx90}', r'{\org(300,-90000)\frx60}'],
+        ...[r'{\fscx300000}', r'{\bord1e9\frx80}', r'{\fax1e9\fry4}', r'{\fay1e9}', r'{\fscy0.001\fax4}'],
+      ]) {
+        expect(await _Drawing([place + _block.replaceFirst('}', '}$code')]).draw(5000), isNull);
+      }
+    });
+
+    test('shows words that are read from the right, with their spaces', () async {
+      _Drawing write(String text) => _Drawing(['{\\fe-1\\an7\\pos(300,200)}$text']);
+
+      final whole = await write('\u05D0\u05D0 \u05D0').draw(5000);
+      final pieces = await write('\u05D0\u05D0 {\\c&HFEFEFE&}\u05D0').draw(5000);
+
+      expect(whole!.place.left, inInclusiveRange(290, 310));
+      expect(pieces!.place, within(distance: 2, from: whole.place));
+    });
+
+    test('keeps a picture that only moves, and draws it where it is now', () async {
+      final sut = _Drawing(['{\\an7\\move(0,0,1000,500,0,10000)}$_block']);
+
+      for (final (moment, left) in [(2000, 100.0), (3000, 200.0), (4000, 300.0), (6000, 500.0)]) {
+        final ink = await sut.draw(moment);
+
+        expect(ink?.place.topLeft, within(distance: 1, from: Offset(left, left / 2)));
+      }
+    });
+
+    test('draws what is wider than any picture may be, such as news that run across', () async {
+      final sut = _Drawing([
+        '{\\an7\\move(-3000,200,-3100,200,0,10000)\\p1\\bord0\\shad0}m 0 0 l 40000 0 40000 10 0 10',
+      ]);
+
+      for (final moment in [1000, 1033, 1066]) {
+        expect((await sut.draw(moment))?.place, within(distance: 1, from: const Rect.fromLTWH(0, 200, 1280, 10)));
+      }
+    });
+
+    test('is as sharp as the screen, and over the video wherever that is', () async {
+      final sut = _Drawing([place + _block]);
+
+      final ink = await sut.draw(5000, video: const Rect.fromLTWH(160, 0, 960, 720), pixelRatio: 2);
+
+      expect(ink?.place, within(distance: 1, from: const Rect.fromLTWH(385, 200, 75, 100)));
+    });
+  });
+
+  test('draws whatever a file asks for, however little sense it makes', () async {
+    final random = Random(3);
+    T pick<T>(List<T> all) => all[random.nextInt(all.length)];
+    const names = [
+      ...['fs', 'fscx', 'fscy', 'fsp', 'frx', 'fry', 'frz', 'fax', 'fay', 'bord', 'xbord', 'ybord', 'shad', 'xshad'],
+      ...['blur', 'be', 'an', 'q', 'p', 'pbo', 'k', 'kf', 'ko', 'kt', 'b', 'i', 'u', 's', '1a', '3a', '4a', 'c', 'r'],
+      ...['pos', 'move', 'org', 'fad', 'fade', 'clip', 'iclip', 't', 'fe'],
+    ];
+    const values = ['', '0', '1', '-1', '4', '30', '-90', '0.001', '1e9', '-1e9', '&HFF&', '+5', 'x'];
+    const words = [
+      'a',
+      ' ',
+      r'\N',
+      'm 0 0 l 100 0 100 100',
+      'm 5 5 b 1e9 0 -1e9 1e9 3 3 s 0 0 1 1 2 2 3 3 c',
+      '\u05D0',
+      '\u{1F600}',
+    ];
+    String newCodes() => [
+      for (var i = 0; i < 6; i++)
+        switch (pick(names)) {
+          't' => '\\t(${pick(values)},${pick(values)},${pick(values)},\\${pick(names)}${pick(values)}\\clip(1,2,3,4))',
+          'clip' || 'iclip' when random.nextBool() => '\\iclip(${pick(words)})',
+          final name && ('pos' || 'org' || 'fad') => '\\$name(${pick(values)},${pick(values)})',
+          final name && ('move' || 'clip' || 'iclip') =>
+            '\\$name(${[for (var i = 0; i < 4; i++) pick(values)].join(',')})',
+          'fade' => '\\fade(${[for (var i = 0; i < 7; i++) pick(values)].join(',')})',
+          final name => '\\$name${pick(values)}',
+        },
+    ].join();
+
+    for (var round = 0; round < 400; round++) {
+      final sut = _Drawing([
+        for (var i = 0; i < 4; i++)
+          newEvent(
+            [for (var i = 0; i < 3; i++) '{${newCodes()}}${pick(words)}'].join(),
+            effect: pick(['', '', 'Banner;0', 'Scroll up;1e9;-5;3']),
+          ),
+      ]);
+
+      for (final moment in [1000, 1040, 5000]) {
+        await sut.draw(moment);
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  group('When something else is on screen', () {
+    test('lines move up, and signs stay', () async {
+      const free = Rect.fromLTRB(0, 0, 1280, 500);
+      final line = await _Drawing(['Hello']).draw(5000);
+      final moved = await _Drawing(['Hello']).draw(5000, free: free);
+      final high = await _Drawing([r'{\an8}Hello']).draw(5000);
+      final sign = '{\\an7\\pos(300,600)}$_block';
+
+      expect(line!.place.bottom, inInclusiveRange(660, 700));
+      expect(moved!.place.bottom, inInclusiveRange(470, 502));
+      expect(moved.place.size, line.place.size);
+      expect((await _Drawing([r'{\an8}Hello']).draw(5000, free: free))?.place, high?.place);
+      expect((await _Drawing([sign]).draw(5000, free: free))?.place, const Rect.fromLTWH(300, 600, 100, 100));
+    });
+
+    test('a line that runs out of the video stays as large as it is', () async {
+      final sut = _Drawing(['{\\q2}${'Hello there ' * 12}']);
+
+      final alone = await sut.draw(5000);
+      final moved = await sut.draw(5000, free: const Rect.fromLTRB(0, 0, 1280, 500));
+
+      for (final ink in [alone, moved]) {
+        expect(ink!.place.width, greaterThan(1256));
+        expect(ink.place.height, alone!.place.height);
+      }
+      expect(moved!.place.bottom, inInclusiveRange(470, 502));
+    });
+
+    test('lines go beside a menu, smaller when they have to', () async {
+      const free = Rect.fromLTRB(0, 0, 700, 720);
+
+      final short = await _Drawing([r'{\an3}Hello']).draw(5000, free: free);
+      final long = await _Drawing(['{\\q2}${'Hello there ' * 5}']).draw(5000, free: free);
+
+      // Shadows may reach out a little.
+      expect(short!.place.right, inInclusiveRange(690, 702));
+      expect(long!.place.right, inInclusiveRange(690, 702));
+    });
+  });
+
+  test('A font is handed to the engine once, and no more when there are too many', () async {
+    FontFace newFace(String name, {int filling = 0}) =>
+        FontFace.readAll(newFont(family: name, filling: filling)).single;
+    final sut = StyledFonts.shared;
+    final (first, again) = (newFace('Once'), newFace('Once'));
+
+    expect(await sut.add(first), isTrue);
+    expect(await sut.add(again), isTrue);
+    expect((first.takeBytes(), again.takeBytes()), (null, null));
+    expect(await sut.add(newFace('Large', filling: 97 << 20)), isFalse);
+  });
+
+  group('A film with styled subtitles', () {
+    const length = Duration(minutes: 90);
+    final film = {
+      'Id': 'story',
+      'Name': 'The Story',
+      'Type': 'Movie',
+      'MediaType': 'Video',
+      'RunTimeTicks': length.inTicks,
+      'MediaSources': [
+        {
+          'Id': 'story',
+          'Container': 'mkv',
+          'Bitrate': 30000000,
+          'RunTimeTicks': length.inTicks,
+          'SupportsDirectPlay': true,
+          'DefaultSubtitleStreamIndex': 2,
+          'MediaStreams': [
+            {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080},
+            {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'Japanese'},
+            {'Type': 'Subtitle', 'Index': 2, 'Codec': 'ass', 'DisplayTitle': 'Signs', 'IsTextSubtitleStream': true},
+            {'Type': 'Subtitle', 'Index': 3, 'Codec': 'subrip', 'DisplayTitle': 'Danish', 'IsTextSubtitleStream': true},
+          ],
+        },
+      ],
+    };
+
+    Future<TestContext> play(
+      WidgetTester tester, {
+      Uint8List? file,
+      bool hasFile = true,
+      void Function(PersonPreferences person)? prefer,
+    }) async {
+      Map<String, Object?> say(String text) => {
+        'TrackEvents': [
+          {'Text': text, 'StartPositionTicks': 0, 'EndPositionTicks': const Duration(minutes: 1).inTicks},
+        ],
+      };
+      final ctx = TestContext(tester, {
+        'POST /Items/story/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': film['MediaSources']},
+        'GET /Videos/story/story/Subtitles/2/0/Stream.js': say('In words'),
+        'GET /Videos/story/story/Subtitles/3/0/Stream.js': say('Goddag'),
+      });
+      if (hasFile) {
+        ctx.server.files['/Videos/story/story/Subtitles/2/0/Stream.ass'] =
+            file ?? newStyled(['{\\an7\\pos(900,80)}$_block', newEvent('Hello', end: '0:20:00.00')]);
+      }
+      prefer?.call(PersonPreferences(ctx.platform.store, 's1/u1'));
+      await ctx.start();
+      await ctx.play(film);
+      ctx.platform.player.sessions.last.position = const Duration(seconds: 2);
+      await ctx.settle();
+      return ctx;
+    }
+
+    Future<void> openLook(TestContext ctx) async {
+      await ctx.press([down, right, right, select]);
+      await ctx.choose('Subtitle timing and style');
+    }
+
+    testWidgets('shows them on time and out of the way of the controls', (tester) async {
+      final ctx = await play(tester);
+      expect(tester.widget<StyledView>(find.byType(StyledView)).insets.bottom, greaterThan(100));
+
+      await ctx.settle(const Duration(seconds: 6));
+
+      expect(tester.widget<StyledView>(find.byType(StyledView)).insets, EdgeInsets.zero);
+      expect(await ctx.brightestIn(const Rect.fromLTWH(910, 90, 80, 80)), const Color(0xFFFFFFFF));
+      expect((await ctx.brightestIn(const Rect.fromLTWH(560, 610, 80, 30))).computeLuminance(), greaterThan(0.9));
+
+      ctx.platform.player.sessions.last.position = const Duration(seconds: 12);
+      await ctx.settle();
+      expect((await ctx.brightestIn(const Rect.fromLTWH(910, 90, 80, 80))).a, 0);
+      await ctx.finish();
+    });
+
+    testWidgets('can be shown in the look of the person instead, at once', (tester) async {
+      final ctx = await play(tester);
+      await openLook(ctx);
+      expect(find.text('As the file has them'), findsOneWidget);
+      expect(find.text('Size'), findsNothing);
+      await ctx.shoot('styled_look');
+
+      await ctx.choose('Styled subtitles');
+      await ctx.choose('In my own look');
+
+      expect(find.byType(StyledView), findsNothing);
+      expect(find.text('In words'), findsOneWidget);
+      expect(find.text('Size'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has no such choice for plain subtitles', (tester) async {
+      final ctx = await play(tester);
+      await ctx.session.player.playback.selectSubtitle(3);
+      await ctx.settle();
+
+      await openLook(ctx);
+
+      expect(find.text('Styled subtitles'), findsNothing);
+      expect(find.text('Size'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('shows the words when the file cannot be had', (tester) async {
+      final ctx = await play(tester, hasFile: false);
+
+      expect(find.byType(StyledView), findsNothing);
+      expect(find.text('In words'), findsOneWidget);
+      expect(find.textContaining("couldn't"), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves everything as it was for those who want their own look', (tester) async {
+      final ctx = await play(tester, prefer: (person) => person.subtitleLook.value = SubtitleLook.own);
+
+      expect(find.byType(StyledView), findsNothing);
+      expect(find.text('In words'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has a second language at the top', (tester) async {
+      final ctx = await play(tester);
+      await ctx.session.player.playback.selectSecondSubtitle(3);
+      await ctx.settle(const Duration(seconds: 6));
+
+      expect(find.byType(StyledView), findsOneWidget);
+      expect(tester.getCenter(find.text('Goddag')).dy, lessThan(200));
+      await ctx.finish();
+    });
+
+    testWidgets('are shown where the video is when that is made larger', (tester) async {
+      final ctx = await play(tester);
+      await ctx.settle(const Duration(seconds: 6));
+
+      ctx.services.preferences.pictureShape.value = PictureShape.zoom;
+      await ctx.settle();
+
+      expect(tester.widget<StyledView>(find.byType(StyledView)).shape, PictureShape.zoom);
+      await ctx.finish();
+    });
+  });
+}

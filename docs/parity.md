@@ -21,7 +21,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Intros before a film, films in several files, extras, trailers on the server | Yes |
 | Trailers on YouTube | Yes, in the YouTube app of the TV |
 | Theme songs and theme videos | Yes |
-| Fonts and layout inside ASS subtitles | No, shown as readable text |
+| Fonts, layout and movement of ASS subtitles | Yes, or in the look someone chose for all subtitles |
 
 ## Live TV
 

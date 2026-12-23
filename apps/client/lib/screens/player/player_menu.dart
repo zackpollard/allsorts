@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
 import '../../format.dart';
@@ -378,17 +379,21 @@ class PlayerMenu {
     final isTiming = await showPanel<bool>(
       context,
       title: t('subtitle_look'),
-      builder: (panel) => SettingList(
-        rows: [
-          if (_playback.canShiftSubtitles)
-            SettingRow(
-              label: t('subtitle_timing'),
-              icon: AppIcons.timer,
-              detail: () => describeSubtitleOffset(_playback.subtitleOffset.value),
-              onSelect: (_) => Navigator.of(panel).pop(true),
-            ),
-          ...subtitleLookRows(_session.preferences, _capabilities),
-        ],
+      builder: (panel) => Observe(
+        _playback.styledSubtitles,
+        builder: (_, styled) => SettingList(
+          rows: [
+            if (_playback.canShiftSubtitles)
+              SettingRow(
+                label: t('subtitle_timing'),
+                icon: AppIcons.timer,
+                detail: () => describeSubtitleOffset(_playback.subtitleOffset.value),
+                onSelect: (_) => Navigator.of(panel).pop(true),
+              ),
+            if (_playback.areSubtitlesStyled) styledLookRow(_session.preferences),
+            ...subtitleLookRows(_session.preferences, _capabilities, haveOwnLook: styled != null),
+          ],
+        ),
       ),
     );
     if (isTiming != null && context.mounted) {

@@ -65,6 +65,7 @@ class FollowingSettings implements KeyValueStore {
     'subtitle_language_2',
     'subtitle_language_3',
     'subtitle_language_4',
+    'subtitle_look',
     'subtitle_size',
     'text_size',
     'theme_songs',

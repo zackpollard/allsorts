@@ -154,6 +154,15 @@ class DevicePreferences {
       screensaver.value == ScreensaverKind.off ? null : Duration(minutes: screensaverMinutes.value);
 }
 
+/// How subtitles are shown that bring a look of their own.
+enum SubtitleLook {
+  /// As the file has them.
+  asMade,
+
+  /// Like all others.
+  own,
+}
+
 enum SubtitleColor {
   /// White, except where the file has colours to tell who speaks.
   original,
@@ -218,6 +227,12 @@ class PersonPreferences {
         '$accountId/subtitle_edge',
         SubtitleEdge.values,
         initial: SubtitleEdge.shadow,
+      ),
+      subtitleLook = Setting.choice(
+        store,
+        '$accountId/subtitle_look',
+        SubtitleLook.values,
+        initial: SubtitleLook.asMade,
       ),
       otherAudioLanguages = [
         for (final number in _otherLanguages) Setting.code(store, '$accountId/audio_language_$number'),
@@ -322,6 +337,7 @@ class PersonPreferences {
   final Setting<SubtitleColor> subtitleColor;
   final Setting<SubtitleBackground> subtitleBackground;
   final Setting<SubtitleEdge> subtitleEdge;
+  final Setting<SubtitleLook> subtitleLook;
 
   /// For videos without the first language, which the server keeps. Codes of three letters, or null for none.
   final List<Setting<String?>> otherAudioLanguages;

@@ -72,6 +72,7 @@ class SubtitleSettings extends StatelessWidget {
                               label: t('remember_subtitles'),
                               icon: AppIcons.replay,
                             ),
+                          styledLookRow(person),
                           ...subtitleLookRows(person, services.platform.capabilities),
                           if (profile.policy?.enableVideoPlaybackTranscoding != false)
                             SettingRow.choice(
@@ -109,8 +110,37 @@ class SubtitleSettings extends StatelessWidget {
   };
 }
 
-/// How subtitles look, for the page of settings as well as during a video.
-List<SettingRow> subtitleLookRows(PersonPreferences person, PlaybackCapabilities capabilities) => [
+/// Whether subtitles that bring a look of their own keep it.
+SettingRow styledLookRow(PersonPreferences person) => SettingRow.choice(
+  person.subtitleLook,
+  label: t('styled_subtitles'),
+  icon: AppIcons.look,
+  choices: SubtitleLook.values,
+  describe: (look) => switch (look) {
+    SubtitleLook.asMade => t('styled_as_made'),
+    SubtitleLook.own => t('styled_own_look'),
+  },
+);
+
+/// How subtitles look, for the page of settings as well as during a video. Those with a look of their own can only be
+/// made darker.
+List<SettingRow> subtitleLookRows(
+  PersonPreferences person,
+  PlaybackCapabilities capabilities, {
+  bool haveOwnLook = false,
+}) => [
+  if (!haveOwnLook) ..._ownLookRows(person),
+  if (capabilities.canShowHdr)
+    SettingRow.choice(
+      person.hdrBrightness,
+      label: t('hdr_brightness'),
+      icon: AppIcons.brightness,
+      choices: const [100, 80, 60, 45, 30],
+      describe: (brightness) => '$brightness %',
+    ),
+];
+
+List<SettingRow> _ownLookRows(PersonPreferences person) => [
   SettingRow.choice(
     person.subtitleSize,
     label: t('subtitle_size'),
@@ -169,14 +199,6 @@ List<SettingRow> subtitleLookRows(PersonPreferences person, PlaybackCapabilities
       _ => t('position_higher', {'percent': height}),
     },
   ),
-  if (capabilities.canShowHdr)
-    SettingRow.choice(
-      person.hdrBrightness,
-      label: t('hdr_brightness'),
-      icon: AppIcons.brightness,
-      choices: const [100, 80, 60, 45, 30],
-      describe: (brightness) => '$brightness %',
-    ),
 ];
 
 /// A small TV with a line of subtitles, just as they will be on the large one.
