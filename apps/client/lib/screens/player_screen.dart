@@ -544,6 +544,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   String _describe(PlaybackProblem? problem) => switch (problem) {
     PlaybackProblem.serverUnreachable => t('error_server_unreachable'),
     PlaybackProblem.notAllowed => t('player_error_not_allowed'),
+    PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
     _ => _live.isOn ? t('player_error_channel') : t('player_error_unplayable'),
   };
 }

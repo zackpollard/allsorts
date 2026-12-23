@@ -153,6 +153,7 @@ class FakePlayer implements VideoPlayer {
 
   /// How many times opening fails before it works.
   int openFailures = 0;
+  bool isMissing = false;
   bool canSetSpeed = true;
   bool? isGrowing;
   double? aspectRatio;
@@ -171,6 +172,10 @@ class FakePlayer implements VideoPlayer {
 
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
+    if (isMissing) {
+      throw const PlayerMissing();
+    }
+
     if (openFailures > 0) {
       openFailures--;
       throw const PlayerException('No player');
@@ -439,6 +444,16 @@ void main() {
         expect(ctx.sut.state.value.problem, problem);
       });
     }
+
+    test('asks for no other way when there is no player', () async {
+      final ctx = TestContext();
+      ctx.player.isMissing = true;
+
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.sut.state.value.problem, PlaybackProblem.noPlayer);
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+    });
 
     test('reports the previous item under its own name when the next one starts', () async {
       final ctx = TestContext();

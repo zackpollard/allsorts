@@ -221,6 +221,16 @@ void main() {
       });
     }
 
+    test('is not passed over when there is no player for the next one either', () async {
+      final ctx = MusicContext();
+      ctx.device.isMissing = true;
+
+      await ctx.player.playAll(ctx.songs);
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.player.playback.state.value.problem), ('s1', PlaybackProblem.noPlayer));
+    });
+
     test('is waited for when the server restarts just before it', () async {
       final ctx = MusicContext();
       ctx.server.answers['POST /Items/s1/PlaybackInfo'] = 503;

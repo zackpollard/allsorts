@@ -54,6 +54,11 @@ class StreamRefused extends PlayerException {
   const StreamRefused(super.reason);
 }
 
+/// There is no player here, so no other way of getting the video helps.
+class PlayerMissing extends PlayerException {
+  const PlayerMissing() : super('There is none');
+}
+
 /// How loud the player is within what the device is set to.
 class PlaybackVolume {
   const PlaybackVolume({this.level = highest, this.isMuted = false});
@@ -124,7 +129,7 @@ enum PictureShape {
 abstract interface class VideoPlayer {
   /// [isGrowing] says that the video is still being made, so that it comes in no faster than it is watched and may take
   /// a while to begin. [aspectRatio] is the width of the picture over its height, as it is meant to look. Null leaves
-  /// that to the player.
+  /// that to the player. Throws [PlayerException].
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio});
 
   /// Holds for the video that plays now and all that follow.

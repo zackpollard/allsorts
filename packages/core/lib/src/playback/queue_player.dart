@@ -1104,7 +1104,8 @@ class QueuePlayer {
         unawaited(_loadExtras());
       case PlaybackPhase.failed when _isIntro(queue.state.value.current):
         unawaited(next());
-      case PlaybackPhase.failed when playing.problem != PlaybackProblem.serverUnreachable:
+      case PlaybackPhase.failed
+          when playing.problem != PlaybackProblem.serverUnreachable && playing.problem != PlaybackProblem.noPlayer:
         _passOver();
       case _:
     }

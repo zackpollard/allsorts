@@ -48,7 +48,7 @@ enum _HdrLook {
   accepted,
 }
 
-enum PlaybackProblem { serverUnreachable, notAllowed, unplayable }
+enum PlaybackProblem { serverUnreachable, notAllowed, unplayable, noPlayer }
 
 /// The version and tracks someone picked before starting. Null leaves it to the server.
 class TrackChoice {
@@ -1355,6 +1355,8 @@ class Playback {
       if (_earlyFailure case PlayerFailed(:final reason, :final isRefusal)) {
         throw PlayerException(reason, isRefusal: isRefusal);
       }
+    } on PlayerMissing catch (error) {
+      return isStale() ? null : _fail(error);
     } on PlayerException catch (error) {
       return isStale() ? null : _recover(error.reason, isRefusal: error.isRefusal, isServers: error is StreamRefused);
     } on Exception catch (error, stack) {
@@ -1642,6 +1644,7 @@ class Playback {
         ServerUnreachable() => PlaybackProblem.serverUnreachable,
         NoPlayableStream(code: PlaybackErrorCode.notAllowed) => PlaybackProblem.notAllowed,
         RequestRejected(statusCode: 401 || 403) => PlaybackProblem.notAllowed,
+        PlayerMissing() => PlaybackProblem.noPlayer,
         _ => PlaybackProblem.unplayable,
       },
     );

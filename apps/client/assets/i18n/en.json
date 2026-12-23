@@ -612,6 +612,7 @@
   "played_last": "Watched last",
   "played_often": "Watched often",
   "player_error_channel": "This channel can't be opened",
+  "player_error_missing": "This version of {app} can't play anything yet",
   "player_error_not_allowed": "Your account isn't allowed to play this",
   "player_error_unplayable": "This video can't be played",
   "player_notice_delivery": "Your server is converting this video",

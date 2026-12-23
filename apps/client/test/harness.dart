@@ -151,12 +151,17 @@ class FakeSession implements PlayerSession {
 class FakePlayer implements VideoPlayer {
   final sessions = <FakeSession>[];
   PictureShape shape = PictureShape.fit;
+  bool isMissing = false;
 
   @override
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
+    if (isMissing) {
+      throw const PlayerMissing();
+    }
+
     sessions.add(FakeSession());
     return sessions.last;
   }
