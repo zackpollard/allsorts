@@ -67,8 +67,10 @@ class _SeasonChoice extends StatefulWidget {
 
 class _SeasonChoiceState extends State<_SeasonChoice> {
   static const _width = 820.0;
-  static const _least = 420.0;
   static const _most = 620.0;
+
+  /// Room for the longest texts above the answers, and everything around them.
+  static const _least = 342.0;
 
   /// Around the list.
   static const _frame = 124.0;
@@ -229,8 +231,11 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     return true;
   }
 
-  /// No higher than its list, as long as the answers have their place beside it.
-  double _heightWithin(double room) => min(min(_most, room), max(_least, (_seasons.length + 1) * _rowHeight + _frame));
+  /// No higher than its list, as long as the texts and all the answers there can be have their place beside it.
+  double _heightWithin(double room) {
+    final answers = (widget.canAsk4k ? _Answer.values.length : _Answer.values.length - 1) * _answerHeight;
+    return min(min(_most, room), max(_least + answers, (_seasons.length + 1) * _rowHeight + _frame));
+  }
 
   @override
   Widget build(BuildContext context) => RemoteArea(
@@ -342,7 +347,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
                 if (note != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(note, style: TextStyles.body, maxLines: 6, overflow: TextOverflow.ellipsis),
+                    child: Text(note, style: TextStyles.body, maxLines: 4, overflow: TextOverflow.ellipsis),
                   ),
               ],
             ),
