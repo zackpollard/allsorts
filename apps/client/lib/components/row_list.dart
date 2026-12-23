@@ -1,10 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'highlight_scroll.dart';
 import 'pressable.dart';
 
 /// Wide rows under each other, as one stop for the remote. They are built as they come into view, so there
@@ -50,20 +49,16 @@ class RowList extends StatefulWidget {
 }
 
 class _RowListState extends State<RowList> {
-  final _scroll = ScrollController();
+  late final _scroll = HighlightScroll(_offsetIn);
   bool _hasFocus = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
-  }
 
   @override
   void didUpdateWidget(RowList old) {
     super.didUpdateWidget(old);
     if (old.index != widget.index || (old.count == 0) != (widget.count == 0)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(old.count == 0 ? Duration.zero : scrollDuration));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _scroll.reveal(duration: old.count == 0 ? Duration.zero : scrollDuration),
+      );
     }
   }
 
@@ -95,20 +90,7 @@ class _RowListState extends State<RowList> {
   }
 
   /// Keeps the highlighted row near the middle.
-  void _reveal(Duration duration) {
-    if (!mounted || !_scroll.hasClients) {
-      return;
-    }
-
-    final position = _scroll.position;
-    final target = (widget.index + 0.5) * widget.extent - position.viewportDimension / 2;
-    final offset = target.clamp(0.0, position.maxScrollExtent);
-    if (duration == Duration.zero) {
-      _scroll.jumpTo(offset);
-    } else {
-      unawaited(_scroll.animateTo(offset, duration: duration, curve: Curves.easeOutCubic));
-    }
-  }
+  double _offsetIn(double viewport) => (widget.index + 0.5) * widget.extent - viewport / 2;
 
   @override
   Widget build(BuildContext context) => RemoteArea(

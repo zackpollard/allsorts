@@ -11,6 +11,7 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'highlight_scroll.dart';
 import 'item_card.dart';
 import 'load_view.dart';
 import 'message_panel.dart';
@@ -73,7 +74,7 @@ class ItemGridState extends State<ItemGrid> {
   /// Rows moved by at once with the channel keys, about what a screen shows.
   static const _pageRows = 2;
 
-  final _scroll = ScrollController(keepScrollOffset: false);
+  late final _scroll = HighlightScroll((_) => _index ~/ _columns * _rowExtent);
   late void Function() _stop;
   Key _listKey = UniqueKey();
   int _index = 0;
@@ -109,7 +110,7 @@ class ItemGridState extends State<ItemGrid> {
     final columns = widget.shape.columnsIn(MediaQuery.sizeOf(context).width);
     if (columns != _columns) {
       _columns = columns;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
   }
 
@@ -129,7 +130,7 @@ class ItemGridState extends State<ItemGrid> {
       _listen();
     } else if (old.shape != widget.shape || old.hasTitles != widget.hasTitles) {
       // The rows have another height now, and other cards in them.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
     _follow();
   }
@@ -165,7 +166,7 @@ class ItemGridState extends State<ItemGrid> {
       final isOtherRow = moved ~/ _columns != _index ~/ _columns;
       _index = moved;
       if (isOtherRow) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
       }
     }
     if (_id != widget.items[_index]?.id) {
@@ -262,19 +263,8 @@ class ItemGridState extends State<ItemGrid> {
     setState(() => _index = index);
     _id = widget.items[index]?.id;
     unawaited(widget.items.visit(index));
-    _reveal(duration);
+    _scroll.reveal(duration: duration);
     _announce();
-  }
-
-  void _reveal(Duration duration) {
-    if (!mounted || !_scroll.hasClients) {
-      return;
-    }
-
-    final top = (_index ~/ _columns * _rowExtent).clamp(0.0, _scroll.position.maxScrollExtent);
-    duration == Duration.zero
-        ? _scroll.jumpTo(top)
-        : unawaited(_scroll.animateTo(top, duration: duration, curve: Curves.easeOutCubic));
   }
 
   @override

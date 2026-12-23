@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
+import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
@@ -100,7 +101,7 @@ class _SongListState extends State<SongList> {
   late final QueuePlayer _player = SessionScope.of(context).player;
   late final void Function() _stop;
   late void Function() _stopSongs;
-  final _scroll = ScrollController();
+  late final _scroll = HighlightScroll(_offsetIn);
   final _ownHighlight = ValueNotifier(0);
   final _hasFocus = ValueNotifier(false);
   Timer? _passing;
@@ -126,7 +127,6 @@ class _SongListState extends State<SongList> {
     _stop = _music.song.listen((_) => setState(() {}));
     _stopSongs = widget.songs.revision.listen((_) => _onSongs());
     _highlight.addListener(_onMoved);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
     _follow();
     _load();
   }
@@ -166,7 +166,7 @@ class _SongListState extends State<SongList> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _highlight.value = index;
-        _reveal(Duration.zero);
+        _scroll.reveal(duration: Duration.zero);
       }
     });
   }
@@ -242,7 +242,7 @@ class _SongListState extends State<SongList> {
 
   void _onMoved() {
     _id = widget.songs[_index]?.id;
-    _reveal(scrollDuration);
+    _reveal();
     _arrival?.cancel();
     _arrival = Timer(passingDelay, _onArrival);
     if (_passing?.isActive ?? false) {
@@ -271,25 +271,22 @@ class _SongListState extends State<SongList> {
       _scroll.hasClients ? max(1, _scroll.position.viewportDimension ~/ SongList.rowHeight - 1) : 1;
 
   /// Keeps the highlighted row near the middle, with the heading above it if it has one.
-  void _reveal(Duration duration) {
-    if (!mounted || !_scroll.hasClients) {
-      return;
-    }
-
-    final position = _scroll.position;
+  double _offsetIn(double viewport) {
     final headings = widget.headings.keys.where((index) => index <= _index).length;
     final top =
         widget.padding.resolve(Directionality.of(context)).top +
         _index * SongList.rowHeight +
         headings * SongList.headingHeight;
-    final middle = top + SongList.rowHeight / 2 - position.viewportDimension / 2;
+    final middle = top + SongList.rowHeight / 2 - viewport / 2;
     // Whole rows, so that none is cut in half at the top.
-    final whole = widget.headings.isEmpty ? (middle / SongList.rowHeight).round() * SongList.rowHeight : middle;
-    final target = whole.clamp(0.0, position.maxScrollExtent);
-    final isFar = (target - position.pixels).abs() > position.viewportDimension;
-    duration == Duration.zero || isFar
-        ? _scroll.jumpTo(target)
-        : _scroll.animateTo(target, duration: duration, curve: Curves.easeOutCubic);
+    return widget.headings.isEmpty ? (middle / SongList.rowHeight).round() * SongList.rowHeight : middle;
+  }
+
+  void _reveal() {
+    if (_scroll.hasClients) {
+      final isFar = (_scroll.target - _scroll.offset).abs() > _scroll.position.viewportDimension;
+      _scroll.reveal(duration: isFar ? Duration.zero : scrollDuration);
+    }
   }
 
   void _onFocusChange(bool hasFocus) {

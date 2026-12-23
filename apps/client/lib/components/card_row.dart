@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'highlight_scroll.dart';
 import 'pressable.dart';
 
 /// Things side by side, as one stop for the remote. Keeps its place when you leave and come back.
@@ -73,7 +74,7 @@ class _CardRowState extends State<CardRow> {
   /// Of rows that are built only when needed, for those that have scrolled out of sight.
   late final PageStorageBucket? _places = PageStorage.maybeOf(context);
   late int _index;
-  late _RowController _scroll = _newScroll();
+  late HighlightScroll _scroll = HighlightScroll(_offsetIn);
 
   /// The card the remote was on last. While cards are loading, this is still the one from before.
   Object? _id;
@@ -130,10 +131,8 @@ class _CardRowState extends State<CardRow> {
   void _startList() {
     final old = _scroll;
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-    _scroll = _newScroll();
+    _scroll = HighlightScroll(_offsetIn);
   }
-
-  _RowController _newScroll() => _RowController(initialScrollOffset: _index * widget.extent);
 
   static bool _isLoading(CardRow row) => row.count > 0 && row.idOf != null && row.idOf!(0) == null;
 
@@ -155,17 +154,19 @@ class _CardRowState extends State<CardRow> {
   void _keepPlace() => _places?.writeState(context, (index: _index, id: _id, restartOn: widget.restartOn));
 
   void _jump() {
-    if (mounted && _scroll.hasClients) {
-      _scroll.jumpTo(_offsetOf(_index));
+    if (_scroll.hasClients) {
+      _scroll.jumpTo(_offset);
     }
   }
 
   /// The list learns how long it is only when it is laid out, and does not do that for cards out of sight. So this
   /// counts for itself.
-  double _offsetOf(int index) {
-    final end = widget.count * widget.extent + 2 * Sizes.gutter - context.size!.width;
-    return min(index * widget.extent, max(0, end));
+  double _offsetIn(double viewport) {
+    final end = widget.count * widget.extent + 2 * Sizes.gutter - viewport;
+    return min(_index * widget.extent, max(0, end));
   }
+
+  double get _offset => _offsetIn(_scroll.position.viewportDimension);
 
   @override
   void dispose() {
@@ -201,7 +202,7 @@ class _CardRowState extends State<CardRow> {
     _noteCard();
     _isUsed = true;
     _keepPlace();
-    _scroll.animateTo(_offsetOf(index), duration: scrollDuration, curve: Curves.easeOutCubic);
+    _scroll.animateTo(_offset, duration: scrollDuration, curve: Curves.easeOutCubic);
     _announce();
   }
 
@@ -255,39 +256,4 @@ class _CardRowState extends State<CardRow> {
       ),
     ),
   );
-}
-
-/// A row told to start beyond its end starts at its end. Otherwise it would be seen gliding back there.
-class _RowController extends ScrollController {
-  _RowController({required super.initialScrollOffset}) : super(keepScrollOffset: false);
-
-  @override
-  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
-      _RowPosition(
-        physics: physics,
-        context: context,
-        oldPosition: oldPosition,
-        initialPixels: initialScrollOffset,
-        keepScrollOffset: keepScrollOffset,
-      );
-}
-
-class _RowPosition extends ScrollPositionWithSingleContext {
-  _RowPosition({
-    required super.physics,
-    required super.context,
-    super.oldPosition,
-    super.initialPixels,
-    super.keepScrollOffset,
-  });
-
-  @override
-  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
-    if (!haveDimensions && pixels > maxScrollExtent) {
-      correctPixels(maxScrollExtent);
-      return false;
-    }
-
-    return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
-  }
 }

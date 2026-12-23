@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/focus_frame.dart';
+import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
 import '../../components/kept.dart';
 import '../../components/pressable.dart';
@@ -50,7 +51,8 @@ class _PhotoGridState extends State<PhotoGrid> {
   /// Rows one press covers, by how long the key has been held.
   static const _strides = [1, 2, 4, 8];
 
-  late final _scroll = ScrollController(initialScrollOffset: _offsetOf(widget.index));
+  /// Keeps one row in view above the highlighted one.
+  late final _scroll = HighlightScroll((_) => (_index ~/ _columns - 1) * _rowExtent);
   bool _hasFocus = false;
   int _held = 0;
 
@@ -58,17 +60,11 @@ class _PhotoGridState extends State<PhotoGrid> {
 
   int get _index => widget.index;
 
-  /// Keeps one row in view above the highlighted one.
-  static double _offsetOf(int index) {
-    final row = index ~/ _columns;
-    return row == 0 ? 0 : (row - 1) * _rowExtent;
-  }
-
   @override
   void didUpdateWidget(PhotoGrid old) {
     super.didUpdateWidget(old);
     if (old.index != widget.index) {
-      _reveal();
+      _scroll.reveal();
     }
   }
 
@@ -76,16 +72,6 @@ class _PhotoGridState extends State<PhotoGrid> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
-  }
-
-  void _reveal() {
-    unawaited(
-      _scroll.animateTo(
-        _offsetOf(_index).clamp(0, _scroll.position.maxScrollExtent),
-        duration: scrollDuration,
-        curve: Curves.easeOutCubic,
-      ),
-    );
   }
 
   bool _onPress(RemotePress press) {

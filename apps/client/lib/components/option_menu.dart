@@ -6,6 +6,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'highlight.dart';
+import 'highlight_scroll.dart';
 import 'pressable.dart';
 import 'running_text.dart';
 
@@ -120,19 +121,13 @@ class OptionList<T> extends StatefulWidget {
 
 class _OptionListState<T> extends State<OptionList<T>> {
   late int _index = _selectedIndex;
-  final _scroll = ScrollController();
+  late final _scroll = HighlightScroll(_offsetIn);
   bool _hasFocus = false;
   bool _hasMoved = false;
 
   int get _selectedIndex {
     final index = widget.options.indexWhere((option) => option.value == widget.selected);
     return index < 0 ? 0 : index;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
   }
 
   @override
@@ -148,7 +143,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
           )
         : _selectedIndex;
     if (_index != before) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(Duration.zero));
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
   }
 
@@ -179,22 +174,11 @@ class _OptionListState<T> extends State<OptionList<T>> {
   void _highlight(int index) {
     setState(() => _index = index);
     _hasMoved = true;
-    _reveal(scrollDuration);
+    _scroll.reveal();
   }
 
   /// Keeps the highlighted row near the middle.
-  void _reveal(Duration duration) {
-    if (!mounted || !_scroll.hasClients) {
-      return;
-    }
-
-    final position = _scroll.position;
-    final target = (_index + 0.5) * widget.rowHeight - position.viewportDimension / 2;
-    final offset = target.clamp(0.0, position.maxScrollExtent);
-    duration == Duration.zero
-        ? _scroll.jumpTo(offset)
-        : _scroll.animateTo(offset, duration: duration, curve: Curves.easeOutCubic);
-  }
+  double _offsetIn(double viewport) => (_index + 0.5) * widget.rowHeight - viewport / 2;
 
   @override
   Widget build(BuildContext context) {
