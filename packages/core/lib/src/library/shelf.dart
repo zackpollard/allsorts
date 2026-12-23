@@ -95,6 +95,7 @@ class Shelf {
       limit = null,
       isLazy = false;
 
+  /// May hold what someone searched for, so it never gets into a report.
   final String id;
   final ShelfKind kind;
 
@@ -167,7 +168,7 @@ class Shelf {
         return;
       }
 
-      _logger!.error('Shelf $id failed', error, stack);
+      _logger!.error('Shelf ${kind.name} failed', error, stack);
       failure.value = error;
       if (!isLazy) {
         items.value ??= const [];

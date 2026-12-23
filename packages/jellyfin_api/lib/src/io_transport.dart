@@ -44,6 +44,9 @@ class IoTransport implements ApiTransport {
       return await (isOpening ? answer : answer.timeout(_patience));
     } on TimeoutException {
       throw const ServerUnreachable('No answer in time');
+    } on HttpException catch (error) {
+      // Written out it names the whole address, with what someone searched for.
+      throw ServerUnreachable(error.message, wasHeard: isConnected);
     } on IOException catch (error) {
       // There is no type of its own for this. A server that does not encrypt fails the handshake too.
       throw '$error'.contains('CERTIFICATE_VERIFY_FAILED')

@@ -34,6 +34,20 @@ void main() {
       expect(sut.failure.value, isA<ServerUnreachable>());
     });
 
+    test('says what kind of row failed, and not what someone searched for', () async {
+      final logger = MemoryLogger();
+      final sut = Shelf(
+        id: 'outside my secret',
+        kind: ShelfKind.notInLibrary,
+        load: () async => throw const ServerUnreachable('503 for /search'),
+        logger: logger,
+      );
+
+      await sut.load();
+
+      expect(logger.errors, ['Shelf notInLibrary failed Server unreachable: 503 for /search']);
+    });
+
     test('ignores an answer to an earlier question', () async {
       final answers = [Completer<List<BaseItemDto>>(), Completer<List<BaseItemDto>>()];
       var asked = 0;

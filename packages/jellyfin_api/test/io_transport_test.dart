@@ -75,6 +75,22 @@ void main() {
     });
   });
 
+  test('names nothing someone searched for when the line breaks', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((line) => line.listen((_) => line.destroy(), onError: (_) {}));
+    final sut = IoTransport();
+    addTearDown(sut.close);
+    final uri = Uri.parse('http://127.0.0.1:${server.port}/Items?searchTerm=secret');
+
+    final answer = sut.send(ApiRequest(method: 'GET', uri: uri, headers: const {}));
+
+    await expectLater(
+      answer,
+      throwsA(isA<ServerUnreachable>().having((error) => error.reason, 'reason', isNot(contains('secret')))),
+    );
+  });
+
   for (final (year, isClockUnset) in [(1970, true), (2027, false)]) {
     test('says when it is the certificate that keeps it from a server, in $year', () async {
       final context = SecurityContext()
