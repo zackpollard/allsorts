@@ -216,6 +216,9 @@ class Session {
     await _services.signOut(account);
   }
 
+  /// Stops what plays before the app ends, and the line to the server with it.
+  Future<void> leave() => untilReported(player.stop());
+
   /// Completes when the server knows that the player has stopped, or takes too long to hear it. A player that does not
   /// let go keeps nobody from leaving.
   Future<void> untilReported(Future<void> stop) async {

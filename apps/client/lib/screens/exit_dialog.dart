@@ -13,8 +13,7 @@ Future<void> leaveApp(BuildContext context) async {
     return;
   }
 
-  // The line to the server goes with the app.
-  await session?.untilReported(session.player.stop());
+  await session?.leave();
   await platform.exit();
 }
 

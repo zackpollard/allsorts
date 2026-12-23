@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -56,6 +57,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
       onShow: () => accounts
         ..lookAround()
         ..comeBack(Absence.outOfSight),
+      onExitRequested: _onExitRequested,
     );
     WidgetsBinding.instance.addObserver(this);
   }
@@ -112,6 +114,12 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     final wishes = _session?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
     unawaited(_session?.loadProfile());
+  }
+
+  /// Someone closed the window. Nobody is asked, but the server still hears where they stopped.
+  Future<AppExitResponse> _onExitRequested() async {
+    await _session?.leave();
+    return AppExitResponse.exit;
   }
 
   /// The Back key. Screens that want it for themselves use [PopScope].
