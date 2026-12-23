@@ -1,0 +1,26 @@
+# Shows that what is built here can be signed with the one key that every Android version needs, or else nobody can
+# install it over the one before. The build itself comes with the Android app.
+name: Android signing key
+
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Has the key, and lets in nothing but main and version tags.
+    environment: release
+    env:
+      FINGERPRINT: 9A:B3:57:46:89:90:F6:3A:7A:12:03:0B:8C:31:09:41:00:5D:D3:7B:1E:BB:9F:33:10:39:2A:D2:4D:35:D9:9E
+    steps:
+      - name: Open the key and compare it
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/allsorts.jks"
+          keytool -list -v -keystore "$RUNNER_TEMP/allsorts.jks" -alias allsorts -storepass:env PASSWORD |
+            grep -F "SHA256: $FINGERPRINT"
