@@ -10,6 +10,7 @@ import '../../components/channel_logo.dart';
 import '../../components/kept.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
+import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
@@ -39,7 +40,7 @@ class GuideView extends StatefulWidget {
 }
 
 class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMixin {
-  /// Rows made ready above and below what is in view.
+  /// Rows that are asked for above and below what is in view.
   static const _margin = 6;
 
   /// Further than this many screens, moving there would only be a blur.
@@ -57,11 +58,16 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   final _ownNode = FocusNode();
   final _bar = FocusNode();
   GuideTexts? _texts;
+  late final GuideViewport _view = GuideViewport(_resting);
+  late final ValueNotifier<GuideMark> _mark = ValueNotifier(_findMark());
   late GuideScene _scene;
 
-  /// Rows that fit, most likely not a whole number.
-  double _fitting = 1;
+  /// Where the view was when it began to move.
+  late GuideWindow _from;
   bool _hasFocus = false;
+
+  /// Of the channels and what is on them. Null until that is known.
+  Size? _size;
 
   FocusNode get _grid => widget.focusNode ?? _ownNode;
 
@@ -74,12 +80,13 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    _motion = AnimationController(vsync: this, duration: scrollDuration, value: 1);
+    _motion = AnimationController(vsync: this, duration: scrollDuration, value: 1)..addListener(_onMotion);
     _guide.refreshChannels();
-    _scene = _newScene(from: _resting, to: _resting);
+    _from = _resting;
+    _scene = _newScene();
     _listenToChannels();
     _stops = [
-      _cursor.place.listen((_) => _arrange(isMoving: true)),
+      _cursor.place.listen((_) => _onPlace()),
       _guide.revision.listen((_) {
         mark(Moment.cards);
         _arrange();
@@ -117,6 +124,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       stop();
     }
     _motion.dispose();
+    _view.dispose();
+    _mark.dispose();
     _texts?.clear();
     _ownNode.dispose();
     _bar.dispose();
@@ -145,55 +154,89 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     }
   }
 
-  /// Where the view belongs for where the remote is: its row in the middle, unless that goes past an end.
-  GuideWindow get _resting {
+  /// Where the view belongs for where the remote is.
+  GuideWindow get _resting => (row: _cursor.top, time: _cursor.place.value.start.millisecondsSinceEpoch.toDouble());
+
+  GuideMark _findMark() {
     final place = _cursor.place.value;
-    final whole = _fitting.floor();
-    final double top = min(max(0, place.row - whole ~/ 2), max(0, _total - whole)).toDouble();
-    return (row: top, time: place.start.millisecondsSinceEpoch.toDouble());
+    return (
+      row: place.row,
+      isOnChannel: _hasFocus && place.isOnChannel,
+      cell: _hasFocus && !place.isOnChannel ? _cursor.cell : null,
+      start: place.start,
+    );
   }
 
-  void _arrange({bool isMoving = false}) {
+  /// There is something else to show, or as much as before in another size.
+  void _arrange() {
     if (!mounted) {
       return;
     }
 
-    final to = _resting;
-    if (isMoving && to != _scene.to) {
-      final here = _scene.at(_progress.value);
-      final isNear =
-          (to.row - here.row).abs() <= _farthestMove * _fitting &&
-          (to.time - here.time).abs() <= _farthestMove * guideSpan.inMilliseconds;
-      setState(() => _scene = _newScene(from: isNear ? here : to, to: to));
-      unawaited(_motion.forward(from: 0));
-    } else {
-      final isSame = to == _scene.to;
-      setState(() => _scene = _newScene(from: isSame ? _scene.from : to, to: to));
+    if (_resting != _view.rest) {
+      _show(_resting);
     }
+    setState(() => _scene = _newScene());
+    _mark.value = _findMark();
     _load();
   }
 
-  GuideScene _newScene({required GuideWindow from, required GuideWindow to}) {
+  void _onPlace() {
+    _mark.value = _findMark();
+    if (_resting != _view.rest) {
+      _moveTo(_resting);
+      _load();
+    }
+  }
+
+  /// Without a way there.
+  void _show(GuideWindow window) {
+    _motion.stop();
+    _from = window;
+    _view.show(window, rest: window);
+  }
+
+  void _moveTo(GuideWindow window) {
+    final here = _view.at;
+    final isNear =
+        (window.row - here.row).abs() <= _farthestMove * _cursor.rows &&
+        (window.time - here.time).abs() <= _farthestMove * _cursor.span.inMilliseconds;
+    if (isNear) {
+      _from = here;
+      _view.show(here, rest: window);
+      unawaited(_motion.forward(from: 0));
+    } else {
+      _show(window);
+    }
+    if (!_scene.covers(_from) || !_scene.covers(window)) {
+      setState(() => _scene = _newScene());
+    }
+  }
+
+  void _onMotion() {
+    final (from, to, share) = (_from, _view.rest, _progress.value);
+    _view.show((row: from.row + (to.row - from.row) * share, time: from.time + (to.time - from.time) * share));
+  }
+
+  GuideScene _newScene() {
+    final to = _view.rest;
+    final first = (row: min(_from.row, to.row), time: min(_from.time, to.time));
+    final last = (row: max(_from.row, to.row), time: max(_from.time, to.time));
     DateTime time(double milliseconds) => DateTime.fromMillisecondsSinceEpoch(milliseconds.round(), isUtc: true);
-    final start = time(min(from.time, to.time));
-    final end = time(max(from.time, to.time)).add(guideSpan);
-    final first = min(from.row, to.row).floor();
-    final last = min((max(from.row, to.row) + _fitting).ceil(), _total);
-    final place = _cursor.place.value;
+    final end = min((last.row + _cursor.rows).ceil(), _total);
     return GuideScene(
-      from: from,
-      to: to,
+      first: first,
+      last: last,
+      span: _cursor.span.inMilliseconds,
       now: _liveTv.now(),
       settings: _liveTv.settings,
-      row: place.row,
-      highlighted: _hasFocus && !place.isOnChannel ? _cursor.cell : null,
       rows: [
-        for (var index = max(0, first); index < last; index++)
+        for (var index = max(0, first.row.floor()); index < end; index++)
           GuideRow(
             index: index,
             channel: _channels[index],
             cells: switch (_channels[index]?.id) {
-              final String id => _guide.cells(id, from: start, to: end),
+              final String id => _guide.cells(id, from: time(first.time), to: time(last.time).add(_cursor.span)),
               null => const [],
             },
           ),
@@ -203,8 +246,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
 
   /// Asks for what is in view, and a little around it. Called again whenever something has arrived.
   void _load() {
-    final top = _scene.to.row.floor();
-    final last = top + _fitting.ceil() + _margin;
+    final top = _view.rest.row.floor();
+    final last = top + _cursor.rows.ceil() + _margin;
     final ids = <String>[];
     for (var index = max(0, top - _margin); index <= last; index++) {
       unawaited(_channels.ensure(index));
@@ -217,7 +260,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     }
 
     final start = _cursor.place.value.start;
-    unawaited(_guide.load(ids, from: start, to: start.add(guideSpan + guideStep)));
+    unawaited(_guide.load(ids, from: start, to: start.add(_cursor.span + guideStep)));
   }
 
   bool _onPress(RemotePress press) {
@@ -233,9 +276,9 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       case RemoteKey.down:
         _cursor.moveBy(1);
       case RemoteKey.channelUp:
-        _cursor.moveBy(-_fitting.floor());
+        _cursor.moveBy(-_cursor.rows.floor());
       case RemoteKey.channelDown:
-        _cursor.moveBy(_fitting.floor());
+        _cursor.moveBy(_cursor.rows.floor());
       case RemoteKey.left:
         // Holding the key stops at what is on now, before the channel itself.
         final isFirst = !(_cursor.cell?.start.isAfter(_cursor.earliest) ?? false);
@@ -352,63 +395,60 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   }
 
   @override
-  Widget build(BuildContext context) {
-    final place = _cursor.place.value;
-    return RemoteArea(
-      canFocus: false,
-      onPress: (_) => false,
-      onNumber: (character) => unawaited(_dial(character)),
-      canBeginWithDash: !ServicesScope.of(context).platform.isAtDesk,
-      // Time runs from left to right in every language.
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: ProgrammeBand.height,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 30,
-                  children: [
-                    Expanded(
-                      child: _total == 0
-                          ? const SizedBox()
-                          : ProgrammeBand(
-                              channel: _channel,
-                              programme: place.isOnChannel ? null : _cursor.cell?.programme,
-                            ),
-                    ),
-                    _buttons(),
-                  ],
-                ),
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: (_) => false,
+    onNumber: (character) => unawaited(_dial(character)),
+    canBeginWithDash: !ServicesScope.of(context).platform.isAtDesk,
+    // Time runs from left to right in every language.
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: ProgrammeBand.height,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 30,
+                children: [
+                  Expanded(
+                    child: _total == 0
+                        ? const SizedBox()
+                        : ObservePart(
+                            _mark,
+                            pick: (_) => (_channel, _cursor.place.value.isOnChannel ? null : _cursor.cell?.programme),
+                            builder: (_, part) => ProgrammeBand(channel: part.$1, programme: part.$2),
+                          ),
+                  ),
+                  ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start)),
+                ],
               ),
             ),
-            Expanded(
-              child: RemoteArea(
-                focusNode: _grid,
-                isAutofocused: true,
-                onPress: _onPress,
-                onHold: _onHold,
-                onFocusChange: (hasFocus) {
-                  _hasFocus = hasFocus;
-                  _arrange();
-                },
-                child: _content(),
-              ),
+          ),
+          Expanded(
+            child: RemoteArea(
+              focusNode: _grid,
+              isAutofocused: true,
+              onPress: _onPress,
+              onHold: _onHold,
+              onFocusChange: (hasFocus) {
+                setState(() => _hasFocus = hasFocus);
+                _mark.value = _findMark();
+              },
+              child: _content(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 
-  Widget _buttons() {
-    final place = _cursor.place.value;
-    final day = describeDay(place.start.toLocal(), today: _liveTv.now());
-    final isAtNow = place.start == _cursor.earliest;
+  Widget _buttons(DateTime start) {
+    final day = describeDay(start.toLocal(), today: _liveTv.now());
+    final isAtNow = start == _cursor.earliest;
     final filter = _guide.filter.value;
     return Kept(
       looks: (day, isAtNow, filter),
@@ -477,50 +517,16 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: GuideMetrics.headerHeight,
-          child: Row(
-            children: [
-              Container(
-                width: GuideMetrics.channelWidth,
-                padding: const EdgeInsets.only(left: _ChannelCell.inset),
-                child: Text(
-                  describeDay(_cursor.place.value.start.toLocal(), today: _liveTv.now()),
-                  style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Expanded(
-                child: CustomPaint(
-                  size: const Size.fromHeight(GuideMetrics.headerHeight),
-                  painter: GuideHoursPainter(scene: _scene, motion: _progress, texts: _texts!),
-                ),
-              ),
-            ],
-          ),
-        ),
+        SizedBox(height: GuideMetrics.headerHeight, child: _hours()),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              _fit(constraints.maxHeight / GuideMetrics.rowHeight);
+              _fit(constraints.biggest);
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(width: GuideMetrics.channelWidth, child: _channelColumn()),
-                  Expanded(
-                    child: RepaintBoundary(
-                      child: Semantics(
-                        label: _cursor.cell?.programme?.name,
-                        selected: _hasFocus,
-                        child: CustomPaint(
-                          painter: GuidePainter(scene: _scene, motion: _progress, texts: _texts!),
-                          isComplex: true,
-                          willChange: _motion.isAnimating,
-                        ),
-                      ),
-                    ),
-                  ),
+                  Expanded(child: RepaintBoundary(child: _programmes())),
                 ],
               );
             },
@@ -530,53 +536,94 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     ),
   );
 
+  Widget _hours() => Row(
+    children: [
+      Container(
+        width: GuideMetrics.channelWidth,
+        padding: const EdgeInsets.only(left: _ChannelCell.inset),
+        child: ObservePart(
+          _mark,
+          pick: (mark) => describeDay(mark.start.toLocal(), today: _liveTv.now()),
+          builder: (_, day) => Text(
+            day,
+            style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+      Expanded(
+        child: CustomPaint(
+          size: const Size.fromHeight(GuideMetrics.headerHeight),
+          painter: GuideHoursPainter(scene: _scene, view: _view, texts: _texts!),
+        ),
+      ),
+    ],
+  );
+
+  Widget _programmes() => ObservePart(
+    _mark,
+    pick: (_) => _cursor.cell?.programme?.name,
+    builder: (_, name) => Semantics(
+      label: name,
+      selected: _hasFocus,
+      child: CustomPaint(
+        painter: GuidePainter(scene: _scene, view: _view, mark: _mark, texts: _texts!),
+        isComplex: true,
+        willChange: _motion.isAnimating,
+      ),
+    ),
+  );
+
   /// So that the numbers stand below the title.
   static const double _left = Sizes.gutter - _ChannelCell.inset;
 
-  void _fit(double rows) {
-    if (rows == _fitting) {
+  void _fit(Size size) {
+    if (size == _size) {
       return;
     }
 
-    _fitting = rows;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _arrange());
+    _size = size;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+
+      _cursor.fit(rows: size.height / GuideMetrics.rowHeight);
+      _arrange();
+    });
   }
+
+  Widget _channelColumn() => ClipRect(
+    child: ListenableBuilder(
+      listenable: _view,
+      builder: (context, child) =>
+          Transform.translate(offset: Offset(0, -_view.at.row * GuideMetrics.rowHeight), child: child),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (final row in _scene.rows)
+            Positioned(
+              key: ValueKey(row.index),
+              top: row.index * GuideMetrics.rowHeight,
+              left: 0,
+              right: GuideMetrics.gap,
+              height: GuideMetrics.rowHeight - GuideMetrics.gap,
+              child: ObservePart(
+                _mark,
+                pick: (mark) => (mark.row == row.index, mark.row == row.index && mark.isOnChannel),
+                builder: (_, part) => _channelCell(row.channel, isCurrent: part.$1, isFocused: part.$2),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _channelCell(BaseItemDto? channel, {required bool isFocused, required bool isCurrent}) => Kept(
     looks: (channel, isFocused, isCurrent),
     builder: () => _ChannelCell(channel: channel, isFocused: isFocused, isCurrent: isCurrent),
   );
-
-  Widget _channelColumn() {
-    final place = _cursor.place.value;
-    return ClipRect(
-      child: AnimatedBuilder(
-        animation: _progress,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, -_scene.at(_progress.value).row * GuideMetrics.rowHeight),
-          child: child,
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            for (final row in _scene.rows)
-              Positioned(
-                key: ValueKey(row.index),
-                top: row.index * GuideMetrics.rowHeight,
-                left: 0,
-                right: GuideMetrics.gap,
-                height: GuideMetrics.rowHeight - GuideMetrics.gap,
-                child: _channelCell(
-                  row.channel,
-                  isFocused: _hasFocus && place.isOnChannel && row.index == place.row,
-                  isCurrent: row.index == place.row,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _ChannelCell extends StatelessWidget {

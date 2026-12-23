@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -21,31 +22,50 @@ class GuideRow {
   final List<GuideCell> cells;
 }
 
-/// Everything that is painted, and how far it moves.
+/// Everything that can be painted without asking for more, wherever between [first] and [last] the view is.
 class GuideScene {
   const GuideScene({
     required this.rows,
-    required this.from,
-    required this.to,
+    required this.first,
+    required this.last,
+    required this.span,
     required this.now,
     required this.settings,
-    required this.row,
-    this.highlighted,
   });
 
   final List<GuideRow> rows;
-  final GuideWindow from;
-  final GuideWindow to;
+  final GuideWindow first;
+  final GuideWindow last;
+
+  /// How much time is in view, in milliseconds.
+  final int span;
   final DateTime now;
   final GuideSettings settings;
 
-  /// The one the remote is in, and what it is on there. Null while it is elsewhere.
-  final int row;
-  final GuideCell? highlighted;
-
-  GuideWindow at(double progress) =>
-      (row: from.row + (to.row - from.row) * progress, time: from.time + (to.time - from.time) * progress);
+  bool covers(GuideWindow window) =>
+      window.row >= first.row && window.row <= last.row && window.time >= first.time && window.time <= last.time;
 }
+
+/// Where the view is, also on its way to somewhere.
+class GuideViewport extends ChangeNotifier {
+  GuideViewport(this._rest) : _at = _rest;
+
+  GuideWindow get at => _at;
+  GuideWindow _at;
+
+  /// Where it comes to rest.
+  GuideWindow get rest => _rest;
+  GuideWindow _rest;
+
+  void show(GuideWindow at, {GuideWindow? rest}) {
+    _at = at;
+    _rest = rest ?? _rest;
+    notifyListeners();
+  }
+}
+
+/// What the highlight is on, and the time at the left. Without a highlight there is no [cell], nor on the channel itself.
+typedef GuideMark = ({int row, bool isOnChannel, GuideCell? cell, DateTime start});
 
 abstract final class GuideMetrics {
   static const rowHeight = 56.0;
@@ -108,7 +128,8 @@ class GuideTexts {
 /// Programmes as boxes along a time line, one row for each channel. One painter for all of them,
 /// because hundreds of widgets that move are too much for a TV.
 class GuidePainter extends CustomPainter {
-  GuidePainter({required this.scene, required this.motion, required this.texts}) : super(repaint: motion);
+  GuidePainter({required this.scene, required this.view, required this.mark, required this.texts})
+    : super(repaint: Listenable.merge([view, mark]));
 
   static const _inset = 10.0;
 
@@ -118,16 +139,17 @@ class GuidePainter extends CustomPainter {
 
   /// The most that [_paintMark] takes.
   static const _roomForMark = 24.0;
-  static final _span = guideSpan.inMilliseconds;
 
   final GuideScene scene;
-  final Animation<double> motion;
+  final GuideViewport view;
+  final ValueListenable<GuideMark> mark;
   final GuideTexts texts;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final view = scene.at(motion.value);
-    final perMillisecond = size.width / _span;
+    final view = this.view.at;
+    final mark = this.mark.value;
+    final perMillisecond = size.width / scene.span;
     double x(DateTime time) => (time.millisecondsSinceEpoch - view.time) * perMillisecond;
 
     final boxes = <({GuideCell cell, Rect box, bool isFocused})>[];
@@ -140,7 +162,11 @@ class GuidePainter extends CustomPainter {
       for (final cell in row.cells) {
         final box = Rect.fromLTRB(x(cell.start), top, x(cell.end) - GuideMetrics.gap, top + _boxHeight);
         if (box.right > 0 && box.left < size.width) {
-          boxes.add((cell: cell, box: box, isFocused: row.index == scene.row && _isHighlighted(cell)));
+          boxes.add((
+            cell: cell,
+            box: box,
+            isFocused: row.index == mark.row && (mark.cell?.contains(cell.start) ?? false),
+          ));
         }
       }
     }
@@ -161,8 +187,6 @@ class GuidePainter extends CustomPainter {
 
   static const double _boxHeight = GuideMetrics.rowHeight - GuideMetrics.gap;
 
-  bool _isHighlighted(GuideCell cell) => scene.highlighted?.contains(cell.start) ?? false;
-
   void _paintBox(Canvas canvas, Size size, Rect box, Color? color) {
     if (color == null) {
       return;
@@ -180,8 +204,8 @@ class GuidePainter extends CustomPainter {
 
   void _paintTexts(Canvas canvas, Size size, GuideCell cell, Rect box, {required bool isFocused}) {
     // Laid out for where the grid comes to rest, so that nothing has to be laid out on the way there.
-    final perMillisecond = size.width / _span;
-    double restingX(DateTime time) => (time.millisecondsSinceEpoch - scene.to.time) * perMillisecond;
+    final perMillisecond = size.width / scene.span;
+    double restingX(DateTime time) => (time.millisecondsSinceEpoch - view.rest.time) * perMillisecond;
     final right = restingX(cell.end) - GuideMetrics.gap;
     final width = right - max(0, restingX(cell.start)) - 2 * _inset;
     final isCut = right < 0 || width < 0;
@@ -307,16 +331,16 @@ class GuidePainter extends CustomPainter {
 
 /// The times above the grid.
 class GuideHoursPainter extends CustomPainter {
-  GuideHoursPainter({required this.scene, required this.motion, required this.texts}) : super(repaint: motion);
+  GuideHoursPainter({required this.scene, required this.view, required this.texts}) : super(repaint: view);
 
   final GuideScene scene;
-  final Animation<double> motion;
+  final GuideViewport view;
   final GuideTexts texts;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final view = scene.at(motion.value);
-    final span = guideSpan.inMilliseconds;
+    final view = this.view.at;
+    final span = scene.span;
     final step = guideStep.inMilliseconds;
     canvas
       ..save()

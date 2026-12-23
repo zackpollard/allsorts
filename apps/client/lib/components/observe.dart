@@ -43,6 +43,56 @@ class _ObserveState<T> extends State<Observe<T>> {
   Widget build(BuildContext context) => widget.builder(context, widget.observable.value);
 }
 
+/// Rebuilds only when what it picks from a value is another. For one that changes with every step of the mouse.
+class ObservePart<T, P> extends StatefulWidget {
+  const ObservePart(this.listenable, {super.key, required this.pick, required this.builder});
+
+  final ValueListenable<T> listenable;
+  final P Function(T value) pick;
+  final Widget Function(BuildContext context, P part) builder;
+
+  @override
+  State<ObservePart<T, P>> createState() => _ObservePartState();
+}
+
+class _ObservePartState<T, P> extends State<ObservePart<T, P>> {
+  late P _part = _pick();
+
+  P _pick() => widget.pick(widget.listenable.value);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.listenable.addListener(_look);
+  }
+
+  @override
+  void didUpdateWidget(ObservePart<T, P> old) {
+    super.didUpdateWidget(old);
+    if (old.listenable != widget.listenable) {
+      old.listenable.removeListener(_look);
+      widget.listenable.addListener(_look);
+    }
+    _part = _pick();
+  }
+
+  @override
+  void dispose() {
+    widget.listenable.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    final part = _pick();
+    if (part != _part) {
+      setState(() => _part = part);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _part);
+}
+
 /// Rebuilds when any of several values changes.
 class ObserveAll extends StatefulWidget {
   const ObserveAll(this.observables, {super.key, required this.builder});
