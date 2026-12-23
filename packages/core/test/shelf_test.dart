@@ -200,7 +200,7 @@ void main() {
       (ShelfKind.latest, const LibraryChange.content({'series'}), false, 'another library changed'),
       (ShelfKind.genre, const LibraryChange.content({'films'}), false, 'its films stay as they were picked'),
       (ShelfKind.libraries, const LibraryChange.anything(), false, 'the libraries come from elsewhere'),
-      (ShelfKind.onNow, const LibraryChange.watched(), false, 'programmes go by the clock'),
+      (ShelfKind.onNow, const LibraryChange.marked({'other'}), false, 'programmes go by the clock'),
       (ShelfKind.onNow, const LibraryChange.anything(), true, 'nobody knows how long the line was down'),
     ]) {
       test('${kind.name} ${isConcerned ? 'loads' : 'stays'} because $reason', () async {
@@ -392,7 +392,7 @@ void main() {
       expect(shown(sut), ['b']);
 
       items = [newItem('1')];
-      await sut.refresh(const LibraryChange.watched());
+      await sut.refresh(const LibraryChange.marked({'other'}));
 
       expect(shown(sut), ['a', 'b']);
     });

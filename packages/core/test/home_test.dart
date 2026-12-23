@@ -579,7 +579,7 @@ void main() {
   test('marks do not ask for the libraries again', () async {
     final context = newContext();
 
-    context.library.markChanged(const LibraryChange.watched());
+    context.library.markChanged(const LibraryChange.marked({'other'}));
 
     expect(context.sut.viewsRevision.value, 0);
   });

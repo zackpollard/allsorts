@@ -4,9 +4,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 class LibraryChange {
   const LibraryChange.anything() : _marked = null, _libraries = null, _data = null;
 
-  /// Something was watched or marked, and nobody knows yet what that changed.
-  const LibraryChange.watched() : _marked = null, _libraries = const {}, _data = null;
-
   /// These were watched or marked, by id or by [UserItemDataDto.key]. With [data], the server has said how things stand
   /// with the only one there is.
   const LibraryChange.marked(Set<String> this._marked, {UserItemDataDto? data}) : _libraries = const {}, _data = data;

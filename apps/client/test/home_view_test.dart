@@ -352,4 +352,56 @@ void main() {
     expect(asked(), before + 1);
     await ctx.finish();
   });
+
+  group('after a video', () {
+    Map<String, Object?> threeLibraries() => {
+      _settings: newSections(const ['resume', 'latestmedia']),
+      'GET /UserViews': newPage([
+        for (final id in const ['films', 'documentaries', 'concerts'])
+          {'Id': id, 'Name': id, 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      ]),
+      'GET /Items/Latest': (ApiRequest request) => switch (request.uri.queryParameters['parentId']) {
+        'films' => [newFilm(1), newFilm(2)],
+        'documentaries' => [newFilm(3)],
+        _ => [newFilm(4)],
+      },
+    };
+
+    List<String?> latest(TestContext ctx) => [
+      for (final ApiRequest(:uri) in ctx.server.to('/Items/Latest')) uri.queryParameters['parentId'],
+    ];
+
+    testWidgets('only the rows that show it load again', (tester) async {
+      final ctx = TestContext(tester, threeLibraries());
+      await ctx.start();
+      expect(latest(ctx), unorderedEquals(['films', 'documentaries', 'concerts']));
+      unawaited(ctx.session.player.playAll([BaseItemDto(newFilm(1))]));
+      await ctx.settle(const Duration(seconds: 10));
+      ctx.server.requests.clear();
+
+      await ctx.back();
+      await ctx.settle(const Duration(seconds: 4));
+
+      expect(ctx.server.to('/UserItems/Resume'), hasLength(1));
+      expect(latest(ctx), ['films']);
+      await ctx.finish();
+    });
+
+    testWidgets('everything loads again when the line was down meanwhile', (tester) async {
+      final ctx = TestContext(tester, threeLibraries());
+      await ctx.start();
+      unawaited(ctx.session.player.playAll([BaseItemDto(newFilm(1))]));
+      await ctx.settle();
+      ctx.server.requests.clear();
+
+      await ctx.socket.close();
+      await ctx.settle(const Duration(seconds: 20));
+      expect(latest(ctx), isEmpty);
+      await ctx.back();
+
+      expect(latest(ctx), unorderedEquals(['films', 'documentaries', 'concerts']));
+      expect(ctx.server.to('/UserItems/Resume'), hasLength(1));
+      await ctx.finish();
+    });
+  });
 }

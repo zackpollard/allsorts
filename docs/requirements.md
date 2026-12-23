@@ -25,6 +25,7 @@ It has to feel excellent: as quick as it can be made without anything that could
 - A mark, such as watched or favourite, shows as soon as the server has taken it, without loading the page again first. A refusal leaves the button as it was and says so.
 - What a page asks for goes out together, and each part stands as soon as it is known. The slowest answer, such as similar titles, holds nothing else up, and a part that arrives later does not move what stands already.
 - What is loaded again behind the screen and says the same as before leaves the screen alone: nothing is drawn again for it.
+- After a video, only the rows that show it and those about what someone is watching are loaded again. A song that is over makes nothing load again.
 - Holding an arrow runs through rows, lists and the guide evenly, also the first time and while pictures load. The picture of a card that has been seen is there at once the next time.
 - In a long list, the titles before and after those in sight are there before the remote gets to them. When they cannot be had, nothing is said about it until someone gets there.
 - Whoever comes back to one of the last three libraries finds its titles there at once, from the top. What was watched, added or deleted meanwhile shows with the first answer of the server. A library in a random order is shuffled again, and one whose order or filters were changed meanwhile starts anew, as does one left more than a thousand titles down.

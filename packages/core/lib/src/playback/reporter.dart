@@ -2,6 +2,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/item_facts.dart';
+import '../library/library_change.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'planner.dart';
@@ -51,7 +52,7 @@ class PlaybackReporter {
     required JellyfinClient client,
     required Logger logger,
     required PlayQueue queue,
-    void Function()? onStopped,
+    void Function(LibraryChange change)? onStopped,
   }) : _client = client,
        _logger = logger,
        _queue = queue,
@@ -60,7 +61,9 @@ class PlaybackReporter {
   final JellyfinClient _client;
   final Logger _logger;
   final PlayQueue _queue;
-  final void Function()? _onStopped;
+
+  /// Hears what the server has noted something about.
+  final void Function(LibraryChange change)? _onStopped;
 
   /// Whether nobody is to know what is played.
   final isUnnoted = Observable(false);
@@ -112,7 +115,7 @@ class PlaybackReporter {
         if (snapshot.isLeftEarly) {
           await _undoPlayed(snapshot.itemId);
         }
-        _onStopped?.call();
+        _onStopped?.call(_describe(snapshot));
       } finally {
         // The place in a film goes first, because the app may be about to disappear.
         if (!plan.isChannel) {
@@ -144,6 +147,9 @@ class PlaybackReporter {
     },
   );
 
+  static LibraryChange _describe(PlaybackSnapshot snapshot) =>
+      LibraryChange.marked({snapshot.itemId, ?snapshot.marks?.key});
+
   /// The server takes any video without a length for watched as soon as it stops.
   Future<void> _undoPlayed(String itemId) async {
     final item = await _client.library.getItem(itemId: itemId);
@@ -170,7 +176,7 @@ class PlaybackReporter {
       await _putBack(noted.itemId, marks);
     }
     _noted = null;
-    _onStopped?.call();
+    _onStopped?.call(_describe(noted));
   }
 
   Future<void> _putBack(String itemId, UserItemDataDto marks) async {

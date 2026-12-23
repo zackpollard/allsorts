@@ -262,7 +262,7 @@ class TestContext {
       client: client,
       player: player,
       planner: PlaybackPlanner(client: client, capabilities: capabilities),
-      reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: () => stops++),
+      reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: (_) => stops++),
       files: files,
       logger: logger,
       turns: turns,

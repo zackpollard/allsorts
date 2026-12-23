@@ -26,6 +26,7 @@ const _unsharedChannel = MediaSourceInfo({
 PlaybackSnapshot _newSnapshot({
   PlayMethod method = PlayMethod.transcode,
   MediaSourceInfo source = _film,
+  UserItemDataDto? marks,
   bool isLeftEarly = false,
 }) => PlaybackSnapshot(
   itemId: 'item1',
@@ -34,11 +35,13 @@ PlaybackSnapshot _newSnapshot({
   isPaused: false,
   audioIndex: null,
   subtitleIndex: null,
+  marks: marks,
   isLeftEarly: isLeftEarly,
 );
 
 class _Context {
   final server = FakeServer({
+    'POST /Sessions/Playing': 204,
     _end: 204,
     _report: 204,
     _close: 204,
@@ -48,12 +51,12 @@ class _Context {
     },
     'DELETE /UserPlayedItems/item1': <String, Object?>{},
   });
-  var stops = 0;
+  final changes = <LibraryChange>[];
   late final sut = PlaybackReporter(
     client: server.client(),
     logger: MemoryLogger(),
     queue: PlayQueue(),
-    onStopped: () => stops++,
+    onStopped: changes.add,
   );
 
   Map<String, Object?> get report => server.to('/Sessions/Playing/Stopped').single.body! as Map<String, Object?>;
@@ -71,10 +74,10 @@ void main() {
       await pumpEventQueue();
 
       expect(ctx.server.changes, [_report, 'DELETE /UserPlayedItems/item1', _end]);
-      expect(ctx.stops, 1);
+      expect(ctx.changes, hasLength(1));
       ending.complete();
       await ctx.sut.isDone;
-      expect(ctx.stops, 1);
+      expect(ctx.changes, hasLength(1));
     });
 
     test('does not have the server clear up before it notes the place', () async {
@@ -93,7 +96,7 @@ void main() {
       await ctx.sut.stop(_newSnapshot());
 
       expect(ctx.server.changes, [_report, _end]);
-      expect(ctx.stops, 0);
+      expect(ctx.changes, isEmpty);
     });
 
     test('ends nothing when the file was played as it is', () async {
@@ -109,7 +112,7 @@ void main() {
         await ctx.sut.stop(_newSnapshot());
         await ctx.sut.progress(_newSnapshot());
 
-        expect(ctx.stops, 1);
+        expect(ctx.changes, hasLength(1));
         expect(ctx.server.changes, [_report, _end, 'POST /Sessions/Playing']);
       });
     }
@@ -127,7 +130,7 @@ void main() {
 
       expect(ctx.server.changes, [_end, _report]);
       expect(ctx.report, allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('PlaySessionId', 'session1')));
-      expect(ctx.stops, 1);
+      expect(ctx.changes, hasLength(1));
     });
 
     test('waits until the server has cleared up when the converter has a line of its own', () async {
@@ -135,7 +138,7 @@ void main() {
 
       expect(ctx.server.changes, [_report]);
       expect(ctx.report, allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('PlaySessionId', 'session1')));
-      expect(ctx.stops, 1);
+      expect(ctx.changes, hasLength(1));
     });
 
     for (final answer in _withoutAnswer) {
@@ -146,9 +149,66 @@ void main() {
 
         expect(ctx.server.changes, [_end, _report, 'DELETE /UserPlayedItems/item1']);
         expect(ctx.report, containsPair('PlaySessionId', 'session1'));
-        expect(ctx.stops, 1);
+        expect(ctx.changes, hasLength(1));
       });
     }
+  });
+
+  group('tells what the server has noted something about', () {
+    const series = BaseItemDto({
+      'Id': 'series1',
+      'Type': 'Series',
+      'UserData': {'Key': '305074'},
+    });
+    const others = [
+      BaseItemDto({'Id': 'item2'}),
+      BaseItemDto({
+        'Id': 'series2',
+        'Type': 'Series',
+        'UserData': {'Key': '305075'},
+      }),
+    ];
+
+    test('with the series that says how many episodes are left', () async {
+      await ctx.sut.stop(_newSnapshot(marks: const UserItemDataDto({'Key': '305074001002'})));
+
+      final change = ctx.changes.single;
+      expect(
+        change.isAbout(const [
+          BaseItemDto({'Id': 'item1'}),
+        ]),
+        isTrue,
+      );
+      expect(change.isAbout(const [series]), isTrue);
+      expect(change.isAbout(others), isFalse);
+      expect(change.isContent, isFalse);
+    });
+
+    test('by its id alone when it has several versions', () async {
+      await ctx.sut.stop(_newSnapshot());
+
+      expect(
+        ctx.changes.single.isAbout(const [
+          BaseItemDto({'Id': 'item1'}),
+        ]),
+        isTrue,
+      );
+      expect(ctx.changes.single.isAbout(const [series, ...others]), isFalse);
+    });
+
+    test('when it is taken back, because nobody is to know of it any more', () async {
+      await ctx.sut.start(_newSnapshot());
+      ctx.sut.isUnnoted.value = true;
+
+      await ctx.sut.stop(_newSnapshot());
+
+      expect(
+        ctx.changes.single.isAbout(const [
+          BaseItemDto({'Id': 'item1'}),
+        ]),
+        isTrue,
+      );
+    });
   });
 
   group('gives back', () {
@@ -171,7 +231,7 @@ void main() {
           await end(ctx.sut, _newSnapshot(source: source));
 
           expect(ctx.server.changes, order);
-          expect(ctx.stops, 0);
+          expect(ctx.changes, isEmpty);
         });
       }
 

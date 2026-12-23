@@ -668,6 +668,19 @@ void main() {
     });
   });
 
+  testWidgets('a song that is over makes no list load again', (tester) async {
+    final ctx = await _listen(tester);
+    ctx.server.requests.clear();
+
+    await ctx.press([nextKey]);
+    await ctx.settle(const Duration(seconds: 4));
+
+    expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+    expect(ctx.server.to('/UserItems/Resume'), isEmpty);
+    expect(ctx.server.to('/Items/Latest'), isEmpty);
+    await ctx.finish();
+  });
+
   testWidgets('the key for play leaves a song on that is still opening, and tries a failed one again', (tester) async {
     final ctx = await _listen(tester);
     final answer = ctx.server.answers['POST /Items/s2/PlaybackInfo'];

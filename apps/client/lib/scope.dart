@@ -476,7 +476,7 @@ class Session {
           logger: _services.logger,
           queue: queue,
           // Songs change nothing worth loading every list again for, and there are many of them.
-          onStopped: () => music.song.value?.isSong ?? false ? null : changes.add(const LibraryChange.watched()),
+          onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),
         files: _services.files,
         logger: _services.logger,
