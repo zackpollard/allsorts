@@ -345,10 +345,19 @@ class _Reader {
       final comma = index == names.length - 1 ? -1 : line.indexOf(',', at);
       final end = comma < 0 ? line.length : comma;
       final value = line.substring(at, end);
-      fields[name] = name == 'text' ? value.trim() : value.trimLeft();
+      fields[name] = name == 'text' ? _trimEnd(value) : value.trimLeft();
       at = end + 1;
     }
     return fields;
+  }
+
+  /// All other spaces count when lines are broken and put in the middle.
+  static String _trimEnd(String text) {
+    var end = text.length;
+    while (end > 0 && ' \t'.contains(text[end - 1])) {
+      end--;
+    }
+    return text.substring(0, end);
   }
 
   StyledStyle _readStyle(Map<String, String> fields) {

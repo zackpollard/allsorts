@@ -83,6 +83,14 @@ void main() {
     expect((marginLeft, marginRight, marginVertical), (10, 20, 30));
   });
 
+  // Lines are broken where they are too long together with these.
+  test('keeps spaces before the words, and Japanese ones behind them', () {
+    expect(readStyled(['  one \t ', '\u3000two\u3000 ']).events.map((event) => event.text), [
+      '  one',
+      '\u3000two\u3000',
+    ]);
+  });
+
   test('reads the older kind', () {
     final sut = _read('''
 [Script Info]
