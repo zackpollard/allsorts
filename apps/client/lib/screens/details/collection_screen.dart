@@ -51,6 +51,7 @@ class CollectionScreen extends StatelessWidget {
         placeholder: DetailsPage.of(card, backdrop: card.backdrop),
         builder: (_, loaded) => MissingAround(
           item: loaded.collection,
+          isOnlyRow: loaded.contents.isEmpty,
           builder: (_, missing) =>
               _CollectionView(collection: loaded.collection, contents: loaded.contents, missing: missing),
         ),
@@ -67,12 +68,6 @@ class _CollectionView extends StatelessWidget {
 
   /// What belongs to it that the library does not have.
   final List<BaseItemDto> missing;
-
-  /// The grid itself says why when a long one does not come.
-  bool get _isEmpty => switch (contents.list) {
-    final PagedList<BaseItemDto> list => list.total == 0,
-    null => contents.groups.isEmpty,
-  };
 
   List<ItemAction> _special(BuildContext context, BaseItemDto item) {
     final session = SessionScope.of(context);
@@ -97,7 +92,7 @@ class _CollectionView extends StatelessWidget {
       canOpenHeading: hasAbout(collection),
       onPlay: () => playWithKey(context, collection),
       actions: [
-        if (!_isEmpty && canPlayItem(context, collection)) ...[
+        if (!contents.isEmpty && canPlayItem(context, collection)) ...[
           RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, collection))),
           RowAction(
             label: t('shuffle'),
@@ -105,7 +100,7 @@ class _CollectionView extends StatelessWidget {
             onSelect: () => unawaited(shuffleItem(context, collection)),
           ),
         ],
-        if (!_isEmpty)
+        if (!contents.isEmpty)
           RowAction(
             label: t('watched'),
             icon: collection.isPlayed ? AppIcons.watched : AppIcons.check,
@@ -117,7 +112,7 @@ class _CollectionView extends StatelessWidget {
         ?moreAction(context, collection),
       ],
       sections: [
-        if (_isEmpty)
+        if (contents.isEmpty)
           Section(
             id: 'empty',
             height: 200,

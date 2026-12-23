@@ -21,6 +21,9 @@ class CollectionContents {
 
   /// Everything, when it is all of one kind or too much to group.
   final PagedList<BaseItemDto>? list;
+
+  /// Not when a long list did not come. Its grid says why.
+  bool get isEmpty => list == null ? groups.isEmpty : list!.total == 0;
 }
 
 /// Collections and what is in them. Changing them takes a right of its own.

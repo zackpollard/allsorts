@@ -506,7 +506,7 @@ class _DetailsViewState extends State<_DetailsView> {
 
   void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
 
-  List<Section> _sections({required RowAction? moreSeasons, required List<BaseItemDto> missing}) {
+  List<Section> _sections({required RowAction? moreSeasons}) {
     final castAndCrew = _item.castAndCrew;
     final guests = _item.guestStars;
     return [
@@ -568,7 +568,6 @@ class _DetailsViewState extends State<_DetailsView> {
       if (_related.similar.isNotEmpty)
         itemSection(context, id: 'similar', title: t('more_like_this'), items: _related.similar),
       ?exploreSection(context, _item),
-      if (missing.isNotEmpty) missingSection(context, missing),
     ];
   }
 
@@ -591,25 +590,29 @@ class _DetailsViewState extends State<_DetailsView> {
     item: _next?.item,
     from: _next?.position ?? Duration.zero,
     tracks: _tracksFor(_next?.item),
-    child: MissingAround(
+    child: MoreToAsk(
       item: _item,
       isReady: _hasRelated,
-      builder: (_, missing) => MoreToAsk(
-        item: _item,
-        isReady: _hasRelated,
-        about: [for (final season in _related.seasons) season.id].join(' '),
-        builder: (_, {seasons, required actions}) => DetailsPage(
-          backdrop: _item.backdrop ?? _item.wide,
-          theme: _item,
-          heading: (node) =>
-              DetailsHeading(item: _item, version: _version, keepsTagline: widget.keepsTagline, focusNode: node),
-          canOpenHeading: hasAbout(_item),
-          onPlay: _onPlayKey,
-          actions: _actions(special: actions),
-          choices: _choices(),
-          sections: _sections(moreSeasons: seasons, missing: missing),
-        ),
-      ),
+      about: [for (final season in _related.seasons) season.id].join(' '),
+      builder: (_, {seasons, required actions}) {
+        final sections = _sections(moreSeasons: seasons);
+        return MissingAround(
+          item: _item,
+          isReady: _hasRelated,
+          isOnlyRow: sections.isEmpty,
+          builder: (context, missing) => DetailsPage(
+            backdrop: _item.backdrop ?? _item.wide,
+            theme: _item,
+            heading: (node) =>
+                DetailsHeading(item: _item, version: _version, keepsTagline: widget.keepsTagline, focusNode: node),
+            canOpenHeading: hasAbout(_item),
+            onPlay: _onPlayKey,
+            actions: _actions(special: actions),
+            choices: _choices(),
+            sections: [...sections, if (missing.isNotEmpty) missingSection(context, missing)],
+          ),
+        );
+      },
     ),
   );
 }

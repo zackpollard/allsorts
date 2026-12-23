@@ -53,6 +53,7 @@ class PersonScreen extends StatelessWidget {
     Widget page({List<Work>? work, Widget Function(FocusNode node)? instead}) => MissingAround(
       item: person,
       isReady: work != null && !isWaiting,
+      isOnlyRow: work?.isEmpty ?? false,
       builder: (_, missing) => PersonView(
         person: person,
         work: work ?? const [],

@@ -227,14 +227,14 @@ What it costs, with 50 ms for every way to a server and back, and on top what Se
 | Start without Seerr | | 0 |
 | Start with it | The rows are there as fast as without. The number that waits 95 ms later | 2, for whoever decides 3 |
 | Search | The rows of the library are there as fast as without. The last one 170 ms after them | 1 |
-| Page of a film, a series or a person of ours | The last row 155, 70 or 85 ms after the others, and up to 300 ms more to look for its 20 titles on our own server | 3, 3 or 1 |
+| Page of a film, a series or a person of ours | Nothing until someone goes down to the rows. The last one comes 155, 70 or 85 ms after that, and up to 300 ms more to look for its 20 titles on our own server | 3, 3 or 1 |
 | Page of a title that is not there | 100 ms, the last row 70 ms later, and up to 300 ms more as above | 4 |
 | Discover | The first cards after 150 to 220 ms | 4, for whoever decides 6, and one for each row and each title someone requested |
 
 The first of these pages takes up to 40 ms longer, for finding out about pictures.
 
 - Seerr answers for a title with everything it has, 100 to 125 KB, whatever is wanted of it. There is nothing smaller for a card of which only the number is known. So those are asked for four at a time, and once, nearest to the highlight first (`TitleCards`).
-- Jellyfin cannot be asked for a title by its number at TMDB, only by its name, so each title that Seerr calls missing is a search of its own. Four go out at a time.
+- Jellyfin cannot be asked for a title by its number at TMDB, only by its name, so each title that Seerr calls missing is a search of its own. Four go out at a time. In a library of 10,000 titles one takes a PC 50 to 70 ms of work and all of them 0.4 s, and a small server several times that. So this waits until someone goes down the page.
 - Such an answer is read outside the thread that draws. What is left for that thread takes 0.1 ms on a PC at most.
 
 Not tried yet: Seerr behind https, below a path or behind a proxy with its own sign-in page, and Seerr 3.4 itself.

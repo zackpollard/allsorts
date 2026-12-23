@@ -171,6 +171,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
 
   Widget _buildPerson(BaseItemDto person) => MissingAround(
     item: person,
+    isOnlyRow: true,
     builder: (_, missing) => PersonView(person: person, work: const [], missing: missing),
   );
 
@@ -178,6 +179,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
     final item = facts.title.item;
     return MissingAround(
       item: item,
+      isOnlyRow: facts.title.seasons.isEmpty && item.castAndCrew.isEmpty,
       builder: (context, missing) => DetailsPage(
         backdrop: item.backdrop ?? item.wide,
         heading: (node) => DetailsHeading(item: item, focusNode: node),

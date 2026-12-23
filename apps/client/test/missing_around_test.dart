@@ -74,8 +74,11 @@ Future<TestContext> _open(
   Map<String, Object?> answers = const {},
 }) => openOutside(tester, server ?? OutsideServer(), item: BaseItemDto(item), answers: {..._answers, ...answers});
 
-/// Down to the last row.
-Future<void> _goDown(TestContext ctx) => ctx.press([for (var i = 0; i < 8; i++) down]);
+/// Down to the last row, which is asked for on the way.
+Future<void> _goDown(TestContext ctx) async {
+  await ctx.press([down, down]);
+  await ctx.press([for (var i = 0; i < 8; i++) down]);
+}
 
 void main() {
   group('ends with what is not in the library:', () {
@@ -169,6 +172,30 @@ void main() {
     await _goDown(ctx);
 
     expect(_focused(tester), 'Spring Tide');
+    await ctx.finish();
+  });
+
+  testWidgets('is asked for only when someone goes down the page', (tester) async {
+    final ctx = await _open(tester, _film);
+    await tester.pump(const Duration(minutes: 1));
+    expect(ctx.askedSeerr, isNot(contains('GET /movie/11')));
+
+    // The buttons for sound and subtitles are not a row yet.
+    await ctx.press([down, right]);
+    expect(ctx.askedSeerr, isNot(contains('GET /movie/11')));
+
+    await ctx.press([down]);
+
+    expect(ctx.askedSeerr.where((question) => question == 'GET /movie/11'), hasLength(1));
+    await ctx.press([up, down]);
+    expect(ctx.askedSeerr.where((question) => question == 'GET /movie/11'), hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('comes at once where there is nothing else to go down to', (tester) async {
+    final ctx = await _open(tester, _person);
+
+    expect(_missing(tester), ['High Water']);
     await ctx.finish();
   });
 
