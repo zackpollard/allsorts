@@ -532,7 +532,7 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 
 Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
 
-The first version for the Mac was tried on 23 December 2026, on a MacBook Pro with an M3 Pro and macOS 26.6. It stayed behind the windows of its owner.
+The first version for the Mac was tried on 23 December 2026, on a MacBook Pro with an M3 Pro and macOS 26.6. Except for a minute while nobody was there, it stayed behind the windows of its owner.
 
 | Check | Result |
 | --- | --- |
@@ -542,6 +542,11 @@ The first version for the Mac was tried on 23 December 2026, on a MacBook Pro wi
 | Every item of the menus, signed out, signed in and without a window | Grey where it would do nothing, and the keys work |
 | Ending it about 20 times, and starting it again right after | No crash, the window is where it was, and opening it while it ends gives a new one |
 | Starting a second copy | It hands over to the first in 0.6 seconds |
+| Full screen with F and with Ctrl+Cmd+F, turning back halfway, and closing the window in it | It ends up where it was last sent. The window comes back as large as it was |
+| Letters typed as key events, in the search and right after the settings | They arrive |
+| The field for a PIN | macOS lets no input methods for other scripts into it |
+| Keeping the screen on | `pmset -g assertions` names the app for as long as it was asked to, and no longer |
+| Being told that the Mac is about to sleep | It answers within a few milliseconds |
 | The first page for a minute, on a screen with 120 pictures per second | One picture is drawn, for the clock. That takes 0.05 seconds of the processor |
 | Memory | 130 to 190 MB. On Linux about 150 |
 | The download, marked as one from the internet | macOS refuses it until someone allows it, as the README says. Its files are whole |
@@ -560,7 +565,7 @@ The first version for the Mac was tried on 23 December 2026, on a MacBook Pro wi
 
 In twenty steps the Mac left out no picture. Linux left out none in most, and six in the worst.
 
-Not yet checked on the Mac: everything that plays; typing with a real keyboard, an input method or a password manager; full screen with the green button and its own space; a screen that really stays on; the browser; sleeping and logging out; several screens; macOS 12 to 15 and other Macs; opening a download as someone who may answer the questions of macOS, which are the ones of Apple's own help.
+Not yet checked on the Mac: everything that plays, and with it the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; several screens; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
 
 The first version for Windows was tried on the same day, on a gaming PC with Windows 11 and one screen of 1920 × 1080 at 100 %. It plays nothing yet.
 
