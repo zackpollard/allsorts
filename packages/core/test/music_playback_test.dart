@@ -314,6 +314,27 @@ void main() {
       });
     }
 
+    for (final request in ['GET /Items/s1', 'POST /Items/s1/PlaybackInfo']) {
+      test('a song that was paused before $request was answered stays paused', () async {
+        final ctx = MusicContext();
+        final answer = ctx.server.answers[request];
+        final hold = ctx.server.answers[request] = Completer<Object?>();
+        final starting = ctx.player.playAll(ctx.songs);
+        await pumpEventQueue();
+        await ctx.player.pause();
+
+        await ctx.player.suspend();
+        hold.complete(answer);
+        await pumpEventQueue();
+        ctx.now = ctx.now.add(const Duration(minutes: 2));
+        ctx.player.resume();
+        await starting;
+        await pumpEventQueue();
+
+        expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+      });
+    }
+
     test('music that was paused stays paused', () async {
       final ctx = await hide(const Duration(minutes: 2), before: (ctx) => ctx.player.pause());
 

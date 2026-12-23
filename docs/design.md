@@ -163,6 +163,7 @@ Measured on the Frame unless a source is named.
 | The player accepts only a cookie and a user agent as headers (plugin documentation) | Media URLs carry the token as a query parameter |
 | The player stretches the picture over whatever area it is given | We work out the right shape and paint the black bars ourselves |
 | Seeks take about a second, but one in roughly sixty never finished | After 10 seconds the video is opened again at the target, at the same quality |
+| When a proxy between the TV and the server writes the names of all headers in lower case, as HAProxy does, it plays a file but refuses every jump in it. One such name alone does no harm | With the first jump the server repackages the file. Someone the server does not allow that cannot jump there |
 | The interface follows the TV's current screen mode, 50 or 60 frames per second | Judge smoothness by dropped frames, not by a fixed rate |
 | It can pause and seek in an HLS stream that is still growing, in 0.35 to 1 second | Channels and running recordings are rewound by the player itself |
 | Told to play a growing stream, it stands still for 6 seconds. Told to seek straight after, it starts in 0.4 seconds | Always play, then seek, also to the very beginning |

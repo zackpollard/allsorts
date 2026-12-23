@@ -1823,6 +1823,10 @@ class Playback {
       return;
     }
 
+    if (!isWorthWaiting) {
+      final line = isStarved ? 'too slow' : 'fast enough, or silent';
+      _logger.debug('Stood still for ${stoodStill.inSeconds} s at ${position.value}. The line is $line');
+    }
     if (isStuck) {
       return _repackage('stands still after a jump');
     }
