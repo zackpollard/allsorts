@@ -532,6 +532,25 @@ void main() {
 
       expect(entries.single.report.standing, Standing.failed);
     });
+
+    test('knows that a season approved after the others came is not there', () {
+      Standing standingAt(String approvedAt) => mapEntries({
+        'results': [
+          {
+            ...newRequest(2),
+            'type': 'tv',
+            'updatedAt': approvedAt,
+            'media': {'tmdbId': 9, 'status': 5, 'lastSeasonChange': '2026-12-05T10:00:00.000Z'},
+            'seasons': [
+              {'seasonNumber': 5, 'status': 2},
+            ],
+          },
+        ],
+      }).entries.single.standing;
+
+      expect(standingAt('2026-12-06T10:00:00.000Z'), Standing.approved);
+      expect(standingAt('2026-12-04T10:00:00.000Z'), Standing.there);
+    });
   });
 
   group('allowances', () {

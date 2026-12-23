@@ -601,10 +601,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Cards everywhere use the same words: Requested, On its way, Partly there, Arrived, Declined, Not passed on. "On its way" is only said of something that is being downloaded, not of what was approved. The list of requests has more room: there it is "Waiting for approval" or "Approved" instead of "Requested", and a download has its percentage.
 - A small sign on the card says the same. What a request changed shows on every card of that title, also on pages further back.
+- How it stands with a request for seasons is about those seasons. A series can be complete, and its specials or a season that was requested since still wait.
 - The page of a title says in one sentence what happens next, always in the same place. While something is under way it asks every 30 seconds, and only while it is in front.
 - A title that is in the library after all opens the ordinary page. When it arrives while its page is open, the page says so and offers to open it.
 
-**Check:** look at one title each that is free, waiting, approved, loading, declined, failed, blocked, and in a library this person cannot see.
+**Check:** look at one title each that is free, waiting, approved, loading, declined, failed, blocked, and in a library this person cannot see. Request the new season of a series the library has all of, and look at the list of requests before and after approving it.
 
 ### REQ-7: requesting
 

@@ -212,6 +212,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is asked about a new season of a series that is complete', (tester) async {
+      final ctx = await _openList(
+        tester,
+        DiscoverServer([
+          Wish(1, seasons: [5], mediaStatus: 5),
+        ]),
+        cards: 1,
+      );
+      expect(find.text('Waiting for approval'), findsOneWidget);
+
+      await ctx.press([select]);
+
+      expect(find.text('Ann 2 would like Season 5. Requested on 30 December 2014.'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says when someone else was quicker, and goes on as well', (tester) async {
       final server = DiscoverServer([Wish(1), Wish(2)]);
       final ctx = await _openList(tester, server, cards: 2);

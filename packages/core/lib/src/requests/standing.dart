@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import 'outside_item.dart';
 
 /// How it stands with a title or a season, in one quality.
@@ -47,6 +48,7 @@ class Report {
     this.requests = const [],
     this.seasons = const {},
     this.isNamed = false,
+    this.lastArrival,
   });
 
   final Standing standing;
@@ -61,6 +63,9 @@ class Report {
   /// Whether the service knows which item of our server it is.
   final bool isNamed;
 
+  /// When a season of it was last complete.
+  final DateTime? lastArrival;
+
   Report _having(Iterable<int> numbers) => Report(
     standing: standing,
     download: download,
@@ -71,6 +76,7 @@ class Report {
         if (seasons[number] != Standing.partlyThere) number: Standing.there,
     },
     isNamed: isNamed,
+    lastArrival: lastArrival,
   );
 }
 
@@ -88,16 +94,24 @@ extension RequestStanding on RequestEntry {
     final seasons = [for (final number in request.seasons) report.seasons[number]];
     final isLoading = seasons.isEmpty ? report.download != null : seasons.contains(Standing.loading);
     return switch (request.status) {
-      _ when report.standing == Standing.there => Standing.there,
+      _ when seasons.isEmpty && report.standing == Standing.there => Standing.there,
       RequestStatus.waiting => Standing.waiting,
       RequestStatus.declined => Standing.declined,
       RequestStatus.failed => Standing.failed,
       RequestStatus.finished => Standing.there,
       RequestStatus.approved when seasons.isNotEmpty && seasons.every((season) => season == Standing.there) =>
         Standing.there,
+      RequestStatus.approved when _hasCome => Standing.there,
       RequestStatus.approved => isLoading ? Standing.loading : Standing.approved,
     };
   }
+
+  /// Older versions of the service leave a request for seasons approved once they are there. That the series is complete
+  /// says nothing about specials, nor about a season that was approved since.
+  bool get _hasCome =>
+      report.standing == Standing.there &&
+      !request.seasons.contains(specialsSeason) &&
+      !(report.lastArrival?.isBefore(request.changedAt) ?? false);
 }
 
 /// A card, and how it stands with it.

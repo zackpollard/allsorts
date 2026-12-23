@@ -333,6 +333,7 @@ Report mapReport(Object? media, {required OutsideRef title, required bool is4k})
     requests: requests,
     seasons: _mapSeasonStandings(media, files: files, is4k: is4k),
     isNamed: _text(media, 'jellyfinMediaId$suffix') != null,
+    lastArrival: _time(media, 'lastSeasonChange'),
   );
 }
 

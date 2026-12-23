@@ -36,6 +36,7 @@ void main() {
 
   group('RequestEntry', () {
     const loading = (progress: 0.4, timeLeft: null, episodes: 0, isStuck: false);
+    final (before, changed, after) = (DateTime.utc(2025), DateTime.utc(2026), DateTime.utc(2027));
     for (final (status, seasons, report, expected) in [
       (RequestStatus.waiting, const <int>[], const Report(standing: Standing.waiting), Standing.waiting),
       (RequestStatus.declined, const <int>[], const Report(), Standing.declined),
@@ -69,8 +70,25 @@ void main() {
         const Report(standing: Standing.partlyThere, seasons: {1: Standing.loading}),
         Standing.approved,
       ),
+      // A series is complete without its specials, and until a new season comes.
+      (RequestStatus.waiting, const [0], const Report(standing: Standing.there), Standing.waiting),
+      (RequestStatus.waiting, const [5], const Report(standing: Standing.there), Standing.waiting),
+      (RequestStatus.declined, const [5], const Report(standing: Standing.there), Standing.declined),
+      (RequestStatus.failed, const [5], const Report(standing: Standing.there), Standing.failed),
+      (RequestStatus.approved, const [0], Report(standing: Standing.there, lastArrival: after), Standing.approved),
+      (RequestStatus.approved, const [5], Report(standing: Standing.there, lastArrival: before), Standing.approved),
+      (
+        RequestStatus.approved,
+        const [5],
+        Report(standing: Standing.there, lastArrival: before, seasons: const {5: Standing.loading}),
+        Standing.loading,
+      ),
+      // Older versions of the service leave it approved after everything came.
+      (RequestStatus.approved, const [5], Report(standing: Standing.there, lastArrival: after), Standing.there),
+      (RequestStatus.approved, const [5], const Report(standing: Standing.there), Standing.there),
     ]) {
-      test('${status.name} ${seasons.isEmpty ? '' : 'for seasons $seasons '}stands as ${expected.name}', () {
+      final about = [if (seasons.isNotEmpty) 'for seasons $seasons', 'of what is ${report.standing.name}'].join(' ');
+      test('${status.name} $about stands as ${expected.name}', () {
         final sut = (
           request: TitleRequest(
             id: 1,
@@ -79,8 +97,8 @@ void main() {
             is4k: false,
             askerId: 3,
             askerName: 'someone',
-            askedAt: DateTime.utc(2026),
-            changedAt: DateTime.utc(2026),
+            askedAt: changed,
+            changedAt: changed,
             seasons: seasons,
           ),
           report: report,
