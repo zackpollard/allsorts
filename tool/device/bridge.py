@@ -7,13 +7,22 @@
   bridge.py hold right 30            hold a key for that many repeats
   bridge.py type "some text"         type on the on-screen keyboard
   bridge.py shot home                take a screenshot (video itself cannot be captured)
-  bridge.py frames                   frame timing since the last hold or frames
-  bridge.py info                     memory, focus and whether the app is on screen
+  bridge.py frames                   frame timing since the last command that did something on the screen
+  bridge.py info                     memory, focus, whether the app is on screen, where it is and what plays
+  bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
+  bridge.py go home                  go to home, search, discover or settings
+  bridge.py times                    how long the last key, hold, text, open or go took to show its effect, and
+                                     everything that came with it. Waits until that is there
+  bridge.py opening                  the same for the start of the app
+  bridge.py leave                    close the app
 
+tour.py goes through the app with these and compares the times with those of an earlier run.
 Build the app with --dart-define=DEV_BRIDGE=http://<this pc>:8787 for it to connect.
 Only the TV and this PC may use the server.
 """
 import http.server, itertools, json, os, pathlib, queue, select, socket, sys, time, urllib.request
+
+THIS_PC = "127.0.0.1"
 
 PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
 POLL_SECONDS = 20
@@ -36,7 +45,7 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def is_allowed(self):
-        if self.client_address[0] in ("127.0.0.1", self.tv):
+        if self.client_address[0] in (THIS_PC, self.tv):
             return True
         self.reply(403)
         return False
@@ -45,7 +54,7 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         if not self.is_allowed():
             return
         try:
-            command = self.commands.get(timeout=POLL_SECONDS)
+            command = self.next_command()
         except queue.Empty:
             return self.reply(204)
         if self.has_left():
@@ -53,6 +62,12 @@ class Bridge(http.server.BaseHTTPRequestHandler):
             self.close_connection = True
             return
         self.reply(200, json.dumps(command).encode())
+
+    def next_command(self):
+        """Leaves out those that nobody waits for any more. A key pressed long after it was meant does harm."""
+        while (command := self.commands.get(timeout=POLL_SECONDS))["id"] not in self.answers:
+            pass
+        return command
 
     def has_left(self):
         """An app that was closed or replaced leaves its last question behind."""
@@ -75,7 +90,9 @@ class Bridge(http.server.BaseHTTPRequestHandler):
             (self.folder / f"{pathlib.Path(rest[0]).name}.png").write_bytes(body)
         elif kind == "done":
             self.answers.pop(int(rest[0]), queue.Queue()).put(body)
-        elif kind == "command" and self.client_address[0] == "127.0.0.1":
+        elif kind == "target":
+            return self.reply(200, json.dumps({"address": self.tv}).encode())
+        elif kind == "command" and self.client_address[0] == THIS_PC:
             number, answer = next(self.ids), queue.Queue()
             self.answers[number] = answer
             self.commands.put({"id": number, **json.loads(body)})
@@ -87,10 +104,14 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         self.reply(204)
 
 
-def send(name, value=""):
-    request = urllib.request.Request(f"http://127.0.0.1:{PORT}/command", json.dumps({"name": name, "value": value}).encode())
+def ask(path, question):
+    request = urllib.request.Request(f"http://{THIS_PC}:{PORT}/{path}", json.dumps(question).encode())
     with urllib.request.urlopen(request, timeout=ANSWER_SECONDS + 5) as response:
         return response.read().decode()
+
+
+def send(name, value=""):
+    return ask("command", {"name": name, "value": value})
 
 
 def main():
@@ -104,10 +125,11 @@ def main():
             answer = send("key", key)
             time.sleep(KEY_PAUSE)
         print(answer)
-    elif command in ("hold", "type", "shot", "frames", "info"):
+    elif command in ("hold", "type", "shot", "frames", "info", "open", "go", "times", "opening", "leave"):
         print(send(command, " ".join(values)))
     else:
         sys.exit(__doc__)
 
 
-main()
+if __name__ == "__main__":
+    main()

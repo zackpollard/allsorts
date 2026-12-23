@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../dev/timing.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -314,6 +315,9 @@ class ItemGridState extends State<ItemGrid> {
     itemBuilder: (context, index) {
       unawaited(widget.items.ensure(index));
       final item = widget.items[index];
+      if (item != null) {
+        markCards(widget.items);
+      }
       return Align(
         alignment: AlignmentDirectional.topStart,
         child: item == null

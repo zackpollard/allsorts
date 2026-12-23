@@ -46,6 +46,8 @@ const _keys = {
 /// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs. Of a channel it loads the pieces like
 /// a real one, at most LINE megabits a second.
+///
+/// For `tool/device/bridge.py` there is `bridge_test.dart`, which knows the same choices.
 void main() {
   final binding = LiveTestWidgetsFlutterBinding.ensureInitialized()
     ..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;

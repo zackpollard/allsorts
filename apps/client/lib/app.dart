@@ -10,6 +10,7 @@ import 'components/session_host.dart';
 import 'components/toasts.dart';
 import 'components/tv_canvas.dart';
 import 'constants.dart';
+import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
 import 'scope.dart';
@@ -185,7 +186,11 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,
-    child: Navigator(key: _navigator, onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false)),
+    child: Navigator(
+      key: _navigator,
+      observers: [if (devBridgeUrl.isNotEmpty) PageObserver()],
+      onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
+    ),
   );
 }
 

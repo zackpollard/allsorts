@@ -12,6 +12,7 @@ import '../../components/message_panel.dart';
 import '../../components/option_menu.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
+import '../../dev/timing.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -78,7 +79,10 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     _listenToChannels();
     _stops = [
       _cursor.place.listen((_) => _arrange(isMoving: true)),
-      _guide.revision.listen((_) => _arrange()),
+      _guide.revision.listen((_) {
+        mark(Moment.cards);
+        _arrange();
+      }),
       _guide.channels.listen((_) => _onOtherList()),
       _session.watch.channel.listen((channel) => channel == null ? null : unawaited(_cursor.goToChannel(channel.id!))),
       for (final setting in _liveTv.settings.lookSettings) setting.listen((_) => _arrange()),

@@ -3,20 +3,33 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
+import '../components/card_row.dart';
+import '../input/front_screen.dart';
 import '../logger.dart';
+import '../scope.dart';
+import '../screens/open_item.dart';
+import 'app_launch.dart';
+import 'timing.dart';
 
-/// Lets a developer's PC press keys, take screenshots and read the log.
+/// Lets a developer's PC press keys, take screenshots, read the log and take times.
 /// Only in builds made with `--dart-define=DEV_BRIDGE`, see `tool/device/bridge.py`.
 class DevBridge {
   DevBridge(this._base, this._logger);
 
   static const _retryDelay = Duration(seconds: 3);
+
+  /// Long enough for the answer to a command to get there first.
+  static const _leaveDelay = Duration(milliseconds: 500);
+
+  /// Some minutes of a moving screen.
+  static const _mostFrames = 20000;
   static const _keys = {
     'up': LogicalKeyboardKey.arrowUp,
     'down': LogicalKeyboardKey.arrowDown,
@@ -40,10 +53,24 @@ class DevBridge {
   final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   final _frames = <FrameTiming>[];
 
-  void start() {
+  /// What the last command did on the screen, or else the start of the app.
+  late Run _last;
+  late final Future<Map<String, Object>> _opening;
+
+  /// With the run that began with the app. Without [launch], the device is asked when that was.
+  void start(Run opening, {Map<LaunchPoint, int>? launch}) {
+    _last = opening;
     _logger.sink = (line) => unawaited(_post('/log', 'text/plain; charset=utf-8', utf8.encode(line)));
-    SchedulerBinding.instance.addTimingsCallback(_frames.addAll);
+    SchedulerBinding.instance.addTimingsCallback(_onFrames);
+    _opening = _timeOpening(opening, launch);
     unawaited(_follow());
+  }
+
+  void _onFrames(List<FrameTiming> frames) {
+    _frames.addAll(frames);
+    if (_frames.length > _mostFrames) {
+      _frames.removeRange(0, _frames.length - _mostFrames);
+    }
   }
 
   Future<void> _follow() async {
@@ -84,6 +111,16 @@ class DevBridge {
         for (final character in value.split('')) {
           _press(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
         }
+      case 'open':
+        await _open(value);
+      case 'go':
+        _go(Place.values.byName(value));
+      case 'times':
+        return _timePress();
+      case 'opening':
+        return _opening;
+      case 'leave':
+        Timer(_leaveDelay, () => unawaited(ServicesScope.of(_front).platform.exit()));
       case 'shot':
         await _screenshot(value);
       case 'frames':
@@ -95,19 +132,92 @@ class DevBridge {
       'memoryMb': ProcessInfo.currentRss >> 20,
       'focus': '${FocusManager.instance.primaryFocus?.context?.widget}',
       'state': WidgetsBinding.instance.lifecycleState?.name,
+      ..._describePlace(),
     };
+  }
+
+  BuildContext get _front => FocusManager.instance.primaryFocus!.context!;
+
+  /// Where someone is, and what plays there.
+  Map<String, Object?> _describePlace() {
+    final session = SessionScope.maybeOf(_front);
+    final playback = session?.player.playback.state.value;
+    String? screen;
+    _front.visitAncestorElements((element) {
+      final name = '${element.widget.runtimeType}';
+      screen = name.endsWith('Screen') && !name.startsWith('_') && name != '$FrontScreen' ? name : null;
+      return screen == null;
+    });
+    return {
+      'screen': screen,
+      'rowLength': _front.findAncestorWidgetOfExactType<CardRow>()?.count,
+      'server': session?.account.serverId,
+      'person': session?.account.userId,
+      if (session != null && !session.player.isIdle) ...{
+        'playing': playback?.item?.id,
+        'phase': playback?.phase.name,
+        'method': playback?.method?.value,
+      },
+    };
+  }
+
+  void _begin() {
+    _frames.clear();
+    _last = beginRun();
+  }
+
+  /// What came of the last command that did something on the screen.
+  Future<Map<String, Object?>> _timePress() async {
+    final run = _last;
+    final isWhole = await run.settle();
+    return {...run.close(_frames), 'isWhole': isWhole, ..._describePlace()};
+  }
+
+  Future<Map<String, Object>> _timeOpening(Run run, Map<LaunchPoint, int>? known) async {
+    final isWhole = await run.settle();
+    final launch = known ?? readLaunch();
+    final origin = findOrigin(launch, program: Platform.resolvedExecutable.split('/').last);
+    final from = launch[origin] ?? run.start;
+    int ms(int time) => (time - from) ~/ 1000;
+    final times = {
+      for (final MapEntry(key: point, value: time) in launch.entries) point.name: ms(time),
+      'line': ms(run.start),
+      ...run.close(_frames, from: from),
+    };
+    _logger.debug(
+      'Opened, in ms since the ${origin?.name ?? 'first line'}: ${times.entries.map((entry) => '${entry.key} ${entry.value}').join(', ')}',
+    );
+    return {...times, 'isWhole': isWhole, 'from': ?origin?.name, 'process id': pid};
+  }
+
+  /// As if its card was pressed.
+  Future<void> _open(String id) async {
+    final item = await SessionScope.of(_front).library.getItem(id);
+    _begin();
+    openItem(_front, item);
+  }
+
+  void _go(Place place) {
+    final session = SessionScope.of(_front);
+    Navigator.of(_front).popUntil((route) => route.isFirst);
+    _begin();
+    session.places.add(place);
   }
 
   LogicalKeyboardKey _find(String key) => _keys[key] ?? (throw ArgumentError.value(key, 'key', 'Not on the remote'));
 
   /// The same message the TV sends for its Back key.
-  void _goBack() => ServicesBinding.instance.channelBuffers.push(
-    SystemChannels.navigation.name,
-    SystemChannels.navigation.codec.encodeMethodCall(const MethodCall('popRoute')),
-    (_) {},
-  );
+  void _goBack() {
+    _begin();
+    ServicesBinding.instance.channelBuffers.push(
+      SystemChannels.navigation.name,
+      SystemChannels.navigation.codec.encodeMethodCall(const MethodCall('popRoute')),
+      (_) {},
+    );
+  }
 
   void _press(LogicalKeyboardKey key, {String? character}) {
+    _begin();
     _send(KeyDownEvent(physicalKey: _physical(key), logicalKey: key, character: character, timeStamp: Duration.zero));
     _send(KeyUpEvent(physicalKey: _physical(key), logicalKey: key, timeStamp: Duration.zero));
   }
@@ -115,7 +225,7 @@ class DevBridge {
   /// As if held down, at the rate a remote repeats.
   Future<void> _hold(LogicalKeyboardKey key, int count) async {
     final physical = _physical(key);
-    _frames.clear();
+    _begin();
     _send(KeyDownEvent(physicalKey: physical, logicalKey: key, timeStamp: Duration.zero));
     for (var i = 0; i < count; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));

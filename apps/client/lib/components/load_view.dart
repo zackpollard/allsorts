@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../dev/timing.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
@@ -82,6 +83,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
     try {
       final data = await widget.load();
       if (attempt == _attempt) {
+        mark(Moment.content);
         setState(() {
           _data = data;
           _isLoaded = true;

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
 
+import '../../dev/timing.dart';
 import '../../picture_area.dart';
 import 'tv_facts.dart';
 
@@ -25,6 +26,7 @@ class TizenVideoPlayer implements VideoPlayer {
   @override
   Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
     _pictureSize.value = null;
+    mark(Moment.answered);
     try {
       final id = await tizen.VideoPlayerPlatform.instance.create(
         tizen.DataSource(
@@ -99,6 +101,7 @@ class TizenPlayerSession implements PlayerSession {
   Future<void> prepare() => _run(() async {
     await _player.prepare(_id);
     await _ready.future.timeout(prepareLimit);
+    mark(Moment.opened);
   });
 
   @override
@@ -118,6 +121,7 @@ class TizenPlayerSession implements PlayerSession {
     await _jump?.future;
     if (_isPlaying) {
       await _run(() => _player.play(_id));
+      unawaited(markMoving(getPosition));
       await _followSpeed();
       return;
     }

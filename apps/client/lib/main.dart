@@ -10,6 +10,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'components/broken_view.dart';
 import 'constants.dart';
 import 'dev/dev_bridge.dart';
+import 'dev/timing.dart';
 import 'i18n.dart';
 import 'licences.dart';
 import 'logger.dart';
@@ -24,6 +25,7 @@ import 'transport.dart';
 const _imageCacheBytes = 80 << 20;
 
 void main() {
+  final opening = devBridgeUrl.isEmpty ? null : beginRun();
   final logger = ClientLogger();
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
@@ -32,8 +34,8 @@ void main() {
     LicenseRegistry.addLicense(readOwnLicences);
     SchedulerBinding.instance.addTimingsCallback(logger.noteFrames);
     PaintingBinding.instance.imageCache.maximumSizeBytes = _imageCacheBytes;
-    if (devBridgeUrl.isNotEmpty) {
-      DevBridge(Uri.parse(devBridgeUrl), logger).start();
+    if (opening != null) {
+      DevBridge(Uri.parse(devBridgeUrl), logger).start(opening);
     }
 
     unawaited(startApp(() => _load(logger), logger: logger));
@@ -42,6 +44,7 @@ void main() {
 
 Future<Services> _load(ClientLogger logger) async {
   final platform = await TizenPlatform.load(logger);
+  mark(Moment.platform);
   final services = _newServices(platform, logger);
   await loadStrings(services.readingOf(services.accounts.active.value));
   return services;
@@ -55,7 +58,8 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
     deviceId: _readDeviceId(platform),
   );
   late final Services services;
-  final transport = IoTransport(onDate: (date) => services.clock.learn(date));
+  final server = IoTransport(onDate: (date) => services.clock.learn(date));
+  final transport = devBridgeUrl.isEmpty ? server : TimedTransport(server);
   return services = Services(
     platform: platform,
     logger: logger,

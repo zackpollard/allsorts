@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/dev/timing.dart';
 import 'package:client/logger.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/shared/playlist_relay.dart';
@@ -40,7 +41,7 @@ class LookApp {
     final route = OneAddress(baseUrl);
     // The server signs out whoever was there before with the same ID, such as another run at the same time.
     final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
-    final server = IoTransport();
+    final server = TimedTransport(IoTransport());
     final transport = environment['FOLLOW'] == null ? _AloneTransport(server) : server;
     final person = environment['PERSON'] ?? state['username']! as String;
     final password = environment['PASSWORD'] ?? state['password']! as String;
@@ -126,6 +127,12 @@ class _AloneTransport implements ApiTransport {
 }
 
 class LookPlatform extends FakePlatform {
+  /// Completes when someone leaves the app.
+  final left = Completer<void>();
+
+  @override
+  Future<void> exit() async => left.complete();
+
   @override
   final PlaylistRelay relay = LoopbackRelay();
 
@@ -152,6 +159,7 @@ class _ClockPlayer extends FakePlayer {
   @override
   Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
     stdout.writeln('PLAYER opens $uri');
+    mark(Moment.answered);
     return _ClockSession(uri);
   }
 }
@@ -171,6 +179,7 @@ class _ClockSession extends FakeSession {
 
   @override
   Future<void> prepare() async {
+    mark(Moment.opened);
     if (_isLoading) {
       unawaited(_load().onError<Exception>((error, _) => stdout.writeln('PLAYER stops loading: $error')));
     }
@@ -205,7 +214,10 @@ class _ClockSession extends FakeSession {
   Future<void> close() async => _isClosed = true;
 
   @override
-  Future<void> play() async => _clock.start();
+  Future<void> play() async {
+    _clock.start();
+    unawaited(markMoving(getPosition));
+  }
 
   @override
   Future<void> pause() async => _clock.stop();

@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../dev/timing.dart';
 import '../scope.dart';
 
 /// Whether a picture may come later. Anything else would only fail in the same way again.
@@ -74,8 +75,12 @@ class _ServerPictureState extends State<ServerPicture> {
     gaplessPlayback: true,
     semanticLabel: widget.label,
     excludeFromSemantics: widget.label == null,
-    frameBuilder: (_, picture, frame, _) => frame == null && _attempt > 0 ? widget.fallback : picture,
+    frameBuilder: (_, picture, frame, _) {
+      markPicture(context, isThere: frame != null);
+      return frame == null && _attempt > 0 ? widget.fallback : picture;
+    },
     errorBuilder: (_, error, _) {
+      markPicture(context, isThere: true);
       if (isOutage(error)) {
         _tryLater();
       }

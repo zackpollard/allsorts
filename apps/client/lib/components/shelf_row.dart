@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../dev/timing.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../theme.dart';
@@ -142,6 +143,7 @@ class ShelfRow extends StatelessWidget {
       return EmptyCard(shape: shape, isFocused: isFocused);
     }
 
+    markCards(items!);
     final item = _itemAt(index);
     return item == null
         ? _AllCard(shape: shape, isFocused: isFocused)
