@@ -81,6 +81,25 @@ Report summarize(Report normal, Report in4k) =>
 /// A line in a list of requests.
 typedef RequestEntry = ({TitleRequest request, Report report});
 
+extension RequestStanding on RequestEntry {
+  /// How it stands with what was asked for, which of a series can be less than there is of it.
+  Standing get standing {
+    final (:request, :report) = this;
+    final seasons = [for (final number in request.seasons) report.seasons[number]];
+    final isLoading = seasons.isEmpty ? report.download != null : seasons.contains(Standing.loading);
+    return switch (request.status) {
+      _ when report.standing == Standing.there => Standing.there,
+      RequestStatus.waiting => Standing.waiting,
+      RequestStatus.declined => Standing.declined,
+      RequestStatus.failed => Standing.failed,
+      RequestStatus.finished => Standing.there,
+      RequestStatus.approved when seasons.isNotEmpty && seasons.every((season) => season == Standing.there) =>
+        Standing.there,
+      RequestStatus.approved => isLoading ? Standing.loading : Standing.approved,
+    };
+  }
+}
+
 /// A card, and how it stands with it.
 typedef OutsideCard = ({BaseItemDto item, Report report});
 

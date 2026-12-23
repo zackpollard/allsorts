@@ -1,0 +1,243 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../constants.dart';
+import '../library/shelf.dart';
+import '../ports.dart';
+import 'outside_item.dart';
+import 'requests.dart';
+import 'seerr_client.dart';
+import 'seerr_connection.dart';
+import 'standing.dart';
+
+/// The rows of the page of what there is elsewhere. Kept so that they are still there when someone comes back to them.
+class Discover {
+  Discover({
+    required SeerrConnection connection,
+    required Requests requests,
+    required DateTime Function() now,
+    required Logger logger,
+  }) : _connection = connection,
+       _requests = requests,
+       _now = now,
+       _logger = logger {
+    connection.state.listen(_onState);
+    requests.waiting.listen((_) => _onCount());
+    requests.acts.listen((_) => _onAct());
+  }
+
+  /// What someone looks for first in what they asked for. Between those that stand the same, the newest.
+  static const _ownOrder = [
+    Standing.there,
+    Standing.loading,
+    Standing.approved,
+    Standing.waiting,
+    Standing.declined,
+    Standing.failed,
+  ];
+
+  /// What is only news for a while.
+  static const _passing = {Standing.there, Standing.declined};
+
+  final SeerrConnection _connection;
+  final Requests _requests;
+  final DateTime Function() _now;
+  final Logger _logger;
+
+  final shelves = Shelves();
+
+  /// Those that whoever runs the service set up. Null until the first answer.
+  List<Shelf>? _rows;
+  DateTime? _askedAt;
+  Future<void>? _loading;
+
+  /// Only there while they have something in them.
+  _RequestRow? _waiting;
+  _RequestRow? _own;
+  bool _hasOwn = false;
+
+  /// Goes up with every question about their own requests, so that an older answer can be told.
+  int _question = 0;
+
+  /// Asks which rows there are. With rows from before it is done at once, and renews them behind when they are old.
+  Future<void> load() async {
+    // Someone who was signed out has to hear of it.
+    if (_rows == null || _connection.state.value != SeerrState.on) {
+      return _loadRows();
+    }
+
+    unawaited(_isOld ? _renew() : Future.wait([_requests.countWaiting(), reloadRequests()]));
+  }
+
+  bool get _isOld => _now().difference(_askedAt!) >= discoverLife;
+
+  Future<void> _renew() async {
+    try {
+      await _loadRows();
+      await shelves.renew();
+    } on Exception catch (error) {
+      _logger.debug('The rows from before have to do: $error');
+    }
+  }
+
+  Future<void> _loadRows() => _loading ??= _askForRows().whenComplete(() => _loading = null);
+
+  Future<void> _askForRows() async {
+    // What they may do can have changed since.
+    await _connection.refreshPerson();
+    final rows = _openRows();
+    await Future.wait([rows, _requests.countWaiting(), _askForOwn()]);
+    if (SeerrState.connected.contains(_connection.state.value)) {
+      _rows = await rows;
+      _askedAt = _now();
+      _arrange();
+    }
+  }
+
+  Future<List<Shelf>> _openRows() async {
+    final rows = await _connection.run((service) => service.getRows());
+    return [...(await Future.wait(rows.map(_openRow))).nonNulls];
+  }
+
+  /// Null when its names cannot be had.
+  Future<Shelf?> _openRow(DiscoverRow row) async {
+    try {
+      return await _requests.newShelf(row);
+    } on Exception catch (error) {
+      _logger.debug('Row ${row.id} is left out: $error');
+      return null;
+    }
+  }
+
+  /// After something was asked for or decided. A row that has nothing left goes.
+  Future<void> reloadRequests() async {
+    await _askForOwn();
+    _arrange();
+    await shelves.reload(const {ShelfKind.waitingRequests, ShelfKind.ownRequests});
+  }
+
+  /// Without an answer the row stays, or stays away.
+  Future<void> _askForOwn() async {
+    final question = ++_question;
+    try {
+      final own = await _getOwn();
+      if (question == _question) {
+        _hasOwn = own.isNotEmpty;
+      }
+    } on Exception catch (error) {
+      _logger.debug('Nobody knows what they asked for: $error');
+    }
+  }
+
+  Future<List<RequestEntry>> _getOwn() async {
+    final (:entries, total: _) = await _requests.getRequests(RequestFilter.own, start: 0, limit: pageSize);
+    final since = _now().subtract(recentRequestAge);
+    return [
+      for (final standing in _ownOrder)
+        for (final entry in entries.where((entry) => !_requests.isSettled(entry.request)))
+          if (entry.standing == standing && (!_passing.contains(standing) || entry.request.changedAt.isAfter(since)))
+            entry,
+    ];
+  }
+
+  /// It first asks everything that downloads for it, which can take long.
+  Future<List<RequestEntry>> _getWaiting() async {
+    final (:entries, total: _) = await _requests.getRequests(RequestFilter.waiting, start: 0, limit: shelfLimit);
+    return entries.where((entry) => !_requests.isSettled(entry.request)).toList();
+  }
+
+  void _arrange() {
+    final rows = _rows;
+    if (rows == null) {
+      return;
+    }
+
+    _waiting = _requests.waiting.value > 0
+        ? _waiting ?? _RequestRow(ShelfKind.waitingRequests, ask: _getWaiting, requests: _requests, logger: _logger)
+        : null;
+    _own = _hasOwn
+        ? _own ?? _RequestRow(ShelfKind.ownRequests, ask: _getOwn, requests: _requests, logger: _logger)
+        : null;
+    shelves.show([?_waiting?.shelf, ?_own?.shelf, ...rows]);
+  }
+
+  void _onState(SeerrState state) {
+    if (SeerrState.connected.contains(state)) {
+      return;
+    }
+
+    _question++;
+    _loading = null;
+    _rows = _waiting = _own = null;
+    _hasOwn = false;
+    shelves.show(const []);
+  }
+
+  /// Somebody asked for something, or decided, wherever that was.
+  void _onCount() {
+    _arrange();
+    unawaited(shelves.reload(const {ShelfKind.waitingRequests}));
+  }
+
+  void _onAct() {
+    _waiting?.dropSettled();
+    _own?.dropSettled();
+    if (_rows != null || _loading != null) {
+      unawaited(reloadRequests());
+    }
+  }
+
+  /// What stands behind a card of the row that waits.
+  RequestEntry? waitingFor(BaseItemDto item) => _waiting?.entries[item.id];
+
+  /// What stands behind a card of what they asked for.
+  RequestEntry? ownFor(BaseItemDto item) => _own?.entries[item.id];
+}
+
+/// A row of titles that were asked for. One of which there are several requests is one card, about the first.
+class _RequestRow {
+  _RequestRow(
+    ShelfKind kind, {
+    required Future<List<RequestEntry>> Function() ask,
+    required Requests requests,
+    required Logger logger,
+  }) : _ask = ask,
+       _requests = requests {
+    shelf = Shelf(id: kind.name, kind: kind, isLazy: true, logger: logger, load: _load);
+  }
+
+  final Future<List<RequestEntry>> Function() _ask;
+  final Requests _requests;
+  late final Shelf shelf;
+
+  /// By the id of the card.
+  Map<String?, RequestEntry> entries = const {};
+  int _attempt = 0;
+
+  /// They go at once, because the next answer can take long.
+  void dropSettled() {
+    final cards = shelf.items.value ?? const [];
+    final left = [
+      for (final card in cards)
+        if (entries[card.id] case final entry? when !_requests.isSettled(entry.request)) card,
+    ];
+    if (left.length < cards.length) {
+      shelf.items.value = left;
+    }
+  }
+
+  Future<List<BaseItemDto>> _load() async {
+    final attempt = ++_attempt;
+    final titles = <OutsideRef, RequestEntry>{};
+    for (final entry in await _ask()) {
+      titles.putIfAbsent(entry.request.title, () => entry);
+    }
+    final shown = [...titles.values.take(shelfLimit)];
+    final cards = await Future.wait([for (final entry in shown) _requests.getCard(entry.request.title)]);
+    if (attempt == _attempt) {
+      entries = {for (final (index, card) in cards.indexed) card.id: shown[index]};
+    }
+    return cards;
+  }
+}

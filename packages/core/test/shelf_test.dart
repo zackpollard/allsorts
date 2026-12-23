@@ -209,6 +209,22 @@ void main() {
       expect(sut.failure, isNull);
     });
 
+    test('renews only the rows someone has been at', () async {
+      final asked = <String>[];
+      Shelf counted(String id, {bool isLazy = false}) => newShelf(id, () async {
+        asked.add(id);
+        return [newItem(id)];
+      }, isLazy: isLazy);
+      final sut = Shelves()..show([counted('a'), counted('b', isLazy: true), counted('c', isLazy: true)]);
+      await pumpEventQueue();
+      await sut.visible.value![1].ensure();
+      asked.clear();
+
+      await sut.renew();
+
+      expect(asked, ['a', 'b']);
+    });
+
     test('stay when loading all of them again fails', () async {
       var isDown = false;
       Future<List<BaseItemDto>> load() async => isDown ? throw const ServerUnreachable('') : [newItem('1')];

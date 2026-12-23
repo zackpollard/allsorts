@@ -514,6 +514,13 @@ const gatherLimit = 10;
 /// How many titles to ask for at once when a list only has their numbers.
 const cardsAtOnce = 4;
 
+/// How long the rows of what there is elsewhere are good for, and the number of requests that wait.
+const discoverLife = Duration(minutes: 10);
+const waitingLife = Duration(minutes: 5);
+
+/// How long someone hears of what has arrived, or was declined.
+const recentRequestAge = Duration(days: 14);
+
 /// TMDB has no more pages of a list than this, whatever it says.
 const tmdbPageLimit = 500;
 

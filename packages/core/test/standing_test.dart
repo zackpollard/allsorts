@@ -34,6 +34,63 @@ void main() {
     });
   });
 
+  group('RequestEntry', () {
+    const loading = (progress: 0.4, timeLeft: null, episodes: 0, isStuck: false);
+    for (final (status, seasons, report, expected) in [
+      (RequestStatus.waiting, const <int>[], const Report(standing: Standing.waiting), Standing.waiting),
+      (RequestStatus.declined, const <int>[], const Report(), Standing.declined),
+      (RequestStatus.failed, const <int>[], const Report(standing: Standing.approved), Standing.failed),
+      (RequestStatus.approved, const <int>[], const Report(standing: Standing.approved), Standing.approved),
+      (
+        RequestStatus.approved,
+        const <int>[],
+        const Report(standing: Standing.loading, download: loading),
+        Standing.loading,
+      ),
+      (RequestStatus.finished, const <int>[], const Report(), Standing.there),
+      // Whoever runs the service put it there without deciding.
+      (RequestStatus.waiting, const <int>[], const Report(standing: Standing.there), Standing.there),
+      // Of a series only the seasons it is about count.
+      (
+        RequestStatus.approved,
+        const [2],
+        const Report(standing: Standing.partlyThere, seasons: {1: Standing.loading, 2: Standing.there}),
+        Standing.there,
+      ),
+      (
+        RequestStatus.approved,
+        const [2, 3],
+        const Report(standing: Standing.partlyThere, seasons: {2: Standing.there, 3: Standing.loading}),
+        Standing.loading,
+      ),
+      (
+        RequestStatus.approved,
+        const [2],
+        const Report(standing: Standing.partlyThere, seasons: {1: Standing.loading}),
+        Standing.approved,
+      ),
+    ]) {
+      test('${status.name} ${seasons.isEmpty ? '' : 'for seasons $seasons '}stands as ${expected.name}', () {
+        final sut = (
+          request: TitleRequest(
+            id: 1,
+            title: (kind: seasons.isEmpty ? OutsideKind.film : OutsideKind.series, number: 9),
+            status: status,
+            is4k: false,
+            askerId: 3,
+            askerName: 'someone',
+            askedAt: DateTime.utc(2026),
+            changedAt: DateTime.utc(2026),
+            seasons: seasons,
+          ),
+          report: report,
+        );
+
+        expect(sut.standing, expected);
+      });
+    }
+  });
+
   group('Allowance', () {
     for (final (allowance, left, allows) in [
       (const Allowance(used: 40), null, true),

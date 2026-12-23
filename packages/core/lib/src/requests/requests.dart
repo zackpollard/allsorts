@@ -49,6 +49,12 @@ class Requests {
   /// How many wait for an answer, for those who decide. Otherwise 0.
   final waiting = Observable(0);
 
+  /// Goes up with everything someone here asked for, took back or decided, also when it was refused.
+  final acts = Observable(0);
+
+  /// Those that waited until someone here decided or took them back, which a list on its way may not know yet.
+  final _settled = <int>{};
+
   final _reports = <String, Report>{};
 
   /// Goes up with every change someone makes here, so that an answer from before it can be told.
@@ -83,7 +89,7 @@ class Requests {
     final kinds = library == null
         ? _kinds.values
         : [for (final row in rows) ...row.all!.kinds.map((kind) => _kinds[kind]).nonNulls];
-    final isShown = const {SeerrState.on, SeerrState.signedOut}.contains(_connection.state.value);
+    final isShown = SeerrState.connected.contains(_connection.state.value);
     return isShown && kinds.isNotEmpty
         ? _newRow(
             id: 'outside $term',
@@ -144,22 +150,17 @@ class Requests {
     return answer;
   }
 
-  Shelf newShelf(DiscoverRow row) => switch (row) {
-    (:final id, :final kind, :final name, list: final list?) => _newRow(
-      id: 'outside $id',
-      kind: kind,
-      name: name,
-      open: () async => newList(list),
-    ),
-    (:final id, :final kind, :final name, list: null) => Shelf(
-      id: 'outside $id',
-      kind: kind,
-      name: name,
-      logger: _logger,
-      isLazy: true,
-      load: () => _connection.run((service) => service.getSubjects(_subjects[kind]!, language: language())),
-    ),
-  };
+  /// Names to choose from, such as genres, are asked for first. A row of titles loads when someone gets there.
+  Future<Shelf> newShelf(DiscoverRow row) async {
+    final (:id, :kind, :name, :list) = row;
+    return list == null
+        ? Shelf.of(
+            await _connection.run((service) => service.getSubjects(_subjects[kind]!, language: language())),
+            id: 'outside $id',
+            kind: kind,
+          )
+        : _newRow(id: 'outside $id', kind: kind, name: name, open: () async => newList(list));
+  }
 
   static const _subjects = {
     ShelfKind.filmGenres: OutsideKind.filmGenre,
@@ -405,15 +406,18 @@ class Requests {
   TitleRequest? ownWaiting(Report report) =>
       report.requests.where((request) => request.status == RequestStatus.waiting && _isOwn(request)).firstOrNull;
 
-  Future<void> withdraw(TitleRequest request) => _change(request.title, (service) => service.withdraw(request.id));
+  /// Whether nobody has to decide on a request any more that a list still has as waiting.
+  bool isSettled(TitleRequest request) => request.status == RequestStatus.waiting && _settled.contains(request.id);
+
+  Future<void> withdraw(TitleRequest request) => _settle(request, (service) => service.withdraw(request.id));
 
   Future<void> decide(RequestEntry entry, {required bool isApproved}) {
     final (:request, :report) = entry;
     // Declining one for a film that is there after all, or blocked, would have it forget that.
-    final isSettled = const {Standing.there, Standing.blocked}.contains(report.standing);
-    return _change(
-      request.title,
-      (service) => !isApproved && isSettled && request.title.kind == OutsideKind.film
+    final isDone = const {Standing.there, Standing.blocked}.contains(report.standing);
+    return _settle(
+      request,
+      (service) => !isApproved && isDone && request.title.kind == OutsideKind.film
           ? service.withdraw(request.id)
           : service.decide(request.id, isApproved: isApproved),
     );
@@ -421,12 +425,27 @@ class Requests {
 
   Future<void> retry(TitleRequest request) => _change(request.title, (service) => service.retry(request.id));
 
+  Future<void> _settle(TitleRequest request, Future<void> Function(SeerrClient service) change) =>
+      _change(request.title, (service) async {
+        try {
+          await change(service);
+        } on SeerrRefused catch (error) {
+          // Someone else was quicker.
+          if (const {Refusal.decided, Refusal.tooLate, Refusal.gone}.contains(error.reason)) {
+            _settled.add(request.id);
+          }
+          rethrow;
+        }
+        _settled.add(request.id);
+      });
+
   /// Whatever was asked before this is out of date by then, also when it was refused.
   Future<void> _change(OutsideRef title, Future<void> Function(SeerrClient service) change) async {
     try {
       await _connection.run(change);
     } finally {
       _changed[outsideId(title.kind, title.number)] = ++_turn;
+      acts.value++;
       unawaited(_getTitle(title).then<void>((_) {}, onError: (Object error) => _logger.debug('Not renewed: $error')));
       unawaited(countWaiting());
     }
@@ -435,17 +454,43 @@ class Requests {
   PagedList<RequestEntry> newRequestList(RequestFilter filter) => PagedList(
     pageSize: shelfLimit,
     load: (start, limit) async {
-      final (:entries, :total) = await _connection.run(
-        (service) => service.getRequests(
-          personId: filter == RequestFilter.own ? _connection.person!.id : null,
-          isWaitingOnly: filter == RequestFilter.waiting,
-          start: start,
-          limit: limit,
-        ),
-      );
+      final (:entries, :total) = await getRequests(filter, start: start, limit: limit);
       return (items: entries, total: total);
     },
   );
+
+  /// Newest first.
+  Future<({List<RequestEntry> entries, int total})> getRequests(
+    RequestFilter filter, {
+    required int start,
+    required int limit,
+  }) async {
+    final asked = _turn;
+    final answer = await _connection.run(
+      (service) => service.getRequests(
+        personId: filter == RequestFilter.own ? _connection.person!.id : null,
+        isWaitingOnly: filter == RequestFilter.waiting,
+        start: start,
+        limit: limit,
+      ),
+    );
+    _learn(_summarizeTitles(answer.entries), asked: asked);
+    return answer;
+  }
+
+  /// Several requests can be about one title, of which the furthest counts. Those in 4K say nothing about the ordinary
+  /// version, which is what cards are about.
+  static Iterable<OutsideCard> _summarizeTitles(List<RequestEntry> entries) {
+    final reports = <String, Report>{};
+    for (final (:request, :report) in entries.where((entry) => !entry.request.is4k)) {
+      final id = outsideId(request.title.kind, request.title.number);
+      final known = reports[id];
+      if (known == null || report.standing.index > known.standing.index) {
+        reports[id] = report;
+      }
+    }
+    return [for (final MapEntry(:key, :value) in reports.entries) (item: BaseItemDto.of(id: key), report: value)];
+  }
 
   Future<void> countWaiting() async {
     if (_connection.state.value != SeerrState.on) {

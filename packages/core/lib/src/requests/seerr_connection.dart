@@ -76,7 +76,10 @@ enum SeerrState {
   signedOut,
 
   /// Connected, also while the service is away.
-  on,
+  on;
+
+  /// Whoever is in one of these has chosen it, and gets to see it.
+  static const connected = {on, signedOut};
 }
 
 /// The service for requests, for one person.

@@ -120,6 +120,7 @@ export 'src/remote/remote_commands.dart';
 export 'src/remote/remote_devices.dart';
 export 'src/remote/remote_player.dart';
 export 'src/remote_file.dart';
+export 'src/requests/discover.dart';
 export 'src/requests/outside_item.dart';
 export 'src/requests/requests.dart';
 export 'src/requests/requests_store.dart';

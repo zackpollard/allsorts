@@ -76,48 +76,48 @@ Map<String, Object?> newOurs(String id, int number, {String type = 'Movie'}) => 
   'ProviderIds': {'Tmdb': '$number'},
 };
 
-void main() {
+/// For someone who is signed in there, unless told otherwise.
+({SeerrServer server, Requests sut, SeerrConnection connection, MemoryLogger logger}) newContext(
+  Map<String, Object?> answers, {
+  int permissions = 32,
+  bool isConnected = true,
+}) {
   final beside = Uri.parse('http://home:5055');
-
-  ({SeerrServer server, Requests sut, SeerrConnection connection, MemoryLogger logger}) newContext(
-    Map<String, Object?> answers, {
-    int permissions = 32,
-    bool isConnected = true,
-  }) {
-    final server = SeerrServer({
-      _count: {'pending': 2},
-      'GET /Items': const {'Items': <Object?>[]},
-      ...answers,
-    });
-    server.me = {...server.me, 'permissions': permissions};
-    final kept = MemoryStore();
-    if (isConnected) {
-      server.sessions.add('one');
-      unawaited(RequestsStore(kept).setAddress('s1', beside));
-      unawaited(RequestsStore(kept).setCookie(newAccount().id, 'one', url: beside));
-    }
-    final client = server.client(address: 'http://home:8096');
-    final logger = MemoryLogger();
-    final connection = SeerrConnection(
-      transport: server,
-      store: RequestsStore(kept),
-      account: newAccount(),
-      client: client,
-      own: OwnAccount(client: client, userId: theirId),
-      profile: Profile(client: client, logger: logger),
-      isKnown: () => true,
-      logger: logger,
-    )..start();
-    final sut = Requests(
-      connection: connection,
-      client: client,
-      language: () => const LanguageTag(language: 'en', country: 'GB'),
-      now: () => DateTime.utc(2026, 12, 22),
-      logger: logger,
-    );
-    return (server: server, sut: sut, connection: connection, logger: logger);
+  final server = SeerrServer({
+    _count: {'pending': 2},
+    'GET /Items': const {'Items': <Object?>[]},
+    ...answers,
+  });
+  server.me = {...server.me, 'permissions': permissions};
+  final kept = MemoryStore();
+  if (isConnected) {
+    server.sessions.add('one');
+    unawaited(RequestsStore(kept).setAddress('s1', beside));
+    unawaited(RequestsStore(kept).setCookie(newAccount().id, 'one', url: beside));
   }
+  final client = server.client(address: 'http://home:8096');
+  final logger = MemoryLogger();
+  final connection = SeerrConnection(
+    transport: server,
+    store: RequestsStore(kept),
+    account: newAccount(),
+    client: client,
+    own: OwnAccount(client: client, userId: theirId),
+    profile: Profile(client: client, logger: logger),
+    isKnown: () => true,
+    logger: logger,
+  )..start();
+  final sut = Requests(
+    connection: connection,
+    client: client,
+    language: () => const LanguageTag(language: 'en', country: 'GB'),
+    now: () => DateTime.utc(2026, 12, 22),
+    logger: logger,
+  );
+  return (server: server, sut: sut, connection: connection, logger: logger);
+}
 
+void main() {
   int? numberOf(BaseItemDto item) => item.outside?.number;
 
   group('a list', () {
@@ -693,7 +693,7 @@ void main() {
         await pumpEventQueue();
 
         expect(server.asked.where((call) => !call.startsWith('GET')), [call]);
-        expect(sut.waiting.value, 1);
+        expect((sut.waiting.value, sut.acts.value, sut.isSettled(entry.request)), (1, 1, true));
       });
     }
 
@@ -708,6 +708,17 @@ void main() {
 
       expect(sut.reportOf(newOutside(9)).standing, Standing.approved);
       expect(server.asked, contains('GET /request/count'));
+      expect((sut.acts.value, sut.isSettled(newEntry().request)), (1, true));
+    });
+
+    test('leaves it waiting when the answer never came', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'POST /api/v1/request/4/approve': const ServerUnreachable(''),
+      }, permissions: 2);
+
+      await expectLater(sut.decide(newEntry(), isApproved: true), throwsException);
+
+      expect(sut.isSettled(newEntry().request), isFalse);
     });
 
     test('tries again, and takes back', () async {
@@ -837,6 +848,33 @@ void main() {
       });
     }
 
+    test('says how it stands with its titles, of which the furthest request counts and none in 4K', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/request': {
+          'pageInfo': const {'results': 3},
+          'results': [
+            {
+              ...newRequest(1, number: 7, is4k: true),
+              'media': const {'tmdbId': 7, 'status': 5, 'status4k': 2},
+            },
+            {
+              ...newRequest(2, number: 9),
+              'media': const {'tmdbId': 9, 'status': 2},
+            },
+            {
+              ...newRequest(3, number: 9, status: 2),
+              'media': const {'tmdbId': 9, 'status': 3},
+            },
+          ],
+        },
+      });
+
+      await sut.getRequests(RequestFilter.all, start: 0, limit: 20);
+
+      expect(sut.reportOf(newOutside(7)).standing, Standing.free);
+      expect(sut.reportOf(newOutside(9)).standing, Standing.approved);
+    });
+
     test('has its cards a few at a time, each asked for once', () async {
       final held = Completer<Object?>();
       final (:server, :sut, connection: _, logger: _) = newContext({
@@ -873,7 +911,7 @@ void main() {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/discover/trending': newPage([for (var i = 0; i < 20; i++) newCard(i)], pages: 3),
       });
-      final row = sut.newShelf((id: 4, kind: ShelfKind.trending, name: null, list: SeerrList.trending));
+      final row = await sut.newShelf((id: 4, kind: ShelfKind.trending, name: null, list: SeerrList.trending));
 
       await row.load();
 
@@ -886,15 +924,25 @@ void main() {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/genres/movie': recorded('genres-of-films'),
       });
-      Shelf row(ShelfKind kind) => sut.newShelf((id: 6, kind: kind, name: null, list: null));
-      final (genres, studios, networks) = (row(ShelfKind.filmGenres), row(ShelfKind.studios), row(ShelfKind.networks));
+      Future<OutsideKind?> firstOf(ShelfKind kind) async {
+        final row = await sut.newShelf((id: 6, kind: kind, name: null, list: null));
+        return row.items.value!.first.outside?.kind;
+      }
 
-      await Future.wait([genres.load(), studios.load(), networks.load()]);
+      expect(await firstOf(ShelfKind.filmGenres), OutsideKind.filmGenre);
+      expect(await firstOf(ShelfKind.studios), OutsideKind.studio);
+      expect(await firstOf(ShelfKind.networks), OutsideKind.network);
+    });
 
-      expect(genres.items.value!.first.outside?.kind, OutsideKind.filmGenre);
-      expect(studios.items.value!.first.outside?.kind, OutsideKind.studio);
-      expect(networks.items.value!.first.outside?.kind, OutsideKind.network);
-      expect(genres.hasMore, isFalse);
+    test('cannot be had without its names', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/genres/movie': const ServerUnreachable(''),
+      });
+
+      await expectLater(
+        sut.newShelf((id: 6, kind: ShelfKind.filmGenres, name: null, list: null)),
+        throwsA(isA<SeerrUnreachable>()),
+      );
     });
   });
 }

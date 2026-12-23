@@ -179,10 +179,17 @@ class Shelf {
     }
   }
 
-  /// Loads again when the change could show here. A row nobody has got to yet has nothing to renew.
-  Future<void> refresh(LibraryChange change) async {
-    if (_loading != null && _isConcernedBy(change)) {
+  /// Loads again. A row nobody has got to yet has nothing to renew.
+  Future<void> renew() async {
+    if (_loading != null) {
       await load();
+    }
+  }
+
+  /// Loads again when the change could show here.
+  Future<void> refresh(LibraryChange change) async {
+    if (_isConcernedBy(change)) {
+      await renew();
     }
   }
 
@@ -268,6 +275,8 @@ class Shelves {
   ]);
 
   Future<void> load() => Future.wait([for (final shelf in _all) shelf.load()]);
+
+  Future<void> renew() => Future.wait([for (final shelf in _all) shelf.renew()]);
 
   Future<void> refresh(LibraryChange change) => Future.wait([for (final shelf in _all) shelf.refresh(change)]);
 
