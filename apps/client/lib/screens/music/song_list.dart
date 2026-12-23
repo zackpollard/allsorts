@@ -13,6 +13,7 @@ import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/pressable.dart';
+import '../../components/row_list.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -303,7 +304,7 @@ class _SongListState extends State<SongList> {
     onPress: _onPress,
     onHold: _count == 0 ? null : () => widget.onHold(_index),
     onFocusChange: _onFocusChange,
-    child: _count == 0 ? _message() : _list(),
+    child: _count == 0 ? _message() : RowWidth(padding: widget.padding.horizontal, child: _list()),
   );
 
   Widget _message() {

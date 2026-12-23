@@ -89,6 +89,9 @@ abstract final class Sizes {
   /// Room above the first row of a list with something else right above it.
   static const listTop = 8.0;
   static const radius = 10.0;
+
+  /// In a wider row it is hard to see what at one end belongs to what at the other.
+  static const widestRow = 1200.0;
   static const cardGap = 18.0;
   static const poster = Size(146, 219);
   static const wide = Size(262, 147);

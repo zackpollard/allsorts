@@ -99,21 +99,41 @@ class _RowListState extends State<RowList> {
     onPress: _onPress,
     onHold: widget.onHold == null || widget.count == 0 ? null : () => widget.onHold!(widget.index),
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: ListView.builder(
-      controller: _scroll,
-      padding: EdgeInsets.only(top: widget.top, bottom: Sizes.titleTop),
-      itemExtent: widget.extent,
-      itemCount: widget.count,
-      itemBuilder: (context, index) {
-        final isFocused = _hasFocus && index == widget.index;
-        return Pressable(
-          onPress: () {
-            widget.onMove(index);
-            widget.onSelect(index);
-          },
-          child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
-        );
-      },
+    child: RowWidth(
+      child: ListView.builder(
+        controller: _scroll,
+        padding: EdgeInsets.only(top: widget.top, bottom: Sizes.titleTop),
+        itemExtent: widget.extent,
+        itemCount: widget.count,
+        itemBuilder: (context, index) {
+          final isFocused = _hasFocus && index == widget.index;
+          return Pressable(
+            onPress: () {
+              widget.onMove(index);
+              widget.onSelect(index);
+            },
+            child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// Keeps rows from getting too wide to be read across, at the start of the room there is.
+class RowWidth extends StatelessWidget {
+  const RowWidth({super.key, this.padding = 0, required this.child});
+
+  /// Beside the rows, as part of the [child].
+  final double padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.topStart,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: Sizes.widestRow + padding),
+      child: child,
     ),
   );
 }
