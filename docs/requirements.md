@@ -4,6 +4,33 @@ What each client has to do, whatever it is written in. A client is not finished 
 
 If a device cannot do something the usual way, the client finds another way. "This device does not support it" is not an accepted result for anything on this page.
 
+## Speed
+
+It has to feel excellent: as quick as it can be made without anything that could make the client less reliable. There are no fixed limits. Times are taken on a real device before and after a change, to know that it helped, and a change that makes one of these moments slower is a fault like any other. Where speed and reliability pull apart, reliability wins: nothing here may show something wrong, hang, or lose someone's place.
+
+### SPD-1: opening the client
+
+- The first thing to see is there as soon as the device can draw, and the home screen follows without waiting for anything it does not show. What only other pages need is loaded later.
+- The highlight can be moved as soon as the home screen stands, also while its rows are still loading. Rows that arrive later do not move what someone is looking at.
+
+**Check:** close the client completely and open it, five times, and note the time to the home screen, to its first row and to its last picture. Do it again with every answer of the server delayed by 200 ms: the time grows by a few answers, not by one for each row. Come back to it from another app.
+
+### SPD-2: moving around
+
+- A press shows its effect in the next picture the screen draws. It never waits for the server, for a file or for a picture.
+- A page opens at once with what is known about it already, such as the title and picture of the card that was pressed, and fills up. Going back shows the page as it was left.
+- Holding an arrow runs through rows, lists and the guide evenly, also the first time and while pictures load. The picture of a card that has been seen is there at once the next time.
+
+**Check:** hold right in a long row and down in a library with thousands of titles, and count the pictures the screen missed. Open a film, go back, and open it again. Do the same with every answer delayed by 200 ms: nothing takes longer to react, only to fill up.
+
+### SPD-3: starting something
+
+- Between OK and the first picture there is nothing that could have been done before, or at the same time as something else. The screen answers the press at once.
+- The next episode, the next channel and a jump in a film count as starting something as well.
+- What is prepared before someone asks for it costs the server next to nothing, holds no tuner and starts no conversion, and is thrown away when it no longer fits.
+
+**Check:** note the time from OK to the first picture for a film, for one that is continued in the middle, for the next episode, for a channel and for the change to another. Do it again with every answer delayed by 200 ms.
+
 ## Live TV
 
 ### LTV-1: go to a channel by typing its number
