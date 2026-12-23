@@ -53,6 +53,7 @@ class StyledScribe {
   final _paragraphs = <Object, ui.Paragraph>{};
   final _widths = <StyledLetters, double>{};
   final _paths = <StyledShape, Path>{};
+  final _cuts = <Object, Path>{};
 
   double measure(StyledLetters letters) => _keep(_widths, letters, () => _set(letters, Paint()).maxIntrinsicWidth / em);
 
@@ -89,6 +90,14 @@ class StyledScribe {
   }
 
   Path outline(StyledShape shape) => _keep(_paths, shape, () => _trace(shape));
+
+  /// What a shape shows of a line, or leaves of [outOf] when it takes something away. Lines often share one, and to work
+  /// it out takes longer than to draw them.
+  Path cut(StyledShape shape, {required double scaleX, required double scaleY, Rect? outOf}) =>
+      _keep(_cuts, (shape, scaleX, scaleY, outOf), () {
+        final inner = outline(shape).transform(Matrix4.diagonal3Values(scaleX, scaleY, 1).storage);
+        return outOf == null ? inner : Path.combine(PathOperation.difference, Path()..addRect(outOf), inner);
+      });
 
   static V _keep<K, V>(Map<K, V> all, K key, V Function() make) {
     final known = all.remove(key);

@@ -173,11 +173,14 @@ class StyledSheet extends ChangeNotifier {
       );
     }
     if (stencil != null) {
-      final inner = _scribe
-          .outline(_stage.readShape(stencil.commands))
-          .transform(Matrix4.diagonal3Values(stencil.scale * across, stencil.scale, 1).storage);
-      final all = Path()..addRect(Rect.fromLTWH(0, 0, width, height));
-      canvas.clipPath(look.isStencilInverted ? Path.combine(PathOperation.difference, all, inner) : inner);
+      canvas.clipPath(
+        _scribe.cut(
+          _stage.readShape(stencil.commands),
+          scaleX: stencil.scale * across,
+          scaleY: stencil.scale,
+          outOf: look.isStencilInverted ? Rect.fromLTWH(0, 0, width, height) : null,
+        ),
+      );
     }
     if (scroll != null && (scroll.direction == StyledScrolling.up || scroll.direction == StyledScrolling.down)) {
       canvas.clipRect(Rect.fromLTRB(0, scroll.top, width, scroll.bottom), doAntiAlias: false);
