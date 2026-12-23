@@ -80,6 +80,8 @@ This is where TV clients fail, so it gets the most structure.
 4. **Recover.** If direct play fails, step down to remux, then to transcode, keeping the position. The user sees one short message, not an error page.
 5. **Report.** Start, progress, stop and transcode cleanup are part of the state machine, so they also happen on errors and when the TV suspends the app.
 
+Between pressing Play and opening the player lie two questions to the server, one after the other: for the title as it is now, and for the way to play it. Measured on a PC against a test server, that is 55 ms, 135 ms with a line that adds 50 ms to every answer, and 240 ms with 100 ms. Asking both before someone presses Play would save that much at best, and needs a rule for everything that can change in between. So it is not done.
+
 ### Samsung specifics
 
 Measured on the Frame unless a source is named.
