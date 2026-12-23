@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
-import 'home_view_test.dart' show titles;
+import 'home_view_test.dart' show readRows, titles;
 
 const _films = {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'};
 const _series = {'Id': 'series', 'Name': 'Series', 'Type': 'CollectionFolder', 'CollectionType': 'tvshows'};
@@ -86,7 +86,7 @@ void main() {
     await ctx.back();
     await ctx.press([for (var i = 0; i < 5; i++) left, down]);
 
-    expect(titles(tester), ['New in Films', 'New in Series', 'Continue watching']);
+    expect(await readRows(ctx), ['New in Films', 'New in Series', 'Continue watching']);
     await ctx.finish();
   });
 
@@ -98,7 +98,7 @@ void main() {
     await ctx.back();
     await ctx.press([for (var i = 0; i < 5; i++) left, down]);
 
-    expect(titles(tester), ['Continue watching', 'New in Films', 'New in Series']);
+    expect(await readRows(ctx), ['Continue watching', 'New in Films', 'New in Series']);
     expect(ctx.server.to('/Shows/NextUp'), hasLength(1));
     expect(ctx.server.to('/DisplayPreferences/usersettings').where((request) => request.method == 'POST'), isEmpty);
     await ctx.finish();
@@ -145,11 +145,12 @@ void main() {
     await ctx.back();
     await ctx.back();
     await ctx.press([for (var i = 0; i < 5; i++) left, down]);
-    expect(titles(tester), ['Continue watching', 'Christmas', 'New in Films', 'New in Series']);
+    expect(await readRows(ctx), ['Continue watching', 'Christmas', 'New in Films', 'New in Series']);
 
     ctx.session.home.rows.remove('set');
     await ctx.settle();
-    expect(titles(tester), ['Continue watching', 'New in Films', 'New in Series']);
+    await ctx.press([up, up]);
+    expect(await readRows(ctx), ['Continue watching', 'New in Films', 'New in Series']);
     await ctx.finish();
   });
 

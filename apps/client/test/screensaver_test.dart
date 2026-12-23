@@ -81,11 +81,11 @@ void main() {
     expect(_screensaver, findsNothing);
     await ctx.settle(const Duration(seconds: 20));
     expect(_screensaver, findsOneWidget);
-    expect(find.text('Continue watching'), findsNothing);
+    expect(find.text('New in Films'), findsNothing);
 
     await ctx.hold(select);
     expect(_screensaver, findsNothing);
-    expect(find.text('Continue watching'), findsOneWidget);
+    expect(find.text('New in Films'), findsOneWidget);
     expect(find.byType(DetailsScreen), findsNothing);
     await ctx.press([select]);
 

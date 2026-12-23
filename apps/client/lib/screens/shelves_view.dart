@@ -50,7 +50,7 @@ class ShelvesView extends StatefulWidget {
   final bool isAutofocused;
   final String? emptyMessage;
 
-  /// For when there can be more rows than fit in memory.
+  /// Builds only the rows near the screen.
   final bool isLazy;
 
   /// Picks another picture for wide cards.

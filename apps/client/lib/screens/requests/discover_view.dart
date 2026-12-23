@@ -46,7 +46,6 @@ class _DiscoverViewState extends State<DiscoverView> {
       shelves: _session.discover.shelves,
       focusNode: widget.focusNode,
       emptyMessage: t('discover_empty'),
-      isLazy: true,
     ),
   );
 }

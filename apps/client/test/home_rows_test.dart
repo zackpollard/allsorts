@@ -60,4 +60,92 @@ void main() {
     expect(asked(), before + 1);
     await ctx.finish();
   });
+
+  group('with many rows', () {
+    /// Every library has films of its own, such as `Film 3 in 7`.
+    Map<String, Object?> answers(int libraries) => {
+      ...newLibraries(libraries),
+      'GET /Items/Latest': (ApiRequest request) {
+        final library = request.uri.queryParameters['parentId']!.substring('lib'.length);
+        return [
+          for (var i = 1; i <= 12; i++) newFilm(i, extra: {'Id': 'm$i-$library', 'Name': 'Film $i in $library'}),
+        ];
+      },
+    };
+
+    /// The remote on the third film of the ninth library.
+    Future<TestContext> goDown(WidgetTester tester) async {
+      final ctx = TestContext(tester, answers(12));
+      await ctx.start();
+      await ctx.press([for (var i = 0; i < 9; i++) down, right, right]);
+      expect(highlighted(tester), 'Film 3 in 9');
+      return ctx;
+    }
+
+    double top(WidgetTester tester) => tester.getTopLeft(find.text('New in Library 9')).dy;
+
+    testWidgets('all are asked for at the start, and only those near the screen are built', (tester) async {
+      final ctx = TestContext(tester, answers(12));
+
+      final built = {
+        for (final libraries in [3, 12]) libraries: 0,
+      };
+      for (final libraries in built.keys) {
+        ctx.server.answers.addAll(newLibraries(libraries));
+        ctx.server.requests.clear();
+        await ctx.start();
+        expect(ctx.server.to('/Items/Latest'), hasLength(libraries));
+        built[libraries] = find.byType(ShelfRow, skipOffstage: false).evaluate().length;
+        await ctx.finish();
+      }
+
+      expect(built[12], built[3]);
+    });
+
+    testWidgets('each row is where it was left', (tester) async {
+      final ctx = await goDown(tester);
+
+      await ctx.press([down, right, down, down]);
+      await ctx.press([for (var i = 0; i < 3; i++) up]);
+      expect(highlighted(tester), 'Film 3 in 9');
+      await ctx.press([for (var i = 0; i < 8; i++) up]);
+      expect(highlighted(tester), 'Film 1 in 1');
+      await ctx.press([for (var i = 0; i < 9; i++) down]);
+
+      expect(highlighted(tester), 'Film 2 in 10');
+      await ctx.finish();
+    });
+
+    testWidgets('the same film keeps the remote and its place when a row comes or goes above it', (tester) async {
+      final ctx = await goDown(tester);
+      final before = top(tester);
+      Future<void> change(List<Map<String, Object?>> started) async {
+        ctx.server.answers['GET /UserItems/Resume'] = newPage(started);
+        ctx.socket.emit(SessionMessageType.userDataChanged, {'UserDataList': <Object>[]});
+        for (var frame = 0; frame < 40; frame++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          expect((highlighted(tester), top(tester)), ('Film 3 in 9', before));
+        }
+      }
+
+      await change(const []);
+      await change([newFilm(20)]);
+
+      await ctx.press([for (var i = 0; i < 9; i++) up]);
+      expect(highlighted(tester), 'Film 20');
+      await ctx.finish();
+    });
+
+    testWidgets('the remote is on the same film after a look at its page', (tester) async {
+      final ctx = await goDown(tester);
+      final before = top(tester);
+      await ctx.press([select]);
+      expect(find.byType(DetailsScreen), findsOneWidget);
+
+      await ctx.back();
+
+      expect((highlighted(tester), top(tester)), ('Film 3 in 9', before));
+      await ctx.finish();
+    });
+  });
 }

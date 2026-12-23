@@ -19,7 +19,7 @@ const _headingSpace = 10.0;
 double _shelvesTop(BuildContext context) =>
     min(340, MediaQuery.sizeOf(context).height - ShelfRow.heightFor(CardShape.poster));
 
-/// Rows with the highlighted item described above them.
+/// Rows with the highlighted item described above them. Only those near the screen are built.
 class ShelvesWithHeading extends StatefulWidget {
   const ShelvesWithHeading({
     super.key,
@@ -27,7 +27,6 @@ class ShelvesWithHeading extends StatefulWidget {
     required this.focusNode,
     this.wideArtwork,
     this.emptyMessage,
-    this.isLazy = false,
   });
 
   final Shelves shelves;
@@ -38,9 +37,6 @@ class ShelvesWithHeading extends StatefulWidget {
 
   /// See [ShelvesView.emptyMessage].
   final String? emptyMessage;
-
-  /// See [ShelvesView.isLazy].
-  final bool isLazy;
 
   @override
   State<ShelvesWithHeading> createState() => _ShelvesWithHeadingState();
@@ -83,7 +79,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           focusNode: widget.focusNode,
           wideArtwork: widget.wideArtwork,
           emptyMessage: widget.emptyMessage,
-          isLazy: widget.isLazy,
+          isLazy: true,
           onHighlight: (item) => _highlighted.value = item,
         ),
       ),

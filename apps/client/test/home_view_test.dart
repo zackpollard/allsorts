@@ -19,6 +19,17 @@ String? highlighted(WidgetTester tester) => tester
 List<String> titles(WidgetTester tester) =>
     tester.widgetList<ShelfTitle>(find.byType(ShelfTitle)).map((title) => title.title).toList();
 
+/// The titles of the rows from here down, read on the way there, because only those near the screen are built.
+Future<List<String>> readRows(TestContext ctx) async {
+  final rows = {...titles(ctx.tester)};
+  for (var known = 0; known < rows.length;) {
+    known = rows.length;
+    await ctx.press([down]);
+    rows.addAll(titles(ctx.tester));
+  }
+  return [...rows];
+}
+
 Map<String, Object?> newSections(List<String> sections) => {
   'CustomPrefs': {
     for (var i = 0; i < 10; i++) 'homesection$i': 'none',
@@ -155,10 +166,10 @@ void main() {
     ctx.socket.emit(SessionMessageType.libraryChanged, {'CollectionFolders': <Object>[]});
     await ctx.settle(const Duration(seconds: 4));
 
-    expect(titles(tester), ['Continue watching', 'New in Films']);
     expect(highlighted(tester), 'Film 3');
     await ctx.press([up]);
     expect(highlighted(tester), 'Film 20');
+    expect(titles(tester), ['Continue watching', 'New in Films']);
     await ctx.finish();
   });
 
@@ -297,6 +308,7 @@ void main() {
 
     ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(1)]);
     await ctx.settle(const Duration(seconds: 6));
+    await ctx.press([up]);
 
     expect(titles(tester), ['Continue watching', 'New in Films']);
     await ctx.finish();
