@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/artwork_image.dart';
 import 'package:client/components/stored_picture.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/open_item.dart';
@@ -249,6 +250,13 @@ void main() {
       await keepDown(ctx, up, repeats: 30);
       await ctx.settle();
       expect(highlighted(tester), 'Folder 1');
+      await ctx.finish();
+    });
+
+    testWidgets('a step builds the two tiles it is between', (tester) async {
+      final ctx = await openLibrary(tester);
+
+      expect(await countBuilt<ArtworkImage>(() => ctx.press([right])), 2);
       await ctx.finish();
     });
 

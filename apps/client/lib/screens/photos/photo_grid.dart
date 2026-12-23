@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/focus_frame.dart';
 import '../../components/item_card.dart';
+import '../../components/kept.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
@@ -167,7 +168,9 @@ class PhotoTile extends StatelessWidget {
   final bool isFocused;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Kept(looks: (item, isFocused), builder: _tile);
+
+  Widget _tile() {
     final item = this.item;
     return Semantics(
       label: item?.name,
