@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_time.dart';
 import 'fakes.dart';
 import 'playback_test.dart' show TestContext;
 
@@ -77,6 +78,34 @@ void main() {
     expect(connector.lines.map((line) => line.uri.host), ['home', 'films.example.org']);
     expect(connector.lines.first.isClosed, isTrue);
     expect((sut.isConnected.value, sut.gaps.value), (true, 1));
+  });
+
+  test('the line for events does not keep asking where the server is while it is open', () {
+    final time = FakeTime();
+    return time.run(() async {
+      final checks = <Uri>[];
+      final sut = ServerEvents(
+        client: FakeServer({'GET /Users/Me': <String, Object?>{}}).client(
+          route: KnownAddresses(
+            [_home, _outside],
+            check: (address) async {
+              checks.add(address);
+              return null;
+            },
+          ),
+        ),
+        connector: _Lines(),
+        logger: MemoryLogger(),
+      )..open();
+      await time.pass(addressDoubtDelay * 2);
+      checks.clear();
+
+      await time.pass(addressDoubtDelay * 5);
+
+      expect(sut.isConnected.value, isTrue);
+      expect(checks, isEmpty);
+      await sut.close();
+    });
   });
 
   test('a line that was still being opened at the old address stays open for nobody', () async {

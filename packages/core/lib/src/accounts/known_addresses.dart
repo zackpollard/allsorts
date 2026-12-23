@@ -109,7 +109,7 @@ class KnownAddresses implements ServerRoute {
   }
 
   @override
-  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true}) async {
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true, bool isLasting = false}) async {
     if (!_hasChoice) {
       return ask();
     }
@@ -123,7 +123,8 @@ class KnownAddresses implements ServerRoute {
 
     final asked = address;
     Future<void>? search;
-    final doubt = Timer.periodic(addressDoubtDelay, (_) => search = _look());
+    void look([_]) => search = _look();
+    final doubt = isLasting ? Timer(addressDoubtDelay, look) : Timer.periodic(addressDoubtDelay, look);
     final left = Completer<T>()..future.ignore();
     final stop = all.listen((_) => address == asked || left.isCompleted ? null : left.completeError(_moved));
     try {

@@ -113,8 +113,9 @@ abstract interface class ServerRoute {
   Uri get address;
 
   /// Has [ask] ask something at [address], and once more when the server turns out to be at another one. What must not
-  /// happen twice is no [isRepeatable] question. That is only asked again when the server cannot have heard it.
-  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true});
+  /// happen twice is no [isRepeatable] question. That is only asked again when the server cannot have heard it. A line
+  /// that stays open is an [isLasting] one: how long it takes says nothing about whether the server is still there.
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true, bool isLasting = false});
 
   /// Something that was coming from [address] broke off. Finds out whether the server is still there, before anyone asks
   /// for the rest.
@@ -129,7 +130,7 @@ class OneAddress implements ServerRoute {
   final Uri address;
 
   @override
-  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true}) => ask();
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true, bool isLasting = false}) => ask();
 
   @override
   Future<void> confirm() async {}

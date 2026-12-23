@@ -91,7 +91,7 @@ class ServerEvents {
     var line = ++_line;
     try {
       // For as long as the line is open, so that it follows the server to another address at once.
-      await _client.route.reach(() {
+      await _client.route.reach(isLasting: true, () {
         if (line != _line) {
           return Future.value();
         }

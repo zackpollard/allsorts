@@ -34,7 +34,7 @@ class _Route implements ServerRoute {
   Uri address = Uri.parse('http://home');
 
   @override
-  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true}) => ask();
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true, bool isLasting = false}) => ask();
 
   @override
   Future<void> confirm() async {}

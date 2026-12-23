@@ -22,7 +22,7 @@ class _TwoAddresses implements ServerRoute {
   Uri address = Uri.parse('http://home');
 
   @override
-  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true}) async {
+  Future<T> reach<T>(Future<T> Function() ask, {bool isRepeatable = true, bool isLasting = false}) async {
     asked.add(isRepeatable);
     try {
       return await ask();
