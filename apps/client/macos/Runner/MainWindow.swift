@@ -39,7 +39,7 @@ final class MainWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutter)
     let messenger = flutter.engine.binaryMessenger
     device = Device(messenger, window: self)
-    parts = [FullScreen(messenger, window: self), MenuBar(messenger, window: self)]
+    parts = [FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger)]
   }
 
   /// Where it was, or else in a size that fits the largest screen. The system keeps it on a screen that is there.
