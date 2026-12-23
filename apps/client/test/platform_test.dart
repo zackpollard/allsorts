@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
+import 'package:client/platform/linux/closed_files.dart';
 import 'package:client/platform/shared/file_store.dart';
 import 'package:client/platform/shared/lan_discovery.dart';
 import 'package:client/platform/shared/playlist_relay.dart';
@@ -77,6 +78,19 @@ void main() {
       final reopened = await FileStore.open(folder);
 
       expect([reopened.read('a/1'), reopened.read('a/2'), reopened.read('ab')], [null, null, '3']);
+    });
+
+    test('is closed to other people, also when it was open to them before', () async {
+      String modeOf(FileSystemEntity entity) => entity.statSync().modeString();
+      final file = File('${folder.path}/settings.json')..writeAsStringSync('{"a": "1"}');
+      expect(modeOf(file), isNot('rw-------'));
+
+      final sut = await FileStore.open(folder, protect: closeToOthers);
+      expect((modeOf(folder), modeOf(file)), ('rwx------', 'rw-------'));
+      await sut.write('a', '2');
+
+      expect(modeOf(file), 'rw-------');
+      expect((await FileStore.open(folder, protect: closeToOthers)).read('a'), '2');
     });
 
     test('starts empty when the file is damaged', () async {

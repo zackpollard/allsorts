@@ -5,16 +5,23 @@ import 'package:core/core.dart';
 
 /// Settings in one JSON file, replaced as a whole so a power cut cannot leave half of it.
 class FileStore implements KeyValueStore {
-  FileStore._(this._file, this._values);
+  FileStore._(this._file, this._values, this._protect);
 
-  static Future<FileStore> open(Directory directory) async {
+  /// [protect] gets the folder and every file, new ones before anything is in them. For devices that several people have
+  /// an account on, because the sign-ins are in there.
+  static Future<FileStore> open(Directory directory, {void Function(FileSystemEntity entity)? protect}) async {
     await directory.create(recursive: true);
+    protect?.call(directory);
     final file = File('${directory.path}/settings.json');
-    return FileStore._(file, await _read(file));
+    if (protect != null && await file.exists()) {
+      protect(file);
+    }
+    return FileStore._(file, await _read(file), protect);
   }
 
   final File _file;
   final Map<String, String> _values;
+  final void Function(FileSystemEntity entity)? _protect;
   Future<void> _lastWrite = Future.value();
 
   @override
@@ -41,6 +48,9 @@ class FileStore implements KeyValueStore {
     // A failed write must not stop later ones.
     return _lastWrite = _lastWrite.onError((_, _) {}).then((_) async {
       final next = File('${_file.path}.new');
+      if (_protect case final protect?) {
+        protect(await next.create());
+      }
       await next.writeAsString(content, flush: true);
       await next.rename(_file.path);
     });
