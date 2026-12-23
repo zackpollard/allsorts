@@ -79,6 +79,7 @@ class PlayerControls extends StatelessWidget {
         ),
         Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // A click up here is for the picture, and one that just misses a button is for nothing.
             IgnorePointer(

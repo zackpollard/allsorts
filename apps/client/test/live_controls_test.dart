@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/button_row.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/live_controls.dart';
@@ -41,6 +42,17 @@ void main() {
     expect(find.text('Show 1-0'), findsOneWidget);
     expect(find.textContaining('Show 1-1'), findsOneWidget);
     expect(ctx.platform.player.sessions.single.log, isNot(contains('pause')));
+    await ctx.finish();
+  });
+
+  testWidgets('the buttons begin at the edge also without a programme or a line', (tester) async {
+    final nothing = newPage(const []);
+    final ctx = await watch(LiveTvServer(tester, answers: {'GET $guidePath': nothing, 'POST $guidePath': nothing}));
+
+    await ctx.press([select]);
+
+    expect(find.byType(TimelineTrack), findsNothing);
+    expect(tester.getRect(find.byType(ButtonRow)).left, tester.getRect(find.text('1   Channel 1')).left);
     await ctx.finish();
   });
 
