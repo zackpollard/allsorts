@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// The answers of the system when someone else has the lock: two on Linux and a Mac, and the last one on Windows. Any
-/// other means that this disk has no locks.
-const _takenCodes = {11, 13, 33};
+/// The answers of the system when someone else has the lock: 11 or 13 on Linux, 35 on a Mac and 33 on Windows. Any other
+/// means that this disk has no locks.
+const _takenCodes = {11, 13, 33, 35};
 
 /// Stays open for as long as the app runs, because the lock ends with it.
 final _held = <RandomAccessFile>[];

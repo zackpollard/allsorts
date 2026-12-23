@@ -1,0 +1,67 @@
+import Cocoa
+import FlutterMacOS
+
+/// The same as `Palette.background`, so that nobody sees an empty window before the first picture.
+private let background = NSColor(srgbRed: 0x0A / 255, green: 0x0D / 255, blue: 0x13 / 255, alpha: 1)
+private let usualWidth: CGFloat = 1280
+private let smallestSize = NSSize(width: 640, height: 360)
+
+final class MainWindow: NSWindow {
+  private let flutter = FlutterViewController()
+  private var parts: [AnyObject] = []
+
+  init() {
+    super.init(
+      contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
+    )
+    let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as! String
+    title = name
+    // The bar with the three buttons belongs to the page below it.
+    titleVisibility = .hidden
+    titlebarAppearsTransparent = true
+    appearance = NSAppearance(named: .darkAqua)
+    backgroundColor = background
+    flutter.backgroundColor = background
+    // Closed, it only waits for the next click in the Dock.
+    isReleasedWhenClosed = false
+    isRestorable = false
+    tabbingMode = .disallowed
+
+    contentViewController = flutter
+    contentMinSize = smallestSize
+    place()
+
+    RegisterGeneratedPlugins(registry: flutter)
+    let messenger = flutter.engine.binaryMessenger
+    parts = [
+      Device(messenger, window: self), FullScreen(messenger, window: self), MenuBar(messenger, window: self),
+    ]
+  }
+
+  /// Where it was, or else in a size that fits the largest screen. The system keeps it on a screen that is there.
+  private func place() {
+    let room = NSScreen.screens.map(\.visibleFrame).max { $0.width < $1.width } ?? .zero
+    let width = min(max(room.width * 2 / 3, usualWidth), room.width)
+    let height = min(width * 9 / 16, contentRect(forFrameRect: room).height)
+    let size = frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: height)).size
+    setFrame(
+      NSRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2, width: size.width, height: size.height),
+      display: false)
+    setFrameAutosaveName("main")
+  }
+
+  func bringBack() {
+    if isMiniaturized {
+      deminiaturize(nil)
+    }
+    makeKeyAndOrderFront(nil)
+  }
+
+  /// Has the app do what is left to do before it ends.
+  func askToLeave(then finish: @escaping () -> Void) {
+    FlutterMethodChannel(
+      name: "flutter/platform", binaryMessenger: flutter.engine.binaryMessenger,
+      codec: FlutterJSONMethodCodec.sharedInstance()
+    ).invokeMethod("System.requestAppExit", arguments: nil) { _ in finish() }
+  }
+}

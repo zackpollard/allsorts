@@ -1,0 +1,31 @@
+// How the app is built. Flutter writes the version of pubspec.yaml into the first file, and where it is itself.
+#include "Flutter/ephemeral/Flutter-Generated.xcconfig"
+
+PRODUCT_NAME = Allsorts
+PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.allsorts
+
+// The oldest one that Flutter runs on.
+MACOSX_DEPLOYMENT_TARGET = 12.0
+SDKROOT = macosx
+ARCHS = arm64
+
+INFOPLIST_FILE = Info.plist
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+LD_RUNPATH_SEARCH_PATHS = @executable_path/../Frameworks
+
+// Without a certificate. A Mac runs nothing that is not signed at all.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+// Otherwise every program of this person may look into the memory of this one.
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO
+
+SWIFT_VERSION = 5.0
+SWIFT_COMPILATION_MODE = wholemodule
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+CLANG_ENABLE_MODULES = YES
+DEAD_CODE_STRIPPING = YES
+// It would say where on this Mac everything lay.
+GCC_GENERATE_DEBUGGING_SYMBOLS = NO
+// The scripts of Flutter write beside the project.
+ENABLE_USER_SCRIPT_SANDBOXING = NO

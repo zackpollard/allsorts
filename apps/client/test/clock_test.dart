@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:client/components/clock.dart';
+import 'package:client/platform/macos/mac_clock.dart';
 import 'package:client/platform/shared/linux_clock.dart';
+import 'package:client/platform/shared/posix_clock.dart';
 import 'package:client/scope.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -31,8 +35,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  group('LinuxClock', () {
-    final sut = LinuxClock();
+  group('PosixClock', () {
+    final PosixClock sut = Platform.isMacOS ? MacClock() : LinuxClock();
 
     test('counts how long the device has been on', () async {
       final before = sut.uptime;
