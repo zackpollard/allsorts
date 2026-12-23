@@ -50,6 +50,9 @@ android {
         }
     }
 
+    // Nothing else is ever built.
+    testBuildType = "release"
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -64,4 +67,12 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+val media3 = "1.11.2"
+
+dependencies {
+    implementation("androidx.media3:media3-exoplayer:$media3")
+    implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    testImplementation("junit:junit:4.13.2")
 }

@@ -25,6 +25,8 @@ make -f lavfi -i "$(picture 12)" -f lavfi -i "$(tone 440 12)" "${x264[@]}" -g 25
 # A name for the picture that no decoder goes by.
 sed 's#V_MPEG4/ISO/AVC#V_MPEG4/ISO/???#' film.mkv >unknown.mkv
 head -c 100000 /dev/urandom >noise.mkv
+# Sound that hardly any device has a decoder for.
+make -i film.mkv -t 5 -map 0:v -map 0:a:0 -c:v copy -c:a truehd -strict -2 unheard.mkv
 # For a server that nobody vouches for.
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj /CN=localhost \
   -addext subjectAltName=IP:127.0.0.1 -keyout key.pem -out certificate.pem 2>/dev/null

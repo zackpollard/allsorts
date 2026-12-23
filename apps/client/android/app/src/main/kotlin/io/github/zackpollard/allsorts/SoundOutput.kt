@@ -1,0 +1,77 @@
+package io.github.zackpollard.allsorts
+
+import android.content.Context
+import android.os.Handler
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+
+/** Where the sound goes: as it is to whatever takes it, such as a receiver, and else decoded. */
+@OptIn(UnstableApi::class)
+class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
+    /** Sound that is passed on goes at the speed and as loud as whoever gets it wants, so for anything else it is decoded. */
+    @Volatile
+    var isAlwaysDecoded = false
+
+    override fun supportsFormat(format: Format) = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+
+    override fun getFormatSupport(format: Format) =
+        if (isAlwaysDecoded && format.sampleMimeType != MimeTypes.AUDIO_RAW) {
+            AudioSink.SINK_FORMAT_UNSUPPORTED
+        } else {
+            sink.getFormatSupport(format)
+        }
+}
+
+/** What turns a video into pictures and sound. */
+@OptIn(UnstableApi::class)
+class Renderers(context: Context, decoders: MediaCodecSelector) : DefaultRenderersFactory(context) {
+    val sound = SoundOutput(DefaultAudioSink.Builder(context).build())
+
+    init {
+        setMediaCodecSelector(decoders)
+        setEnableDecoderFallback(true)
+    }
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>,
+    ) {
+        out += object : MediaCodecAudioRenderer(
+            context,
+            codecAdapterFactory,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            eventHandler,
+            eventListener,
+            sound,
+        ) {
+            /**
+             * A receiver may take the sound again, as after the screen has changed its rate. Media3 would keep the decoder
+             * and give it plain sound: https://github.com/androidx/media/issues/2258
+             */
+            override fun shouldReleaseCodecInsteadOfFlushing() =
+                super.shouldReleaseCodecInsteadOfFlushing() || codecInputFormat?.let(sound::supportsFormat) == true
+        }
+    }
+}
+
+/** Whether this is sound that has to be decoded before a loudspeaker makes anything of it. */
+@OptIn(UnstableApi::class)
+fun isEncoded(encoding: @C.Encoding Int) = !androidx.media3.common.util.Util.isEncodingLinearPcm(encoding)

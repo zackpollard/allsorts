@@ -23,6 +23,8 @@ class MainActivity : FlutterActivity() {
     private var isComingBack = false
     private lateinit var sound: Sound
     private lateinit var controls: Controls
+    private lateinit var picture: Picture
+    private lateinit var videos: Videos
 
     override fun getRenderMode() = FLUTTER_IS
 
@@ -32,6 +34,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         isComingBack = savedInstanceState != null
         super.onCreate(savedInstanceState)
+        picture.putBelow(findViewById(android.R.id.content))
         setFrameworkHandlesBack(true)
     }
 
@@ -40,9 +43,12 @@ class MainActivity : FlutterActivity() {
         Device(this, isComingBack).answerOn(engine.dartExecutor.binaryMessenger)
         sound = Sound(this, engine.dartExecutor.binaryMessenger)
         controls = Controls(this, engine.dartExecutor.binaryMessenger)
+        picture = Picture(this)
+        videos = Videos(this, picture, engine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        videos.close()
         super.cleanUpFlutterEngine(engine)
         controls.end()
     }

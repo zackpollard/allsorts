@@ -243,7 +243,7 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 
 ### Android TV specifics
 
-The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. It can only play once Media3 is in there; until then every title says that nothing can play.
+The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. What plays is a part of its own, see below.
 
 - **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide.
 - **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
@@ -321,6 +321,25 @@ Films, channels and music play through libmpv. What it does for Linux it can do 
 - While the app is developed without that build, it plays with the mpv of the PC.
 - What it says goes to our log, up to 30 lines for each video and without the keys in addresses.
 - `tool/test_players.sh` has a real mpv play short videos and checks everything the rest of the app counts on. Any other player can go through the same (`test/players/player_promises.dart`).
+
+### The player on Android TV
+
+Films, channels and music play through Media3, Google's own player, with the decoders of the device (`Video.kt`). The picture is a surface of its own below the app (`Picture.kt`), because only that way HDR and 4K reach the screen as they are.
+
+- **Every video has a player of its own, and all of them share one thread** that is not the one that draws. What the app asks of them is done there in order, so a video that opens waits for the last one to let go of its decoder, and the app waits for neither.
+- **The app draws the subtitles**, so Media3 never reads any.
+- **A list that grows is asked for from 1 millisecond on.** Media3 takes 0 as "wherever is best", which is near the end.
+- **A list says that it wants to be looked at more often than it does** (`QuickLists.kt`). Media3 waits as long as the longest piece takes, and a channel that begins with one piece ran dry before it looked again. Long lists are left alone for longer, because reading one of an evening takes a while.
+- **A list that has stopped growing is asked for again without end.** Media3 gives up after three and a half pieces. How long somebody has to wait is decided by the rest of the app, for every device alike.
+- **What cannot be played counts as a failure.** Media3 plays a film without its sound, or the sound without a picture, and says nothing. So it is looked at which parts of a film have a decoder before it begins, and the server converts the rest.
+- **When no picture comes for 6 seconds although one should, the next decoder has its turn**, and after the last one the server. A TV from 2022 names a decoder for Dolby Vision in AV1 that takes everything, shows nothing and does not complain.
+- **A jump stops one second before the end of a video that is still being made.** Beyond it Media3 waits for a piece that may never come.
+- **1 second has to be there to begin**, and 2 to go on after it ran dry. 50 seconds are fetched ahead, as far as memory allows: a 24th of the device's, at least 16 MB and at most 100.
+- **Sound that a receiver decodes** goes there as it is, at normal speed and full volume. For anything else it has to be decoded here first, so the sound begins anew then. When only the receiver can decode it, the speed stays as it is.
+- A decoder does not outlive the moment in which a receiver takes the sound again. Otherwise the receiver gets plain sound for the rest of the film after the screen has changed its rate ([androidx/media#2258](https://github.com/androidx/media/issues/2258)).
+- The picture stays for one and a half seconds after a video is over. If the next one comes in that time, a TV in HDR does not go black in between.
+- **The two permissions that Media3 brings along are left out**: it needs neither, and people would see them in the store.
+- `tool/test_android_player.sh` has the real player keep the same promises as the one on a computer, on a device or in an emulator.
 
 ### Subtitles
 

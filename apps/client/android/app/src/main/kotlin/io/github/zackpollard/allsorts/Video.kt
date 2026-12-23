@@ -1,0 +1,421 @@
+package io.github.zackpollard.allsorts
+
+import android.app.ActivityManager
+import android.content.Context
+import android.net.TrafficStats
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
+import android.view.Surface
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.hls.DefaultHlsExtractorFactory
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.hls.playlist.DefaultHlsPlaylistTracker
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.text.SubtitleParser
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.extractor.ts.TsExtractor
+
+private const val CONNECT_MS = 10_000
+
+/** Servers answer only once they have made what was asked for. */
+private const val ANSWER_MS = 60_000
+
+/** How much has to be there to start, and to go on after it ran dry. */
+private const val START_MS = 1_000
+private const val RESTART_MS = 2_000
+private const val AHEAD_MS = 50_000
+
+/** Where a list begins. Media3 takes 0 as "wherever that is best", which is near the end of one that grows. */
+private const val LIST_BEGINNING_MS = 1L
+
+/** A jump to the very end of a video that is still being made would wait for a piece that may never come. */
+private const val OFF_THE_END_MS = 1_000L
+
+/** The places in a file without an index are found by its clock, of which there is little where a second takes much. */
+private const val CLOCK_SEARCH_BYTES = 1_500 * TsExtractor.TS_PACKET_SIZE
+
+/** So often it is looked whether there still is a picture. */
+private const val WATCH_MS = 1_000L
+
+/** What waits to be decoded is enough for a picture. */
+private const val ENOUGH_FOR_PICTURE_MS = 2_000L
+
+/** Longer than any decoder takes to get from one place that it can start at to the next. */
+private const val NO_PICTURE_MS = 6_000L
+
+/** The sound is gone for a moment whenever the device changes where it goes. */
+private const val NO_SOUND_MS = 3_000L
+
+/** What the app wants to be played. [isGrowing] and [hasPicture] are as in `VideoPlayer.open` in Dart. */
+class Wish(val uri: Uri, val agent: String, val isGrowing: Boolean, val hasPicture: Boolean)
+
+/** What came of something that was asked for. */
+interface Answer {
+    fun give(value: Any?)
+
+    fun fail(reason: String, isRefusal: Boolean = false)
+}
+
+/**
+ * Plays one video with Media3. All of it is for the thread of the [looper], which never is the main one, because letting go
+ * of a player can take half a second.
+ */
+@OptIn(UnstableApi::class)
+class Video(
+    private val context: Context,
+    looper: Looper,
+    private val wish: Wish,
+    private val choice: DecoderChoice,
+    private val tell: (what: String, about: Map<String, Any?>) -> Unit,
+) : Player.Listener, AnalyticsListener {
+    private val clock = Handler(looper)
+    private val renderers = Renderers(context, choice)
+    private val player = newPlayer(looper)
+    private val watch = PictureWatch(NO_PICTURE_MS)
+    private val look = object : Runnable {
+        override fun run() {
+            checkPicture()
+            clock.postDelayed(this, WATCH_MS)
+        }
+    }
+
+    private val isList = wish.uri.path.orEmpty().endsWith(".m3u8")
+    private var preparing: Answer? = null
+    private val jumps = mutableListOf<Answer>()
+    private var surface: Surface? = null
+    private var hasShown = false
+    private var isWanted = false
+    private var isEndTold = false
+    private var isPassedOn = false
+    private var decoder: String? = null
+    private var dropped = 0
+
+    /** Whether the screen is busy changing its rate. Until it is done, nobody would see how the video begins. */
+    var isScreenBusy = false
+        set(value) {
+            field = value
+            settle()
+        }
+
+    private fun newPlayer(looper: Looper): ExoPlayer {
+        val memory = context.getSystemService(ActivityManager::class.java)
+        val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem
+        val load = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(AHEAD_MS, AHEAD_MS, START_MS, RESTART_MS)
+            .setTargetBufferBytes(chooseBufferBytes(device, memory.memoryClass.toLong() shl 20))
+            .build()
+        val tracks = DefaultTrackSelector(context)
+        // The app draws the subtitles. And what a receiver takes may change while the screen changes its rate.
+        tracks.setParameters(
+            tracks.buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true),
+        )
+        val content = if (wish.hasPicture) C.AUDIO_CONTENT_TYPE_MOVIE else C.AUDIO_CONTENT_TYPE_MUSIC
+        return ExoPlayer.Builder(context, renderers)
+            .setLooper(looper)
+            .setLoadControl(load)
+            .setTrackSelector(tracks)
+            .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+            .setUsePlatformDiagnostics(false)
+            .build()
+            .also {
+                it.addListener(this)
+                it.addAnalyticsListener(this)
+                it.setAudioAttributes(
+                    AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(content).build(),
+                    false,
+                )
+            }
+    }
+
+    private fun newSource(): MediaSource {
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent(wish.agent)
+            .setConnectTimeoutMs(CONNECT_MS)
+            .setReadTimeoutMs(ANSWER_MS)
+            .setAllowCrossProtocolRedirects(true)
+        // Broadcasts begin where their encoder calls it a good place to, which is not always one by the book.
+        val flags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
+        if (!isList) {
+            val files = DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+                .setTsExtractorFlags(flags)
+                .setTsExtractorTimestampSearchBytes(CLOCK_SEARCH_BYTES)
+                .setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED)
+            return ProgressiveMediaSource.Factory(http, files).createMediaSource(MediaItem.fromUri(wish.uri))
+        }
+
+        // How long to wait for a list that has stopped growing is up to the app, so it is asked for again without end.
+        return HlsMediaSource.Factory(http)
+            .setExtractorFactory(
+                DefaultHlsExtractorFactory(flags, false).setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED),
+            )
+            .setAllowChunklessPreparation(false)
+            .setPlaylistParserFactory(QuickLists())
+            .setPlaylistTrackerFactory { data, errors, parsers, cmcd, executor ->
+                DefaultHlsPlaylistTracker(data, errors, parsers, cmcd, Double.MAX_VALUE, executor)
+            }
+            .createMediaSource(
+                // It would go faster by itself to catch up with what is broadcast.
+                MediaItem.Builder()
+                    .setUri(wish.uri)
+                    .setMimeType(MimeTypes.APPLICATION_M3U8)
+                    .setLiveConfiguration(
+                        MediaItem.LiveConfiguration.Builder().setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build(),
+                    )
+                    .build(),
+            )
+    }
+
+    fun prepare(startMs: Long, answer: Answer) {
+        preparing = answer
+        player.setMediaSource(newSource(), if (isList) maxOf(startMs, LIST_BEGINNING_MS) else startMs)
+        player.prepare()
+        clock.post(look)
+    }
+
+    /** Null while there is nothing to draw on. */
+    fun setSurface(next: Surface?) {
+        surface = next
+        player.setVideoSurface(next)
+    }
+
+    fun play() {
+        isWanted = true
+        isEndTold = false
+        player.play()
+        settle()
+    }
+
+    fun pause() = player.pause()
+
+    fun seek(toMs: Long, answer: Answer) {
+        if (player.playbackState == Player.STATE_IDLE) {
+            return answer.fail("It has failed before")
+        }
+
+        if (!player.isCurrentMediaItemSeekable) {
+            return answer.fail("This video goes in one direction only")
+        }
+
+        val length = player.duration
+        val last = if (wish.isGrowing && length != C.TIME_UNSET) maxOf(length - OFF_THE_END_MS, 0) else toMs
+        jumps += answer
+        isEndTold = false
+        // Media3 is ready again after the last of several, also when it was there already.
+        player.seekTo(minOf(toMs, last))
+    }
+
+    /** Returns false when the sound is not ours to change. */
+    fun setSpeed(speed: Float): Boolean {
+        val isNormal = speed == 1f
+        if (!isNormal && !decodeSound(true)) {
+            return false
+        }
+
+        player.setPlaybackSpeed(speed)
+        if (isNormal) {
+            decodeSound(player.volume < 1)
+        }
+        return true
+    }
+
+    fun setVolume(volume: Float) {
+        player.volume = volume
+        decodeSound(volume < 1 || player.playbackParameters.speed != 1f)
+    }
+
+    /** Returns false when only the receiver can decode it. */
+    private fun decodeSound(isAlways: Boolean): Boolean {
+        if (renderers.sound.isAlwaysDecoded == isAlways) {
+            return true
+        }
+
+        val format = sounds.firstOrNull { it.isSelected }?.getTrackFormat(0)
+        if (isAlways && isPassedOn && format != null &&
+            MediaCodecUtil.getDecoderInfosSoftMatch(MediaCodecSelector.DEFAULT, format, false, false).isEmpty()
+        ) {
+            return false
+        }
+
+        renderers.sound.isAlwaysDecoded = isAlways
+        if (isPassedOn) {
+            // Media3 only makes up its mind about this when the sound begins.
+            val chosen = player.trackSelectionParameters
+            player.trackSelectionParameters = chosen.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            player.trackSelectionParameters = chosen
+        }
+        return true
+    }
+
+    private val sounds get() = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+
+    fun countSounds() = sounds.size
+
+    fun chooseSound(ordinal: Int): Boolean {
+        val sound = sounds[ordinal]
+        if (!sound.isTrackSupported(0, true)) {
+            return false
+        }
+
+        if (!sound.isSelected) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setOverrideForType(TrackSelectionOverride(sound.mediaTrackGroup, 0))
+                .build()
+        }
+        return true
+    }
+
+    val positionMs get() = player.currentPosition
+
+    fun describe() = mapOf(
+        "hasPicture" to hasShown,
+        "decoder" to decoder,
+        "isChip" to choice.find(decoder)?.hardwareAccelerated,
+        "isDolbyVision" to (choice.find(decoder)?.codecMimeType == MimeTypes.VIDEO_DOLBY_VISION),
+        "dropped" to dropped,
+        "colours" to when (player.videoFormat?.colorInfo?.colorTransfer) {
+            C.COLOR_TRANSFER_ST2084 -> "pq"
+            C.COLOR_TRANSFER_HLG -> "hlg"
+            else -> null
+        },
+        "received" to TrafficStats.getUidRxBytes(Process.myUid()),
+        "buffered" to player.totalBufferedDuration,
+    )
+
+    fun close() {
+        clock.removeCallbacksAndMessages(null)
+        player.release()
+        takeWaiting().forEach { it.fail("Closed") }
+    }
+
+    private fun takeWaiting() = (listOfNotNull(preparing) + jumps).also {
+        preparing = null
+        jumps.clear()
+    }
+
+    private fun fail(reason: String, isRefusal: Boolean) {
+        val isPrepared = preparing == null
+        player.stop()
+        takeWaiting().forEach { it.fail(reason, isRefusal) }
+        if (isPrepared) {
+            tell("failed", mapOf("reason" to reason, "isRefusal" to isRefusal))
+        }
+    }
+
+    /** Answers what waited for the player to get to where it is now. */
+    private fun settle() {
+        val isOver = player.playbackState == Player.STATE_ENDED
+        if (!isOver && player.playbackState != Player.STATE_READY) {
+            return
+        }
+
+        if (preparing != null) {
+            findLoss(player.currentTracks)?.let { return fail(it, isRefusal = true) }
+            if (isScreenBusy || (!isOver && !hasShown && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO))) {
+                return
+            }
+        }
+
+        takeWaiting().forEach { it.give(null) }
+        if (isOver && isWanted && !isEndTold) {
+            isEndTold = true
+            tell("ended", emptyMap())
+        }
+    }
+
+    private fun findLoss(tracks: Tracks) = findLoss(
+        picture = Part(tracks.containsType(C.TRACK_TYPE_VIDEO), tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)),
+        sound = Part(tracks.containsType(C.TRACK_TYPE_AUDIO), tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)),
+        isPictureExpected = wish.hasPicture,
+    )
+
+    /** Some decoders take a video, and then neither show it nor complain. */
+    private fun checkPicture() {
+        val counts = player.videoDecoderCounters?.apply { ensureUpdated() } ?: return watch.reset()
+        val isAhead = player.totalBufferedDuration >= ENOUGH_FOR_PICTURE_MS || !player.isLoading
+        val hasMore = (0 until player.rendererCount)
+            .any { player.getRendererType(it) == C.TRACK_TYPE_VIDEO && !player.getRenderer(it).isEnded }
+        val isDue = surface != null && hasMore && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
+            (player.isPlaying || (!hasShown && player.playbackState == Player.STATE_BUFFERING && isAhead))
+        val pictures = counts.renderedOutputBufferCount + counts.skippedOutputBufferCount + counts.droppedBufferCount
+        if (!watch.isStuck(SystemClock.elapsedRealtime(), pictures, isDue)) {
+            return
+        }
+
+        val failed = decoder
+        if (failed == null || !choice.exclude(failed)) {
+            return fail("No picture came out of ${failed ?: "the decoder"}", isRefusal = true)
+        }
+
+        // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.
+        val place = player.currentPosition
+        watch.reset()
+        hasShown = false
+        player.stop()
+        player.seekTo(place)
+        player.prepare()
+    }
+
+    override fun onPlaybackStateChanged(state: Int) = settle()
+
+    override fun onRenderedFirstFrame() {
+        hasShown = true
+        settle()
+    }
+
+    override fun onVideoSizeChanged(size: VideoSize) {
+        if (size.width > 0) {
+            tell("picture", mapOf("width" to size.width * size.pixelWidthHeightRatio.toDouble(), "height" to size.height.toDouble()))
+        }
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+        val loss = if (tracks.isEmpty) null else findLoss(tracks)
+        if (loss != null && preparing != null) {
+            return fail(loss, isRefusal = true)
+        }
+
+        if (loss != null) {
+            clock.postDelayed({ findLoss(player.currentTracks)?.let { fail(it, isRefusal = false) } }, NO_SOUND_MS)
+        }
+    }
+
+    override fun onPlayerError(error: PlaybackException) = fail(describe(error), isRefusal(error.errorCode))
+
+    override fun onVideoDecoderInitialized(time: AnalyticsListener.EventTime, name: String, at: Long, took: Long) {
+        decoder = name
+    }
+
+    override fun onDroppedVideoFrames(time: AnalyticsListener.EventTime, count: Int, over: Long) {
+        dropped += count
+    }
+
+    override fun onAudioTrackInitialized(time: AnalyticsListener.EventTime, track: AudioSink.AudioTrackConfig) {
+        isPassedOn = isEncoded(track.encoding)
+    }
+}

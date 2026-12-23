@@ -9,29 +9,31 @@ import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
-import '../shared/missing_player.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/video_hole.dart';
 import 'android_capabilities.dart';
 import 'android_controls.dart';
 import 'android_device.dart';
+import 'android_player.dart';
 import 'android_sound.dart';
 import 'claiming_player.dart';
 
 class AndroidPlatform implements ClientPlatform {
-  AndroidPlatform._({required this.store, required AndroidFacts facts, required HttpClient http})
+  AndroidPlatform._(Logger logger, {required this.store, required AndroidFacts facts, required HttpClient http})
     : _facts = facts,
-      _http = http;
+      _http = http,
+      _videos = AndroidPlayer(logger);
 
   /// What only the package for Android holds, by its name, and the file with its licence. That lies beside the code for
   /// Android, so that no other device gets it.
-  static const licences = {'AndroidX': 'apache_2', 'Kotlin': 'apache_2'};
+  static const licences = {'AndroidX': 'apache_2', 'Guava': 'apache_2', 'Kotlin': 'apache_2'};
 
   static const _device = AndroidDevice();
 
   /// [http] fetches the pictures.
   static Future<AndroidPlatform> load(Logger logger, {required HttpClient http}) async {
     final facts = await _device.describe();
-    return AndroidPlatform._(store: await FileStore.open(Directory(facts.data)), facts: facts, http: http);
+    return AndroidPlatform._(logger, store: await FileStore.open(Directory(facts.data)), facts: facts, http: http);
   }
 
   /// A part of what the device has: 40 MB of 1 GB, 80 MB of 2 GB as on a Samsung TV. The least is enough for a picture
@@ -40,6 +42,7 @@ class AndroidPlatform implements ClientPlatform {
 
   final AndroidFacts _facts;
   final HttpClient _http;
+  final AndroidPlayer _videos;
 
   @override
   String get deviceName => _facts.name;
@@ -54,7 +57,7 @@ class AndroidPlatform implements ClientPlatform {
   final DeviceClock clock = LinuxClock();
 
   @override
-  final VideoPlayer player = ClaimingPlayer(const MissingPlayer(), AndroidSound());
+  late final VideoPlayer player = ClaimingPlayer(_videos, AndroidSound());
 
   @override
   final PlaylistRelay relay = LoopbackRelay();
@@ -105,7 +108,7 @@ class AndroidPlatform implements ClientPlatform {
   Observable<bool>? get hasSoundOutput => null;
 
   @override
-  Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
+  Widget buildVideo(BuildContext context) => VideoHole(picture: _videos.pictureSize, shape: _videos.shape);
 
   @override
   Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);

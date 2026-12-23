@@ -947,6 +947,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** `adb shell settings put system screen_off_timeout 60000`. Play a film for two minutes, and then an album with the screensaver of the app turned off, on the home page: both go on. Pause: the screensaver of the TV comes after a minute.
 
+### ATV-5: playing
+
+- Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
+- A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
+- What plays next begins without the menus of the app ever standing still, also when the server does not answer.
+
+**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning.
+
 ## On a computer
 
 ### DSK-1: the window

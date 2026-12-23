@@ -113,9 +113,24 @@ void main() {
     });
   }
 
-  test('plays nothing yet, and says so', () async {
-    final sut = await load();
+  test('asks for the sound of the device before it plays', () async {
+    const videos = MethodChannel('client/video');
+    const sound = MethodChannel('client/sound');
+    messenger
+      ..setMockMethodCallHandler(videos, (call) async => calls.add(call))
+      ..setMockMethodCallHandler(sound, (call) async {
+        calls.add(call);
+        return 'ours';
+      });
+    addTearDown(() {
+      messenger
+        ..setMockMethodCallHandler(videos, null)
+        ..setMockMethodCallHandler(sound, null);
+    });
 
-    await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
+    final session = await (await load()).player.open(Uri.parse('http://server/video'));
+    await session.play();
+
+    expect(calls.map((call) => call.method).skip(1).take(3), ['open', 'claim', 'play']);
   });
 }
