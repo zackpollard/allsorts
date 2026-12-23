@@ -12,8 +12,9 @@ class KeptLists {
   final _lists = <String, ({String look, PagedList<BaseItemDto> list})>{};
 
   /// For a list that is left. One in a random order is shuffled anew each time, and a letter is not remembered either.
+  /// One whose start is not here, as after going far down, would have nothing to show at once.
   void keep(String name, ItemQuery query, PagedList<BaseItemDto> list) {
-    if (query.sort == ItemSort.random || query.startsWith != null) {
+    if (query.sort == ItemSort.random || query.startsWith != null || list[0] == null) {
       return;
     }
 
@@ -25,11 +26,10 @@ class KeptLists {
     }
   }
 
-  /// What is in it stays in view until the server has said what is there now. Null when it would not look the same, when
-  /// its start is not here, as after going far down, or when something of it could not be had.
+  /// What is in it stays in view until the server has said what is there now. Null when it would not look the same, or
+  /// when something of it could not be had.
   PagedList<BaseItemDto>? take(String name, ItemQuery query) => switch (_lists.remove(name)) {
-    (:final look, :final list) when look == _lookOf(query) && list[0] != null && list.failure == null =>
-      list..refresh(),
+    (:final look, :final list) when look == _lookOf(query) && list.failure == null => list..refresh(),
     _ => null,
   };
 
