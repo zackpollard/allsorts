@@ -140,7 +140,8 @@ class DevBridge {
       'memoryMb': ProcessInfo.currentRss >> 20,
       'focus': '${FocusManager.instance.primaryFocus?.context?.widget}',
       'state': WidgetsBinding.instance.lifecycleState?.name,
-      ..._describePlace(),
+      // Behind another app nothing has the highlight.
+      if (FocusManager.instance.primaryFocus?.context != null) ..._describePlace(),
     };
   }
 
