@@ -17,6 +17,12 @@ void main() {
   final beside = Uri.parse('http://home:5055');
   final elsewhere = Uri.parse('https://requests.example.org');
 
+  /// To a server that is at home, from somewhere else.
+  KnownAddresses takenAway() => KnownAddresses([
+    Uri.parse('http://home:8096'),
+    Uri.parse('https://films.example.org'),
+  ], check: (address) async => address.host == 'home' ? const ServerUnreachable('a stranger') : null);
+
   ({SeerrServer server, SeerrConnection sut, RequestsStore store, MemoryStore kept, Profile profile}) newContext({
     Map<String, Object?> answers = const {},
     Uri? address,
@@ -341,6 +347,53 @@ void main() {
       });
     }
 
+    for (final (where, server, address, state) in [
+      (
+        'on another host, where a certificate says that it is still the same',
+        'http://home:8096',
+        elsewhere,
+        SeerrState.on,
+      ),
+      (
+        'on another host, where anybody could answer',
+        'http://home:8096',
+        Uri.parse('http://other:5055'),
+        SeerrState.signedOut,
+      ),
+      ('at home, with the server reached over https', 'https://films.example.org', beside, SeerrState.signedOut),
+    ]) {
+      test('${state == SeerrState.on ? 'is renewed' : 'waits for the person'} $where', () async {
+        final (server: service, :sut, store: _, kept: _, profile: _) = newContext(
+          address: address,
+          cookie: 'one',
+          serverAddress: server,
+        );
+        service.sessions.clear();
+        sut.start();
+
+        await sut.refreshPerson().then<void>((_) {}, onError: (_) {});
+
+        expect(sut.state.value, state);
+        expect(service.to('/QuickConnect/Authorize'), hasLength(state == SeerrState.on ? 1 : 0));
+      });
+    }
+
+    test('is not renewed by whoever is where the server was at home', () async {
+      final (:server, :sut, store: _, kept: _, :profile) = newContext(
+        address: beside,
+        cookie: 'one',
+        route: takenAway(),
+      );
+      profile.user.value = const UserDto({'Id': theirId, 'Policy': <String, Object?>{}});
+      server.sessions.clear();
+      sut.start();
+
+      await expectLater(sut.refreshPerson(), refuses(Refusal.signedOut));
+
+      expect(server.asked, isNot(contains('POST /auth/jellyfin/quickconnect/initiate')));
+      expect(server.to('/QuickConnect/Authorize'), isEmpty);
+    });
+
     test('stays when the service cannot reach the server just now', () async {
       final (:server, :sut, store: _, kept: _, profile: _) = newContext(
         address: beside,
@@ -403,11 +456,7 @@ void main() {
     }
 
     test('is not signed in by whoever is where the server was at home', () async {
-      final route = KnownAddresses([
-        Uri.parse('http://home:8096'),
-        Uri.parse('https://films.example.org'),
-      ], check: (address) async => address.host == 'home' ? const ServerUnreachable('a stranger') : null);
-      final (:server, :sut, store: _, kept: _, :profile) = newContext(address: beside, route: route);
+      final (:server, :sut, store: _, kept: _, :profile) = newContext(address: beside, route: takenAway());
       profile.user.value = const UserDto({'Id': theirId, 'Policy': <String, Object?>{}});
 
       sut.start();

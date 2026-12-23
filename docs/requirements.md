@@ -573,12 +573,12 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### REQ-3: everyone is themselves
 
 - Session, rights, limits, requests and everything loaded belong to the person. After switching, nothing of the one before is on the screen.
-- When a session has ended, the client signs in again by itself, once, however many questions were waiting. Seerr says the same for an ended session and for a missing right, so the client asks who it is before it says anything.
+- When a session has ended, the client signs in again by itself, once, however many questions were waiting. Seerr says the same for an ended session and for a missing right, so the client asks who it is before it says anything. When Seerr is reached over http, it does so only while the server is reached on the same host and over http too. Otherwise it asks the person to sign in again, because on another network a stranger may have the address that Seerr has at home.
 - Others on the device are signed in by themselves only when Seerr is on the host of the Jellyfin server, and not over http when that server is reached over https. Everywhere else each person agrees once, because whoever answers there could take over their account.
 - Signing out or removing a person ends their session there and deletes it here. A session is never sent to another address and never stands in a report.
 - What one person asked for is never reported to the next one, also when the answer comes after switching.
 
-**Check:** request something as one person, switch to another, and look at the page of that title and at "Your requests". End the session in Seerr and open Discover. Remove a person and look at what is stored.
+**Check:** request something as one person, switch to another, and look at the page of that title and at "Your requests". End the session in Seerr and open Discover. End it again, with Seerr at an address at home and the server only reachable from outside: Discover asks to sign in again, and the server is asked to approve nothing. Remove a person and look at what is stored.
 
 ### REQ-4: people with an age limit do not get it
 

@@ -182,7 +182,7 @@ class SeerrConnection {
   /// Signs in there and remembers it. Without a [password] through Quick Connect. Throws [SeerrRefused].
   Future<void> connect(Uri url, {String? password}) async {
     await _limits.get();
-    await _signIn(url, password: password);
+    await _signIn(url, password: password, isAsked: true);
     _startOver();
   }
 
@@ -402,8 +402,13 @@ class SeerrConnection {
     }
   }
 
+  /// Whether someone may be signed in at [url] now without being asked. Where they were signed in before, a certificate
+  /// says that it is still the same one.
+  bool _isSafe(Uri url) =>
+      isBeside(_client.baseUrl, url) || (url.isScheme('https') && _store.cookieOf(_account.id, url: url) != null);
+
   /// Keeps nothing until it is certain whose account it is.
-  Future<void> _signIn(Uri url, {String? password}) async {
+  Future<void> _signIn(Uri url, {String? password, bool isAsked = false}) async {
     // It makes an account for whoever signs in, which would stay there.
     if (_profile.hasAgeLimit ?? true) {
       throw const SeerrRefused(Refusal.notAllowed);
@@ -413,10 +418,13 @@ class SeerrConnection {
     final guest = SeerrClient(transport: _transport, baseUrl: url);
     if (password != null) {
       await guest.signInByPassword(name: _profile.user.value?.name ?? _account.userName, password: password);
-    } else if (await _own.canApproveDevices()) {
-      await guest.signInByCode((code) async => await _own.approveDevice(code) == CodeAnswer.approved);
-    } else {
+    } else if (!await _own.canApproveDevices()) {
       throw const SeerrRefused(Refusal.quickConnectOff);
+    } else if (!isAsked && !_isSafe(url)) {
+      // Only now that the server has answered is it certain where this device is.
+      throw const SeerrRefused(Refusal.signedOut);
+    } else {
+      await guest.signInByCode((code) async => await _own.approveDevice(code) == CodeAnswer.approved);
     }
 
     final me = await guest.getMe();
