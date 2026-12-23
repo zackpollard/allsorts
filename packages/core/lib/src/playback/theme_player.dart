@@ -258,7 +258,7 @@ class ThemePlayer {
   /// A player that cannot do this plays at the volume of the device.
   Future<void> _applyVolume(PlayerSession session) async {
     try {
-      await session.setVolume(_volume);
+      await session.setVolume(_volume * _queue.playback.volume.value.factor);
     } on PlayerException catch (error) {
       _logger.debug('Volume stays as it is: $error');
     }

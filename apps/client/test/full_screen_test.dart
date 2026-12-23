@@ -3,7 +3,6 @@ import 'package:client/platform/linux/linux_full_screen.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';

@@ -96,7 +96,6 @@ class _Controls extends StatefulWidget {
 }
 
 class _ControlsState extends State<_Controls> {
-  static const _volumeStep = 5;
   static const _pictureWidth = 220.0;
   static const _posterRatio = 2 / 3;
   static const _rowHeight = 62.0;
@@ -211,8 +210,8 @@ class _ControlsState extends State<_Controls> {
     _button(t('next'), AppIcons.next, _remote.next),
     _button(t('stop'), AppIcons.stop, _remote.stop),
     if (_remote.can(GeneralCommandType.setVolume)) ...[
-      _button(t('volume_down'), AppIcons.quieter, () => _remote.changeVolume(-_volumeStep)),
-      _button(t('volume_up'), AppIcons.volume, () => _remote.changeVolume(_volumeStep)),
+      _button(t('volume_down'), AppIcons.quieter, () => _remote.changeVolume(-volumeStep)),
+      _button(t('volume_up'), AppIcons.volume, () => _remote.changeVolume(volumeStep)),
     ],
     if (_remote.can(GeneralCommandType.mute))
       _button(t('mute'), AppIcons.muted, _remote.toggleMute, isOn: _remote.playState.isMuted ?? false),

@@ -100,6 +100,12 @@ const idsPerRequest = 100;
 const minimumResumePosition = Duration(seconds: 10);
 const progressReportInterval = Duration(seconds: 10);
 
+/// How much louder or quieter one press makes it, in percent.
+const volumeStep = 5;
+
+/// How long after the last turn of a wheel the new volume is kept, and told to the server.
+const volumeRest = Duration(milliseconds: 500);
+
 /// How long the picture may stand still before the quality is lowered.
 const stallLimit = Duration(seconds: 15);
 

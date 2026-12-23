@@ -102,6 +102,7 @@ class QueuePlayer {
     queue.state.listen(_onQueue);
     isUnnoted.listen((_) => playback.report());
     person.loudness.listen((_) => unawaited(_applyLoudness()));
+    playback.volume.value = PlaybackVolume(level: _ownLevel);
     _stopListening = device.maxMusicBitrate.listen(_onMusicQuality);
   }
 
@@ -130,6 +131,11 @@ class QueuePlayer {
 
   /// What was on when playing last stopped.
   final lastPlayed = Observable<LastPlayed?>(null);
+
+  /// What someone chose with [setLevel]. A level that a phone sets ends with what plays, because whoever has only the
+  /// TV's own remote could not undo it.
+  late int _ownLevel = _device.volume.value.clamp(0, PlaybackVolume.highest);
+  Timer? _volumeRest;
 
   /// Of the version that plays.
   final chapters = Observable<List<Chapter>>(const []);
@@ -195,6 +201,8 @@ class QueuePlayer {
   int _brokenSongs = 0;
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
+
+  bool get hasVideo => !isIdle && !(state.value.item?.isHeard ?? false);
 
   /// Nothing is open any more to pause or to move around in.
   bool get _isOver => state.value.phase == QueuePhase.upNext || hasFailed;
@@ -673,7 +681,30 @@ class QueuePlayer {
     return _end();
   }
 
+  /// How loud everything here plays from now on, also after the next start.
+  void setLevel(int level) {
+    _ownLevel = level.clamp(0, PlaybackVolume.highest);
+    _turnVolume(PlaybackVolume(level: _ownLevel));
+  }
+
+  /// Until playing stops, or [setLevel].
+  void toggleMute() {
+    final PlaybackVolume(:level, :isMuted) = playback.volume.value;
+    _turnVolume(PlaybackVolume(level: level, isMuted: !isMuted));
+  }
+
+  void _turnVolume(PlaybackVolume next) {
+    unawaited(playback.turnVolume(next));
+    _volumeRest?.cancel();
+    _volumeRest = Timer(volumeRest, () {
+      _device.volume.value = _ownLevel;
+      unawaited(playback.setVolume(playback.volume.value));
+    });
+  }
+
   Future<void> _end() async {
+    _volumeRest?.cancel();
+    _device.volume.value = _ownLevel;
     lastPlayed.value = _findLastPlayed() ?? lastPlayed.value;
     sleep.forgetPast();
     _attempt++;
@@ -683,8 +714,7 @@ class QueuePlayer {
     queue.clear();
     _wholeIds.clear();
     await playback.stop();
-    // Someone with only the TV's own remote could not undo what a phone did to the sound.
-    playback.volume.value = const PlaybackVolume();
+    playback.volume.value = PlaybackVolume(level: _ownLevel);
   }
 
   LastPlayed? _findLastPlayed() {

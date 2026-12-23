@@ -120,7 +120,7 @@ class _SessionHostState extends State<SessionHost> {
 
   bool get _goesOn => switch (_platform.whileHidden) {
     WhileHidden.nothing => false,
-    WhileHidden.music => !_player.isIdle && !_isVideo,
+    WhileHidden.music => !_player.isIdle && !_player.hasVideo,
     WhileHidden.everything => true,
   };
 
@@ -217,19 +217,17 @@ class _SessionHostState extends State<SessionHost> {
       _ticker ??= Timer.periodic(playbackTick, (_) => unawaited(_player.tick()));
     }
 
-    if (_isVideo && _video == null) {
+    if (_player.hasVideo && _video == null) {
       _show();
-    } else if (!_isVideo && _video != null) {
+    } else if (!_player.hasVideo && _video != null) {
       _hide();
     }
     _stayAwake();
   }
 
-  bool get _isVideo => !_player.isIdle && _player.state.value.item?.mediaType != MediaType.audio;
-
   /// A paused film does not hold the screensaver back, because that is when a picture burns in.
   void _stayAwake() {
-    if (!_player.isMoving || !_isVideo) {
+    if (!_player.isMoving || !_player.hasVideo) {
       return _rest();
     }
 
@@ -307,7 +305,7 @@ class _SessionHostState extends State<SessionHost> {
   /// The screens for what plays ask about the sleep timer themselves. Anywhere else it is only said, once.
   void _onOffer(Offer? offer) {
     final isWarning = offer is SleepOffer;
-    if (isWarning && !_isWarned && !_isVideo && !(_listening?.isCurrent ?? false)) {
+    if (isWarning && !_isWarned && !_player.hasVideo && !(_listening?.isCurrent ?? false)) {
       final time = formatClock(Duration(seconds: offer.secondsLeft));
       ServicesScope.of(context).toasts.show(
         Toast(t('sleep_ends', {'time': time}), title: t('sleep_timer'), icon: AppIcons.sleep, duration: offerTimeout),
@@ -351,8 +349,8 @@ class _SessionHostState extends State<SessionHost> {
       RemoteKey.stop => _player.stop,
       RemoteKey.next => _player.next,
       RemoteKey.previous => _player.previous,
-      RemoteKey.forward when !_isVideo => () => _player.seekBy(_session.profile.skipForwardLength),
-      RemoteKey.rewind when !_isVideo => () => _player.seekBy(-_session.profile.skipBackLength),
+      RemoteKey.forward when !_player.hasVideo => () => _player.seekBy(_session.profile.skipForwardLength),
+      RemoteKey.rewind when !_player.hasVideo => () => _player.seekBy(-_session.profile.skipBackLength),
       _ => null,
     };
     if (action == null) {
