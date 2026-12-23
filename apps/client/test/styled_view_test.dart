@@ -118,6 +118,14 @@ void main() {
       }
     });
 
+    test('shows what is in front of the eye of something that ends behind it', () async {
+      final ink = await _Drawing([
+        r'{\an7\pos(300,200)\org(350,20)\frx60\fscy220\bord0\shad0\p1}m 0 0 l 100 0 100 100 0 100',
+      ]).draw(5000);
+
+      expect(ink?.place, within(distance: 3, from: const Rect.fromLTRB(105, 200, 595, 720)));
+    });
+
     test('shows bold and leaning words also when their font is missing', () async {
       Future<Rect> write(String code) async => (await _Drawing(['{\\an7\\pos(300,200)$code}Hill']).draw(5000))!.place;
 

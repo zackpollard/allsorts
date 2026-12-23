@@ -17,7 +17,7 @@ class StyledGeometry {
   /// What brings a glow as far as other players do.
   static final _glow = 2 / sqrt(log(256));
 
-  /// What is closer to the eye would fill the screen many times over.
+  /// What is closer to the eye lies beside the screen, or would fill it many times over.
   static const _nearest = 1 / 16;
 
   /// What is larger than this, or leans over farther, is no picture any more and takes the engine seconds to draw.
@@ -67,9 +67,38 @@ class StyledGeometry {
     }
 
     final outer = EdgeInsets.symmetric(horizontal: edgeX(pen), vertical: edgeY(pen)).inflateRect(inner);
-    final extent = MatrixUtils.transformRect(matrix, outer).inflate(sigmaOf(pen) * 3 + 2 * dot);
+    final extent = _project(matrix, outer)?.inflate(sigmaOf(pen) * 3 + 2 * dot);
     // Turned away from the eye, even what has no end takes little room.
-    return max(outer.longestSide, extent.longestSide) <= _mostPixels * dot ? extent : null;
+    return extent != null && max(outer.longestSide, extent.longestSide) <= _mostPixels * dot ? extent : null;
+  }
+
+  /// Where [rect] is to be seen, without what is behind the eye. Null when that is all of it.
+  static Rect? _project(Matrix4 matrix, Rect rect) {
+    final Matrix4(:storage) = matrix;
+    double measureDepth(Offset point) => storage[3] * point.dx + storage[7] * point.dy + storage[15];
+    final corners = [rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft];
+    final depths = [...corners.map(measureDepth)];
+    if (depths.every((depth) => depth >= _nearest)) {
+      return MatrixUtils.transformRect(matrix, rect);
+    }
+
+    Rect? all;
+    void take(Offset point) {
+      final place = MatrixUtils.transformPoint(matrix, point) & Size.zero;
+      all = all?.expandToInclude(place) ?? place;
+    }
+
+    for (var i = 0; i < corners.length; i++) {
+      final next = (i + 1) % corners.length;
+      final (depth, nextDepth) = (depths[i], depths[next]);
+      if (depth >= _nearest) {
+        take(corners[i]);
+      }
+      if (depth >= _nearest != nextDepth >= _nearest) {
+        take(Offset.lerp(corners[i], corners[next], (_nearest - depth) / (nextDepth - depth))!);
+      }
+    }
+    return all;
   }
 
   double edgeX(StyledPen pen) => pen.edgeX * stage.canvas.edgeX;
@@ -99,8 +128,8 @@ class StyledGeometry {
     return (x * pen.scaleX, y * pen.scaleY);
   }
 
-  /// From the upper left corner of a segment to its place, turned and leaning as it is. Null when it is behind the eye,
-  /// has no width or height left or leans over so far that nothing can be made out.
+  /// From the upper left corner of a segment to its place, turned and leaning as it is. Null when it has no width or
+  /// height left or leans over so far that nothing can be made out.
   Matrix4? findMatrix(StyledSprite sprite, StyledSegment segment) {
     final pen = segment.pen;
     if (pen.scaleX == 0 || pen.scaleY == 0) {
@@ -140,13 +169,6 @@ class StyledGeometry {
     final ascent = segment.reach.ascent;
     final corner = turn(left, foot - ascent);
     final away = corner[2] + 1;
-    final height = ascent + segment.reach.descent;
-    final farther = across[2] * segment.width;
-    final lower = down[2] * height;
-    if (min(away, min(away + farther, min(away + lower, away + farther + lower))) < _nearest) {
-      return null;
-    }
-
     return Matrix4(
       across[0] + originX * across[2],
       across[1] + originY * across[2],
