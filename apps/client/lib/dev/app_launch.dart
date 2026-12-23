@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../platform/shared/c_library.dart';
 import '../platform/shared/linux_clock.dart';
+import '../platform/windows/process_start.dart';
 
 /// Where the start of the app is counted from.
 enum LaunchPoint {
@@ -29,7 +30,11 @@ const _engineThreads = 'io.';
 const _macFacts = (kind: 3, length: 136, seconds: 120, microseconds: 128);
 
 /// When all this began, by the clock of [Timeline], as far as the device tells.
-Map<LaunchPoint, int> readLaunch() => Platform.isMacOS ? {LaunchPoint.process: ?_readMacStart()} : _readLinuxStarts();
+Map<LaunchPoint, int> readLaunch() => switch (Platform.operatingSystem) {
+  'macos' => {LaunchPoint.process: ?_readMacStart()},
+  'windows' => {LaunchPoint.process: ?_readWindowsStart()},
+  _ => _readLinuxStarts(),
+};
 
 Map<LaunchPoint, int> _readLinuxStarts() {
   final engine = Directory('/proc/self/task').listSync().map((task) => _readStart(task.path, of: _engineThreads));
@@ -69,6 +74,11 @@ int? _readMacStart() {
   int read(int at) => ByteData.sublistView(facts.asTypedList(length)).getUint64(at, Endian.host);
   final start = read(seconds) * Duration.microsecondsPerSecond + read(microseconds);
   return Timeline.now - (DateTime.now().microsecondsSinceEpoch - start);
+}
+
+int? _readWindowsStart() {
+  final start = readProcessStart();
+  return start == null ? null : Timeline.now - DateTime.now().difference(start).inMicroseconds;
 }
 
 /// When the process or thread at [path] began. Null when its name does not start with [of], or it is over.

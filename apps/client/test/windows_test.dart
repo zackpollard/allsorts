@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:client/platform/shared/folder_lock.dart';
 import 'package:client/platform/windows/account_seal.dart';
 import 'package:client/platform/windows/closed_files.dart';
+import 'package:client/platform/windows/process_start.dart';
 import 'package:client/platform/windows/windows_clock.dart';
 import 'package:client/platform/windows/windows_platform.dart';
 import 'package:core/core.dart';
@@ -73,6 +74,12 @@ void main() {
 
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect((sut.uptime - before).inMilliseconds, inInclusiveRange(20, 1000));
+  });
+
+  test('says when it was started', () {
+    final age = DateTime.now().difference(readProcessStart()!);
+
+    expect(age.inMilliseconds, inInclusiveRange(1, const Duration(minutes: 10).inMilliseconds));
   });
 
   test('a folder that another copy uses is refused', () async {
