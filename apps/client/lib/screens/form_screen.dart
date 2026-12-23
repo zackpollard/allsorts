@@ -114,10 +114,7 @@ class _FormScreenState extends State<_FormScreen> {
                   for (final (index, line) in widget.lines.indexed) ..._line(index, line),
                   const SizedBox(height: 26),
                   ButtonRow(
-                    actions: [
-                      RowAction(label: t('done'), onSelect: _finish),
-                      RowAction(label: t('cancel'), onSelect: Navigator.of(context).pop),
-                    ],
+                    actions: [RowAction(label: t('done'), onSelect: _finish)],
                   ),
                 ],
               ),

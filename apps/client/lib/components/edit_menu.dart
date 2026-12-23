@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
@@ -45,6 +46,26 @@ class _EditMenuState extends State<EditMenu> {
   static const _width = 190.0;
 
   int? _pointed;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    super.dispose();
+  }
+
+  /// Whoever goes on with the keyboard is done with it. Esc does nothing else then.
+  static KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      ContextMenuController.removeAny();
+    }
+    return event.logicalKey == LogicalKeyboardKey.escape ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
 
   @override
   Widget build(BuildContext context) => CustomSingleChildLayout(

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
+import '../input/shortcuts.dart';
 import '../theme.dart';
 import 'edit_menu.dart';
 
@@ -72,7 +73,6 @@ class DeskText extends StatefulWidget {
 
   /// Something else shows what is typed. The arrows then go straight past it.
   final bool isUnseen;
-
   final List<TextInputFormatter> formatters;
 
   /// What a password manager can fill in, see [AutofillHints].
@@ -88,6 +88,9 @@ class _DeskTextState extends State<DeskText> {
   /// What someone presses who uses their phone as the remote.
   static final _select = {LogicalKeyboardKey.select, LogicalKeyboardKey.gameButtonA};
   static final _sideways = {LogicalKeyboardKey.arrowLeft: false, LogicalKeyboardKey.arrowRight: true};
+
+  /// Nothing to drag at the ends of what is marked: that is for fingers.
+  static final _noHandles = _NoHandles();
 
   final _ownNode = FocusNode();
   late final _actions = {
@@ -159,11 +162,8 @@ class _DeskTextState extends State<DeskText> {
   /// Leaves letters to the text, before anything around it takes them for a command.
   KeyEventResult _keepLetters(FocusNode _, KeyEvent event) {
     final character = event.character;
-    final keyboard = HardwareKeyboard.instance;
-    // On Windows, Ctrl and Alt together type what is third on a key.
-    final isCommand = keyboard.isMetaPressed || (keyboard.isControlPressed && !keyboard.isAltPressed);
     final isLetter = character != null && character.isNotEmpty && character.codeUnitAt(0) >= 0x20;
-    if (!isLetter || isCommand) {
+    if (!isLetter || isShortcut(event)) {
       return KeyEventResult.ignored;
     }
 
@@ -204,7 +204,7 @@ class _DeskTextState extends State<DeskText> {
     backgroundCursorColor: Palette.textMuted,
     showCursor: !widget.isUnseen,
     selectionColor: widget.isUnseen ? Palette.clear : Palette.marked,
-    selectionControls: _NoHandles(),
+    selectionControls: _noHandles,
     contextMenuBuilder: widget.isUnseen ? null : EditMenu.of,
     rendererIgnoresPointer: true,
     obscureText: widget.isHidden,
@@ -222,7 +222,6 @@ class _DeskTextState extends State<DeskText> {
   );
 }
 
-/// Nothing to drag at the ends of what is marked: that is for fingers.
 class _NoHandles extends EmptyTextSelectionControls with TextSelectionHandleControls {}
 
 /// Moves the cursor where [canMove] says so. Elsewhere the key goes on to what is around the text.

@@ -216,7 +216,17 @@ void main() {
       await mouse.moveTo(const Offset(20, 700));
       await mouse.press();
       expect(find.text('Paste'), findsNothing);
+
+      await mouse.moveTo(start);
+      await mouse.press(button: kSecondaryButton);
+      await ctx.press([LogicalKeyboardKey.escape]);
+      expect(find.text('Paste'), findsNothing);
       expect(DeskText.inUse, isNotNull);
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await ctx.settleMessages();
+      await ctx.settle();
+      expect(DeskText.inUse, isNull);
+      expect(find.byType(ConnectScreen), findsOneWidget);
       await ctx.finish();
     });
   });
