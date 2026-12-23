@@ -5,10 +5,12 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'test_mouse.dart';
 
 const _silence = ServerUnreachable('');
 const _moved = DiscoveredServer(id: 's1', name: 'Home', address: 'http://10.0.0.9:8096');
@@ -454,6 +456,58 @@ void main() {
           await ctx.finish();
         });
       }
+    });
+  });
+
+  group('Quick Connect at a desk', () {
+    const page = 'http://films:8096/web/#/quickconnect?code=482913';
+
+    Future<TestContext> startAtDesk(WidgetTester tester, [Map<String, Object?> answers = const {}]) async {
+      final ctx = TestContext(tester, {
+        'GET /System/Info/Public': _newInfo(),
+        'GET /QuickConnect/Enabled': true,
+        'POST /QuickConnect/Initiate': {'Code': '482913', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': {'Authenticated': false},
+        'GET /Users/Public': [
+          {'Id': 'u1', 'Name': 'Zed'},
+        ],
+        ...answers,
+      });
+      ctx.platform.otherApps = FakeApps();
+      await ctx.start(isSignedIn: false, window: const Size(1280, 800));
+      await ctx.press([select]);
+      await ctx.enter('films');
+      return ctx;
+    }
+
+    testWidgets('goes on in the browser', (tester) async {
+      final ctx = await startAtDesk(tester);
+      expect(ctx.isHighlighted('Zed'), isTrue);
+      await ctx.shoot('desk_sign_in');
+
+      await ctx.press([left]);
+      expect(ctx.isHighlighted('Open in your browser'), isTrue);
+      await ctx.press([select]);
+      expect('${ctx.platform.otherApps!.opened.single}', page);
+
+      await ctx.press([right]);
+      expect(ctx.isHighlighted('Zed'), isTrue);
+      ctx.platform.otherApps!.canOpen = false;
+      await TestMouse(ctx).click(find.text('Open in your browser'));
+      expect(find.text(page), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leads back to the list when the server no longer offers it', (tester) async {
+      final ctx = await startAtDesk(tester);
+      await ctx.press([left]);
+
+      ctx.server.answers['GET /QuickConnect/Connect'] = 500;
+      await ctx.settle(const Duration(seconds: 10));
+
+      expect(find.text('Open in your browser'), findsNothing);
+      expect(ctx.isHighlighted('Zed'), isTrue);
+      await ctx.finish();
     });
   });
 }

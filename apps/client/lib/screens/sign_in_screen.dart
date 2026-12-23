@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/avatar.dart';
+import '../components/button_row.dart';
 import '../components/dialog.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
@@ -13,6 +14,7 @@ import '../components/spinner.dart';
 import '../components/stay_awake.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'form_screen.dart';
@@ -41,6 +43,11 @@ class _SignInScreenState extends State<SignInScreen> {
     client: _services.createClient(_route),
     accounts: _services.accounts,
   );
+
+  /// Null where people have no browser at hand.
+  late final OtherApps? _browser = _services.platform.isAtDesk ? _services.platform.otherApps : null;
+  final _browserButton = FocusNode();
+  final _list = FocusNode();
   late List<UserDto> _people = [?_returning];
   String? _code;
   bool _hasCode = true;
@@ -65,6 +72,8 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   void dispose() {
     _signIn.cancel();
+    _browserButton.dispose();
+    _list.dispose();
     // Nothing of a server that nobody here is on stays on the device, not even who is on it.
     if (_services.accounts.addressesOf(widget.server.id) == null) {
       unawaited(_services.pictures.removeServer(widget.server.id));
@@ -86,8 +95,17 @@ class _SignInScreenState extends State<SignInScreen> {
     } on Exception catch (error, stack) {
       _services.logger.error('Quick Connect failed', error, stack);
       if (mounted) {
+        if (_browserButton.hasFocus) {
+          _list.requestFocus();
+        }
         setState(() => _hasCode = false);
       }
+    }
+  }
+
+  Future<void> _openBrowser(Uri page) async {
+    if (!await _browser!.open(page) && mounted) {
+      await tell(context, title: t('sign_in_no_browser'), detail: '$page');
     }
   }
 
@@ -238,6 +256,18 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  bool _onPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.left when _list.hasFocus && _browserButton.context != null:
+        _browserButton.requestFocus();
+      case RemoteKey.right when _browserButton.hasFocus:
+        _list.requestFocus();
+      case _:
+        return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
@@ -249,14 +279,21 @@ class _SignInScreenState extends State<SignInScreen> {
           Text(t('sign_in_title', {'server': widget.server.name}), style: TextStyles.display),
           const SizedBox(height: 44),
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_hasCode) ...[Expanded(flex: 6, child: StayAwake(child: _codePanel())), const SizedBox(width: 70)],
-                // Keeps its focus when the code beside it goes away.
-                Expanded(key: const ValueKey('people'), flex: 5, child: _peoplePanel()),
-                if (!_hasCode) const Spacer(flex: 4),
-              ],
+            child: RemoteArea(
+              canFocus: false,
+              onPress: _onPress,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_hasCode) ...[
+                    Expanded(flex: 6, child: StayAwake(child: _codePanel())),
+                    const SizedBox(width: 70),
+                  ],
+                  // Keeps its focus when the code beside it goes away.
+                  Expanded(key: const ValueKey('people'), flex: 5, child: _peoplePanel()),
+                  if (!_hasCode) const Spacer(flex: 4),
+                ],
+              ),
             ),
           ),
           if (_notice.isNotEmpty)
@@ -269,6 +306,8 @@ class _SignInScreenState extends State<SignInScreen> {
     ),
   );
 
+  Uri _pageFor(String code) => Uri.parse('${widget.server.baseUrl}/web/#/quickconnect?code=$code');
+
   Widget _codePanel() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -277,6 +316,20 @@ class _SignInScreenState extends State<SignInScreen> {
       if (_code case final String code) ...[
         Text(_group(code), style: TextStyles.code.copyWith(color: Palette.accent)),
         const SizedBox(height: 26),
+        if (_browser != null) ...[
+          ButtonRow(
+            focusNode: _browserButton,
+            isOpenEnded: true,
+            actions: [
+              RowAction(
+                label: t('sign_in_browser'),
+                icon: AppIcons.world,
+                onSelect: () => unawaited(_openBrowser(_pageFor(code))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 26),
+        ],
         // The number is what everybody needs. In the largest size this makes way for it.
         Flexible(
           child: FittedBox(
@@ -288,7 +341,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 28,
                 children: [
-                  QrView('${widget.server.baseUrl}/web/#/quickconnect?code=$code', size: 230),
+                  QrView('${_pageFor(code)}', size: 230),
                   Expanded(
                     child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
                   ),
@@ -323,6 +376,7 @@ class _SignInScreenState extends State<SignInScreen> {
         ),
       Expanded(
         child: OptionList<Future<void> Function()>(
+          focusNode: _list,
           isAutofocused: true,
           onSelect: (option) => unawaited(option.value()),
           options: [
