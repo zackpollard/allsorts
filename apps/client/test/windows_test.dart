@@ -1,0 +1,100 @@
+@TestOn('windows')
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:client/platform/shared/folder_lock.dart';
+import 'package:client/platform/windows/account_seal.dart';
+import 'package:client/platform/windows/closed_files.dart';
+import 'package:client/platform/windows/windows_clock.dart';
+import 'package:client/platform/windows/windows_platform.dart';
+import 'package:core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+import 'pretend_computer.dart';
+
+/// `tool/build_windows.ps1` runs these on a computer with Windows. Anywhere else there is nothing to ask.
+void main() {
+  /// Who may do something with [entity], and whether that comes from the folder around it, as Windows writes it.
+  Future<List<String>> readRules(FileSystemEntity entity) async {
+    final answer = await Process.run('icacls', [entity.path]);
+    final lines = '${answer.stdout}'.replaceFirst(entity.path, '').split('\n').map((line) => line.trim());
+    return lines.takeWhile((line) => line.isNotEmpty).toList();
+  }
+
+  group('closeToOthers', () {
+    late Directory home;
+    setUp(() => home = Directory.systemTemp.createTempSync('closed'));
+    tearDown(() => home.deleteSync(recursive: true));
+
+    test('leaves only the account itself and the system in, whatever goes for the folder around it', () async {
+      final file = File('${home.path}/settings.json')..writeAsStringSync('{}');
+      expect(await readRules(file), contains(contains('(I)')), reason: 'open to whoever may read the folder around it');
+
+      expect([closeToOthers(home), closeToOthers(file)], [true, true]);
+
+      for (final entity in [home, file]) {
+        final rules = await readRules(entity);
+        expect(rules, hasLength(2), reason: '$rules');
+        expect(rules, everyElement(isNot(contains('(I)'))));
+        expect(rules.where((rule) => rule.contains(Platform.environment['USERNAME']!)), hasLength(1));
+      }
+      expect(await readRules(File('${home.path}/new')..createSync()), hasLength(2));
+    });
+
+    test('says when that cannot be', () {
+      expect(closeToOthers(File('${home.path}/gone')), isFalse);
+    });
+  });
+
+  group('accountSeal', () {
+    test('has something else on the disk than what was written, and gives that back', () {
+      final sealed = accountSeal.encode(utf8.encode('a sign-in'));
+
+      expect(latin1.decode(sealed), isNot(contains('a sign-in')));
+      expect(utf8.decode(accountSeal.decode(sealed)), 'a sign-in');
+    });
+
+    test('gives back what Windows never sealed as it is', () {
+      expect(accountSeal.decode(utf8.encode('{"a":"1"}')), utf8.encode('{"a":"1"}'));
+    });
+  });
+
+  test('the clock counts how long the computer has been on, finely enough for a picture', () async {
+    final sut = WindowsClock();
+    final before = sut.uptime;
+    expect(before, greaterThan(Duration.zero));
+
+    final watch = Stopwatch()..start();
+    while (sut.uptime == before) {}
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 1)));
+
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect((sut.uptime - before).inMilliseconds, inInclusiveRange(20, 1000));
+  });
+
+  test('a folder that another copy uses is refused', () async {
+    final computer = PretendComputer();
+    final other = await File('${computer.home.path}/lock').open(mode: FileMode.write);
+    await other.lock();
+
+    await expectLater(lockFolder(computer.home), throwsStateError);
+    await other.close();
+
+    await expectLater(lockFolder(computer.home), completes);
+  });
+
+  test('keeps sign-ins sealed, and says that nothing plays yet', () async {
+    final computer = PretendComputer();
+    final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient());
+
+    await sut.store.write('token', 'secret');
+
+    final kept = File('${computer.home.path}/data/app/settings.json').readAsBytesSync();
+    expect(latin1.decode(kept), isNot(contains('secret')));
+    expect(sut.deviceName, isNotEmpty);
+    await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
+  });
+}

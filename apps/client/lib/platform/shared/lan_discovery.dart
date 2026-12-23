@@ -72,3 +72,11 @@ class LanDiscovery implements ServerDiscovery {
     }
   }
 }
+
+/// Finds nobody, for development versions where the system asks its owner about every app that looks around at home.
+class NoDiscovery implements ServerDiscovery {
+  const NoDiscovery();
+
+  @override
+  Stream<DiscoveredServer> search() => const Stream.empty();
+}

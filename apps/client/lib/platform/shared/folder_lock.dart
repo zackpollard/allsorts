@@ -1,7 +1,10 @@
 import 'dart:io';
 
-/// The answers of the system when someone else has the lock. Any other means that this disk has no locks.
-const _takenCodes = {11, 13};
+import 'package:flutter/foundation.dart';
+
+/// The answers of the system when someone else has the lock: two on Linux and a Mac, and the last one on Windows. Any
+/// other means that this disk has no locks.
+const _takenCodes = {11, 13, 33};
 
 /// Stays open for as long as the app runs, because the lock ends with it.
 final _held = <RandomAccessFile>[];
@@ -19,4 +22,13 @@ Future<void> lockFolder(Directory folder) async {
       throw StateError('It is open already');
     }
   }
+}
+
+/// What otherwise only the end of the app does. Windows removes no folder with a file that is open.
+@visibleForTesting
+void unlockFolders() {
+  for (final file in _held) {
+    file.closeSync();
+  }
+  _held.clear();
 }

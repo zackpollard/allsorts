@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:client/platform/shared/computer.dart';
+import 'package:client/platform/shared/folder_lock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,6 +12,7 @@ class PretendComputer {
       ..setMockMethodCallHandler(Computer.channel, _answer);
     addTearDown(() {
       messenger.setMockMethodCallHandler(Computer.channel, null);
+      unlockFolders();
       home.deleteSync(recursive: true);
     });
   }
