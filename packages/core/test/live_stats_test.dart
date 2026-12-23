@@ -166,7 +166,7 @@ void main() {
       expect((ctx.sut.samples.value.length, ctx.last.behindLive), (1, null));
     });
 
-    test('has nothing to tell about a video that is not growing', () async {
+    test('has nothing to tell when nothing is on', () async {
       final ctx = _Context();
       await ctx.start();
       ctx.view = (videoId: null, session: null, jumps: 0);
@@ -584,8 +584,8 @@ void main() {
       ],
     });
 
-    Future<void> look(playback.TestContext ctx, {int received = 0}) async {
-      ctx.player.current.arrival = (received: received, buffered: null);
+    Future<void> look(playback.TestContext ctx, {int received = 0, Duration? buffered}) async {
+      ctx.player.current.arrival = (received: received, buffered: buffered);
       await ctx.advance(liveStatsRefresh);
       await ctx.sut.liveStats.measure();
       await ctx.settle();
@@ -622,13 +622,27 @@ void main() {
       expect((last.incoming, last.behindLive, last.bitrate), (8000000, null, null));
     });
 
-    test('has nothing to tell about a film', () async {
+    test('tells how a film comes in, and what the player has of it', () async {
       final ctx = playback.TestContext();
       await ctx.sut.start(ctx.item);
+      await look(ctx);
 
+      await look(ctx, received: 1000000, buffered: const Duration(seconds: 21));
+
+      final last = ctx.sut.liveStats.samples.value.last;
+      expect((last.incoming, last.buffered), (8000000, const Duration(seconds: 21)));
+      expect((last.behindLive, last.bitrate), (null, null));
+    });
+
+    test('asks nothing of the server about a film', () async {
+      final relay = FakeRelay();
+      final ctx = playback.TestContext(relay: relay);
+      await ctx.sut.start(ctx.item);
+
+      await look(ctx);
       await look(ctx, received: 1000000);
 
-      expect(ctx.sut.liveStats.samples.value, isEmpty);
+      expect([...relay.reads, ...relay.weighed], isEmpty);
     });
 
     test('asks nothing of the server unless someone looks', () async {

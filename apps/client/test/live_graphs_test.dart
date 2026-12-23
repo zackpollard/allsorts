@@ -185,18 +185,31 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('has no graphs for a film', (tester) async {
+    testWidgets('shows how a film comes in and what the player has of it, and nothing about live', (tester) async {
       final ctx = await open(
         tester,
         relay: FakeRelay(),
         type: BaseItemKind.movie,
-        source: const {'Id': 'live', 'Container': 'mkv', 'SupportsDirectPlay': true, 'RunTimeTicks': 36000000000},
+        source: const {
+          'Id': 'live',
+          'Container': 'mkv',
+          'Bitrate': 26000000,
+          'SupportsDirectPlay': true,
+          'RunTimeTicks': 36000000000,
+        },
       );
 
-      await pass(ctx, bytes: 1000000, buffered: 8);
-      await pass(ctx, bytes: 1000000, buffered: 8);
+      for (var second = 0; second < 15; second++) {
+        await pass(ctx, bytes: 3012500, buffered: 21.3);
+      }
 
-      expect(find.byType(LiveGraph), findsNothing);
+      expect(textIn('Coming in'), findsOneWidget);
+      expect(textIn('24.1 Mbps'), findsOneWidget);
+      expect(textIn('Buffer'), findsOneWidget);
+      expect(textIn('21.3 s'), findsOneWidget);
+      expect(textIn('Behind live'), findsNothing);
+      expect(find.byType(LiveGraph), findsNWidgets(2));
+      expect(find.textContaining('26 Mbps'), findsOneWidget);
       await ctx.finish();
     });
 

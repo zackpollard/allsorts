@@ -206,13 +206,10 @@ class Playback {
   /// Whether the screen is in HDR for this video. White is then far brighter than anywhere else in the app.
   final isInHdr = Observable(false);
 
-  /// How a channel or a running recording comes in, for someone who looks.
+  /// How the video comes in, for someone who looks.
   late final liveStats = LiveStats(
-    find: () => (
-      videoId: state.value.isGrowing ? state.value.item?.id : null,
-      session: _isStarted ? _session : null,
-      jumps: isSeeking.value ? null : _seeks,
-    ),
+    find: () =>
+        (videoId: state.value.item?.id, session: _isStarted ? _session : null, jumps: isSeeking.value ? null : _seeks),
     relay: _relay,
     now: _now,
   );

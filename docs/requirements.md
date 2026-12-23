@@ -130,17 +130,14 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 ### LTV-7: see why a channel stops
 
-- The playback information of a channel or a running recording shows how much is coming in, how far the picture is behind live, and how much is in the buffer. Each is a number with one decimal and a graph of the last minute, new once a second.
+- The playback information of a channel or a running recording shows what it shows of every video, see PLY-14, and between the two how far the picture is behind live.
 - "Behind live" goes from the picture to the newest there is on the server. For a healthy channel it stays the same. It shrinks when the channel reaches the server too slowly. When only the way from the server to the device is too slow, the buffer shrinks alone.
 - The newest there is on the server is the end of the last piece in its list, plus the time since that piece came. A piece came when it was due, as long after the one before as it is itself, unless the list shows otherwise. The list is read every 2 seconds.
 - The server never shortens that list. Reading all of it every 2 seconds takes more than 1 Mbps after three hours, from the very line that is looked at. So the client reads only what is new, with a `Range` from its last entry on, out of the file behind the list. For the piece `hls/<id>/<id>7.ts` that is `hls/<id>/<id>.m3u8`. It reads all of the list only where that does not work, or where the answer does not begin with that entry.
 - A channel lags when its list has grown by a whole piece less than the clock went on, over about the last 30 seconds. Then only what is in the list counts, so "Behind live" goes down to nothing together with the buffer. Some channels bring several pieces at once and then none for a while. They lag only when they lack more than that, or more than 10 seconds.
-- "Coming in" is an average, because pieces come one at a time with nothing in between. It goes from the moment a piece began to come to the moment another did, at least 12 seconds apart, so that it stays the same whatever the length of the pieces. A piece begins after a second in which less than a quarter of the usual came. When the next one is later than any of those before, the average goes on to now, and falls to nothing when nothing comes. A jump, another channel or a player that was opened again starts it afresh, without a leap.
 - The server only guesses the bitrate of a channel. The client learns the size of each new piece by asking for its first byte, and shows the real bitrate of the last half minute instead.
-- What is unknown for a while is a gap in the graph. So is any time longer than 3 seconds in which the information was closed, and "Coming in" starts afresh after it. What a device never says is left out.
-- While the information is closed, nothing is measured and nothing more is asked of the server.
 
-**Check:** open the information on a channel, pause for 15 seconds, and carry on for a minute: "Behind live" stays the same to within a second. Slow the channel down to a quarter on its way to the server: "Behind live" and the buffer both shrink, down to nothing when the picture stops. Put that right, and slow down the device instead: only the buffer shrinks, until the picture stops. Jump back, and see a gap instead of a leap. Open the information on a film, and see no graphs.
+**Check:** open the information on a channel, pause for 15 seconds, and carry on for a minute: "Behind live" stays the same to within a second. Slow the channel down to a quarter on its way to the server: "Behind live" and the buffer both shrink, down to nothing when the picture stops. Put that right, and slow down the device instead: only the buffer shrinks, until the picture stops. Jump back, and see a gap instead of a leap.
 
 ### How to rewind where the player cannot
 
@@ -322,6 +319,16 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A theme song is over then and does not come back.
 
 **Check:** on a phone or an Android TV, play a film and a song, and for each take a call and end it, start music in another app, and pull out the headphones. Do the first again and press Pause during the call, and once more and press Play. Each time look at the dashboard of the server: it says paused while it is. Wait a minute before going on: the video is not opened again. With music, open the screen of the call so that it hides the app, and come back after the call, and once more during it. Pull out the headphones, leave the app for a minute and come back: it stays silent.
+
+### PLY-15: see why a video stops
+
+- The playback information of every video shows how much is coming in and how much is in the buffer: films and episodes, as the original file or converted, recordings and channels. Each is a number with one decimal and a graph of the last minute, new once a second.
+- The buffer is the video that has reached the device and was not shown yet. It shrinks when the way from the server to the device is too slow for the video, and is empty when the picture stops. As long as it is full, no more comes in than the video needs, however fast the connection is.
+- "Coming in" is an average, because pieces come one at a time with nothing in between. It goes from the moment a piece began to come to the moment another did, at least 12 seconds apart, so that it stays the same whatever the length of the pieces. A piece begins after a second in which less than a quarter of the usual came. When the next one is later than any of those before, the average goes on to now, and falls to nothing when nothing comes. A jump, another channel or a player that was opened again starts it afresh, without a leap.
+- What is unknown for a while is a gap in the graph. So is any time longer than 3 seconds in which the information was closed, and "Coming in" starts afresh after it. What a device never says, and nobody can work out, is left out.
+- While the information is closed, nothing is measured and nothing more is asked of the server.
+
+**Check:** open the information on a large film: the buffer stays about the same, and "Coming in" is about the bitrate of the file. Slow the connection down to half of that: the buffer shrinks by about half a second each second, and the picture stops when nothing is left. Put it right, and see the buffer grow again. Jump, and see a gap instead of a leap. Do the same with a film that the server converts.
 
 ## Music
 

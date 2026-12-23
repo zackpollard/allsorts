@@ -8,7 +8,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
 
-/// How a channel or a running recording comes in: numbers for a glance, and a graph of the last minute beside each.
+/// How a video comes in: numbers for a glance, and a graph of the last minute beside each.
 /// Leaves out what this device or the server never said.
 class LiveGraphs extends StatelessWidget {
   const LiveGraphs({super.key, required this.stats, required this.labelWidth});

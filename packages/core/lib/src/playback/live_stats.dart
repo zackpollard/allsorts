@@ -8,7 +8,7 @@ import 'growing_list.dart';
 import 'growing_session.dart';
 import 'player.dart';
 
-/// One look at a channel or a running recording. What is unknown is null.
+/// One look at how a video comes in. What is unknown is null.
 class LiveSample {
   const LiveSample({
     required this.at,
@@ -27,20 +27,21 @@ class LiveSample {
   /// The same over some [incomingSpan], for people to read. Unknown for the first moments after a new start.
   final int? averageIncoming;
 
-  /// Bits per second the video really has, from the sizes and lengths of its newest pieces.
+  /// Bits per second a video that is still being made really has, from the sizes and lengths of its newest pieces.
   final int? bitrate;
 
-  /// From the picture on screen to the newest there is on the server.
+  /// From the picture on screen to the newest there is on the server, of a video that is still being made.
   final Duration? behindLive;
   final Duration? buffered;
 }
 
-/// What is on at the moment of a look. [videoId] is null for a video that is not growing, and [jumps] while the
-/// player is on its way to another place.
+/// What is on at the moment of a look. [videoId] is null when nothing is, and [jumps] while the player is on its way to
+/// another place.
 typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps});
 
-/// Follows how a channel or a running recording comes in, for someone who wants to know why it stops. Where the
-/// server gets too little of it, the way to live shrinks. Where only this device does, the buffer shrinks alone.
+/// Follows how a video comes in, for someone who wants to know why it stops. Where too little reaches this device, the
+/// buffer shrinks. Of a channel or a running recording the server itself can get too little: then the way to live
+/// shrinks as well.
 ///
 /// Costs nothing until someone calls [measure], about every [liveStatsRefresh].
 class LiveStats {
@@ -53,7 +54,7 @@ class LiveStats {
   final PlaylistRelay? _relay;
   final DateTime Function() _now;
 
-  /// The last [liveStatsWindow] of looks, oldest first. Empty for a video that is not growing.
+  /// The last [liveStatsWindow] of looks, oldest first. Empty when nothing is on.
   final samples = Observable<List<LiveSample>>(const []);
 
   String? _videoId;
