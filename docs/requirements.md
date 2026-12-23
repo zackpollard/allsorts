@@ -568,7 +568,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### TTL-8: trailers
 
 - The page of a title has a button for its trailer. It plays the one on the server, if there is one.
-- Otherwise it opens the first one on YouTube, in the YouTube app of the device or else in its browser. Nothing goes there before someone presses the button. When nothing opens, the client shows a short address to type on a phone.
+- Otherwise it opens the first one on YouTube, in the YouTube app of the device or else in its browser. Android TV has the app only. Nothing goes there before someone presses the button. When nothing opens, the client shows a short address to type on a phone.
 - On a device where the client cannot open other apps there is no button, only the address in what the page has to say about the title.
 - Whoever comes back from such a trailer within 15 minutes is not asked for a PIN, or who is watching. When nothing opened, going away counts as usual (PPL-1).
 

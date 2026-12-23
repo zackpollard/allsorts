@@ -3,6 +3,11 @@
     <!-- Made for TVs, and nothing here keeps it off anything else. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <!-- For trailers. Android 11 and newer hide all other apps. -->
+    <queries>
+        <package android:name="com.google.android.youtube.tv"/>
+        <package android:name="com.google.android.youtube"/>
+    </queries>
     <!-- What is kept here signs people in, so it is copied to nowhere: neither to the cloud nor to the next device, which
          newer versions ask about separately. Plain http is allowed because most servers at home have nothing else. -->
     <application

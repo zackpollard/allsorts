@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 
 /// What a device says about itself.
@@ -12,7 +13,8 @@ class AndroidFacts {
       build = description['build']! as String,
       memory = description['memory']! as int,
       data = description['data']! as String,
-      cache = description['cache']! as String;
+      cache = description['cache']! as String,
+      hasYouTube = description['hasYouTube']! as bool;
 
   /// As its owner calls it, or else its maker does. Some makers have themselves in the name of the model.
   final String name;
@@ -31,6 +33,8 @@ class AndroidFacts {
   final String data;
   final String cache;
 
+  final bool hasYouTube;
+
   static String _choose({required String? given, required String maker, required String model}) {
     if (given != null && given.trim().isNotEmpty) {
       return given.trim();
@@ -41,7 +45,7 @@ class AndroidFacts {
 }
 
 /// The device, reached through `Device.kt`.
-class AndroidDevice {
+class AndroidDevice implements OtherApps {
   const AndroidDevice();
 
   static const _channel = MethodChannel('client/device');
@@ -50,4 +54,8 @@ class AndroidDevice {
       AndroidFacts.of((await _channel.invokeMapMethod<String, Object?>('describe'))!);
 
   Future<void> keepScreenOn({required bool isOn}) => _channel.invokeMethod<void>('keepScreenOn', isOn);
+
+  /// In the YouTube app, which knows its own pages only.
+  @override
+  Future<bool> open(Uri page) async => (await _channel.invokeMethod<bool>('open', '$page'))!;
 }

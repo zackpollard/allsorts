@@ -14,6 +14,15 @@ void main() {
     expect(findAll('<uses-permission[^>]* android:name="([^"]+)"', manifest), ['android.permission.INTERNET']);
   });
 
+  test('asks Android about no other app than those it opens', () {
+    final named = findAll('<package android:name="([^"]+)"', manifest);
+    final opened = RegExp(
+      r'YOUTUBE = listOf\((.*)\)',
+    ).firstMatch(File('android/app/src/main/kotlin/io/github/zackpollard/allsorts/Device.kt').readAsStringSync())![1]!;
+
+    expect(named, findAll('"([^"]+)"', opened));
+  });
+
   test('is in the start menu of a TV and of anything else, and needs no touchscreen', () {
     expect(findAll('<category android:name="([^"]+)"', manifest), [
       'android.intent.category.LAUNCHER',

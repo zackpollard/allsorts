@@ -96,7 +96,7 @@ class AndroidPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  OtherApps? get otherApps => null;
+  OtherApps? get otherApps => _facts.hasYouTube ? _device : null;
 
   @override
   final MediaControls mediaControls = AndroidControls();

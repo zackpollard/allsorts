@@ -26,10 +26,15 @@ void main() {
       'memory': 3 << 30,
       'data': '${home.path}/no_backup',
       'cache': '${home.path}/cache',
+      'hasYouTube': true,
     };
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      return call.method == 'describe' ? description : null;
+      return switch (call.method) {
+        'describe' => description,
+        'open' => call.arguments == 'https://www.youtube.com/watch?v=known',
+        _ => null,
+      };
     });
   });
   tearDown(() {
@@ -83,6 +88,20 @@ void main() {
       ('keepScreenOn', true),
       ('keepScreenOn', false),
     ]);
+  });
+
+  for (final (id, isOpen) in [('known', true), ('other', false)]) {
+    test('says that the YouTube app ${isOpen ? 'opened' : 'did not open'}', () async {
+      final sut = await load();
+
+      expect(await sut.otherApps!.open(YouTubeVideo(id).page), isOpen);
+    });
+  }
+
+  test('opens nothing without the YouTube app', () async {
+    description['hasYouTube'] = false;
+
+    expect((await load()).otherApps, isNull);
   });
 
   test('plays nothing yet, and says so', () async {
