@@ -319,19 +319,18 @@ class StyledBrush {
     }
   }
 
-  static StyledLetters _pick(StyledLetters letters, String part, {double? spacing}) => (
+  static StyledLetters _pick(StyledLetters letters, String part, {double? spacing, bool? isRightToLeft}) => (
     text: part,
     face: letters.face,
     weight: letters.weight,
     spacing: spacing ?? letters.spacing,
     hasKerning: letters.hasKerning,
-    isRightToLeft: letters.isRightToLeft,
+    isRightToLeft: isRightToLeft ?? letters.isRightToLeft,
     isUpright: letters.isUpright,
   );
 
   /// From where the canvas is, on its foot. [index] is its place among the texts of the segment.
   void _drawText(StyledSegment segment, StyledLetters letters, {int index = 0, required int color, double? stroke}) {
-    final paragraph = _scribe.write(letters, color: color, stroke: stroke);
     _canvas.save();
     if (segment.isLeaning) {
       _canvas.skew(-(letters.face?.isPostScript ?? false ? _postScriptLean : _lean), 0);
@@ -339,18 +338,18 @@ class StyledBrush {
     if (segment.isThickened) {
       _canvas.translate(_thickening / 2, -_thickening / 2);
     }
-    for (final (letters: part, :left) in _parts[(segment, index)] ??= _findParts(segment, letters, paragraph)) {
-      _canvas.drawParagraph(
-        _scribe.write(part, color: color, stroke: stroke),
-        Offset(left, -paragraph.alphabeticBaseline),
-      );
+    ui.Paragraph write(StyledLetters letters) => _scribe.write(letters, color: color, stroke: stroke);
+    for (final (letters: part, :left) in _parts[(segment, index)] ??= _findParts(segment, letters, write)) {
+      // The foot of a paragraph depends on the fonts in it, so a part has another one than the whole.
+      final paragraph = write(part);
+      _canvas.drawParagraph(paragraph, Offset(left, -paragraph.alphabeticBaseline));
     }
     _canvas.restore();
   }
 
   /// What can be drawn of a text, and where each part of it begins. The engine turns letters over that reach behind the
   /// eye, and draws them across the whole screen.
-  List<_Part> _findParts(StyledSegment segment, StyledLetters letters, ui.Paragraph paragraph) {
+  List<_Part> _findParts(StyledSegment segment, StyledLetters letters, ui.Paragraph Function(StyledLetters) write) {
     // The engine puts half of the space before each letter.
     final left = -letters.spacing * StyledScribe.em / 2;
     final whole = [(letters: letters, left: left)];
@@ -359,6 +358,7 @@ class StyledBrush {
       return whole;
     }
 
+    final paragraph = write(letters);
     final (scaleX, scaleY) = _geometry.scaleOf(segment);
     final overhang = letters.face?.isItalic ?? false ? _leaningOverhang : _overhang;
     final edge = pen.edge == StyledEdge.box ? 0.0 : max(_geometry.edgeX(pen) / scaleX, _geometry.edgeY(pen) / scaleY);
@@ -372,9 +372,12 @@ class StyledBrush {
     }
 
     return [
-      for (final (:from, :to, left: start) in _scribe.findParts(paragraph, isInFront))
-        // It begins with half of a space of its own.
-        (letters: _pick(letters, letters.text.substring(from, to)), left: start + left * 2),
+      for (final (:from, :to, left: start, :isRightToLeft) in _scribe.findParts(paragraph, isInFront))
+        (
+          letters: _pick(letters, letters.text.substring(from, to), isRightToLeft: isRightToLeft),
+          // It begins with half of a space of its own.
+          left: start + left * 2,
+        ),
     ];
   }
 }

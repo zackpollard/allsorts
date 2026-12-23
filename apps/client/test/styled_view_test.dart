@@ -29,7 +29,7 @@ class _Drawing {
     addTearDown(sheet.dispose);
   }
 
-  final scribe = StyledScribe(const TextStyle(fontFamily: 'Figtree'));
+  final scribe = StyledScribe(const TextStyle(fontFamily: 'Figtree', fontFamilyFallback: ['MaterialIcons']));
   late final StyledStage stage;
   late final StyledSheet sheet;
 
@@ -151,6 +151,24 @@ void main() {
       expect(long.left, within(distance: 1, from: short.left));
       expect(long.right, _screen.right);
       expect(apart, within(distance: 1, from: short));
+    });
+
+    test('shows what is left of words that end behind the eye where it was', () async {
+      Future<Rect> write(int angle, String text) async => (await _Drawing([
+        '{\\q2\\an4\\pos(300,360)\\org(300,360)\\fry-$angle\\fs60\\bord0\\shad0}$text',
+      ]).draw(5000))!.place;
+      const words = 'Hill and valley, as far as one can see and further';
+      // Its font has its foot farther down.
+      const symbol = '\ue000';
+      const hebrew = '\u05D0\u05D1\u05D2 \u05D3\u05D4\u05D5 \u05D6\u05D7\u05D8 \u05D9\u05DB\u05DC \u05DE\u05E0\u05E1';
+
+      final plain = await write(60, words);
+      final mixed = await write(60, '$words $symbol');
+
+      expect(mixed, within(distance: 1, from: plain));
+      for (final angle in [48, 50, 52, 60, 74]) {
+        expect((await write(angle, hebrew)).left, inInclusiveRange(300, 306), reason: 'at $angle degrees');
+      }
     });
 
     for (final (name, angle, isItalic, right) in [
@@ -405,6 +423,26 @@ void main() {
       expect(short!.place.right, inInclusiveRange(690, 702));
       expect(long!.place.right, inInclusiveRange(690, 702));
     });
+  });
+
+  test('A text is split where it is read the other way, and where it goes on elsewhere', () {
+    final sut = StyledScribe(const TextStyle(fontFamily: 'Figtree'));
+    const text = 'ab \u05D0\u05D1 12 cd';
+    final whole = sut.write((
+      text: text,
+      face: null,
+      weight: 400,
+      spacing: 0,
+      hasKerning: true,
+      isRightToLeft: false,
+      isUpright: false,
+    ), color: 0);
+
+    final parts = [
+      for (final part in sut.findParts(whole, (_) => true)) (text.substring(part.from, part.to), part.isRightToLeft),
+    ];
+
+    expect(parts, [('ab ', false), ('\u05D0\u05D1 ', true), ('12', false), (' cd', false)]);
   });
 
   test('What a shape cuts is worked out once for as long as the shape is there', () {

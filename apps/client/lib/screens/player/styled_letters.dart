@@ -43,6 +43,9 @@ class StyledFonts {
   String? _nameOf(FontFace? face) => _names[face?.id];
 }
 
+/// A stretch of a text that is drawn on its own.
+typedef TextPart = ({int from, int to, double left, bool isRightToLeft});
+
 /// Turns letters into something that can be drawn, and keeps what it made last.
 ///
 /// Letters are set at one size and then scaled, so that the same ones serve while a line grows or shrinks.
@@ -99,16 +102,30 @@ class StyledScribe {
     return builder.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
   }
 
-  /// The stretches of [paragraph] whose letters all pass [test], and where each begins.
-  Iterable<({int from, int to, double left})> findParts(ui.Paragraph paragraph, bool Function(Rect cell) test) sync* {
-    ({int from, int to, double left})? part;
+  /// The stretches of [paragraph] whose letters all pass [test], and where each begins. A new one also begins where text
+  /// is read the other way or goes on elsewhere, as numbers among Hebrew words do.
+  Iterable<TextPart> findParts(ui.Paragraph paragraph, bool Function(Rect cell) test) sync* {
+    TextPart? part;
+    // Where the next letter stands if it goes on from there. Sums are never quite exact.
+    var end = 0.0;
     for (final cell in _cells[paragraph] ??= _measureCells(paragraph)) {
       final ui.GlyphInfo(graphemeClusterCodeUnitRange: range, graphemeClusterLayoutBounds: bounds) = cell;
-      if (test(bounds)) {
-        part = (from: part?.from ?? range.start, to: range.end, left: min(part?.left ?? bounds.left, bounds.left));
-      } else if (part != null) {
+      final isRightToLeft = cell.writingDirection == TextDirection.rtl;
+      final (near, far) = isRightToLeft ? (bounds.right, bounds.left) : (bounds.left, bounds.right);
+      final isShown = test(bounds);
+      final goesOn = isShown && part?.isRightToLeft == isRightToLeft && (near - end).abs() < 1;
+      if (part != null && !goesOn) {
         yield part;
         part = null;
+      }
+      if (isShown) {
+        part = (
+          from: part?.from ?? range.start,
+          to: range.end,
+          left: min(part?.left ?? bounds.left, bounds.left),
+          isRightToLeft: isRightToLeft,
+        );
+        end = far;
       }
     }
     if (part != null) {
