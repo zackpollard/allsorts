@@ -27,7 +27,16 @@ class StyledBrush {
 
   static const _mostCopies = 5;
 
+  /// How far letters of nearly all fonts reach out of their place, in parts of their height, and those of fonts that
+  /// lean. [StyledGeometry.overhang] has more to spare, which would leave out letters that are in front of the eye.
+  static const _overhang = 0.2;
+  static const _leaningOverhang = 0.3;
+
   static const _clear = 255;
+
+  /// What can be drawn of each text of a segment. It is found once, so that letters lose their edge only together with
+  /// what is inside it.
+  final _parts = <(StyledSegment, int), List<_Part>>{};
 
   StyledDetail get _detail => _geometry.detail;
 
@@ -224,7 +233,11 @@ class StyledBrush {
     final more = max(moreX, moreY);
     final step = max(reach * min(scaleX, scaleY), _geometry.dot);
     final copies = more < _geometry.dot / 4 ? 0 : (more / step).ceil().clamp(1, _mostCopies);
-    for (var i = -copies; i <= copies; i++) {
+    // The one in its place comes first, as it decides which letters can be drawn.
+    for (final i in [
+      0,
+      for (var i = 1; i <= copies; i++) ...[-i, i],
+    ]) {
       _canvas.save();
       if (copies > 0) {
         _canvas.translate(moreX * i / copies, moreY * i / copies);
@@ -295,7 +308,13 @@ class StyledBrush {
         ..save()
         ..translate((index * (1 + letters.spacing) + 1) * StyledScribe.em - foot, foot)
         ..rotate(-pi / 2);
-      _drawText(segment, _pick(letters, String.fromCharCode(letter), spacing: 0), color: color, stroke: stroke);
+      _drawText(
+        segment,
+        _pick(letters, String.fromCharCode(letter), spacing: 0),
+        index: index,
+        color: color,
+        stroke: stroke,
+      );
       _canvas.restore();
     }
   }
@@ -310,11 +329,9 @@ class StyledBrush {
     isUpright: letters.isUpright,
   );
 
-  /// From where the canvas is, on its foot.
-  void _drawText(StyledSegment segment, StyledLetters letters, {required int color, double? stroke}) {
+  /// From where the canvas is, on its foot. [index] is its place among the texts of the segment.
+  void _drawText(StyledSegment segment, StyledLetters letters, {int index = 0, required int color, double? stroke}) {
     final paragraph = _scribe.write(letters, color: color, stroke: stroke);
-    // The engine puts half of the space before each letter.
-    final left = -letters.spacing * StyledScribe.em / 2;
     _canvas.save();
     if (segment.isLeaning) {
       _canvas.skew(-(letters.face?.isPostScript ?? false ? _postScriptLean : _lean), 0);
@@ -322,20 +339,44 @@ class StyledBrush {
     if (segment.isThickened) {
       _canvas.translate(_thickening / 2, -_thickening / 2);
     }
-    final foot = paragraph.alphabeticBaseline;
-    final reach = StyledScribe.em * StyledGeometry.overhang + (stroke ?? 0) / 2;
-    final matrix = _canvas.getTransform();
-    bool isInFront(Rect cell) => StyledGeometry.isInFront(matrix, cell.translate(left, -foot).inflate(reach));
-    if (isInFront(Offset.zero & Size(paragraph.maxIntrinsicWidth, paragraph.height))) {
-      _canvas.drawParagraph(paragraph, Offset(left, -foot));
-    } else {
-      // The engine turns letters over that reach behind the eye, and draws them across the whole screen.
-      for (final (:from, :to, left: start) in _scribe.findParts(paragraph, isInFront)) {
-        final part = _pick(letters, letters.text.substring(from, to));
-        // It begins with half of a space of its own.
-        _canvas.drawParagraph(_scribe.write(part, color: color, stroke: stroke), Offset(start + left * 2, -foot));
-      }
+    for (final (letters: part, :left) in _parts[(segment, index)] ??= _findParts(segment, letters, paragraph)) {
+      _canvas.drawParagraph(
+        _scribe.write(part, color: color, stroke: stroke),
+        Offset(left, -paragraph.alphabeticBaseline),
+      );
     }
     _canvas.restore();
   }
+
+  /// What can be drawn of a text, and where each part of it begins. The engine turns letters over that reach behind the
+  /// eye, and draws them across the whole screen.
+  List<_Part> _findParts(StyledSegment segment, StyledLetters letters, ui.Paragraph paragraph) {
+    // The engine puts half of the space before each letter.
+    final left = -letters.spacing * StyledScribe.em / 2;
+    final whole = [(letters: letters, left: left)];
+    final pen = segment.pen;
+    if (!pen.isTurned) {
+      return whole;
+    }
+
+    final (scaleX, scaleY) = _geometry.scaleOf(segment);
+    final overhang = letters.face?.isItalic ?? false ? _leaningOverhang : _overhang;
+    final edge = pen.edge == StyledEdge.box ? 0.0 : max(_geometry.edgeX(pen) / scaleX, _geometry.edgeY(pen) / scaleY);
+    final matrix = _canvas.getTransform();
+    bool isInFront(Rect cell) => StyledGeometry.isInFront(
+      matrix,
+      cell.translate(left, -paragraph.alphabeticBaseline).inflate(overhang * StyledScribe.em + edge),
+    );
+    if (isInFront(Offset.zero & Size(paragraph.maxIntrinsicWidth, paragraph.height))) {
+      return whole;
+    }
+
+    return [
+      for (final (:from, :to, left: start) in _scribe.findParts(paragraph, isInFront))
+        // It begins with half of a space of its own.
+        (letters: _pick(letters, letters.text.substring(from, to)), left: start + left * 2),
+    ];
+  }
 }
+
+typedef _Part = ({StyledLetters letters, double left});

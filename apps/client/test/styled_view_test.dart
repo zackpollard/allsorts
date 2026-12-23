@@ -153,6 +153,42 @@ void main() {
       expect(apart, within(distance: 1, from: short));
     });
 
+    for (final (name, angle, isItalic, right) in [
+      ('shows all letters that are in front of the eye, however large and close they are', 70, false, 1185.0),
+      ('leaves out one so close to the eye that a part of it may be behind it', 80, false, 685.0),
+      ('leaves out one of a font that leans sooner, as those reach farther', 70, true, 725.0),
+    ]) {
+      test(name, () async {
+        final face = FontFace.readAll(newFont(family: 'Arial', isItalic: isItalic, reach: (905, 212))).single;
+
+        final ink = await _Drawing([
+          '{\\an5\\pos(640,360)\\fry-$angle\\fs200\\bord0\\shad0}HELLO',
+        ], fonts: FontBook()..add([face])).draw(5000);
+
+        expect(ink!.place.right, within(distance: 10, from: right));
+      });
+    }
+
+    for (final (name, code) in [
+      ('wide', r'\bord6'),
+      ('wider than high', r'\xbord16\ybord1'),
+      ('around bold and leaning words', r'\bord2\i1\b1'),
+    ]) {
+      test('shows letters near the eye together with their edge or not at all, when that is $name', () async {
+        for (var angle = 60; angle < 85; angle++) {
+          Future<Rect> write(String clear) async => (await _Drawing([
+            '{\\an5\\pos(640,360)\\fry-$angle\\fs105\\shad0$code$clear}HELLO THERE',
+          ]).draw(5000))!.place;
+
+          final (whole, letters) = (await write(''), await write(r'\3a&HFF&'));
+
+          final (above, beside) = (letters.top - whole.top, whole.right - letters.right);
+          expect(above, greaterThan(2), reason: 'at $angle degrees');
+          expect(beside, letters.right == _screen.right ? 0 : inExclusiveRange(2, 150), reason: 'at $angle degrees');
+        }
+      });
+    }
+
     test('shows bold and leaning words also when their font is missing', () async {
       Future<Rect> write(String code) async => (await _Drawing(['{\\an7\\pos(300,200)$code}Hill']).draw(5000))!.place;
 
