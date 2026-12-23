@@ -150,13 +150,19 @@ class _DeskTextState extends State<DeskText> {
   }
 
   /// Leaves letters to the text, before anything around it takes them for a command.
-  static KeyEventResult _keepLetters(FocusNode _, KeyEvent event) {
+  KeyEventResult _keepLetters(FocusNode _, KeyEvent event) {
     final character = event.character;
     final keyboard = HardwareKeyboard.instance;
     // On Windows, Ctrl and Alt together type what is third on a key.
     final isCommand = keyboard.isMetaPressed || (keyboard.isControlPressed && !keyboard.isAltPressed);
     final isLetter = character != null && character.isNotEmpty && character.codeUnitAt(0) >= 0x20;
-    return isLetter && !isCommand ? KeyEventResult.skipRemainingHandlers : KeyEventResult.ignored;
+    if (!isLetter || isCommand) {
+      return KeyEventResult.ignored;
+    }
+
+    // Nobody would see that a digit was held down a little too long.
+    final isTooLong = widget.isUnseen && event is KeyRepeatEvent;
+    return isTooLong ? KeyEventResult.handled : KeyEventResult.skipRemainingHandlers;
   }
 
   @override

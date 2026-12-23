@@ -1,16 +1,25 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../scope.dart';
 import '../theme.dart';
+import 'desk_text.dart';
 import 'tv_keyboard.dart';
 
-/// A number of a certain [length], such as a PIN, and what it is typed with. [controller] holds the digits.
+/// Shows one of the digits, or room for it while there is none yet. At a desk one [isNext].
+typedef DigitCell = Widget Function(String? digit, {required bool isNext});
+
+/// A number of a certain [length], such as a PIN, and what it is typed with. [controller] holds the digits. At a desk
+/// they are typed on the keyboard, and there are no keys on the screen.
 class DigitInput extends StatelessWidget {
   const DigitInput({
     super.key,
     required this.controller,
     required this.length,
+    required this.label,
     required this.onChanged,
     required this.cell,
+    this.isSecret = false,
     this.focusNode,
     this.spacing = 12,
     this.message = '',
@@ -22,11 +31,18 @@ class DigitInput extends StatelessWidget {
   final TextEditingController controller;
   final int length;
 
+  /// See [DeskText.label].
+  final String label;
+
   /// Called for what is typed here, not for what is put into [controller].
   final ValueChanged<String> onChanged;
 
-  /// Shows one of the digits. Null where there is none yet.
-  final Widget Function(String? digit) cell;
+  final DigitCell cell;
+
+  /// See [DeskText.isHidden].
+  final bool isSecret;
+
+  /// Goes to where they are typed. Without one there is nothing else on the page.
   final FocusNode? focusNode;
   final double spacing;
 
@@ -52,30 +68,62 @@ class DigitInput extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: ValueListenableBuilder(
-          valueListenable: controller,
-          builder: (context, value, _) => Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: spacing,
-            children: [for (var i = 0; i < length; i++) cell(value.text.characters.elementAtOrNull(i))],
+  Widget build(BuildContext context) {
+    final isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (isAtDesk) _typedOver(_cells(isAtDesk: true)) else _cells(isAtDesk: false),
+        SizedBox(
+          height: messageHeight,
+          child: Center(
+            child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
           ),
         ),
-      ),
-      SizedBox(
-        height: messageHeight,
-        child: Center(
-          child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
+        if (!isAtDesk)
+          SizedBox(
+            width: _keyboardWidth,
+            child: TvKeyboard(layout: KeyboardLayout.digits, focusNode: focusNode, onType: _type, onErase: _erase),
+          ),
+      ],
+    );
+  }
+
+  Widget _cells({required bool isAtDesk}) => Directionality(
+    textDirection: TextDirection.ltr,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([controller, focusNode]),
+      builder: (context, _) {
+        final digits = controller.text.characters;
+        final next = isAtDesk && (focusNode?.hasFocus ?? true) ? digits.length : null;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: spacing,
+          children: [for (var i = 0; i < length; i++) cell(digits.elementAtOrNull(i), isNext: i == next)],
+        );
+      },
+    ),
+  );
+
+  /// The text itself is not to be seen, so that pasting, erasing and reading aloud work as in any other.
+  Widget _typedOver(Widget cells) => GestureDetector(
+    onTap: focusNode?.requestFocus,
+    child: Stack(
+      children: [
+        cells,
+        Positioned.fill(
+          child: DeskText(
+            controller: controller,
+            label: label,
+            focusNode: focusNode,
+            onChanged: onChanged,
+            isHidden: isSecret,
+            isPrivate: true,
+            isUnseen: true,
+            formatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(length)],
+          ),
         ),
-      ),
-      SizedBox(
-        width: _keyboardWidth,
-        child: TvKeyboard(layout: KeyboardLayout.digits, focusNode: focusNode, onType: _type, onErase: _erase),
-      ),
-    ],
+      ],
+    ),
   );
 }

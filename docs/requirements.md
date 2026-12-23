@@ -963,10 +963,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab and Shift+Tab go through the fields and buttons of the page.
 - Passwords are hidden. The eye at the end of the field shows one, and hides it again.
 - Whoever is not in the list types name and password on one page. When they do not match, the name is still there.
+- PINs, codes and channel numbers are typed on the keyboard too, without a field or keys on the screen. The place for the next digit is marked, and a code can be pasted.
 - Letters that do something elsewhere do nothing but type here. The mouse on its way over a button does not end the typing, and a click does.
 - A phone that is used as the remote fills in the field that someone is in.
 
-**Check:** sign in with "Someone else", once with the keyboard alone and once with only the mouse for everything but the letters. Type a wrong password first, and look at it with the eye. Mark a word with a double click, and copy and paste it with the mouse. With an input method such as Fcitx, type a Japanese title into the name of a playlist: the arrows and Enter choose the words, and the next Enter goes on. Hold Enter when opening a page with a field.
+**Check:** sign in with "Someone else", once with the keyboard alone and once with only the mouse for everything but the letters. Type a wrong password first, and look at it with the eye. Mark a word with a double click, and copy and paste it with the mouse. With an input method such as Fcitx, type a Japanese title into the name of a playlist: the arrows and Enter choose the words, and the next Enter goes on. Hold Enter when opening a page with a field. Give a person a PIN, and get in with it.
 
 ## When something goes wrong
 

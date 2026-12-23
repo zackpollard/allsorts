@@ -54,8 +54,10 @@ class _PinScreenState extends State<PinScreen> {
           DigitInput(
             controller: _pin,
             length: pinLength,
+            label: widget.title,
+            isSecret: true,
             onChanged: _onChanged,
-            cell: (digit) => _Dot(isFilled: digit != null),
+            cell: (digit, {required isNext}) => _Dot(isFilled: digit != null, isNext: isNext),
             spacing: 22,
             message: _isWrong ? t('pin_wrong') : '',
             messageHeight: 64,
@@ -67,9 +69,10 @@ class _PinScreenState extends State<PinScreen> {
 }
 
 class _Dot extends StatelessWidget {
-  const _Dot({required this.isFilled});
+  const _Dot({required this.isFilled, required this.isNext});
 
   final bool isFilled;
+  final bool isNext;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -78,7 +81,7 @@ class _Dot extends StatelessWidget {
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: isFilled ? Palette.accent : Palette.clear,
-      border: Border.all(color: isFilled ? Palette.accent : Palette.textMuted, width: 2),
+      border: Border.all(color: isFilled || isNext ? Palette.accent : Palette.textMuted, width: 2),
     ),
   );
 }

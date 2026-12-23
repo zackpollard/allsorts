@@ -608,9 +608,11 @@ class TestContext {
     }
   }
 
+  /// At a desk Enter is what select is on a remote.
   Future<void> press(List<LogicalKeyboardKey> keys) async {
     var hasSelected = false;
-    for (final key in keys) {
+    for (final wanted in keys) {
+      final key = wanted == select && platform.isAtDesk ? enterKey : wanted;
       final isSelect = key == select || key == enterKey;
       if (isSelect && hasSelected) {
         // Someone looks at what the last one has opened first.
@@ -631,7 +633,7 @@ class TestContext {
       }
     }
     expect(isHighlighted(label), isTrue, reason: '$label is out of reach');
-    await press([platform.isAtDesk ? enterKey : select]);
+    await press([select]);
   }
 
   /// Opens a page of the settings, which are behind the last button in the bar.

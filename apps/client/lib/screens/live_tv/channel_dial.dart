@@ -18,7 +18,8 @@ import '../../theme.dart';
 
 /// Lets someone go to a channel by its number, over whatever is on screen. Returns null when they change their mind.
 ///
-/// Starts with the digit that was pressed. Without one there are keys on screen, for remotes that have no digits.
+/// Starts with the digit that was pressed. Without one it waits for the first, with keys on screen for remotes that have
+/// no digits.
 Future<BaseItemDto?> dialChannel(BuildContext context, {String? first}) async {
   final dial = SessionScope.of(context).dial;
   if (first != null && dial.isOpen) {
@@ -42,7 +43,7 @@ Future<BaseItemDto?> dialChannel(BuildContext context, {String? first}) async {
 class _DialScreen extends StatefulWidget {
   const _DialScreen({required this.choice});
 
-  /// What the number typed so far leads to. Null to type one with the keys on screen.
+  /// What the number typed so far leads to. Null while there is none yet.
   final Future<BaseItemDto?>? choice;
 
   @override
@@ -55,7 +56,12 @@ class _DialScreenState extends State<_DialScreen> {
   /// Someone can start on another number while this one is still fading out, and that one has to stay.
   bool _isTyping = false;
 
-  bool get _hasKeys => widget.choice == null;
+  /// Stays until there is a channel, because someone came here to choose one.
+  bool get _wasAskedFor => widget.choice == null;
+
+  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+
+  bool get _hasKeys => _wasAskedFor && !_isAtDesk;
 
   @override
   void initState() {
@@ -79,7 +85,7 @@ class _DialScreenState extends State<_DialScreen> {
     _isTyping = true;
     final channel = await choice;
     _isTyping = false;
-    if (!mounted || (channel == null && _hasKeys)) {
+    if (!mounted || (channel == null && _wasAskedFor)) {
       return;
     }
 
@@ -118,6 +124,7 @@ class _DialScreenState extends State<_DialScreen> {
           canFocus: !_hasKeys,
           onPress: _onPress,
           onNumber: _type,
+          onErase: _isAtDesk ? _dial.erase : null,
           child: Container(
             width: 400,
             padding: const EdgeInsets.all(22),

@@ -142,6 +142,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
             DigitInput(
               controller: _code,
               length: quickConnectLength,
+              label: t('approve_device'),
               onChanged: _onChanged,
               cell: _Digit.new,
               focusNode: _keyboard,
@@ -168,9 +169,10 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
 }
 
 class _Digit extends StatelessWidget {
-  const _Digit(this.digit);
+  const _Digit(this.digit, {required this.isNext});
 
   final String? digit;
+  final bool isNext;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -180,7 +182,7 @@ class _Digit extends StatelessWidget {
     decoration: BoxDecoration(
       color: Palette.surface,
       borderRadius: BorderRadius.circular(Sizes.radius),
-      border: Border.all(color: digit == null ? Palette.surfaceRaised : Palette.accent, width: 2),
+      border: Border.all(color: digit == null && !isNext ? Palette.surfaceRaised : Palette.accent, width: 2),
     ),
     child: Text(digit ?? '', style: TextStyles.title),
   );

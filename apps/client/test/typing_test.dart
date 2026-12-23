@@ -1,8 +1,14 @@
 import 'dart:async';
 
+import 'package:client/app.dart';
 import 'package:client/components/desk_text.dart';
+import 'package:client/components/digit_input.dart';
+import 'package:client/components/tv_keyboard.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/live_tv/channel_dial.dart';
+import 'package:client/screens/pin_screen.dart';
+import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/text_entry_screen.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'live_tv_server.dart';
 import 'test_mouse.dart';
 
 const _control = LogicalKeyboardKey.controlLeft;
@@ -52,6 +59,19 @@ String? Function() _putOnClipboard(WidgetTester tester, String text) {
     });
   addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
   return () => copied;
+}
+
+/// Someone is signed in at a desk, and [open] asks them for something.
+Future<TestContext> _startWith(
+  WidgetTester tester,
+  void Function(BuildContext context) open, [
+  Map<String, Object?> answers = const {},
+]) async {
+  final ctx = TestContext(tester, answers);
+  await ctx.start(window: const Size(1280, 800));
+  open(tester.element(find.byType(HomeShell)));
+  await ctx.settle();
+  return ctx;
 }
 
 const _people = <String, Object?>{
@@ -202,11 +222,11 @@ void main() {
   });
 
   testWidgets('a phone fills in the field that is typed into', variant: _linux, (tester) async {
-    final ctx = TestContext(tester, {});
-    await ctx.start(window: const Size(1280, 800));
     String? entered;
-    unawaited(enterText(tester.element(find.byType(HomeShell)), title: 'Name').then((text) => entered = text));
-    await ctx.settle();
+    final ctx = await _startWith(
+      tester,
+      (context) => unawaited(enterText(context, title: 'Name').then((text) => entered = text)),
+    );
     await ctx.type('old');
 
     ctx.socket.emit(SessionMessageType.generalCommand, {
@@ -279,6 +299,87 @@ void main() {
 
       await ctx.settle();
       expect(_attempts(ctx), isEmpty);
+      await ctx.finish();
+    });
+  });
+
+  group('digits at a desk', () {
+    testWidgets('are typed without keys on the screen, as a PIN', variant: _linux, (tester) async {
+      String? entered;
+      final ctx = await _startWith(
+        tester,
+        (context) => unawaited(
+          enterPin(context, title: 'PIN for Zed', accepts: (pin) => pin == '2580').then((pin) => entered = pin),
+        ),
+      );
+      expect(find.byType(TvKeyboard), findsNothing);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).obscureText, isTrue);
+
+      await ctx.type('1x1');
+      await ctx.press([left, up, down, enterKey]);
+      await ctx.shoot('desk_pin');
+      await ctx.type('11');
+      expect(find.text("That's not the right PIN"), findsOneWidget);
+      await ctx.shoot('desk_pin_wrong');
+
+      await ctx.type('29');
+      await ctx.press([LogicalKeyboardKey.backspace]);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.digit5, character: '5');
+      expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.digit5, character: '5'), isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.digit5);
+      await ctx.type('580');
+
+      expect(entered, '2580');
+      await ctx.finish();
+    });
+
+    testWidgets('can be pasted, as the code of another device', variant: _linux, (tester) async {
+      final ctx = await _startWith(
+        tester,
+        (context) => unawaited(Navigator.of(context).push(screenRoute<void>(const ApproveDeviceScreen()))),
+        {
+          'GET /Users/Me': {
+            'Policy': {'IsAdministrator': true},
+          },
+          'POST /QuickConnect/Authorize': 404,
+        },
+      );
+      _putOnClipboard(tester, '123 456');
+      await ctx.press([down]);
+      expect(ctx.isHighlighted('For Zed'), isTrue);
+      await tester.tap(find.byType(DigitInput));
+      await ctx.settle();
+
+      await ctx.chord(_control, LogicalKeyboardKey.keyV);
+      await ctx.settle();
+      expect(find.text("That code doesn't work. A new one may be shown by now"), findsOneWidget);
+      await ctx.type('654');
+      await ctx.shoot('desk_code');
+      await ctx.type('321');
+
+      expect(ctx.server.to('/QuickConnect/Authorize').map((request) => request.uri.queryParameters['code']), [
+        '123456',
+        '654321',
+      ]);
+      await ctx.finish();
+    });
+
+    testWidgets('lead to a channel', variant: _linux, (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 300).open(window: const Size(1280, 800));
+      BaseItemDto? chosen;
+      unawaited(dialChannel(tester.element(find.byType(HomeShell))).then((channel) => chosen = channel));
+      await ctx.settle();
+      expect(find.text('Type a channel number'), findsOneWidget);
+      expect(find.byType(TvKeyboard), findsNothing);
+      await ctx.shoot('desk_channel_number');
+
+      await ctx.press(digits('301'));
+      expect(find.text('No channel has this number'), findsOneWidget);
+      await ctx.settle(const Duration(seconds: 5));
+      expect(find.text('Type a channel number'), findsOneWidget);
+      await ctx.press([...digits('24'), LogicalKeyboardKey.backspace, enterKey]);
+
+      expect(chosen?.name, 'Channel 2');
       await ctx.finish();
     });
   });
