@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -41,7 +42,7 @@ class PhotoGrid extends StatefulWidget {
 }
 
 class _PhotoGridState extends State<PhotoGrid> {
-  static const _columns = 6;
+  static const _fewestColumns = 6;
   static const _gap = 10.0;
   static const _rowExtent = PhotoTile.height + _gap;
 
@@ -53,12 +54,24 @@ class _PhotoGridState extends State<PhotoGrid> {
 
   /// Keeps one row in view above the highlighted one.
   late final _scroll = HighlightScroll((_) => (_index ~/ _columns - 1) * _rowExtent);
+  int _columns = _fewestColumns;
   bool _hasFocus = false;
   int _held = 0;
 
   int get _total => widget.items.total ?? 0;
 
   int get _index => widget.index;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final room = MediaQuery.sizeOf(context).width - 2 * Sizes.gutter + _gap;
+    final columns = max(_fewestColumns, (room / (PhotoTile.pictureWidth + _gap)).round());
+    if (columns != _columns) {
+      _columns = columns;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
+    }
+  }
 
   @override
   void didUpdateWidget(PhotoGrid old) {
@@ -122,7 +135,7 @@ class _PhotoGridState extends State<PhotoGrid> {
     child: GridView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(Sizes.gutter, _topSpace, Sizes.gutter, 40),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: _columns,
         mainAxisExtent: PhotoTile.height,
         mainAxisSpacing: _gap,

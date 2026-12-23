@@ -79,9 +79,10 @@ Future<TestContext> openLibrary(
   WidgetTester tester, {
   PhotoServer? server,
   Map<String, Object?> extra = const {},
+  Size? window,
 }) async {
   final ctx = TestContext(tester, {...(server ?? PhotoServer()).answers, ...extra});
-  await ctx.start();
+  await ctx.start(window: window);
   await ctx.press([up, right, select]);
   return ctx;
 }
@@ -257,6 +258,34 @@ void main() {
       final ctx = await openLibrary(tester);
 
       expect(await countBuilt<ArtworkImage>(() => ctx.press([right])), 2);
+      await ctx.finish();
+    });
+
+    testWidgets('has more pictures beside each other in a wide window, and keeps the highlight in view', (
+      tester,
+    ) async {
+      final ctx = await openLibrary(tester, window: const Size(1280, 720));
+      int columns() {
+        final tiles = [
+          for (final tile in find.byType(PhotoTile).evaluate()) tester.getRect(find.byWidget(tile.widget)),
+        ];
+        return tiles.where((tile) => tile.top == tiles.first.top).length;
+      }
+
+      expect(columns(), 6);
+      await ctx.press([for (var i = 0; i < 10; i++) down]);
+      final before = highlighted(tester);
+
+      for (final (width, count) in [(2560.0, 12), (1000.0, 6)]) {
+        tester.view.physicalSize = Size(width, 720);
+        await ctx.settle();
+
+        expect(columns(), count);
+        expect(highlighted(tester), before);
+        final tile = tester.getRect(find.byWidgetPredicate((widget) => widget is PhotoTile && widget.isFocused));
+        expect(tile.top, greaterThan(0));
+        expect(tile.bottom, lessThan(720));
+      }
       await ctx.finish();
     });
 
