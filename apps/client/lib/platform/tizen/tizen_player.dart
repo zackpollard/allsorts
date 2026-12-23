@@ -34,7 +34,7 @@ class TizenVideoPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
     _pictureSize.value = null;
     mark(Moment.answered);
     try {
@@ -54,7 +54,7 @@ class TizenVideoPlayer implements VideoPlayer {
         id!,
         onPicture: (size) => _pictureSize.value = size,
         shape: _shape,
-        aspectRatio: aspectRatio,
+        aspectRatio: picture?.aspectRatio,
         // Only what is still being made says how much to wait for. Of some channels, the first of it comes late.
         prepareLimit: isGrowing ? growingWaitLimit : defaultPrepareLimit,
       );

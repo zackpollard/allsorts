@@ -78,7 +78,7 @@ void main() {
     expect(ctx.sut.state.value.isLive, isTrue);
   });
 
-  test('tells the player which shape a channel has, which is known once it is open', () async {
+  test('tells the player of the picture of a channel, which is known once it is open', () async {
     final ctx = newContext(
       playbackInfo: const {
         'MediaSources': [
@@ -87,7 +87,7 @@ void main() {
             'IsInfiniteStream': true,
             'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
             'MediaStreams': [
-              {'Type': 'Video', 'Index': 0, 'AspectRatio': '4:3'},
+              {'Type': 'Video', 'Index': 0, 'AspectRatio': '4:3', 'ReferenceFrameRate': 50},
             ],
           },
         ],
@@ -96,7 +96,7 @@ void main() {
 
     await ctx.sut.start(_channel);
 
-    expect(ctx.player.aspectRatio, 4 / 3);
+    expect(ctx.player.picture, (aspectRatio: 4 / 3, frameRate: 50));
   });
 
   test('shows a channel at the normal speed, whatever was chosen for the video before', () async {

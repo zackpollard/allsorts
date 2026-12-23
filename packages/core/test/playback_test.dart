@@ -166,7 +166,7 @@ class FakePlayer implements VideoPlayer {
   bool isMissing = false;
   bool canSetSpeed = true;
   bool? isGrowing;
-  double? aspectRatio;
+  ExpectedPicture? picture;
   PictureShape shape = PictureShape.fit;
   ShownRange? shown;
 
@@ -181,7 +181,7 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
     if (isMissing) {
       throw const PlayerMissing('no graphics');
     }
@@ -192,7 +192,7 @@ class FakePlayer implements VideoPlayer {
     }
 
     this.isGrowing = isGrowing;
-    this.aspectRatio = aspectRatio;
+    this.picture = picture;
     final session = FakeSession(uri, this)
       ..position = startsAt
       ..canSeek = canSeek
@@ -364,12 +364,12 @@ void main() {
       );
     });
 
-    test('tells the player which shape the picture is meant to have', () async {
-      final ctx = TestContext(video: const {'Codec': 'h264', 'AspectRatio': '16:9'});
+    test('tells the player which shape the picture is meant to have, and how many there are a second', () async {
+      final ctx = TestContext(video: const {'Codec': 'h264', 'AspectRatio': '16:9', 'ReferenceFrameRate': 23.976});
 
       await ctx.sut.start(ctx.item);
 
-      expect(ctx.player.aspectRatio, 16 / 9);
+      expect(ctx.player.picture, (aspectRatio: 16 / 9, frameRate: 23.976));
     });
 
     test('goes by what the device can play by now, and leaves alone what plays', () async {

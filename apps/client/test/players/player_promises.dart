@@ -25,8 +25,13 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
   setUp(() async => server = await VideoServer.start(videos));
   tearDown(() => server.close());
 
-  Future<PlayerSession> open(String name, {Duration? start, bool isGrowing = false}) async {
-    final session = await sut.open(server.find(name), isGrowing: isGrowing);
+  Future<PlayerSession> open(
+    String name, {
+    Duration? start,
+    bool isGrowing = false,
+    ExpectedPicture? picture = (aspectRatio: null, frameRate: null),
+  }) async {
+    final session = await sut.open(server.find(name), isGrowing: isGrowing, picture: picture);
     addTearDown(session.close);
     await session.prepare(start: start);
     return session;
@@ -229,7 +234,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('plays a song', () async {
-      final session = await open('song.flac');
+      final session = await open('song.flac', picture: null);
       final ending = session.events.first;
       await session.setVolume(0.5);
       await session.play();

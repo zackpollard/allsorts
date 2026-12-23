@@ -19,7 +19,7 @@ class GrowingSession implements PlayerSession {
     required DateTime Function() now,
     this.canPlayerSeek = false,
     this.piecesAhead,
-    this.aspectRatio,
+    this.picture,
     this.onBegunLate,
   }) : _uri = uri,
        _player = player,
@@ -38,7 +38,7 @@ class GrowingSession implements PlayerSession {
   final int? piecesAhead;
 
   /// See [VideoPlayer.open].
-  final double? aspectRatio;
+  final ExpectedPicture? picture;
 
   /// Called when the server has begun with the video although nobody wants it any more. It was told so before it had
   /// anything to end.
@@ -403,7 +403,7 @@ class GrowingSession implements PlayerSession {
     unawaited(_innerEvents?.cancel());
     await old?.close();
     _requireOpen();
-    final inner = await _player.open(uri, isGrowing: true, aspectRatio: aspectRatio);
+    final inner = await _player.open(uri, isGrowing: true, picture: picture);
     if (_isClosed) {
       await inner.close();
       _requireOpen();

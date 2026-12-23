@@ -194,6 +194,10 @@ class ThemePlayer {
     });
   }
 
+  /// The screen does not change its rate for each page.
+  ExpectedPicture? _expectPicture(MediaSourceInfo source) =>
+      source.videoStream == null ? null : (aspectRatio: source.aspectRatio, frameRate: null);
+
   /// Returns whether it plays, or has nothing left to do because something else came first.
   Future<bool> _play(BaseItemDto item, int attempt, {required String? ownerId}) async {
     bool isStale() => attempt != _attempt || !_queue.isIdle;
@@ -203,7 +207,7 @@ class ThemePlayer {
           return null;
         }
 
-        final opened = await _player.open(_uriOf(item), aspectRatio: item.mediaSources.first.aspectRatio);
+        final opened = await _player.open(_uriOf(item), picture: _expectPicture(item.mediaSources.first));
         if (!isStale()) {
           _ownerId = ownerId;
           _volume = 0;

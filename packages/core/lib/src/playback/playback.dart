@@ -1536,9 +1536,9 @@ class Playback {
   Future<PlayerSession> _openPlayer(PlaybackPlan plan) async {
     _openedAt = position.value;
     final relay = _relay;
-    final aspectRatio = plan.source.aspectRatio;
+    final picture = _expectPicture(plan.source);
     if (relay == null || !state.value.isGrowing) {
-      return _player.open(plan.uri, aspectRatio: aspectRatio);
+      return _player.open(plan.uri, picture: picture);
     }
 
     return GrowingSession(
@@ -1547,10 +1547,15 @@ class Playback {
       relay: relay,
       canPlayerSeek: _planner.canSeekGrowing,
       piecesAhead: _planner.piecesAhead,
-      aspectRatio: aspectRatio,
+      picture: picture,
       onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
     );
+  }
+
+  ExpectedPicture? _expectPicture(MediaSourceInfo source) {
+    final video = source.videoStream;
+    return video == null ? null : (aspectRatio: source.aspectRatio, frameRate: video.referenceFrameRate);
   }
 
   void _updateReach() {

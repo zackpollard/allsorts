@@ -137,12 +137,17 @@ enum PictureShape {
   stretch,
 }
 
+/// What the server knows of the picture in a video, which players cannot always tell. The [aspectRatio] is its width over
+/// its height, as it is meant to look. The [frameRate] is how many pictures a second there are, and only given where the
+/// screen may change to suit it, for which some go black. Null leaves either to the player.
+typedef ExpectedPicture = ({double? aspectRatio, double? frameRate});
+
 /// The device's own video player. Each platform supplies one.
 abstract interface class VideoPlayer {
   /// [isGrowing] says that the video is still being made, so that it comes in no faster than it is watched and may take
-  /// a while to begin. [aspectRatio] is the width of the picture over its height, as it is meant to look. Null leaves
-  /// that to the player. Throws [PlayerException].
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio});
+  /// a while to begin. With a [picture], a player that finds none refuses, rather than play only the sound of a film.
+  /// Throws [PlayerException].
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture});
 
   /// Holds for the video that plays now and all that follow.
   void setPictureShape(PictureShape shape);

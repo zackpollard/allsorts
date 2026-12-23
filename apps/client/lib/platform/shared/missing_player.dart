@@ -5,7 +5,7 @@ class MissingPlayer implements VideoPlayer {
   const MissingPlayer();
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async =>
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async =>
       throw const PlayerMissing();
 
   @override

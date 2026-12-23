@@ -98,7 +98,7 @@ class MpvPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
     try {
       // Where there is nothing to draw on when a file is loaded, mpv plays its sound only.
       await (_attaching ??= _screen.attach(_mpv.address));
@@ -110,7 +110,7 @@ class MpvPlayer implements VideoPlayer {
 
     mark(Moment.answered);
     _forgetPicture();
-    return _session = MpvSession._(this, uri, aspectRatio: aspectRatio, isGrowing: isGrowing);
+    return _session = MpvSession._(this, uri, aspectRatio: picture?.aspectRatio, isGrowing: isGrowing);
   }
 
   void _forgetPicture() {

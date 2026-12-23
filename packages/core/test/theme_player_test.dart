@@ -15,7 +15,7 @@ Map<String, Object?> _newTheme(String id, {String kind = 'Audio', String contain
       'Id': id,
       'Container': container,
       'MediaStreams': [
-        {'Type': kind, 'Codec': codec},
+        {'Type': kind, 'Codec': codec, 'ReferenceFrameRate': 24},
       ],
     },
   ],
@@ -146,6 +146,7 @@ void main() {
 
     await ctx.show('page', 'series');
     expect(ctx.opened, ['/Audio/song/stream.mp3']);
+    expect(ctx.player.picture, isNull);
     final log = ctx.player.current.log;
     expect(log.take(4), ['prepare', 'volume 0.00', 'play', 'volume 0.05']);
     expect(log.last, 'volume 0.50');
@@ -305,6 +306,7 @@ void main() {
 
     await ctx.show('page', 'film', type: 'Movie');
     expect(ctx.opened, ['/Videos/clip/stream.mkv']);
+    expect(ctx.player.picture, (aspectRatio: null, frameRate: null), reason: 'The screen stays as it is');
     expect(ctx.sut.hasPicture.value, isTrue);
     await ctx.leave('page');
 

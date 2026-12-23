@@ -41,9 +41,8 @@ class _RefusingPlayer extends FakePlayer {
   int refusals = 1;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async => refusals-- > 0
-      ? throw const PlayerException('busy')
-      : super.open(uri, isGrowing: isGrowing, aspectRatio: aspectRatio);
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async =>
+      refusals-- > 0 ? throw const PlayerException('busy') : super.open(uri, isGrowing: isGrowing, picture: picture);
 }
 
 class _RefusingContext extends TestContext {
