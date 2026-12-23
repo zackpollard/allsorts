@@ -8,6 +8,7 @@ import '../app.dart';
 import '../components/button_row.dart';
 import '../components/observe.dart';
 import '../components/section_column.dart';
+import '../components/text_input.dart';
 import '../components/tv_keyboard.dart';
 import '../constants.dart';
 import '../i18n.dart';
@@ -16,7 +17,6 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'shelves_view.dart';
-import 'text_entry_screen.dart';
 
 /// Opens a search of its own that starts inside [library].
 void openSearch(BuildContext context, {required BaseItemDto library}) =>
@@ -73,11 +73,13 @@ class _SearchViewState extends State<SearchView> {
   late Search _search;
   Shelves _offered = Shelves();
   Shelves _found = Shelves();
-  String _term = '';
+  final _text = TextEditingController();
 
   /// What [_found] is about. Empty as long as nothing was searched for.
   String _searched = '';
   Timer? _wait;
+
+  String get _term => _text.text;
 
   Shelves get _shown => _searched.isEmpty ? _offered : _found;
 
@@ -105,6 +107,7 @@ class _SearchViewState extends State<SearchView> {
     _found.dispose();
     _results.dispose();
     _places.dispose();
+    _text.dispose();
     super.dispose();
   }
 
@@ -127,7 +130,6 @@ class _SearchViewState extends State<SearchView> {
 
   void _onChanged(String term) {
     _wait?.cancel();
-    setState(() => _term = term);
     if (term.trim().isEmpty) {
       _forget();
     } else {
@@ -155,7 +157,7 @@ class _SearchViewState extends State<SearchView> {
 
   Future<void> _searchAgain(String term) async {
     _wait?.cancel();
-    setState(() => _term = term);
+    _text.text = term;
     await _find(term);
     // Unless the remote went elsewhere meanwhile.
     if (mounted && _results.hasFocus) {
@@ -211,12 +213,13 @@ class _SearchViewState extends State<SearchView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 18,
               children: [
-                TextFieldView(value: _term, hint: t('search')),
-                TvKeyboard(
+                TextInput(
+                  controller: _text,
+                  hint: t('search'),
                   layout: KeyboardLayout.plain,
+                  gap: 18,
                   focusNode: widget.focusNode,
-                  onType: (text) => _onChanged(_term + text),
-                  onErase: () => _onChanged(_term.characters.skipLast(1).string),
+                  onChanged: _onChanged,
                   onLeave: _goToResults,
                 ),
                 if (widget.library case final BaseItemDto library) _placeChoice(library),

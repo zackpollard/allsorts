@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
-import '../components/tv_keyboard.dart';
+import '../components/text_input.dart';
 import '../theme.dart';
 
 /// Asks for one line of text. Returns null when left with Back.
@@ -42,7 +42,13 @@ class TextEntryScreen extends StatefulWidget {
 }
 
 class _TextEntryScreenState extends State<TextEntryScreen> {
-  late String _value = widget.initial;
+  late final _text = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -61,54 +67,14 @@ class _TextEntryScreenState extends State<TextEntryScreen> {
                 child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
               ),
             const SizedBox(height: 18),
-            TextFieldView(value: widget.isSecret ? '•' * _value.length : _value),
-            const SizedBox(height: 26),
-            TvKeyboard(
+            TextInput(
+              controller: _text,
               shortcuts: widget.shortcuts,
-              onType: (text) => setState(() => _value += text),
-              onErase: () => setState(() => _value = _value.characters.skipLast(1).string),
-              onDone: () => Navigator.of(context).pop(_value),
+              isSecret: widget.isSecret,
+              onDone: () => Navigator.of(context).pop(_text.text),
             ),
           ],
         ),
-      ),
-    ),
-  );
-}
-
-/// Shows what has been typed so far, always keeping the end in view.
-class TextFieldView extends StatelessWidget {
-  const TextFieldView({super.key, required this.value, this.hint = ''});
-
-  final String value;
-  final String hint;
-
-  @override
-  Widget build(BuildContext context) => Directionality(
-    // Our keyboard types from left to right.
-    textDirection: TextDirection.ltr,
-    child: Container(
-      height: 58,
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      alignment: Alignment.centerLeft,
-      decoration: BoxDecoration(
-        color: Palette.surface,
-        borderRadius: BorderRadius.circular(Sizes.radius),
-        border: Border.all(color: Palette.surfaceRaised, width: 2),
-      ),
-      child: Row(
-        children: [
-          Flexible(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: Text(value, style: TextStyles.heading, maxLines: 1),
-            ),
-          ),
-          Container(width: 2, height: 26, margin: const EdgeInsets.only(left: 2, right: 8), color: Palette.accent),
-          if (value.isEmpty) Text(hint, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
-        ],
       ),
     ),
   );
