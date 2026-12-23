@@ -166,8 +166,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
       return;
     }
 
-    _navigator.popUntil((route) => route.isFirst);
-    _session.places.add(place);
+    _session.goTo(place, _navigator);
   }
 
   @override
