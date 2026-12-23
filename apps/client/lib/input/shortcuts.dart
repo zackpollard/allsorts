@@ -72,6 +72,8 @@ class _ShortcutHostState extends State<ShortcutHost> {
       LogicalKeyboardKey.arrowLeft when keyboard.isAltPressed => goBack,
       LogicalKeyboardKey.bracketLeft when keyboard.isMetaPressed => goBack,
       LogicalKeyboardKey.f11 => fullScreen?.toggle,
+      // As in the players and games of Windows.
+      LogicalKeyboardKey.enter when keyboard.isAltPressed => fullScreen?.toggle,
       _ when DeskText.inUse != null => null,
       // With both, a Mac fills the screen.
       LogicalKeyboardKey.keyF when keyboard.isControlPressed != keyboard.isMetaPressed => _search,

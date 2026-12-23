@@ -1,5 +1,6 @@
 #include "window.h"
 
+#include <commctrl.h>
 #include <dwmapi.h>
 
 #include <string_view>
@@ -38,6 +39,19 @@ bool is_usual(int show) { return show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT
 bool tells_display_is_on(LPARAM low) {
   const auto* news = reinterpret_cast<const POWERBROADCAST_SETTING*>(low);
   return IsEqualGUID(news->PowerSetting, GUID_SESSION_DISPLAY_STATUS) && news->Data[0] == PowerMonitorOn;
+}
+
+// The part of the window that Flutter draws has the keys, and is asked for the menu that goes with them. It has none, so
+// that is up to the window around it.
+LRESULT CALLBACK pass_commands_on(HWND view, UINT message, WPARAM wide, LPARAM low, UINT_PTR id, DWORD_PTR) {
+  if (message == WM_SYSCOMMAND) {
+    return SendMessage(GetParent(view), message, wide, low);
+  }
+
+  if (message == WM_NCDESTROY) {
+    RemoveWindowSubclass(view, pass_commands_on, id);
+  }
+  return DefSubclassProc(view, message, wide, low);
 }
 
 void end_when_stuck() {
@@ -106,6 +120,7 @@ void Window::AddFlutter() {
 
   HWND view = flutter_->view()->GetNativeWindow();
   SetParent(view, handle_);
+  SetWindowSubclass(view, pass_commands_on, 0, 0);
   MoveWindow(view, 0, 0, area.right, area.bottom, TRUE);
   // The window comes with its first picture, so nobody sees an empty one. That picture may be there already.
   engine->SetNextFrameCallback([this] { ShowFirst(); });
@@ -217,8 +232,9 @@ LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
 
     case WM_SYSCOMMAND: {
       const WPARAM command = wide & 0xFFF0;
-      // Alt by itself would lead to a menu that is not there, and take the next key.
-      if (command == SC_KEYMENU && low == 0) {
+      // Alt would lead to a menu that is not there: by itself it takes the next key, and with another one it beeps. Only
+      // the one of the window itself is, behind the space bar.
+      if (command == SC_KEYMENU && low != VK_SPACE) {
         return 0;
       }
 

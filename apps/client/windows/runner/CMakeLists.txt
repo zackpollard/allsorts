@@ -20,6 +20,6 @@ target_compile_definitions(${BINARY_NAME} PRIVATE
   "APPLICATION_ID=L\"${APPLICATION_ID}\"" "APPLICATION_NAME=L\"${APPLICATION_NAME}\""
   "APPLICATION_VERSION=\"${FLUTTER_VERSION}\""
   "APPLICATION_VERSION_NUMBERS=${FLUTTER_VERSION_MAJOR},${FLUTTER_VERSION_MINOR},${FLUTTER_VERSION_PATCH},${FLUTTER_VERSION_BUILD}")
-target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app dwmapi.lib shcore.lib)
+target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app comctl32.lib dwmapi.lib shcore.lib)
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 add_dependencies(${BINARY_NAME} flutter_assemble)

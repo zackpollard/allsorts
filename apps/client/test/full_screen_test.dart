@@ -34,6 +34,19 @@ void main() {
     });
   }
 
+  testWidgets('Alt and Enter fill the screen, and what has focus is not pressed', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: _window);
+    await ctx.play(newFilm(1));
+
+    await ctx.chord(LogicalKeyboardKey.altLeft, enterKey);
+    await ctx.settleMessages();
+
+    expect(isFilled(ctx), isTrue);
+    expect(ctx.session.player.isMoving, isTrue);
+    await ctx.finish();
+  });
+
   testWidgets('Escape brings the window back before it goes back', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start(window: _window);
