@@ -1,0 +1,269 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
+
+import 'video_server.dart';
+
+/// What the app counts on from every [VideoPlayer], tried on a real one. The [videos] are those of
+/// `tool/make_test_videos.sh`.
+void describePlayer(Future<VideoPlayer> Function() create, {required Directory videos}) {
+  /// How far apart two pictures are, and what is lost by asking.
+  const near = Duration(milliseconds: 60);
+
+  /// Longer than anything here takes, also on a busy computer.
+  const limit = Duration(seconds: 10);
+
+  /// Nobody notices this.
+  const instant = Duration(milliseconds: 300);
+
+  late VideoPlayer sut;
+  late VideoServer server;
+  setUpAll(() async => sut = await create());
+  setUp(() async => server = await VideoServer.start(videos));
+  tearDown(() => server.close());
+
+  Future<PlayerSession> open(String name, {Duration? start, bool isGrowing = false}) async {
+    final session = await sut.open(server.find(name), isGrowing: isGrowing);
+    addTearDown(session.close);
+    await session.prepare(start: start);
+    return session;
+  }
+
+  /// How far it gets in a [span] of real time.
+  Future<Duration> measure(PlayerSession session, {Duration span = const Duration(seconds: 1)}) async {
+    final (before, watch) = (await session.getPosition(), Stopwatch()..start());
+    await Future<void>.delayed(span);
+    final after = await session.getPosition();
+    return (after - before) * (span.inMicroseconds / watch.elapsedMicroseconds);
+  }
+
+  Future<void> waitUntil(FutureOr<bool> Function() isSo) async {
+    final watch = Stopwatch()..start();
+    while (!await isSo()) {
+      expect(watch.elapsed, lessThan(limit), reason: 'It never came to that');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  Matcher isNear(Duration place, {Duration by = near}) =>
+      predicate<Duration>((position) => (position - place).abs() <= by, 'within ${by.inMilliseconds} ms of $place');
+  Matcher fails({required bool isRefusal}) =>
+      throwsA(isA<PlayerException>().having((error) => error.isRefusal, 'isRefusal', isRefusal));
+
+  group('A player that opens', () {
+    const place = Duration(milliseconds: 7320);
+
+    test('begins where it was told to, and has nothing left to jump', () async {
+      final session = await open('film.mkv', start: place);
+      expect(await session.getPosition(), isNear(place));
+
+      await session.seek(place).timeout(instant);
+      await session.play();
+      expect(await session.getPosition(), isNear(place, by: const Duration(seconds: 1)));
+    });
+
+    test('goes elsewhere after all', () async {
+      final session = await open('film.mkv', start: place);
+
+      await session.seek(Duration.zero);
+
+      expect(await session.getPosition(), isNear(Duration.zero));
+    });
+
+    test('says that it is over when told to begin past the end', () async {
+      final session = await open('short.mkv', start: const Duration(minutes: 1));
+      final ending = session.events.first;
+      await session.play();
+
+      expect(await ending.timeout(limit), isA<PlayerEnded>());
+    });
+
+    test('fails where there is no video, which may be better next time', () async {
+      await expectLater(open('missing.mkv'), fails(isRefusal: false));
+    });
+
+    test('refuses what is no video', () => expectLater(open('noise.mkv'), fails(isRefusal: true)));
+
+    test('refuses a film whose picture it cannot decode, rather than play the sound of it', () async {
+      await expectLater(open('unknown.mkv'), fails(isRefusal: true));
+    });
+
+    test('closes at once while the server does not answer, and the next one plays', () async {
+      final stuck = await sut.open(server.find(VideoServer.silent));
+      final failing = expectLater(stuck.prepare(), throwsA(isA<PlayerException>()));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      await stuck.close().timeout(instant);
+      await failing.timeout(instant);
+      final next = await open('film.mkv').timeout(limit);
+      await next.play();
+
+      expect(await measure(next), isNear(const Duration(seconds: 1), by: const Duration(milliseconds: 300)));
+    });
+
+    test('takes the next video while it closes the last', () async {
+      final last = await open('film.mkv');
+      await last.play();
+      unawaited(last.close());
+
+      final next = await open('short.mkv');
+      final ending = next.events.first;
+      await next.play();
+
+      expect(await ending.timeout(limit), isA<PlayerEnded>());
+    });
+  });
+
+  group('A player that plays', () {
+    test('goes as fast as it is told', () async {
+      final session = await open('film.mkv');
+      await session.play();
+      await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 200));
+
+      expect(await session.setSpeed(2), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      expect(await measure(session), isNear(const Duration(seconds: 2), by: const Duration(milliseconds: 400)));
+    });
+
+    test('begins each video at normal speed', () async {
+      final last = await open('film.mkv');
+      await last.setSpeed(2);
+      await last.close();
+
+      final next = await open('film.mkv');
+      await next.play();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      expect(await measure(next), isNear(const Duration(seconds: 1), by: const Duration(milliseconds: 300)));
+    });
+
+    test('stands still while it is paused', () async {
+      final session = await open('film.mkv');
+      await session.play();
+      await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 200));
+
+      await session.pause();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(await measure(session), Duration.zero);
+    });
+
+    test('jumps to the very place, back and ahead', () async {
+      final session = await open('film.mkv');
+      for (final place in const [Duration(milliseconds: 9480), Duration(milliseconds: 3200), Duration(seconds: 16)]) {
+        await session.seek(place).timeout(limit);
+        expect(await session.getPosition(), isNear(place));
+      }
+    });
+
+    test('ends up at the last of several jumps', () async {
+      final session = await open('film.mkv');
+      await session.play();
+      const last = Duration(seconds: 12);
+
+      await [const Duration(seconds: 15), const Duration(seconds: 3), last].map(session.seek).wait.timeout(limit);
+
+      expect(await session.getPosition(), isNear(last, by: const Duration(milliseconds: 500)));
+    });
+
+    test('chooses its sound by the order in the file', () async {
+      final session = await open('film.mkv');
+      int? count;
+
+      expect(await session.selectAudio((found) => (count = found) - 1), isTrue);
+      expect(count, 2);
+      expect(await session.selectAudio((_) => null), isFalse);
+    });
+
+    test('says once that it is over', () async {
+      final session = await open('short.mkv');
+      final events = <PlayerEvent>[];
+      session.events.listen(events.add);
+      await session.play();
+
+      await waitUntil(() => events.isNotEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      expect(events, [isA<PlayerEnded>()]);
+    });
+
+    test('says that it is over after a jump past the end', () async {
+      final session = await open('film.mkv');
+      final ending = session.events.first;
+      await session.play();
+
+      await session.seek(const Duration(minutes: 1)).timeout(limit);
+
+      expect(await ending.timeout(limit), isA<PlayerEnded>());
+    });
+
+    test('does not wait for ever for what does not come any more', () async {
+      final session = await open(VideoServer.cut);
+      final ending = session.events.first;
+      await session.play();
+
+      expect(await ending.timeout(const Duration(seconds: 20)), anyOf(isA<PlayerFailed>(), isA<PlayerEnded>()));
+    });
+
+    test('plays a song', () async {
+      final session = await open('song.flac');
+      final ending = session.events.first;
+      await session.setVolume(0.5);
+      await session.play();
+
+      expect(await ending.timeout(limit), isA<PlayerEnded>());
+    });
+
+    test('tells what came in, and what waits to be shown', () async {
+      final session = await open('film.mkv');
+      await session.play();
+
+      await waitUntil(() async {
+        final arrival = await session.getArrival();
+        return (arrival.received ?? 0) > 0 && (arrival.buffered ?? Duration.zero) > const Duration(seconds: 2);
+      });
+    });
+
+    for (final (file, isHdr) in [('film.mkv', false), ('hdr.mkv', true)]) {
+      test('says what the screen shows of ${isHdr ? 'a film in HDR' : 'an ordinary film'}', () async {
+        final session = await open(file);
+        await session.play();
+        ShownRange? shown;
+        await waitUntil(() async => (shown = await session.getShownRange()) != null);
+
+        expect(shown!.range == VideoRangeType.sdr && !shown!.isConverted, !isHdr);
+      });
+    }
+
+    test('refuses everything once it is closed', () async {
+      final session = await open('film.mkv');
+      await session.close();
+
+      await expectLater(session.play(), throwsA(isA<PlayerException>()));
+      await expectLater(session.getPosition(), throwsA(isA<PlayerException>()));
+    });
+  });
+
+  group('A video that is still being made', () {
+    test('starts at its beginning, goes on as it grows, and ends when all of it is there', () async {
+      final session = await open('live.m3u8', isGrowing: true);
+      final ending = session.events.first;
+      await session.play();
+      await session.seek(Duration.zero).timeout(limit);
+      expect(await session.getPosition(), isNear(Duration.zero, by: const Duration(milliseconds: 500)));
+
+      final making = Timer.periodic(const Duration(milliseconds: 900), (_) => server.pieces++);
+      addTearDown(making.cancel);
+      await waitUntil(() async => await session.getPosition() > const Duration(seconds: 4));
+      await session.seek(const Duration(seconds: 1)).timeout(limit);
+      expect(await session.getPosition(), isNear(const Duration(seconds: 1), by: const Duration(milliseconds: 500)));
+
+      expect(await ending.timeout(const Duration(seconds: 25)), isA<PlayerEnded>());
+      expect(server.pieces, greaterThanOrEqualTo(12));
+    }, timeout: const Timeout(Duration(minutes: 1)));
+  });
+}

@@ -56,15 +56,17 @@ run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 # TVs draw with Impeller, which makes something else of letters behind the eye.
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller test/styled_view_test.dart"
+run test-players "$root/tool/test_players.sh"
 run test-tour python3 "$root/tool/device/tour_test.py"
 
 failed=0
 for name in $(printf '%s\n' "${!jobs[@]}" | sort); do
-  if wait "${jobs[$name]}"; then
-    echo "ok   $name"
-  else
-    echo "FAIL $name"; tail -40 "$logs/$name"; failed=1
-  fi
+  wait "${jobs[$name]}"
+  case $? in
+    0) echo "ok   $name" ;;
+    77) echo "SKIP $(tail -1 "$logs/$name")" ;;
+    *) echo "FAIL $name"; tail -40 "$logs/$name"; failed=1 ;;
+  esac
 done
 [ -z "$skipped" ] || echo "SKIP $skipped"
 exit $failed

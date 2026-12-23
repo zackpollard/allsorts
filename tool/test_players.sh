@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Has a real mpv play real videos, and checks that it keeps what apps/client/test/players/player_promises.dart promises.
+# It takes the mpv of tool/build_player.sh, or else the one of this PC. MPV_LIBRARY names another.
+# Ends with 77 where there is nothing to do it with, which tool/check.sh counts as skipped.
+set -euo pipefail
+source "$(dirname "$0")/env.sh"
+
+find_library() {
+  local own=$root/.toolchain/player/lib/libmpv.so.2
+  if [ -e "$own" ]; then echo "$own"; else ldconfig -p | awk '/libmpv\.so\.2 .*x86-64/ && !found++ {print $NF}'; fi
+}
+
+export MPV_LIBRARY=${MPV_LIBRARY:-$(find_library)} TEST_VIDEOS=$root/.toolchain/test-videos
+if [ -z "$MPV_LIBRARY" ]; then
+  echo "Playing with a real mpv: there is none here. tool/build_player.sh makes one."
+  exit 77
+fi
+if ! ffmpeg -v error -encoders 2>/dev/null | grep libx264 >/dev/null; then
+  echo "Playing with a real mpv: there is no ffmpeg with x264 here to make videos."
+  exit 77
+fi
+
+made=$TEST_VIDEOS/made-by
+if ! cmp -s "$root/tool/make_test_videos.sh" "$made"; then
+  "$root/tool/make_test_videos.sh" "$TEST_VIDEOS"
+  cp "$root/tool/make_test_videos.sh" "$made"
+fi
+cd "$root/apps/client"
+"$flutter_tizen" test --no-pub --run-skipped test/players "$@"

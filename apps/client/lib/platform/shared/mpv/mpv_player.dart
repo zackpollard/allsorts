@@ -1,0 +1,474 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
+
+import '../../../constants.dart';
+import '../../../dev/timing.dart';
+import '../../../picture_area.dart';
+import 'mpv.dart';
+
+/// Where mpv shows its picture. Each platform has its own.
+abstract interface class MpvScreen {
+  /// Lets the player with this address draw here. Has to be done before the first video. Throws [PlayerException].
+  Future<void> attach(int player);
+
+  /// Takes away what is left of the last video.
+  void clear();
+}
+
+/// How mpv is started, whatever it draws on.
+const mpvOptions = {
+  // Nothing of what someone has set up for their own mpv, and none of the scripts and keys that belong to its window.
+  // Flutter's library gets in the way of how Lua reports errors, so its scripts would even end the app:
+  // https://github.com/flutter/flutter/issues/196402
+  'config': 'no',
+  'load-scripts': 'no',
+  'load-auto-profiles': 'no',
+  'load-commands': 'no',
+  'load-console': 'no',
+  'load-context-menu': 'no',
+  'load-positioning': 'no',
+  'load-select': 'no',
+  'load-stats-overlay': 'no',
+  'osc': 'no',
+  'ytdl': 'no',
+  'input-default-bindings': 'no',
+  'input-media-keys': 'no',
+  'clipboard-backends': '',
+  'idle': 'yes',
+  'force-window': 'no',
+  // A name for the sound settings of the desktop, which would otherwise show the address with the key in it.
+  'audio-client-name': appName,
+  'force-media-title': appName,
+  // The app draws them itself.
+  'sid': 'no',
+  'sub-auto': 'no',
+  'audio-display': 'no',
+  'cover-art-auto': 'no',
+  'audio-file-auto': 'no',
+  'hr-seek': 'yes',
+  'deinterlace': 'auto',
+  'cache': 'yes',
+  'demuxer-max-bytes': '150MiB',
+  'demuxer-max-back-bytes': '50MiB',
+  // One way of fetching, whichever mpv this is.
+  'curl-enabled': 'no',
+  'network-timeout': '60',
+  'tls-verify': 'yes',
+  'user-agent': videoAgent,
+};
+
+/// libmpv as the player. There is one for as long as the app runs, and each video is a file it is told to play.
+class MpvPlayer implements VideoPlayer {
+  MpvPlayer(this._mpv, {required MpvScreen screen, required Logger logger}) : _screen = screen, _logger = logger {
+    _mpv.onEvent = _onEvent;
+    MpvSession._watched.forEach(_mpv.watch);
+  }
+
+  /// What the player says of one video. A broken broadcast can bring several complaints a second.
+  static const _mostWords = 30;
+
+  final Mpv _mpv;
+  final MpvScreen _screen;
+  final Logger _logger;
+  final _pictureSize = ValueNotifier<Size?>(null);
+  final _shape = ValueNotifier(PictureShape.fit);
+  Future<void>? _attaching;
+  MpvSession? _session;
+
+  /// The number of the file that everything is about now.
+  int? _file;
+  int _words = 0;
+
+  /// Null while there is no picture.
+  ValueListenable<Size?> get pictureSize => _pictureSize;
+
+  ValueListenable<PictureShape> get shape => _shape;
+
+  @override
+  void setPictureShape(PictureShape shape) => _shape.value = shape;
+
+  @override
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
+    try {
+      // Where there is nothing to draw on when a file is loaded, mpv plays its sound only.
+      await (_attaching ??= _screen.attach(_mpv.address));
+    } on PlayerException {
+      _attaching = null;
+      rethrow;
+    }
+
+    mark(Moment.answered);
+    _forgetPicture();
+    return _session = MpvSession._(this, uri, aspectRatio: aspectRatio, isGrowing: isGrowing);
+  }
+
+  void _forgetPicture() {
+    _pictureSize.value = null;
+    _screen.clear();
+  }
+
+  /// The one that took the place of [session] has already ended its file.
+  void _close(MpvSession session) {
+    if (session != _session) {
+      return;
+    }
+
+    _session = null;
+    _forgetPicture();
+    unawaited(_describePlaying());
+    _mpv.command(const ['stop']).ignore();
+  }
+
+  Future<void> _describePlaying() async {
+    final [decoder, late, undecoded] = await [
+      'hwdec-current',
+      'frame-drop-count',
+      'decoder-frame-drop-count',
+    ].map(_mpv.get).wait;
+    if (decoder != null) {
+      _logger.debug('mpv decoded with $decoder, and left out $late pictures late and $undecoded undecoded');
+    }
+  }
+
+  void _onEvent(MpvEvent event) {
+    switch (event) {
+      case MpvStarted(:final number):
+        _file = number;
+        _words = 0;
+      case MpvSaid(:final part, :final text, :final isError):
+        _session?._lastWord = isError ? text : _session?._lastWord;
+        if (++_words <= _mostWords) {
+          _logger.debug(withoutSecrets('mpv, $part: $text'));
+        }
+      case MpvEnded(:final number):
+        _tell(event, of: number);
+        _file = null;
+      case _:
+        _tell(event, of: _file);
+    }
+  }
+
+  void _tell(MpvEvent event, {required int? of}) {
+    if (of != null && of == _session?._number) {
+      _session!._onEvent(event);
+    }
+  }
+}
+
+class MpvSession implements PlayerSession {
+  MpvSession._(this._player, this._uri, {required this.aspectRatio, required this.isGrowing}) {
+    // Nobody may be waiting for these when they fail.
+    _closing.future.ignore();
+    _ready.future.ignore();
+  }
+
+  static const _watched = ['video-params', 'vid', 'seekable', 'cache-speed'];
+
+  /// Longer than anyone waits for a jump. Whoever asked for it knows better when to give up.
+  static const _seekTimeout = Duration(seconds: 45);
+
+  /// How long after its start a video that is still being made is told to go to where it already began.
+  static const _beginning = Duration(seconds: 2);
+
+  final MpvPlayer _player;
+  final Uri _uri;
+
+  /// See [VideoPlayer.open].
+  final double? aspectRatio;
+
+  /// See [VideoPlayer.open].
+  final bool isGrowing;
+
+  final _events = StreamController<PlayerEvent>.broadcast();
+  final _closing = Completer<Never>();
+  final _ready = Completer<void>();
+
+  /// Of the file. Null until mpv knows of it.
+  int? _number;
+
+  /// Where it begins. The first jump goes there, because other players cannot begin in the middle.
+  Duration? _start;
+  bool _hasPlayed = false;
+  bool _isOver = false;
+  Duration _position = Duration.zero;
+  bool _canSeek = true;
+
+  /// The jump that someone waits for.
+  Completer<void>? _jump;
+
+  /// Whether mpv has heard of it, and whether it has left for there. Before that, a picture belongs to the place before.
+  bool _isJumpKnown = false;
+  bool _isJumping = false;
+
+  Map<String, Object?>? _picture;
+  String? _lastWord;
+
+  /// Bytes a second, since when, and what came in before.
+  double _speed = 0;
+  final _speedAge = Stopwatch()..start();
+  double _received = 0;
+
+  Mpv get _mpv => _player._mpv;
+
+  @override
+  Stream<PlayerEvent> get events => _events.stream;
+
+  @override
+  Future<void> prepare({Duration? start}) async {
+    _start = _position = start ?? Duration.zero;
+    await _run(() => _load().timeout(isGrowing ? growingWaitLimit : defaultPrepareLimit));
+    mark(Moment.opened);
+  }
+
+  Future<void> _load() async {
+    _number = await _mpv.load(
+      _uri,
+      options: {
+        'pause': 'yes',
+        'speed': '1',
+        'volume': '100',
+        'aid': 'auto',
+        'start': _toSeconds(_start!),
+        // Of a list that still grows, FFmpeg would begin near the end.
+        if (_uri.path.endsWith('.m3u8')) 'demuxer-lavf-o': 'live_start_index=0',
+      },
+    );
+    await _ready.future;
+    if (await _hasLostPicture()) {
+      throw const PlayerException('The picture cannot be decoded', isRefusal: true);
+    }
+  }
+
+  @override
+  Future<void> play() async {
+    _hasPlayed = true;
+    if (_isOver) {
+      return _add(const PlayerEnded());
+    }
+
+    await _run(() => _mpv.set('pause', 'no'));
+    unawaited(markMoving(getPosition));
+  }
+
+  @override
+  Future<void> pause() => _run(() => _mpv.set('pause', 'yes'));
+
+  @override
+  Future<void> seek(Duration position) async {
+    final isThere = _start == position && (!_hasPlayed || (isGrowing && await getPosition() - position < _beginning));
+    _start = null;
+    if (isThere) {
+      return;
+    }
+
+    if (!_canSeek) {
+      throw const PlayerException('This video goes in one direction only');
+    }
+
+    final jump = Completer<void>();
+    // Whoever waits for the jump before now waits for this one.
+    _jump?.complete(jump.future);
+    _jump = jump;
+    _isJumpKnown = _isJumping = false;
+    try {
+      await _run(() => _mpv.command(['seek', _toSeconds(position), 'absolute+exact']));
+      _isJumpKnown = jump == _jump || _isJumpKnown;
+    } on PlayerException {
+      _endJump();
+      rethrow;
+    }
+    await _run(() => jump.future.timeout(_seekTimeout));
+  }
+
+  void _endJump([PlayerException? error]) {
+    final jump = _jump;
+    _jump = null;
+    error == null ? jump?.complete() : jump?.completeError(error);
+  }
+
+  @override
+  Future<bool> selectAudio(int? Function(int count) find) async {
+    final tracks = await _run(() => _findTracks('audio'));
+    final ordinal = find(tracks.length);
+    if (ordinal == null) {
+      return false;
+    }
+
+    final id = '${tracks[ordinal]['id']}';
+    if (tracks[ordinal]['selected'] == true) {
+      return true;
+    }
+
+    await _run(() => _mpv.set('aid', id));
+    // One that cannot be decoded is turned off again.
+    return await _run(() => _mpv.get('aid')) == id;
+  }
+
+  @override
+  Future<bool> setSpeed(double speed) async {
+    await _run(() => _mpv.set('speed', speed));
+    return true;
+  }
+
+  @override
+  Future<Duration> getPosition() async {
+    final seconds = double.tryParse(await _run(() => _mpv.get('time-pos')) ?? '');
+    return seconds == null ? _position : _position = _toDuration(seconds);
+  }
+
+  /// The app's own picture has no HDR, so mpv makes ordinary colours of it.
+  @override
+  Future<ShownRange?> getShownRange() async => _picture == null
+      ? null
+      : (range: VideoRangeType.sdr, isConverted: const {'pq', 'hlg'}.contains(_picture?['gamma']));
+
+  @override
+  Future<Arrival> getArrival() async {
+    final buffered = double.tryParse(await _run(() => _mpv.get('demuxer-cache-duration')) ?? '');
+    _count();
+    return (received: _received.round(), buffered: buffered == null ? null : _toDuration(buffered));
+  }
+
+  /// mpv says how fast it comes in, and not how much that is.
+  void _count() {
+    _received += _speed * _speedAge.elapsedMicroseconds / Duration.microsecondsPerSecond;
+    _speedAge.reset();
+  }
+
+  /// mpv takes the third power of what it is told.
+  @override
+  Future<void> setVolume(double volume) => _run(() => _mpv.set('volume', 100 * pow(volume, 1 / 3)));
+
+  @override
+  Future<void> close() async {
+    if (_closing.isCompleted) {
+      return;
+    }
+
+    _closing.completeError(const PlayerException('Closed'));
+    _jump = null;
+    unawaited(_events.close());
+    _player._close(this);
+  }
+
+  void _onEvent(MpvEvent event) {
+    switch (event) {
+      case MpvJumped():
+        _isJumping = _isJumpKnown;
+      case MpvLanded():
+        if (!_ready.isCompleted) {
+          _ready.complete();
+        }
+        if (_isJumping) {
+          _isJumping = false;
+          _endJump();
+        }
+        _showPicture();
+      case MpvEnded(end: MpvEnd.reached):
+        _onOver();
+      case MpvEnded(end: MpvEnd.failed, :final problem):
+        _fail([problem, ?_lastWord].join(': '), isRefusal: problem?.isAboutFile ?? false);
+      case MpvEnded(end: MpvEnd.redirected):
+        _fail('It only names other files', isRefusal: true);
+      case MpvChanged(name: 'video-params', :final value):
+        _picture = value == null ? null : jsonDecode(value) as Map<String, Object?>;
+        _showPicture();
+      case MpvChanged(name: 'vid', value: 'no') when _ready.isCompleted:
+        unawaited(_checkPicture());
+      case MpvChanged(name: 'seekable', :final value):
+        _canSeek = value != 'no';
+      case MpvChanged(name: 'cache-speed', :final value):
+        _count();
+        _speed = double.tryParse(value ?? '') ?? 0;
+      case _:
+    }
+  }
+
+  /// A jump to the very end ends there, without another picture. Nobody hears of an end before it is told to play.
+  void _onOver() {
+    _isOver = true;
+    if (!_ready.isCompleted) {
+      _ready.complete();
+    }
+    _endJump();
+    if (_hasPlayed) {
+      _add(const PlayerEnded());
+    }
+  }
+
+  void _fail(String reason, {required bool isRefusal}) {
+    final error = PlayerException(withoutSecrets(reason), isRefusal: isRefusal);
+    if (!_ready.isCompleted) {
+      return _ready.completeError(error);
+    }
+
+    _endJump(error);
+    _add(PlayerFailed(error.reason, isRefusal: isRefusal));
+  }
+
+  void _add(PlayerEvent event) {
+    if (!_events.isClosed) {
+      _events.add(event);
+    }
+  }
+
+  /// Without this it would go on with the sound, as if nothing had happened.
+  Future<void> _checkPicture() async {
+    if (await _hasLostPicture()) {
+      _fail('The picture is gone${_lastWord == null ? '' : ': $_lastWord'}', isRefusal: false);
+    }
+  }
+
+  Future<bool> _hasLostPicture() async {
+    final pictures = await _findTracks('video');
+    return pictures.isNotEmpty && !pictures.any((track) => track['selected'] == true);
+  }
+
+  /// In the order of the file. The cover of an album also counts as a video, but not here.
+  Future<List<Map<String, Object?>>> _findTracks(String type) async => [
+    for (final track in jsonDecode(await _mpv.get('track-list') ?? '[]') as List<Object?>)
+      if (track is Map<String, Object?> && track['type'] == type && track['image'] != true) track,
+  ];
+
+  /// Only once the picture of the right place is there.
+  void _showPicture() {
+    if (!_ready.isCompleted || _closing.isCompleted) {
+      return;
+    }
+
+    _player._pictureSize.value = switch (_picture) {
+      {'dw': final int width, 'dh': final int height, 'rotate': final int turned} => displaySize(
+        // Phones film upright by saying that the picture has to be turned.
+        turned % 180 == 0 ? Size(width.toDouble(), height.toDouble()) : Size(height.toDouble(), width.toDouble()),
+        aspectRatio: aspectRatio,
+      ),
+      _ => null,
+    };
+  }
+
+  /// Ends as soon as this is closed, whatever the player is busy with.
+  Future<T> _run<T>(Future<T> Function() command) async {
+    if (_closing.isCompleted) {
+      return _closing.future;
+    }
+
+    try {
+      return await Future.any([command(), _closing.future]);
+    } on MpvProblem catch (problem) {
+      throw PlayerException('$problem', isRefusal: problem.isAboutFile);
+    } on TimeoutException {
+      throw const PlayerException('No answer from the player');
+    }
+  }
+
+  static String _toSeconds(Duration time) => '${time.inMicroseconds / Duration.microsecondsPerSecond}';
+
+  static Duration _toDuration(double seconds) =>
+      Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+}
