@@ -70,6 +70,7 @@ class FollowingSettings implements KeyValueStore {
     'theme_songs',
     'theme_videos',
     'two_columns',
+    'typeface',
   };
 
   static const _preferencesId = 'settings';

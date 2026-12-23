@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 /// What we ship that Flutter's own list leaves out, and the file with its licence.
 const _own = {
+  'Atkinson Hyperlegible Next': 'atkinson_hyperlegible_next',
   'Figtree': 'figtree',
   // Inside the video plugin.
   'JSON for Modern C++': 'nlohmann_json',

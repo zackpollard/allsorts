@@ -17,7 +17,7 @@ PagePaints paintsOf(PageColours colours) => switch (colours) {
 
 /// How pages of text look: what someone likes, on a screen of this size.
 class PageLook {
-  PageLook(BookPreferences preferences, {required this.screen})
+  PageLook(BookPreferences preferences, {required this.screen, required this.around})
     : fontSize = _fontSizes[preferences.textSize.value]!,
       columns = preferences.columns,
       paints = paintsOf(preferences.colours.value);
@@ -47,6 +47,9 @@ class PageLook {
   static const _pictureFontSize = 16;
 
   final Size screen;
+
+  /// The style of what is around the pages, which has the typeface.
+  final TextStyle around;
   final double fontSize;
   final int columns;
   final PagePaints paints;
@@ -76,12 +79,14 @@ class PageLook {
     return Offset(left, _top) & size;
   }
 
-  TextStyle styleOf(TextBlock block) => TextStyles.body.copyWith(
-    color: paints.ink,
-    fontSize: fontSize * _headingScale(block),
-    height: block.heading > 0 ? _headingLineHeight : _lineHeight,
-    fontWeight: block.heading > 0 ? FontWeight.w700 : null,
-  );
+  TextStyle styleOf(TextBlock block) => around
+      .merge(TextStyles.body)
+      .copyWith(
+        color: paints.ink,
+        fontSize: fontSize * _headingScale(block),
+        height: block.heading > 0 ? _headingLineHeight : _lineHeight,
+        fontWeight: block.heading > 0 ? FontWeight.w700 : null,
+      );
 
   double lineHeightOf(TextBlock block) =>
       fontSize * _headingScale(block) * (block.heading > 0 ? _headingLineHeight : _lineHeight);

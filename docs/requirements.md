@@ -337,7 +337,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-5: settings that follow the person
 
-- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
+- What someone has chosen for themselves goes with them to every TV they sign in on: language, clock and dates, the further languages for sound and subtitles, how large everything is, the typeface, how subtitles look, what happens at intros and credits, loudness, theme songs, the next episode, books and slideshows. It is also back after the app was removed and installed again.
 - Not what belongs to the TV: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
 - The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
 - Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
@@ -724,6 +724,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Subtitles grow with everything else and break at the same words. They have a size of their own on top of that.
 
 **Check:** choose the largest size. Go through the home screen, a library, a page of a title, a season, the search, the guide, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off. Change to another person and back.
+
+### ENV-7: a typeface that is easier to read
+
+- Everything on the screen is written in the ordinary typeface or in one that is easier to read, which keeps letters such as I, l and 1 or O and 0 well apart. The choice belongs to the person, follows them to their other TVs and works at once.
+- It holds for the guide, lyrics, books and subtitles as well. Subtitles that are pictures stay as they are.
+- Nothing is cut off in it, in any size of ENV-6.
+
+**Check:** choose Settings > Display > Typeface > "Easier to read": the settings change at once and the highlight stays. Go through the home screen, a page of a title, the guide, a song with lyrics, a book and a video with subtitles, also in the largest size. Change to another person and back.
 
 ## Several devices
 

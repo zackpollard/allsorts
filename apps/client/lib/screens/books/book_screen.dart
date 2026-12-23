@@ -35,12 +35,12 @@ class BookScreen extends StatelessWidget {
   final bool isFromStart;
 
   /// The first page belongs to it, so that a book that cannot be shown is found out here.
-  Future<Widget> _load(Session session, Size screen) async {
+  Future<Widget> _load(Session session, {required Size screen, required TextStyle around}) async {
     final item = await session.library.getItem(itemId);
     final books = session.books;
     switch (await books.open(item)) {
       case OpenText(:final epub):
-        final look = PageLook(books.preferences, screen: screen);
+        final look = PageLook(books.preferences, screen: screen, around: around);
         final reading = TextReading(epub, make: pageMaker(epub, look));
         await reading.open(epub.placeAt(isFromStart ? 0 : item.textProgress));
         return TextReader(item: item, reading: reading);
@@ -56,10 +56,11 @@ class BookScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
     final screen = MediaQuery.sizeOf(context);
+    final around = DefaultTextStyle.of(context).style;
     return ColoredBox(
       color: Palette.black,
       child: LoadView(
-        load: () => _load(session, screen),
+        load: () => _load(session, screen: screen, around: around),
         onFailure: (context, error, retry) => switch (_explain(error)) {
           null => ErrorPanel.of(error, onRetry: retry),
           final text => _Unreadable(text: text),

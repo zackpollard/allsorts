@@ -54,7 +54,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late void Function() _stopChannels;
   final _ownNode = FocusNode();
   final _bar = FocusNode();
-  final _texts = GuideTexts();
+  GuideTexts? _texts;
   late GuideScene _scene;
 
   /// Rows that fit, most likely not a whole number.
@@ -97,6 +97,13 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _texts?.clear();
+    _texts = GuideTexts(DefaultTextStyle.of(context).style);
+  }
+
+  @override
   void dispose() {
     _tick.cancel();
     _cursor.dispose();
@@ -105,7 +112,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       stop();
     }
     _motion.dispose();
-    _texts.clear();
+    _texts?.clear();
     _ownNode.dispose();
     _bar.dispose();
     super.dispose();
@@ -475,7 +482,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
               Expanded(
                 child: CustomPaint(
                   size: const Size.fromHeight(GuideMetrics.headerHeight),
-                  painter: GuideHoursPainter(scene: _scene, motion: _progress, texts: _texts),
+                  painter: GuideHoursPainter(scene: _scene, motion: _progress, texts: _texts!),
                 ),
               ),
             ],
@@ -495,7 +502,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
                         label: _cursor.cell?.programme?.name,
                         selected: _hasFocus,
                         child: CustomPaint(
-                          painter: GuidePainter(scene: _scene, motion: _progress, texts: _texts),
+                          painter: GuidePainter(scene: _scene, motion: _progress, texts: _texts!),
                           isComplex: true,
                           willChange: _motion.isAnimating,
                         ),

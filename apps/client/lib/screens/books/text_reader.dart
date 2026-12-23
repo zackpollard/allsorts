@@ -82,7 +82,7 @@ class _TextReaderState extends State<TextReader> {
   void _saveProgress() => _report.moveTo(textTicks(_reading.progress));
 
   void _changeLook() {
-    final look = PageLook(_preferences, screen: MediaQuery.sizeOf(context));
+    final look = PageLook(_preferences, screen: MediaQuery.sizeOf(context), around: DefaultTextStyle.of(context).style);
     unawaited(_jump(() => _reading.remake(pageMaker(_reading.book, look))));
   }
 

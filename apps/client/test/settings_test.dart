@@ -445,6 +445,7 @@ void main() {
       final own = await readOwnLicences().toList();
 
       expect(own.expand((entry) => entry.packages), [
+        'Atkinson Hyperlegible Next',
         'Figtree',
         'JSON for Modern C++',
         'Material Icons',

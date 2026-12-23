@@ -38,6 +38,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   void Function()? _stopReading;
   late LanguageTag _language;
   late Observable<DisplaySize> _displaySize;
+  late Observable<Typeface> _typeface;
   late Session? _session;
   late GlobalKey<NavigatorState> _navigator;
 
@@ -104,6 +105,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         ? null
         : Session(account: account, client: services.clientOf(account), services: services);
     _displaySize = _session?.preferences.displaySize ?? Observable(DisplaySize.normal);
+    _typeface = _session?.preferences.typeface ?? Observable(Typeface.ordinary);
     final wishes = _session?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
     unawaited(_session?.loadProfile());
@@ -144,28 +146,31 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
               child: HdrShade(
                 session: session,
-                child: Observe(
-                  _displaySize,
-                  builder: (context, displaySize) => TvCanvas(
-                    displaySize: displaySize,
-                    child: ToastHost(
-                      toasts: widget.services.toasts,
-                      child: ScreensaverHost(
-                        session: session,
-                        child: session == null
-                            ? _navigate(
-                                widget.services.accounts.all.value.isEmpty
-                                    ? const ConnectScreen()
-                                    : const PeopleScreen(),
-                              )
-                            : SessionScope(
-                                session: session,
-                                child: SessionHost(
-                                  key: ObjectKey(session),
-                                  navigator: _navigator,
-                                  child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                child: ObserveAll(
+                  [_displaySize, _typeface],
+                  builder: (context) => TypefaceScope(
+                    typeface: _typeface.value,
+                    child: TvCanvas(
+                      displaySize: _displaySize.value,
+                      child: ToastHost(
+                        toasts: widget.services.toasts,
+                        child: ScreensaverHost(
+                          session: session,
+                          child: session == null
+                              ? _navigate(
+                                  widget.services.accounts.all.value.isEmpty
+                                      ? const ConnectScreen()
+                                      : const PeopleScreen(),
+                                )
+                              : SessionScope(
+                                  session: session,
+                                  child: SessionHost(
+                                    key: ObjectKey(session),
+                                    navigator: _navigator,
+                                    child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                                  ),
                                 ),
-                              ),
+                        ),
                       ),
                     ),
                   ),

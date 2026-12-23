@@ -15,6 +15,7 @@ void main() {
       ..textSize.value = size
       ..hasTwoColumns.value = hasTwoColumns,
     screen: screen,
+    around: const TextStyle(fontFamily: 'Figtree'),
   );
 
   Future<List<BookPage>> make(

@@ -90,12 +90,16 @@ class _LyricsPanelState extends State<LyricsPanel> {
 
   /// How much of the panel one press moves words without times.
   static const _readStep = 0.4;
-  static final _style = TextStyles.title.copyWith(fontSize: 28);
 
   late final _clock = LyricsClock(playback: widget.player.playback, lyrics: widget.lyrics);
   final _scroll = ScrollController();
   Timer? _return;
+
+  /// What [_tops] were measured for. 0 when that has to be done again.
   double _width = 0;
+
+  /// With the typeface, because the verses are measured by hand.
+  late TextStyle _style;
 
   /// The top of each verse, and the end of the last.
   List<double> _tops = const [0];
@@ -117,6 +121,13 @@ class _LyricsPanelState extends State<LyricsPanel> {
   void initState() {
     super.initState();
     _clock.addListener(_onSung);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _style = DefaultTextStyle.of(context).style.merge(TextStyles.title.copyWith(fontSize: 28));
+    _width = 0;
   }
 
   @override

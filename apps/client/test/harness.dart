@@ -442,7 +442,9 @@ class TestContext {
   /// The test font is far wider than ours, which would report overflows that do not exist.
   static Future<void> loadRealText() async {
     await loadStrings();
-    await (FontLoader('Figtree')..addFont(rootBundle.load('assets/fonts/Figtree.ttf'))).load();
+    for (final (family, file) in [('Atkinson Hyperlegible Next', 'AtkinsonHyperlegibleNext'), ('Figtree', 'Figtree')]) {
+      await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file.ttf'))).load();
+    }
     await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   }
 

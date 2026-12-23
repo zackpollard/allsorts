@@ -36,6 +36,13 @@ void openDisplaySettings(BuildContext context) {
         describe: (size) => t('display_size_${size.name}'),
       ),
       SettingRow.choice(
+        preferences.typeface,
+        label: t('typeface'),
+        icon: AppIcons.typeface,
+        choices: Typeface.values,
+        describe: (typeface) => t('typeface_${typeface.name}'),
+      ),
+      SettingRow.choice(
         reading.clock,
         label: t('clock_format'),
         icon: AppIcons.timer,

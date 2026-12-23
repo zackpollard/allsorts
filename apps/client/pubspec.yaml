@@ -22,6 +22,9 @@ flutter:
     - assets/i18n/
     - assets/licences/
   fonts:
+    - family: Atkinson Hyperlegible Next
+      fonts:
+        - asset: assets/fonts/AtkinsonHyperlegibleNext.ttf
     - family: Figtree
       fonts:
         - asset: assets/fonts/Figtree.ttf

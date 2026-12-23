@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 abstract final class Palette {
@@ -27,13 +28,26 @@ abstract final class Palette {
   ];
 }
 
+/// Writes everything inside it in one typeface.
+class TypefaceScope extends StatelessWidget {
+  const TypefaceScope({super.key, this.typeface = Typeface.ordinary, required this.child});
+
+  static const _styles = {
+    Typeface.ordinary: TextStyle(fontFamily: 'Figtree'),
+    // Arrows and small digits come from the other one.
+    Typeface.readable: TextStyle(fontFamily: 'Atkinson Hyperlegible Next', fontFamilyFallback: ['Figtree']),
+  };
+
+  final Typeface typeface;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle.merge(style: _styles[typeface], child: child);
+}
+
+/// How large and heavy texts are. The typeface comes from the [TypefaceScope] around them.
 abstract final class TextStyles {
-  static const _base = TextStyle(
-    fontFamily: 'Figtree',
-    color: Palette.text,
-    decoration: TextDecoration.none,
-    height: 1.25,
-  );
+  static const _base = TextStyle(color: Palette.text, decoration: TextDecoration.none, height: 1.25);
 
   static final display = _base.copyWith(fontSize: 46, fontWeight: FontWeight.w700, height: 1.1);
   static final title = _base.copyWith(fontSize: 30, fontWeight: FontWeight.w700);

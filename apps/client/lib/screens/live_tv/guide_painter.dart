@@ -71,7 +71,12 @@ final _inks = {
 
 /// Texts that were laid out before. Laying out takes far longer than painting.
 class GuideTexts {
+  GuideTexts(this.around);
+
   static const _most = 600;
+
+  /// The style of what is around the guide, which has the typeface.
+  final TextStyle around;
 
   final _known = <(String, _Ink, int), TextPainter>{};
 
@@ -85,7 +90,7 @@ class GuideTexts {
       clear();
     }
     return TextPainter(
-      text: TextSpan(text: text, style: _inks[ink]),
+      text: TextSpan(text: text, style: around.merge(_inks[ink])),
       textDirection: TextDirection.ltr,
       maxLines: 1,
       ellipsis: '…',
@@ -275,7 +280,7 @@ class GuidePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(GuidePainter old) => old.scene != scene;
+  bool shouldRepaint(GuidePainter old) => old.scene != scene || old.texts != texts;
 }
 
 /// The times above the grid.
@@ -310,5 +315,5 @@ class GuideHoursPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(GuideHoursPainter old) => old.scene != scene;
+  bool shouldRepaint(GuideHoursPainter old) => old.scene != scene || old.texts != texts;
 }

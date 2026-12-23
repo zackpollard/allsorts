@@ -87,7 +87,7 @@ class _Page extends StatelessWidget {
       key: rootBoundary,
       child: ColoredBox(
         color: Palette.background,
-        child: TvCanvas(child: child),
+        child: TypefaceScope(child: TvCanvas(child: child)),
       ),
     ),
   );

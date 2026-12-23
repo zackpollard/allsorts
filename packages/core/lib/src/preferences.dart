@@ -173,6 +173,9 @@ enum SubtitleEdge { shadow, outline, raised, depressed, none }
 /// How large everything is drawn, for people who sit far away or see less well.
 enum DisplaySize { normal, larger, largest }
 
+/// What everything is written in. The readable one sets letters apart that are easily taken for each other.
+enum Typeface { ordinary, readable }
+
 /// Choices that belong to one person. [FollowingSettings.followed] go with them to other devices.
 class PersonPreferences {
   PersonPreferences(KeyValueStore store, String accountId)
@@ -182,6 +185,7 @@ class PersonPreferences {
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
       displaySize = Setting.choice(store, '$accountId/display_size', DisplaySize.values, initial: DisplaySize.normal),
+      typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
       hasBackdrops = Setting.flag(store, '$accountId/backdrops', initial: true),
       hasThemeSongs = Setting.flag(store, '$accountId/theme_songs', initial: false),
@@ -292,6 +296,7 @@ class PersonPreferences {
   final Setting<bool> isShowingLyrics;
 
   final Setting<DisplaySize> displaySize;
+  final Setting<Typeface> typeface;
 
   /// Whether the time stands above the libraries.
   final Setting<bool> hasClock;
