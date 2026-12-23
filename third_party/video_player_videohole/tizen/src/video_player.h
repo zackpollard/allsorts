@@ -41,6 +41,7 @@ class VideoPlayer {
                          const CreateMessage &create_message,
                          bool reuse_existing_id = false) = 0;
   virtual int Prepare() = 0;
+  virtual void Retire() = 0;
   virtual void Dispose() = 0;
 
   virtual void SetDisplayRoi(int32_t x, int32_t y, int32_t width,

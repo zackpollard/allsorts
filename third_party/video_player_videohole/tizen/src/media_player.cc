@@ -218,21 +218,27 @@ int MediaPlayer::Prepare() {
   return 0;
 }
 
-void MediaPlayer::Dispose() {
+void MediaPlayer::Retire() {
   MarkDisposed();
 
   if (!player_) {
     return;
   }
-  LOG_INFO("[MediaPlayer] Player disposing.");
 
   player_unset_buffering_cb(player_);
   player_unset_completed_cb(player_);
   player_unset_interrupted_cb(player_);
   player_unset_error_cb(player_);
   player_unset_subtitle_updated_cb(player_);
+}
 
-  StopAndDestroy();
+void MediaPlayer::Dispose() {
+  Retire();
+
+  if (player_) {
+    LOG_INFO("[MediaPlayer] Player disposing.");
+    StopAndDestroy();
+  }
 }
 
 void MediaPlayer::SetDisplayRoi(int32_t x, int32_t y, int32_t width,

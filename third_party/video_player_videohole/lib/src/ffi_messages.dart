@@ -252,7 +252,9 @@ class VideoPlayerFFIBindings {
   late int Function(ffi.Pointer<ffi.Char>) _ffiCreate;
   late int Function(int) _ffiPrepare;
 
+  late int Function(int) _ffiRetire;
   late int Function(int) _ffiDispose;
+  late int Function(int) _ffiRelease;
   late int Function(int) _ffiPlay;
   late int Function(int) _ffiPause;
   late int Function(int, int) _ffiSeekTo;
@@ -301,8 +303,16 @@ class VideoPlayerFFIBindings {
           .lookup<ffi.NativeFunction<_FFIPrepareNative>>('ffi_prepare')
           .asFunction<_FFIPrepareDart>();
 
+      _ffiRetire = _lib!
+          .lookup<ffi.NativeFunction<_FFIDisposeNative>>('ffi_retire')
+          .asFunction<_FFIDisposeDart>();
+
       _ffiDispose = _lib!
           .lookup<ffi.NativeFunction<_FFIDisposeNative>>('ffi_dispose')
+          .asFunction<_FFIDisposeDart>();
+
+      _ffiRelease = _lib!
+          .lookup<ffi.NativeFunction<_FFIDisposeNative>>('ffi_release')
           .asFunction<_FFIDisposeDart>();
 
       _ffiPlay =
@@ -445,13 +455,32 @@ class VideoPlayerVideoholeFFIApi {
     }
   }
 
-  /// Disposes the native player identified by [playerId].
+  /// Has the native player identified by [playerId] say nothing any more, and nobody else use it.
+  int retire(int playerId) {
+    final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
+    if (!bindings.isLoaded) {
+      bindings.load();
+    }
+    return bindings._ffiRetire(playerId);
+  }
+
+  /// Stops and disposes the retired player identified by [playerId]. This takes a third of a second, and may run in any
+  /// isolate.
   int dispose(int playerId) {
     final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
     if (!bindings.isLoaded) {
       bindings.load();
     }
     return bindings._ffiDispose(playerId);
+  }
+
+  /// Forgets the disposed player identified by [playerId].
+  int release(int playerId) {
+    final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
+    if (!bindings.isLoaded) {
+      bindings.load();
+    }
+    return bindings._ffiRelease(playerId);
   }
 
   /// Starts playback of the player identified by [playerId].

@@ -5,7 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:isolate' show RawReceivePort;
+import 'dart:isolate' show Isolate, RawReceivePort;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -28,6 +28,9 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
   VideoPlayerTizen() : super();
 
   final VideoPlayerVideoholeFFIApi _ffiApi = VideoPlayerVideoholeFFIApi();
+
+  /// The players that are still being disposed. A TV has decoders for one or two, so the next one waits for them.
+  final Set<Future<void>> _disposals = <Future<void>>{};
 
   /// Fetches the window geometry via the tizen_window_manager plugin.
   ///
@@ -69,8 +72,23 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
       await controller.close();
     }
 
-    _ffiApi.dispose(playerId);
+    if (_ffiApi.retire(playerId) != 0) {
+      return;
+    }
+
+    final Future<void> disposal = _disposeAside(playerId);
+    _disposals.add(disposal);
+    try {
+      await disposal;
+    } finally {
+      _disposals.remove(disposal);
+      _ffiApi.release(playerId);
+    }
   }
+
+  /// Nothing on the screen moves while the thread that draws it waits for the player.
+  static Future<void> _disposeAside(int playerId) =>
+      Isolate.run<void>(() => VideoPlayerVideoholeFFIApi().dispose(playerId));
 
   @override
   Future<int?> create(DataSource dataSource) async {
@@ -94,6 +112,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     }
 
     message.windowGeometry = await _getWindowGeometry();
+    await Future.wait(_disposals.toList());
 
     final int playerId = _ffiApi.create(message);
 

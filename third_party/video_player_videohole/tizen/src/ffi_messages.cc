@@ -34,6 +34,8 @@ using nlohmann::json;
 namespace video_player_videohole_tizen {
 
 static std::map<int64_t, std::shared_ptr<VideoPlayer>> g_players;
+// Retired ones, until everything the player may still call is over.
+static std::map<int64_t, std::shared_ptr<VideoPlayer>> g_retired_players;
 static std::shared_mutex g_players_mutex;
 static FlutterDesktopPluginRegistrarRef g_registrar_ref = nullptr;
 static flutter::PluginRegistrar* g_plugin_registrar = nullptr;
@@ -224,23 +226,46 @@ int ffi_prepare(int64_t player_id) {
   return player->Prepare();
 }
 
-int ffi_dispose(int64_t player_id) {
+int ffi_retire(int64_t player_id) {
   using namespace video_player_videohole_tizen;
   std::shared_ptr<VideoPlayer> player;
 
   {
     std::unique_lock<std::shared_mutex> lock(g_players_mutex);
     auto iter = g_players.find(player_id);
-    if (iter != g_players.end()) {
-      player = iter->second;
-      g_players.erase(iter);
+    if (iter == g_players.end()) {
+      return -1;
     }
+    player = iter->second;
+    g_retired_players[player_id] = player;
+    g_players.erase(iter);
   }
 
-  if (player) {
-    player->Dispose();
+  player->Retire();
+  return 0;
+}
+
+int ffi_dispose(int64_t player_id) {
+  using namespace video_player_videohole_tizen;
+  std::shared_ptr<VideoPlayer> player;
+
+  {
+    std::shared_lock<std::shared_mutex> lock(g_players_mutex);
+    auto iter = g_retired_players.find(player_id);
+    if (iter == g_retired_players.end()) {
+      return -1;
+    }
+    player = iter->second;
   }
 
+  player->Dispose();
+  return 0;
+}
+
+int ffi_release(int64_t player_id) {
+  using namespace video_player_videohole_tizen;
+  std::unique_lock<std::shared_mutex> lock(g_players_mutex);
+  g_retired_players.erase(player_id);
   return 0;
 }
 
