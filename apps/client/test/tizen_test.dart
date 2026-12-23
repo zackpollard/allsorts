@@ -489,12 +489,8 @@ Inter-|   Receive                                                |  Transmit
       );
     }
 
-    Future<TvDecoders?> ask({String software = 'one'}) => const TvDevice().askDecoders(
-      video: const [hevc, vp9],
-      sound: const ['AC3', 'DTS'],
-      store: store,
-      software: software,
-    );
+    Future<TvDecoders?> ask({String software = 'one', List<VideoQuestion> video = const [hevc, vp9]}) =>
+        const TvDevice().askDecoders(video: video, sound: const ['AC3', 'DTS'], store: store, software: software);
     Map<String, List<bool>> honest(List<Object?> video, List<Object?> sound) => {
       'video': [for (final question in video.cast<List<Object?>>()) question.first == 'HEVC'],
       'sound': [for (final codec in sound) codec == 'AAC' || codec == 'AC3'],
@@ -511,7 +507,23 @@ Inter-|   Receive                                                |  Transmit
       expect(decoders.video, isNot(contains(vp9)));
       expect(decoders.sound, contains('AC3'));
       expect(decoders.sound, isNot(contains('DTS')));
-      expect(store.values, isEmpty);
+    });
+
+    test('asks once, and again when the TV or the questions are new', () async {
+      answer(honest);
+      await ask();
+
+      final kept = (await ask())!;
+      expect(asked, hasLength(1));
+      expect(kept.video, contains(hevc));
+      expect(kept.video, isNot(contains(vp9)));
+      expect(kept.sound, contains('AC3'));
+
+      await ask(software: 'two');
+      expect(asked, hasLength(2));
+
+      await ask(software: 'two', video: [vp9, hevc]);
+      expect(asked, hasLength(3));
     });
 
     for (final (name, isYes) in [('yes', true), ('no', false)]) {
@@ -527,10 +539,12 @@ Inter-|   Receive                                                |  Transmit
       });
     }
 
-    test('returns nothing on a TV without a list', () async {
+    test('returns nothing on a TV without a list, and does not ask it again', () async {
       answer((_, _) => null);
 
       expect(await ask(), isNull);
+      expect(await ask(), isNull);
+      expect(asked, hasLength(1));
     });
 
     test('stops asking a TV where the app ended twice over it, until the TV has new software', () async {
