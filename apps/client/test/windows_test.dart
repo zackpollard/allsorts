@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 import 'pretend_computer.dart';
 
-/// `tool/build_windows.ps1` runs these on a computer with Windows. Anywhere else there is nothing to ask.
+/// For a computer with Windows. Anywhere else there is nothing to ask.
 void main() {
   /// Who may do something with [entity], and whether that comes from the folder around it, as Windows writes it.
   Future<List<String>> readRules(FileSystemEntity entity) async {
@@ -40,7 +40,9 @@ void main() {
         final rules = await readRules(entity);
         expect(rules, hasLength(2), reason: '$rules');
         expect(rules, everyElement(isNot(contains('(I)'))));
-        expect(rules.where((rule) => rule.contains(Platform.environment['USERNAME']!)), hasLength(1));
+        // Whoever signs in from elsewhere may have written the name in another way.
+        final name = Platform.environment['USERNAME']!.toLowerCase();
+        expect(rules.where((rule) => rule.toLowerCase().contains(name)), hasLength(1));
       }
       expect(await readRules(File('${home.path}/new')..createSync()), hasLength(2));
     });
