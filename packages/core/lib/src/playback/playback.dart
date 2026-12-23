@@ -1316,6 +1316,7 @@ class Playback {
       canPlayerSeek: _planner.canSeekGrowing,
       piecesAhead: _planner.piecesAhead,
       aspectRatio: aspectRatio,
+      onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
       from: state.value.isLive ? null : _openedAt,

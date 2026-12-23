@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'growing_session_test.dart' show FakeRelay;
 import 'playback_test.dart' show FakePlayer, TestContext;
 
 const _channel = BaseItemDto({
@@ -31,7 +32,7 @@ Map<String, Object?> _open(String path) => {
       'IsInfiniteStream': true,
       'Container': 'ts',
       'SupportsDirectPlay': true,
-      'TranscodingUrl': '/videos/item1/live.m3u8?ApiKey=token',
+      'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
     },
   ],
 };
@@ -193,6 +194,22 @@ void main() {
     });
   }
 
+  test('ends what the server only began after someone had left, and gives the channel back once', () async {
+    final relay = FakeRelay()..holdPieces = Completer();
+    final ctx = TestContext(playbackInfo: _opened, relay: relay);
+    unawaited(ctx.sut.start(_channel));
+    await ctx.settle();
+    await ctx.sut.stop();
+    await ctx.settle();
+    expect(ctx.server.to('/Videos/ActiveEncodings'), hasLength(1));
+
+    relay.holdPieces!.complete();
+    await ctx.settle();
+
+    expect(ctx.server.to('/Videos/ActiveEncodings'), hasLength(2));
+    expect(ctx.server.to('/LiveStreams/Close'), hasLength(1));
+  });
+
   test('asks for a stream that can be paused, starting with its first piece', () async {
     final ctx = TestContext(playbackInfo: _opened);
 
@@ -202,7 +219,7 @@ void main() {
     expect(request.enableDirectPlay, isFalse);
     expect(request.allowVideoStreamCopy, isTrue);
     expect(request.deviceProfile!.transcodingProfiles.first.minSegments, 1);
-    expect(ctx.player.current.uri.path, '/videos/item1/live.m3u8');
+    expect(ctx.player.current.uri.path, '/videos/item1/master.m3u8');
   });
 
   test('goes back to the untouched picture when another quality is chosen', () async {

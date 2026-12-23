@@ -161,6 +161,10 @@ class PlaybackReporter {
   /// For a video that never started, so that there is nothing to note.
   Future<void> abandon(PlaybackPlan plan) => _add(() => _giveBack(plan));
 
+  /// For a video that was given back before the server had begun to convert it. The channel is not given back again,
+  /// because the server counts that, and would take it away from someone else.
+  Future<void> endLate(PlaybackPlan plan) => _add(() => _endConversion(plan));
+
   /// Leaves the server as if this had never been played. Without the numbers of the stream it goes on handing it out.
   Future<void> _withdraw() async {
     final noted = _noted;

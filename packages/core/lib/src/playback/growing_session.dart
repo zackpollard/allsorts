@@ -22,6 +22,7 @@ class GrowingSession implements PlayerSession {
     this.canPlayerSeek = false,
     this.piecesAhead,
     this.aspectRatio,
+    this.onBegunLate,
     Duration? from,
   }) : _uri = uri,
        _player = player,
@@ -42,6 +43,10 @@ class GrowingSession implements PlayerSession {
 
   /// See [VideoPlayer.open].
   final double? aspectRatio;
+
+  /// Called when the server has begun with the video although nobody wants it any more. It was told so before it had
+  /// anything to end.
+  final void Function()? onBegunLate;
 
   /// Null joins in as the first piece comes.
   final Duration? _from;
@@ -197,6 +202,9 @@ class GrowingSession implements PlayerSession {
       final list = findPieceList(await _relay.read(_uri), of: _uri);
       if (!_isClosed) {
         await _relay.read(list, limit: growingWaitLimit);
+      }
+      if (_isClosed) {
+        onBegunLate?.call();
       }
     } on StreamRefused {
       rethrow;
