@@ -622,16 +622,39 @@ class Playback {
     _jump = (to: to, at: _now(), watched: _watched, arrival: session.getArrival());
   }
 
-  /// Whether the server could hand out the video another way, with the picture as it is.
+  /// Whether the server could hand out the video another way. Where it cannot copy the picture it converts it, which is
+  /// still better than a jump that leads nowhere.
   bool get _canRepackage =>
       _plan?.method == PlayMethod.directPlay && !state.value.isGrowing && (_plan?.source.supportsTranscoding ?? true);
 
-  /// In some files a player does not find its way. In what the server makes of them it does.
-  Future<void> _repackage(String reason) {
+  /// Whether a jump in this file is as slow the next time, and the server can help with the picture as it is. One slow
+  /// jump is not worth converting the rest of the video for.
+  bool get _isBetterRepackaged {
+    if (!_canRepackage || !_planner.canCopyPicture(_plan!.source)) {
+      return false;
+    }
+
+    return _plan!.source.container?.split(',').any(containersWithoutIndex.contains) ?? false;
+  }
+
+  static const _isLost = 'takes too long to find its way';
+
+  /// In some files a player does not find its way. In what the server makes of them it does. When the server is at
+  /// another address by now, the file is not to blame.
+  Future<void> _repackage(String reason) async {
+    final attempt = _attempt;
+    await _client.route.confirm();
+    if (attempt != _attempt) {
+      return;
+    }
+
+    if (_isServerElsewhere) {
+      return _open();
+    }
+
     _logger.debug('The player $reason, so the server repackages the video');
     _delivery = Delivery.repackaged;
-    _notices.add(PlaybackNotice.deliveryChanged);
-    return _open();
+    await _open(notice: PlaybackNotice.deliveryChanged);
   }
 
   /// Whether the player is where nobody sent it. Where the server makes the video, a jump may end elsewhere.
@@ -976,8 +999,8 @@ class Playback {
       }
     }
     if (isSeeking.value && _now().difference(_movedAt!) >= _seekLimit) {
-      _logger.debug('Seek got stuck, opening again');
-      return _open(isSecondTry: true);
+      _logger.debug('Seek got stuck');
+      return _isBetterRepackaged ? _repackage(_isLost) : _open(isSecondTry: true);
     }
 
     if (phase == PlaybackPhase.paused) {
@@ -1122,7 +1145,8 @@ class Playback {
     return true;
   }
 
-  Future<void> _open({bool isSecondTry = false}) async {
+  /// [notice] is for when the server has handed out a stream.
+  Future<void> _open({bool isSecondTry = false, PlaybackNotice? notice}) async {
     if (state.value.source == null) {
       return;
     }
@@ -1157,6 +1181,9 @@ class Playback {
 
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
+      if (notice != null) {
+        _notices.add(notice);
+      }
       final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
       if (current.isGrowing) {
@@ -1201,6 +1228,10 @@ class Playback {
       final hasBegun = await (isPatient ? beginning : beginning.timeout(_seekLimit, onTimeout: () => false));
       if (isStale()) {
         return;
+      }
+
+      if (!hasBegun && _isBetterRepackaged) {
+        return await _repackage(_isLost);
       }
 
       if (!hasBegun && isSecondTry) {

@@ -203,6 +203,7 @@ class TestContext {
     ServerRoute? route,
     this.relay,
     PlaybackCapabilities capabilities = testCapabilities,
+    String container = 'mov,mp4',
     Map<String, Object?> video = const {'Codec': 'h264'},
     Map<String, Object?> firstAudio = const {'Codec': 'aac'},
     Map<String, Object?> secondAudio = const {'Codec': 'ac3'},
@@ -214,7 +215,7 @@ class TestContext {
   }) {
     final source = {
       'Id': 'source1',
-      'Container': 'mov,mp4',
+      'Container': container,
       'RunTimeTicks': length.inTicks,
       'Bitrate': bitrate,
       'DefaultAudioStreamIndex': 1,

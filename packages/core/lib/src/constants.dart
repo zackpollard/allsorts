@@ -110,6 +110,10 @@ const seekLimit = Duration(seconds: 10);
 /// The same for a video that the server makes while it is watched. For a place it has not got to yet, it starts anew.
 const convertedSeekLimit = Duration(seconds: 30);
 
+/// Files that do not say where their pictures start. A player reads around in them until it finds a place, and on a
+/// slow line that takes longer than [seekLimit] each time. What the server makes of them says where everything is.
+const containersWithoutIndex = {'ts', 'mpegts', 'm2ts', 'mpeg', 'mpg', 'vob', 'flv'};
+
 /// Two versions of a video whose lengths are further apart than this are not the same film.
 const sameCutLimit = Duration(minutes: 1);
 

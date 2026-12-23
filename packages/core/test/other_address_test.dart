@@ -190,8 +190,8 @@ void main() {
   group('a video', () {
     const place = Duration(minutes: 3);
 
-    Future<TestContext> play() async {
-      final ctx = TestContext(route: addresses);
+    Future<TestContext> play({String container = 'mov,mp4'}) async {
+      final ctx = TestContext(route: addresses, container: container);
       await ctx.sut.start(ctx.item);
       await ctx.settle();
       await ctx.advance(place);
@@ -240,6 +240,20 @@ void main() {
       expectMoved(ctx);
       expect(ctx.sut.state.value.isStalled, isFalse);
     });
+
+    for (final (name, isKnown) in [('after', true), ('before', false)]) {
+      test('gets no worse by a jump that never ends $name the server was found', () async {
+        final ctx = await play(container: 'ts');
+        isKnown ? await move() : answering = _outside;
+        ctx.player.current.holdSeek = Completer();
+        unawaited(ctx.sut.seekTo(place));
+
+        await ctx.advance(seekLimit, isMoving: false);
+
+        expectMoved(ctx);
+        expect(ctx.notices, isEmpty);
+      });
+    }
 
     test('is left alone while it still comes from the old address', () async {
       final ctx = await play();

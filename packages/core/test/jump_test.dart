@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
@@ -13,8 +14,8 @@ const _moment = Duration(milliseconds: 500);
 void main() {
   group('a jump in the original file', () {
     /// Has played a minute.
-    Future<TestContext> play({bool canConvert = true}) async {
-      final ctx = TestContext(canConvert: canConvert);
+    Future<TestContext> play({bool canConvert = true, String container = 'mkv', String codec = 'h264'}) async {
+      final ctx = TestContext(canConvert: canConvert, container: container, video: {'Codec': codec});
       await ctx.sut.start(ctx.item);
       await ctx.advance(_minute);
       return ctx;
@@ -31,6 +32,15 @@ void main() {
 
     test('that the player refuses is made in a repackaged one', () async {
       final ctx = await play();
+      ctx.player.current.canSeek = false;
+
+      await ctx.sut.seekTo(_minute * 10);
+
+      expectRepackaged(ctx, at: _minute * 10);
+    });
+
+    test('that the player refuses is made in a converted one when the server cannot copy the picture', () async {
+      final ctx = await play(codec: 'mpeg2video');
       ctx.player.current.canSeek = false;
 
       await ctx.sut.seekTo(_minute * 10);
@@ -105,6 +115,82 @@ void main() {
         expect(ctx.player.sessions, hasLength(3));
         expect(ctx.player.current.isConverted, isTrue);
         expect(ctx.player.current.log, contains('seek 600'));
+      });
+    });
+
+    group('that takes too long', () {
+      Future<TestContext> wait({
+        required String container,
+        String codec = 'h264',
+        bool canConvert = true,
+        bool isServerAway = false,
+      }) async {
+        final ctx = await play(container: container, codec: codec, canConvert: canConvert);
+        ctx.player.current.holdSeek = Completer();
+        unawaited(ctx.sut.seekTo(_minute * 10));
+        if (isServerAway) {
+          ctx.server.answers['POST /Items/item1/PlaybackInfo'] = const ServerUnreachable('');
+        }
+        await ctx.advance(seekLimit, isMoving: false);
+        return ctx;
+      }
+
+      for (final container in ['ts', 'mpegts', 'flv']) {
+        test('in a $container file, which has no index, is made in a repackaged one', () async {
+          final ctx = await wait(container: container);
+
+          expectRepackaged(ctx, at: _minute * 10);
+        });
+      }
+
+      for (final (name, container, codec, canConvert) in [
+        ('has an index', 'mov,mp4', 'h264', true),
+        ('is all there is', 'ts', 'h264', false),
+        ('has a picture in MPEG-2, which the server cannot copy', 'ts', 'mpeg2video', true),
+        ('has a picture in MPEG-1, which the server cannot copy', 'mpeg', 'mpeg1video', true),
+        ('has a picture in VC-1, which the server cannot copy', 'm2ts', 'vc1', true),
+      ]) {
+        test('is made again in the same file when that $name', () async {
+          final ctx = await wait(container: container, codec: codec, canConvert: canConvert);
+
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.current.isConverted, isFalse);
+          expect(ctx.player.current.log, contains('seek 600'));
+        });
+      }
+
+      test('is made again in the same file when someone insisted on one that the server would convert', () async {
+        final ctx = TestContext(isDirect: false, container: 'ts');
+        await ctx.sut.start(ctx.item);
+        await ctx.sut.selectDelivery(Delivery.original);
+        await ctx.advance(_minute);
+        ctx.player.current.holdSeek = Completer();
+        unawaited(ctx.sut.seekTo(_minute * 10));
+
+        await ctx.advance(seekLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(3));
+        expect(ctx.sut.chosenDelivery, Delivery.original);
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('says nothing of another stream when the server is gone', () async {
+        final ctx = await wait(container: 'ts', isServerAway: true);
+
+        expect(ctx.sut.state.value.problem, PlaybackProblem.serverUnreachable);
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('is made in a repackaged one also on the way to where someone stopped', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = TestContext(container: 'ts')..player.stuckSeeks = 1;
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+
+          await timers.elapse(seekLimit);
+
+          expectRepackaged(ctx, at: _minute);
+        });
       });
     });
 

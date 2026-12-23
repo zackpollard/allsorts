@@ -110,6 +110,13 @@ class PlaybackPlanner {
     return canDraw == false || listDrawnInCodecs(_choices.drawnIn).contains(subtitle.codec?.toLowerCase());
   }
 
+  /// Whether the server can put the picture into a stream of its own without converting it. It cannot with MPEG-2, for
+  /// one, which many recordings are in. A file that it would not hand out as it is, such as one with more bits than were
+  /// asked for, it converts as well.
+  bool canCopyPicture(MediaSourceInfo version) =>
+      (version.supportsDirectPlay ?? false) &&
+      _capabilities.segmentVideoCodecs.contains(version.videoStream?.codec?.toLowerCase());
+
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 
   /// The version to start with where nobody chose one. Null leaves it to the server.
