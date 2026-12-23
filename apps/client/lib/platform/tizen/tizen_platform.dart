@@ -91,6 +91,10 @@ class TizenPlatform implements ClientPlatform {
   @override
   final PlaylistRelay relay = LoopbackRelay();
 
+  /// Posters take little, and a TV has little to spare.
+  @override
+  int get pictureMemory => 80 << 20;
+
   @override
   final PlaybackCapabilities capabilities;
 

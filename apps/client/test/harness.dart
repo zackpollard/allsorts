@@ -254,6 +254,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   @override
   String get software => '1';
 
+  @override
+  int get pictureMemory => 80 << 20;
+
   /// What the screen shows.
   List<VideoRangeType> hdr = const [];
 

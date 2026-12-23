@@ -35,6 +35,9 @@ abstract interface class ClientPlatform {
   /// server with an ID is.
   PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf});
 
+  /// How many bytes of memory pictures may take.
+  int get pictureMemory;
+
   PlaybackCapabilities get capabilities;
 
   VideoPlayer get player;

@@ -22,9 +22,6 @@ import 'scope.dart';
 import 'start.dart';
 import 'transport.dart';
 
-/// Posters take little memory, and a TV has little to spare.
-const _imageCacheBytes = 80 << 20;
-
 /// Finds out what this device is. The pictures are fetched through [http].
 typedef PlatformLoader = Future<ClientPlatform> Function(Logger logger, {required HttpClient http});
 
@@ -39,7 +36,6 @@ void runClient(PlatformLoader loadPlatform, {Map<String, String> licences = cons
     ErrorWidget.builder = (_) => const BrokenView();
     LicenseRegistry.addLicense(() => readOwnLicences(licences));
     SchedulerBinding.instance.addTimingsCallback(logger.noteFrames);
-    PaintingBinding.instance.imageCache.maximumSizeBytes = _imageCacheBytes;
     if (opening != null) {
       DevBridge(Uri.parse(devBridgeUrl), logger).start(opening);
     }
@@ -53,6 +49,7 @@ Future<Services> _load(ClientLogger logger, PlatformLoader loadPlatform) async {
   final http = HttpClient();
   final platform = await loadPlatform(logger, http: http);
   mark(Moment.platform);
+  PaintingBinding.instance.imageCache.maximumSizeBytes = platform.pictureMemory;
   final services = _newServices(platform, logger, http);
   await loadStrings(services.readingOf(services.accounts.active.value));
   return services;
