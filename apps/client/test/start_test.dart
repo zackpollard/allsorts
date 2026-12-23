@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:client/app.dart';
 import 'package:client/components/broken_view.dart';
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
 import 'package:client/scope.dart';
 import 'package:client/start.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,6 +48,34 @@ void main() {
 
       isBroken = false;
       await ctx.press([select]);
+      expect(find.byType(ClientApp), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has a button that copies all that at a desk', (tester) async {
+      thisDevice = DeviceKind.computer;
+      addTearDown(() => thisDevice = DeviceKind.other);
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+          }
+          return null;
+        });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      var isBroken = true;
+      final ctx = await start(tester, (services) async => isBroken ? throw StateError('no directory') : services);
+      expect(find.textContaining('photo'), findsNothing);
+
+      await tester.tap(find.text('Copy'));
+      await ctx.settle();
+      expect(copied, 'Bad state: no directory\n$appName $appVersion');
+      expect(find.text('Copied'), findsOneWidget);
+      await ctx.shoot('start_failure_at_desk');
+
+      isBroken = false;
+      await ctx.press([left, select]);
       expect(find.byType(ClientApp), findsOneWidget);
       await ctx.finish();
     });
