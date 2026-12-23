@@ -4,6 +4,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'player.dart';
 
+/// How much of a whole file a player loads ahead before it is full: up to whichever of the two comes first.
+typedef PlayerRoom = ({int bytes, Duration length});
+
 enum SegmentFormat {
   ts('ts', files: ['ts', 'mpegts', 'm2ts']),
   fmp4('mp4', files: ['mp4', 'm4v', 'mov']);
@@ -73,6 +76,7 @@ class PlaybackCapabilities {
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.canSeekGrowing = false,
     this.piecesAhead,
+    this.room,
     this.maxStreams,
     this.speeds = const [1],
     this.pictureShapes = const [PictureShape.fit],
@@ -114,6 +118,9 @@ class PlaybackCapabilities {
   /// How many pieces of a video that is still being made the player loads ahead before it rests, counting them as long
   /// as the longest. Lets us work out how much it has when it does not say so.
   final int? piecesAhead;
+
+  /// How much of a whole file the player has room for, for the same reason.
+  final PlayerRoom? room;
 
   /// The most tracks a file may have, of all kinds together.
   final int? maxStreams;

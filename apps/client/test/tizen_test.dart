@@ -168,6 +168,25 @@ Inter-|   Receive                                                |  Transmit
     expect(countReceived('Inter-|   Receive'), isNull);
   });
 
+  test('finds what waits in the connections to others, and nothing the TV sends to itself', () {
+    const table = '''
+  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
+   0: 9F0AA8C0:2396 00000000:0000 0A 00000000:00FFFFFF 00:00000000 00000000  5001        0 95207 1 d5a576c0 250 0 0 10 0
+   1: 0100007F:1B58 0100007F:D27B 01 00000000:00FFFFFF 00:00000000 00000000   451        0 265721 1 db6e8000 250 0 0 10 0
+   2: 9F0AA8C0:B86B B80AA8C0:86CD 01 00000000:002687C0 00:00000000 00000000  5001        0 95653 1 cef344c0 250 0 0 10 0
+   3: 9F0AA8C0:B85F B80AA8C0:86CD 01 00000000:00000010 00:00000000 00000000  5001        0 95654 1 cef344c0 250 0 0 10 0
+''';
+    const newer = '''
+   6: 0000000000000000FFFF00000100007F:C1F7 0000000000000000FFFF00000100007F:2334 01 00000000:00FFFFFF 00:00000000 00000000  5001        0 29745 1 ce1706c0 52 10 24 10 -1
+   7: 00000000000000000000000001000000:8D3D 00000000000000000000000001000000:2334 01 00000000:00FFFFFF 02:00002772 00000000  5001        0 107009 2 ce16f2c0 51 10 0 10 -1
+   8: B80D01200000EE12D0A5CFD5A5902C58:AD58 B80D012082B66C0700000000991083C5:01BB 01 00000000:00300000 00:00000000 00000000  5001        0 568961 1 c4528d80 58 10 1 16 -1
+''';
+
+    expect(findWaiting(table), 0x2687c0);
+    expect(findWaiting('$table$newer'), 0x300000);
+    expect(findWaiting(''), isNull);
+  });
+
   test('tells how many audio tracks the TV lists, and picks one of those', () async {
     player.audioCount = 3;
 

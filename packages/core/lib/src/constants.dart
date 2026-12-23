@@ -246,6 +246,9 @@ const growingStartLimit = Duration(seconds: 20);
 const lineOverhead = 1.045;
 const restingRate = 200000;
 
+/// When this many bytes wait in a connection, whoever reads from it has no room for more.
+const fullConnection = 500000;
+
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 

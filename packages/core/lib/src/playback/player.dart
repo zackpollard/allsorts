@@ -85,10 +85,13 @@ class PlaybackVolume {
 
 /// How a video comes in, as far as the device can say.
 class Arrival {
-  const Arrival({this.received, this.buffered});
+  const Arrival({this.received, this.waiting, this.buffered});
 
   /// Counts the bytes that came in over the network, from anywhere on, and only grows.
   final int? received;
+
+  /// How many of them wait in a connection, because whoever reads from it has no room for them yet.
+  final int? waiting;
 
   /// How much video waits to be shown.
   final Duration? buffered;

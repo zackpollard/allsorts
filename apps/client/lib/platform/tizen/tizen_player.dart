@@ -231,13 +231,20 @@ class TizenPlayerSession implements PlayerSession {
   @override
   Future<PictureWork?> getPictureWork() async => null;
 
-  /// The player says nothing about this, but the TV counts what comes in.
+  /// The player says nothing about this, but the TV counts what comes in, and knows what waits in its connections.
   @override
   Future<Arrival> getArrival() async {
+    final [counters, connections, newerConnections] = await Future.wait(
+      const ['/proc/net/dev', '/proc/net/tcp', '/proc/net/tcp6'].map(_readTable),
+    );
+    return Arrival(received: countReceived(counters), waiting: findWaiting('$connections\n$newerConnections'));
+  }
+
+  static Future<String> _readTable(String path) async {
     try {
-      return Arrival(received: countReceived(await File('/proc/net/dev').readAsString()));
+      return await File(path).readAsString();
     } on FileSystemException {
-      return const Arrival();
+      return '';
     }
   }
 

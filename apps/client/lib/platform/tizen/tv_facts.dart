@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +44,23 @@ final _networkCounter = RegExp(r'^\s*(?:eth|wlan)\d+:\s*(\d+)', multiLine: true)
 int? countReceived(String table) {
   final counters = _networkCounter.allMatches(table).map((match) => int.parse(match[1]!));
   return counters.isEmpty ? null : counters.reduce((a, b) => a + b);
+}
+
+final _connection = RegExp(
+  r'^\s*\d+: [0-9A-F]+:[0-9A-F]+ ([0-9A-F]+):[0-9A-F]+ (\w+) [0-9A-F]+:([0-9A-F]+)',
+  multiLine: true,
+);
+final _itself = RegExp(r'^(?:0{16}F{4}0{4})?0100007F$|^0{24}01000000$');
+const _listening = '0A';
+
+/// The most bytes that wait in any connection for whoever reads from it, from the tables that the TV keeps in
+/// `/proc/net/tcp` and `/proc/net/tcp6`. Null when they have no connections to anywhere else.
+int? findWaiting(String table) {
+  final waiting = _connection
+      .allMatches(table)
+      .where((match) => match[2] != _listening && !_itself.hasMatch(match[1]!))
+      .map((match) => int.parse(match[3]!, radix: 16));
+  return waiting.isEmpty ? null : waiting.reduce(max);
 }
 
 /// The TV itself, reached through `tizen/App.cs`, because only the .NET side can ask it.

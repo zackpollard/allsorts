@@ -102,6 +102,8 @@ class PlaybackPlanner {
 
   int? get piecesAhead => _capabilities.piecesAhead;
 
+  PlayerRoom? get room => _capabilities.room;
+
   /// Without these there are no limits but those of the device.
   final DevicePreferences? _device;
 

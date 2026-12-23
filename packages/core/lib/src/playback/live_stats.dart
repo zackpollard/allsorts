@@ -4,6 +4,8 @@ import 'dart:math';
 import '../constants.dart';
 import '../observable.dart';
 import 'buffer_gauge.dart';
+import 'capabilities.dart';
+import 'file_gauge.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'player.dart';
@@ -35,9 +37,12 @@ class LiveSample {
   final Duration? buffered;
 }
 
-/// What is on at the moment of a look. [videoId] is null when nothing is, and [jumps] while the player is on its way to
-/// another place.
-typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps});
+/// A file that is played as it is.
+typedef WholeFile = ({int bitrate, Duration length});
+
+/// What is on at the moment of a look. [videoId] is null when nothing is, [jumps] while the player is on its way to
+/// another place, and [file] when it is not a whole one.
+typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps, WholeFile? file});
 
 /// Follows how a video comes in, for someone who wants to know why it stops. Where too little reaches this device, the
 /// buffer shrinks. Of a channel or a running recording the server itself can get too little: then the way to live
@@ -45,14 +50,25 @@ typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps});
 ///
 /// Costs nothing until someone calls [measure], about every [liveStatsRefresh].
 class LiveStats {
-  LiveStats({required LiveView Function() find, required PlaylistRelay? relay, required DateTime Function() now})
-    : _find = find,
-      _relay = relay,
-      _now = now;
+  /// [room] is what [PlaybackCapabilities.room] says, and [isStalled] whether the picture stands still although it
+  /// should not.
+  LiveStats({
+    required LiveView Function() find,
+    required bool Function() isStalled,
+    required PlaylistRelay? relay,
+    required DateTime Function() now,
+    PlayerRoom? room,
+  }) : _find = find,
+       _isStalled = isStalled,
+       _relay = relay,
+       _now = now,
+       _room = room;
 
   final LiveView Function() _find;
+  final bool Function() _isStalled;
   final PlaylistRelay? _relay;
   final DateTime Function() _now;
+  final PlayerRoom? _room;
 
   /// The last [liveStatsWindow] of looks, oldest first. Empty when nothing is on.
   final samples = Observable<List<LiveSample>>(const []);
@@ -61,7 +77,7 @@ class LiveStats {
   bool _isMeasuring = false;
   bool _isWeighing = false;
   ({LiveView view, int bytes, DateTime at})? _received;
-  ({LiveView view, BufferGauge gauge})? _buffer;
+  ({LiveView view, BufferGauge pieces, FileGauge file})? _buffer;
 
   /// The bytes in the newest pieces. Null where the server did not say.
   final _sizes = <Uri, int?>{};
@@ -146,17 +162,32 @@ class LiveStats {
   /// For players that do not say how much they have. After a jump they start over.
   Duration? _gaugeBuffer(LiveView view, Arrival? arrival, Duration? position, int? bitrate, DateTime at) {
     if (view.jumps == null || _buffer?.view != view) {
-      _buffer = (view: view, gauge: BufferGauge());
+      _buffer = (view: view, pieces: BufferGauge(), file: FileGauge());
     }
     final (session, received) = (view.session, arrival?.received);
-    if (received == null || position == null || session is! GrowingSession) {
+    if (received == null || position == null) {
       return null;
+    }
+    if (session is! GrowingSession) {
+      final (file, waiting, room) = (view.file, arrival?.waiting, _room);
+      return file == null || waiting == null || room == null
+          ? null
+          : _buffer!.file.measure(
+              at: at,
+              received: received,
+              waiting: waiting,
+              position: position,
+              isStalled: _isStalled(),
+              bitrate: file.bitrate,
+              length: file.length,
+              room: room,
+            );
     }
 
     final (list, listedAt, piecesAhead) = (session.list, session.listedAt, session.piecesAhead);
     return list == null || listedAt == null || piecesAhead == null
         ? null
-        : _buffer!.gauge.measure(
+        : _buffer!.pieces.measure(
             at: at,
             received: received,
             position: position,

@@ -206,10 +206,25 @@ class Playback {
   /// Whether the screen is in HDR for this video. White is then far brighter than anywhere else in the app.
   final isInHdr = Observable(false);
 
+  /// What plays, when that is the original file.
+  WholeFile? get _file {
+    final PlaybackState(:method, :isGrowing, :source, :duration) = state.value;
+    final bitrate = source?.bitrate;
+    return method != PlayMethod.directPlay || isGrowing || bitrate == null || duration == Duration.zero
+        ? null
+        : (bitrate: bitrate, length: duration);
+  }
+
   /// How the video comes in, for someone who looks.
   late final liveStats = LiveStats(
-    find: () =>
-        (videoId: state.value.item?.id, session: _isStarted ? _session : null, jumps: isSeeking.value ? null : _seeks),
+    find: () => (
+      videoId: state.value.item?.id,
+      session: _isStarted ? _session : null,
+      jumps: isSeeking.value ? null : _seeks,
+      file: _file,
+    ),
+    isStalled: () => state.value.isStalled,
+    room: _planner.room,
     relay: _relay,
     now: _now,
   );
