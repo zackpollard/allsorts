@@ -12,8 +12,6 @@ import '../../dev/timing.dart';
 import '../../picture_area.dart';
 import 'tv_facts.dart';
 
-const defaultPrepareLimit = Duration(seconds: 30);
-
 /// Samsung's public player, driven one level below the plugin's controller. The
 /// controller seeks and sets a speed on every play, which live streams reject.
 class TizenVideoPlayer implements VideoPlayer {

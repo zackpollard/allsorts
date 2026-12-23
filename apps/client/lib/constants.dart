@@ -66,6 +66,9 @@ const signDuration = Duration(seconds: 2);
 /// looks at the same video share this.
 const videoAgent = 'Allsorts';
 
+/// How long a player may take until a video can start. One that is still being made has a limit of its own.
+const defaultPrepareLimit = Duration(seconds: 30);
+
 /// How long select is down before it counts as held.
 const holdDelay = Duration(milliseconds: 500);
 
