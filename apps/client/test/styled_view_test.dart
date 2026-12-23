@@ -136,6 +136,21 @@ void main() {
       expect(ink?.place, within(distance: 3, from: const Rect.fromLTRB(105, 200, 595, 720)));
     });
 
+    test('shows the letters in front of the eye of words that end behind it', () async {
+      Future<Rect> write(String text) async => (await _Drawing([
+        '{\\q2\\an4\\pos(300,360)\\org(300,360)\\fry-60\\fs60\\fsp8\\bord2\\shad0}$text',
+      ]).draw(5000))!.place;
+
+      final short = await write('Hill');
+
+      final long = await write('Hill and valley, as far as one can see and further');
+      final apart = await write('Hill${'\u00a0' * 60}and valley');
+
+      expect(long.left, within(distance: 1, from: short.left));
+      expect(long.right, _screen.right);
+      expect(apart, within(distance: 1, from: short));
+    });
+
     test('shows bold and leaning words also when their font is missing', () async {
       Future<Rect> write(String code) async => (await _Drawing(['{\\an7\\pos(300,200)$code}Hill']).draw(5000))!.place;
 

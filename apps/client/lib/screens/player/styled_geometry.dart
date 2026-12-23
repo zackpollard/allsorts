@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -26,7 +27,7 @@ class StyledGeometry {
   static const _mostLean = 1000;
 
   /// How far letters may reach out of their place, in parts of their height.
-  static const _overhang = 0.4;
+  static const overhang = 0.4;
 
   /// What a line covers with all that is around it. Null when nothing of it can be seen.
   Rect? measure(StyledSprite sprite) {
@@ -54,13 +55,13 @@ class StyledGeometry {
       final StyledShape(:left, :top, :right, :bottom) = segment.shape;
       inner = Rect.fromLTRB(left * scaleX, top * scaleY, right * scaleX, bottom * scaleY);
     } else {
-      final overhang = segment.em * _overhang;
+      final margin = segment.em * overhang;
       inner = Rect.fromLTRB(
         0,
         0,
         segment.width,
         segment.reach.ascent + segment.reach.descent,
-      ).inflate(overhang * max(pen.scaleX, pen.scaleY));
+      ).inflate(margin * max(pen.scaleX, pen.scaleY));
     }
     final matrix = findMatrix(sprite, segment);
     if (matrix == null) {
@@ -73,12 +74,19 @@ class StyledGeometry {
     return extent != null && max(outer.longestSide, extent.longestSide) <= _mostPixels * dot ? extent : null;
   }
 
+  static List<Offset> _cornersOf(Rect rect) => [rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft];
+
+  /// From the eye, where it is 0. What is flat on the screen is 1 away.
+  static double _measureDepth(Float64List matrix, Offset point) =>
+      matrix[3] * point.dx + matrix[7] * point.dy + matrix[15];
+
+  static bool isInFront(Float64List matrix, Rect rect) =>
+      _cornersOf(rect).every((corner) => _measureDepth(matrix, corner) > 0);
+
   /// Where [rect] is to be seen, without what is behind the eye. Null when that is all of it.
   static Rect? _project(Matrix4 matrix, Rect rect) {
-    final Matrix4(:storage) = matrix;
-    double measureDepth(Offset point) => storage[3] * point.dx + storage[7] * point.dy + storage[15];
-    final corners = [rect.topLeft, rect.topRight, rect.bottomRight, rect.bottomLeft];
-    final depths = [...corners.map(measureDepth)];
+    final corners = _cornersOf(rect);
+    final depths = [for (final corner in corners) _measureDepth(matrix.storage, corner)];
     if (depths.every((depth) => depth >= _nearest)) {
       return MatrixUtils.transformRect(matrix, rect);
     }

@@ -26,6 +26,8 @@ done
 run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 run test-client bash -c "cd '$root/apps/client' && '$flutter' test"
+# TVs draw with Impeller, which makes something else of letters behind the eye.
+run test-impeller bash -c "cd '$root/apps/client' && '$flutter' test --enable-impeller test/styled_view_test.dart"
 run test-tour python3 "$root/tool/device/tour_test.py"
 
 failed=0

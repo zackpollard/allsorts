@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
@@ -58,6 +59,8 @@ class StyledScribe {
   final _paragraphs = <Object, ui.Paragraph>{};
   final _widths = <StyledLetters, double>{};
 
+  final _cells = Expando<List<ui.GlyphInfo>>();
+
   /// Those of a shape go together with it, as there may be a new one of thousands of points for every picture of a film.
   final _paths = Expando<Path>();
   final _cuts = Expando<Map<Object, Path>>();
@@ -94,6 +97,33 @@ class StyledScribe {
           // The engine would leave out a space at the end of what is read from the right.
           ..addText(letters.isRightToLeft ? letters.text.replaceAll(' ', '\u00a0') : letters.text);
     return builder.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
+  }
+
+  /// The stretches of [paragraph] whose letters all pass [test], and where each begins.
+  Iterable<({int from, int to, double left})> findParts(ui.Paragraph paragraph, bool Function(Rect cell) test) sync* {
+    ({int from, int to, double left})? part;
+    for (final cell in _cells[paragraph] ??= _measureCells(paragraph)) {
+      final ui.GlyphInfo(graphemeClusterCodeUnitRange: range, graphemeClusterLayoutBounds: bounds) = cell;
+      if (test(bounds)) {
+        part = (from: part?.from ?? range.start, to: range.end, left: min(part?.left ?? bounds.left, bounds.left));
+      } else if (part != null) {
+        yield part;
+        part = null;
+      }
+    }
+    if (part != null) {
+      yield part;
+    }
+  }
+
+  static List<ui.GlyphInfo> _measureCells(ui.Paragraph paragraph) {
+    final cells = <ui.GlyphInfo>[];
+    var cell = paragraph.getGlyphInfoAt(0);
+    while (cell != null) {
+      cells.add(cell);
+      cell = paragraph.getGlyphInfoAt(cell.graphemeClusterCodeUnitRange.end);
+    }
+    return cells;
   }
 
   Path outline(StyledShape shape) => _paths[shape] ??= _trace(shape);

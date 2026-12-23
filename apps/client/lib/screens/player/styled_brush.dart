@@ -295,19 +295,19 @@ class StyledBrush {
         ..save()
         ..translate((index * (1 + letters.spacing) + 1) * StyledScribe.em - foot, foot)
         ..rotate(-pi / 2);
-      _drawText(segment, _pick(letters, String.fromCharCode(letter)), color: color, stroke: stroke);
+      _drawText(segment, _pick(letters, String.fromCharCode(letter), spacing: 0), color: color, stroke: stroke);
       _canvas.restore();
     }
   }
 
-  static StyledLetters _pick(StyledLetters letters, String letter) => (
-    text: letter,
+  static StyledLetters _pick(StyledLetters letters, String part, {double? spacing}) => (
+    text: part,
     face: letters.face,
     weight: letters.weight,
-    spacing: 0,
+    spacing: spacing ?? letters.spacing,
     hasKerning: letters.hasKerning,
     isRightToLeft: letters.isRightToLeft,
-    isUpright: true,
+    isUpright: letters.isUpright,
   );
 
   /// From where the canvas is, on its foot.
@@ -322,8 +322,20 @@ class StyledBrush {
     if (segment.isThickened) {
       _canvas.translate(_thickening / 2, -_thickening / 2);
     }
-    _canvas
-      ..drawParagraph(paragraph, Offset(left, -paragraph.alphabeticBaseline))
-      ..restore();
+    final foot = paragraph.alphabeticBaseline;
+    final reach = StyledScribe.em * StyledGeometry.overhang + (stroke ?? 0) / 2;
+    final matrix = _canvas.getTransform();
+    bool isInFront(Rect cell) => StyledGeometry.isInFront(matrix, cell.translate(left, -foot).inflate(reach));
+    if (isInFront(Offset.zero & Size(paragraph.maxIntrinsicWidth, paragraph.height))) {
+      _canvas.drawParagraph(paragraph, Offset(left, -foot));
+    } else {
+      // The engine turns letters over that reach behind the eye, and draws them across the whole screen.
+      for (final (:from, :to, left: start) in _scribe.findParts(paragraph, isInFront)) {
+        final part = _pick(letters, letters.text.substring(from, to));
+        // It begins with half of a space of its own.
+        _canvas.drawParagraph(_scribe.write(part, color: color, stroke: stroke), Offset(start + left * 2, -foot));
+      }
+    }
+    _canvas.restore();
   }
 }
