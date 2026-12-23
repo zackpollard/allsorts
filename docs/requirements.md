@@ -953,14 +953,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
 - Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab and Shift+Tab go through the fields and buttons of the page.
-- Passwords are hidden. The eye at the end of the field shows one, and hides it again.
+- Passwords are hidden. The eye at the end of the field shows one, and hides it again. Input methods for other scripts stay out of passwords, PINs and codes: they would show them in a window of their own, and make other letters of them.
 - Whoever is not in the list types name and password on one page. Until the password is right, the question comes back at once with the reason, and the name is still there.
 - The search has its field above what was found. Down leads there, and so does Enter, which does not wait for more letters. Up leads back to the field, and what is typed next takes the place of the old words.
 - PINs, codes and channel numbers are typed on the keyboard too, without a field or keys on the screen. The place for the next digit is marked, and a code can be pasted.
 - Letters that do something elsewhere do nothing but type here. The mouse on its way over a button does not end the typing, and a click does.
 - A phone that is used as the remote fills in the field that someone is in.
 
-**Check:** sign in with "Someone else", once with the keyboard alone and once with only the mouse for everything but the letters. Type a wrong password first, and look at it with the eye. Mark a word with a double click, and copy and paste it with the mouse. With an input method such as Fcitx, type a Japanese title into the name of a playlist: the arrows and Enter choose the words, and the next Enter goes on. Hold Enter when opening a page with a field. Give a person a PIN, and get in with it. Search for a film, open it with Enter, Down and Enter, go back, and search for another without touching the mouse.
+**Check:** sign in with "Someone else", once with the keyboard alone and once with only the mouse for everything but the letters. Type a wrong password first, and look at it with the eye. Mark a word with a double click, and copy and paste it with the mouse. With an input method such as Fcitx, type a Japanese title into the name of a playlist: the arrows and Enter choose the words, and the next Enter goes on. Leave it switched on, and type a password and a PIN. Hold Enter when opening a page with a field. Give a person a PIN, and get in with it. Search for a film, open it with Enter, Down and Enter, go back, and search for another without touching the mouse.
 
 ### DSK-6: going back
 

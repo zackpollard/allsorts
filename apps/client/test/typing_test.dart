@@ -265,6 +265,8 @@ void main() {
       await ctx.press([right, enterKey]);
       expect(field().obscureText, isFalse);
       await ctx.shoot('desk_password_shown');
+      // Also now no input method for another script may help.
+      expect(tester.testTextInput.setClientArgs!['inputType'], containsPair('name', 'TextInputType.visiblePassword'));
       await ctx.press([left]);
       await ctx.enter('s');
       expect(_attempts(ctx), [('Zed', 'secrets')]);

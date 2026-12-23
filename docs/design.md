@@ -416,6 +416,8 @@ The first version for Linux was tried on 23 December 2026, on screens that exist
 | Ubuntu 22.04 and Debian 12 in containers (X11, Openbox, graphics in software) | It starts, and comes back at the size and place it was closed at, also filling the screen |
 | Closing the window while a pretended film plays | The server knows the place 0.2 seconds later. With a server that does not answer, the program is gone after 3 seconds. The window is gone at once |
 | Closing right after the start, 80 times | No crash |
+| Typing with Fcitx 5 in a Debian 12 container, Japanese (Mozc) and Chinese (Pinyin) | Its window stands below the cursor. The arrows, digits and Enter choose words, and only the next Enter goes on. It stays out of passwords |
+| The first use with real keys and with a real pointer, on Sway: address, wrong password, right password, the browser, a second person, a PIN | Every step can be done with either, except that letters and PINs need the keyboard |
 | Starting it a second time | The first one comes to the front on X11. Sway marks it, or shows it if it is set to do so |
 
 Not yet checked on Linux: GNOME and KDE; a real screen with a real keyboard; several screens; a screen that really stays on.
