@@ -480,9 +480,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - OK pressed twice in a row opens a page once. The second press does not count for the page it has opened, such as for its button to play. That goes for the person chosen in "Who's watching?" as well. Whoever goes on pressing means it, and typing with the keys on the screen is never taken for a double press.
-- On a TV, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On a computer it closes the client there without asking (DSK-1).
+- On a Samsung TV, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On Android TV and on a computer it leaves there without asking, as every other app does (ATV-1, DSK-1).
 
-**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. On a TV, press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. On a Samsung TV, press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
 
 ### NAV-4: the search
 
@@ -906,6 +906,35 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A device without any of this, such as a Samsung TV, does nothing for it.
 
 **Check:** play a film, an episode, a song and a channel, and look at the controls of the device each time: the title, the second line, the picture and the length are right, and the channel has none. Use every button there, move the mark, and choose another speed for the film. Pause, jump and go to the next song here, and see it change there. Leave a song alone for three minutes: the place there is still right. Open the page of a film with a theme song: nothing appears. Sign out while something plays, then do it again with a PIN by leaving the app out of sight for more than a minute: nothing is left there, and the play key of the keyboard starts nothing. Where playing goes on out of sight, play something, hide the window and remove the device in the dashboard of the server: within a minute it is silent and nothing is left there. Turn on "Don't note what I watch": the title goes. Look through what the device tells other programs, such as with `playerctl metadata` on Linux or `adb shell dumpsys media_session` on Android: the address of the server is not in it.
+
+## On Android TV
+
+### ATV-1: starting and leaving
+
+- The app is in the start menu of the TV with its name and a picture of its own. A device without such a menu, such as a tablet, has it among its other apps.
+- Until the first page is there, the screen has the colour of the app. It is never white.
+- Back on the first screen leaves without asking, also on "Who's watching?". Everywhere else it goes back, or closes what is open.
+- Whoever comes back finds the app as they left it, at once. That goes for Back, the Home key, and a screen that was off. Starting it while it runs shows the one that runs.
+- When Android has ended the app in the meantime, it starts from the beginning, with everybody still signed in.
+- Nothing about the device or the screen starts it anew: another resolution or size of text, turning it, a keyboard that is plugged in, another language.
+
+**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home, end it with `adb shell am kill io.github.zackpollard.allsorts`, and start it: it opens on the home page. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
+
+### ATV-2: the remote
+
+- Everything can be done with the arrows, OK and Back. Where a remote has more keys they work too: play, pause, stop, forward, rewind, the next and the previous title, the next and the previous channel, and digits (LTV-1).
+- The menu key does what holding OK does. Keyboards have one as well.
+- With a key held down, the highlight goes as fast as on a Samsung TV. Android repeats a key twice as often.
+
+**Check:** sign in on a new device with the arrows, OK and Back alone. Hold Right in a long row: it goes on after half a second, by ten titles in a second. Hold OK on a title, and press the menu key on another one.
+
+### ATV-3: what belongs to the device
+
+- Sign-ins and settings are never copied: not to the cloud, and not when somebody moves to a new device. No other app can read them.
+- The app may use the network, and asks for nothing else.
+- Pictures (ENV-5) go when Android needs the room, and come again.
+
+**Check:** `adb shell bmgr backupnow io.github.zackpollard.allsorts` says that a backup is not allowed. In the settings of the TV the app has no permissions.
 
 ## On a computer
 

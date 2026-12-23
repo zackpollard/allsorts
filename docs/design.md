@@ -240,6 +240,21 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 - **Settings** are in `$XDG_DATA_HOME/<ID of the app>`, and pictures in `$XDG_CACHE_HOME/<ID of the app>`. Both folders are closed to other people on the computer, because the settings hold the sign-ins. The development version has an ID of its own, so it never touches those of the real one.
 - **Pages open in the browser** through GTK. It is asked without naming our window: with one it says yes before it has looked whether there is a browser.
 
+### Android TV specifics
+
+The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. It can only play once Media3 is in there; until then every title says that nothing can play.
+
+- **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide.
+- **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
+- **Back belongs to the app.** Since Android 13 the system may take Back for itself and leave the app without asking it. Then it could not close a menu or its screensaver, so the host always says that the app wants it.
+- **Leaving puts the app away and does not end it**, as Android itself does since version 12. So coming back is not a new start.
+- **There is one page and nothing starts it anew.** Android would otherwise throw it away when the resolution, the language or a keyboard changes, in the middle of a film.
+- **Settings are in the folder for files that are not copied** (`noBackupFilesDir`), because they hold the sign-ins. The manifest also forbids both the copy in the cloud and the move to a new device, which newer versions ask about separately. Pictures are where Android may clear up.
+- **The search for servers needs no permission.** Android holds back what is sent to everybody at once unless an app has a lock for it, but servers answer only whoever asked. From Android 17 on an app has to ask before it may look around at home, and that goes for apps made for 17. This one is made for 16.
+- **One file for 32 and 64 bits**, 36 MB. Each half alone would be about 18, but hardly anybody knows which one their TV needs, and many TVs with a 64-bit chip run a 32-bit Android.
+- **It runs from Android 7.1 on.** Each version of the app counts higher than the last for Android as well: 1.2.3 is 10203.
+- **It is built in a container** from exact versions of Flutter, Gradle, its plugins and Google's tools. What Gradle fetches for that, about 500 parts, is in `gradle/verification-metadata.xml` with checksums, and anything else stops the build.
+
 ### The player on a computer
 
 Films, channels and music play through libmpv. What it does for Linux it can do for Windows and the Mac too, so `platform/shared/mpv` knows nothing of the system: it is told which library to load and where to draw (`MpvScreen`).
@@ -449,6 +464,21 @@ The first version for Linux was tried on 23 December 2026, on screens that exist
 
 Not yet checked on Linux: GNOME and KDE; a real screen with a real keyboard; several screens; a screen that really stays on; real loudspeakers; graphics chips of AMD and NVIDIA; Dolby Vision 5, which the test server is too slow to convert in 4K.
 
+The first version for Android TV was tried on 23 December 2026, in emulators of Android TV 16 and Android 9 with the graphics chip of a PC. It plays nothing yet.
+
+| Check | Result |
+| --- | --- |
+| Signing in to a Jellyfin 12.4 test server with arrows, OK and Back alone, then the home page, a library, a title, the search, the settings and the licences | Works on both |
+| All keys that the app knows, from a pretended remote | All arrive. A held one repeats after 0.4 (Android 9: 0.5) seconds, then every 100 ms |
+| Start, on a PC that did other work as well | The home page after 0.22 to 0.44 seconds, all its pictures after 0.36 to 0.63 |
+| Start from the menu of Android TV, filmed | The menu fades into the page. Nothing white in between |
+| Holding Down in a library, once it has been scrolled before | 60 pictures a second at best. While the PC was very busy a tenth of them came late, with Flutter as a surface and as a texture |
+| Back, Home, the screen off and on, a second start | It comes back in 0.1 to 0.3 seconds, as it was left |
+| Ended by Android while away | Starts on the home page, everybody signed in |
+| Turned, 720p, 4K, other sizes of text and of the screen | The page stays, with the highlight where it was |
+
+Not yet checked on Android: any real device. What only one can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
+
 ## Getting it on the TV
 
 The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
@@ -456,6 +486,8 @@ The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different I
 Sideloading comes first. It needs Developer Mode on the TV, and the Frame accepts the free Tizen developer certificate with no Samsung account. Samsung's Tizen 10 emulator refuses it, so newer TVs may need a Samsung certificate. The author key must be backed up: with a different key the TV refuses updates, and reinstalling loses the app's data. The free certificates hang on an authority that ends on 1 January 2027. The TV took a distributor certificate that ended in 2022, so it does not seem to look at the date; try an update after that day before anyone relies on it.
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
+
+On Android TV a file from GitHub comes first, too. Android installs the next version over the last one only when both are signed with the same key, and nobody can make that key again. So it lies outside of this repository, with a copy somewhere safe, and `ANDROID_KEYS` says where. This makes one: `keytool -genkeypair -keystore allsorts.p12 -alias allsorts -keyalg RSA -keysize 4096 -validity 20000`. What `key.properties` beside it has to say is in `tool/build_android.sh`.
 
 ## Licence
 
