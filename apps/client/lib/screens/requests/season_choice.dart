@@ -173,7 +173,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     }
 
     _reason = switch (_missing) {
-      [] => t('request_error_no_seasons'),
+      // Without specials to choose either, that is already said.
+      [] => _open.isEmpty ? null : t('request_error_no_seasons'),
       _ when _fitting.isEmpty => t('request_season_limit'),
       _ => null,
     };
@@ -337,7 +338,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
               spacing: 6,
               children: [
                 if (_ticked.isEmpty)
-                  Text(t('request_choose_one'), style: TextStyles.heading)
+                  Text(t(_open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'), style: TextStyles.heading)
                 else ...[
                   Text(plural('season_count', _ticked.length), style: TextStyles.heading),
                   Text(plural('episode_count', episodes), style: TextStyles.body),

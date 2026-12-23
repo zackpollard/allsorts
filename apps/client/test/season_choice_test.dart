@@ -165,10 +165,12 @@ void main() {
 
   testWidgets('says so when there is nothing left to ask for', (tester) async {
     final window = await _Window.open(tester, count: 1, standings: const {1: Standing.approved});
+    expect(find.text('Those seasons are already there or requested'), findsOneWidget);
 
     await window.ctx.press([select]);
 
     expect(find.text('Those seasons are already there or requested'), findsOneWidget);
+    expect(find.text('Choose at least one season'), findsNothing);
     await window.ctx.back();
     expect(await window.finish(), isNull);
   });
