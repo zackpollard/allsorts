@@ -694,7 +694,7 @@ class Playback {
   }
 
   /// How far the picture can have come since it was last seen.
-  Duration get _played => _now().difference(_seenAt!) * _pace;
+  Duration get _played => _now().difference(_seenAt!) * pace;
 
   /// Whether a jump back ended at the next place where a picture can start, instead of the one before. In some videos
   /// those are ten seconds apart, and going back by ten again and again would lead nowhere.
@@ -1894,7 +1894,7 @@ class Playback {
 
   void _keepTime() {
     final isRunning = state.value.phase == PlaybackPhase.playing && !state.value.isStalled && !isSeeking.value;
-    clock.follow(position.value, pace: isRunning ? _pace : 0);
+    clock.follow(position.value, pace: isRunning ? pace : 0);
   }
 
   /// The server takes minutes to find the subtitles in a large file. It carries on when we stop
@@ -1952,7 +1952,7 @@ class Playback {
 
     final next = changes.reduce((a, b) => a < b ? a : b) - offset;
     if (next - position.value < subtitleLookahead) {
-      _subtitleTurn = Timer((next - _shownAt) * (1 / _pace), () => _showSubtitle(next));
+      _subtitleTurn = Timer((next - _shownAt) * (1 / pace), () => _showSubtitle(next));
     }
   }
 
@@ -1975,13 +1975,14 @@ class Playback {
     }
   }
 
-  /// Nobody can watch a broadcast faster than it comes in, and songs have no control for it.
-  double get _pace => state.value.isLive || (state.value.item?.isSong ?? false) ? 1 : state.value.speed;
+  /// How fast it plays while it does. Nobody can watch a broadcast faster than it comes in, and songs have no control for
+  /// it.
+  double get pace => state.value.isLive || (state.value.item?.isSong ?? false) ? 1 : state.value.speed;
 
   /// Players forget the speed with every new video, and some only take it while playing.
   Future<void> _applySpeed() async {
     final session = _session;
-    final speed = _pace;
+    final speed = pace;
     if (session == null || isPaused || speed == _sessionSpeed) {
       return;
     }
@@ -1989,7 +1990,7 @@ class Playback {
     _sessionSpeed = speed;
     var isObeyed = false;
     await _command((session) async => isObeyed = await session.setSpeed(speed));
-    if (!isObeyed && session == _session && speed == _pace) {
+    if (!isObeyed && session == _session && speed == pace) {
       _sessionSpeed = 1;
       _set(speed: 1);
       _notices.add(PlaybackNotice.speedRefused);
