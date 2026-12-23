@@ -178,7 +178,7 @@ class _ClockSession extends FakeSession {
   bool get _isLoading => _uri.path.endsWith('master.m3u8');
 
   @override
-  Future<void> prepare() async {
+  Future<void> prepare({Duration? start}) async {
     mark(Moment.opened);
     if (_isLoading) {
       unawaited(_load().onError<Exception>((error, _) => stdout.writeln('PLAYER stops loading: $error')));

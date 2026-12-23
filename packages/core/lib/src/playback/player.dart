@@ -87,8 +87,9 @@ const Arrival unknownArrival = (received: null, buffered: null);
 abstract interface class PlayerSession {
   Stream<PlayerEvent> get events;
 
-  /// Completes when the stream can start. Throws [PlayerException].
-  Future<void> prepare();
+  /// Completes when the stream can start. [start] is where it will be told to jump next. A player that can begin there need
+  /// not fetch the beginning first, nor show it. Throws [PlayerException].
+  Future<void> prepare({Duration? start});
 
   Future<void> play();
 

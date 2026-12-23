@@ -103,7 +103,7 @@ class _ClockSession implements PlayerSession {
   Stream<PlayerEvent> get events => _events.stream;
 
   @override
-  Future<void> prepare() async {}
+  Future<void> prepare({Duration? start}) async {}
 
   @override
   Future<void> play() async {

@@ -92,12 +92,11 @@ class _Context {
   final relay = FakeRelay()..seconds = List.filled(40, 3);
   var now = DateTime.utc(2026);
 
-  GrowingSession session({Duration? from, bool canPlayerSeek = false}) => GrowingSession(
+  GrowingSession session({bool canPlayerSeek = false}) => GrowingSession(
     uri: Uri.parse('http://server/videos/c1/master.m3u8'),
     player: player,
     relay: relay,
     now: () => now,
-    from: from,
     canPlayerSeek: canPlayerSeek,
   );
 
@@ -200,9 +199,9 @@ void main() {
 
   test('starts at the beginning on a list that does not show its end yet', () async {
     final ctx = _Context();
-    final sut = ctx.session(from: Duration.zero);
+    final sut = ctx.session();
 
-    await sut.prepare();
+    await sut.prepare(start: Duration.zero);
 
     expect(ctx.player.current.uri.host, '127.0.0.1');
     expect(await ctx.listed(), [0, 1, 2]);
@@ -212,7 +211,7 @@ void main() {
 
   test('does not hide the end again when the clock of the device is put back', () async {
     final ctx = _Context();
-    await ctx.session(from: Duration.zero).prepare();
+    await ctx.session().prepare(start: Duration.zero);
     await ctx.listed();
     ctx.now = ctx.now.add(growingHoldBack);
     expect(await ctx.listed(), hasLength(40));
@@ -387,9 +386,9 @@ void main() {
     for (final (name, from) in [('a channel', null), ('a recording', Duration.zero)]) {
       test('plays first and then jumps, also to the beginning of $name', () async {
         final ctx = _Context();
-        final sut = ctx.session(canPlayerSeek: true, from: from);
+        final sut = ctx.session(canPlayerSeek: true);
 
-        await sut.prepare();
+        await sut.prepare(start: from);
         await sut.play();
         await sut.pause();
         await sut.play();
@@ -399,13 +398,27 @@ void main() {
       });
     }
 
+    for (final (name, start, preparedFor) in [
+      ('a channel wherever it likes', null, null),
+      ('a recording where it goes on', at(30), at(30)),
+      ('one that the server has yet to get to there at its beginning', at(121), null),
+    ]) {
+      test('has the player begin $name', () async {
+        final ctx = _Context();
+
+        await ctx.session(canPlayerSeek: true).prepare(start: start);
+
+        expect(ctx.player.current.preparedFor, preparedFor);
+      });
+    }
+
     group('when the player does not go to where it should start', () {
       /// Starts it with a player that jumps only once [works], if at all.
       Future<GrowingSession> start(_Context ctx, {Duration? from, Duration? to, bool works = false}) async {
         final timers = HeldTimers();
         return timers.run(() async {
-          final sut = ctx.session(canPlayerSeek: true, from: from);
-          await sut.prepare();
+          final sut = ctx.session(canPlayerSeek: true);
+          await sut.prepare(start: from);
           if (to != null) {
             await sut.seek(to);
           }
@@ -432,8 +445,8 @@ void main() {
         final ctx = _Context();
         final timers = HeldTimers();
         await timers.run(() async {
-          final sut = ctx.session(canPlayerSeek: true, from: at(30));
-          await sut.prepare();
+          final sut = ctx.session(canPlayerSeek: true);
+          await sut.prepare(start: at(30));
           ctx.player.current.canSeek = false;
           final playing = sut.play();
           await pumpEventQueue();
@@ -448,8 +461,8 @@ void main() {
 
       test('does not wait twice for one that never answers', () async {
         final ctx = _Context();
-        final sut = ctx.session(canPlayerSeek: true, from: at(30));
-        await sut.prepare();
+        final sut = ctx.session(canPlayerSeek: true);
+        await sut.prepare(start: at(30));
         ctx.player.current.holdSeek = Completer();
         final timers = HeldTimers();
 
@@ -483,8 +496,8 @@ void main() {
 
     test('starts where someone jumped to while it was paused', () async {
       final ctx = _Context();
-      final sut = ctx.session(canPlayerSeek: true, from: at(30));
-      await sut.prepare();
+      final sut = ctx.session(canPlayerSeek: true);
+      await sut.prepare(start: at(30));
 
       await sut.seek(at(50));
       await sut.play();
@@ -495,9 +508,9 @@ void main() {
     test('counts from the first piece, wherever the player starts', () async {
       final ctx = _Context();
       ctx.player.startsAt = at(111);
-      final sut = ctx.session(canPlayerSeek: true, from: at(30));
+      final sut = ctx.session(canPlayerSeek: true);
 
-      await sut.prepare();
+      await sut.prepare(start: at(30));
       await sut.play();
 
       expect(await sut.getPosition(), at(30));
@@ -540,8 +553,8 @@ void main() {
 
     test('is read whole when it does not go on where it ended', () async {
       final ctx = _Context();
-      final sut = ctx.session(from: Duration.zero);
-      await sut.prepare();
+      final sut = ctx.session();
+      await sut.prepare(start: Duration.zero);
       // Something at the front got longer.
       ctx.relay.seconds = [123, ...List.filled(40, 3)];
 
@@ -574,8 +587,8 @@ void main() {
     test('is exact once the video is complete, and not asked for again', () async {
       final ctx = _Context();
       ctx.relay.isComplete = true;
-      final sut = ctx.session(from: Duration.zero);
-      await sut.prepare();
+      final sut = ctx.session();
+      await sut.prepare(start: Duration.zero);
       final reads = ctx.relay.reads.length;
 
       ctx.now = ctx.now.add(const Duration(minutes: 5));

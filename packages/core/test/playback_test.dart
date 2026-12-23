@@ -35,6 +35,9 @@ class FakeSession implements PlayerSession {
   Completer<void>? holdClose;
   bool canSeek = true;
 
+  /// Where it was told that it will begin.
+  Duration? preparedFor;
+
   /// Says yes to every jump and stays where it is.
   bool isIgnoringSeeks = false;
 
@@ -53,7 +56,8 @@ class FakeSession implements PlayerSession {
   Stream<PlayerEvent> get events => _events.stream;
 
   @override
-  Future<void> prepare() async {
+  Future<void> prepare({Duration? start}) async {
+    preparedFor = start;
     log.add('prepare');
     await _player.holdPrepare?.future;
     if (_player.serverRefusals > 0) {
@@ -447,6 +451,7 @@ void main() {
       await ctx.sut.start(ctx.item, from: _minute);
 
       expect(ctx.player.current.log, ['prepare', 'audio 0', 'seek 60', 'play']);
+      expect(ctx.player.current.preparedFor, _minute);
     });
 
     test('fails when the item has no media', () async {

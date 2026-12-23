@@ -1371,7 +1371,8 @@ class Playback {
 
       _session = session;
       _events = session.events.listen(_onEvent);
-      await session.prepare();
+      // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
+      await session.prepare(start: state.value.isLive ? null : _openedAt);
       if (isStale()) {
         return;
       }
@@ -1541,8 +1542,6 @@ class Playback {
       aspectRatio: aspectRatio,
       onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
-      // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
-      from: state.value.isLive ? null : _openedAt,
     );
   }
 

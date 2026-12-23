@@ -118,7 +118,7 @@ class FakeSession implements PlayerSession {
   Stream<PlayerEvent> get events => sink.stream;
 
   @override
-  Future<void> prepare() async {}
+  Future<void> prepare({Duration? start}) async {}
 
   @override
   Future<void> play() async => log.add('play');

@@ -21,12 +21,10 @@ class GrowingSession implements PlayerSession {
     this.piecesAhead,
     this.aspectRatio,
     this.onBegunLate,
-    Duration? from,
   }) : _uri = uri,
        _player = player,
        _relay = relay,
-       _now = now,
-       _from = from;
+       _now = now;
 
   final Uri _uri;
   final VideoPlayer _player;
@@ -46,9 +44,6 @@ class GrowingSession implements PlayerSession {
   /// anything to end.
   final void Function()? onBegunLate;
 
-  /// Null joins in as the first piece comes.
-  final Duration? _from;
-
   final _events = StreamController<PlayerEvent>.broadcast();
   PlayerSession? _inner;
   StreamSubscription<PlayerEvent>? _innerEvents;
@@ -67,6 +62,9 @@ class GrowingSession implements PlayerSession {
   /// Where to go once playing, also when that is the beginning. Left alone, such players start near the end of
   /// what there is. And only told to play first and to jump then, they show a picture at once.
   Duration? _start;
+
+  /// Whether it is about more than joining in.
+  bool _isPlaceWanted = false;
 
   /// Whether it plays from somewhere else than was asked for, because the player would not go there.
   bool get hasMissedStart => _hasMissedStart;
@@ -178,37 +176,40 @@ class GrowingSession implements PlayerSession {
   /// The pieces that make up the last [span] of what there is, the newest first.
   Iterable<VideoPiece> newest(Duration span) => _list?.newest(span) ?? const [];
 
+  /// Without a [start] it joins in as the first piece comes.
   @override
-  Future<void> prepare() async {
-    final from = _from;
-    if (from != null && !canPlayerSeek) {
-      return _openAt(from);
+  Future<void> prepare({Duration? start}) async {
+    if (start != null && !canPlayerSeek) {
+      return _openAt(start);
     }
 
-    await _open(_uri, base: Duration.zero, after: _findPieces());
-    if (from != null) {
-      await _waitFor(from);
+    _isPlaceWanted = start != null;
+    await _open(_uri, base: Duration.zero, start: start, after: _findPieces());
+    if (start != null) {
+      await _waitFor(start);
     }
-    _start = canPlayerSeek ? from ?? Duration.zero : null;
+    _start = canPlayerSeek ? start ?? Duration.zero : null;
   }
 
-  /// Completes once the server has the first pieces, which is when the player may ask for them. That of a Samsung TV
+  /// Completes once the server has the first pieces, which is when the player may ask for them. Says how much there is. That of a Samsung TV
   /// goes on asking for a minute after the server said no, and does not tell. And one request has to be enough: of two
   /// that wait for the same pieces, the server serves the second by starting all over when someone leaves meanwhile.
-  Future<void> _findPieces() async {
+  Future<Duration> _findPieces() async {
     try {
       final list = findPieceList(await _relay.read(_uri), of: _uri);
       if (!_isClosed) {
-        await _relay.read(list, limit: growingWaitLimit);
+        final text = await _relay.read(list, limit: growingWaitLimit);
+        if (!_isClosed) {
+          return (GrowingList(list)..read(text)).length;
+        }
       }
-      if (_isClosed) {
-        onBegunLate?.call();
-      }
+      onBegunLate?.call();
     } on StreamRefused {
       rethrow;
     } on PlayerException {
       // The player may have more luck, and otherwise says what is wrong.
     }
+    return Duration.zero;
   }
 
   @override
@@ -225,7 +226,7 @@ class GrowingSession implements PlayerSession {
         isThere = await _goToStart(start);
       }
       // Of a channel that was just opened, any place near live will do.
-      _hasMissedStart = !isThere && (_from != null || start > Duration.zero);
+      _hasMissedStart = !isThere && (_isPlaceWanted || start > Duration.zero);
     }
   }
 
@@ -385,14 +386,15 @@ class GrowingSession implements PlayerSession {
     }
   }
 
-  /// [after] is what the player has to wait for once it is there itself.
-  Future<void> _open(Uri uri, {required Duration base, Future<void>? after}) {
-    final opening = _replace(uri, base: base, after: after?..ignore());
+  /// [after] is what the player has to wait for once it is there itself. It says how much there is by then, and only
+  /// within that can a player begin at [start].
+  Future<void> _open(Uri uri, {required Duration base, Duration? start, Future<Duration>? after}) {
+    final opening = _replace(uri, base: base, start: start, after: after?..ignore());
     _opening = opening.onError<Exception>((_, _) {});
     return opening;
   }
 
-  Future<void> _replace(Uri uri, {required Duration base, Future<void>? after}) async {
+  Future<void> _replace(Uri uri, {required Duration base, Duration? start, Future<Duration>? after}) async {
     final old = _inner;
     _inner = null;
     unawaited(_innerEvents?.cancel());
@@ -406,11 +408,12 @@ class GrowingSession implements PlayerSession {
 
     _inner = inner;
     _innerEvents = inner.events.listen(_onEvent);
+    var reach = Duration.zero;
     if (after != null) {
-      await Future.any([after, _closing.future]);
+      reach = await Future.any([after, _closing.future.then((_) => Duration.zero)]);
       _requireOpen();
     }
-    await inner.prepare();
+    await inner.prepare(start: start != null && start < reach ? start : null);
     if (_volume < 1) {
       await inner.setVolume(_volume);
     }

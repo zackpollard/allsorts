@@ -117,8 +117,9 @@ class TizenPlayerSession implements PlayerSession {
   @override
   Stream<PlayerEvent> get events => _events.stream;
 
+  /// This one always begins at the beginning.
   @override
-  Future<void> prepare() => _run(() async {
+  Future<void> prepare({Duration? start}) => _run(() async {
     await _player.prepare(_id);
     await _ready.future.timeout(prepareLimit);
     mark(Moment.opened);
