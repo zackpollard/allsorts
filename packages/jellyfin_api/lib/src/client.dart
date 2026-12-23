@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// Who is calling. Jellyfin shows this in its list of devices.
 class ClientIdentity {
   const ClientIdentity({required this.client, required this.version, required this.device, required this.deviceId});
@@ -138,7 +140,7 @@ class JellyfinClient {
 
   static const _questions = {'GET', 'HEAD'};
 
-  /// May be sent twice as well. A server that opens a channel twice shares it.
+  /// May be sent twice as well. When that opens a channel twice, one of them is given back at once.
   static const _harmless = ['/PlaybackInfo', '/Sessions/Playing/Progress'];
 
   final ServerRoute route;
@@ -165,15 +167,32 @@ class JellyfinClient {
 
   Future<Object?> send(String method, String path, {Map<String, Object?> query = const {}, Object? body}) async {
     final isRepeatable = _questions.contains(method) || _harmless.any(path.endsWith);
+    var attempts = 0;
     final response = await route.reach(isRepeatable: isRepeatable, () async {
+      final attempt = ++attempts;
       final response = await transport.send(
         ApiRequest(method: method, uri: resolve(path, query), headers: {'Authorization': authorization}, body: body),
       );
+      if (attempt < attempts) {
+        unawaited(_giveBack(response.body));
+      }
       return response.statusCode < 200 || response.statusCode >= 300
           ? throw ApiException.fromStatus(response.statusCode, path)
           : response;
     });
     return response.body;
+  }
+
+  /// Leaves the channel in an answer that nobody waits for any more. The server keeps a tuner until everyone it opened a
+  /// channel for has left, also when it was the same one.
+  Future<void> _giveBack(Object? answer) async {
+    if (answer case {'MediaSources': [{'LiveStreamId': final String opened}, ...]}) {
+      try {
+        await send('POST', '/LiveStreams/Close', query: {'liveStreamId': opened});
+      } on ApiException {
+        // A server that is gone has no tuner to give back.
+      }
+    }
   }
 
   /// Resolves a server path below [baseUrl], which may itself have a path.

@@ -151,6 +151,42 @@ void main() {
     expect((await sut.getLimit()).chosen, 4000000);
   });
 
+  for (final (what, source, isGivenBack) in [
+    ('a channel', {'Id': 'live1', 'LiveStreamId': 'tuner1'}, true),
+    ('a film', {'Id': 'film1'}, false),
+  ]) {
+    test(
+      '$what that was being opened at the old address leaves ${isGivenBack ? 'a tuner' : 'nothing'} to give back',
+      () async {
+        final opened = {
+          'PlaySessionId': 'session1',
+          'MediaSources': [source],
+        };
+        final first = Completer<Object?>();
+        final server = FakeServer({
+          'POST $_home/Items/item1/PlaybackInfo': first,
+          'POST $_outside/Items/item1/PlaybackInfo': opened,
+          'POST /LiveStreams/Close': 204,
+        });
+        final opening = server
+            .client(route: addresses)
+            .mediaInfo
+            .getPostedPlaybackInfo(itemId: 'item1', body: PlaybackInfoDto.of(autoOpenLiveStream: true));
+        await pumpEventQueue();
+
+        await move();
+        expect((await opening).mediaSources.single.id, source['Id']);
+        expect(server.to('/LiveStreams/Close'), isEmpty);
+        first.complete(opened);
+        await pumpEventQueue();
+
+        expect(server.to('/LiveStreams/Close').map((request) => '${request.uri}'), [
+          if (isGivenBack) '$_outside/LiveStreams/Close?liveStreamId=tuner1',
+        ]);
+      },
+    );
+  }
+
   group('a video', () {
     const place = Duration(minutes: 3);
 
