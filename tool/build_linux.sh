@@ -24,5 +24,7 @@ rsync -a --delete "$copy/apps/client/build/linux" "$root/apps/client/build/" --i
 for bundle in "$root"/apps/client/build/linux/*/release/bundle; do
   cp -r "$root/.toolchain/player/lib" "$bundle/"
   cp -r "$root/.toolchain/player/licences" "$bundle/share/"
+  # The LGPL asks to say what was changed, and to hand out the scripts that built it.
+  cp "$root"/tool/toolchain/player{.sh,_mpv.patch} "$bundle/share/licences/"
   du -sh --apparent-size "$bundle"
 done
