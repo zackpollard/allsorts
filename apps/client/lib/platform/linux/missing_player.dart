@@ -1,0 +1,13 @@
+import 'package:core/core.dart';
+
+/// Stands where the player will be.
+class MissingPlayer implements VideoPlayer {
+  const MissingPlayer();
+
+  @override
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async =>
+      throw const PlayerMissing();
+
+  @override
+  void setPictureShape(PictureShape shape) {}
+}
