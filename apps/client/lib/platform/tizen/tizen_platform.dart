@@ -103,6 +103,9 @@ class TizenPlatform implements ClientPlatform {
   @override
   bool get followsMouse => false;
 
+  @override
+  FullScreen? get fullScreen => null;
+
   /// Posters take little, and a TV has little to spare.
   @override
   int get pictureMemory => 80 << 20;

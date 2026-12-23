@@ -16,6 +16,7 @@ endforeach()
 add_executable(${BINARY_NAME}
   "main.cc"
   "device.cc"
+  "full_screen.cc"
   "screen_keeper.cc"
   "window_place.cc"
   "${CMAKE_CURRENT_BINARY_DIR}/idle-inhibit.c"

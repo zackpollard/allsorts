@@ -14,6 +14,7 @@ import 'closed_files.dart';
 import 'folder_lock.dart';
 import 'linux_capabilities.dart';
 import 'linux_device.dart';
+import 'linux_full_screen.dart';
 import 'missing_player.dart';
 
 class LinuxPlatform implements ClientPlatform {
@@ -79,6 +80,9 @@ class LinuxPlatform implements ClientPlatform {
 
   @override
   bool get followsMouse => true;
+
+  @override
+  final FullScreen fullScreen = LinuxFullScreen();
 
   @override
   WhileHidden get whileHidden => WhileHidden.everything;

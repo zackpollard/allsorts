@@ -5,6 +5,7 @@
 
 #include "device.h"
 #include "flutter/generated_plugin_registrant.h"
+#include "full_screen.h"
 #include "window_place.h"
 
 namespace {
@@ -18,6 +19,7 @@ struct App {
   GtkWindow* window = nullptr;
   std::unique_ptr<WindowPlace> place;
   std::unique_ptr<Device> device;
+  std::unique_ptr<FullScreen> full_screen;
   bool is_closing = false;
   bool is_wanted_again = false;
 };
@@ -59,6 +61,7 @@ void open_window(GtkApplication* application, App* app) {
   gtk_widget_realize(GTK_WIDGET(view));
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   app->device = std::make_unique<Device>(view, app->window);
+  app->full_screen = std::make_unique<FullScreen>(view, app->window);
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 

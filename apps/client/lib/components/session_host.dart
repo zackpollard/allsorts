@@ -43,6 +43,9 @@ class _SessionHostState extends State<SessionHost> {
   Timer? _ticker;
   Timer? _refresh;
   Route<void>? _video;
+
+  /// Whether the window fills the screen because of [_video].
+  bool _isFilled = false;
   Route<void>? _listening;
 
   /// Set while the picture moves, or is about to.
@@ -63,6 +66,8 @@ class _SessionHostState extends State<SessionHost> {
       _player.state.listen((_) => _follow()),
       _player.playback.state.listen((_) => _stayAwake()),
       _player.offer.listen(_onOffer),
+      if (_platform.fullScreen case final FullScreen screen)
+        screen.isOn.listen((isOn) => _isFilled = isOn && _video != null),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
@@ -83,6 +88,7 @@ class _SessionHostState extends State<SessionHost> {
       stop();
     }
     _rest();
+    _endFullScreen();
     _ticker?.cancel();
     _refresh?.cancel();
     _end();
@@ -190,8 +196,17 @@ class _SessionHostState extends State<SessionHost> {
   /// The server is about to hear where the video stopped, which changes the same lists once more.
   void _refreshAfterVideo() {
     _video = null;
+    _endFullScreen();
     _refresh?.cancel();
     _refresh = Timer(refreshDelay, _refreshNow);
+  }
+
+  /// What filled the screen before the video still does after it.
+  void _endFullScreen() {
+    if (_isFilled) {
+      _isFilled = false;
+      unawaited(_platform.fullScreen!.set(isOn: false));
+    }
   }
 
   void _follow() {

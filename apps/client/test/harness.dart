@@ -259,6 +259,14 @@ class FakeControls implements MediaControls {
   }
 }
 
+class FakeFullScreen implements FullScreen {
+  @override
+  final isOn = Observable(false);
+
+  @override
+  Future<void> set({required bool isOn}) async => this.isOn.value = isOn;
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -296,6 +304,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   bool followsMouse = false;
+
+  @override
+  FakeFullScreen? fullScreen;
 
   @override
   int get pictureMemory => 80 << 20;
@@ -496,7 +507,8 @@ class TestContext {
   Future<void> start({bool isSignedIn = true, Size? window}) async {
     platform
       ..isAtDesk = window != null
-      ..followsMouse = window != null;
+      ..followsMouse = window != null
+      ..fullScreen = window == null ? null : FakeFullScreen();
     thisDevice = window == null ? DeviceKind.tv : DeviceKind.computer;
     tester.view
       ..physicalSize = window ?? const Size(1920, 1080)

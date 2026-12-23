@@ -948,16 +948,6 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone.
 
-### DSK-5: going back
-
-- Escape, Alt with the left arrow (Cmd with [ on a Mac), the button for it on a mouse or a keyboard, and an arrow at the top left of every page but the first all do what Back does. One press goes back once, however long it lasts.
-- A click beside a menu or a question closes it, and does nothing else.
-- With the pointer on the screen, Back leaves the page at once. With the keys, it first leaves what only they went to, such as the buttons of a book. On the first page the highlight goes to the bar before Back closes the app (DSK-1), so that one press too many does not.
-- On what fills the screen, the arrow comes and goes with the pointer.
-- On a keyboard at a TV, Escape goes back too.
-
-**Check:** open a film, one like it, and its menu. Go back with each of these, once in between with the key held down. Click beside the menu, and on its title. Press Escape once on the first page: the app is still there. Double-click "More" on the page of a film: its menu stays open.
-
 ### DSK-5: typing
 
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
@@ -970,6 +960,24 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A phone that is used as the remote fills in the field that someone is in.
 
 **Check:** sign in with "Someone else", once with the keyboard alone and once with only the mouse for everything but the letters. Type a wrong password first, and look at it with the eye. Mark a word with a double click, and copy and paste it with the mouse. With an input method such as Fcitx, type a Japanese title into the name of a playlist: the arrows and Enter choose the words, and the next Enter goes on. Hold Enter when opening a page with a field. Give a person a PIN, and get in with it. Search for a film, open it with Enter, Down and Enter, go back, and search for another without touching the mouse.
+
+### DSK-6: going back
+
+- Escape, Alt with the left arrow (Cmd with [ on a Mac), the button for it on a mouse or a keyboard, and an arrow at the top left of every page but the first all do what Back does. One press goes back once, however long it lasts.
+- A click beside a menu or a question closes it, and does nothing else.
+- With the pointer on the screen, Back leaves the page at once. With the keys, it first leaves what only they went to, such as the buttons of a book. On the first page the highlight goes to the bar before Back closes the app (DSK-1), so that one press too many does not.
+- On what fills the screen, the arrow comes and goes with the pointer.
+- On a keyboard at a TV, Escape goes back too.
+
+**Check:** open a film, one like it, and its menu. Go back with each of these, once in between with the key held down. Click beside the menu, and on its title. Press Escape once on the first page: the app is still there. Double-click "More" on the page of a film: its menu stays open.
+
+### DSK-7: full screen
+
+- F or F11 has the app fill the screen its window is on, and brings the window back. So do the button over a video and a double click on its picture. Escape brings the window back first, and only then goes back.
+- What began during a video ends with it, and goes on from one episode to the next. What began before stays.
+- It follows when the desktop does the same by itself. The window comes back as large as it was.
+
+**Check:** with two screens, move the window to the second one and press F. Play an episode, press F, and let it go on to the next one. Go back: the window is as it was. Press F on the first page, play something and go back: it still fills the screen. Press Escape twice in a film in full screen. Fill the screen with the keys of the desktop, and leave with F.
 
 ## When something goes wrong
 

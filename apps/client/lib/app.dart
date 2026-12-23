@@ -174,7 +174,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                           child: MouseHost(
                             mouse: widget.services.mouse,
                             child: ShortcutHost(
-                              isAtDesk: widget.services.platform.isAtDesk,
+                              platform: widget.services.platform,
                               child: session == null
                                   ? _navigate(
                                       widget.services.accounts.all.value.isEmpty

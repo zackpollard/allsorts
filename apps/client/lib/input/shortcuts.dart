@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../components/desk_text.dart';
+import '../platform/platform.dart';
 import 'back.dart';
 
 /// Whether a key that goes down now belongs to a shortcut, and not to what has focus. With Alt, a key can also type
@@ -17,10 +18,9 @@ bool isShortcut(KeyEvent event) {
 
 /// What keys do on every page, unless what has focus uses them itself.
 class ShortcutHost extends StatefulWidget {
-  const ShortcutHost({super.key, required this.isAtDesk, required this.child});
+  const ShortcutHost({super.key, required this.platform, required this.child});
 
-  /// A TV answers its own key for going back, and sends that along too.
-  final bool isAtDesk;
+  final ClientPlatform platform;
   final Widget child;
 
   @override
@@ -41,24 +41,27 @@ class _ShortcutHostState extends State<ShortcutHost> {
   }
 
   KeyEventResult _onKey(KeyEvent event) {
-    // One press goes back once, however long it lasts.
-    if (event is! KeyDownEvent || !_isBack(event.logicalKey) || DeskText.isComposing) {
-      return KeyEventResult.ignored;
-    }
-
-    goBack();
-    return KeyEventResult.handled;
+    // One press counts once, however long it lasts.
+    final action = event is KeyDownEvent && !DeskText.isComposing ? _findAction(event) : null;
+    action?.call();
+    return action == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
   /// As in a browser.
-  bool _isBack(LogicalKeyboardKey key) {
+  VoidCallback? _findAction(KeyDownEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    return switch (key) {
-      LogicalKeyboardKey.escape => true,
-      LogicalKeyboardKey.browserBack => widget.isAtDesk,
-      LogicalKeyboardKey.arrowLeft => keyboard.isAltPressed,
-      LogicalKeyboardKey.bracketLeft => keyboard.isMetaPressed,
-      _ => false,
+    final fullScreen = widget.platform.fullScreen;
+    return switch (event.logicalKey) {
+      LogicalKeyboardKey.escape when fullScreen?.isOn.value ?? false => fullScreen!.toggle,
+      LogicalKeyboardKey.escape => goBack,
+      // A TV answers its own key for this, and sends that along too.
+      LogicalKeyboardKey.browserBack when widget.platform.isAtDesk => goBack,
+      LogicalKeyboardKey.arrowLeft when keyboard.isAltPressed => goBack,
+      LogicalKeyboardKey.bracketLeft when keyboard.isMetaPressed => goBack,
+      _ when isShortcut(event) => null,
+      LogicalKeyboardKey.f11 => fullScreen?.toggle,
+      LogicalKeyboardKey.keyF when DeskText.inUse == null => fullScreen?.toggle,
+      _ => null,
     };
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
@@ -20,6 +21,18 @@ abstract interface class PictureStore {
 
 /// What goes on while nobody can see the app.
 enum WhileHidden { nothing, music, everything }
+
+/// The window filling the screen it is on, with nothing around it.
+abstract interface class FullScreen {
+  /// Also follows when the desktop does it by itself.
+  Observable<bool> get isOn;
+
+  Future<void> set({required bool isOn});
+}
+
+extension ToggleFullScreen on FullScreen {
+  void toggle() => unawaited(set(isOn: !isOn.value));
+}
 
 /// Everything a platform does its own way. Shared code never asks which platform
 /// it is on; it reads what is supplied here.
@@ -45,6 +58,9 @@ abstract interface class ClientPlatform {
 
   /// Whether the highlight goes along with a mouse, and its other buttons do something.
   bool get followsMouse;
+
+  /// Null where the app always fills the screen.
+  FullScreen? get fullScreen;
 
   /// How many bytes of memory pictures may take.
   int get pictureMemory;
