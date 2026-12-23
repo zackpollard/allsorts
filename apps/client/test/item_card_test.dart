@@ -115,6 +115,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('an episode that has aired meanwhile no longer says that it has not', (tester) async {
+    final airs = tester.binding.clock.now().add(const Duration(minutes: 1)).toUtc();
+    final ctx = TestContext(tester, {
+      'GET /Items': newPage([
+        newFilm(1),
+        newFilm(2),
+        {'Id': 'e', 'Type': 'Episode', 'LocationType': 'Virtual', 'PremiereDate': '$airs'},
+      ]),
+    });
+    await ctx.start();
+    await ctx.press([up, right, select, down]);
+    expect(find.text('Not aired yet'), findsOneWidget);
+
+    await ctx.settle(const Duration(minutes: 1));
+    await ctx.press([right]);
+
+    expect(find.text('Not aired yet'), findsNothing);
+    expect(find.text('Missing'), findsOneWidget);
+    await ctx.finish();
+  });
+
   test('music shows whose it is', () {
     const song = BaseItemDto({
       'Type': 'Audio',

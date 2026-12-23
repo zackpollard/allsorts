@@ -73,8 +73,9 @@ class ItemCard extends StatelessWidget {
     final caption = _caption(now);
     // The time itself is another one with every press, and rows of what is on are only renewed every minute.
     final minute = now == null ? null : now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
+    final isUnaired = item.isMissing && item.isUnaired(ServicesScope.of(context).now());
     return Kept(
-      looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, minute),
+      looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, minute, isUnaired),
       builder: () => _card(caption),
     );
   }
