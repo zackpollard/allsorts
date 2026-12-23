@@ -12,6 +12,7 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,7 @@ const _keys = {
   'previous': LogicalKeyboardKey.mediaTrackPrevious,
   'channelup': LogicalKeyboardKey.channelUp,
   'channeldown': LogicalKeyboardKey.channelDown,
+  'escape': LogicalKeyboardKey.escape,
 };
 
 /// Runs the app against a real test server, without a TV, and saves pictures of it. Not part of the checks.
@@ -46,6 +48,8 @@ const _keys = {
 /// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
 /// DESK=yes is a computer, with a window of SCREEN=1280x800. `screen:3440x1440` gives it another size, and `zoom:150`
 /// draws everything at 150 %. `zoom:+` and `zoom:-` press Ctrl with plus and minus.
+/// With DESK there is a mouse: `point:Some_text` or `point:640,400` moves it, `click`, `click:right` and `click:back` press
+/// it where it is, and `wheel:5` turns it down by five notches.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
@@ -72,12 +76,23 @@ void main() {
 
     await setScreen(environment['SCREEN'] ?? '1920x1080');
     final look = await LookApp.signIn();
-    look.platform.isAtDesk = isAtDesk;
+    look.platform
+      ..isAtDesk = isAtDesk
+      ..followsMouse = isAtDesk;
     thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: look.services));
     Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
+
+    final mouse = TestPointer(9, PointerDeviceKind.mouse);
+    if (isAtDesk) {
+      await tester.sendEventToBinding(mouse.addPointer(location: Offset.zero));
+    }
+    Offset placeOf(String target) => switch (target.split(',').map(double.tryParse).toList()) {
+      [final double x, final double y] => Offset(x, y),
+      _ => tester.getCenter(find.text(target.replaceAll('_', ' ')).hitTestable().first),
+    };
 
     await wait(2);
     final seerr = tester.widget<SessionScope>(find.byType(SessionScope)).session.seerr;
@@ -112,6 +127,22 @@ void main() {
         case 'zoom':
           final session = tester.widget<SessionScope>(find.byType(SessionScope)).session;
           look.services.zoomOf(session).value = int.parse(rest.first);
+        case 'point':
+          await tester.sendEventToBinding(mouse.hover(placeOf(rest.first)));
+        case 'click':
+          final button = switch (rest.firstOrNull) {
+            'right' => kSecondaryButton,
+            'back' => kBackMouseButton,
+            _ => kPrimaryButton,
+          };
+          await tester.sendEventToBinding(mouse.down(mouse.location!, buttons: button));
+          await tester.sendEventToBinding(mouse.up());
+        case 'wheel':
+          final notches = int.parse(rest.first);
+          for (var i = 0; i < notches.abs(); i++) {
+            await tester.sendEventToBinding(mouse.scroll(Offset(0, 53.0 * notches.sign)));
+            await wait(0.05);
+          }
         case 'back':
           await binding.handlePopRoute();
         case 'hide':

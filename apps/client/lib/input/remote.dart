@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import 'front_screen.dart';
+import 'shortcuts.dart';
 
 /// Every key our screens react to, whatever remote or keyboard it came from. Where the language is
 /// read from right to left the screen is mirrored, and so are left and right: right always goes on.
@@ -165,6 +166,10 @@ class _RemoteAreaState extends State<RemoteArea> {
   }
 
   bool _handle(KeyEvent event) {
+    if (event is! KeyUpEvent && isShortcut(event)) {
+      return false;
+    }
+
     final key = _mirror(_keys[event.logicalKey]);
     if (key == RemoteKey.select &&
         event is KeyDownEvent &&

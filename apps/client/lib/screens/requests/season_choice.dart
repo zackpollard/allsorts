@@ -8,6 +8,7 @@ import '../../components/option_menu.dart';
 import '../../components/pressable.dart';
 import '../../components/request_mark.dart';
 import '../../components/row_list.dart';
+import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -38,8 +39,10 @@ Future<SeasonAnswer?> chooseSeasons(
     transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
     pageBuilder: (_, _, _) => ColoredBox(
       color: Palette.scrim,
-      child: Center(
-        child: _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k),
+      child: Beside(
+        child: Center(
+          child: _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k),
+        ),
       ),
     ),
   ),

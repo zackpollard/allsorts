@@ -9,12 +9,14 @@ import 'components/observe.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
 import 'components/toasts.dart';
+import 'components/way_back.dart';
 import 'components/zoom_host.dart';
 import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
 import 'input/mouse.dart';
+import 'input/shortcuts.dart';
 import 'platform/platform.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
@@ -171,20 +173,23 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                           // Inside, because what ends the screensaver does nothing else.
                           child: MouseHost(
                             mouse: widget.services.mouse,
-                            child: session == null
-                                ? _navigate(
-                                    widget.services.accounts.all.value.isEmpty
-                                        ? const ConnectScreen()
-                                        : const PeopleScreen(),
-                                  )
-                                : SessionScope(
-                                    session: session,
-                                    child: SessionHost(
-                                      key: ObjectKey(session),
-                                      navigator: _navigator,
-                                      child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                            child: ShortcutHost(
+                              isAtDesk: widget.services.platform.isAtDesk,
+                              child: session == null
+                                  ? _navigate(
+                                      widget.services.accounts.all.value.isEmpty
+                                          ? const ConnectScreen()
+                                          : const PeopleScreen(),
+                                    )
+                                  : SessionScope(
+                                      session: session,
+                                      child: SessionHost(
+                                        key: ObjectKey(session),
+                                        navigator: _navigator,
+                                        child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                                      ),
                                     ),
-                                  ),
+                            ),
                           ),
                         ),
                       ),
@@ -217,5 +222,8 @@ Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = 
   transitionDuration: routeDuration,
   reverseTransitionDuration: routeDuration,
   transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-  pageBuilder: (_, _, _) => hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen,
+  pageBuilder: (_, _, _) => WithWayBack(
+    isPassing: !hasCorner,
+    child: hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen,
+  ),
 );

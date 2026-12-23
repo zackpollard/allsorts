@@ -54,6 +54,9 @@ const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
+
+/// How far one notch of a wheel scrolls. A touchpad gets there in small steps.
+const wheelNotch = 50.0;
 const noticeDuration = Duration(seconds: 4);
 
 /// How long the zoom level shows after a change with the keyboard.

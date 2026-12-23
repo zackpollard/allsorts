@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
+import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../input/remote.dart';
@@ -42,23 +43,25 @@ class _SubtitleTiming extends StatelessWidget {
   Widget build(BuildContext context) => RemoteArea(
     isAutofocused: true,
     onPress: (press) => _onPress(context, press),
-    child: Align(
-      // Below the subtitles that belong at the top.
-      alignment: const Alignment(0, -0.5),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
-        decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            Text(t('subtitle_timing'), style: TextStyles.small),
-            Observe(
-              playback.subtitleOffset,
-              builder: (context, offset) => Text(describeSubtitleOffset(offset), style: TextStyles.heading),
-            ),
-            Text(t('subtitle_timing_help'), style: TextStyles.small),
-          ],
+    child: Beside(
+      child: Align(
+        // Below the subtitles that belong at the top.
+        alignment: const Alignment(0, -0.5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+          decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Text(t('subtitle_timing'), style: TextStyles.small),
+              Observe(
+                playback.subtitleOffset,
+                builder: (context, offset) => Text(describeSubtitleOffset(offset), style: TextStyles.heading),
+              ),
+              Text(t('subtitle_timing_help'), style: TextStyles.small),
+            ],
+          ),
         ),
       ),
     ),

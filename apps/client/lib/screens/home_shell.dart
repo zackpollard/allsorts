@@ -16,6 +16,7 @@ import '../components/while_in_front.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -298,7 +299,9 @@ class _TabsState extends State<_Tabs> {
   }
 
   void _onBack() {
-    if (!_navigation.hasFocus) {
+    // With the mouse nobody goes to the bar for another page. On the first one, it keeps Back from leaving too soon.
+    final isStep = _index == _homeIndex || !(Mouse.of(context)?.isShown.value ?? false);
+    if (!_navigation.hasFocus && isStep) {
       _navigation.requestFocus();
     } else if (_index != _homeIndex) {
       _open(_homeIndex);

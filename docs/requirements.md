@@ -940,9 +940,20 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does.
 - A double click on a title opens one page.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
+- In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
 - A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote.
 
-**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Leave the mouse in the middle of the screen, and open a library with the keys.
+**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone.
+
+### DSK-5: going back
+
+- Escape, Alt with the left arrow (Cmd with [ on a Mac), the button for it on a mouse or a keyboard, and an arrow at the top left of every page but the first all do what Back does. One press goes back once, however long it lasts.
+- A click beside a menu or a question closes it, and does nothing else.
+- With the pointer on the screen, Back leaves the page at once. With the keys, it first leaves what only they went to, such as the buttons of a book. On the first page the highlight goes to the bar before Back closes the app (DSK-1), so that one press too many does not.
+- On what fills the screen, the arrow comes and goes with the pointer.
+- On a keyboard at a TV, Escape goes back too.
+
+**Check:** open a film, one like it, and its menu. Go back with each of these, once in between with the key held down. Click beside the menu, and on its title. Press Escape once on the first page: the app is still there. Double-click "More" on the page of a film: its menu stays open.
 
 ### DSK-5: typing
 

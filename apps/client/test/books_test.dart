@@ -77,10 +77,11 @@ Future<TestContext> openBookOf(
   required Map<String, Object?> item,
   required Object file,
   Map<String, Object?> extra = const {},
+  Size? window,
 }) async {
   final ctx = TestContext(tester, {'GET /Items/${item['Id']}': item, ...extra});
   ctx.server.files['/Items/${item['Id']}/File'] = file is Map<String, Object> ? newZip(file) : file;
-  await ctx.start();
+  await ctx.start(window: window);
   openBook(tester.element(find.byType(HomeShell)), BaseItemDto(item));
   await ctx.settle();
   return ctx;

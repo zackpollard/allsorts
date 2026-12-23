@@ -67,7 +67,7 @@ class _MouseHostState extends State<MouseHost> {
   }
 
   bool _onKey(KeyEvent event) {
-    if (event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut) {
+    if (event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
       widget.mouse!.hide();
     }
     return false;

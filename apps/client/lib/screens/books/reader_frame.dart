@@ -6,9 +6,11 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
+import '../../components/page_clicks.dart';
 import '../../components/question.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
+import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -199,9 +201,10 @@ class _ReaderFrameState extends State<ReaderFrame> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_hasControls && widget.onBack == null,
-    onPopInvokedWithResult: (didPop, _) => didPop ? null : (_hasControls ? _hide() : widget.onBack!()),
+  Widget build(BuildContext context) => BackForKeys(
+    isKept: _hasControls,
+    isBegun: widget.onBack != null,
+    onBack: () => _hasControls ? _hide() : widget.onBack!(),
     child: Stack(
       fit: StackFit.expand,
       children: [
@@ -210,7 +213,13 @@ class _ReaderFrameState extends State<ReaderFrame> {
           isAutofocused: true,
           onPress: _onPagePress,
           onHold: widget.onHold,
-          child: StayAwake(limit: readingLimit, child: widget.child),
+          child: PageClicks(
+            onPress: (press) => _hasControls ? _hide() : _onPagePress(press),
+            onTurn: (direction) => unawaited(_turn(direction, isRepeat: false)),
+            onHold: widget.onHold,
+            isBusy: _hasControls,
+            child: StayAwake(limit: readingLimit, child: widget.child),
+          ),
         ),
         if (_hasControls)
           RemoteArea(

@@ -8,6 +8,7 @@ import '../components/avatar.dart';
 import '../components/observe.dart';
 import '../components/pressable.dart';
 import '../components/session_host.dart';
+import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
@@ -218,9 +219,9 @@ class _ScreenCornerState extends State<ScreenCorner> {
 
     final song = music.song.value;
     final isFetching = music.isFetching.value;
-    return PopScope(
-      canPop: !_hasFocus,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
+    return BackForKeys(
+      isKept: _hasFocus,
+      onBack: _leave,
       child: Stack(
         fit: StackFit.expand,
         children: [

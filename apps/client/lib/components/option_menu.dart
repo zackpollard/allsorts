@@ -11,6 +11,7 @@ import 'avatar.dart';
 import 'highlight.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
+import 'way_back.dart';
 import 'running_text.dart';
 
 class Option<T> {
@@ -68,23 +69,25 @@ Future<T?> showPanel<T>(BuildContext context, {required String? title, required 
           ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
           child: child,
         ),
-        pageBuilder: (context, _, _) => Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Container(
-            width: panelWidth,
-            height: double.infinity,
-            color: Palette.surface,
-            padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (title != null)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
-                    child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                Expanded(child: builder(context)),
-              ],
+        pageBuilder: (context, _, _) => Beside(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Container(
+              width: panelWidth,
+              height: double.infinity,
+              color: Palette.surface,
+              padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
+                      child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  Expanded(child: builder(context)),
+                ],
+              ),
             ),
           ),
         ),

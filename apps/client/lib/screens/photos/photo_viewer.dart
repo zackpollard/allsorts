@@ -9,10 +9,12 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../components/page_clicks.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
 import '../../components/spinner.dart';
 import '../../components/stay_awake.dart';
+import '../../components/way_back.dart';
 import '../../components/zoom_hint.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -573,6 +575,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
     return true;
   }
 
+  void _onClick(RemotePress press) =>
+      _overlay == _Overlay.buttons && press.key == RemoteKey.select ? _hideOverlay() : _onPress(press);
+
   bool _onClosePress(RemotePress press) {
     setState(
       () => _zoom = switch (press.key) {
@@ -598,9 +603,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final isClose = _zoom?.isClose ?? false;
     return StayAwake(
       isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1,
-      child: PopScope(
-        canPop: _overlay != _Overlay.buttons && !isClose,
-        onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
+      child: BackForKeys(
+        isKept: _overlay == _Overlay.buttons,
+        isBegun: isClose,
+        onBack: _onBack,
         child: RemoteArea(
           focusNode: _screen,
           isAutofocused: true,
@@ -612,17 +618,23 @@ class _PhotoViewerState extends State<PhotoViewer> {
               fit: StackFit.expand,
               children: [
                 if (item != null)
-                  PageTurner(
-                    direction: _direction,
-                    textDirection: Directionality.of(context),
-                    isAnimated: !_isRushing,
-                    child: PhotoPage(
-                      key: ValueKey(item.id),
-                      item: item,
-                      loader: _loader,
-                      zoom: _zoom,
-                      problem: _problem,
-                      isRushing: _isRushing,
+                  PageClicks(
+                    onPress: _onClick,
+                    onTurn: (direction) => _move(direction, const RemotePress(RemoteKey.right, isRepeat: false)),
+                    onHold: _zoomCloser,
+                    isBusy: _overlay == _Overlay.buttons,
+                    child: PageTurner(
+                      direction: _direction,
+                      textDirection: Directionality.of(context),
+                      isAnimated: !_isRushing,
+                      child: PhotoPage(
+                        key: ValueKey(item.id),
+                        item: item,
+                        loader: _loader,
+                        zoom: _zoom,
+                        problem: _problem,
+                        isRushing: _isRushing,
+                      ),
                     ),
                   ),
                 if (item == null && _failure != null)

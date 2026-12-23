@@ -31,6 +31,12 @@ class DeskText extends StatefulWidget {
   static EditableTextState? get inUse =>
       FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
 
+  /// Whether someone is choosing the right words for what they typed, as in Japanese. Every key is for that then.
+  static bool get isComposing => switch (inUse?.textEditingValue) {
+    final TextEditingValue value => value.isComposingRangeValid && !value.composing.isCollapsed,
+    null => false,
+  };
+
   /// Puts [text] in place of what is in the one in use. Returns false where there is none.
   static bool fill(String text) {
     final field = inUse;
@@ -95,9 +101,6 @@ class _DeskTextState extends State<DeskText> {
 
   TextEditingValue get _value => widget.controller.value;
 
-  /// Whether someone is choosing the right words for what they typed, as in Japanese.
-  bool get _isComposing => _value.isComposingRangeValid && !_value.composing.isCollapsed;
-
   @override
   void dispose() {
     _ownNode.dispose();
@@ -114,7 +117,7 @@ class _DeskTextState extends State<DeskText> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (_isComposing) {
+    if (DeskText.isComposing) {
       return KeyEventResult.skipRemainingHandlers;
     }
 

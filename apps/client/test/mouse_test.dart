@@ -174,11 +174,7 @@ void main() {
     await mouse.pointAt(card('Film 4').last);
     expect(mouse.isShown, isTrue);
 
-    for (final (key, isShown) in [
-      (LogicalKeyboardKey.shiftLeft, true),
-      (LogicalKeyboardKey.escape, true),
-      (left, false),
-    ]) {
+    for (final (key, isShown) in [(LogicalKeyboardKey.shiftLeft, true), (left, false)]) {
       await ctx.press([key]);
       expect(mouse.isShown, isShown, reason: key.debugName);
     }
@@ -188,6 +184,11 @@ void main() {
     await mouse.pointAt(card('Film 5').last);
     expect(mouse.isShown, isTrue);
     expect(mouse.cursor, SystemMouseCursors.click);
+
+    // The mouse can go back as well.
+    await ctx.press([LogicalKeyboardKey.escape]);
+    await ctx.settleMessages();
+    expect(mouse.isShown, isTrue);
     await ctx.finish();
   });
 

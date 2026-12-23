@@ -7,7 +7,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/channel_logo.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
+import '../../components/pressable.dart';
 import '../../components/tv_keyboard.dart';
+import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../input/remote.dart';
@@ -87,6 +89,10 @@ class _DialScreenState extends State<_DialScreen> {
     route.isCurrent ? navigator.pop(channel) : navigator.removeRoute(route, channel);
   }
 
+  void _choose(int index) => _dial
+    ..move(index - _dial.state.value!.index)
+    ..confirm();
+
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.up:
@@ -102,29 +108,34 @@ class _DialScreenState extends State<_DialScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.topEnd,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter, vertical: 40),
-      child: RemoteArea(
-        isAutofocused: !_hasKeys,
-        canFocus: !_hasKeys,
-        onPress: _onPress,
-        onNumber: _type,
-        child: Container(
-          width: 400,
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Observe(_dial.state, builder: (_, state) => _DialText(state: state)),
-              if (_hasKeys) ...[
-                const SizedBox(height: 20),
-                TvKeyboard(layout: KeyboardLayout.digits, onType: _type, onErase: _dial.erase, onDone: _dial.confirm),
+  Widget build(BuildContext context) => Beside(
+    child: Align(
+      alignment: AlignmentDirectional.topEnd,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter, vertical: 40),
+        child: RemoteArea(
+          isAutofocused: !_hasKeys,
+          canFocus: !_hasKeys,
+          onPress: _onPress,
+          onNumber: _type,
+          child: Container(
+            width: 400,
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Observe(
+                  _dial.state,
+                  builder: (_, state) => _DialText(state: state, onChoose: _choose),
+                ),
+                if (_hasKeys) ...[
+                  const SizedBox(height: 20),
+                  TvKeyboard(layout: KeyboardLayout.digits, onType: _type, onErase: _dial.erase, onDone: _dial.confirm),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -133,12 +144,13 @@ class _DialScreenState extends State<_DialScreen> {
 }
 
 class _DialText extends StatelessWidget {
-  const _DialText({required this.state});
+  const _DialText({required this.state, required this.onChoose});
 
   /// More of them do not fit, and nobody has more.
   static const _mostMatches = 4;
 
   final DialState? state;
+  final ValueChanged<int> onChoose;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +172,10 @@ class _DialText extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (final (index, channel) in matches.take(_mostMatches).indexed)
-                  _Match(channel: channel, isChosen: matches.length > 1 && index == state.index),
+                  Pressable(
+                    onPress: () => onChoose(index),
+                    child: _Match(channel: channel, isChosen: matches.length > 1 && index == state.index),
+                  ),
               ],
             ),
           },
