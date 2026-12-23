@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 
 void main() {
+  final built = <int?>{};
+  setUp(built.clear);
+
   /// Shows cards with the numbers in [cards], where null is one that is still loading.
   Future<void> show(
     WidgetTester tester,
@@ -31,7 +34,10 @@ void main() {
           idOf: (index) => cards[index],
           onSelect: (_) {},
           onPlay: (index) => index == 1,
-          builder: (_, index, {required isFocused}) => Text(isFocused ? '[${cards[index]}]' : '${cards[index]}'),
+          builder: (_, index, {required isFocused}) {
+            built.add(cards[index]);
+            return Text(isFocused ? '[${cards[index]}]' : '${cards[index]}');
+          },
         ),
       ),
     );
@@ -55,6 +61,7 @@ void main() {
     await show(tester, [for (var i = 0; i < 40; i++) i], initialIndex: 25);
 
     expect(find.text('[25]').hitTestable(), findsOneWidget);
+    expect(built, isNot(contains(0)), reason: 'the row passes over it');
   });
 
   testWidgets('stays where it is when told to start elsewhere later', (tester) async {

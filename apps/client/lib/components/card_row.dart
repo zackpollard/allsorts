@@ -72,7 +72,7 @@ class _CardRowState extends State<CardRow> {
   /// Of rows that are built only when needed, for those that have scrolled out of sight.
   late final PageStorageBucket? _places = PageStorage.maybeOf(context);
   late int _index;
-  late final _RowController _scroll;
+  late _RowController _scroll = _newScroll();
 
   /// The card the remote was on last. While cards are loading, this is still the one from before.
   Object? _id;
@@ -94,41 +94,47 @@ class _CardRowState extends State<CardRow> {
       _index = _clamp(widget.initialIndex);
     }
     _noteCard();
-    _scroll = _RowController(initialScrollOffset: _index * widget.extent);
   }
 
   @override
   void didUpdateWidget(CardRow old) {
     super.didUpdateWidget(old);
+    final before = _index;
     final isLate = widget.idOf != null && _id == null && old.initialIndex != widget.initialIndex;
     if (isLate || old.restartOn != widget.restartOn) {
-      _start();
+      _index = _clamp(widget.initialIndex);
+      _id = null;
+      _noteCard();
     }
     _follow();
+    if (_index != before) {
+      _isLoading(old) ? _startList() : WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
+    }
     if (_hasFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
     }
   }
 
-  void _start() {
-    _index = _clamp(widget.initialIndex);
-    _id = null;
-    _noteCard();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
-  }
-
   /// Things leave the row, such as a film once watched, and others come before the highlighted one.
   void _follow() {
-    final before = _index;
-    _index = _isUsed ? _find(_id, before: before) : _clamp(before);
+    _index = _isUsed ? _find(_id, before: _index) : _clamp(_index);
     _noteCard();
     if (_isUsed) {
       _keepPlace();
     }
-    if (_index != before) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
-    }
   }
+
+  /// The cards that take the place of those that were loading get a list of their own, at the right place from the
+  /// start. So nothing before that is built, and no picture asked for in vain.
+  void _startList() {
+    final old = _scroll;
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _scroll = _newScroll();
+  }
+
+  _RowController _newScroll() => _RowController(initialScrollOffset: _index * widget.extent);
+
+  static bool _isLoading(CardRow row) => row.count > 0 && row.idOf != null && row.idOf!(0) == null;
 
   /// Where the card is that was the one at [before], or the one that takes its place.
   int _find(Object? id, {required int before}) {
@@ -225,6 +231,7 @@ class _CardRowState extends State<CardRow> {
       child: Align(
         alignment: widget.isCentred ? AlignmentDirectional.center : AlignmentDirectional.centerStart,
         child: ListView.builder(
+          key: ObjectKey(_scroll),
           controller: _scroll,
           scrollDirection: Axis.horizontal,
           shrinkWrap: widget.isCentred,
