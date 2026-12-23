@@ -1,6 +1,6 @@
 import 'package:core/core.dart';
 
-/// Stands where the player will be.
+/// Stands where the player of a platform will be.
 class MissingPlayer implements VideoPlayer {
   const MissingPlayer();
 

@@ -10,6 +10,7 @@ import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
+import '../shared/missing_player.dart';
 import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
@@ -18,7 +19,6 @@ import 'closed_files.dart';
 import 'folder_lock.dart';
 import 'linux_device.dart';
 import 'linux_full_screen.dart';
-import 'missing_player.dart';
 import 'mpv_library.dart';
 import 'video_texture.dart';
 
