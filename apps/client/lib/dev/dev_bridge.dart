@@ -12,6 +12,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/card_row.dart';
+import '../input/back.dart';
 import '../input/front_screen.dart';
 import '../logger.dart';
 import '../scope.dart';
@@ -103,7 +104,8 @@ class DevBridge {
   Future<Map<String, Object?>> _run(String name, String value) async {
     switch (name) {
       case 'key' when value == 'back':
-        _goBack();
+        _begin();
+        goBack();
       case 'key':
         _press(_find(value));
       case 'hold':
@@ -236,16 +238,6 @@ class DevBridge {
   }
 
   LogicalKeyboardKey _find(String key) => _keys[key] ?? (throw ArgumentError.value(key, 'key', 'Not on the remote'));
-
-  /// The same message the TV sends for its Back key.
-  void _goBack() {
-    _begin();
-    ServicesBinding.instance.channelBuffers.push(
-      SystemChannels.navigation.name,
-      SystemChannels.navigation.codec.encodeMethodCall(const MethodCall('popRoute')),
-      (_) {},
-    );
-  }
 
   void _press(LogicalKeyboardKey key, {String? character}) {
     _begin();
