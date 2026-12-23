@@ -11,8 +11,9 @@ import '../shared/mpv/mpv_player.dart';
 /// The picture of mpv within the app's own, drawn by `linux/runner/video_texture.cc`. Such pictures have ordinary colours
 /// only: for HDR this would have to be a surface below the app.
 class VideoTexture implements MpvScreen {
-  /// How mpv has to be told to draw here. The interface shows a picture as soon as it is there, so it may not come early.
-  static const options = {'vo': 'libmpv', 'hwdec': 'auto-safe', 'video-timing-offset': '0'};
+  /// How mpv has to be told to draw here. It hands over each picture 20 ms before it is due, because it is only seen with
+  /// the next one of the interface.
+  static const options = {'vo': 'libmpv', 'hwdec': 'auto-safe', 'video-timing-offset': '0.02'};
 
   static const _channel = MethodChannel('client/video');
 
