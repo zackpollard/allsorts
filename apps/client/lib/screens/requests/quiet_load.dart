@@ -60,8 +60,8 @@ class _QuietLoadState<T extends Object> extends State<QuietLoad<T>> {
     final question = ++_question;
     if (_seerr.state.value != SeerrState.on) {
       setState(() => _answer = null);
-    } else if (widget.isReady) {
-      unawaited(_ask(question));
+    } else {
+      unawaited(widget.isReady ? _ask(question) : _seerr.prepare());
     }
   }
 

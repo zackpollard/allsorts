@@ -37,10 +37,11 @@ Future<OutsideFacts> loadOutside(BuildContext context, BaseItemDto item) async {
 /// The same for a film or series of ours. Null when there can be nothing more to ask for.
 Future<OutsideFacts?> loadOwn(BuildContext context, BaseItemDto ours) async {
   final session = SessionScope.of(context);
+  Future<Allowance> ask(OutsideKind kind) => session.requests.getAllowance(kind);
+  // For most films there is nothing to ask for, so those wait for their title first.
+  final asked = ours.type == BaseItemKind.series ? ask(OutsideKind.series) : null;
   final title = await session.requests.getOutside(ours);
-  return title == null
-      ? null
-      : _complete(session, title, await session.requests.getAllowance(title.item.outside!.kind));
+  return title == null ? null : _complete(session, title, await (asked ?? ask(OutsideKind.film)));
 }
 
 OutsideFacts _complete(Session session, OutsideTitle title, Allowance allowance) => switch (session.seerr.person) {

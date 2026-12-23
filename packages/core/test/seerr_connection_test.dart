@@ -159,12 +159,57 @@ void main() {
 
       expect(counts, [3, 3, 3]);
       expect(server.asked.where((call) => !call.endsWith('count')), [
-        'GET /settings/public',
         'GET /auth/me',
+        'GET /settings/public',
         'GET /backdrops',
       ]);
       expect((sut.facts!.name, sut.person!.id, sut.pictureWay), ('Seerr', 2, PictureWay.service));
       expect('${sut.pictureUri('b.jpg', width: 300)}', 'http://home:5055/imageproxy/tmdb/t/p/w342/b.jpg');
+    });
+
+    test('waits one trip for who they are and what it can do, and for pictures only where there are some', () async {
+      final (:server, :sut, store: _, kept: _, profile: _) = newContext(address: beside, cookie: 'one');
+      final (facts, backdrops) = (Completer<Object?>(), Completer<Object?>());
+      server.answers.addAll({
+        'GET /api/v1/request/count': server.forThem({'pending': 3}),
+        'GET /api/v1/settings/public': facts,
+        'GET /api/v1/backdrops': backdrops,
+      });
+      sut.start();
+
+      final count = sut.runWithoutPictures((service) => service.countWaiting());
+      await pumpEventQueue();
+      expect(server.asked, unorderedEquals(['GET /auth/me', 'GET /settings/public']));
+      facts.complete(recordedBody('settings-public'));
+      expect(await count, 3);
+      expect(server.asked, isNot(contains('GET /backdrops')));
+
+      final asked = server.asked.length;
+      var isDone = false;
+      final withPictures = sut.run((service) => service.countWaiting()).whenComplete(() => isDone = true);
+      await pumpEventQueue();
+      expect(server.asked.skip(asked), unorderedEquals(['GET /backdrops', 'GET /request/count']));
+      expect(isDone, isFalse);
+      backdrops.complete(const ['/a.jpg']);
+      await withPictures;
+      expect(sut.pictureWay, PictureWay.service);
+    });
+
+    test('is asked again for the way of pictures after it was away', () async {
+      final (:server, :sut, store: _, kept: _, profile: _) = newContext(
+        address: beside,
+        cookie: 'one',
+        answers: {'GET /api/v1/settings/public': 503},
+      );
+      server.answers['GET /api/v1/request/count'] = server.forThem({'pending': 3});
+      sut.start();
+      await expectLater(sut.run((service) => service.countWaiting()), throwsA(isA<SeerrUnreachable>()));
+      expect(sut.pictureWay, PictureWay.page);
+
+      server.answers['GET /api/v1/settings/public'] = recorded('settings-public');
+      await sut.run((service) => service.countWaiting());
+
+      expect(sut.pictureWay, PictureWay.service);
     });
 
     test('is tried again after a failure', () async {

@@ -62,6 +62,12 @@ class Requests {
   int _turn = 0;
   final _changed = <String, int>{};
 
+  /// Those on their way. Several parts of a page can want the same one, which is long.
+  final _titles = <(OutsideRef, int), Future<OutsideTitle>>{};
+
+  /// The collection each known film belongs to.
+  final _collections = <OutsideRef, int?>{};
+
   /// By id, as they were asked for.
   final _cards = <String, Future<BaseItemDto>>{};
   final _lines = List.filled(cardsAtOnce, Future<void>.value());
@@ -151,14 +157,16 @@ class Requests {
     return answer;
   }
 
-  /// Names to choose from, such as genres, are asked for first. A row of titles loads when someone gets there.
-  Future<Shelf> newShelf(DiscoverRow row) async {
+  /// A row of titles loads when someone gets there. One of names to choose from, such as genres, loads at once and is
+  /// left out when they cannot be had.
+  Shelf newShelf(DiscoverRow row) {
     final (:id, :kind, :name, :list) = row;
     return list == null
-        ? Shelf.of(
-            await _connection.run((service) => service.getSubjects(_subjects[kind]!, language: language())),
+        ? Shelf(
             id: 'outside $id',
             kind: kind,
+            logger: _logger,
+            load: () => _connection.run((service) => service.getSubjects(_subjects[kind]!, language: language())),
           )
         : _newRow(id: 'outside $id', kind: kind, name: name, open: () async => newList(list));
   }
@@ -196,12 +204,19 @@ class Requests {
     return title.foundAs(await findInLibrary(title.item));
   }
 
-  Future<OutsideTitle> _getTitle(OutsideRef title) async {
+  Future<OutsideTitle> _getTitle(OutsideRef title) {
+    final question = (title, _turn);
+    // Unawaited, because it would wait for itself.
+    return _titles[question] ??= _askForTitle(title).whenComplete(() => unawaited(_titles.remove(question)));
+  }
+
+  Future<OutsideTitle> _askForTitle(OutsideRef title) async {
     final asked = _turn;
     final answer = await _connection.run(
       (service) => service.getTitle(title, language: language(), hasSpecials: _connection.facts?.hasSpecials ?? false),
     );
     _learn([(item: answer.item, report: summarize(answer.normal, answer.in4k))], asked: asked, isWhole: true);
+    _collections[title] = answer.collection;
     return answer;
   }
 
@@ -250,20 +265,21 @@ class Requests {
   }
 
   Future<List<OutsideCard>> _getAround(BaseItemDto item, int number) async => switch (item.type) {
-    BaseItemKind.movie => [
-      ...await _getCollectionOf((kind: OutsideKind.film, number: number)),
-      ...await _getSimilar((kind: OutsideKind.film, number: number)),
-    ],
+    BaseItemKind.movie => await _getAroundFilm((kind: OutsideKind.film, number: number)),
     BaseItemKind.series => await _getSimilar((kind: OutsideKind.series, number: number)),
     BaseItemKind.person => await _connection.run((service) => service.getCredits(number, language: language())),
     BaseItemKind.boxSet => await _getCollection(number),
     _ => const [],
   };
 
-  Future<List<OutsideCard>> _getCollectionOf(OutsideRef film) async => switch ((await _getTitle(film)).collection) {
-    final collection? => await _getCollection(collection),
-    null => const [],
-  };
+  Future<List<OutsideCard>> _getAroundFilm(OutsideRef film) async => [
+    for (final cards in await Future.wait([_getCollectionOf(film), _getSimilar(film)])) ...cards,
+  ];
+
+  Future<List<OutsideCard>> _getCollectionOf(OutsideRef film) async {
+    final collection = _collections.containsKey(film) ? _collections[film] : (await _getTitle(film)).collection;
+    return collection == null ? const [] : await _getCollection(collection);
+  }
 
   Future<List<OutsideCard>> _getCollection(int number) =>
       _connection.run((service) => service.getCollection(number, language: language()));
@@ -290,11 +306,12 @@ class Requests {
 
     final title = (kind: kind, number: number);
     if (kind == OutsideKind.series) {
+      final answer = _getTitle(title)..ignore();
       final ownSeasons = await _getOwnSeasons(ours.id!);
-      return (await _getTitle(title)).foundAs(ours, ownSeasons: ownSeasons);
+      return (await answer).foundAs(ours, ownSeasons: ownSeasons);
     }
 
-    final has4k = await _connection.run((_) async => _canAsk(kind, is4k: true));
+    final has4k = await _connection.runWithoutPictures((_) async => _canAsk(kind, is4k: true));
     return has4k ? (await _getTitle(title)).foundAs(ours) : null;
   }
 
@@ -307,7 +324,7 @@ class Requests {
   /// Without an answer as many as they like, because the service itself refuses what is too much.
   Future<Allowance> getAllowance(OutsideKind kind) async {
     try {
-      return await _connection.run((service) async {
+      return await _connection.runWithoutPictures((service) async {
         final personId = _connection.person!.id;
         final (:films, :seasons) = await service.getAllowances(personId);
         final allowance = kind == OutsideKind.film ? films : seasons;
@@ -451,7 +468,7 @@ class Requests {
   /// Whatever was asked before this is out of date by then, also when it was refused.
   Future<void> _change(OutsideRef title, Future<void> Function(SeerrClient service) change) async {
     try {
-      await _connection.run(change);
+      await _connection.runWithoutPictures(change);
     } finally {
       _changed[outsideId(title.kind, title.number)] = ++_turn;
       acts.value++;
@@ -465,7 +482,7 @@ class Requests {
     pageSize: filter == RequestFilter.own ? pageSize : shelfLimit,
     load: (start, limit) async {
       final asked = _turn;
-      final (:entries, :total) = await _connection.run(
+      final (:entries, :total) = await _connection.runWithoutPictures(
         (service) => service.getRequests(
           personId: filter == RequestFilter.own ? _connection.person!.id : null,
           isWaitingOnly: filter == RequestFilter.waiting,
@@ -504,7 +521,7 @@ class Requests {
     }
 
     try {
-      waiting.value = await _connection.run(
+      waiting.value = await _connection.runWithoutPictures(
         (service) async => _connection.person!.canDecide ? await service.countWaiting() : 0,
       );
     } on Exception catch (error) {

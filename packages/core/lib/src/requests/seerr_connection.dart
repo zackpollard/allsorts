@@ -124,6 +124,7 @@ class SeerrConnection {
 
   late final _limits = Once(_loadLimits);
   late var _arrival = Once(_arrive);
+  late var _pictureSearch = Once(_findPictureWay);
   Future<bool>? _renewal;
 
   /// Goes up whenever they are signed out here, so that a sign-in from before does not bring them back.
@@ -182,7 +183,7 @@ class SeerrConnection {
   Future<void> connect(Uri url, {String? password}) async {
     await _limits.get();
     await _signIn(url, password: password);
-    _arrival = Once(_arrive);
+    _startOver();
   }
 
   /// Only for this person. Nobody signs them in again but themselves.
@@ -199,9 +200,20 @@ class SeerrConnection {
     await _store.forgetServer(_account.serverId, accounts: people);
   }
 
+  /// For every call with pictures in its answer. By then it is known which way they come. See [runWithoutPictures].
+  Future<T> run<T>(Future<T> Function(SeerrClient service) call) async {
+    final prepared = prepare();
+    final answer = await runWithoutPictures(call);
+    await prepared;
+    return answer;
+  }
+
+  /// Finds out which way pictures come. Whoever knows that there will be some can do it beforehand.
+  Future<void> prepare() => _pictureSearch.get().onError<Exception>((_, _) {});
+
   /// Every call goes through here: it waits until the person and the age limit are known, and signs in once more when
   /// the session has ended. Throws [Refusal.notAllowed] while nobody is connected.
-  Future<T> run<T>(Future<T> Function(SeerrClient service) call) async {
+  Future<T> runWithoutPictures<T>(Future<T> Function(SeerrClient service) call) async {
     final service = await _ready();
     try {
       return await call(service);
@@ -220,7 +232,7 @@ class SeerrConnection {
   }
 
   /// Asks again what this person may do.
-  Future<void> refreshPerson() => run((service) async => _person = await service.getMe());
+  Future<void> refreshPerson() => runWithoutPictures((service) async => _person = await service.getMe());
 
   /// For [run] first, so that it is known which way they come. What is on screen keeps its pictures when someone is signed
   /// out. Null when nobody ever was signed in.
@@ -298,21 +310,32 @@ class SeerrConnection {
     }
   }
 
-  /// What has to be known before anything else is asked.
+  /// What has to be known before anything else is asked. Both questions go out together.
   Future<void> _arrive() async {
     final service = _connected;
+    final me = service.getMe()..ignore();
     final facts = await _findFacts(service);
     if (facts.baseUrl != service.baseUrl) {
       await _follow(facts.baseUrl);
     } else {
-      await _renew(service);
+      await _renew(service, asked: me);
     }
     _facts = facts;
+  }
+
+  /// Without an answer they come the usual way. Only a service that was away is asked again.
+  Future<void> _findPictureWay() async {
+    final service = await _ready();
     try {
-      _pictureWay = await _connected.findPictureWay();
+      _pictureWay = await service.findPictureWay();
     } on Exception catch (error) {
       _logger.debug('Nobody knows which way pictures come: $error');
     }
+  }
+
+  void _startOver() {
+    _arrival = Once(_arrive);
+    _pictureSearch = Once(_findPictureWay);
   }
 
   /// It may have moved with the server. Anywhere else someone has to say so.
@@ -346,12 +369,13 @@ class SeerrConnection {
   }
 
   /// It says the same about a session that has ended and about a right that is missing, so this asks who it takes them
-  /// for. Returns whether there is a new session. All that wait for it share one.
-  Future<bool> _renew(SeerrClient service) => _renewal ??= _checkSession(service).whenComplete(() => _renewal = null);
+  /// for, unless that was [asked] already. Returns whether there is a new session. All that wait for it share one.
+  Future<bool> _renew(SeerrClient service, {Future<SeerrPerson>? asked}) =>
+      _renewal ??= _checkSession(service, asked ?? service.getMe()).whenComplete(() => _renewal = null);
 
-  Future<bool> _checkSession(SeerrClient service) async {
+  Future<bool> _checkSession(SeerrClient service, Future<SeerrPerson> me) async {
     try {
-      _person = await service.getMe();
+      _person = await me;
       return false;
     } on SeerrRefused catch (error) {
       if (error.reason != Refusal.unclear) {
@@ -434,7 +458,7 @@ class SeerrConnection {
     _turn++;
     _service = null;
     _person = null;
-    _arrival = Once(_arrive);
+    _startOver();
     state.value = next;
   }
 

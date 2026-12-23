@@ -149,7 +149,9 @@ class _RequestsPageState extends State<RequestsPage> {
     final kinds = [
       ...const [OutsideKind.film, OutsideKind.series].where(me.canAsk),
     ];
+    final prepared = _seerr.prepare();
     final allowances = await Future.wait(kinds.map(_session.requests.getAllowance));
+    await prepared;
     return [
       if (kinds.isEmpty) t('requests_look_only'),
       for (final (index, kind) in kinds.indexed)

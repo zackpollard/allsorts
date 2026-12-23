@@ -74,6 +74,7 @@ void main() {
       });
 
       await sut.load();
+      await pumpEventQueue();
 
       expect(kindsOf(sut), [ShelfKind.popularSeries, ShelfKind.outsideRow, ShelfKind.filmGenres, ShelfKind.trending]);
       expect(rowOf(sut, ShelfKind.outsideRow).name, 'Christmas');
@@ -86,9 +87,60 @@ void main() {
       });
 
       await sut.load();
+      await pumpEventQueue();
 
       expect(server.asked, contains('GET /genres/movie'));
       expect(server.asked, isNot(contains('GET /discover/trending')));
+    });
+
+    test('are asked for in one trip, together with all that stands above them', () async {
+      final (:server, :sut, :requests, connection: _) = newDiscover({
+        _count: const {'pending': 1},
+        _all: newEntries([newRequest(4, asker: 3)]),
+        _own: newEntries([newRequest(5, number: 8)]),
+      });
+      await requests.countWaiting();
+      final held = Completer<Object?>();
+      server.answers[_rows] = held;
+      server.requests.clear();
+
+      final loading = sut.load();
+      await pumpEventQueue();
+      expect(server.asked.toSet(), {
+        'GET /auth/me',
+        'GET /settings/discover',
+        'GET /request/count',
+        'GET /user/2/requests',
+        'GET /backdrops',
+        // It is known already that something waits.
+        'GET /request',
+        'GET /movie/9',
+      });
+
+      held.complete([newRow(4)]);
+      await loading;
+      await Future.wait([for (final shelf in sut.shelves.visible.value!) shelf.ensure()]);
+      expect(kindsOf(sut), [ShelfKind.waitingRequests, ShelfKind.ownRequests, ShelfKind.trending]);
+      expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 9']);
+      expect(namesIn(sut, ShelfKind.ownRequests), ['Title 8']);
+      for (final list in ['GET /request', 'GET /user/2/requests']) {
+        expect(server.asked.where((call) => call == list), hasLength(1), reason: list);
+      }
+    });
+
+    test('wait for the genres above them, and nothing else does', () async {
+      final held = Completer<Object?>();
+      final (server: _, :sut, requests: _, connection: _) = newDiscover({
+        _rows: [newRow(4), newRow(6), newRow(5)],
+        'GET /api/v1/genres/movie': held,
+      });
+
+      await sut.load();
+      expect(kindsOf(sut), [ShelfKind.trending]);
+
+      held.complete(recorded('genres-of-films').body);
+      await pumpEventQueue();
+      expect(kindsOf(sut), [ShelfKind.trending, ShelfKind.filmGenres, ShelfKind.popularFilms]);
     });
 
     test('come without genres that cannot be had', () async {
@@ -98,6 +150,7 @@ void main() {
       });
 
       await sut.load();
+      await pumpEventQueue();
 
       expect(kindsOf(sut), [ShelfKind.trending]);
     });
@@ -110,6 +163,28 @@ void main() {
       await sut.load();
 
       expect(kindsOf(sut), [ShelfKind.trending]);
+    });
+
+    test('have what waits among them when they come after a failure', () async {
+      final answers = {
+        _count: const {'pending': 1},
+        _all: newEntries([newRequest(4, asker: 3)]),
+      };
+      final (:server, :sut, :requests, connection: _) = newDiscover(answers);
+      await requests.countWaiting();
+      for (final path in [_rows, _all]) {
+        server.answers[path] = const ServerUnreachable('');
+      }
+      await expectLater(sut.load(), throwsA(isA<SeerrUnreachable>()));
+
+      server.answers.addAll({
+        ...answers,
+        _rows: [newRow(4)],
+      });
+      await sut.load();
+      await rowOf(sut, ShelfKind.waitingRequests).ensure();
+
+      expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 9']);
     });
 
     test('go with the connection', () async {
@@ -199,6 +274,24 @@ void main() {
 
       expect(kindsOf(sut), [ShelfKind.trending, ShelfKind.popularFilms]);
       expect(server.asked, isNot(contains('GET /request')));
+    });
+
+    test('comes and goes with the right to decide', () async {
+      final (:server, :sut, requests: _, :connection) = newDiscover({
+        _count: const {'pending': 1},
+        _all: newEntries([newRequest(4, asker: 3)]),
+      }, permissions: 32);
+      await connection.refreshPerson();
+
+      server.me = {...server.me, 'permissions': 16 | 32};
+      await sut.load();
+      expect(kindsOf(sut)!.first, ShelfKind.waitingRequests);
+
+      server.me = {...server.me, 'permissions': 32};
+      now = now.add(discoverLife);
+      await sut.load();
+      await pumpEventQueue();
+      expect(kindsOf(sut), [ShelfKind.trending, ShelfKind.popularFilms]);
     });
 
     test('goes at once when it is decided, however long the next list takes', () async {

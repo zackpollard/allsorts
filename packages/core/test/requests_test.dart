@@ -418,6 +418,21 @@ void main() {
       expect(server.asked.where((call) => call.startsWith('GET /tv')), hasLength(1));
     });
 
+    test('of the library is asked for beside its seasons', () async {
+      final held = Completer<Object?>();
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/tv/6': newTitle(6, status: 4),
+        'GET /Shows/b/Seasons': held,
+      });
+
+      final outside = sut.getOutside(BaseItemDto(newOurs('b', 6, type: 'Series')));
+      await pumpEventQueue();
+      expect(server.asked, contains('GET /tv/6'));
+
+      held.completeError(const ServerUnreachable(''));
+      await expectLater(outside, throwsA(isA<ServerUnreachable>()));
+    });
+
     test('of the library can only lack its version in 4K', () async {
       final answers = {'GET /api/v1/movie/6': newTitle(6, status: 5)};
       final film = BaseItemDto(newOurs('b', 6));
@@ -491,6 +506,24 @@ void main() {
         expect((await sut.getMissingAround(item)).map((item) => item.id), [for (final id in ids) 'tmdb-$id']);
       });
     }
+
+    test('a film is asked for in as few trips as there can be, and never twice', () async {
+      final held = Completer<Object?>();
+      final (:server, :sut, connection: _, logger: _) = newContext({...answers, 'GET /api/v1/movie/2': held});
+      Iterable<String> asked() => server.asked.where((call) => call.contains(RegExp('movie|collection')));
+
+      final page = sut.getTitle(newOutside(2));
+      final missing = sut.getMissingAround(newOutside(2));
+      await pumpEventQueue();
+      expect(asked(), unorderedEquals(['GET /movie/2', 'GET /movie/2/recommendations']));
+
+      held.complete(answers['GET /api/v1/movie/2']);
+      await Future.wait<Object?>([page, missing]);
+      expect(asked().skip(2), ['GET /collection/77']);
+
+      await sut.getMissingAround(newOutside(2));
+      expect(asked().skip(3), unorderedEquals(['GET /collection/77', 'GET /movie/2/recommendations']));
+    });
 
     test('nobody asks for without the service, or without a number', () async {
       final (:server, :sut, connection: _, logger: _) = newContext(answers, isConnected: false);
@@ -970,7 +1003,7 @@ void main() {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/discover/trending': newPage([for (var i = 0; i < 20; i++) newCard(i)], pages: 3),
       });
-      final row = await sut.newShelf((id: 4, kind: ShelfKind.trending, name: null, list: SeerrList.trending));
+      final row = sut.newShelf((id: 4, kind: ShelfKind.trending, name: null, list: SeerrList.trending));
 
       await row.load();
 
@@ -984,7 +1017,8 @@ void main() {
         'GET /api/v1/genres/movie': recorded('genres-of-films'),
       });
       Future<OutsideKind?> firstOf(ShelfKind kind) async {
-        final row = await sut.newShelf((id: 6, kind: kind, name: null, list: null));
+        final row = sut.newShelf((id: 6, kind: kind, name: null, list: null));
+        await row.ensure();
         return row.items.value!.first.outside?.kind;
       }
 
@@ -993,15 +1027,16 @@ void main() {
       expect(await firstOf(ShelfKind.networks), OutsideKind.network);
     });
 
-    test('cannot be had without its names', () async {
+    test('is empty without its names', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({
         'GET /api/v1/genres/movie': const ServerUnreachable(''),
       });
 
-      await expectLater(
-        sut.newShelf((id: 6, kind: ShelfKind.filmGenres, name: null, list: null)),
-        throwsA(isA<SeerrUnreachable>()),
-      );
+      final row = sut.newShelf((id: 6, kind: ShelfKind.filmGenres, name: null, list: null));
+      await row.ensure();
+
+      expect(row.items.value, isEmpty);
+      expect(row.failure.value, isA<SeerrUnreachable>());
     });
   });
 }

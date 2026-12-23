@@ -52,7 +52,7 @@ void main() {
     final ctx = TestContext(tester, newSeerrAnswers());
     await ctx.connectSeerr();
     await ctx.start();
-    await ctx.session.seerr.refreshPerson();
+    await ctx.session.seerr.prepare();
     final context = tester.element(find.byType(HomeView));
     Uri addressOf(String itemId) =>
         (artworkProvider(
