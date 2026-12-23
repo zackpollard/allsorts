@@ -8,6 +8,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
+import 'row_ends.dart';
 
 /// Things side by side, as one stop for the remote. Keeps its place when you leave and come back.
 class CardRow extends StatefulWidget {
@@ -244,25 +245,30 @@ class _CardRowState extends State<CardRow> {
     onFocusChange: _onFocusChange,
     child: SizedBox(
       height: widget.height,
-      child: Align(
-        alignment: widget.isCentred ? AlignmentDirectional.center : AlignmentDirectional.centerStart,
-        child: ListView.builder(
-          key: ObjectKey(_scroll),
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          shrinkWrap: widget.isCentred,
-          // Focused cards grow past the edge of the row.
-          clipBehavior: Clip.none,
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-          itemExtent: widget.extent,
-          itemCount: widget.count,
-          itemBuilder: (context, index) => Align(
-            alignment: AlignmentDirectional.topStart,
-            child: Pressable(
-              onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
-              onPress: () => widget.onSelect(index),
-              onHold: widget.onHold == null ? null : () => widget.onHold!(index),
-              child: widget.builder(context, index, isFocused: _hasFocus && index == _index),
+      child: RowEnds(
+        extent: widget.extent,
+        // At the middle of the pictures.
+        alignment: -0.2,
+        child: Align(
+          alignment: widget.isCentred ? AlignmentDirectional.center : AlignmentDirectional.centerStart,
+          child: ListView.builder(
+            key: ObjectKey(_scroll),
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            shrinkWrap: widget.isCentred,
+            // Focused cards grow past the edge of the row.
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+            itemExtent: widget.extent,
+            itemCount: widget.count,
+            itemBuilder: (context, index) => Align(
+              alignment: AlignmentDirectional.topStart,
+              child: Pressable(
+                onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+                onPress: () => widget.onSelect(index),
+                onHold: widget.onHold == null ? null : () => widget.onHold!(index),
+                child: widget.builder(context, index, isFocused: _hasFocus && index == _index),
+              ),
             ),
           ),
         ),

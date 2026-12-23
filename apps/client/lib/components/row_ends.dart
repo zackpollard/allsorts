@@ -1,0 +1,162 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
+import '../icons.dart';
+import '../input/mouse.dart';
+import '../theme.dart';
+
+/// Arrows at the ends of a row that is longer than the screen, while the mouse is over it.
+class RowEnds extends StatefulWidget {
+  const RowEnds({
+    super.key,
+    this.size = 44,
+    this.margin = (Sizes.gutter - 44) / 2,
+    this.extent = 1,
+    this.alignment = 0,
+    required this.child,
+  });
+
+  /// Of an arrow.
+  final double size;
+
+  /// Between an arrow and the end of the row.
+  final double margin;
+
+  /// How wide each thing in the row is. A press ends at the start of one.
+  final double extent;
+
+  /// How high the arrows are, from -1 at the top to 1 at the bottom.
+  final double alignment;
+
+  /// Has one list from side to side somewhere in it.
+  final Widget child;
+
+  @override
+  State<RowEnds> createState() => _RowEndsState();
+}
+
+class _RowEndsState extends State<RowEnds> {
+  ScrollPosition? _position;
+  bool _isOver = false;
+  bool _hasBefore = false;
+  bool _hasAfter = false;
+
+  bool _onNotification(Notification notification) {
+    final BuildContext? list = switch (notification) {
+      ScrollUpdateNotification(depth: 0, :final context) => context,
+      ScrollMetricsNotification(depth: 0, :final context) => context,
+      _ => null,
+    };
+    if (list == null || !mounted || !list.mounted) {
+      return false;
+    }
+
+    final position = Scrollable.of(list).position;
+    if (position.axis == Axis.horizontal) {
+      _position = position;
+      _look();
+    }
+    return false;
+  }
+
+  void _look() {
+    final (hasBefore, hasAfter) = switch (_position) {
+      final ScrollPosition position when position.hasContentDimensions => (
+        position.pixels > position.minScrollExtent,
+        position.pixels < position.maxScrollExtent,
+      ),
+      _ => (false, false),
+    };
+    if (hasBefore != _hasBefore || hasAfter != _hasAfter) {
+      setState(() {
+        _hasBefore = hasBefore;
+        _hasAfter = hasAfter;
+      });
+    }
+  }
+
+  /// Shows what comes next, and a little of what was there.
+  void _go(int direction) {
+    final position = _position!;
+    final page = position.viewportDimension * 0.8;
+    final target = ((position.pixels + direction * page) / widget.extent).round() * widget.extent;
+    unawaited(
+      position.animateTo(
+        target.clamp(position.minScrollExtent, position.maxScrollExtent),
+        duration: scrollDuration * 2,
+        curve: Curves.easeInOutCubic,
+      ),
+    );
+  }
+
+  /// A row with no page around it that the wheel would move.
+  void _onSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !(_hasBefore || _hasAfter)) {
+      return;
+    }
+
+    if (Scrollable.maybeOf(context, axis: Axis.vertical) == null) {
+      GestureBinding.instance.pointerSignalResolver.register(
+        event,
+        (event) => _position!.pointerScroll((event as PointerScrollEvent).scrollDelta.dy),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (Mouse.of(context) == null) {
+      return widget.child;
+    }
+
+    return Listener(
+      onPointerSignal: _onSignal,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _isOver = true),
+        onExit: (_) => setState(() => _isOver = false),
+        child: Stack(
+          fit: StackFit.passthrough,
+          clipBehavior: Clip.none,
+          children: [
+            NotificationListener(onNotification: _onNotification, child: widget.child),
+            if (_isOver && _hasBefore) _arrow(-1),
+            if (_isOver && _hasAfter) _arrow(1),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _arrow(int direction) {
+    final isLeft = (direction < 0) == (Directionality.of(context) == TextDirection.ltr);
+    return Positioned.fill(
+      child: Align(
+        alignment: AlignmentDirectional(direction.toDouble(), widget.alignment),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: widget.margin),
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () => _go(direction),
+              child: Container(
+                width: widget.size,
+                height: widget.size,
+                decoration: const BoxDecoration(color: Palette.surfaceRaised, shape: BoxShape.circle),
+                child: Icon(
+                  isLeft ? AppIcons.arrowLeft : AppIcons.arrowRight,
+                  size: widget.size * 0.7,
+                  color: Palette.text,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

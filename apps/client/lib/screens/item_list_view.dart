@@ -16,6 +16,7 @@ import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
+import '../input/scrolling.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'attempt.dart';
@@ -347,7 +348,8 @@ class _ItemListViewState extends State<ItemListView> {
               PositionedDirectional(
                 top: 0,
                 bottom: 20,
-                end: 4,
+                // The bar of the list is outside of it.
+                end: ServicesScope.of(context).platform.isAtDesk ? ListBehavior.barRoom : 4,
                 child: Observe(
                   _items.revision,
                   builder: (_, _) => _hasLetters

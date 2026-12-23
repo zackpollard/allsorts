@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../components/observe.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'scrolling.dart';
 import 'shortcuts.dart';
 
 /// The mouse, for everything on the screen that goes along with it.
@@ -91,7 +92,10 @@ class _MouseHostState extends State<MouseHost> {
       onPointerDown: _onDown,
       // Some desktops say that it moved when only the window did.
       onPointerHover: (event) => event.delta == Offset.zero ? null : mouse.show(),
-      onPointerSignal: (_) => mouse.show(isScrolling: true),
+      onPointerSignal: (event) {
+        mouse.show(isScrolling: true);
+        scrollListInUse(event);
+      },
       onPointerPanZoomUpdate: (_) => mouse.show(isScrolling: true),
       child: Stack(
         fit: StackFit.passthrough,

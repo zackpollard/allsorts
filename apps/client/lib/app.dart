@@ -16,6 +16,7 @@ import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
 import 'input/mouse.dart';
+import 'input/scrolling.dart';
 import 'input/shortcuts.dart';
 import 'platform/platform.dart';
 import 'scope.dart';
@@ -154,8 +155,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         builder: (context, _) => RepaintBoundary(
           key: rootBoundary,
           child: ScrollConfiguration(
-            // Scrollbars are for mice.
-            behavior: const ScrollBehavior().copyWith(scrollbars: false),
+            behavior: ListBehavior(hasBars: widget.services.platform.isAtDesk),
             child: Directionality(
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
               child: HdrShade(

@@ -9,6 +9,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight.dart';
 import 'pressable.dart';
+import 'row_ends.dart';
 
 class RowAction {
   const RowAction({
@@ -243,10 +244,14 @@ class _ButtonRowState extends State<ButtonRow> {
       child: _line([
         for (var index = 0; index < pinned; index++) _button(index),
         Flexible(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: pinned > 0 ? Clip.hardEdge : Clip.none,
-            child: _line([for (var index = pinned; index < widget.actions.length; index++) _button(index)]),
+          child: RowEnds(
+            size: 32,
+            margin: 0,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: pinned > 0 ? Clip.hardEdge : Clip.none,
+              child: _line([for (var index = pinned; index < widget.actions.length; index++) _button(index)]),
+            ),
           ),
         ),
       ]),

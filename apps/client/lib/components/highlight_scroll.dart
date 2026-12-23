@@ -15,17 +15,17 @@ class ListScroll extends ScrollController {
   final VoidCallback? onHand;
   int _ownMoves = 0;
 
-  /// The line of the list to go on from instead of [line]: the same one as long as any of it is in sight, and otherwise
+  /// The line of the list to go on from instead of [line]: the same one as long as half of it is in sight, and otherwise
   /// the nearest that is there whole. Each takes [extent], and [before] is above the first.
   int lineInSight(int line, {required double extent, double before = 0}) {
     final top = (offset - before) / extent;
     final bottom = top + position.viewportDimension / extent;
-    if (line + 1 > top && line < bottom) {
+    if (line + 0.5 > top && line + 0.5 < bottom) {
       return line;
     }
 
     final middle = (top + bottom) ~/ 2;
-    return max(0, line < bottom ? min(top.ceil(), middle) : max(bottom.floor() - 1, middle));
+    return max(0, line + 0.5 <= top ? min(top.ceil(), middle) : max(bottom.floor() - 1, middle));
   }
 
   @override
