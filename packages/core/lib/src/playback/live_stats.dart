@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 
 import '../constants.dart';
@@ -6,6 +7,7 @@ import '../observable.dart';
 import 'buffer_gauge.dart';
 import 'capabilities.dart';
 import 'file_gauge.dart';
+import 'piece_gauge.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'player.dart';
@@ -20,6 +22,15 @@ class LiveSample {
     this.behindLive,
     this.buffered,
   });
+
+  LiveSample withBuffered(Duration? buffered) => LiveSample(
+    at: at,
+    incoming: incoming,
+    averageIncoming: averageIncoming,
+    bitrate: bitrate,
+    behindLive: behindLive,
+    buffered: buffered,
+  );
 
   final DateTime at;
 
@@ -37,37 +48,42 @@ class LiveSample {
   final Duration? buffered;
 }
 
-/// A file that is played as it is.
-typedef WholeFile = ({int bitrate, Duration length});
+/// A video that has an end. [isWhole] says that it is played as it is, and not in pieces that the server makes of it.
+/// [bitrate] is how much it needs at most in the second case, and [speed] how fast it is played.
+typedef FinishedVideo = ({int? bitrate, Duration length, double speed, bool isWhole});
 
 /// What is on at the moment of a look. [videoId] is null when nothing is, [jumps] while the player is on its way to
-/// another place, and [file] when it is not a whole one.
-typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps, WholeFile? file});
+/// another place, and [finished] for a video that is still being made.
+typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps, FinishedVideo? finished});
 
 /// Follows how a video comes in, for someone who wants to know why it stops. Where too little reaches this device, the
 /// buffer shrinks. Of a channel or a running recording the server itself can get too little: then the way to live
 /// shrinks as well.
 ///
-/// Costs nothing until someone calls [measure], about every [liveStatsRefresh].
+/// Of a video that has an end, [keepUp] notes how it comes in all the time, which costs next to nothing. So whoever opens
+/// the view after the picture stopped sees why it did. All else takes someone who calls [measure].
 class LiveStats {
-  /// [room] is what [PlaybackCapabilities.room] says, and [isStalled] whether the picture stands still although it
-  /// should not.
+  /// [room] is what [PlaybackCapabilities.room] says, [isStalled] whether the picture stands still although it should
+  /// not, and [findStarts] where the pieces begin that the server makes of what is on.
   LiveStats({
     required LiveView Function() find,
     required bool Function() isStalled,
     required PlaylistRelay? relay,
     required DateTime Function() now,
+    Future<List<Duration>> Function()? findStarts,
     PlayerRoom? room,
   }) : _find = find,
        _isStalled = isStalled,
        _relay = relay,
        _now = now,
+       _findStarts = findStarts,
        _room = room;
 
   final LiveView Function() _find;
   final bool Function() _isStalled;
   final PlaylistRelay? _relay;
   final DateTime Function() _now;
+  final Future<List<Duration>> Function()? _findStarts;
   final PlayerRoom? _room;
 
   /// The last [liveStatsWindow] of looks, oldest first. Empty when nothing is on.
@@ -77,14 +93,39 @@ class LiveStats {
   bool _isMeasuring = false;
   bool _isWeighing = false;
   ({LiveView view, int bytes, DateTime at})? _received;
-  ({LiveView view, BufferGauge pieces, FileGauge file})? _buffer;
+  ({LiveView view, BufferGauge growing, FileGauge whole})? _buffer;
+
+  /// A video in pieces takes a list of them to work out, which nobody asks for until someone looks. Until then, there is
+  /// only what was seen in the last [liveStatsMemory].
+  PieceGauge? _pieces;
+  final _seen = ListQueue<_Look>();
+  bool _isListAsked = false;
+  ({Duration upTo, DateTime at})? _made;
 
   /// The bytes in the newest pieces. Null where the server did not say.
   final _sizes = <Uri, int?>{};
 
-  /// Takes one look. Does nothing while the last one still runs, and never throws.
-  Future<void> measure() async {
-    if (_isMeasuring) {
+  /// Takes a look at a video that has an end, unless there just was one. Asks the server for nothing, and never throws.
+  Future<void> keepUp() async {
+    if (_find().session is! GrowingSession) {
+      await _look();
+    }
+  }
+
+  /// Takes a look for someone who watches, and learns from the server what that needs. The server has a video that it
+  /// converts ready up to [made], if anyone knows.
+  Future<void> measure({Duration? made}) async {
+    _made = made == null ? null : (upTo: made, at: _now());
+    await _look();
+    final view = _find();
+    if (view.session case final GrowingSession session) {
+      unawaited(_weighNext([...session.newest(liveBitrateSpan)]));
+    }
+    unawaited(_beginPieces(view));
+  }
+
+  Future<void> _look() async {
+    if (_isMeasuring || _isRecent) {
       return;
     }
 
@@ -94,6 +135,17 @@ class LiveStats {
     } finally {
       _isMeasuring = false;
     }
+  }
+
+  /// Whoever asks for looks has a clock of their own.
+  bool get _isRecent {
+    final last = samples.value.lastOrNull;
+    if (last == null || _find().videoId != _videoId) {
+      return false;
+    }
+
+    final passed = _now().difference(last.at);
+    return !passed.isNegative && passed < liveStatsRefresh * 0.75;
   }
 
   Future<void> _measure() async {
@@ -121,7 +173,6 @@ class LiveStats {
     final growing = session is GrowingSession ? session : null;
     final edge = growing?.edge;
     final pieces = [...?growing?.newest(liveBitrateSpan)];
-    unawaited(_weighNext(pieces));
     // The clock of a TV can be put right at any moment.
     final before = samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow);
     final incoming = _getIncoming(view, arrival?.received, at);
@@ -162,32 +213,26 @@ class LiveStats {
   /// For players that do not say how much they have. After a jump they start over.
   Duration? _gaugeBuffer(LiveView view, Arrival? arrival, Duration? position, int? bitrate, DateTime at) {
     if (view.jumps == null || _buffer?.view != view) {
-      _buffer = (view: view, pieces: BufferGauge(), file: FileGauge());
+      _buffer = (view: view, growing: BufferGauge(), whole: FileGauge());
+      _pieces = null;
+      _seen.clear();
+      _isListAsked = false;
     }
     final (session, received) = (view.session, arrival?.received);
     if (received == null || position == null) {
       return null;
     }
+    if (view.finished case final video?) {
+      return _gaugeFinished(video, arrival?.waiting, received, position, at);
+    }
     if (session is! GrowingSession) {
-      final (file, waiting, room) = (view.file, arrival?.waiting, _room);
-      return file == null || waiting == null || room == null
-          ? null
-          : _buffer!.file.measure(
-              at: at,
-              received: received,
-              waiting: waiting,
-              position: position,
-              isStalled: _isStalled(),
-              bitrate: file.bitrate,
-              length: file.length,
-              room: room,
-            );
+      return null;
     }
 
     final (list, listedAt, piecesAhead) = (session.list, session.listedAt, session.piecesAhead);
     return list == null || listedAt == null || piecesAhead == null
         ? null
-        : _buffer!.pieces.measure(
+        : _buffer!.growing.measure(
             at: at,
             received: received,
             position: position,
@@ -196,6 +241,72 @@ class LiveStats {
             bitrate: bitrate,
             piecesAhead: piecesAhead,
             isNewestLoaded: session.isNewestOld,
+          );
+  }
+
+  /// The list of the pieces takes a moment on a slow line, and nobody waits for it.
+  Future<void> _beginPieces(LiveView view) async {
+    final (video, findStarts) = (view.finished, _findStarts);
+    final isNew = _buffer?.view == view && view.jumps != null && !_isListAsked;
+    if (video == null || video.isWhole || _room == null || findStarts == null || !isNew) {
+      return;
+    }
+
+    _isListAsked = true;
+    final starts = await findStarts();
+    if (_buffer?.view != view || starts.isEmpty) {
+      return;
+    }
+
+    final gauge = _pieces = PieceGauge(starts: starts, length: video.length);
+    final buffered = {for (final look in _seen) look.at: _gaugePieces(gauge, look, video)};
+    _seen.clear();
+    samples.value = [for (final sample in samples.value) sample.withBuffered(buffered[sample.at] ?? sample.buffered)];
+  }
+
+  Duration? _gaugePieces(PieceGauge gauge, _Look look, FinishedVideo video) => gauge.measure(
+    at: look.at,
+    received: look.received,
+    position: look.position,
+    isStalled: look.isStalled,
+    bitrate: video.bitrate,
+    ahead: _room!.pieces,
+    made: switch (_made) {
+      (:final upTo, :final at) when look.at.difference(at).abs() <= liveStatsGap => upTo,
+      _ => null,
+    },
+  );
+
+  Duration? _gaugeFinished(FinishedVideo video, int? waiting, int received, Duration position, DateTime at) {
+    final (room, bitrate, isStalled) = (_room, video.bitrate, _isStalled());
+    if (room == null) {
+      return null;
+    }
+    if (!video.isWhole) {
+      final look = (at: at, received: received, position: position, isStalled: isStalled);
+      if (_pieces case final gauge?) {
+        return _gaugePieces(gauge, look, video);
+      }
+
+      _seen.add(look);
+      if (at.difference(_seen.first.at) > liveStatsMemory) {
+        _seen.removeFirst();
+      }
+      return null;
+    }
+
+    return bitrate == null || waiting == null
+        ? null
+        : _buffer!.whole.measure(
+            at: at,
+            received: received,
+            waiting: waiting,
+            position: position,
+            isStalled: isStalled,
+            bitrate: bitrate,
+            length: video.length,
+            room: room,
+            speed: video.speed,
           );
   }
 
@@ -233,6 +344,8 @@ class LiveStats {
 
   static Duration _atLeastZero(Duration duration) => duration.isNegative ? Duration.zero : duration;
 }
+
+typedef _Look = ({DateTime at, int received, Duration position, bool isStalled});
 
 /// Looks without a gap between them, so that what came in from one to another is known.
 class _Stretch {

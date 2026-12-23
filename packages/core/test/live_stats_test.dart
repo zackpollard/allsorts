@@ -16,7 +16,7 @@ const _roomyCapabilities = PlaybackCapabilities(
   segmentFormat: SegmentFormat.ts,
   segmentVideoCodecs: ['h264'],
   segmentAudioCodecs: ['aac'],
-  room: (bytes: 64000000, length: Duration(seconds: 35)),
+  room: (bytes: 64000000, length: Duration(seconds: 35), pieces: Duration(seconds: 18)),
 );
 
 /// A channel with pieces of [pieceLength] seconds, looked at once a second. The picture is a piece and five seconds
@@ -39,14 +39,22 @@ class _Context {
   final relay = FakeRelay();
   late final GrowingSession session;
   var now = DateTime.utc(2026);
-  late LiveView view = (videoId: 'c1', session: session, jumps: 0, file: null);
+  late LiveView view = (videoId: 'c1', session: session, jumps: 0, finished: null);
   bool isStalled = false;
+
+  /// Where the pieces of a finished video begin, and how often someone wanted to know.
+  List<Duration> starts = const [];
+  int startsAsked = 0;
   late final sut = LiveStats(
     find: () => view,
     isStalled: () => isStalled,
+    findStarts: () async {
+      startsAsked++;
+      return starts;
+    },
     relay: relay,
     now: () => now,
-    room: (bytes: 64000000, length: const Duration(seconds: 35)),
+    room: (bytes: 64000000, length: const Duration(seconds: 35), pieces: const Duration(seconds: 18)),
   );
   double _waiting = 0;
 
@@ -129,6 +137,7 @@ void main() {
       await ctx.start();
       final hold = ctx.player.current.holdPosition = Completer();
 
+      ctx.now = ctx.now.add(liveStatsRefresh);
       unawaited(ctx.sut.measure());
       await ctx.look();
       expect(ctx.sut.samples.value, hasLength(1));
@@ -145,10 +154,11 @@ void main() {
       await ctx.look();
       final hold = ctx.player.current.holdPosition = Completer();
 
+      ctx.now = ctx.now.add(liveStatsRefresh);
       final look = ctx.sut.measure();
       await pumpEventQueue();
       ctx
-        ..now = ctx.now.add(const Duration(seconds: 2))
+        ..now = ctx.now.add(liveStatsRefresh)
         ..arrival = Arrival(received: 3000000);
       hold.complete(Duration.zero);
       await look;
@@ -161,7 +171,7 @@ void main() {
       await ctx.start();
       await ctx.look();
       ctx.arrival = Arrival(received: 1, buffered: const Duration(seconds: 8));
-      ctx.view = (videoId: 'c1', session: _GoneSession(), jumps: 0, file: null);
+      ctx.view = (videoId: 'c1', session: _GoneSession(), jumps: 0, finished: null);
 
       await ctx.look();
 
@@ -174,7 +184,7 @@ void main() {
       final hold = ctx.player.current.holdPosition = Completer();
 
       final look = ctx.sut.measure();
-      ctx.view = (videoId: 'c2', session: null, jumps: 0, file: null);
+      ctx.view = (videoId: 'c2', session: null, jumps: 0, finished: null);
       hold.complete(Duration.zero);
       await look;
       expect(ctx.sut.samples.value, hasLength(1));
@@ -186,11 +196,90 @@ void main() {
     test('has nothing to tell when nothing is on', () async {
       final ctx = _Context();
       await ctx.start();
-      ctx.view = (videoId: null, session: null, jumps: 0, file: null);
+      ctx.view = (videoId: null, session: null, jumps: 0, finished: null);
 
       await ctx.measure();
 
       expect(ctx.sut.samples.value, isEmpty);
+    });
+  });
+
+  group('keepUp', () {
+    /// A film in pieces of 3 seconds, and a player that asks for the next one with 18 seconds left.
+    _Context newFilm() {
+      final ctx = _Context()..starts = [for (var i = 0; i < 1000; i++) Duration(seconds: i * 3)];
+      ctx.view = (
+        videoId: 'm1',
+        session: playback.FakeSession(Uri.parse('http://server/film.m3u8'), ctx.player),
+        jumps: 0,
+        finished: (bitrate: 12000000, length: const Duration(seconds: 3000), speed: 1, isWhole: false),
+      );
+      return ctx;
+    }
+
+    Future<void> watch(_Context ctx, int seconds, {bool isOpen = false}) async {
+      final film = ctx.view.session! as playback.FakeSession;
+      for (var i = 0; i < seconds; i++) {
+        final isPiece = film.position.inSeconds % 3 == 0;
+        ctx.now = ctx.now.add(liveStatsRefresh);
+        film
+          ..position += liveStatsRefresh
+          ..arrival = Arrival(received: (film.arrival.received ?? 0) + (isPiece ? 3000000 : 0));
+        await (isOpen ? ctx.measure() : ctx.sut.keepUp());
+      }
+    }
+
+    test('lets someone who opens the view see how much there was before', () async {
+      final ctx = newFilm();
+      await watch(ctx, 700);
+      expect(ctx.all((look) => look.buffered), everyElement(isNull));
+      expect(ctx.startsAsked, 0);
+
+      await watch(ctx, 5, isOpen: true);
+
+      expect(ctx.startsAsked, 1);
+      final buffered = ctx.all((look) => look.buffered);
+      expect(buffered, hasLength(liveStatsWindow.inSeconds + 1));
+      expect(buffered, everyElement(allOf(isNotNull, isA<Duration>())));
+      expect(buffered.nonNulls.map((left) => left.inSeconds), everyElement(inInclusiveRange(17, 21)));
+    });
+
+    test('says no more is there than the server has made, for as long as someone says how much that is', () async {
+      final ctx = newFilm();
+      await watch(ctx, 60, isOpen: true);
+      final film = ctx.view.session! as playback.FakeSession;
+
+      ctx.now = ctx.now.add(liveStatsRefresh);
+      await ctx.sut.measure(made: film.position + const Duration(seconds: 2));
+      expect(ctx.last.buffered, const Duration(seconds: 2));
+    });
+
+    test('is content with a look that somebody else just took', () async {
+      final ctx = newFilm();
+      await watch(ctx, 3);
+
+      ctx.now = ctx.now.add(liveStatsRefresh ~/ 2);
+      await ctx.sut.keepUp();
+      expect(ctx.sut.samples.value, hasLength(3));
+      ctx.now = ctx.now.add(liveStatsRefresh ~/ 2);
+      await ctx.sut.keepUp();
+
+      expect(ctx.sut.samples.value, hasLength(4));
+    });
+
+    test('leaves alone what is still being made', () async {
+      final ctx = _Context();
+      await ctx.session.prepare();
+      final reads = ctx.relay.reads.length;
+
+      for (var i = 0; i < 10; i++) {
+        ctx.now = ctx.now.add(liveStatsRefresh);
+        await ctx.sut.keepUp();
+        await pumpEventQueue();
+      }
+
+      expect(ctx.sut.samples.value, isEmpty);
+      expect(ctx.relay.reads, hasLength(reads));
     });
   });
 
@@ -208,12 +297,12 @@ void main() {
     });
 
     for (final (name, interrupt) in <(String, void Function(_Context ctx))>[
-      ('a jump', (ctx) => ctx.view = (videoId: 'c1', session: ctx.session, jumps: 1, file: null)),
+      ('a jump', (ctx) => ctx.view = (videoId: 'c1', session: ctx.session, jumps: 1, finished: null)),
       (
         'a player that was opened again',
-        (ctx) => ctx.view = (videoId: 'c1', session: _OtherSession(ctx), jumps: 0, file: null),
+        (ctx) => ctx.view = (videoId: 'c1', session: _OtherSession(ctx), jumps: 0, finished: null),
       ),
-      ('going to another channel', (ctx) => ctx.view = (videoId: 'c2', session: ctx.session, jumps: 0, file: null)),
+      ('going to another channel', (ctx) => ctx.view = (videoId: 'c2', session: ctx.session, jumps: 0, finished: null)),
       ('a player that counts from the beginning', (ctx) => ctx.arrival = Arrival(received: 0)),
     ]) {
       test('starts afresh after $name, without a leap', () async {
@@ -236,7 +325,7 @@ void main() {
       final ctx = _Context();
       await ctx.start();
       await ctx.lookFor(2, bytes: 1000000);
-      ctx.view = (videoId: 'c1', session: ctx.session, jumps: null, file: null);
+      ctx.view = (videoId: 'c1', session: ctx.session, jumps: null, finished: null);
 
       await ctx.lookFor(3, bytes: 1000000);
 
@@ -531,7 +620,12 @@ void main() {
     test('is worked out for a whole file from what waits in the connection', () async {
       final ctx = _Context();
       final film = playback.FakeSession(Uri.parse('http://server/film.mkv'), ctx.player);
-      ctx.view = (videoId: 'm1', session: film, jumps: 0, file: (bitrate: 32000000, length: const Duration(hours: 2)));
+      ctx.view = (
+        videoId: 'm1',
+        session: film,
+        jumps: 0,
+        finished: (bitrate: 32000000, length: const Duration(hours: 2), speed: 1, isWhole: true),
+      );
       Future<void> pass({required int bytes, required int waiting}) async {
         ctx.now = ctx.now.add(liveStatsRefresh);
         film
@@ -559,7 +653,7 @@ void main() {
       final ctx = _Context(piecesAhead: 6);
       await watch(ctx);
 
-      ctx.view = (videoId: 'c1', session: ctx.session, jumps: null, file: null);
+      ctx.view = (videoId: 'c1', session: ctx.session, jumps: null, finished: null);
       await ctx.look(bytes: 0);
 
       expect(ctx.last.buffered, isNull);
@@ -681,24 +775,42 @@ void main() {
       expect((last.behindLive, last.bitrate), (null, null));
     });
 
-    for (final (name, isDirect, expected) in [
-      ('works out what the player has of a film that plays as it is', true, const Duration(milliseconds: 26800)),
-      ('does not take a film that the server makes on the way for a whole file', false, null),
+    for (final (name, isDirect, received, expected) in [
+      ('a film that plays as it is', true, [0, 2500000], const Duration(milliseconds: 26800)),
+      ('a film that the server makes on the way', false, [0, 0, 0], null),
     ]) {
-      test(name, () async {
+      test('works out what the player has of $name', () async {
         final ctx = playback.TestContext(
           isDirect: isDirect,
           capabilities: _roomyCapabilities,
           video: isDirect ? const {'Codec': 'h264'} : const {'Codec': 'vp6'},
         );
         await ctx.sut.start(ctx.item);
-        await look(ctx, waiting: 3000000);
 
-        await look(ctx, received: 2500000, waiting: 3000000);
+        for (final bytes in received) {
+          await look(ctx, received: bytes, waiting: 3000000);
+        }
 
         expect(ctx.sut.liveStats.samples.value.last.buffered, expected);
       });
     }
+
+    test('notes how a film comes in all the time, for whoever looks later', () async {
+      final ctx = playback.TestContext();
+      await ctx.sut.start(ctx.item);
+
+      for (var second = 0; second < 5; second++) {
+        ctx.player.current.arrival = Arrival(
+          received: second * 1000000,
+          buffered: Duration(seconds: 10 + second),
+        );
+        await ctx.advance(liveStatsRefresh);
+      }
+
+      final samples = ctx.sut.liveStats.samples.value;
+      expect(samples.map((look) => look.buffered?.inSeconds), [10, 11, 12, 13, 14]);
+      expect(samples.map((look) => look.incoming), [null, 8000000, 8000000, 8000000, 8000000]);
+    });
 
     test('asks nothing of the server about a film', () async {
       final relay = FakeRelay();

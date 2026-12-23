@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../constants.dart';
 import 'capabilities.dart';
 
@@ -13,8 +15,8 @@ class FileGauge {
   ({DateTime at, int received})? _last;
 
   /// Takes one look, about every [liveStatsRefresh]. [received] counts what reached the device, and [waiting] is what of
-  /// it the player did not take yet. [bitrate] is that of the whole file, and [length] how long it is. [isStalled] says
-  /// that the picture should be moving but is not.
+  /// it the player did not take yet. [bitrate] is that of the whole file, [length] how long it is, and [speed] how fast
+  /// it is played. [isStalled] says that the picture should be moving but is not.
   Duration? measure({
     required DateTime at,
     required int received,
@@ -24,28 +26,29 @@ class FileGauge {
     required int bitrate,
     required Duration length,
     required PlayerRoom room,
+    double speed = 1,
   }) {
     final last = _last;
     final hasStopped = isStalled && !_wasStalled;
     _last = (at: at, received: received);
     _wasStalled = isStalled;
     if (last == null || !at.isAfter(last.at) || received < last.received) {
-      _supply = null;
-      return null;
+      _supply = isStalled ? position : null;
+      return isStalled ? Duration.zero : null;
     }
 
     final seconds = at.difference(last.at).inMicroseconds / Duration.microsecondsPerSecond;
     final bits = (received - last.received) * 8 / lineOverhead;
     // Right after a jump more waits than the player can take at once, although it still has room.
-    final isFull = waiting >= fullConnection && bits / seconds < bitrate * 2;
+    final isFull = !isStalled && waiting >= fullConnection && bits / seconds < bitrate * 2 * max(1, speed);
     Duration playsFor(double bits) => Duration(microseconds: (bits / bitrate * Duration.microsecondsPerSecond).round());
     final byBytes = playsFor(room.bytes * 8);
     final most = position + (byBytes < room.length ? byBytes : room.length) + playsFor(waiting * 8);
     _supply = switch (_supply) {
-      _ when isFull => most,
       _ when hasStopped => position,
+      _ when isFull => most,
       null => null,
-      final supply => _limit(supply + playsFor(bits), position, most),
+      final supply => _limit(supply + playsFor(bits), position, isStalled ? position + restartBuffer : most),
     };
     return switch (_supply) {
       null => null,

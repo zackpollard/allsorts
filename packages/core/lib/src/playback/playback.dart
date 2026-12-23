@@ -206,13 +206,17 @@ class Playback {
   /// Whether the screen is in HDR for this video. White is then far brighter than anywhere else in the app.
   final isInHdr = Observable(false);
 
-  /// What plays, when that is the original file.
-  WholeFile? get _file {
-    final PlaybackState(:method, :isGrowing, :source, :duration) = state.value;
-    final bitrate = source?.bitrate;
-    return method != PlayMethod.directPlay || isGrowing || bitrate == null || duration == Duration.zero
+  FinishedVideo? get _finished {
+    final PlaybackState(:method, :isGrowing, :duration, :speed) = state.value;
+    final bitrate = _neededRate;
+    return isGrowing || duration == Duration.zero
         ? null
-        : (bitrate: bitrate, length: duration);
+        : (
+            bitrate: bitrate.isFinite && bitrate > 0 ? bitrate.round() : null,
+            length: duration,
+            speed: speed,
+            isWhole: method == PlayMethod.directPlay,
+          );
   }
 
   /// How the video comes in, for someone who looks.
@@ -221,9 +225,10 @@ class Playback {
       videoId: state.value.item?.id,
       session: _isStarted ? _session : null,
       jumps: isSeeking.value ? null : _seeks,
-      file: _file,
+      finished: _finished,
     ),
     isStalled: () => state.value.isStalled,
+    findStarts: _findStarts,
     room: _planner.room,
     relay: _relay,
     now: _now,
@@ -783,16 +788,22 @@ class Playback {
   /// Where to send a player that has to show [target]. A stream comes in pieces, and players begin with the next piece
   /// instead of the one that [target] is in. Sound can begin anywhere.
   Future<Duration> _findStart(Duration target) async {
-    final plan = _plan;
-    final relay = _relay;
-    final isFile = plan == null || plan.method == PlayMethod.directPlay;
-    final isSound = state.value.source?.videoStream == null;
-    if (relay == null || isFile || isSound || state.value.isGrowing || target == Duration.zero) {
+    if (target == Duration.zero || state.value.source?.videoStream == null) {
       return target;
     }
 
-    final starts = await (_starts ??= _readStarts(relay, plan.uri)).timeout(pieceListLimit, onTimeout: () => const []);
+    final starts = await _findStarts().timeout(pieceListLimit, onTimeout: () => const []);
     return starts.lastWhere((start) => start <= target, orElse: () => target);
+  }
+
+  /// Where the pieces begin that the server makes of a finished video. None for a file, or when nobody knows.
+  Future<List<Duration>> _findStarts() async {
+    final (plan, relay) = (_plan, _relay);
+    if (plan == null || relay == null || plan.method == PlayMethod.directPlay || state.value.isGrowing) {
+      return const [];
+    }
+
+    return _starts ??= _readStarts(relay, plan.uri);
   }
 
   Future<List<Duration>> _readStarts(PlaylistRelay relay, Uri uri) async {
@@ -1166,6 +1177,7 @@ class Playback {
     }
 
     _updateReach();
+    unawaited(liveStats.keepUp());
     if (_isCatchingUp && !(session is GrowingSession && session.isCatchingUp)) {
       _isCatchingUp = false;
       if (isBehind) {

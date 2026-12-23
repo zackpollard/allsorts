@@ -90,7 +90,7 @@ void main() {
   setUp(() {
     tizen.VideoPlayerPlatform.instance = player = _FakeTizen();
     shape = ValueNotifier(PictureShape.fit);
-    sut = TizenPlayerSession(1, onPicture: (_) {}, shape: shape);
+    sut = TizenPlayerSession(1, onPicture: (_) {}, shape: shape, port: 8096);
   });
 
   for (final (name, isGrowing, limit) in [
@@ -168,7 +168,7 @@ Inter-|   Receive                                                |  Transmit
     expect(countReceived('Inter-|   Receive'), isNull);
   });
 
-  test('finds what waits in the connections to others, and nothing the TV sends to itself', () {
+  test('finds what waits in the connections to the server, and nothing the TV sends to itself', () {
     const table = '''
   sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
    0: 9F0AA8C0:2396 00000000:0000 0A 00000000:00FFFFFF 00:00000000 00000000  5001        0 95207 1 d5a576c0 250 0 0 10 0
@@ -182,9 +182,13 @@ Inter-|   Receive                                                |  Transmit
    8: B80D01200000EE12D0A5CFD5A5902C58:AD58 B80D012082B66C0700000000991083C5:01BB 01 00000000:00300000 00:00000000 00000000  5001        0 568961 1 c4528d80 58 10 1 16 -1
 ''';
 
-    expect(findWaiting(table), 0x2687c0);
-    expect(findWaiting('$table$newer'), 0x300000);
-    expect(findWaiting(''), isNull);
+    const server = 0x86cd;
+    const other = 443;
+    expect(findWaiting(table, port: server), 0x2687c0);
+    expect(findWaiting('$table$newer', port: server), 0x2687c0);
+    expect(findWaiting('$table$newer', port: other), 0x300000);
+    expect(findWaiting('$table$newer', port: 0x2334), isNull);
+    expect(findWaiting('', port: server), isNull);
   });
 
   test('tells how many audio tracks the TV lists, and picks one of those', () async {
@@ -371,7 +375,7 @@ Inter-|   Receive                                                |  Transmit
   });
 
   test('the picture gets the shape the server knows of, not that of its pixels', () async {
-    TizenPlayerSession(1, onPicture: (_) {}, shape: shape, aspectRatio: 16 / 9);
+    TizenPlayerSession(1, onPicture: (_) {}, shape: shape, port: 8096, aspectRatio: 16 / 9);
 
     player.events.add(tizen.VideoEvent(eventType: tizen.VideoEventType.initialized, size: const Size(720, 576)));
 

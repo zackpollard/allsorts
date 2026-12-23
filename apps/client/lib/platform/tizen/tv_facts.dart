@@ -47,19 +47,20 @@ int? countReceived(String table) {
 }
 
 final _connection = RegExp(
-  r'^\s*\d+: [0-9A-F]+:[0-9A-F]+ ([0-9A-F]+):[0-9A-F]+ (\w+) [0-9A-F]+:([0-9A-F]+)',
+  r'^\s*\d+: [0-9A-F]+:[0-9A-F]+ ([0-9A-F]+):([0-9A-F]+) (\w+) [0-9A-F]+:([0-9A-F]+)',
   multiLine: true,
 );
 final _itself = RegExp(r'^(?:0{16}F{4}0{4})?0100007F$|^0{24}01000000$');
 const _listening = '0A';
 
-/// The most bytes that wait in any connection for whoever reads from it, from the tables that the TV keeps in
-/// `/proc/net/tcp` and `/proc/net/tcp6`. Null when they have no connections to anywhere else.
-int? findWaiting(String table) {
+/// The most bytes that wait in any connection to that [port] for whoever reads from it, from the tables that the TV keeps
+/// in `/proc/net/tcp` and `/proc/net/tcp6`. Null when they have no such connection.
+int? findWaiting(String table, {required int port}) {
   final waiting = _connection
       .allMatches(table)
-      .where((match) => match[2] != _listening && !_itself.hasMatch(match[1]!))
-      .map((match) => int.parse(match[3]!, radix: 16));
+      .where((match) => int.parse(match[2]!, radix: 16) == port)
+      .where((match) => match[3] != _listening && !_itself.hasMatch(match[1]!))
+      .map((match) => int.parse(match[4]!, radix: 16));
   return waiting.isEmpty ? null : waiting.reduce(max);
 }
 

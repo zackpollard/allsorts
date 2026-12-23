@@ -16,7 +16,7 @@ class _Player {
   }
 
   static const step = 0.05;
-  static const room = (bytes: 64000000, length: Duration(seconds: 35));
+  static const room = (bytes: 64000000, length: Duration(seconds: 35), pieces: Duration.zero);
   static const _connection = 2500000 * 8;
 
   final double bitrate;

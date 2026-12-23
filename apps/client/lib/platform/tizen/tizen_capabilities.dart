@@ -37,8 +37,9 @@ const _hevcProfiles = ['Main', 'Main 10'];
 /// Measured on a TV of 2021. With pieces of 3 seconds it rests at 18, and with pieces of up to 4 at 24.
 const _piecesAhead = 6;
 
-/// Measured on the same TV, by how long films of 4 and 26 Mbps went on without a connection.
-const PlayerRoom _room = (bytes: 46000000, length: Duration(seconds: 26));
+/// Measured on the same TV, by how long films of 4 and 26 Mbps went on without a connection. With pieces of 3, 6 and 10
+/// seconds it asked for the next one 18 to 20 seconds before it needed it.
+const PlayerRoom _room = (bytes: 46000000, length: Duration(seconds: 26), pieces: Duration(seconds: 19));
 
 /// The TV's names for codecs. Any other spelling gets a no.
 const _videoNames = {

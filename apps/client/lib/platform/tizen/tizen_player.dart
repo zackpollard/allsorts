@@ -57,6 +57,7 @@ class TizenVideoPlayer implements VideoPlayer {
         id!,
         onPicture: (size) => _pictureSize.value = size,
         shape: _shape,
+        port: uri.port,
         aspectRatio: picture?.aspectRatio,
         // Only what is still being made says how much to wait for. Of some channels, the first of it comes late.
         prepareLimit: isGrowing ? growingWaitLimit : defaultPrepareLimit,
@@ -72,10 +73,12 @@ class TizenPlayerSession implements PlayerSession {
     this._id, {
     required ValueChanged<Size> onPicture,
     required ValueListenable<PictureShape> shape,
+    required int port,
     this.aspectRatio,
     this.prepareLimit = defaultPrepareLimit,
   }) : _onPicture = onPicture,
-       _shape = shape {
+       _shape = shape,
+       _port = port {
     // Nobody waits for this before `prepare`, but the player may already fail.
     _ready.future.ignore();
     _subscription = _player.videoEventsFor(_id).listen(_onEvent, onError: _onError);
@@ -94,6 +97,9 @@ class TizenPlayerSession implements PlayerSession {
   final Duration prepareLimit;
   final ValueChanged<Size> _onPicture;
   final ValueListenable<PictureShape> _shape;
+
+  /// Where the server is reached.
+  final int _port;
   final _events = StreamController<PlayerEvent>.broadcast();
   final _ready = Completer<void>();
   late final StreamSubscription<tizen.VideoEvent> _subscription;
@@ -237,7 +243,10 @@ class TizenPlayerSession implements PlayerSession {
     final [counters, connections, newerConnections] = await Future.wait(
       const ['/proc/net/dev', '/proc/net/tcp', '/proc/net/tcp6'].map(_readTable),
     );
-    return Arrival(received: countReceived(counters), waiting: findWaiting('$connections\n$newerConnections'));
+    return Arrival(
+      received: countReceived(counters),
+      waiting: findWaiting('$connections\n$newerConnections', port: _port),
+    );
   }
 
   static Future<String> _readTable(String path) async {

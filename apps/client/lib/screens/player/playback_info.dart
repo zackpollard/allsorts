@@ -31,6 +31,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   late final Timer _refresh;
   late final Timer _looks;
   TranscodingInfo? _conversion;
+  final _sinceConversion = Stopwatch();
   ShownRange? _shown;
   PictureWork? _work;
   int? _measuredBitrate;
@@ -68,6 +69,9 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     if (mounted) {
       setState(() {
         _conversion = conversion;
+        _sinceConversion
+          ..reset()
+          ..start();
         _shown = shown;
         _work = work;
       });
@@ -77,12 +81,18 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   /// The graphs follow by themselves. What the video really needs also stands in one of the rows above them.
   Future<void> _look() async {
     final stats = widget.playback.liveStats;
-    await stats.measure();
+    await stats.measure(made: _findMade());
     final bitrate = stats.samples.value.lastOrNull?.bitrate;
     if (mounted && bitrate != _measuredBitrate) {
       setState(() => _measuredBitrate = bitrate);
     }
   }
+
+  /// Up to where the server has converted the video. A slow one goes on about as fast as the video plays.
+  Duration? _findMade() => switch (_conversion?.completionPercentage) {
+    final done? => widget.playback.state.value.duration * (done / 100) + _sinceConversion.elapsed,
+    null => null,
+  };
 
   @override
   Widget build(BuildContext context) {

@@ -222,9 +222,12 @@ const growingLiveDistance = Duration(seconds: 12);
 const growingEdge = Duration(seconds: 22);
 const growingStallLimit = Duration(seconds: 45);
 
-/// How often to look how such a video comes in while someone watches that, and how much of the past stays on screen.
+/// How often to look how a video comes in, and how much of the past stays on screen.
 const liveStatsRefresh = Duration(seconds: 1);
 const liveStatsWindow = Duration(seconds: 60);
+
+/// For how long the looks at a video are kept that nobody could make sense of yet.
+const liveStatsMemory = Duration(minutes: 10);
 
 /// After longer than this without a look, nobody was looking, and what came in meanwhile says nothing about now.
 const liveStatsGap = Duration(seconds: 3);
@@ -245,6 +248,30 @@ const growingStartLimit = Duration(seconds: 20);
 /// What the network adds to every packet, and how many bits per second still count as nothing coming in.
 const lineOverhead = 1.045;
 const restingRate = 200000;
+
+/// How many bytes have to come after a rest to be a piece of a video, unless a second of it has fewer, and how soon.
+/// Other things that reach the device add up to as much, but slowly.
+const leastPiece = 250000;
+const pieceHurry = Duration(milliseconds: 2500);
+
+/// How far from the expected moment a piece may come, and how far a count may be from where it begins. Of pieces that
+/// come one after another, each comes at the same moment as the one before, give or take [pieceDrift].
+const pieceDelay = Duration(seconds: 3);
+const pieceDoubt = Duration(seconds: 2);
+const pieceDrift = Duration(milliseconds: 1000);
+
+/// For how long pieces have to come when they are due to prove a count wrong, and over how many the bitrate is taken.
+const pieceRun = Duration(seconds: 9);
+const pieceAverage = Duration(seconds: 40);
+
+/// How much more or less than on average a stretch of a video can need, and how far apart the least and the most that
+/// can be there may be before it is better to say nothing. Of a video that the server converts, only the most it may
+/// need is known at first.
+const knownScenes = (busy: 1.5, quiet: 0.65, doubt: Duration(seconds: 20));
+const guessedScenes = (busy: 1.2, quiet: 0.2, doubt: Duration(seconds: 12));
+
+/// About how much a player collects before it goes on after it ran dry.
+const restartBuffer = Duration(seconds: 5);
 
 /// When this many bytes wait in a connection, whoever reads from it has no room for more.
 const fullConnection = 500000;
