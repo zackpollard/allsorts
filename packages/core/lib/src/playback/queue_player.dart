@@ -98,7 +98,7 @@ class QueuePlayer {
        _logger = logger,
        _now = now ?? DateTime.now {
     playback.state.listen(_onPlayback);
-    playback.releases.listen((_) => director == null ? unawaited(playback.play()) : null);
+    playback.releases.listen((_) => director == null && playback.isInterrupted ? unawaited(playback.play()) : null);
     queue.state.listen(_onQueue);
     isUnnoted.listen((_) => playback.report());
     person.loudness.listen((_) => unawaited(_applyLoudness()));

@@ -537,6 +537,25 @@ void main() {
     expect(ctx.sut.isOn, isTrue);
   });
 
+  for (final (what, change) in <(String, Future<void> Function(_Context ctx))>[
+    ('was paused by someone', (ctx) => ctx.player.pause()),
+    ('was opened again', (ctx) => ctx.player.setQuality(128000)),
+  ]) {
+    test('stays off when it $what before the device gives the sound back', () async {
+      final ctx = _Context(songs: 1);
+      await ctx.sut.playAll(ctx.songs);
+      ctx.device.current.emit(const PlayerInterrupted());
+
+      await change(ctx);
+      await pumpEventQueue();
+      ctx.device.current.emit(const PlayerReleased());
+      await pumpEventQueue();
+
+      expect(ctx.sut.isOn, isFalse);
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+    });
+  }
+
   group('favourite', () {
     test('shows at once', () async {
       final ctx = _Context(songs: 1);

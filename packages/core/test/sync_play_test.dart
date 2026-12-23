@@ -1368,6 +1368,23 @@ void main() {
       expect(ctx.isPlaying, isTrue);
     });
 
+    check('joins in with what the group plays by then once it gives the sound back', (ctx) async {
+      await lose(ctx);
+      await ctx.queue(['a1', 'b1'], index: 1, reason: 'NextItem');
+      await ctx.time.pass(_second);
+      await unpause(ctx, entry: 'b1');
+      expect(ctx.isPlaying, isFalse);
+
+      ctx.device.current.release();
+      await ctx.time.settle();
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+      expect(ctx.asked.last, 'Ready');
+      expect(ctx.lastTo('Ready'), containsPair('PositionTicks', (_second * 2).inTicks));
+      await unpause(ctx, entry: 'b1', position: _second * 2);
+
+      expect(ctx.isPlaying, isTrue);
+    });
+
     check('has a viewer hear what the group plays next when they press play while that loads', (ctx) async {
       await lose(ctx);
       ctx.device.openTime = const Duration(seconds: 3);

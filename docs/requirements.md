@@ -871,13 +871,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - In some videos a picture can only begin every few seconds. A device that ends up further on than the group waits there for the others, instead of jumping again.
 - A device that falls behind skips to the others. It does not play faster where the sound suffers from that.
 - When one device has to load, the others wait. Each device can choose not to be waited for.
-- Where a device takes the sound away from someone (PLY-14), the others go on and do not wait for it. Once it gives the sound back, or someone there presses Play or chooses something, that device joins in where the others are by then. Pause is for everyone there too.
+- Where a device takes the sound away from someone (PLY-14), the others go on and do not wait for it. Once it gives the sound back, or someone there presses Play or chooses something, that device joins in where the others are by then, also when that is another title. Pause is for everyone there too.
 - A channel plays from the moment each device tuned in, so a group only stops and goes on together there. Rewinding it is not offered. "Go to live" has everyone tune in again.
 - Someone who joins a channel that has been on for a while holds nobody up, and neither does one that gets stuck. The server would wait for them for ever, because it takes every place in a channel but its beginning for wrong.
 - Leaving the video does not end it for the others, and does not leave the group. There is a way back in.
 - After a lost connection the client joins again by itself, unless that takes too long. It keeps trying as long as the server has not said no. The time in standby counts too.
 
-**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds, and twice in a row for a moment. Take a call on a phone in the group: nobody else notices, and after it the phone is back with the others. Let one with an age limit into the group, and choose something they may not watch. Watch a channel, let another device join after a minute, pause for a minute, carry on, and go to live.
+**Check:** watch with three devices, one of them on a slow connection. Pause and seek from each, also two at the same moment. Leave the video on one and come back. Take the network away from one for ten seconds, and twice in a row for a moment. Take a call on a phone in the group: nobody else notices, and after it the phone is back with the others. Do it again with songs, and talk until the next one has begun. Once more, and stop the group during the call: what it plays later is heard on the phone too. Let one with an age limit into the group, and choose something they may not watch. Watch a channel, let another device join after a minute, pause for a minute, carry on, and go to live.
 
 ### DEV-4: what the server has to say
 

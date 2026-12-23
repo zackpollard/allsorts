@@ -1044,16 +1044,12 @@ void main() {
       expect(ctx.sut.isInterrupted, isTrue);
     });
 
-    test('a pause since then is not overruled', () async {
+    test('a pause since then is the wish of whoever paused it', () async {
       final ctx = await given();
-      var releases = 0;
-      ctx.sut.releases.listen((_) => releases++);
 
       await ctx.sut.pause();
-      ctx.player.current.emit(const PlayerReleased());
 
       expect(ctx.player.current.log, ['pause'], reason: 'else the player would go on by itself');
-      expect(releases, 0);
       expect(ctx.phase, PlaybackPhase.paused);
       expect(ctx.sut.isInterrupted, isFalse);
     });

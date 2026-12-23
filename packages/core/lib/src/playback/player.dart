@@ -27,7 +27,8 @@ class PlayerInterrupted extends PlayerEvent {
 }
 
 /// The device lets it play again after [PlayerInterrupted]. Only said where the device wants what played to go on, as
-/// Android does after a call, and not once [PlayerSession.pause] was asked for since.
+/// Android does after a call, and not once [PlayerSession.pause] was asked for since. The device took the sound from
+/// the app and not from one player, so whichever is open by then says it, also one that was never asked to play.
 class PlayerReleased extends PlayerEvent {
   const PlayerReleased();
 }

@@ -213,7 +213,8 @@ class Playback {
   /// Things worth a short message while playback carries on.
   Stream<PlaybackNotice> get notices => _notices.stream;
 
-  /// The device lets what [isInterrupted] go on. Whoever decides about playing has it do so.
+  /// The device gives back the sound it took, from this title or from one before it. Whoever decides about playing has
+  /// this one go on where that is still wanted, such as when it [isInterrupted].
   Stream<void> get releases => _releases.stream;
 
   /// Every open and stop takes a new number. Work that finds its number is old gives up.
@@ -1521,9 +1522,7 @@ class Playback {
       case PlayerInterrupted():
         _interrupt();
       case PlayerReleased():
-        if (_isInterrupted) {
-          _releases.add(null);
-        }
+        _releases.add(null);
       case PlayerFailed() when !_isStarted:
         _earlyFailure = event;
       case PlayerEnded() when !_isStarted:
