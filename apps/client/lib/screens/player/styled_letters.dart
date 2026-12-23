@@ -16,13 +16,18 @@ class StyledFonts {
   int _bytes = 0;
 
   /// Returns whether letters can be drawn with it from now on.
-  Future<bool> add(FontFace face) async {
-    if (_names.containsKey(face.id)) {
-      face.takeBytes();
-      return true;
+  Future<bool> add(FontFace face, {required Logger logger}) async {
+    final isKnown = _names.containsKey(face.id);
+    final hasRoom = _bytes + face.size <= _mostBytes;
+    if (!isKnown && !hasRoom && face.hasBytes) {
+      logger.debug('No room for the font ${face.id}, as $_bytes bytes of others are there since the app started');
+    }
+    if (isKnown || !hasRoom) {
+      face.dropBytes();
+      return isKnown;
     }
 
-    final bytes = _bytes + face.size > _mostBytes ? null : face.takeBytes();
+    final bytes = face.takeBytes();
     if (bytes == null) {
       return false;
     }

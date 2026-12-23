@@ -81,9 +81,15 @@ class FontFace {
   /// Hands out a file with nothing but this face, once. Whoever draws with it keeps it, and a TV cannot hold it twice.
   Uint8List? takeBytes() {
     final tables = _tables;
-    _tables = null;
+    dropBytes();
     return tables == null || tables.isWhole ? tables?.bytes : tables.pack();
   }
+
+  /// Whether [takeBytes] still has something to hand out.
+  bool get hasBytes => _tables != null;
+
+  /// For a face that nobody draws with, or that whoever does has already.
+  void dropBytes() => _tables = null;
 }
 
 typedef FontReach = ({double ascent, double descent});

@@ -65,6 +65,16 @@ class _Drawing {
   }
 }
 
+class _Notes implements Logger {
+  final notes = <String>[];
+
+  @override
+  void debug(String message) => notes.add(message);
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) {}
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -356,16 +366,21 @@ void main() {
     expect(cut(shape, outOf: _screen), same(outer));
   });
 
-  test('A font is handed to the engine once, and no more when there are too many', () async {
+  test('A font is handed to the engine once, and no more when there are too many, which is said once', () async {
     FontFace newFace(String name, {int filling = 0}) =>
         FontFace.readAll(newFont(family: name, filling: filling)).single;
     final sut = StyledFonts.shared;
-    final (first, again) = (newFace('Once'), newFace('Once'));
+    final logger = _Notes();
+    final (first, again, large) = (newFace('Once'), newFace('Once'), newFace('Large', filling: 97 << 20));
 
-    expect(await sut.add(first), isTrue);
-    expect(await sut.add(again), isTrue);
-    expect((first.takeBytes(), again.takeBytes()), (null, null));
-    expect(await sut.add(newFace('Large', filling: 97 << 20)), isFalse);
+    expect(await sut.add(first, logger: logger), isTrue);
+    expect(await sut.add(again, logger: logger), isTrue);
+    expect(logger.notes, isEmpty);
+    expect(await sut.add(large, logger: logger), isFalse);
+    expect(await sut.add(large, logger: logger), isFalse);
+
+    expect(logger.notes.single, contains('large'));
+    expect([first, again, large].map((face) => face.takeBytes()), everyElement(isNull));
   });
 
   group('A film with styled subtitles', () {

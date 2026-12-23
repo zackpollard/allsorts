@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../picture_area.dart';
+import '../../scope.dart';
 import 'styled_letters.dart';
 import 'styled_sheet.dart';
 
@@ -119,9 +120,10 @@ class _StyledViewState extends State<StyledView> {
 
   Future<void> _takeFonts(List<FontFace> faces) async {
     final stage = _stage;
+    final logger = ServicesScope.of(context).logger;
     final known = [
       for (final face in faces)
-        if (await StyledFonts.shared.add(face)) face,
+        if (await StyledFonts.shared.add(face, logger: logger)) face,
     ];
     if (mounted && stage == _stage) {
       _fonts.add(known);
