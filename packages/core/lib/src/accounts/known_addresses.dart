@@ -123,7 +123,7 @@ class KnownAddresses implements ServerRoute {
 
     final asked = address;
     Future<void>? search;
-    final doubt = Timer(addressDoubtDelay, () => search = _look());
+    final doubt = Timer.periodic(addressDoubtDelay, (_) => search = _look());
     final left = Completer<T>()..future.ignore();
     final stop = all.listen((_) => address == asked || left.isCompleted ? null : left.completeError(_moved));
     try {

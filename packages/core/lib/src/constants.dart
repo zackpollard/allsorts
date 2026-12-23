@@ -4,7 +4,8 @@ const minimumServerVersion = (major: 10, minor: 11);
 const defaultHttpPort = 8096;
 const connectAttemptTimeout = Duration(seconds: 6);
 
-/// A question that takes longer than this may never be answered, so the other addresses of the server are tried.
+/// A question that takes longer than this may never be answered, so the other addresses of the server are tried, and
+/// again as often while it goes on.
 const addressDoubtDelay = Duration(seconds: 2);
 
 /// How long a question that got no answer waits for another address. The server may be gone altogether.

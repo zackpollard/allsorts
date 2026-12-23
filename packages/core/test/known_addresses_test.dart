@@ -213,6 +213,29 @@ void main() {
       }),
     );
 
+    test(
+      'one that the server takes long over goes on as well when the address falls silent meanwhile',
+      () => time.run(() async {
+        final sut = await newSettled();
+        final silentAt = addressDoubtDelay * 2.5;
+        unawaited(Future.delayed(silentAt, () => server.goAwayFrom(_home, isRefused: false)));
+
+        final (answer, took) = await outcome(
+          sut.reach(() async {
+            if (sut.address != _home) {
+              return server.ask(sut.address);
+            }
+
+            await Future<void>.delayed(const Duration(seconds: 20));
+            throw const ServerUnreachable('no answer', wasHeard: false);
+          }),
+        );
+
+        expect(answer, _outside);
+        expect(took, lessThan(silentAt + addressDoubtDelay + sureAddressHeadStart + _far * 2));
+      }),
+    );
+
     for (final (wasHeard, asked) in [(true, 1), (false, 2)]) {
       test(
         'what must not happen twice is asked ${asked == 1 ? 'once' : 'again'} when it was '
