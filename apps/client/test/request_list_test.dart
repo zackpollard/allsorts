@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/button_row.dart';
 import 'package:client/components/row_list.dart';
+import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/outside_screen.dart';
 import 'package:client/screens/requests/request_list_screen.dart';
@@ -170,6 +171,57 @@ void main() {
 
     expect(ctx.line, 'Wish 2');
     await ctx.finish();
+  });
+
+  group('of ninety', () {
+    /// Their names, each held back until the test hands it out.
+    final names = <int, Completer<Object?>>{};
+    List<int> asked(TestContext ctx) => [
+      for (final path in ctx.askedSeerr)
+        if (path.startsWith('GET /movie/')) int.parse(path.split('/').last),
+    ];
+
+    Future<TestContext> openLong(WidgetTester tester) async {
+      final wishes = [for (var number = 1; number <= 90; number++) Wish(number, askerId: 1)];
+      names.addAll({for (final wish in wishes) wish.number: Completer()});
+      final ctx = await startWith(
+        tester,
+        DiscoverServer(wishes, permissions: 32),
+        answers: {for (final MapEntry(:key, :value) in names.entries) 'GET /api/v1/movie/$key': value},
+      );
+      openRequests(tester.element(find.byType(HomeView)), filter: RequestFilter.own);
+      await ctx.settle();
+      return ctx;
+    }
+
+    testWidgets('has the name under the remote next, however far someone went', (tester) async {
+      final ctx = await openLong(tester);
+
+      await ctx.press([for (var i = 0; i < 60; i++) down]);
+      expect(ctx.line, '', reason: 'nothing has come yet');
+      var answers = 0;
+      while (ctx.line == '') {
+        names[asked(ctx)[answers++]]!.complete({'title': 'A name', 'id': 1});
+        await ctx.settle();
+      }
+
+      expect(answers, lessThanOrEqualTo(cardsAtOnce + 1));
+      await ctx.finish();
+    });
+
+    testWidgets('asks for no more names once it is closed', (tester) async {
+      final ctx = await openLong(tester);
+
+      await ctx.back();
+      final before = asked(ctx);
+      for (final number in before) {
+        names[number]!.complete({'title': 'A name', 'id': number});
+      }
+      await ctx.settle();
+
+      expect(asked(ctx), before);
+      await ctx.finish();
+    });
   });
 
   group('deciding', () {

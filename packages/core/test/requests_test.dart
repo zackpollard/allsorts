@@ -1026,36 +1026,6 @@ void main() {
         expect(sut.standingOf(list[0]!), isNull);
       });
     });
-
-    test('has its cards a few at a time, each asked for once', () async {
-      final held = Completer<Object?>();
-      final (:server, :sut, connection: _, logger: _) = newContext({
-        for (var i = 1; i <= 6; i++) 'GET /api/v1/movie/$i': held,
-      });
-      final cards = [for (var i = 1; i <= 6; i++) sut.getCard((kind: OutsideKind.film, number: i))];
-      unawaited(sut.getCard((kind: OutsideKind.film, number: 1)));
-      await pumpEventQueue();
-
-      Iterable<String> asked() => server.asked.where((call) => call.startsWith('GET /movie'));
-      expect(asked(), hasLength(cardsAtOnce));
-      held.complete(newTitle(1));
-
-      expect((await Future.wait(cards)).map((card) => card.name), everyElement('Title 1'));
-      expect(asked(), hasLength(6));
-    });
-
-    test('has a card without a name when it cannot be had, and asks again next time', () async {
-      final (server: _, :sut, connection: _, logger: _) = newContext({
-        'GET /api/v1/tv/9': Sequence([recorded('film-unknown'), newTitle(9)]),
-      });
-      const title = (kind: OutsideKind.series, number: 9);
-
-      final first = await sut.getCard(title);
-      final second = await sut.getCard(title);
-
-      expect((first.name, first.id, first.type), (null, 'tmdb-series-9', BaseItemKind.series));
-      expect(second.name, 'Title 9');
-    });
   });
 
   group('a row of Discover', () {

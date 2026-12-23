@@ -161,31 +161,41 @@ class _RequestLines extends StatefulWidget {
 class _RequestLinesState extends State<_RequestLines> {
   static const _picture = Size(48, 72);
 
+  /// How many lines there can be in sight on one side of the highlight.
+  static const _reach = 8;
+
   late final Session _session = SessionScope.of(context);
-  late final void Function() _stop;
+  late final TitleCards _cards = _session.requests.cards;
+  late final List<void Function()> _stops;
   int _index = 0;
 
   /// The highlighted request, to find it again when others come or go around it.
   int? _id;
-
-  /// What the requests are about, as far as it is known.
-  final _cards = <OutsideRef, BaseItemDto>{};
-  final _asked = <OutsideRef>{};
 
   int get _count => widget.list.total ?? 0;
 
   @override
   void initState() {
     super.initState();
-    _stop = widget.list.revision.listen((_) => setState(_follow));
+    _stops = [widget.list.revision.listen((_) => setState(_follow)), _cards.revision.listen((_) => setState(() {}))];
+    _cards.retry(_titlesInSight);
     _follow();
   }
 
   @override
   void dispose() {
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
+    _cards.want(this, const []);
     super.dispose();
   }
+
+  /// Nearest to the highlight first.
+  Iterable<OutsideRef> get _titlesInSight => [
+    for (var distance = 0; distance <= _reach; distance++)
+      for (final index in {_index + distance, _index - distance}) ?widget.list[index]?.request.title,
+  ];
 
   /// The highlight stays on its request. When that is gone, the next one has it.
   void _follow() {
@@ -194,6 +204,7 @@ class _RequestLinesState extends State<_RequestLines> {
     _id = widget.list[_index]?.request.id;
     // Without lines nothing else would ask.
     unawaited(widget.list.ensure(_index));
+    _cards.want(this, _titlesInSight);
   }
 
   void _highlight(int index) {
@@ -202,27 +213,9 @@ class _RequestLinesState extends State<_RequestLines> {
     _id = entry?.request.id;
     // Moving on is also a reason to ask again for what failed.
     unawaited(widget.list.retry(index));
-    if (entry != null && _cards[entry.request.title]?.name == null) {
-      _askForCard(entry.request.title);
-    }
-  }
-
-  void _askForCard(OutsideRef title) {
-    if (_asked.add(title)) {
-      unawaited(_loadCard(title));
-    }
-  }
-
-  Future<void> _loadCard(OutsideRef title) async {
-    final card = await _session.requests.getCard(title);
-    if (!mounted) {
-      return;
-    }
-
-    setState(() => _cards[title] = card);
-    if (card.name == null) {
-      _asked.remove(title);
-    }
+    _cards
+      ..retry([?entry?.request.title])
+      ..want(this, _titlesInSight);
   }
 
   BaseItemDto? _cardAt(int index) => switch (widget.list[index]) {
@@ -288,9 +281,6 @@ class _RequestLinesState extends State<_RequestLines> {
   Widget _line(RequestEntry entry, {required bool isFocused}) {
     final TitleRequest(:title, :seasons, :is4k, :askedAt) = entry.request;
     final card = _cards[title];
-    if (card == null) {
-      _askForCard(title);
-    }
     final today = ServicesScope.of(context).now();
     return PictureRow(
       picture: card == null

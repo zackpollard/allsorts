@@ -135,6 +135,7 @@ export 'src/requests/requests_store.dart';
 export 'src/requests/seerr_client.dart';
 export 'src/requests/seerr_connection.dart';
 export 'src/requests/standing.dart';
+export 'src/requests/title_cards.dart';
 export 'src/screensaver/idle_watch.dart';
 export 'src/screensaver/picture_show.dart';
 export 'src/sync_play/group_settings.dart';

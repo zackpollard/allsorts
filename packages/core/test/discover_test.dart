@@ -183,6 +183,7 @@ void main() {
       });
       await sut.load();
       await rowOf(sut, ShelfKind.waitingRequests).ensure();
+      await pumpEventQueue();
 
       expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 9']);
     });
@@ -253,6 +254,7 @@ void main() {
       });
       await sut.load();
       await rowOf(sut, ShelfKind.waitingRequests).ensure();
+      await pumpEventQueue();
 
       expect(kindsOf(sut)!.first, ShelfKind.waitingRequests);
       expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 9']);
@@ -339,6 +341,43 @@ void main() {
       expect(sut.openList(RequestFilter.all).total, isNull);
     });
 
+    test('is there before the names of its titles, which follow one by one', () async {
+      final held = Completer<Object?>();
+      final (server: _, :sut, requests: _, connection: _) = newDiscover({
+        _count: const {'pending': 2},
+        _all: newEntries([newRequest(5, asker: 3), newRequest(4, asker: 3, number: 8)]),
+        'GET /api/v1/movie/9': held,
+      });
+      await sut.load();
+      await rowOf(sut, ShelfKind.waitingRequests).ensure();
+      await pumpEventQueue();
+
+      expect(namesIn(sut, ShelfKind.waitingRequests), [null, 'Title 8']);
+      final card = rowOf(sut, ShelfKind.waitingRequests).items.value!.first;
+      expect(sut.waitingFor(card)!.request.id, 5);
+
+      held.complete(newTitle(9));
+      await pumpEventQueue();
+      expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 9', 'Title 8']);
+    });
+
+    test('asks again for a name that could not be had when the row loads anew', () async {
+      final (server: _, :sut, requests: _, connection: _) = newDiscover({
+        _count: const {'pending': 1},
+        _all: newEntries([newRequest(5, asker: 3)]),
+        'GET /api/v1/movie/9': Sequence([500, newTitle(9)]),
+      });
+      await sut.load();
+      await rowOf(sut, ShelfKind.waitingRequests).ensure();
+      await pumpEventQueue();
+      expect(namesIn(sut, ShelfKind.waitingRequests), [null]);
+
+      await sut.reloadRequests();
+      await pumpEventQueue();
+
+      expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 9']);
+    });
+
     test('has one card for each title', () async {
       final (server: _, :sut, requests: _, connection: _) = newDiscover({
         _count: const {'pending': 2},
@@ -371,6 +410,7 @@ void main() {
       });
       await sut.load();
       await rowOf(sut, ShelfKind.ownRequests).ensure();
+      await pumpEventQueue();
 
       expect(kindsOf(sut)!.first, ShelfKind.ownRequests);
       expect(namesIn(sut, ShelfKind.ownRequests), [

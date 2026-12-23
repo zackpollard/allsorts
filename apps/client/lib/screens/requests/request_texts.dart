@@ -208,10 +208,10 @@ String describeSeason(Standing standing) => switch (standing) {
 
 /// Below a card: how it stands with it, and the year.
 Caption captionOutside(Requests requests, BaseItemDto item) =>
-    _caption(item, [?describeProgress(requests.reportOf(item).standing), ?item.years]);
+    _caption(nameOutside(item), [?describeProgress(requests.reportOf(item).standing), ?item.years]);
 
 /// The same for what someone asked for, which can have an end.
-Caption captionOwn(BaseItemDto item, RequestEntry entry) => _caption(item, [
+Caption captionOwn(Requests requests, BaseItemDto item, RequestEntry entry) => _caption(_nameAsked(requests, item), [
   ?switch (entry.standing) {
     Standing.there => t('arrived'),
     Standing.declined => t('declined'),
@@ -222,9 +222,9 @@ Caption captionOwn(BaseItemDto item, RequestEntry entry) => _caption(item, [
 ]);
 
 /// Who would like it, for whoever decides.
-Caption captionWaiting(BaseItemDto item, RequestEntry entry) {
+Caption captionWaiting(Requests requests, BaseItemDto item, RequestEntry entry) {
   final TitleRequest(:askerName, :seasons, :is4k) = entry.request;
-  return _caption(item, [
+  return _caption(_nameAsked(requests, item), [
     askerName,
     if (seasons.isNotEmpty) plural('season_count', seasons.length),
     if (is4k) t('in_4k'),
@@ -237,5 +237,8 @@ String nameOutside(BaseItemDto item) => switch (item.name) {
   _ => t('title_unknown'),
 };
 
-Caption _caption(BaseItemDto item, List<String> facts) =>
-    (title: nameOutside(item), detail: facts.isEmpty ? null : facts.join(' · '));
+/// The same for one that comes from a request. Its name can still be on its way.
+String _nameAsked(Requests requests, BaseItemDto item) =>
+    requests.cards[item.outside!] == null ? '' : nameOutside(item);
+
+Caption _caption(String name, List<String> facts) => (title: name, detail: facts.isEmpty ? null : facts.join(' · '));

@@ -13,6 +13,7 @@ import 'outside_item.dart';
 import 'seerr_client.dart';
 import 'seerr_connection.dart';
 import 'standing.dart';
+import 'title_cards.dart';
 
 /// Whose requests a list is about.
 enum RequestFilter { waiting, all, own }
@@ -68,10 +69,8 @@ class Requests {
   /// The collection each known film belongs to.
   final _collections = <OutsideRef, int?>{};
 
-  /// By id, as they were asked for.
-  final _cards = <String, Future<BaseItemDto>>{};
-  final _lines = List.filled(cardsAtOnce, Future<void>.value());
-  int _nextLine = 0;
+  /// Of titles that someone asked for, for lists that have only their numbers.
+  late final cards = TitleCards(load: (title) async => (await _getTitle(title)).item, logger: _logger);
 
   /// As far as anything has said so.
   Report reportOf(BaseItemDto item) => _reports[item.id] ?? const Report();
@@ -541,28 +540,6 @@ class Requests {
     } on Exception catch (error) {
       _logger.debug('Nobody knows how many requests wait: $error');
     }
-  }
-
-  /// The card of a title of which a list has only the number. Asked once. One that cannot be had has no name.
-  Future<BaseItemDto> getCard(OutsideRef title) {
-    final id = outsideId(title.kind, title.number);
-    return _cards[id] ??= _inLine(() async {
-      try {
-        return (await _getTitle(title)).item;
-      } on Exception catch (error) {
-        _logger.debug('No card for a request: $error');
-        unawaited(_cards.remove(id));
-        return newNameless(title);
-      }
-    });
-  }
-
-  /// A few at a time, so that a long list leaves room for everything else.
-  Future<T> _inLine<T>(Future<T> Function() ask) {
-    final line = _nextLine++ % _lines.length;
-    final answer = _lines[line].then((_) => ask());
-    _lines[line] = answer;
-    return answer;
   }
 
   /// Takes over how it stands with [cards], unless someone changed that here since it was [asked]. Only the page of a

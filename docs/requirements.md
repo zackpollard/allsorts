@@ -652,7 +652,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Whoever is connected has a page "Discover" beside the libraries. It stays while Seerr is away and while someone is signed out, and then says so and leads to signing in, because a page that comes and goes would move the others.
 - First comes what waits for approval, for those who may decide and only while there is something. Then what this person requested: what arrived in the last 14 days, what is on its way, approved or waiting, what was declined in the last 14 days, and what could not be passed on. Then the rows that whoever runs Seerr set up, in their order and under their names.
-- Everything the page needs that does not depend on another answer is asked for together, and what waits as well once it is known that something does. A row of titles loads when someone gets near it.
+- Everything the page needs that does not depend on another answer is asked for together, and what waits as well once it is known that something does. A row of titles loads when someone gets near it. The rows of requests are there as soon as the requests are, and the names of their titles follow.
 - A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
 - Titles that the library has keep their place, have a sign that says so, and open the ordinary page. When Seerr is set to hide them, or what is requested, they are left out.
 - Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used.
@@ -663,11 +663,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - The rows of requests on Discover always end with "Show all". It opens a list of what waits, one of everything, and one's own. Only whoever decides has the first, and only whoever may see the requests of others in Seerr has the second. Someone who has just their own finds no tabs.
 - A line has the picture and name of the title, the year or the seasons that were requested, whether it is about 4K, how it stands, and since when. Except among one's own it also has who requested it.
-- What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time. A bar holds the place of each, and one that could not be had is asked for again when someone gets there.
+- What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time, from the highlight outwards. Someone who goes far does not wait for the names of the lines in between, and a slow one holds up no other. A bar holds the place of each, and one that could not be had is asked for again when someone gets there. Once the list is closed, nothing more is asked for it.
 - For whoever decides, OK on one that waits asks as in REQ-9. On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
 - What was taken back leaves every list. The highlight stays on its request when others come or go around it.
 
-**Check:** open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays.
+**Check:** open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays. With fifty requests or more, hold down as far as it goes: the lines around the highlight have their names first.
 
 ## Photos and books
 

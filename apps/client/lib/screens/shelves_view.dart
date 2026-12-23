@@ -307,8 +307,8 @@ class _ShelfViewState extends State<_ShelfView> {
   Caption _caption(BaseItemDto item) {
     final discover = SessionScope.of(context).discover;
     return switch (widget.shelf.kind) {
-      ShelfKind.waitingRequests => captionWaiting(item, discover.waitingFor(item)!),
-      ShelfKind.ownRequests => captionOwn(item, discover.ownFor(item)!),
+      ShelfKind.waitingRequests => captionWaiting(_requests, item, discover.waitingFor(item)!),
+      ShelfKind.ownRequests => captionOwn(_requests, item, discover.ownFor(item)!),
       _ => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
     };
   }

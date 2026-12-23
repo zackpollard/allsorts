@@ -226,7 +226,7 @@ What it costs, with 50 ms for every way to a server and back, and on top what Se
 
 The first of these pages takes up to 40 ms longer, for finding out about pictures.
 
-- Seerr answers for a title with everything it has, 100 to 125 KB, whatever is wanted of it. There is nothing smaller for a card of which only the number is known. So those are asked for four at a time, and once.
+- Seerr answers for a title with everything it has, 100 to 125 KB, whatever is wanted of it. There is nothing smaller for a card of which only the number is known. So those are asked for four at a time, and once, nearest to the highlight first (`TitleCards`).
 - Such an answer is read outside the thread that draws. What is left for that thread takes 0.1 ms on a PC at most.
 
 Not tried yet: Seerr behind https, below a path or behind a proxy with its own sign-in page, and Seerr 3.4 itself.

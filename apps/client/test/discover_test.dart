@@ -211,6 +211,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has what waits at once, also when the name of one takes long', (tester) async {
+      final server = DiscoverServer([Wish(1), Wish(2)]);
+      final held = Completer<Object?>();
+      final ctx = await openDiscover(tester, server, answers: {'GET /api/v1/movie/1': held});
+
+      expect(find.text('Ann 2'), findsNWidgets(2));
+      expect(find.text('Wish 2'), findsWidgets);
+      expect(find.text('Unknown title'), findsNothing);
+      await ctx.shoot('discover-name-on-its-way');
+      await ctx.press([right, select]);
+      expect(ctx.isHighlighted('Approve'), isTrue);
+      await ctx.back();
+      await ctx.press([left]);
+      held.complete(server.wishes.first.title);
+      await ctx.settle();
+
+      expect(highlighted(tester), 'Wish 1');
+      expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, 'Wish 1');
+      await ctx.finish();
+    });
+
     testWidgets('says that there is nothing, and still lets the remote out', (tester) async {
       final ctx = await openDiscover(tester, DiscoverServer(const [], rows: const []));
       final message = tester.widget<Text>(find.text('Nothing here yet. Search for a film or series to request it.'));

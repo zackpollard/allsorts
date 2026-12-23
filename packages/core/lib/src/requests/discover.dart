@@ -25,6 +25,7 @@ class Discover {
     connection.state.listen(_onState);
     requests.waiting.listen((_) => _onCount());
     requests.acts.listen((_) => _onAct());
+    requests.cards.revision.listen((_) => _onCard());
   }
 
   /// What someone looks for first in what they asked for. Between those that stand the same, the newest.
@@ -208,6 +209,11 @@ class Discover {
     }
   }
 
+  void _onCard() {
+    _waiting?.fill();
+    _own?.fill();
+  }
+
   /// What stands behind a card of the row that waits.
   RequestEntry? waitingFor(BaseItemDto item) => _waiting?.entries[item.id];
 
@@ -215,7 +221,8 @@ class Discover {
   RequestEntry? ownFor(BaseItemDto item) => _own?.entries[item.id];
 }
 
-/// A row of titles that were asked for. One of which there are several requests is one card, about the first.
+/// A row of titles that were asked for. One of which there are several requests is one card, about the first. It is
+/// there as soon as the requests are, and the names follow.
 class _RequestRow {
   _RequestRow(
     ShelfKind kind, {
@@ -224,7 +231,9 @@ class _RequestRow {
     required Logger logger,
   }) : _ask = ask,
        _requests = requests {
-    shelf = Shelf(id: kind.name, kind: kind, isLazy: true, logger: logger, load: _load);
+    shelf = Shelf(id: kind.name, kind: kind, isLazy: true, logger: logger, load: _load)
+      // One can come just before the row does.
+      ..items.listen((_) => fill());
   }
 
   final Future<List<RequestEntry>> Function() _ask;
@@ -247,19 +256,29 @@ class _RequestRow {
     }
   }
 
+  /// Puts in the cards that have come since.
+  void fill() {
+    final cards = shelf.items.value ?? const [];
+    final filled = [for (final card in cards) _requests.cards[card.outside!] ?? card];
+    if (cards.indexed.any((at) => !identical(at.$2, filled[at.$1]))) {
+      shelf.items.value = filled;
+    }
+  }
+
   Future<List<BaseItemDto>> _load() async {
     final attempt = ++_attempt;
     final titles = <OutsideRef, RequestEntry>{};
     for (final entry in await _ask()) {
-      if (!_requests.isSettled(entry.request)) {
+      if (titles.length < shelfLimit && !_requests.isSettled(entry.request)) {
         titles.putIfAbsent(entry.request.title, () => entry);
       }
     }
-    final shown = [...titles.values.take(shelfLimit)];
-    final cards = await Future.wait([for (final entry in shown) _requests.getCard(entry.request.title)]);
     if (attempt == _attempt) {
-      entries = {for (final (index, card) in cards.indexed) card.id: shown[index]};
+      entries = {for (final MapEntry(:key, :value) in titles.entries) outsideId(key.kind, key.number): value};
+      _requests.cards
+        ..retry(titles.keys)
+        ..want(shelf.kind, titles.keys);
     }
-    return cards;
+    return [for (final title in titles.keys) _requests.cards[title] ?? newNameless(title)];
   }
 }
