@@ -54,7 +54,7 @@ class _RulePage extends StatefulWidget {
 }
 
 class _RulePageState extends State<_RulePage> {
-  static const _optionsWidth = 540.0;
+  static const _optionsWidth = 340.0;
 
   /// How many episodes to keep. Zero keeps all of them.
   static const _counts = [0, 1, 2, 3, 5, 10, 15, 20, 30, 40, 50];
@@ -187,6 +187,7 @@ class _RulePageState extends State<_RulePage> {
   Widget _facts() => Padding(
     padding: const EdgeInsetsDirectional.only(start: 16),
     child: FactList(
+      labelWidth: 110,
       facts: [
         (label: t('rule_episodes'), value: describeEpisodes(isNewOnly: widget.rule.recordNewOnly ?? false)),
         (label: t('channel'), value: describeRuleChannel(widget.rule, isAny: widget.rule.recordAnyChannel ?? false)),

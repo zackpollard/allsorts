@@ -193,6 +193,29 @@ void main() {
       }
       await ctx.finish();
     });
+
+    testWidgets('the page of a series recording names what is planned $look', (tester) async {
+      final server = LiveTvServer(tester);
+      final rule = {'Id': 's1', 'Name': 'Night Boat', 'ChannelName': 'Channel 2'};
+      server.context.server.answers.addAll({
+        'GET /LiveTv/SeriesTimers': newPage([rule]),
+        'GET /LiveTv/SeriesTimers/s1': rule,
+        'GET $timersPath': newPage([
+          newTimer(server, '2-2', extra: {'SeriesTimerId': 's1', 'Name': 'A place by the water'}),
+        ]),
+      });
+      PersonPreferences(server.context.platform.store, 's1/u1')
+        ..displaySize.value = size
+        ..typeface.value = typeface;
+      final ctx = await server.open(tab: LiveTvTab.series);
+
+      await ctx.press([select]);
+
+      for (final text in ['A place by the water', 'Leave out episodes you have', "Don't record the series"]) {
+        expect(_isWhole(tester, text), isTrue, reason: '$text is cut off');
+      }
+      await ctx.finish();
+    });
   }
 
   testWidgets('what went wrong with a channel stays above its name in the largest size', (tester) async {

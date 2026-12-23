@@ -89,12 +89,11 @@ typedef Fact = ({String label, String value});
 
 /// Facts under each other, with their names beside them.
 class FactList extends StatelessWidget {
-  const FactList({super.key, required this.facts, this.title});
-
-  static const _labelWidth = 210.0;
+  const FactList({super.key, required this.facts, this.title, this.labelWidth = 210});
 
   final String? title;
   final List<Fact> facts;
+  final double labelWidth;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -107,7 +106,7 @@ class FactList extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: _labelWidth,
+              width: labelWidth,
               child: Text(fact.label, style: TextStyles.body.copyWith(color: Palette.textMuted)),
             ),
             Expanded(child: Text(fact.value, style: TextStyles.body)),

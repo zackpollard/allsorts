@@ -35,7 +35,7 @@ class ProgrammeRows extends StatefulWidget {
   final FocusNode focusNode;
   final bool isAutofocused;
 
-  /// Whether to say where each one is on.
+  /// Whether to say where each one is on, when there is room for it.
   final bool hasChannel;
 
   /// See [RowList.top].
@@ -50,6 +50,9 @@ class _ProgrammeRowsState extends State<ProgrammeRows> {
 
   /// Rows passed at once with the channel keys, about what a screen shows.
   static const _page = 6;
+
+  /// In narrower rows the name of the programme needs the room of the channel.
+  static const _widthForChannel = 600.0;
 
   int _index = 0;
 
@@ -103,28 +106,30 @@ class _ProgrammeRowsState extends State<ProgrammeRows> {
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: _onPress,
-    child: RowList(
-      count: widget.count,
-      index: _index,
-      extent: _extent,
-      focusNode: widget.focusNode,
-      isAutofocused: widget.isAutofocused,
-      top: widget.top,
-      onMove: _moveTo,
-      onSelect: (index) => _use(index, widget.onSelect),
-      onHold: (index) => _use(index, widget.onHold),
-      builder: (context, index, {required isFocused}) {
-        final programme = widget.at(index);
-        final before = index == 0 ? null : widget.at(index - 1);
-        return programme == null
-            ? null
-            : _ProgrammeRow(
-                programme: programme,
-                isFirstOfDay: before == null || dayOf(before.start) != dayOf(programme.start),
-                hasChannel: widget.hasChannel,
-                isFocused: isFocused,
-              );
-      },
+    child: LayoutBuilder(
+      builder: (context, room) => RowList(
+        count: widget.count,
+        index: _index,
+        extent: _extent,
+        focusNode: widget.focusNode,
+        isAutofocused: widget.isAutofocused,
+        top: widget.top,
+        onMove: _moveTo,
+        onSelect: (index) => _use(index, widget.onSelect),
+        onHold: (index) => _use(index, widget.onHold),
+        builder: (context, index, {required isFocused}) {
+          final programme = widget.at(index);
+          final before = index == 0 ? null : widget.at(index - 1);
+          return programme == null
+              ? null
+              : _ProgrammeRow(
+                  programme: programme,
+                  isFirstOfDay: before == null || dayOf(before.start) != dayOf(programme.start),
+                  hasChannel: widget.hasChannel && room.maxWidth >= _widthForChannel,
+                  isFocused: isFocused,
+                );
+        },
+      ),
     ),
   );
 }
