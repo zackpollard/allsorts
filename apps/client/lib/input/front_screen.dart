@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
 
 /// Keeps the remote on the screen in front. One behind it may still be loading, or lose what the remote was on. Where
 /// it then wants the remote counts once someone comes back to it, and not before.
@@ -8,11 +12,19 @@ class FrontScreen extends StatefulWidget {
   final GlobalKey<NavigatorState> navigator;
   final Widget child;
 
+  /// Notes that select went down, and returns whether that is left over from a double press, whose first half has
+  /// opened another page already. A menu or a question is no page: they start at what may be pressed quickly.
+  static bool notePress(BuildContext context) =>
+      context.findAncestorStateOfType<_FrontScreenState>()?._notePress() ?? false;
+
   @override
   State<FrontScreen> createState() => _FrontScreenState();
 }
 
 class _FrontScreenState extends State<FrontScreen> {
+  Timer? _lastPress;
+  ModalRoute<void>? _pressedOn;
+
   @override
   void initState() {
     super.initState();
@@ -21,8 +33,26 @@ class _FrontScreenState extends State<FrontScreen> {
 
   @override
   void dispose() {
+    _lastPress?.cancel();
     FocusManager.instance.removeListener(_takeBack);
     super.dispose();
+  }
+
+  bool _notePress() {
+    final wasJustPressed = _lastPress?.isActive ?? false;
+    _lastPress?.cancel();
+    _lastPress = Timer(doublePressDelay, () {});
+
+    final navigator = widget.navigator.currentState;
+    final front = navigator == null ? null : _frontOf(navigator);
+    if (front == null || !front.opaque || front == _pressedOn) {
+      return false;
+    }
+
+    if (!wasJustPressed) {
+      _pressedOn = front;
+    }
+    return wasJustPressed;
   }
 
   void _takeBack() {

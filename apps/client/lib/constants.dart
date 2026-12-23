@@ -59,6 +59,9 @@ const noticeDuration = Duration(seconds: 4);
 /// How long select is down before it counts as held.
 const holdDelay = Duration(milliseconds: 500);
 
+/// How soon after a press of select another one, on a screen the first has opened, is still meant for the screen before.
+const doublePressDelay = Duration(milliseconds: 400);
+
 /// How long an offer to skip stays while nothing else is shown.
 const offerTimeout = Duration(seconds: 8);
 

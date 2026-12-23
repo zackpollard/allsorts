@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import 'front_screen.dart';
 
 /// Every key our screens react to, whatever remote or keyboard it came from. Where the language is
 /// read from right to left the screen is mirrored, and so are left and right: right always goes on.
@@ -165,6 +166,10 @@ class _RemoteAreaState extends State<RemoteArea> {
 
   bool _handle(KeyEvent event) {
     final key = _mirror(_keys[event.logicalKey]);
+    if (key == RemoteKey.select && event is KeyDownEvent && FrontScreen.notePress(context)) {
+      return true;
+    }
+
     if (key == RemoteKey.select && widget.onHold != null) {
       return _select(event);
     }

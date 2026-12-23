@@ -6,6 +6,7 @@ import 'dart:ui';
 
 import 'package:client/app.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/scope.dart';
@@ -543,7 +544,13 @@ class TestContext {
   }
 
   Future<void> press(List<LogicalKeyboardKey> keys) async {
+    var hasSelected = false;
     for (final key in keys) {
+      if (key == select && hasSelected) {
+        // Someone looks at what the last one has opened first.
+        await tester.pump(doublePressDelay);
+      }
+      hasSelected |= key == select;
       await tester.sendKeyEvent(key);
       await tester.pump();
     }

@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:client/components/button_row.dart';
 import 'package:client/components/question.dart';
+import 'package:client/constants.dart';
+import 'package:client/input/front_screen.dart';
+import 'package:client/input/remote.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -30,6 +34,58 @@ void main() {
     expect(ctx.platform.player.sessions, isEmpty);
     expect(ctx.isHighlighted('Resume') || ctx.isHighlighted('Play'), isTrue);
     await ctx.finish();
+  });
+
+  testWidgets('OK pressed twice in a row opens the page of a film, and does not start it as well', (tester) async {
+    final ctx = TestContext(tester, {'GET /Items/m1': newFilm(1)});
+    await ctx.start();
+
+    await tester.sendKeyEvent(select);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(ctx.isHighlighted('Play') || ctx.isHighlighted('Resume'), isTrue);
+    await tester.sendKeyEvent(select);
+    await ctx.settle();
+    expect(ctx.platform.player.sessions, isEmpty);
+
+    await tester.pump(doublePressDelay);
+    await ctx.press([select]);
+    expect(ctx.platform.player.sessions, isNotEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('OK pressed twice in a row counts twice on the same screen', (tester) async {
+    var count = 0;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (_, _) => FrontScreen(
+          navigator: navigator,
+          child: Navigator(
+            key: navigator,
+            onGenerateRoute: (_) => PageRouteBuilder(
+              pageBuilder: (_, _, _) => RemoteArea(
+                isAutofocused: true,
+                onPress: (_) {
+                  count++;
+                  return true;
+                },
+                child: const SizedBox(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.sendKeyEvent(select);
+    await tester.sendKeyEvent(select);
+
+    expect(count, 2);
   });
 
   testWidgets('a screen that asks for the remote gets it once it is in front', (tester) async {
