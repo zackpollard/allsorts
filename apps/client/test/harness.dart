@@ -373,6 +373,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   Future<void> keepScreenOn({required bool isOn}) async => isScreenKeptOn = isOn;
 
   @override
+  bool screensaverEndsMusic = false;
+
+  @override
   bool asksBeforeExit = true;
 
   @override

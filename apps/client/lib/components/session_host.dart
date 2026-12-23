@@ -48,8 +48,8 @@ class _SessionHostState extends State<SessionHost> {
   bool _isFilled = false;
   Route<void>? _listening;
 
-  /// Set while the picture moves, or is about to.
-  void Function()? _awake;
+  /// Set while what plays has the screen on: a picture that moves or is about to, or music where that needs it.
+  ({bool isVideo, void Function() end})? _awake;
 
   /// Whether nobody here needs the line to the server any longer.
   bool _isLeaving = false;
@@ -227,18 +227,26 @@ class _SessionHostState extends State<SessionHost> {
 
   /// A paused film does not hold the screensaver back, because that is when a picture burns in.
   void _stayAwake() {
-    if (!_player.isMoving || !_player.hasVideo) {
+    final isVideo = _player.hasVideo;
+    if (!_player.isMoving || !(isVideo || _platform.screensaverEndsMusic)) {
       return _rest();
     }
 
-    if (_awake == null) {
-      _awake = _idle.stayAwake();
+    final before = _awake;
+    if (before?.isVideo == isVideo) {
+      return;
+    }
+
+    // Where the device may not protect the screen, this app has to, also for those who want no screensaver.
+    _awake = (isVideo: isVideo, end: isVideo ? _idle.stayAwake() : _idle.protect(musicRestDelay));
+    before?.end();
+    if (before == null) {
       unawaited(_platform.keepScreenOn(isOn: true));
     }
   }
 
   void _rest() {
-    if (_awake case final void Function() end) {
+    if (_awake case (isVideo: _, :final end)) {
       _awake = null;
       end();
       unawaited(_platform.keepScreenOn(isOn: false));

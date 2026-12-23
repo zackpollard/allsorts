@@ -102,6 +102,10 @@ class AndroidPlatform implements ClientPlatform {
   @override
   Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);
 
+  /// It is another page in front of this app, as if somebody had left.
+  @override
+  bool get screensaverEndsMusic => true;
+
   /// Google wants Back to lead out of every app without a question.
   @override
   bool get asksBeforeExit => false;
