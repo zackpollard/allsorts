@@ -452,7 +452,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       actions: _isReady ? _menu.actionsWith(const []) : const [],
                       isReady: _isReady,
                     ),
-            if (_isCovered) ?_buildCover(state, queue),
+            if (_isCovered)
+              Padding(
+                padding: EdgeInsets.only(bottom: _live.isOn ? LiveControls.height : 0),
+                child: _buildCover(state, queue),
+              ),
             if (_isReady && !_isCovered && !_isScrubbing) ...[
               Observe(
                 _playback.subtitle,

@@ -1,5 +1,7 @@
+import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
+import 'package:client/components/load_view.dart';
 import 'package:client/components/qr_view.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tv_keyboard.dart';
@@ -9,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'live_tv_server.dart';
 import 'music_server.dart';
 
 const _screen = Rect.fromLTWH(0, 0, 1200, 675);
@@ -131,6 +134,19 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('what went wrong with a channel stays above its name in the largest size', (tester) async {
+    final server = LiveTvServer(tester, answers: const {'POST /Items/c1/PlaybackInfo': 500});
+    PersonPreferences(server.context.platform.store, 's1/u1').displaySize.value = DisplaySize.largest;
+    final ctx = await server.open();
+
+    await ctx.press([select]);
+    await ctx.settle(const Duration(seconds: 5));
+
+    final buttons = tester.getRect(find.descendant(of: find.byType(ErrorPanel), matching: find.byType(ButtonRow)));
+    expect(buttons.bottom, lessThan(tester.getRect(find.text('1   Channel 1')).top));
+    await ctx.finish();
+  });
 
   testWidgets('subtitles break at the same words in every size', (tester) async {
     final widths = <double>[];
