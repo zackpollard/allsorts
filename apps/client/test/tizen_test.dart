@@ -92,12 +92,12 @@ void main() {
     sut = TizenPlayerSession(1, onPicture: (_) {}, shape: shape);
   });
 
-  for (final (name, startBuffer, limit) in [
-    ('a film', null, defaultPrepareLimit),
-    ('a channel, which may take long to come,', growingStartBuffer, growingWaitLimit),
+  for (final (name, isGrowing, limit) in [
+    ('a film', false, defaultPrepareLimit),
+    ('a channel, which may take long to come,', true, growingWaitLimit),
   ]) {
     testWidgets('gives up on $name in the end', (tester) async {
-      final session = await TizenVideoPlayer().open(Uri.parse('http://server/a.m3u8'), startBuffer: startBuffer);
+      final session = await TizenVideoPlayer().open(Uri.parse('http://server/a.m3u8'), isGrowing: isGrowing);
       Object? failure;
       unawaited(session.prepare().then<void>((_) {}, onError: (Object error) => failure = error));
 
@@ -114,6 +114,14 @@ void main() {
 
     expect(player.source.httpHeaders, {'User-Agent': videoAgent});
   });
+
+  for (final (name, isGrowing, restart) in [('a film', false, 5000), ('a channel', true, 3000)]) {
+    test('starts $name with little of it there, and says how much it takes after a stop', () async {
+      await TizenVideoPlayer().open(Uri.parse('http://server/a.m3u8'), isGrowing: isGrowing);
+
+      expect(player.source.playerOptions, {'prebufferMs': 3000, 'rebufferMs': restart});
+    });
+  }
 
   test('says so when the player does not know where it is', () async {
     await expectLater(sut.getPosition(), throwsA(isA<PlayerException>()));

@@ -156,7 +156,7 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
     sessions.add(FakeSession());
     return sessions.last;
   }

@@ -98,8 +98,10 @@ int64_t MediaPlayer::Create(const std::string &uri,
   int64_t prebuffer_ms = flutter_common::GetValue(
       create_message.player_options(), "prebufferMs", (int64_t)0);
   if (prebuffer_ms > 0) {
+    int64_t rebuffer_ms = flutter_common::GetValue(
+        create_message.player_options(), "rebufferMs", (int64_t)prebuffer_ms);
     ret = player_set_streaming_buffering_time(player_, prebuffer_ms,
-                                              prebuffer_ms);
+                                              rebuffer_ms);
     if (ret != PLAYER_ERROR_NONE) {
       LOG_ERROR(
           "[MediaPlayer] player_set_streaming_buffering_time failed: %s.",

@@ -180,10 +180,6 @@ const growingBurstLimit = Duration(seconds: 10);
 /// How long such a video, or a point in it, may take to come. The first piece of a channel can take 20 seconds.
 const growingWaitLimit = Duration(seconds: 60);
 
-/// Such a video comes in no faster than it is watched, so players that first want a lot of it keep people waiting.
-/// With 2 seconds, a news channel stood still now and then.
-const growingStartBuffer = Duration(seconds: 3);
-
 /// With this many pieces a player starts without running dry. It sees no more of them for the first moment.
 const growingStartPieces = 3;
 const growingHoldBack = Duration(seconds: 4);

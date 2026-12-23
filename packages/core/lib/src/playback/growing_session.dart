@@ -400,7 +400,7 @@ class GrowingSession implements PlayerSession {
     unawaited(_innerEvents?.cancel());
     await old?.close();
     _requireOpen();
-    final inner = await _player.open(uri, startBuffer: growingStartBuffer, aspectRatio: aspectRatio);
+    final inner = await _player.open(uri, isGrowing: true, aspectRatio: aspectRatio);
     if (_isClosed) {
       await inner.close();
       _requireOpen();

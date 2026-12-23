@@ -105,9 +105,10 @@ enum PictureShape {
 
 /// The device's own video player. Each platform supplies one.
 abstract interface class VideoPlayer {
-  /// [startBuffer] is how much of the video has to be there before the picture comes. [aspectRatio] is the width of
-  /// the picture over its height, as it is meant to look. Null leaves either to the player.
-  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio});
+  /// [isGrowing] says that the video is still being made, so that it comes in no faster than it is watched and may take
+  /// a while to begin. [aspectRatio] is the width of the picture over its height, as it is meant to look. Null leaves
+  /// that to the player.
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio});
 
   /// Holds for the video that plays now and all that follow.
   void setPictureShape(PictureShape shape);

@@ -190,12 +190,12 @@ void main() {
     });
   });
 
-  test('shows a picture without waiting for much of the video', () async {
+  test('says that the video is still being made', () async {
     final ctx = _Context();
 
     await ctx.session(canPlayerSeek: true).prepare();
 
-    expect(ctx.player.startBuffer, growingStartBuffer);
+    expect(ctx.player.isGrowing, isTrue);
   });
 
   test('starts at the beginning on a list that does not show its end yet', () async {

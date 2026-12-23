@@ -18,6 +18,13 @@ const defaultPrepareLimit = Duration(seconds: 30);
 /// Samsung's public player, driven one level below the plugin's controller. The
 /// controller seeks and sets a speed on every play, which live streams reject.
 class TizenVideoPlayer implements VideoPlayer {
+  /// How much of a video has to be there before the picture comes. The player itself wants 15 seconds, which takes long
+  /// on a slow line. With 2 seconds, a news channel stood still now and then.
+  static const _startBuffer = Duration(seconds: 3);
+
+  /// The same after it ran dry. The player counts a jump as that too, so this may not be much.
+  static const _restartBuffer = Duration(seconds: 5);
+
   final _pictureSize = ValueNotifier<Size?>(null);
   final _shape = ValueNotifier(PictureShape.fit);
 
@@ -25,7 +32,7 @@ class TizenVideoPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
     _pictureSize.value = null;
     mark(Moment.answered);
     try {
@@ -35,7 +42,10 @@ class TizenVideoPlayer implements VideoPlayer {
           uri: '$uri',
           formatHint: uri.path.endsWith('.m3u8') ? tizen.VideoFormat.hls : null,
           httpHeaders: const {'User-Agent': videoAgent},
-          playerOptions: {'prebufferMs': ?startBuffer?.inMilliseconds},
+          playerOptions: {
+            'prebufferMs': _startBuffer.inMilliseconds,
+            'rebufferMs': (isGrowing ? _startBuffer : _restartBuffer).inMilliseconds,
+          },
         ),
       );
       return TizenPlayerSession(
@@ -44,7 +54,7 @@ class TizenVideoPlayer implements VideoPlayer {
         shape: _shape,
         aspectRatio: aspectRatio,
         // Only what is still being made says how much to wait for. Of some channels, the first of it comes late.
-        prepareLimit: startBuffer == null ? defaultPrepareLimit : growingWaitLimit,
+        prepareLimit: isGrowing ? growingWaitLimit : defaultPrepareLimit,
       );
     } on PlatformException catch (error) {
       throw PlayerException('${error.message}');
