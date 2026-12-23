@@ -206,11 +206,15 @@ class QueuePlayer {
     _ => false,
   };
 
+  /// Whether there is a [director], for whoever has to know when that changes.
+  final isDirected = Observable(false);
+
   /// Who decides about playing while it is not the viewer alone. Null when it is.
   PlaybackDirector? get director => queue.director;
 
   set director(PlaybackDirector? director) {
     queue.director = director;
+    isDirected.value = director != null;
     if (director != null) {
       unawaited(playback.setSpeed(1));
       return;

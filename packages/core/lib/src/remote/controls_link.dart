@@ -67,7 +67,9 @@ class ControlsLink {
         _player.state,
         _player.queue.state,
         _player.isUnnoted,
+        _player.isDirected,
         _playback.state,
+        _playback.isPaused,
         _playback.position,
         _playback.isSeeking,
       ])

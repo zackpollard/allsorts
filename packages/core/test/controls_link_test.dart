@@ -335,6 +335,22 @@ void main() {
       expect((ctx.shown.status, ctx.shown.position), (PlayingStatus.playing, _minute));
     });
 
+    test('that someone paused it while it still loads, and that they changed their mind', () async {
+      final ctx = given([newSong(1)]);
+      ctx.device.holdPrepare = Completer();
+      unawaited(ctx.play());
+      await pumpEventQueue();
+
+      await ctx.player.pause();
+      await pumpEventQueue();
+      expect(ctx.shown.status, PlayingStatus.paused);
+      await ctx.player.unpause();
+      await pumpEventQueue();
+
+      expect(ctx.shown.status, PlayingStatus.waiting);
+      ctx.device.holdPrepare!.complete();
+    });
+
     test('once that something else plays, in as few words as that takes', () async {
       final ctx = given([newSong(1), newSong(2)]);
       await ctx.play();
@@ -453,15 +469,21 @@ void main() {
       }
     });
 
-    test('no other speed in a group', () async {
+    test('no other speed for as long as someone is in a group', () async {
       final ctx = given([video('Movie', const {})]);
       await ctx.play();
 
-      ctx.player.director = FakeDirector();
       await ctx.player.pause();
-      await ctx.pass(_second * 2);
+      await pumpEventQueue();
+      expect(ctx.shown.speeds, hasLength(4));
 
+      ctx.player.director = FakeDirector();
+      await pumpEventQueue();
       expect(ctx.shown.speeds, [1.0]);
+      ctx.player.director = null;
+      await pumpEventQueue();
+
+      expect(ctx.shown.speeds, hasLength(4));
     });
   });
 
