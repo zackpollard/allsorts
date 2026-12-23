@@ -12,6 +12,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/card_row.dart';
+import '../components/desk_text.dart';
 import '../input/back.dart';
 import '../input/front_screen.dart';
 import '../logger.dart';
@@ -111,6 +112,10 @@ class DevBridge {
       case 'hold':
         final [key, count] = value.split(' ');
         await _hold(_find(key), int.parse(count));
+      // Letters for a field at a desk come from the system and not from the keys.
+      case 'type' when DeskText.inUse != null:
+        _begin();
+        DeskText.fill(value);
       case 'type':
         for (final character in value.split('')) {
           _press(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
