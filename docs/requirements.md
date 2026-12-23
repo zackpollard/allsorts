@@ -974,7 +974,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When the settings cannot be read, the app starts with new ones. The old ones stay beside them (`settings.json.unreadable`), and a report says so.
 - Two people with accounts of their own on a computer have an app of their own.
 
-**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.allsorts` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read.
+**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.allsorts` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read. Add `/grant *S-1-1-0:(OI)(CI)R /T` to let everyone in, start the app, and look again with `/T`, which goes through all that is in there. Close the app, write anything into `settings.json`, and start it: it asks for a server, and the old file is still there under its new name.
 
 ### DSK-3: what the computer does meanwhile
 

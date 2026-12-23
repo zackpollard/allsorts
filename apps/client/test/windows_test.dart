@@ -63,6 +63,17 @@ void main() {
       expect(await readRules(File('${home.path}/new')..createSync()), hasLength(2));
     });
 
+    test('closes what others could read in there before, too', () async {
+      final picture = File('${home.path}/pictures/one')..createSync(recursive: true);
+      // This number is everyone, in every language.
+      await Process.run('icacls', [home.path, '/grant', '*S-1-1-0:(OI)(CI)R', '/T']);
+      expect(await readRules(picture), hasLength(greaterThan(2)));
+
+      expect(closeToOthers(home), isTrue);
+
+      expect(await readRules(picture), allOf(hasLength(2), everyElement(contains('(I)'))));
+    });
+
     test('says when that cannot be', () {
       expect(closeToOthers(File('${home.path}/gone')), isFalse);
     });
