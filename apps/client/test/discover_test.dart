@@ -275,4 +275,128 @@ void main() {
       await ctx.finish();
     });
   });
+
+  group('deciding', () {
+    testWidgets('takes two presses, says who would like what, and goes on to the next', (tester) async {
+      final server = DiscoverServer([
+        Wish(1),
+        Wish(2, askerId: 3, seasons: [1, 2]),
+        Wish(3),
+      ]);
+      final ctx = await openDiscover(tester, server);
+
+      await ctx.press([select]);
+      expect(find.text('Ann 2 would like this. Requested on 30 December 2014.'), findsOneWidget);
+      expect(ctx.isHighlighted('Approve'), isTrue);
+      await ctx.shoot('discover-question');
+      await ctx.press([select]);
+
+      expect(ctx.askedSeerr, contains('POST /request/99/approve'));
+      expect(find.text('Approved'), findsOneWidget);
+      expect(ctx.tabs, contains('Discover 2'));
+      expect(highlighted(tester), 'Serial 2');
+
+      await ctx.press([select]);
+      expect(find.text('Ann 3 would like Seasons 1–2. Requested on 30 December 2014.'), findsOneWidget);
+      await ctx.press([right, select]);
+
+      expect(ctx.askedSeerr, contains('POST /request/98/decline'));
+      expect(find.text('Declined'), findsOneWidget);
+      expect(highlighted(tester), 'Wish 3');
+      await ctx.finish();
+    });
+
+    testWidgets('the last one takes the row and the number with it', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]));
+
+      await ctx.press([select, select]);
+
+      expect(titles(tester).first, 'Trending');
+      expect(ctx.tabs, contains('Discover'));
+      expect(highlighted(tester), 'Outside 500');
+      await ctx.finish();
+    });
+
+    testWidgets('goes on at once while the list is still asked for', (tester) async {
+      final server = DiscoverServer([Wish(1), Wish(2)]);
+      final ctx = await openDiscover(tester, server);
+      final held = Completer<Object?>();
+      ctx.server.answers['GET /api/v1/request'] = held;
+
+      await ctx.press([select, select]);
+
+      expect(highlighted(tester), 'Wish 2');
+      expect(find.text('Wish 1'), findsNothing);
+      held.complete(null);
+      await ctx.finish();
+    });
+
+    testWidgets('says when someone else was quicker, and goes on as well', (tester) async {
+      final server = DiscoverServer([Wish(1), Wish(2)])
+        ..refusal = const ApiResponse(409, {'message': 'Request is already approved.'});
+      final ctx = await openDiscover(tester, server);
+
+      await ctx.press([select]);
+      server.wishes.first.status = 2;
+      await ctx.press([select]);
+
+      expect(find.text('Someone has already decided this'), findsOneWidget);
+      expect(highlighted(tester), 'Wish 2');
+      expect(ctx.tabs, contains('Discover 1'));
+      await ctx.finish();
+    });
+
+    testWidgets('without an answer it still waits', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1), Wish(2)]));
+      ctx.server.answers['POST /api/v1/request/99/approve'] = const ServerUnreachable('silent');
+
+      await ctx.press([select, select]);
+
+      expect(find.text("Can't reach the service for requests"), findsOneWidget);
+      expect(highlighted(tester), 'Wish 1');
+      expect(ctx.tabs, contains('Discover 2'));
+      await ctx.finish();
+    });
+
+    testWidgets('leads to the page, which offers the same', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]));
+
+      await ctx.press([select, right, right, select]);
+
+      expect(find.byType(OutsideScreen), findsOneWidget);
+      expect(find.text('Requested by Ann 2, on 30 December 2014.'), findsOneWidget);
+      expect(ctx.isHighlighted('Approve'), isTrue);
+
+      await ctx.press([select]);
+      expect(ctx.askedSeerr, contains('POST /request/99/approve'));
+      expect(find.text('Approved. It comes as soon as it can be found.'), findsOneWidget);
+      expect(ctx.isHighlighted('More about this'), isTrue);
+
+      await ctx.back();
+      expect(titles(tester).first, 'Trending');
+      await ctx.finish();
+    });
+
+    testWidgets('Back leaves it waiting', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]));
+
+      await ctx.press([select]);
+      await ctx.back();
+
+      expect(ctx.askedSeerr.where((path) => path.startsWith('POST')), isEmpty);
+      expect(highlighted(tester), 'Wish 1');
+      await ctx.finish();
+    });
+
+    testWidgets('is in the menu of a card as well', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]));
+
+      await ctx.hold(select);
+      expect(ctx.choices, ['Details', 'Approve', 'Decline']);
+      await ctx.choose('Decline');
+
+      expect(ctx.askedSeerr, contains('POST /request/99/decline'));
+      await ctx.finish();
+    });
+  });
 }

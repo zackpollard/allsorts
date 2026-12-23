@@ -24,6 +24,7 @@ import 'live_tv/live_tv_texts.dart';
 import 'open_item.dart';
 import 'play_item.dart';
 import 'requests/outside_list.dart';
+import 'requests/request_actions.dart';
 import 'requests/request_texts.dart';
 import 'settings/requests_page.dart';
 
@@ -108,8 +109,13 @@ class _ShelvesViewState extends State<ShelvesView> {
     openItem(context, item);
   }
 
-  /// A song in a playlist starts the playlist there. Everywhere else it is where a mix starts.
+  /// What waits is there to be decided. A song in a playlist starts the playlist there. Everywhere else it is where a
+  /// mix starts.
   void _openIn(Shelf shelf, BaseItemDto item) {
+    if (shelf.kind == ShelfKind.waitingRequests) {
+      return unawaited(decideOn(context, item, SessionScope.of(context).discover.waitingFor(item)!));
+    }
+
     final playlist = shelf.subject?.type == BaseItemKind.playlist ? shelf.subject : null;
     if (playlist == null || !item.isSong) {
       return _open(item);

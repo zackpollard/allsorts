@@ -72,11 +72,16 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
   }
 
   final report = title.normal;
-  final waiting = _findOwn(context, title);
+  final own = _findOwn(context, title);
   final failed = report.standing == Standing.failed ? _findFailed(report, me: me) : null;
   return [
-    if (waiting != null)
-      ItemAction(label: t('take_back'), icon: AppIcons.close, onSelect: () => takeBack(context, item, waiting)),
+    if (own != null)
+      ItemAction(label: t('take_back'), icon: AppIcons.close, onSelect: () => takeBack(context, item, own)),
+    if (_findUndecided(title) case final entry? when me.canDecide) ...[
+      _decision(context, entry, isApproved: true),
+      // For their own, taking it back is the same.
+      if (entry.request.id != own?.id) _decision(context, entry, isApproved: false),
+    ],
     if (_canRequest(context, facts))
       ItemAction(
         label: switch (report.standing) {
@@ -155,6 +160,60 @@ ItemAction? moreSeasons(BuildContext context, OutsideFacts facts) {
         ? requestTitle(context, facts, ticked: [numbers.first])
         : takeBack(context, title.item, waiting),
   );
+}
+
+/// What waits for whoever decides, in any quality. Of several the newest, which is what the page is about as well.
+RequestEntry? _findUndecided(OutsideTitle title) => [
+  for (final report in [title.normal, title.in4k])
+    for (final request in report.requests)
+      if (request.status == RequestStatus.waiting) (request: request, report: report),
+].firstOrNull;
+
+/// Says which part of the title it is about, because that may be less than there is of it.
+ItemAction _decision(BuildContext context, RequestEntry entry, {required bool isApproved}) {
+  final TitleRequest(:seasons, :is4k) = entry.request;
+  return ItemAction(
+    label: [
+      t(isApproved ? 'approve' : 'decline'),
+      if (seasons.isNotEmpty) describeSeasons(seasons),
+      if (is4k) t('in_4k'),
+    ].join(' · '),
+    icon: isApproved ? AppIcons.check : AppIcons.close,
+    onSelect: () => _decide(context, entry, isApproved: isApproved),
+  );
+}
+
+Future<void> _decide(BuildContext context, RequestEntry entry, {required bool isApproved}) {
+  final requests = SessionScope.of(context).requests;
+  return _hold(
+    context,
+    () => requests.decide(entry, isApproved: isApproved),
+    done: t(isApproved ? 'requests_approved' : 'declined'),
+  );
+}
+
+enum _Answer { approve, decline, details }
+
+/// The question about a request that waits, for whoever decides.
+Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry) async {
+  final answer = await askQuestion(
+    context,
+    title: [item.name ?? t('title_unknown'), if (entry.request.is4k) t('in_4k')].join(' · '),
+    detail: describeWish(entry.request, today: ServicesScope.of(context).now()),
+    answers: [(t('approve'), _Answer.approve), (t('decline'), _Answer.decline), (t('open_details'), _Answer.details)],
+  );
+  if (!context.mounted) {
+    return;
+  }
+
+  switch (answer) {
+    case _Answer.approve || _Answer.decline:
+      await _decide(context, entry, isApproved: answer == _Answer.approve);
+    case _Answer.details:
+      openItem(context, item);
+    case null:
+      break;
+  }
 }
 
 /// What this person can still take back, in any quality.

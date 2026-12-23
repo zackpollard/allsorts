@@ -129,6 +129,15 @@ String _describeUsedUp(Allowance allowance, {required bool isSeries, required Da
   };
 }
 
+/// Who would like what, for whoever decides.
+String describeWish(TitleRequest request, {required DateTime today}) {
+  final TitleRequest(:askerName, :askedAt, :seasons) = request;
+  final values = {'name': askerName, 'when': describeWhen(askedAt, today: today)};
+  return seasons.isEmpty
+      ? t('request_wish', values)
+      : t('request_wish_seasons', {...values, 'seasons': describeSeasons(seasons)});
+}
+
 /// Such as `today`, `yesterday` or `on 12 December 2026`, within a sentence.
 String describeWhen(DateTime day, {required DateTime today}) {
   final local = day.toLocal();

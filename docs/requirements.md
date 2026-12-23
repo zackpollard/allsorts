@@ -611,6 +611,15 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** request two seasons of a series that has five, with three left. Add another before it is approved, and see one request. Open a series of which the library has two seasons.
 
+### REQ-9: deciding
+
+- Whoever may decide sees on the tab how many requests wait. OK on one that waits asks, with who would like what, and since when. Approving is the first answer, so that it takes two presses. Afterwards the card is gone at once and the next one has the highlight, also while the list is still asked for.
+- The page of a title and the menu of its card offer the same. Where a request is only about some seasons, or about 4K, the button says so.
+- What someone else decided meanwhile is said, and it is asked for again. When the answer never came, the request still waits.
+- Everyone else sees only that somebody requested it, and not who.
+
+**Check:** let three people request something and decide on all three from the couch. Decide one in the browser first, then the same one on the TV. Look at the page of a title that waits as someone who does not decide.
+
 ### REQ-10: from what is there to what is not
 
 - The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked.

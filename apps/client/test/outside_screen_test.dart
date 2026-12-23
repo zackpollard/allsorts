@@ -55,6 +55,33 @@ void main() {
         null,
       ),
       (
+        'asked for by someone else, for whoever decides',
+        OutsideServer(
+          permissions: 16 | 32,
+          film: newMedia(2, requests: [newRequestAnswer(1, askerId: 2)]),
+        ),
+        'Requested by Ann, today.',
+        ['Approve', 'Decline'],
+      ),
+      (
+        'asked for in 4K by someone else, for whoever decides',
+        OutsideServer(
+          permissions: 16 | 32,
+          film: newMedia(1, status4k: 2, requests: [newRequestAnswer(1, askerId: 2, is4k: true)]),
+        ),
+        'Not in your library. The 4K version is requested.',
+        ['Approve · In 4K', 'Decline · In 4K', 'Request'],
+      ),
+      (
+        'asked for by whoever decides',
+        OutsideServer(
+          permissions: 16 | 32,
+          film: newMedia(2, requests: [newRequestAnswer(1)]),
+        ),
+        "Requested today. It's waiting for approval.",
+        ['Take back', 'Approve'],
+      ),
+      (
         'asked for in 4K alone',
         OutsideServer(film: newMedia(1, status4k: 2, requests: [newRequestAnswer(1, is4k: true)])),
         'Not in your library. The 4K version is requested.',
@@ -134,6 +161,26 @@ void main() {
 
       expect(find.text('Seasons 1–2 requested today. Waiting for approval.'), findsOneWidget);
       expect(ctx.buttons, ['Take back', 'Request…']);
+      await ctx.finish();
+    });
+
+    testWidgets('seasons that someone else would like, for whoever decides', (tester) async {
+      final ctx = await openOutside(
+        tester,
+        OutsideServer(
+          permissions: 16 | 32,
+          series: newMedia(
+            2,
+            requests: [
+              newRequestAnswer(1, askerId: 2, seasons: [1, 2]),
+            ],
+          ),
+        ),
+        item: newOutsideSeries(),
+      );
+
+      expect(find.text('Requested by Ann, today.'), findsOneWidget);
+      expect(ctx.buttons, ['Approve · Seasons 1–2', 'Decline · Seasons 1–2', 'Request…']);
       await ctx.finish();
     });
   });

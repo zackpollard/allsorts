@@ -218,6 +218,14 @@ void main() {
     }
   });
 
+  test('describeWish says who would like what', () {
+    expect(describeWish(newRequest(askerId: 2), today: today), 'Ann would like this. Requested yesterday.');
+    expect(
+      describeWish(newRequest(askerId: 2, seasons: [3, 1]), today: today),
+      'Ann would like Seasons 1, 3. Requested yesterday.',
+    );
+  });
+
   for (final (days, text) in [
     (-2, 'on 20 December 2026'),
     (-1, 'yesterday'),
