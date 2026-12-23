@@ -244,6 +244,7 @@ class TestContext {
       'POST /Sessions/Playing': 204,
       'POST /Sessions/Playing/Progress': 204,
       'POST /Sessions/Playing/Stopped': 204,
+      'POST /LiveStreams/Close': 204,
       'GET /Videos/item1/source1/Subtitles/3/0/Stream.js': {
         'TrackEvents': [
           {'Text': '<i>Hello</i>', 'StartPositionTicks': _minute.inTicks, 'EndPositionTicks': (_minute * 2).inTicks},
@@ -1662,13 +1663,7 @@ void main() {
       await ctx.sut.stop();
       await ctx.settle();
 
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {
-        'ItemId': 'item1',
-        'MediaSourceId': 'source1',
-        'PlaySessionId': 'session1',
-        'PositionTicks': 0,
-        'Failed': true,
-      });
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {'PlaySessionId': 'session1', 'Failed': true});
       expect(ctx.stops, 0);
     });
 
@@ -1820,8 +1815,7 @@ void main() {
       await started;
       await ctx.settle();
 
-      final report = ctx.bodies('/Sessions/Playing/Stopped').single;
-      expect((report['ItemId'], report['LiveStreamId'], report['Failed']), ('item1', 'tuner1', true));
+      expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
       expect(ctx.player.sessions, isEmpty);
     });
 
@@ -1832,7 +1826,7 @@ void main() {
       await ctx.settle();
 
       expect(ctx.phase, PlaybackPhase.playing);
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('LiveStreamId', 'tuner1'));
+      expect(ctx.server.to('/LiveStreams/Close').single.uri.queryParameters, {'liveStreamId': 'tuner1'});
     });
 
     test('cannot be moved through, and starts at now after the app was hidden', () async {

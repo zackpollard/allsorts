@@ -353,7 +353,7 @@ void main() {
         final (zed, amy) = (_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy'));
         final ctx = await _start(tester, [amy, zed], isAskingWho: false);
         final opening = Completer<Object?>();
-        ctx.server.answers.addAll({'POST /Items/c1/PlaybackInfo': opening, 'POST /Sessions/Playing/Stopped': 204});
+        ctx.server.answers.addAll({'POST /Items/c1/PlaybackInfo': opening, 'POST /LiveStreams/Close': 204});
         await ctx.play(newChannel(1));
 
         if (isThere) {
@@ -373,7 +373,7 @@ void main() {
         });
         await ctx.settle();
 
-        const last = ['/Sessions/Playing/Stopped', '/Sessions/Logout'];
+        const last = ['/LiveStreams/Close', '/Sessions/Logout'];
         final ends = ctx.server.requests.where((request) => last.contains(request.uri.path));
         expect([for (final request in ends) request.uri.path], last);
         expect([for (final request in ends) request.headers['Authorization']], everyElement(contains('token-u1')));

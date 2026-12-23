@@ -56,6 +56,8 @@ class PlaybackPlan {
 
   /// As the server prepared it. A live one is only complete once it has been opened.
   final MediaSourceInfo source;
+
+  bool get isChannel => source.liveStreamId != null;
 }
 
 class NoPlayableStream implements Exception {

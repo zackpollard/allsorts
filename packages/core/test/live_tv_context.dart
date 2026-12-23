@@ -61,6 +61,7 @@ class LiveTvContext {
       'POST /Sessions/Playing': 204,
       'POST /Sessions/Playing/Progress': 204,
       'POST /Sessions/Playing/Stopped': 204,
+      'POST /LiveStreams/Close': 204,
       ...answers,
     });
   }

@@ -23,18 +23,6 @@ class PlaybackSnapshot {
     this.volume = const PlaybackVolume(),
   });
 
-  /// Of a stream that nobody watched.
-  const PlaybackSnapshot.unused({required this.itemId, required this.plan})
-    : marks = null,
-      entryId = null,
-      position = Duration.zero,
-      isPaused = false,
-      audioIndex = null,
-      subtitleIndex = null,
-      canSeek = false,
-      isLeftEarly = false,
-      volume = const PlaybackVolume();
-
   final String itemId;
 
   /// What the server had noted of it before it was played. Null when that cannot be put back.
@@ -55,7 +43,7 @@ class PlaybackSnapshot {
 }
 
 /// Tells the server what is playing. Reports go out in order, and a failed one
-/// never disturbs playback. `stop` also ends the server's conversion.
+/// never disturbs playback. `stop` and `abandon` also end the server's conversion.
 ///
 /// While [isUnnoted], the server hears only what it takes to go on, and to have back what it opened.
 class PlaybackReporter {
@@ -152,12 +140,8 @@ class PlaybackReporter {
     }
   }
 
-  /// Ends the conversion of a video that never started. Marked as failed, so the
-  /// server leaves the watch history alone.
-  Future<void> abandon(PlaybackSnapshot snapshot) => _enqueue(
-    noted: () => _client.session.reportPlaybackStopped(body: _mapStop(snapshot, hasFailed: true)),
-    unnoted: () => _giveBack(snapshot.plan),
-  );
+  /// For a video that never started, so that there is nothing to note.
+  Future<void> abandon(PlaybackPlan plan) => _add(() => _giveBack(plan));
 
   /// Leaves the server as if this had never been played. Without the numbers of the stream it goes on handing it out.
   Future<void> _withdraw() async {
@@ -200,24 +184,26 @@ class PlaybackReporter {
     }
   }
 
-  /// Names no title, because the server writes down whose end it hears of.
+  /// Names no title, because the server writes down whose end it hears of. The report of a stop only gives back a
+  /// channel whose start was reported too.
   Future<void> _giveBack(PlaybackPlan plan) async {
-    final PlaybackPlan(:method, :playSessionId, :source) = plan;
-    if (method != PlayMethod.directPlay || source.liveStreamId != null) {
+    if (plan.method != PlayMethod.directPlay) {
       await _client.session.reportPlaybackStopped(
-        body: PlaybackStopInfo.of(playSessionId: playSessionId, liveStreamId: source.liveStreamId, failed: true),
+        body: PlaybackStopInfo.of(playSessionId: plan.playSessionId, failed: true),
       );
+    }
+    if (plan.source.liveStreamId case final String tuner) {
+      await _client.mediaInfo.closeLiveStream(liveStreamId: tuner);
     }
   }
 
-  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot, {bool? hasFailed}) => PlaybackStopInfo.of(
+  PlaybackStopInfo _mapStop(PlaybackSnapshot snapshot) => PlaybackStopInfo.of(
     itemId: snapshot.itemId,
     playlistItemId: snapshot.entryId,
     mediaSourceId: snapshot.plan.source.id,
     liveStreamId: snapshot.plan.source.liveStreamId,
     playSessionId: snapshot.plan.playSessionId,
     positionTicks: snapshot.position.inTicks,
-    failed: hasFailed,
   );
 
   /// Start and progress reports carry the same facts.
@@ -249,10 +235,10 @@ class PlaybackReporter {
   }
 
   /// What holds is what someone wanted when it happened, even when the server hears of it later.
-  Future<void> _enqueue({required Future<void> Function() noted, required Future<void> Function() unnoted}) {
-    final report = isUnnoted.value ? unnoted : noted;
-    return _last = _last
-        .then((_) => report())
-        .onError<Exception>((error, stack) => _logger.error('Playback report failed', error, stack));
-  }
+  Future<void> _enqueue({required Future<void> Function() noted, required Future<void> Function() unnoted}) =>
+      _add(isUnnoted.value ? unnoted : noted);
+
+  Future<void> _add(Future<void> Function() report) => _last = _last
+      .then((_) => report())
+      .onError<Exception>((error, stack) => _logger.error('Playback report failed', error, stack));
 }

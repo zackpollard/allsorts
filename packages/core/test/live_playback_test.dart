@@ -108,7 +108,11 @@ void main() {
   });
 
   group('gives the tuner back', () {
-    final isReturned = allOf(containsPair('LiveStreamId', 'tuner1'), containsPair('Failed', true));
+    final isReturned = equals([
+      {'liveStreamId': 'tuner1'},
+    ]);
+    Iterable<Object?> returned(TestContext ctx) =>
+        ctx.server.to('/LiveStreams/Close').map((request) => request.uri.queryParameters);
 
     test('when the server tuned in too late', () async {
       final tuning = Completer<Object?>();
@@ -120,7 +124,7 @@ void main() {
       tuning.complete(_opened);
       await ctx.settle();
 
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, isReturned);
+      expect(returned(ctx), isReturned);
       expect(ctx.player.sessions, isEmpty);
     });
 
@@ -136,7 +140,7 @@ void main() {
       tuning.complete(_opened);
       await ctx.settle();
 
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, isReturned);
+      expect(returned(ctx), isReturned);
       expect(ctx.player.sessions, isEmpty);
     });
 
@@ -155,7 +159,9 @@ void main() {
         await ctx.sut.stop();
         await ctx.settle();
 
-        expect(ctx.bodies('/Sessions/Playing/Stopped'), hasLength(1), reason: 'after $turns turns');
+        // One that had started by then is given back with the report of its end.
+        final reports = ctx.bodies('/Sessions/Playing/Stopped').where((body) => body['LiveStreamId'] == 'tuner1');
+        expect([...returned(ctx), ...reports], hasLength(1), reason: 'after $turns turns');
       }
     });
 
@@ -182,7 +188,7 @@ void main() {
       await ctx.sut.start(_channel);
 
       expect(ctx.phase, PlaybackPhase.playing);
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, isReturned);
+      expect(returned(ctx), isReturned);
     });
   });
 
@@ -220,7 +226,7 @@ void main() {
     expect(ctx.phase, PlaybackPhase.playing);
     slow.complete(_opened);
     await ctx.settle();
-    expect(ctx.bodies('/Sessions/Playing/Stopped'), hasLength(2));
+    expect(ctx.server.to('/LiveStreams/Close'), hasLength(2));
   });
 
   test('asks again when the only tuner was still on its way back', () async {
@@ -289,7 +295,7 @@ void main() {
       await next.settle();
       tuning.complete(_opened);
       await next.settle();
-      expect(first.bodies('/Sessions/Playing/Stopped'), hasLength(1));
+      expect(first.server.to('/LiveStreams/Close'), hasLength(1));
       return next;
     }
 

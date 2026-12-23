@@ -1364,7 +1364,7 @@ class Playback {
           return plan;
         }
 
-        await _reporter.abandon(PlaybackSnapshot.unused(itemId: request.itemId, plan: plan));
+        await _reporter.abandon(plan);
         return null;
       } on RequestRejected {
         // A tuner may still be on its way back from a channel that was left or passed over.
@@ -1504,12 +1504,13 @@ class Playback {
     unawaited(events?.cancel());
     Future<void>? report;
     if (plan != null) {
-      final snapshot = _snapshot(plan, isLeftEarly: !isAtEnd && _isEarly(session));
-      report = wasStarted ? _reporter.stop(snapshot) : _reporter.abandon(snapshot);
+      report = wasStarted
+          ? _reporter.stop(_snapshot(plan, isLeftEarly: !isAtEnd && _isEarly(session)))
+          : _reporter.abandon(plan);
     }
     await _turns.take(() async => session?.close());
     // This report is what gives the tuner back, and the server may have no other for the next channel.
-    if (plan?.source.liveStreamId != null) {
+    if (plan?.isChannel ?? false) {
       _streams.add(_client, report!);
       await report.timeout(returnLimit, onTimeout: () {});
     }
