@@ -92,7 +92,9 @@ class LiveStats {
     }
 
     final session = view.session;
-    final (arrival, position) = await (_ask(session?.getArrival), _ask(session?.getPosition)).wait;
+    final position = await _ask(session?.getPosition);
+    // Counted last, because the player may take long to answer and the count has to be from the same moment.
+    final arrival = await _ask(session?.getArrival);
     // Whatever was asked belongs to something else by now.
     if (_find() != view) {
       return;
