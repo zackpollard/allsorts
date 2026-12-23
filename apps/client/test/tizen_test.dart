@@ -19,6 +19,7 @@ class _FakeTizen extends tizen.VideoPlayerPlatform {
   final log = <String>[];
   final events = StreamController<tizen.VideoEvent>.broadcast(sync: true);
   Completer<void>? holdSeek;
+  Completer<void>? holdSpeed;
   bool canSetSpeed = true;
   int audioCount = 0;
   late tizen.DataSource source;
@@ -52,11 +53,11 @@ class _FakeTizen extends tizen.VideoPlayerPlatform {
 
   @override
   Future<void> setPlaybackSpeed(int playerId, double speed) async {
+    log.add('speed $speed');
+    await holdSpeed?.future;
     if (!canSetSpeed) {
       throw PlatformException(code: 'refused');
     }
-
-    log.add('speed $speed');
   }
 
   @override
@@ -215,6 +216,82 @@ Inter-|   Receive                                                |  Transmit
       await sut.play();
 
       expect(await sut.setSpeed(1.5), isFalse);
+    });
+  });
+
+  group('while the player is still busy with the speed', () {
+    late Completer<void> answer;
+    Future<void> begin({double speed = 1}) async {
+      await sut.play();
+      await sut.setSpeed(speed);
+      player.log.clear();
+      answer = player.holdSpeed = Completer();
+    }
+
+    Future<void> end() async {
+      player.holdSpeed = null;
+      answer.complete();
+      await pumpEventQueue();
+    }
+
+    test('a pause that was taken back is not made after all', () async {
+      await begin(speed: 1.5);
+      unawaited(sut.pause());
+      await pumpEventQueue();
+      unawaited(sut.play());
+      await pumpEventQueue();
+
+      await end();
+
+      expect(player.log, isNot(contains('pause')));
+      expect(player.log.lastWhere((entry) => entry.startsWith('speed')), 'speed 1.5');
+    });
+
+    test('a pause waits for the jump that came after it', () async {
+      await begin(speed: 1.5);
+      final jump = player.holdSeek = Completer();
+      unawaited(sut.pause());
+      await pumpEventQueue();
+      unawaited(sut.seek(const Duration(seconds: 60)));
+      await end();
+      expect(player.log, ['speed 1.0', 'seek 60']);
+
+      jump.complete();
+      await pumpEventQueue();
+
+      expect(player.log, ['speed 1.0', 'seek 60', 'pause']);
+    });
+
+    test('a jump is still made at the normal one', () async {
+      await begin();
+      unawaited(sut.setSpeed(1.5));
+      await pumpEventQueue();
+      unawaited(sut.seek(const Duration(seconds: 60)));
+      await end();
+
+      expect(player.log, ['speed 1.5', 'speed 1.0', 'seek 60', 'speed 1.5']);
+    });
+
+    test('the last one chosen counts', () async {
+      await begin();
+      unawaited(sut.setSpeed(2));
+      await pumpEventQueue();
+      unawaited(sut.setSpeed(1));
+      await end();
+
+      expect(player.log, ['speed 2.0', 'speed 1.0']);
+    });
+
+    test('one that is refused can be asked for again', () async {
+      await begin();
+      player.canSetSpeed = false;
+      final answers = [sut.setSpeed(1.5), sut.setSpeed(2)].wait;
+      await end();
+      expect(await answers, [false, false]);
+      player.canSetSpeed = true;
+
+      expect(await sut.setSpeed(2), isTrue);
+      expect(player.log, ['speed 1.5', 'speed 2.0', 'speed 2.0']);
     });
   });
 
