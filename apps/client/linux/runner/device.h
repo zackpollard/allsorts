@@ -10,7 +10,7 @@
 // Where the settings are.
 std::string data_folder();
 
-// What lib/platform/linux/linux_device.dart asks of the computer.
+// What lib/platform/shared/computer.dart asks of the computer.
 class Device {
  public:
   Device(FlView* view, GtkWindow* window);

@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../platform.dart';
 
-/// Done by `linux/runner/full_screen.cc`.
-class LinuxFullScreen implements FullScreen {
-  LinuxFullScreen() {
+/// The window of a computer, which the program around the app makes: `linux/runner/full_screen.cc` on Linux.
+class WindowFullScreen implements FullScreen {
+  WindowFullScreen() {
     _channel.setMethodCallHandler((call) async => isOn.value = call.arguments as bool);
   }
 

@@ -1,6 +1,6 @@
 import 'package:client/components/desk_text.dart';
-import 'package:client/platform/linux/linux_full_screen.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/platform/shared/window_full_screen.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -116,7 +116,7 @@ void main() {
     await ctx.finish();
   });
 
-  group('LinuxFullScreen', () {
+  group('WindowFullScreen', () {
     const channel = MethodChannel('client/full_screen');
     final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
 
@@ -127,7 +127,7 @@ void main() {
         return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      final sut = LinuxFullScreen()..toggle();
+      final sut = WindowFullScreen()..toggle();
       await Future<void>.delayed(Duration.zero);
       expect(calls.map((call) => (call.method, call.arguments)), [('set', true)]);
       expect(sut.isOn.value, isFalse);

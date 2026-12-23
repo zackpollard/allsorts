@@ -6,8 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../platform.dart';
+import '../shared/computer.dart';
 import '../shared/disk_pictures.dart';
-import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/missing_player.dart';
@@ -15,23 +15,20 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/playlist_relay.dart';
-import 'closed_files.dart';
-import 'folder_lock.dart';
-import 'linux_device.dart';
-import 'linux_full_screen.dart';
+import '../shared/window_full_screen.dart';
 import 'mpv_library.dart';
 import 'video_texture.dart';
 
 class LinuxPlatform implements ClientPlatform {
   LinuxPlatform._({
     required this.store,
-    required LinuxDevice device,
+    required Computer computer,
     required Directory cache,
     required HttpClient http,
     required Mpv? mpv,
     required VideoTexture texture,
     required Logger logger,
-  }) : _device = device,
+  }) : _computer = computer,
        _cache = cache,
        _http = http,
        _texture = texture,
@@ -44,24 +41,12 @@ class LinuxPlatform implements ClientPlatform {
     required HttpClient http,
     Future<Mpv?> Function(Logger logger) openMpv = openMpv,
   }) async {
-    void protect(FileSystemEntity entity) {
-      if (!closeToOthers(entity)) {
-        logger.error('Other people on this computer may be able to read what is kept here');
-      }
-    }
-
     final opening = openMpv(logger);
-    final device = LinuxDevice(logger);
-    final folders = await device.findFolders();
-    final data = Directory(folders.data);
-    final store = await FileStore.open(data, protect: protect);
-    await lockFolder(data);
-    // The pictures tell what someone looks at.
-    final cache = await Directory(folders.cache).create(recursive: true);
-    protect(cache);
+    final computer = Computer(logger);
+    final (:store, :cache) = await computer.openFolders();
     return LinuxPlatform._(
       store: store,
-      device: device,
+      computer: computer,
       cache: cache,
       http: http,
       mpv: await opening,
@@ -79,7 +64,7 @@ class LinuxPlatform implements ClientPlatform {
   /// For asking the server. What it answers then does not play, and the app says why.
   static const _withoutMpv = (codecs: {'h264', 'aac'}, files: {'mov', 'mpegts'});
 
-  final LinuxDevice _device;
+  final Computer _computer;
   final Directory _cache;
   final HttpClient _http;
   final VideoTexture _texture;
@@ -110,7 +95,7 @@ class LinuxPlatform implements ClientPlatform {
   bool get followsMouse => true;
 
   @override
-  final FullScreen fullScreen = LinuxFullScreen();
+  final FullScreen fullScreen = WindowFullScreen();
 
   @override
   WhileHidden get whileHidden => WhileHidden.everything;
@@ -132,7 +117,7 @@ class LinuxPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  OtherApps get otherApps => _device;
+  OtherApps get otherApps => _computer;
 
   /// The media keys of a desktop, and what it shows of the music, are not connected yet.
   @override
@@ -149,7 +134,7 @@ class LinuxPlatform implements ClientPlatform {
   };
 
   @override
-  Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);
+  Future<void> keepScreenOn({required bool isOn}) => _computer.keepScreenOn(isOn: isOn);
 
   @override
   bool get asksBeforeExit => false;

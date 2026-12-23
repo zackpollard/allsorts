@@ -3,7 +3,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 
-// The window filling the screen it is on. lib/platform/linux/linux_full_screen.dart asks for it, and hears of it too when
+// The window filling the screen it is on. lib/platform/shared/window_full_screen.dart asks for it, and hears of it too when
 // the desktop did it.
 class FullScreen {
  public:

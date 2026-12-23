@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
-import 'package:client/platform/linux/closed_files.dart';
+import 'package:client/platform/shared/closed_files.dart';
 import 'package:client/platform/shared/file_store.dart';
 import 'package:client/platform/shared/lan_discovery.dart';
 import 'package:client/platform/shared/playlist_relay.dart';

@@ -1,0 +1,65 @@
+import 'dart:io';
+
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+
+import 'closed_files.dart';
+import 'file_store.dart';
+import 'folder_lock.dart';
+
+/// What the app keeps on a computer.
+typedef KeptFiles = ({KeyValueStore store, Directory cache});
+
+/// The computer, reached through the program around the app: `linux/runner/device.cc` on Linux.
+class Computer implements OtherApps {
+  const Computer(this.logger);
+
+  static const channel = MethodChannel('client/device');
+
+  /// Nothing else leads out of the app. An address of a server could also name a file or a program of this computer.
+  static const _webSchemes = {'http', 'https'};
+
+  final Logger logger;
+
+  /// Opens what is kept in the folders that the system has for it. Nobody else on this computer can read it.
+  Future<KeptFiles> openFolders() async {
+    void protect(FileSystemEntity entity) {
+      if (!closeToOthers(entity)) {
+        logger.error('Other people on this computer may be able to read what is kept here');
+      }
+    }
+
+    final folders = (await channel.invokeMapMethod<String, String>('folders'))!;
+    final data = Directory(folders['data']!);
+    final store = await FileStore.open(data, protect: protect);
+    await lockFolder(data);
+    // The pictures tell what someone looks at.
+    final cache = await Directory(folders['cache']!).create(recursive: true);
+    protect(cache);
+    return (store: store, cache: cache);
+  }
+
+  Future<void> keepScreenOn({required bool isOn}) async {
+    try {
+      await channel.invokeMethod<void>('keepScreenOn', isOn);
+    } on PlatformException catch (error) {
+      logger.debug('The screen may go dark: ${error.message}');
+    }
+  }
+
+  /// In the browser.
+  @override
+  Future<bool> open(Uri page) async {
+    if (!_webSchemes.contains(page.scheme)) {
+      return false;
+    }
+
+    try {
+      await channel.invokeMethod<void>('open', '$page');
+      return true;
+    } on PlatformException catch (error) {
+      logger.debug('No browser opened: ${error.message}');
+      return false;
+    }
+  }
+}
