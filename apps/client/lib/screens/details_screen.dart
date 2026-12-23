@@ -76,6 +76,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
     child: LoadView(
       load: () => _session.details.load(widget.card, versionId: _versionId),
       reloadOn: _reload,
+      placeholder: DetailsPage.of(widget.card, backdrop: widget.card.backdrop ?? widget.card.wide),
       builder: (context, details) => _DetailsView(details: details, onVersion: _choose),
     ),
   );

@@ -28,9 +28,10 @@ import 'related_sections.dart';
 
 /// A collection with what is in it, in the order its maker chose.
 class CollectionScreen extends StatelessWidget {
-  const CollectionScreen({super.key, required this.collectionId});
+  const CollectionScreen({super.key, required this.card});
 
-  final String collectionId;
+  /// What is known about it already, which may be little more than its id.
+  final BaseItemDto card;
 
   @override
   Widget build(BuildContext context) {
@@ -41,11 +42,12 @@ class CollectionScreen extends StatelessWidget {
         reloadOn: session.library.revision,
         load: () async {
           final [collection as BaseItemDto, contents as CollectionContents] = await Future.wait<Object>([
-            session.library.getItem(collectionId),
-            session.collections.getContents(collectionId),
+            session.library.getItem(card.id!),
+            session.collections.getContents(card.id!),
           ]);
           return (collection: collection, contents: contents);
         },
+        placeholder: DetailsPage.of(card, backdrop: card.backdrop),
         builder: (_, loaded) => MissingAround(
           item: loaded.collection,
           builder: (_, missing) =>

@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/backdrop.dart';
 import '../../components/button_row.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/section_column.dart';
 import '../../components/theme_media.dart';
 import '../../input/remote.dart';
@@ -26,7 +27,18 @@ class DetailsPage extends StatelessWidget {
     this.theme,
   });
 
+  /// What the [card] of something knows, in its place already, until the server has told the rest.
+  DetailsPage.of(BaseItemDto card, {Key? key, required Artwork? backdrop})
+    : this(
+        key: key,
+        backdrop: backdrop,
+        heading: (node) => DetailsHeading(item: card, isWaiting: true, focusNode: node),
+        canOpenHeading: false,
+        actions: null,
+      );
+
   static const _noteHeight = 56.0;
+  static const _buttonHeight = 44.0;
   static const _buttonsHeight = 64.0;
   static const _choicesHeight = 54.0;
   static const _space = 18.0;
@@ -45,7 +57,9 @@ class DetailsPage extends StatelessWidget {
 
   /// How things stand, right above the buttons. Up to two lines.
   final Widget? note;
-  final List<RowAction> actions;
+
+  /// Null as long as they are not known.
+  final List<RowAction>? actions;
 
   /// For the play key anywhere above the rows. Returns whether it was used.
   final bool Function()? onPlay;
@@ -118,7 +132,13 @@ class DetailsPage extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
                   child: Align(
                     alignment: AlignmentDirectional.topStart,
-                    child: ButtonRow(focusNode: node, isAutofocused: isAutofocused, actions: actions),
+                    child: switch (actions) {
+                      null => SizedBox.square(
+                        dimension: _buttonHeight,
+                        child: LoadingPanel(focusNode: node),
+                      ),
+                      final actions => ButtonRow(focusNode: node, isAutofocused: isAutofocused, actions: actions),
+                    },
                   ),
                 ),
               ),

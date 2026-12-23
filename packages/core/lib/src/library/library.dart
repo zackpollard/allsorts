@@ -105,7 +105,7 @@ class Library {
       )).items;
 
   Future<List<BaseItemDto>> getSimilar(String id) async =>
-      (await _client.library.getSimilarItems(itemId: id, limit: shelfLimit)).items;
+      (await _client.library.getSimilarItems(itemId: id, limit: shelfLimit, fields: cardFields)).items;
 
   /// The episode to offer on a series page: the one in progress, else the next, else the first.
   Future<BaseItemDto?> getSeriesNextUp(String seriesId) async {

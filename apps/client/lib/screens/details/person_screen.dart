@@ -27,44 +27,61 @@ import 'story.dart';
 
 /// Someone from the cast or crew, and everything they are in.
 class PersonScreen extends StatelessWidget {
-  const PersonScreen({super.key, required this.personId});
+  const PersonScreen({super.key, required this.card});
 
-  final String personId;
+  /// What is known about them already, which may be little more than their id.
+  final BaseItemDto card;
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final revision = session.library.revision;
     return ColoredBox(
       color: Palette.background,
       child: LoadView(
-        reloadOn: revision,
-        load: () => session.library.getItem(personId),
-        // In a large library it takes a while to find everything someone is in.
-        builder: (context, person) => LoadView(
-          reloadOn: revision,
-          load: () => session.people.getWork(personId),
-          placeholder: _page(person, instead: (node) => LoadingPanel(focusNode: node)),
-          onFailure: (_, error, retry) => _page(
-            person,
-            instead: (node) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
-          ),
-          builder: (_, work) => _page(person, work: work),
-        ),
+        reloadOn: session.library.revision,
+        load: () => session.library.getItem(card.id!),
+        placeholder: _withWork(session, card, isWaiting: true),
+        builder: (_, person) => _withWork(session, person),
       ),
     );
   }
 
-  /// The same while their work is loading and after it, so that the remote stays where it is.
-  Widget _page(BaseItemDto person, {List<Work>? work, Widget Function(FocusNode node)? instead}) => MissingAround(
-    item: person,
-    isReady: work != null,
-    builder: (_, missing) => PersonView(person: person, work: work ?? const [], missing: missing, instead: instead),
-  );
+  /// In a large library it takes a while to find everything someone is in. That is asked for at once, and goes on when
+  /// the person themselves arrives: what [LoadView] shows before and after that is the same widget to Flutter.
+  Widget _withWork(Session session, BaseItemDto person, {bool isWaiting = false}) {
+    Widget page({List<Work>? work, Widget Function(FocusNode node)? instead}) => MissingAround(
+      item: person,
+      isReady: work != null && !isWaiting,
+      builder: (_, missing) => PersonView(
+        person: person,
+        work: work ?? const [],
+        missing: missing,
+        instead: isWaiting ? null : instead,
+        isWaiting: isWaiting,
+      ),
+    );
+
+    return LoadView(
+      reloadOn: session.library.revision,
+      load: () => session.people.getWork(card.id!),
+      placeholder: page(instead: (node) => LoadingPanel(focusNode: node)),
+      onFailure: (_, error, retry) => page(
+        instead: (node) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
+      ),
+      builder: (_, work) => page(work: work),
+    );
+  }
 }
 
 class PersonView extends StatelessWidget {
-  const PersonView({super.key, required this.person, required this.work, this.missing = const [], this.instead});
+  const PersonView({
+    super.key,
+    required this.person,
+    required this.work,
+    this.missing = const [],
+    this.instead,
+    this.isWaiting = false,
+  });
 
   final BaseItemDto person;
   final List<Work> work;
@@ -75,6 +92,9 @@ class PersonView extends StatelessWidget {
   /// In the place of what they are in, as long as that is not known.
   final Widget Function(FocusNode node)? instead;
 
+  /// Whether [person] is only what a card knows.
+  final bool isWaiting;
+
   @override
   Widget build(BuildContext context) {
     return DetailsPage(
@@ -82,19 +102,7 @@ class PersonView extends StatelessWidget {
       backdrop: [for (final part in work) ...part.items, ...missing].map((item) => item.backdrop).nonNulls.firstOrNull,
       heading: (node) => _Heading(person: person, focusNode: node),
       canOpenHeading: person.overview?.isNotEmpty ?? false,
-      actions: [
-        if (person.isOutside)
-          RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => _openBiography(context, person))
-        else
-          favoriteButton(context, person),
-        if (work.isNotEmpty && canPlayItem(context, person))
-          RowAction(
-            label: t('shuffle'),
-            icon: AppIcons.shuffle,
-            onSelect: () => unawaited(shuffleItem(context, person)),
-          ),
-        if (!person.isOutside) ?moreAction(context, person),
-      ],
+      actions: isWaiting ? null : _actions(context),
       sections: [
         if (instead case final build?)
           Section(id: 'instead', height: 200, builder: (node, {required isAutofocused}) => build(node)),
@@ -103,6 +111,16 @@ class PersonView extends StatelessWidget {
       ],
     );
   }
+
+  List<RowAction> _actions(BuildContext context) => [
+    if (person.isOutside)
+      RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => _openBiography(context, person))
+    else
+      favoriteButton(context, person),
+    if (work.isNotEmpty && canPlayItem(context, person))
+      RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, person))),
+    if (!person.isOutside) ?moreAction(context, person),
+  ];
 
   Section _section(BuildContext context, Work part) {
     final title = _describeKind(part.kind);
@@ -132,6 +150,9 @@ String _describeKind(BaseItemKind kind) => switch (kind) {
 
 class _Heading extends StatelessWidget {
   const _Heading({required this.person, required this.focusNode});
+
+  /// Under the name, whatever there is to say. So the name stands where it does before that is known.
+  static const _roomForLife = 178.0;
 
   final BaseItemDto person;
   final FocusNode focusNode;
@@ -164,16 +185,24 @@ class _Heading extends StatelessWidget {
                 _inInset(
                   Text(person.name ?? '', style: TextStyles.display, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
-                const SizedBox(height: 10),
-                for (final line in life) _inInset(Text(line, style: TextStyles.small.copyWith(fontSize: 17))),
-                const SizedBox(height: 6),
-                if (person.overview case final String overview when overview.isNotEmpty)
-                  Story(
-                    text: overview,
-                    lineCount: 4,
-                    focusNode: focusNode,
-                    onSelect: () => _openBiography(context, person),
+                SizedBox(
+                  height: _roomForLife,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 10),
+                      for (final line in life) _inInset(Text(line, style: TextStyles.small.copyWith(fontSize: 17))),
+                      const SizedBox(height: 6),
+                      if (person.overview case final String overview when overview.isNotEmpty)
+                        Story(
+                          text: overview,
+                          lineCount: life.length > 2 ? 3 : 4,
+                          focusNode: focusNode,
+                          onSelect: () => _openBiography(context, person),
+                        ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),

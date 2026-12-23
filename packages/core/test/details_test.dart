@@ -260,6 +260,7 @@ void main() {
 
       expect(related.collections.single.id, 'c1');
       expect(related.similar.single.id, 'm2');
+      expect(server.to('/Items/m1/Similar').single.uri.queryParametersAll['fields'], contains('Taglines'));
       expect([...related.extras, ...related.seasons, ...related.programs], isEmpty);
       expect(logger.errors, hasLength(1));
       expect(server.requests, hasLength(3));

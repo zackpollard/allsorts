@@ -16,6 +16,11 @@ class Story extends StatefulWidget {
 
   /// Room around the text for the highlight. Whatever is above lines up with it.
   static const inset = 14.0;
+  static const _space = 8.0;
+
+  /// What it takes at most.
+  static double heightFor(int lineCount) =>
+      (TextStyles.body.fontSize! * TextStyles.body.height! * lineCount).ceilToDouble() + 2 * _space;
 
   final String? text;
   final int lineCount;
@@ -50,7 +55,7 @@ class _StoryState extends State<Story> {
       child: GestureDetector(
         onTap: widget.onSelect,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: Story.inset, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: Story.inset, vertical: Story._space),
           decoration: BoxDecoration(
             color: _hasFocus ? Palette.surfaceRaised : Palette.clear,
             borderRadius: BorderRadius.circular(Sizes.radius),

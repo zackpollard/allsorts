@@ -8,6 +8,7 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/row_list.dart';
 import '../../components/split_page.dart';
 import '../../format.dart';
@@ -36,6 +37,8 @@ class SeasonScreen extends StatelessWidget {
       child: LoadView(
         reloadOn: session.library.revision,
         load: () => session.details.loadSeason(card),
+        placeholder: _SeasonView(key: const ValueKey('card'), season: card),
+        // Another one, so that the remote starts at the right place in it.
         builder: (context, loaded) => _SeasonView(season: loaded.season, episodes: loaded.episodes),
       ),
     );
@@ -43,10 +46,12 @@ class SeasonScreen extends StatelessWidget {
 }
 
 class _SeasonView extends StatefulWidget {
-  const _SeasonView({required this.season, required this.episodes});
+  const _SeasonView({super.key, required this.season, this.episodes});
 
   final BaseItemDto season;
-  final List<BaseItemDto> episodes;
+
+  /// Null while [season] is only what a card knows.
+  final List<BaseItemDto>? episodes;
 
   @override
   State<_SeasonView> createState() => _SeasonViewState();
@@ -60,8 +65,12 @@ class _SeasonViewState extends State<_SeasonView> {
   late final void Function() _stop;
   late int _index = _firstUnwatched;
 
+  bool get _isWaiting => widget.episodes == null;
+
+  List<BaseItemDto> get _episodes => widget.episodes ?? const [];
+
   int get _firstUnwatched {
-    final index = widget.episodes.indexWhere((episode) => !episode.isPlayed && !episode.isMissing);
+    final index = _episodes.indexWhere((episode) => !episode.isPlayed && !episode.isMissing);
     return index < 0 ? 0 : index;
   }
 
@@ -71,14 +80,14 @@ class _SeasonViewState extends State<_SeasonView> {
     _stop = SessionScope.of(context).player.lastPlayed.listen(_onPlayed);
   }
 
-  void _onPlayed(LastPlayed? last) => setState(() => _index = last?.placeIn(widget.episodes) ?? _index);
+  void _onPlayed(LastPlayed? last) => setState(() => _index = last?.placeIn(_episodes) ?? _index);
 
   @override
   void didUpdateWidget(_SeasonView old) {
     super.didUpdateWidget(old);
-    final current = old.episodes.elementAtOrNull(_index)?.id;
-    final moved = widget.episodes.indexWhere((episode) => episode.id == current);
-    _index = moved < 0 ? _index.clamp(0, widget.episodes.isEmpty ? 0 : widget.episodes.length - 1) : moved;
+    final current = old.episodes?.elementAtOrNull(_index)?.id;
+    final moved = _episodes.indexWhere((episode) => episode.id == current);
+    _index = moved < 0 ? _index.clamp(0, _episodes.isEmpty ? 0 : _episodes.length - 1) : moved;
   }
 
   @override
@@ -97,34 +106,39 @@ class _SeasonViewState extends State<_SeasonView> {
       pictureSize: Sizes.poster,
       kicker: season.seriesName,
       title: season.name ?? '',
-      facts: [?season.productionYear?.toString(), plural('episode_count', widget.episodes.length)].join(' · '),
-      theme: season,
-      actions: _actions(season),
+      facts: [
+        ?season.productionYear?.toString(),
+        if (!_isWaiting) plural('episode_count', _episodes.length),
+      ].join(' · '),
+      theme: _isWaiting ? null : season,
+      actions: _isWaiting ? const [] : _actions(season),
       actionsNode: _actionsNode,
       onPlay: () => playWithKey(context, season),
       rowsNode: _rowsNode,
-      isAutofocused: widget.episodes.isEmpty,
-      rows: widget.episodes.isEmpty
-          ? Center(child: Text(t('library_empty'), style: TextStyles.heading))
-          : RowList(
-              count: widget.episodes.length,
-              index: _index,
-              extent: _picture.height + 34,
-              focusNode: _rowsNode,
-              isAutofocused: true,
-              onMove: (index) => setState(() => _index = index),
-              onSelect: (index) => openItem(context, widget.episodes[index]),
-              onHold: (index) => unawaited(showItemMenu(context, widget.episodes[index])),
-              onPlay: (index) => playWithKey(context, widget.episodes[index]),
-              builder: (context, index, {required isFocused}) => _row(widget.episodes[index], isFocused: isFocused),
-            ),
+      isAutofocused: !_isWaiting && _episodes.isEmpty,
+      rows: switch (_episodes) {
+        _ when _isWaiting => LoadingPanel(focusNode: _rowsNode),
+        [] => Center(child: Text(t('library_empty'), style: TextStyles.heading)),
+        final episodes => RowList(
+          count: episodes.length,
+          index: _index,
+          extent: _picture.height + 34,
+          focusNode: _rowsNode,
+          isAutofocused: true,
+          onMove: (index) => setState(() => _index = index),
+          onSelect: (index) => openItem(context, episodes[index]),
+          onHold: (index) => unawaited(showItemMenu(context, episodes[index])),
+          onPlay: (index) => playWithKey(context, episodes[index]),
+          builder: (context, index, {required isFocused}) => _row(episodes[index], isFocused: isFocused),
+        ),
+      },
     );
   }
 
   List<RowAction> _actions(BaseItemDto season) {
     final played = playedAction(context, season);
     return [
-      if (widget.episodes.any((episode) => canPlayItem(context, episode))) ...[
+      if (_episodes.any((episode) => canPlayItem(context, episode))) ...[
         RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, season))),
         RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, season))),
       ],

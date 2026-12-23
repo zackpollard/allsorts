@@ -122,8 +122,8 @@ void main() {
     });
 
     for (final (beyond, expected) in [
-      (null, 'MediaSourceCount'),
-      ((String term, List<Shelf> above) => null, 'MediaSourceCount,ProviderIds'),
+      (null, 'MediaSourceCount,Taglines'),
+      ((String term, List<Shelf> above) => null, 'MediaSourceCount,Taglines,ProviderIds'),
     ]) {
       test('takes the numbers of titles: $expected', () async {
         final ctx = _newContext({'GET /UserViews': films, 'GET /Items': _newPage(const [])}, beyond: beyond);

@@ -10,8 +10,8 @@ import 'paged_list.dart';
 /// The pictures cards can show.
 const cardImages = [ImageType.primary, ImageType.backdrop, ImageType.thumb, ImageType.logo];
 
-/// What cards show beyond what the server always sends.
-const cardFields = [ItemFields.mediaSourceCount];
+/// What cards show beyond what the server always sends, and what decides how high the title is on the page of an item.
+const cardFields = [ItemFields.mediaSourceCount, ItemFields.taglines];
 
 const _statusFilters = {
   FilterChoice.played: ItemFilter.isPlayed,

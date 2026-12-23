@@ -175,34 +175,39 @@ ItemAction _pinAction(BuildContext context, BaseItemDto item) {
 
 /// The way to whatever the item is part of.
 List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required String? pageId}) {
-  ItemAction? link(String label, IconData icon, BaseItemKind kind, String? id, {String? name, String? seriesId}) =>
-      id == null || id == pageId || kind == item.type
+  ItemAction? link(String label, IconData icon, BaseItemDto to) =>
+      to.id == null || to.id == pageId || to.type == item.type
       ? null
-      : ItemAction(
-          label: label,
-          icon: icon,
-          onSelect: () => openItem(context, BaseItemDto.of(id: id, type: kind, name: name, seriesId: seriesId)),
-        );
+      : ItemAction(label: label, icon: icon, onSelect: () => openItem(context, to));
 
   final artists = item.artistItems.isEmpty ? item.albumArtists : item.artistItems;
   return [
-    ?link(t('go_to_series'), AppIcons.series, BaseItemKind.series, item.seriesId, name: item.seriesName),
+    ?link(
+      t('go_to_series'),
+      AppIcons.series,
+      BaseItemDto.of(id: item.seriesId, type: BaseItemKind.series, name: item.seriesName),
+    ),
     ?link(
       t('go_to_season'),
       AppIcons.folder,
-      BaseItemKind.season,
-      item.seasonId,
-      name: item.seasonName,
-      seriesId: item.seriesId,
+      BaseItemDto.of(
+        id: item.seasonId,
+        type: BaseItemKind.season,
+        name: item.seasonName,
+        seriesId: item.seriesId,
+        seriesName: item.seriesName,
+      ),
     ),
-    ?link(t('go_to_album'), AppIcons.album, BaseItemKind.musicAlbum, item.albumId, name: item.album),
+    ?link(
+      t('go_to_album'),
+      AppIcons.album,
+      BaseItemDto.of(id: item.albumId, type: BaseItemKind.musicAlbum, name: item.album),
+    ),
     for (final artist in artists.take(artistLinkLimit))
       ?link(
         t('go_to_artist', {'name': artist.name ?? ''}),
         AppIcons.person,
-        BaseItemKind.musicArtist,
-        artist.id,
-        name: artist.name,
+        BaseItemDto.of(id: artist.id, type: BaseItemKind.musicArtist, name: artist.name),
       ),
   ];
 }

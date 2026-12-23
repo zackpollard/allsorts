@@ -15,8 +15,11 @@ import 'about_page.dart';
 import 'story.dart';
 
 /// What an item is: its name, the facts worth knowing first, and the start of its story. Select shows the rest.
+///
+/// Every line keeps its room, also while there is nothing to say in it. So the name stands where it does from the start,
+/// whatever the server adds to what a card knows.
 class DetailsHeading extends StatefulWidget {
-  const DetailsHeading({super.key, required this.item, this.version, required this.focusNode});
+  const DetailsHeading({super.key, required this.item, this.version, this.isWaiting = false, required this.focusNode});
 
   static const height = 372.0;
 
@@ -24,6 +27,9 @@ class DetailsHeading extends StatefulWidget {
 
   /// The version whose length and picture quality count. The item itself, unless told otherwise.
   final BaseItemDto? version;
+
+  /// Whether [item] is only what a card knows.
+  final bool isWaiting;
   final FocusNode focusNode;
 
   @override
@@ -32,6 +38,7 @@ class DetailsHeading extends StatefulWidget {
 
 class _DetailsHeadingState extends State<DetailsHeading> {
   static const _width = 780.0;
+  static const _smallLine = 22.0;
 
   /// Longer names than this are written smaller, so they still fit.
   static const _longName = 44;
@@ -63,11 +70,18 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       if (_item.wholeName case final String whole) Text(whole, style: TextStyles.heading, maxLines: 1),
       if (_item.taglines.firstOrNull case final String tagline when tagline.isNotEmpty)
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 1),
-      FactsLine(
-        facts: describeFacts(_item, version: widget.version, now: _now()),
+      SizedBox(
+        height: _smallLine,
+        child: FactsLine(
+          facts: describeFacts(_item, version: widget.version, now: _now(), isWaiting: widget.isWaiting),
+        ),
       ),
-      if (_credits.isNotEmpty) Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 1),
+      SizedBox(
+        height: _smallLine,
+        child: Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 1),
+      ),
     ];
+    final lineCount = lines.length > 3 ? 2 : 3;
     return SizedBox(
       height: DetailsHeading.height,
       child: Padding(
@@ -83,13 +97,20 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                 _inInset(_title()),
                 for (final line in lines) _inInset(Padding(padding: const EdgeInsets.only(top: 8), child: line)),
                 const SizedBox(height: 6),
-                if (hasAbout(_item))
-                  Story(
-                    text: _item.overview,
-                    lineCount: lines.length > 3 ? 2 : 3,
-                    focusNode: widget.focusNode,
-                    onSelect: () => openAbout(context, _item),
+                SizedBox(
+                  height: Story.heightFor(lineCount),
+                  child: Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: _hasStory
+                        ? Story(
+                            text: _item.overview,
+                            lineCount: lineCount,
+                            focusNode: widget.focusNode,
+                            onSelect: () => openAbout(context, _item),
+                          )
+                        : null,
                   ),
+                ),
               ],
             ),
           ),
@@ -102,6 +123,9 @@ class _DetailsHeadingState extends State<DetailsHeading> {
     padding: const EdgeInsets.symmetric(horizontal: Story.inset),
     child: child,
   );
+
+  /// A card may not know yet that there is one.
+  bool get _hasStory => widget.isWaiting ? _item.overview?.isNotEmpty ?? false : hasAbout(_item);
 
   /// Genres and who made it, in one line.
   String get _credits => [
@@ -140,8 +164,10 @@ class _DetailsHeadingState extends State<DetailsHeading> {
 
 const _lists = {BaseItemKind.boxSet, BaseItemKind.playlist};
 
-/// The facts under a title, leaving out whatever is unknown.
-List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItemDto? version}) {
+/// The facts under a title, leaving out whatever is unknown. While [isWaiting], [item] is what a card knows: that may be
+/// older, and in a row of what is new it counts the new episodes as if they were seasons. What comes with the rest
+/// follows at the end, so that nothing makes room for it.
+List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItemDto? version, bool isWaiting = false}) {
   final file = version ?? item;
   final video = item.isMissing
       ? null
@@ -153,16 +179,17 @@ List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItem
   return [
     if (item.episodeCode case final String code) ShortFact(code),
     if (_describeAge(item) case final String age) ShortFact(age),
-    if (item.type == BaseItemKind.series && item.childCount != null)
-      ShortFact(plural('season_count', item.childCount!)),
-    if (_lists.contains(item.type) && item.childCount != null) ShortFact(plural('items', item.childCount!)),
     if (runtime != null) ShortFact(formatRuntime(runtime)),
     if (item.officialRating case final String age when age.isNotEmpty) ShortFact(age),
     ?ShortFact.ofRating(item.communityRating),
     if (critics > 0) ShortFact(t('critics', {'percent': critics.round()})),
+    if (item.childCount case final int count when !isWaiting) ...[
+      if (item.type == BaseItemKind.series) ShortFact(plural('season_count', count)),
+      if (_lists.contains(item.type)) ShortFact(plural('items', count)),
+    ],
     if (video != null) ...[...formatPicture(video), if (file.video3DFormat != null) const ShortFact('3D')],
     if (item.isMissing) ShortFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
-    if (runtime != null && !item.isOutside)
+    if (runtime != null && !item.isOutside && !isWaiting)
       ShortFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
   ];
 }

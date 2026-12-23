@@ -79,6 +79,7 @@ class Playlists {
         playlistId: id,
         startIndex: start,
         limit: limit,
+        fields: cardFields,
         enableImageTypes: cardImages,
         imageTypeLimit: 1,
       );

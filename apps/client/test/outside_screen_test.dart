@@ -606,7 +606,7 @@ void main() {
 
     await ctx.press([down, select]);
 
-    expect(tester.widget<PersonScreen>(find.byType(PersonScreen)).personId, 'p1');
+    expect(tester.widget<PersonScreen>(find.byType(PersonScreen)).card.id, 'p1');
     await ctx.finish();
   });
 

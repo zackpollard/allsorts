@@ -19,10 +19,11 @@ It has to feel excellent: as quick as it can be made without anything that could
 
 - A press shows its effect in the next picture the screen draws. It never waits for the server, for a file or for a picture.
 - A page opens at once with what is known about it already, such as the title and picture of the card that was pressed, and fills up. Going back shows the page as it was left.
+- Until the server has told the rest, the name and the facts stand where they stay, and the picture behind them stays too. Nothing is said that a card may have wrong, such as the number of seasons or when a film ends. When it takes long, something turns where the buttons will be, and Back leads away. A press on OK does nothing before there is a button.
 - What a page asks for goes out together, and each part stands as soon as it is known. The slowest answer, such as similar titles, holds nothing else up, and a part that arrives later does not move what stands already.
 - Holding an arrow runs through rows, lists and the guide evenly, also the first time and while pictures load. The picture of a card that has been seen is there at once the next time.
 
-**Check:** hold right in a long row and down in a library with thousands of titles, and count the pictures the screen missed. Open a film, go back, and open it again. Do the same with every answer delayed by 200 ms: nothing takes longer to react, only to fill up. Open a series: its title, its Play button and the episodes of the season it is at are there after two answers, also when the similar titles take seconds.
+**Check:** hold right in a long row and down in a library with thousands of titles, and count the pictures the screen missed. Open a film, go back, and open it again. Do the same with every answer delayed by 200 ms: nothing takes longer to react, only to fill up. Open films, series, seasons, people and collections from the home screen, from a library and from a row of another page, with and without a tagline and with a short story: the name is there at once and does not move. With an answer that takes 3 seconds, something turns after half a second. With the server switched off, the message to try again takes the place of the page, and the page comes by itself when the server is back. Open a series: its title, its Play button and the episodes of the season it is at are there after two answers, also when the similar titles take seconds.
 
 ### SPD-3: starting something
 
