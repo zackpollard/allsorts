@@ -893,7 +893,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Play, pause, stop, next, previous, a jump by some seconds or to a place, and the speed do there what the keys of the remote do here. In a group they are for everyone (DEV-3).
 - What cannot be done is not offered. A channel and a recording that is running have no length. Songs, channels and groups have no other speed.
 - It is right within a second of any change, whoever made it. While something just plays on, the device counts by itself and is told nothing.
-- The picture is handed over as a file. Other programs learn neither the address of the server nor anything to sign in with, and neither gets into the log of the device.
+- The picture is handed over as a file. Other programs learn neither the address of the server nor anything to sign in with, and what is written down about the controls in the log of the device names neither.
 - Nothing stays there once playing ends, someone signs out, someone else takes over or the PIN is asked for. The same goes while the app is out of sight on a device that takes the player away then. Nothing can be started from there after that.
 - Of someone who watches without a note (PPL-8), it only shows that something plays.
 - A device without any of this, such as a Samsung TV, does nothing for it.

@@ -206,7 +206,8 @@ class ControlsLink {
         _followSoon();
       }
     } on Exception catch (error) {
-      _logger.debug('No picture for the media controls: $error');
+      // What it says would name the server.
+      _logger.debug('No picture for the media controls: ${error.runtimeType}');
     }
   }
 

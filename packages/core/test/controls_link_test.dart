@@ -251,12 +251,13 @@ void main() {
       final ctx = given([newSong(1, extra: _picture('one'))]);
       await ctx.play();
 
-      ctx.pictures['one']!.completeError(const ServerUnreachable(''));
+      ctx.pictures['one']!.completeError(const ServerUnreachable('address = media.home, port = 8096'));
       await pumpEventQueue();
 
       expect(ctx.shown.title.picture, isNull);
       expect(ctx.shown.status, PlayingStatus.playing);
       expect(ctx.logger.errors, isEmpty);
+      expect(ctx.logger.notes.last, 'No picture for the media controls: ServerUnreachable');
     });
   });
 
