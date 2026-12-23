@@ -411,7 +411,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A server can have several addresses. They belong to the server on this device, not to a person. Settings > Server shows them, says which one is in use, and adds and removes them. The last one stays. Signing in at another address of a server that is known adds that one.
 - An address is only taken when the same server answers there, by its ID. There is one for each host: another one for the same host takes the place of the first, and only when someone says so. So the client never goes from `https` to `http` on a host by itself.
 - With several addresses, no request goes to any of them before the server has said its ID there, at each start and each time the app comes back into view. All are asked side by side (`/System/Info/Public`, without the sign-in). The first that answers is used. One at home (no dots in the name, a name that is only used at home such as `.local` or `.lan`, or an address of a home network) may answer 0.3 seconds later than the others and still comes first. A server with one address is asked straight away, as ever.
-- When the address in use does not answer, the others are asked at once and the client goes on there without a word. Questions that were waiting for an answer are asked again there. What changes something is only sent again when the server cannot have heard it, which is when there was no connection. A question without an answer for 2 seconds is reason enough to look. An address that still answers within a second is not left, because the server may only be busy.
+- When the address in use does not answer, the others are asked at once and the client goes on there without a word. Questions that were waiting for an answer are asked again there. What changes something is only sent again when the server cannot have heard it, which is when there was no connection. Opening a channel is asked again as well. The server then counts two viewers of it, so when the first answer still comes, what it opened is given back (`/LiveStreams/Close`). A question without an answer for 2 seconds is reason enough to look. An address that still answers within a second is not left, because the server may only be busy.
 - Nobody is moved while the address in use answers, not even home. Someone who is outside gets back to the address at home at the next start, or when the app comes back into view.
 - A video, a song or a channel whose line breaks is opened at the new address, at the same place and in the same quality. If it only stops, that takes a second once the new address is known. What still plays from the old one is left alone. The line for events, pictures, books and picture subtitles follow as well. How good videos may be goes by where the server says that the client is, and that is asked again at each address.
 - When the server is gone altogether, a question fails as soon as it would with one address, or at most 2 seconds later when the other addresses say nothing.
@@ -801,11 +801,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ENV-6: larger texts and pictures
 
 - Everything on the screen is drawn in one of three sizes: normal, larger and largest. The choice belongs to the person and works at once.
-- Nothing is cut off in the largest size. Fewer cards stand beside each other, and large pictures make way for the words beside them.
+- Nothing is cut off in the largest size. Fewer cards stand beside each other, and large pictures make way for the words beside them. Buttons that do not fit beside the name of a list go below it.
 - The highlight stays on what it was on when the size changes.
 - Subtitles grow with everything else and break at the same words. They have a size of their own on top of that.
 
-**Check:** choose the largest size. Go through the home screen, a library, a page of a title, a season, the search, the guide, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off. Change to another person and back.
+**Check:** choose the largest size. Go through the home screen, a library, all films of a genre, a page of a title, a season, the search, the guide, the page of a series recording, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off. Change to another person and back.
 
 ### ENV-7: a typeface that is easier to read
 
