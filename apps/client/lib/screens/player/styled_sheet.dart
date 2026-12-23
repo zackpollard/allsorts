@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
@@ -65,13 +66,16 @@ class _Picture {
 
   bool _isOf(StyledSprite sprite) => identical(sprite.block, _block);
 
-  /// Whether the line has moved around its centre since.
-  bool isTurned(StyledSprite sprite) => _isOf(sprite) && _centerOf(sprite) != _center;
+  /// Whether the line has moved around its centre since. Sums are never quite exact.
+  bool isTurned(StyledSprite sprite) {
+    final (:x, :y) = _centerOf(sprite);
+    return _isOf(sprite) && max((x - _center.x).abs(), (y - _center.y).abs()) > 0.01;
+  }
 
   /// Whether the line still looks like this, wherever it is.
   bool looksLike(StyledSprite sprite, _Frame frame) =>
       _isOf(sprite) &&
-      _centerOf(sprite) == _center &&
+      !isTurned(sprite) &&
       sprite.detail == _detail &&
       frame.pixelsX == _frame.pixelsX &&
       frame.pixelsY == _frame.pixelsY;

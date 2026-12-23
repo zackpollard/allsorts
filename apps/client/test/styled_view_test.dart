@@ -194,22 +194,38 @@ void main() {
       expect((await sut.draw(8000))?.place, within(distance: 1, from: middle));
     });
 
-    test('keeps no more of a line than its window shows, such as a strip of many', () async {
-      var dots = 0;
-      ui.Image.onCreate = (image) => dots += image.width * image.height;
+    /// How large the pictures are that are made of lines, one after the other.
+    List<int> watchPictures(_Drawing sut, Iterable<int> moments) {
+      final sizes = <int>[];
+      ui.Image.onCreate = (image) => sizes.add(image.width * image.height);
       addTearDown(() => ui.Image.onCreate = null);
-      final recorder = ui.PictureRecorder();
+      for (final moment in moments) {
+        final recorder = ui.PictureRecorder();
+        sut.sheet
+          ..show(sut.stage.at(moment))
+          ..paint(Canvas(recorder), video: _screen, free: _screen, pixelRatio: 1);
+        recorder.endRecording().dispose();
+      }
+      ui.Image.onCreate = null;
+      return sizes;
+    }
+
+    test('keeps no more of a line than its window shows, such as a strip of many', () async {
       final sut = _Drawing([
         for (var i = 0; i < 50; i++) '$place{\\clip(0,${200 + i * 2},1280,${202 + i * 2})}$_block',
       ]);
 
-      sut.sheet
-        ..show(sut.stage.at(5000))
-        ..paint(Canvas(recorder), video: _screen, free: _screen, pixelRatio: 1);
-      recorder.endRecording().dispose();
+      final sizes = watchPictures(sut, [5000]);
 
-      expect(dots, inInclusiveRange(100 * 100, 100 * 100 * 3));
+      expect(sizes, hasLength(50));
+      expect(sizes, everyElement(lessThan(100 * 6)));
       expect((await sut.draw(5000))?.place, within(distance: 1, from: middle));
+    });
+
+    test('draws a line once while it moves and fades', () {
+      final sut = _Drawing([r'{\an5\move(100.1,100.3,900.7,500.9)\fad(500,500)}Hello']);
+
+      expect(watchPictures(sut, [for (var moment = 1100; moment < 10900; moment += 33) moment]), hasLength(1));
     });
 
     test('draws what is wider than any picture may be, such as news that run across', () async {
