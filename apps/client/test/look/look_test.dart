@@ -49,7 +49,8 @@ const _keys = {
 /// DESK=yes is a computer, with a window of SCREEN=1280x800. `screen:3440x1440` gives it another size, and `zoom:150`
 /// draws everything at 150 %. `zoom:+` and `zoom:-` press Ctrl with plus and minus.
 /// With DESK there is a mouse: `point:Some_text` or `point:640,400` moves it, `click`, `click:right` and `click:back` press
-/// it where it is, and `wheel:5` turns it down by five notches.
+/// it where it is, and `wheel:5` turns it down by five notches, `wheel:5:shift` with Shift held. `drag:640,400,900,400`
+/// presses it at the first place and takes it to the second, where `drop` lets go.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
@@ -137,11 +138,30 @@ void main() {
           };
           await tester.sendEventToBinding(mouse.down(mouse.location!, buttons: button));
           await tester.sendEventToBinding(mouse.up());
+        case 'drag':
+          final [fromX, fromY, toX, toY] = rest.first.split(',').map(double.parse).toList();
+          await tester.sendEventToBinding(mouse.hover(Offset(fromX, fromY)));
+          await tester.sendEventToBinding(mouse.down(Offset(fromX, fromY)));
+          for (var i = 1; i <= 10; i++) {
+            await tester.sendEventToBinding(
+              mouse.move(Offset(fromX + (toX - fromX) * i / 10, fromY + (toY - fromY) * i / 10)),
+            );
+            await wait(0.03);
+          }
+        case 'drop':
+          await tester.sendEventToBinding(mouse.up());
         case 'wheel':
           final notches = int.parse(rest.first);
+          final hasShift = rest.elementAtOrNull(1) == 'shift';
+          if (hasShift) {
+            await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          }
           for (var i = 0; i < notches.abs(); i++) {
             await tester.sendEventToBinding(mouse.scroll(Offset(0, 53.0 * notches.sign)));
             await wait(0.05);
+          }
+          if (hasShift) {
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
           }
         case 'back':
           await binding.handlePopRoute();
