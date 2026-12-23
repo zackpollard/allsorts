@@ -1219,7 +1219,7 @@ class Playback {
   }
 
   /// What the screen shows right now. Null when nothing plays, or the device does not say.
-  Future<VideoRangeType?> getShownRange() async => _session?.getShownRange();
+  Future<ShownRange?> getShownRange() async => _session?.getShownRange();
 
   /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the file itself.
   Future<void> _followRange(PlayerSession session) async {
@@ -1229,11 +1229,12 @@ class Playback {
 
     final shown = await session.getShownRange();
     if (session == _session) {
-      isInHdr.value = shown == null ? _plan?.method == PlayMethod.directPlay : shown != VideoRangeType.sdr;
+      isInHdr.value = shown == null ? _plan?.method == PlayMethod.directPlay : shown.range != VideoRangeType.sdr;
     }
   }
 
-  /// Has the video converted when it is in HDR but the screen is not. The server knows how to make that look right.
+  /// Has the video converted when it is in HDR but the screen is not. The server knows how to make that look right, and
+  /// so do some players.
   Future<void> _checkLook(PlayerSession session) async {
     final source = state.value.source;
     final isOpen = _look == _HdrLook.unknown || _look == _HdrLook.doubtful;
@@ -1247,9 +1248,10 @@ class Playback {
       return;
     }
 
-    if (shown != VideoRangeType.sdr) {
+    final isInHdr = shown != null && shown.range != VideoRangeType.sdr;
+    if (shown == null || isInHdr || shown.isConverted) {
       _look = _HdrLook.asMade;
-      if (shown != null) {
+      if (isInHdr) {
         _ranges.learn(source!, isBright: true);
       }
       return;

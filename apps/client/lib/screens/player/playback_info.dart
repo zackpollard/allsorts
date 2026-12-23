@@ -31,7 +31,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   late final Timer _refresh;
   late final Timer _looks;
   TranscodingInfo? _conversion;
-  VideoRangeType? _shownRange;
+  ShownRange? _shown;
   int? _measuredBitrate;
   bool _isAsking = false;
 
@@ -58,7 +58,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 
     _isAsking = true;
     final isAsMade = widget.playback.state.value.method == PlayMethod.directPlay;
-    final (conversion, shownRange) = await (
+    final (conversion, shown) = await (
       isAsMade ? Future<TranscodingInfo?>.value() : _extras.getConversion(),
       widget.playback.getShownRange(),
     ).wait;
@@ -66,7 +66,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     if (mounted) {
       setState(() {
         _conversion = conversion;
-        _shownRange = shownRange;
+        _shown = shown;
       });
     }
   }
@@ -96,12 +96,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
           mainAxisSize: MainAxisSize.min,
           spacing: 5,
           children: [
-            for (final (label, value) in describePlayback(
-              state,
-              conversion,
-              _shownRange,
-              measuredBitrate: _measuredBitrate,
-            ))
+            for (final (label, value) in describePlayback(state, conversion, _shown, measuredBitrate: _measuredBitrate))
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -127,7 +122,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 List<(String label, String value)> describePlayback(
   PlaybackState state,
   TranscodingInfo? conversion,
-  VideoRangeType? shownRange, {
+  ShownRange? shown, {
   int? measuredBitrate,
 }) {
   final source = state.source;
@@ -154,7 +149,7 @@ List<(String label, String value)> describePlayback(
         if ((isPictureKept ? measuredBitrate : null) ?? video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
     ),
-    (t('info_shown'), [shownRange?.value]),
+    (t('info_shown'), [shown?.range.value, if (shown?.isConverted ?? false) t('info_hdr_converted')]),
     (
       t('audio'),
       [

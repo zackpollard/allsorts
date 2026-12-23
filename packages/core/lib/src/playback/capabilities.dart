@@ -138,6 +138,4 @@ class PlaybackCapabilities {
     final passed when audioCodecs.contains(codec) => max(passed, maxAudioChannels),
     final passed => passed,
   };
-
-  bool get canShowHdr => video.any((support) => support.ranges.any((range) => range != VideoRangeType.sdr));
 }

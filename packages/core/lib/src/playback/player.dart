@@ -37,6 +37,10 @@ class PlayerReleased extends PlayerEvent {
   const PlayerReleased();
 }
 
+/// What the screen shows right now: a kind of HDR, or SDR. [isConverted] when the player made ordinary colours of a video
+/// in HDR by itself, so that it looks right on a screen without.
+typedef ShownRange = ({VideoRangeType range, bool isConverted});
+
 class PlayerException implements Exception {
   const PlayerException(this.reason, {this.isRefusal = false});
 
@@ -102,8 +106,8 @@ abstract interface class PlayerSession {
 
   Future<Duration> getPosition();
 
-  /// What the screen shows right now: a kind of HDR, or SDR. Null when the device does not say.
-  Future<VideoRangeType?> getShownRange();
+  /// Null when the device does not say what the screen shows.
+  Future<ShownRange?> getShownRange();
 
   Future<Arrival> getArrival();
 

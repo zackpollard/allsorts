@@ -102,6 +102,7 @@ class FakeSession implements PlayerSession {
   final sink = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
   Arrival arrival = unknownArrival;
+  ShownRange? shown;
   bool canSetSpeed = true;
   bool canClose = true;
 
@@ -139,7 +140,7 @@ class FakeSession implements PlayerSession {
   Future<Duration> getPosition() async => position;
 
   @override
-  Future<VideoRangeType?> getShownRange() async => null;
+  Future<ShownRange?> getShownRange() async => shown;
 
   @override
   Future<Arrival> getArrival() async => arrival;

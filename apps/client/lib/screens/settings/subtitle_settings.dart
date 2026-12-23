@@ -130,7 +130,7 @@ List<SettingRow> subtitleLookRows(
   bool haveOwnLook = false,
 }) => [
   if (!haveOwnLook) ..._ownLookRows(person),
-  if (capabilities.canShowHdr)
+  if (capabilities.hdr.isNotEmpty)
     SettingRow.choice(
       person.hdrBrightness,
       label: t('hdr_brightness'),

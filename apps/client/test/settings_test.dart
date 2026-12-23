@@ -389,6 +389,19 @@ void main() {
     });
   });
 
+  for (final (isHdr, answer) in const [(true, 'can be made darker'), (false, 'cannot')]) {
+    testWidgets('texts over HDR $answer on a TV ${isHdr ? 'with' : 'without'} HDR', (tester) async {
+      final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
+      ctx.platform.hdr = [if (isHdr) VideoRangeType.hdr10];
+      await ctx.start();
+
+      await ctx.openSettings('Subtitles');
+
+      expect(find.text('Brightness in HDR', skipOffstage: false), isHdr ? findsOneWidget : findsNothing);
+      await ctx.finish();
+    });
+  }
+
   group('about', () {
     setUp(() {
       LicenseRegistry.reset();

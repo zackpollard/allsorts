@@ -216,7 +216,7 @@ void main() {
         bitrate: 60000000,
         video: const {'Codec': 'vp9', 'VideoRange': 'HDR', 'VideoRangeType': 'HDR10'},
         ranges: ShownRanges(MemoryStore(), software: '1'),
-      )..player.shownRange = VideoRangeType.sdr;
+      )..player.shown = (range: VideoRangeType.sdr, isConverted: false);
       await context.sut.start(context.item);
       await context.advance(const Duration(seconds: 2));
       await context.advance(const Duration(seconds: 2));

@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:jellyfin_api/jellyfin_api.dart';
-
 import '../constants.dart';
 import 'capabilities.dart';
 import 'growing_list.dart';
@@ -306,7 +304,7 @@ class GrowingSession implements PlayerSession {
   Future<bool> selectAudio(int? Function(int count) find) => _requireInner().selectAudio(find);
 
   @override
-  Future<VideoRangeType?> getShownRange() async => _inner?.getShownRange();
+  Future<ShownRange?> getShownRange() async => _inner?.getShownRange();
 
   @override
   Future<Arrival> getArrival() async => await _inner?.getArrival() ?? unknownArrival;

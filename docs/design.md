@@ -82,7 +82,7 @@ Two things about Flutter that cost time to find: whatever asks for its route is 
 
 This is where TV clients fail, so it gets the most structure.
 
-1. **Know the device.** Nothing is listed per model. The app asks the device what it decodes and whether its screen shows HDR, each time it starts. See "What a Samsung TV says about itself".
+1. **Know the device.** Nothing is listed per model. The app asks the device what it decodes and whether its screen shows HDR, each time it starts. A platform whose answer can change later gives a new one, and everything asks for it again where it is needed. See "What a Samsung TV says about itself".
 2. **Ask the server.** The answers become a Jellyfin device profile. The server answers with direct play, remux or transcode.
 3. **Play.** One state machine owns the player. Every command carries a generation number, so a late callback from the previous video can never affect the current one.
 4. **Recover.** If direct play fails, step down to remux, then to transcode, keeping the position. The user sees one short message, not an error page.

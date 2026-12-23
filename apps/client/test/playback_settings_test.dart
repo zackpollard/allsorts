@@ -86,8 +86,13 @@ void main() {
         rates: [(above: 0, perSecond: 120), (above: 1920, perSecond: 60)],
       );
       expect(describeVideoSupport(hevc), 'Up to 3840 × 2160  ·  60 fps  ·  10 bits  ·  HDR');
-      final rows = describePlayback(const PlaybackState(), null, VideoRangeType.hdr10);
-      expect(rows, [('On screen', 'HDR10')]);
+      for (final (shown, words) in const [
+        ((range: VideoRangeType.hdr10, isConverted: false), 'HDR10'),
+        ((range: VideoRangeType.sdr, isConverted: false), 'SDR'),
+        ((range: VideoRangeType.sdr, isConverted: true), 'SDR  ·  This version shows HDR in normal brightness'),
+      ]) {
+        expect(describePlayback(const PlaybackState(), null, shown), [('On screen', words)]);
+      }
       await ctx.finish();
     });
 

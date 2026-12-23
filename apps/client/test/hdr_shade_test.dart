@@ -3,6 +3,7 @@ import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
@@ -34,14 +35,16 @@ Map<String, Object?> _newFilm({required bool isHdr}) => {
 };
 
 void main() {
-  Future<TestContext> play(WidgetTester tester, {required bool isHdr}) async {
+  Future<TestContext> play(WidgetTester tester, {required bool isHdr, ShownRange? shown}) async {
     final film = _newFilm(isHdr: isHdr);
     final ctx = TestContext(tester, {
       'POST /Items/night/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': film['MediaSources']},
     });
     await ctx.start();
     await ctx.play(film);
-    ctx.platform.player.sessions.last.position = const Duration(minutes: 1);
+    ctx.platform.player.sessions.last
+      ..position = const Duration(minutes: 1)
+      ..shown = shown;
     await ctx.settle();
     return ctx;
   }
@@ -85,10 +88,15 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('leaves everything as it is over an ordinary video', (tester) async {
-    final ctx = await play(tester, isHdr: false);
+  for (final (name, isHdr, shown) in const [
+    ('an ordinary video', false, null),
+    ('one in HDR that the player converts', true, (range: VideoRangeType.sdr, isConverted: true)),
+  ]) {
+    testWidgets('leaves everything as it is over $name', (tester) async {
+      final ctx = await play(tester, isHdr: isHdr, shown: shown);
 
-    expect((await brightestOf(ctx, title)).r, closeTo(Palette.text.r, 0.02));
-    await ctx.finish();
-  });
+      expect((await brightestOf(ctx, title)).r, closeTo(Palette.text.r, 0.02));
+      await ctx.finish();
+    });
+  }
 }

@@ -6,6 +6,9 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 
+const _hdr10 = (range: VideoRangeType.hdr10, isConverted: false);
+const _sdr = (range: VideoRangeType.sdr, isConverted: false);
+const _converted = (range: VideoRangeType.sdr, isConverted: true);
 const _minute = Duration(minutes: 1);
 const _length = Duration(minutes: 90);
 
@@ -111,7 +114,7 @@ class FakeSession implements PlayerSession {
   Future<Duration> getPosition() async => await holdPosition?.future ?? position;
 
   @override
-  Future<VideoRangeType?> getShownRange() async => _player.shownRange;
+  Future<ShownRange?> getShownRange() async => _player.shown;
 
   @override
   Future<Arrival> getArrival() async => arrival;
@@ -158,7 +161,7 @@ class FakePlayer implements VideoPlayer {
   bool? isGrowing;
   double? aspectRatio;
   PictureShape shape = PictureShape.fit;
-  VideoRangeType? shownRange;
+  ShownRange? shown;
 
   FakeSession get current => sessions.last;
 
@@ -663,7 +666,7 @@ void main() {
     setUp(() => store = MemoryStore());
 
     TestContext given({
-      VideoRangeType? shown,
+      ShownRange? shown,
       Map<String, Object?> video = vp9,
       String software = '1',
       bool isDirect = true,
@@ -671,7 +674,7 @@ void main() {
       video: video,
       isDirect: isDirect,
       ranges: ShownRanges(store, software: software),
-    )..player.shownRange = shown;
+    )..player.shown = shown;
 
     /// Long enough for the screen to be asked twice.
     Future<void> watch(TestContext ctx) async {
@@ -680,7 +683,7 @@ void main() {
     }
 
     test('is converted from where it was when the screen shows it without HDR', () async {
-      final ctx = given(shown: VideoRangeType.sdr);
+      final ctx = given(shown: _sdr);
       await ctx.sut.start(ctx.item, from: _minute);
 
       await watch(ctx);
@@ -693,9 +696,10 @@ void main() {
     });
 
     for (final (name, shown, video) in [
-      ('the screen shows it as it was made', VideoRangeType.hdr10, vp9),
+      ('the screen shows it as it was made', _hdr10, vp9),
       ('the device does not say what it shows', null, vp9),
-      ('it has no HDR', VideoRangeType.sdr, {'Codec': 'vp9', 'VideoRange': 'SDR', 'VideoRangeType': 'SDR'}),
+      ('the player converts it by itself', _converted, vp9),
+      ('it has no HDR', _sdr, {'Codec': 'vp9', 'VideoRange': 'SDR', 'VideoRangeType': 'SDR'}),
     ]) {
       test('stays as it is when $name', () async {
         final ctx = given(shown: shown, video: video);
@@ -708,23 +712,32 @@ void main() {
       });
     }
 
+    test('is not remembered as bright, nor as pale, when the player converts it by itself', () async {
+      final ctx = given(shown: _converted);
+      await ctx.sut.start(ctx.item);
+
+      await watch(ctx);
+
+      expect(store.values, isEmpty);
+    });
+
     test('is converted at once the next time', () async {
-      final first = given(shown: VideoRangeType.sdr);
+      final first = given(shown: _sdr);
       await first.sut.start(first.item);
       await watch(first);
 
-      final ctx = given(shown: VideoRangeType.sdr);
+      final ctx = given(shown: _sdr);
       await ctx.sut.start(ctx.item);
 
       expect(ctx.player.sessions.single.isConverted, isTrue);
     });
 
     test('is tried again after an update of the device', () async {
-      final first = given(shown: VideoRangeType.sdr);
+      final first = given(shown: _sdr);
       await first.sut.start(first.item);
       await watch(first);
 
-      final ctx = given(shown: VideoRangeType.hdr10, software: '2');
+      final ctx = given(shown: _hdr10, software: '2');
       await ctx.sut.start(ctx.item);
       await watch(ctx);
 
@@ -732,7 +745,7 @@ void main() {
     });
 
     test('plays without HDR when the server cannot convert it', () async {
-      final ctx = given(shown: VideoRangeType.sdr);
+      final ctx = given(shown: _sdr);
       ctx.server.answers['POST /Items/item1/PlaybackInfo'] = Sequence([
         ctx.server.answers['POST /Items/item1/PlaybackInfo'],
         {'MediaSources': <Object?>[], 'ErrorCode': 'NoCompatibleStream'},
@@ -749,7 +762,7 @@ void main() {
     });
 
     test('plays without HDR when the player refuses what the server made of it', () async {
-      final ctx = given(shown: VideoRangeType.sdr);
+      final ctx = given(shown: _sdr);
       await ctx.sut.start(ctx.item);
       ctx.player.failures.add('Not supported format');
 
@@ -801,7 +814,7 @@ void main() {
         ),
       ]) {
         test(name, () async {
-          final ctx = given(shown: VideoRangeType.sdr);
+          final ctx = given(shown: _sdr);
           await ctx.sut.start(ctx.item);
 
           await begin(ctx);
@@ -812,10 +825,10 @@ void main() {
       }
 
       test('when the screen takes a moment to change', () async {
-        final ctx = given(shown: VideoRangeType.sdr);
+        final ctx = given(shown: _sdr);
         await ctx.sut.start(ctx.item);
         await ctx.advance(still);
-        ctx.player.shownRange = VideoRangeType.hdr10;
+        ctx.player.shown = _hdr10;
 
         await watch(ctx);
 
@@ -825,7 +838,7 @@ void main() {
     });
 
     group('brightens the screen', () {
-      Future<TestContext> play({VideoRangeType? shown, bool isDirect = true, Map<String, Object?> video = vp9}) async {
+      Future<TestContext> play({ShownRange? shown, bool isDirect = true, Map<String, Object?> video = vp9}) async {
         final ctx = given(shown: shown, isDirect: isDirect, video: video);
         await ctx.sut.start(ctx.item);
         expect(ctx.sut.isInHdr.value, isFalse, reason: 'nothing was seen yet');
@@ -834,8 +847,9 @@ void main() {
       }
 
       for (final (name, shown, isDirect, isBright) in [
-        ('when the device says so', VideoRangeType.hlg, false, true),
-        ('not when the device shows ordinary colours', VideoRangeType.sdr, true, false),
+        ('when the device says so', (range: VideoRangeType.hlg, isConverted: false), false, true),
+        ('not when the device shows ordinary colours', _sdr, true, false),
+        ('not when the player converts it by itself', _converted, true, false),
         ('when the device says nothing and plays the file itself', null, true, true),
         ('not when the device says nothing and the server may have converted it', null, false, false),
       ]) {
@@ -853,7 +867,7 @@ void main() {
       });
 
       test('also while paused, until the player is closed', () async {
-        final ctx = await play(shown: VideoRangeType.hdr10);
+        final ctx = await play(shown: _hdr10);
         await ctx.sut.pause();
         await ctx.advance(_minute, isMoving: false);
         expect(ctx.sut.isInHdr.value, isTrue);
@@ -866,7 +880,7 @@ void main() {
 
     for (final (what, isCopied) in [('is converted', true), ('stays as it is', false)]) {
       test('$what when the server ${isCopied ? 'only repackaged' : 'already converted'} it', () async {
-        final ctx = given(shown: VideoRangeType.sdr, isDirect: false);
+        final ctx = given(shown: _sdr, isDirect: false);
         ctx.server.answers['GET /Sessions'] = [
           {
             'TranscodingInfo': {'IsVideoDirect': isCopied},
@@ -882,7 +896,7 @@ void main() {
     }
 
     test('is checked again at another quality', () async {
-      final ctx = given(shown: VideoRangeType.sdr, isDirect: false);
+      final ctx = given(shown: _sdr, isDirect: false);
       ctx.server.answers['GET /Sessions'] = [
         {
           'TranscodingInfo': {'IsVideoDirect': false},
@@ -904,7 +918,7 @@ void main() {
     });
 
     test('goes back to how it was made when the server is too slow to convert it, and stays so', () async {
-      final ctx = given(shown: VideoRangeType.sdr);
+      final ctx = given(shown: _sdr);
       await ctx.sut.start(ctx.item);
       await watch(ctx);
 
@@ -2506,7 +2520,7 @@ void main() {
         ranges: ShownRanges(MemoryStore(), software: '1'),
         video: const {'Codec': 'h264', 'VideoRange': 'HDR', 'VideoRangeType': 'HDR10'},
       );
-      ctx.player.shownRange = VideoRangeType.sdr;
+      ctx.player.shown = _sdr;
       await ctx.sut.start(ctx.item);
 
       await ctx.sut.selectDelivery(Delivery.original);

@@ -389,6 +389,7 @@
   "info_flags": "Marked as",
   "info_forced": "Forced",
   "info_frame_rate": "Frames per second",
+  "info_hdr_converted": "This version shows HDR in normal brightness",
   "info_hearing_impaired": "For the hard of hearing",
   "info_incoming": "Coming in",
   "info_interlaced": "Interlaced",

@@ -243,8 +243,10 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-8: what this device can play
 
 - The client asks the device itself which video, sizes, frame rates, sound and HDR it plays. There is no list per model. Where a device does not answer, the client goes by what every device of its kind plays, and asks the server for the rest.
+- That can change while the client runs, when a receiver is switched on or a window moves to another screen. The next video goes by what is true then, and the one that plays is left alone.
+- Sound that a receiver decodes is known apart from sound the device decodes, with the channels each of them takes.
 - What is known to be true of all devices of a platform, and cannot be asked for, stands in one place in that platform's code, with the reason.
-- A video in HDR plays untouched where the screen shows it as HDR, and is converted to ordinary colours where not. Dolby Vision plays as HDR10 or HLG where the file has one of them inside. Dolby Vision without either is converted.
+- A video in HDR plays untouched where the screen shows it as HDR, and is converted to ordinary colours where not: by the player where that looks right, which spares the server, and otherwise by the server. The playback information says when the player did. Dolby Vision plays as HDR10 or HLG where the file has one of them inside. Dolby Vision without either is converted.
 - A device may say it plays a video and then show its HDR in pale colours. Where the device can say what it is showing, the client checks once a second of video was seen, and once more after another second, because a screen can take a moment to change. Then it has the video converted from the same place. After two such titles it no longer tries that kind of file, until the software of the device or the app changes.
 - A server that cannot convert such a video, or not fast enough, is not asked again for it: pale colours are better than a picture that stands still.
 - Only what does not fit is converted: the sound alone, or the packaging alone, where that is enough.
