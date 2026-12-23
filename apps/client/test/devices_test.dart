@@ -268,6 +268,17 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('obey the letters of a keyboard', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+
+      await ctx.press([LogicalKeyboardKey.space]);
+      await ctx.press([LogicalKeyboardKey.keyL]);
+
+      expect(ordersTo(ctx), ['Pause', 'Seek']);
+      await ctx.finish();
+    });
+
     testWidgets('leave out what the device cannot do', (tester) async {
       final ctx = await newContext(tester);
       await control(ctx, commands: const []);

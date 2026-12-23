@@ -1,0 +1,169 @@
+import 'package:client/components/desk_text.dart';
+import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/search_view.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+import 'music_server.dart';
+
+const _window = Size(1280, 800);
+const _space = LogicalKeyboardKey.space;
+const _k = LogicalKeyboardKey.keyK;
+const _j = LogicalKeyboardKey.keyJ;
+const _l = LogicalKeyboardKey.keyL;
+const _m = LogicalKeyboardKey.keyM;
+const _f = LogicalKeyboardKey.keyF;
+const _ctrl = LogicalKeyboardKey.controlLeft;
+
+void main() {
+  PlaybackPhase phaseOf(TestContext ctx) => ctx.session.player.playback.state.value.phase;
+
+  List<String> logOf(TestContext ctx) => ctx.platform.player.sessions.last.log;
+
+  /// On the page of a film, with a song playing behind it.
+  Future<TestContext> startWithSong(WidgetTester tester) async {
+    final ctx = TestContext(tester, songAnswers);
+    await ctx.start(window: _window);
+    await ctx.playSongs(1);
+    await ctx.back();
+    return ctx;
+  }
+
+  for (final (name, window) in [('at a desk', _window), ('at a TV with a keyboard', null)]) {
+    testWidgets('a video is paused and moved with letters $name', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: window);
+      await ctx.play(newFilm(1), from: const Duration(minutes: 10));
+
+      await ctx.press([_space]);
+      expect(phaseOf(ctx), PlaybackPhase.paused);
+      await ctx.press([_k]);
+      expect(phaseOf(ctx), PlaybackPhase.playing);
+      await ctx.press([_l]);
+      await ctx.settle(const Duration(seconds: 3));
+      final ahead = int.parse(logOf(ctx).last.split(' ').last);
+      expect(ahead, greaterThan(600));
+      await ctx.press([_j, _j]);
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(int.parse(logOf(ctx).last.split(' ').last), lessThan(ahead));
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('a menu over the video leaves Space to it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: _window);
+    await ctx.play(newFilm(1));
+    await ctx.press([down, enterKey]);
+    expect(ModalRoute.of(tester.element(find.byType(PlayerScreen)))!.isCurrent, isFalse);
+
+    await ctx.press([_space]);
+
+    expect(phaseOf(ctx), PlaybackPhase.paused);
+    await ctx.finish();
+  });
+
+  testWidgets('letters are for the music, and never start what is highlighted', (tester) async {
+    final ctx = await startWithSong(tester);
+    await ctx.press([down]);
+
+    await ctx.press([_space]);
+    expect(phaseOf(ctx), PlaybackPhase.paused);
+    expect(ctx.session.music.song.value?.id, 's1');
+    await ctx.press([_k]);
+    expect(phaseOf(ctx), PlaybackPhase.playing);
+    await ctx.press([_l]);
+
+    expect(logOf(ctx).last, startsWith('seek'));
+    expect(find.byType(DetailsScreen), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('M turns the sound off and on, and says so for a moment', (tester) async {
+    final ctx = await startWithSong(tester);
+
+    await ctx.press([_m]);
+    expect(logOf(ctx).last, 'volume 0.00');
+    expect(find.text('Sound is off'), findsOneWidget);
+    await ctx.press([_m]);
+    expect(logOf(ctx).last, 'volume 1.00');
+    expect(find.text('Volume 100%'), findsOneWidget);
+    expect(find.text('Sound is off'), findsNothing);
+    await ctx.settle(const Duration(seconds: 2));
+
+    expect(find.text('Volume 100%'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('with nothing on they do nothing', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: _window);
+
+    for (final key in [_space, _k, _j, _l, _m]) {
+      expect(await tester.sendKeyEvent(key), isFalse, reason: '$key');
+    }
+
+    await ctx.settle();
+    expect(ctx.platform.player.sessions, isEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('someone typing gets all of the letters', (tester) async {
+    final ctx = await startWithSong(tester);
+    await ctx.chord(_ctrl, _f);
+    await ctx.press([up, enterKey]);
+    final field = DeskText.inUse!;
+
+    await ctx.type('jk lmf');
+
+    expect(field.textEditingValue.text, 'jk lmf');
+    expect(phaseOf(ctx), PlaybackPhase.playing);
+    expect(ctx.session.player.playback.volume.value.isMuted, isFalse);
+    expect(ctx.platform.fullScreen!.isOn.value, isFalse);
+    await ctx.finish();
+  });
+
+  group('Ctrl and F', () {
+    testWidgets('opens the search from any page', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: _window);
+      await ctx.press([down, enterKey]);
+      expect(find.byType(DetailsScreen), findsOneWidget);
+
+      await ctx.chord(_ctrl, _f);
+
+      expect(find.byType(DetailsScreen), findsNothing);
+      expect(find.byType(SearchView), findsOneWidget);
+      expect(ctx.platform.fullScreen!.isOn.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves a video alone', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: _window);
+      await ctx.play(newFilm(1));
+
+      await ctx.chord(_ctrl, _f);
+
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(find.byType(SearchView, skipOffstage: false), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('does nothing while nobody is signed in', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(isSignedIn: false, window: _window);
+
+      await ctx.chord(_ctrl, _f);
+      await ctx.press([_m]);
+
+      expect(tester.takeException(), isNull);
+      await ctx.finish();
+    });
+  });
+}

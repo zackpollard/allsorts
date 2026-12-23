@@ -106,8 +106,6 @@ class RemoteCommands {
     GeneralCommandType.playTrailers,
   ];
 
-  static const _volumeStep = 5;
-
   final JellyfinClient _client;
   final ServerEvents _events;
   final QueuePlayer _player;
@@ -300,9 +298,9 @@ class RemoteCommands {
       case GeneralCommandType.playTrailers:
         await _playTrailers(read('ItemId'));
       case GeneralCommandType.volumeUp:
-        await _setLevel(_playback.volume.value.level + _volumeStep);
+        await _setLevel(_playback.volume.value.level + volumeStep);
       case GeneralCommandType.volumeDown:
-        await _setLevel(_playback.volume.value.level - _volumeStep);
+        await _setLevel(_playback.volume.value.level - volumeStep);
       case GeneralCommandType.setVolume:
         await _setLevel(int.tryParse(read('Volume')) ?? _playback.volume.value.level);
       case GeneralCommandType.mute:
@@ -338,18 +336,16 @@ class RemoteCommands {
   /// Never in front of a video: whoever is browsing on the phone may not be the one watching. Nor in place of
   /// what was asked to play since.
   Future<void> _show(String itemId) async {
-    if (itemId.isEmpty || _isShowingVideo) {
+    if (itemId.isEmpty || _player.hasVideo) {
       return;
     }
 
     final wish = (++_pages, _player.asked.value);
     final item = await _library.getItem(itemId);
-    if (wish == (_pages, _player.asked.value) && !_isShowingVideo) {
+    if (wish == (_pages, _player.asked.value) && !_player.hasVideo) {
       _screen?.show(item);
     }
   }
-
-  bool get _isShowingVideo => !_player.isIdle && _player.state.value.item?.mediaType != MediaType.audio;
 
   void _tell({required String title, required String text, required int milliseconds}) {
     if (text.isEmpty && title.isEmpty) {

@@ -26,8 +26,9 @@ Map<String, Object?> newItem(String id, {String type = 'Episode'}) => {
 };
 
 class TestContext {
-  TestContext({String type = 'Episode', MemoryStore? personStore, ServerRoute? route})
-    : personStore = personStore ?? MemoryStore() {
+  TestContext({String type = 'Episode', MemoryStore? personStore, DevicePreferences? device, ServerRoute? route})
+    : personStore = personStore ?? MemoryStore(),
+      device = device ?? DevicePreferences(MemoryStore()) {
     for (final id in ['e1', 'e2', 'e3']) {
       server.answers['GET /Items/$id'] = newItem(id, type: type);
       server.answers['POST /Items/$id/PlaybackInfo'] = {
@@ -42,8 +43,8 @@ class TestContext {
       library: library,
       extras: VideoExtras(client: client, logger: logger),
       profile: profile,
-      connection: Connection(client: client, device: device, logger: logger, now: () => now),
-      device: device,
+      connection: Connection(client: client, device: this.device, logger: logger, now: () => now),
+      device: this.device,
       person: person,
       logger: logger,
       now: () => now,
@@ -72,7 +73,7 @@ class TestContext {
   final MemoryStore personStore;
   late final person = PersonPreferences(personStore, 'p');
   late final library = Library(client: server.client(), logger: logger);
-  final device = DevicePreferences(MemoryStore());
+  final DevicePreferences device;
   late final profile = Profile(client: server.client(), logger: logger);
   late final QueuePlayer sut;
   var now = DateTime(2026);

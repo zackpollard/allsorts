@@ -139,10 +139,7 @@ class _RequestsPageState extends State<RequestsPage> {
     }
   }
 
-  void _openDiscover() {
-    Navigator.of(context).popUntil((route) => route.isFirst);
-    _session.places.add(Place.discover);
-  }
+  void _openDiscover() => _session.goTo(Place.discover, Navigator.of(context));
 
   Future<List<String>> _describeRights() async {
     final me = _seerr.person!;

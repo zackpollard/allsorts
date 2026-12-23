@@ -1067,9 +1067,14 @@ class Playback {
   }
 
   Future<void> setVolume(PlaybackVolume next) async {
-    volume.value = next;
-    await _applyVolume();
+    await turnVolume(next);
     _reportProgress();
+  }
+
+  /// Leaves it to [setVolume] to tell the server where it ends.
+  Future<void> turnVolume(PlaybackVolume next) {
+    volume.value = next;
+    return _applyVolume();
   }
 
   /// How far to turn down what plays now, so that it is as loud as everything else.

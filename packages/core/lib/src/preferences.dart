@@ -103,6 +103,7 @@ class DevicePreferences {
       ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
       zoom = Setting.zoom(store, 'zoom'),
+      volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: true),
       timeZone = Setting.text(store, 'time_zone'),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
@@ -140,6 +141,9 @@ class DevicePreferences {
 
   /// How large everything is drawn at a desk, where it depends on the screen.
   final Setting<int> zoom;
+
+  /// How loud this app plays, see [QueuePlayer.setLevel].
+  final Setting<int> volume;
 
   /// Whether several people are asked who is watching each time the app starts.
   final Setting<bool> isAskingWho;

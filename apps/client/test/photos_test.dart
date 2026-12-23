@@ -688,6 +688,16 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is paused with Space on a keyboard', (tester) async {
+      final ctx = await startShow(tester);
+
+      await ctx.press([LogicalKeyboardKey.space]);
+      await watch(ctx, const Duration(seconds: 12));
+
+      expect(shown(tester), 'Photo 1');
+      await ctx.finish();
+    });
+
     testWidgets('keeps the screensaver away until it is paused', (tester) async {
       final ctx = await startShow(tester, server: PhotoServer(photos: 3));
       ctx.services.preferences.screensaverMinutes.value = 1;

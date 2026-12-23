@@ -421,8 +421,14 @@ class Session {
   /// What playing changed, for [SessionHost] to pass on to the library once no video hides the pages.
   final changes = StreamController<LibraryChange>.broadcast();
 
-  /// Parts of the first screen that someone asked for from elsewhere.
+  /// Parts of the first screen that someone asked for from elsewhere, see [goTo].
   final places = StreamController<Place>.broadcast();
+
+  /// Goes to a part of the first screen, wherever in [navigator] someone is.
+  void goTo(Place place, NavigatorState navigator) {
+    navigator.popUntil((route) => route.isFirst);
+    places.add(place);
+  }
 
   late final liveTv = LiveTv(
     client: client,

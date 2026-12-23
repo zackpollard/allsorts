@@ -155,6 +155,15 @@ void main() {
     expect(ctx.server.requests.where((request) => request.method == 'POST'), isEmpty);
   });
 
+  test('is as much quieter as everything else here', () async {
+    final ctx = TestContext()..queue.setLevel(40);
+    addTearDown(ctx.queue.close);
+
+    await ctx.show('page', 'series');
+
+    expect(ctx.player.current.log.last, 'volume 0.20');
+  });
+
   test('goes on between pages of the same title', () async {
     final ctx = TestContext();
     await ctx.show('series page', 'series');

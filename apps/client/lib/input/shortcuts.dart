@@ -1,8 +1,11 @@
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../components/desk_text.dart';
+import '../components/volume.dart';
 import '../platform/platform.dart';
+import '../scope.dart';
 import 'back.dart';
 
 /// Whether a key that goes down now belongs to a shortcut, and not to what has focus. With Alt, a key can also type
@@ -18,9 +21,19 @@ bool isShortcut(KeyEvent event) {
 
 /// What keys do on every page, unless what has focus uses them itself.
 class ShortcutHost extends StatefulWidget {
-  const ShortcutHost({super.key, required this.platform, required this.child});
+  const ShortcutHost({
+    super.key,
+    required this.services,
+    required this.session,
+    required this.navigator,
+    required this.child,
+  });
 
-  final ClientPlatform platform;
+  final Services services;
+
+  /// Null while nobody is signed in.
+  final Session? session;
+  final GlobalKey<NavigatorState> navigator;
   final Widget child;
 
   @override
@@ -47,23 +60,41 @@ class _ShortcutHostState extends State<ShortcutHost> {
     return action == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
-  /// As in a browser.
+  /// As in a browser, and in the server's own page there.
   VoidCallback? _findAction(KeyDownEvent event) {
     final keyboard = HardwareKeyboard.instance;
-    final fullScreen = widget.platform.fullScreen;
+    final platform = widget.services.platform;
+    final fullScreen = platform.fullScreen;
     return switch (event.logicalKey) {
       LogicalKeyboardKey.escape when fullScreen?.isOn.value ?? false => fullScreen!.toggle,
       LogicalKeyboardKey.escape => goBack,
       // A TV answers its own key for this, and sends that along too.
-      LogicalKeyboardKey.browserBack when widget.platform.isAtDesk => goBack,
+      LogicalKeyboardKey.browserBack when platform.isAtDesk => goBack,
       LogicalKeyboardKey.arrowLeft when keyboard.isAltPressed => goBack,
       LogicalKeyboardKey.bracketLeft when keyboard.isMetaPressed => goBack,
-      _ when isShortcut(event) => null,
       LogicalKeyboardKey.f11 => fullScreen?.toggle,
-      LogicalKeyboardKey.keyF when DeskText.inUse == null => fullScreen?.toggle,
+      _ when DeskText.inUse != null => null,
+      LogicalKeyboardKey.keyF when keyboard.isControlPressed || keyboard.isMetaPressed => _search,
+      _ when isShortcut(event) => null,
+      LogicalKeyboardKey.keyF => fullScreen?.toggle,
+      LogicalKeyboardKey.keyM => _mute,
       _ => null,
     };
   }
+
+  /// Nothing over a video, which someone is watching.
+  VoidCallback? get _search => switch (widget.session) {
+    final Session session when !session.player.hasVideo => () => session.goTo(
+      Place.search,
+      widget.navigator.currentState!,
+    ),
+    _ => null,
+  };
+
+  VoidCallback? get _mute => switch (widget.session?.player) {
+    final QueuePlayer player when !player.isIdle => () => toggleMute(widget.services, player),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) => widget.child;

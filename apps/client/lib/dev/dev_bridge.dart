@@ -231,10 +231,8 @@ class DevBridge {
   }
 
   void _go(Place place) {
-    final session = SessionScope.of(_front);
-    Navigator.of(_front).popUntil((route) => route.isFirst);
     _begin();
-    session.places.add(place);
+    SessionScope.of(_front).goTo(place, Navigator.of(_front));
   }
 
   LogicalKeyboardKey _find(String key) => _keys[key] ?? (throw ArgumentError.value(key, 'key', 'Not on the remote'));

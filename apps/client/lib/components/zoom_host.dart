@@ -91,7 +91,7 @@ class _ZoomHostState extends State<ZoomHost> {
   void _apply(_Change change) {
     final level = widget.level.value = change(_room, widget.level.value);
     _services.toasts.show(
-      Toast(t('percent', {'number': level}), icon: AppIcons.textSize, subject: 'zoom', duration: zoomSignDuration),
+      Toast(t('percent', {'number': level}), icon: AppIcons.textSize, subject: 'zoom', duration: signDuration),
     );
   }
 

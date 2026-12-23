@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/desk_text.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
+import '../../components/volume.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -166,8 +167,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
       return;
     }
 
-    _navigator.popUntil((route) => route.isFirst);
-    _session.places.add(place);
+    _session.goTo(place, _navigator);
   }
 
   @override
@@ -216,13 +216,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   }
 
   @override
-  void showVolume(PlaybackVolume volume) => _toasts.show(
-    Toast(
-      volume.isMuted ? t('volume_muted') : t('volume_level', {'level': volume.level}),
-      icon: volume.isMuted ? AppIcons.muted : AppIcons.volume,
-      subject: 'volume',
-    ),
-  );
+  void showVolume(PlaybackVolume volume) => _toasts.show(newVolumeToast(volume));
 
   @override
   void explain(RemoteProblem problem) => _toasts.show(
