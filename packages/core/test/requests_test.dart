@@ -379,6 +379,24 @@ void main() {
       expect(server.to('/Items').first.uri.queryParameters['includeItemTypes'], 'Movie');
     });
 
+    test('is looked for in the library while the service is asked about it', () async {
+      final held = Completer<Object?>();
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/movie/2': held,
+        'GET /Items': {
+          'Items': [newOurs('ours', 2)],
+        },
+      });
+
+      final title = sut.getTitle(newOutside(2));
+      await pumpEventQueue();
+      expect(server.to('/Items'), hasLength(1));
+
+      held.complete(newTitle(2));
+      expect((await title).inLibrary?.id, 'ours');
+      expect(server.to('/Items'), hasLength(1));
+    });
+
     test('that nobody has is not in the library', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({'GET /api/v1/movie/2': newTitle(2)});
 
@@ -459,6 +477,17 @@ void main() {
 
       expect(person.id, 'p');
       expect(server.asked, isEmpty);
+    });
+
+    test('is one of ours also while the service is away', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        'GET /Items': {
+          'Items': [newOurs('p', 6384, type: 'Person')],
+        },
+        'GET /api/v1/person/6384': const ServerUnreachable(''),
+      });
+
+      expect((await sut.getPerson(newOutside(6384, kind: OutsideKind.person))).id, 'p');
     });
 
     test('is asked for otherwise', () async {

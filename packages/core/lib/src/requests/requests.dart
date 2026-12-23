@@ -198,10 +198,11 @@ class Requests {
     );
   }
 
-  /// With our own item for it, which Seerr may not know.
+  /// With our own item for it, which Seerr may not know. A card has the name already, so our server is asked beside it.
   Future<OutsideTitle> getTitle(BaseItemDto item) async {
+    final asked = {if (item.name case final name?) name: _findByName(name, item)..ignore()};
     final title = await _getTitle(item.outside!);
-    return title.foundAs(await findInLibrary(title.item));
+    return title.foundAs(await findInLibrary(title.item, asked: asked));
   }
 
   Future<OutsideTitle> _getTitle(OutsideRef title) {
@@ -221,29 +222,36 @@ class Requests {
   }
 
   /// Someone from a cast. One of ours when the library has them: their page then takes the place of this one.
-  Future<BaseItemDto> getPerson(BaseItemDto person) async =>
-      await findInLibrary(person) ??
-      await _connection.run((service) => service.getPerson(person.outside!.number, language: language()));
+  Future<BaseItemDto> getPerson(BaseItemDto person) async {
+    final outside = _connection.run((service) => service.getPerson(person.outside!.number, language: language()))
+      ..ignore();
+    return await findInLibrary(person) ?? await outside;
+  }
 
-  /// Our own item for a title or person from outside, if this person can see it.
-  Future<BaseItemDto?> findInLibrary(BaseItemDto item) async {
+  /// Our own item for a title or person from outside, if this person can see it. Names that were [asked] for already are
+  /// not asked for again.
+  Future<BaseItemDto?> findInLibrary(BaseItemDto item, {Map<String, Future<BaseItemDto?>> asked = const {}}) async {
     // Our server may have it under the name from where it was made.
     for (final name in {?item.name, ?item.originalTitle}) {
-      final found = await _client.library.getItems(
-        searchTerm: name,
-        recursive: true,
-        includeItemTypes: [item.type!],
-        fields: const [...cardFields, ItemFields.providerIds],
-        enableImageTypes: cardImages,
-        imageTypeLimit: 1,
-        limit: searchLimit,
-        enableTotalRecordCount: false,
-      );
-      if (found.items.where((ours) => ours.tmdbNumber == item.outside!.number).firstOrNull case final ours?) {
+      if (await (asked[name] ?? _findByName(name, item)) case final ours?) {
         return ours;
       }
     }
     return null;
+  }
+
+  Future<BaseItemDto?> _findByName(String name, BaseItemDto item) async {
+    final found = await _client.library.getItems(
+      searchTerm: name,
+      recursive: true,
+      includeItemTypes: [item.type!],
+      fields: const [...cardFields, ItemFields.providerIds],
+      enableImageTypes: cardImages,
+      imageTypeLimit: 1,
+      limit: searchLimit,
+      enableTotalRecordCount: false,
+    );
+    return found.items.where((ours) => ours.tmdbNumber == item.outside!.number).firstOrNull;
   }
 
   /// What is not in the library around a film, series, person or collection, also one from outside.
