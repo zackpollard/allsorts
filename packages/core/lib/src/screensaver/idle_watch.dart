@@ -4,10 +4,16 @@ import '../observable.dart';
 
 /// Notices when nobody has touched the remote for a while.
 class IdleWatch {
-  IdleWatch({required Duration? Function() limit, void Function()? onFree}) : _limit = limit, _onFree = onFree;
+  IdleWatch({required Duration? Function() limit, bool Function()? canRest, void Function()? onFree})
+    : _limit = limit,
+      _canRest = canRest,
+      _onFree = onFree;
 
   /// How long is too long. Null for never.
   final Duration? Function() _limit;
+
+  /// Whether anything happens at all when nobody is there. That is looked at with every [touch].
+  final bool Function()? _canRest;
 
   /// Called when nothing has to be seen any more.
   final void Function()? _onFree;
@@ -76,7 +82,7 @@ class IdleWatch {
   void _wait() {
     _timer?.cancel();
     final limits = [?_limit(), ..._protections]..sort();
-    if (limits.isNotEmpty && _reasonsToStay == 0) {
+    if (limits.isNotEmpty && _reasonsToStay == 0 && (_canRest?.call() ?? true)) {
       _timer = Timer(limits.first, () => _restUnlessReading(limits.first));
     }
   }

@@ -376,6 +376,7 @@ class PlayerMenu {
   );
 
   Future<void> _changeSubtitles(BuildContext context) async {
+    final platform = ServicesScope.of(context).platform;
     final isTiming = await showPanel<bool>(
       context,
       title: t('subtitle_look'),
@@ -391,7 +392,7 @@ class PlayerMenu {
                 onSelect: (_) => Navigator.of(panel).pop(true),
               ),
             if (_playback.areSubtitlesStyled) styledLookRow(_session.preferences),
-            ...subtitleLookRows(_session.preferences, _findCapabilities(), haveOwnLook: styled != null),
+            ...subtitleLookRows(_session.preferences, platform, haveOwnLook: styled != null),
           ],
         ),
       ),

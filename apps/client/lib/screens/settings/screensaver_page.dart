@@ -44,7 +44,8 @@ class ScreensaverPage extends StatelessWidget {
               choices: _minutes,
               describe: (minutes) => plural('minutes', minutes),
             ),
-          if (kind == ScreensaverKind.pictures || kind == ScreensaverKind.clock)
+          // Whoever sits at a desk can turn down the screen itself.
+          if (!services.platform.isAtDesk && (kind == ScreensaverKind.pictures || kind == ScreensaverKind.clock))
             SettingRow.choice(
               preferences.screensaverBrightness,
               label: t('brightness'),

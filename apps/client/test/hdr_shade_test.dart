@@ -35,12 +35,12 @@ Map<String, Object?> _newFilm({required bool isHdr}) => {
 };
 
 void main() {
-  Future<TestContext> play(WidgetTester tester, {required bool isHdr, ShownRange? shown}) async {
+  Future<TestContext> play(WidgetTester tester, {required bool isHdr, ShownRange? shown, Size? window}) async {
     final film = _newFilm(isHdr: isHdr);
     final ctx = TestContext(tester, {
       'POST /Items/night/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': film['MediaSources']},
     });
-    await ctx.start();
+    await ctx.start(window: window);
     await ctx.play(film);
     ctx.platform.player.sessions.last
       ..position = const Duration(minutes: 1)
@@ -88,12 +88,13 @@ void main() {
     await ctx.finish();
   });
 
-  for (final (name, isHdr, shown) in const [
-    ('an ordinary video', false, null),
-    ('one in HDR that the player converts', true, (range: VideoRangeType.sdr, isConverted: true)),
+  for (final (name, isHdr, shown, window) in const [
+    ('an ordinary video', false, null, null),
+    ('one in HDR that the player converts', true, (range: VideoRangeType.sdr, isConverted: true), null),
+    ('one in HDR in a window', true, null, Size(1200, 675)),
   ]) {
     testWidgets('leaves everything as it is over $name', (tester) async {
-      final ctx = await play(tester, isHdr: isHdr, shown: shown);
+      final ctx = await play(tester, isHdr: isHdr, shown: shown, window: window);
 
       expect((await brightestOf(ctx, title)).r, closeTo(Palette.text.r, 0.02));
       await ctx.finish();

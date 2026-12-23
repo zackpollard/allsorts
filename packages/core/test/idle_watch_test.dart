@@ -7,6 +7,22 @@ const _long = Duration(hours: 1);
 Future<void> _wait() => Future<void>.delayed(const Duration(milliseconds: 60));
 
 void main() {
+  test('nothing happens while it may not rest, however long nobody is there', () async {
+    var canRest = false;
+    final sut = IdleWatch(limit: () => _short, canRest: () => canRest)
+      ..protect(_short)
+      ..touch();
+    await _wait();
+    expect(sut.isIdle.value, isFalse);
+
+    canRest = true;
+    sut.touch();
+    await _wait();
+
+    expect(sut.isIdle.value, isTrue);
+    sut.stop();
+  });
+
   group('leaveTime', () {
     test('waits longer than usual, but not for ever', () async {
       final sut = IdleWatch(limit: () => _short)

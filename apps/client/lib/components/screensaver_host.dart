@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/screensaver.dart';
 import 'observe.dart';
@@ -31,6 +32,9 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
     LogicalKeyboardKey.mediaTrackPrevious,
   };
 
+  /// How far a mouse moves by itself, when someone lets go of it or walks past the desk.
+  static const _nudge = 10.0;
+
   late final Services _services = ServicesScope.of(context);
   late final IdleWatch _idle = _services.idle;
   late final List<void Function()> _stops;
@@ -40,6 +44,9 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
   LogicalKeyboardKey? _waking;
   void Function()? _hidden;
 
+  /// How far the mouse has moved since the screensaver is on.
+  double _nudged = 0;
+
   @override
   void initState() {
     super.initState();
@@ -47,6 +54,7 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
     _stops = [
       preferences.screensaver.listen((_) => _idle.touch()),
       preferences.screensaverMinutes.listen((_) => _idle.touch()),
+      if (_services.platform.fullScreen case final FullScreen screen) screen.isOn.listen((_) => _idle.touch()),
     ];
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
     _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
@@ -93,10 +101,21 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
     return _waking == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
+  void _onPointer(PointerEvent event) => _services.noticePress(widget.session);
+
+  void _onHover(PointerHoverEvent event) {
+    _nudged = _idle.isIdle.value ? _nudged + event.delta.distance : 0;
+    if (!_idle.isIdle.value || _nudged > _nudge) {
+      _onPointer(event);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => _services.noticePress(widget.session),
-    onPointerHover: (_) => _services.noticePress(widget.session),
+    onPointerDown: _onPointer,
+    onPointerSignal: _onPointer,
+    onPointerPanZoomStart: _onPointer,
+    onPointerHover: _onHover,
     child: Observe(
       _idle.isIdle,
       builder: (context, isIdle) => Stack(
@@ -106,7 +125,11 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
             offstage: isIdle,
             child: TickerMode(enabled: !isIdle, child: widget.child),
           ),
-          if (isIdle) Screensaver(session: widget.session),
+          if (isIdle)
+            MouseRegion(
+              cursor: SystemMouseCursors.none,
+              child: Screensaver(session: widget.session),
+            ),
         ],
       ),
     ),

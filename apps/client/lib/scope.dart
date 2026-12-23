@@ -30,7 +30,12 @@ class Services {
     final software = '${platform.software} $appVersion';
     shownRanges = ShownRanges(platform.store, software: software);
     refusedFiles = RefusedFiles(platform.store, software: software);
-    idle = IdleWatch(limit: () => preferences.screensaverDelay, onFree: () => accounts.notePlayed());
+    idle = IdleWatch(
+      limit: () => preferences.screensaverDelay,
+      // A window is one of many, and the screen belongs to the desktop, which has a screensaver of its own.
+      canRest: () => !platform.isAtDesk || (platform.fullScreen?.isOn.value ?? false),
+      onFree: () => accounts.notePlayed(),
+    );
     accounts = AccountStore(
       platform.store,
       isAskingWho: () => preferences.isAskingWho.value,

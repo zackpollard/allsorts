@@ -6,6 +6,7 @@ import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/settings/profile_page.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -389,15 +390,22 @@ void main() {
     });
   });
 
-  for (final (isHdr, answer) in const [(true, 'can be made darker'), (false, 'cannot')]) {
-    testWidgets('texts over HDR $answer on a TV ${isHdr ? 'with' : 'without'} HDR', (tester) async {
+  for (final (device, isHdr, window, answer) in const [
+    ('a TV with HDR', true, null, findsOneWidget),
+    ('a TV without HDR', false, null, findsNothing),
+    ('a computer with HDR', true, Size(1280, 800), findsNothing),
+  ]) {
+    testWidgets('texts over HDR ${answer == findsNothing ? 'cannot' : 'can'} be made darker on $device', (
+      tester,
+    ) async {
       final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
       ctx.platform.hdr = [if (isHdr) VideoRangeType.hdr10];
-      await ctx.start();
+      await ctx.start(window: window);
 
       await ctx.openSettings('Subtitles');
 
-      expect(find.text('Brightness in HDR', skipOffstage: false), isHdr ? findsOneWidget : findsNothing);
+      expect(find.text('Colour', skipOffstage: false), findsOneWidget);
+      expect(find.text('Brightness in HDR', skipOffstage: false), answer);
       await ctx.finish();
     });
   }

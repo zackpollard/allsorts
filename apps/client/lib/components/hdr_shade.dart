@@ -5,7 +5,8 @@ import '../scope.dart';
 import 'observe.dart';
 import 'shade.dart';
 
-/// Darkens the whole app while the screen shows a video in HDR, where white would blind people in a dark room.
+/// Darkens the whole app while the screen shows a video in HDR, where white would blind people in a dark room. Not at a
+/// desk, because a window is as bright there as everything around it.
 class HdrShade extends StatelessWidget {
   const HdrShade({super.key, required this.session, required this.child});
 
@@ -17,7 +18,7 @@ class HdrShade extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       child,
-      if (session case Session(:final player, :final preferences))
+      if (session case Session(:final player, :final preferences) when !ServicesScope.of(context).platform.isAtDesk)
         ObserveAll(
           [player.playback.isInHdr, preferences.hdrBrightness],
           builder: (context) => TweenAnimationBuilder(

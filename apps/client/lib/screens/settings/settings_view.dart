@@ -75,12 +75,13 @@ class SettingsView extends StatelessWidget {
               icon: AppIcons.music,
               onSelect: openMusicSettings,
             ),
-            SettingRow(
-              label: t('screensaver'),
-              detail: () => t('screensaver_detail'),
-              icon: AppIcons.screensaver,
-              onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ScreensaverPage())),
-            ),
+            if (!services.platform.isAtDesk || services.platform.fullScreen != null)
+              SettingRow(
+                label: t('screensaver'),
+                detail: () => t('screensaver_detail'),
+                icon: AppIcons.screensaver,
+                onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const ScreensaverPage())),
+              ),
             _requestsRow(SessionScope.of(context)),
             SettingRow(
               label: t('server'),

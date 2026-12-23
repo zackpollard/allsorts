@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../player/subtitle_view.dart';
@@ -73,7 +74,7 @@ class SubtitleSettings extends StatelessWidget {
                               icon: AppIcons.replay,
                             ),
                           styledLookRow(person),
-                          ...subtitleLookRows(person, services.platform.capabilities),
+                          ...subtitleLookRows(person, services.platform),
                           if (profile.policy?.enableVideoPlaybackTranscoding != false)
                             SettingRow.choice(
                               device.drawnInSubtitles,
@@ -124,13 +125,10 @@ SettingRow styledLookRow(PersonPreferences person) => SettingRow.choice(
 
 /// How subtitles look, for the page of settings as well as during a video. Those with a look of their own can only be
 /// made darker.
-List<SettingRow> subtitleLookRows(
-  PersonPreferences person,
-  PlaybackCapabilities capabilities, {
-  bool haveOwnLook = false,
-}) => [
+List<SettingRow> subtitleLookRows(PersonPreferences person, ClientPlatform platform, {bool haveOwnLook = false}) => [
   if (!haveOwnLook) ..._ownLookRows(person),
-  if (capabilities.hdr.isNotEmpty)
+  // See `HdrShade`.
+  if (!platform.isAtDesk && platform.capabilities.hdr.isNotEmpty)
     SettingRow.choice(
       person.hdrBrightness,
       label: t('hdr_brightness'),

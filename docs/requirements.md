@@ -265,7 +265,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - While the screen shows HDR, everything the client draws is darker: subtitles, controls, menus and messages. White there would be as bright as the brightest light in the film.
 - What counts is what the screen shows, not what the file is. A film the server converts to ordinary colours keeps ordinary white.
 - The colours get darker, not see-through. Letters that overlap, as in Arabic, would show through each other.
-- How bright is one choice, beside the look of the subtitles. It starts at 60 % and only shows on devices with HDR.
+- How bright is one choice, beside the look of the subtitles. It starts at 60 % and only shows on devices with HDR. A computer never does this (DSK-9).
 
 **Check:** in a dark room, play a film in HDR10 with white subtitles, and open the menu. Compare with an ordinary film. Change the brightness while the film plays.
 
@@ -362,7 +362,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### MUS-5: nothing burns in
 
-- Five minutes after the last key press, what is playing becomes small, on black, and moves every half minute. The line being sung stays with it. Any key brings the screen back and does nothing else.
+- Five minutes after the last key press, what is playing becomes small, on black, and moves every half minute. The line being sung stays with it. Any key brings the screen back and does nothing else. On a computer only in full screen (DSK-9).
 
 **Check:** leave the screen of what is playing alone for ten minutes, with a song that has lyrics.
 
@@ -782,6 +782,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
 - Does not keep the screensaver of the device itself away. Only a running video does.
+- On a computer it only comes in full screen (DSK-9).
 
 **Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Dim it to 30 % and look at a picture and at music in the dark. Choose the black screen and start music: nothing shows, and the first key only brings the page back. Leave it on until the device's own takes over.
 
@@ -987,6 +988,15 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - On the page for another device they are for that device, and among photos they are for the slideshow.
 
 **Check:** play a film and press each. Open the menu for subtitles, and press Space. Put on some music, go to a page with films, and press Space on a film: the music pauses. Press L, and then M twice. Press Ctrl+F there, and type a word that has all of these letters. Type the number of a channel over another one.
+
+### DSK-9: what only a TV needs
+
+- In a window there is no screensaver, and nothing gets small and moves to keep the screen from burning in. The desktop has a screensaver of its own, and the window is only a part of the screen. In full screen both are as on a TV (ENV-1, MUS-5), and the settings say so. A key, a click, the wheel or moving the mouse ends it. A mouse that is only nudged does not. Leaving full screen ends it too.
+- The brightness of the screensaver is not among the settings, because the screen itself has one within reach.
+- Nothing gets darker over a video in HDR, and there is no setting for it. White in a window is as bright as in every other window.
+- The rest stays, because it is as useful at a desk: the clock of the app, which is the only one in full screen; the question whether someone is still watching; "Who's watching?" and PINs; theme songs; the number keys for channels.
+
+**Check:** choose one minute, play music and leave its page open in a window for three minutes: it stays as it is. Fill the screen, and wait for the screensaver. Tap the desk, then move the mouse. Choose "Show it now" with a click: it stays until the mouse is moved.
 
 ## When something goes wrong
 

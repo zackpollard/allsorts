@@ -884,6 +884,7 @@
   "screensaver_black": "A black screen",
   "screensaver_clock": "A clock that moves",
   "screensaver_detail": "What shows when nobody is using the {device}",
+  "screensaver_detail_on_computer": "What shows in full screen when nobody is there",
   "screensaver_every": "Next picture after",
   "screensaver_kind": "What it shows",
   "screensaver_now": "Show it now",

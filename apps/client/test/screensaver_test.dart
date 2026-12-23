@@ -16,8 +16,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'test_mouse.dart';
 
 const _playPause = LogicalKeyboardKey.mediaPlayPause;
+const _fullScreen = LogicalKeyboardKey.f11;
 const _delay = Duration(minutes: 5);
 
 final _pixel = base64Decode(
@@ -358,6 +360,82 @@ void main() {
 
     expect(_screensaver, findsNothing);
     await ctx.finish();
+  });
+
+  group('at a desk', () {
+    const window = Size(1280, 800);
+
+    testWidgets('stays out of a window, and comes once the app fills the screen', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: window);
+      final stopProtecting = ctx.services.idle.protect(const Duration(minutes: 1));
+      await ctx.settle(_delay * 3);
+      expect(_screensaver, findsNothing);
+      stopProtecting();
+
+      await ctx.press([_fullScreen]);
+      await ctx.settle(_delay - const Duration(seconds: 10));
+      expect(_screensaver, findsNothing);
+      await ctx.settle(const Duration(seconds: 20));
+      expect(_screensaver, findsOneWidget);
+
+      // The desktop can do that without a key.
+      await ctx.platform.fullScreen!.set(isOn: false);
+      await ctx.settle();
+      expect(_screensaver, findsNothing);
+      await ctx.settle(_delay * 3);
+      expect(_screensaver, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('waits for the wheel, and ends when the mouse is moved but not when it is nudged', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: window);
+      final mouse = TestMouse(ctx);
+      await ctx.press([_fullScreen]);
+      await mouse.moveTo(const Offset(300, 300));
+      await ctx.settle(_delay - const Duration(seconds: 10));
+      await mouse.scroll(100);
+      await ctx.settle(_delay - const Duration(seconds: 10));
+      expect(_screensaver, findsNothing);
+      await ctx.settle(const Duration(seconds: 20));
+      expect(_screensaver, findsOneWidget);
+      expect(mouse.cursor, SystemMouseCursors.none);
+
+      await mouse.moveTo(const Offset(304, 303));
+      expect(_screensaver, findsOneWidget);
+      await mouse.moveTo(const Offset(310, 306));
+
+      expect(_screensaver, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('has no brightness of its own, and says when it comes', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: window);
+      await ctx.openSettings('Screensaver');
+      expect(find.text('Starts after'), findsOneWidget);
+      expect(find.text('Brightness'), findsNothing);
+      await ctx.shoot('desk_screensaver_page');
+
+      await ctx.back();
+      expect(find.text('What shows in full screen when nobody is there'), findsOneWidget);
+      await ctx.shoot('desk_settings');
+      await ctx.finish();
+    });
+
+    testWidgets('is not offered where the app cannot fill the screen', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: window);
+      ctx.platform.fullScreen = null;
+
+      await ctx.openSettings('Server');
+      await ctx.back();
+
+      expect(find.text('Subtitles'), findsOneWidget);
+      expect(find.text('Screensaver'), findsNothing);
+      await ctx.finish();
+    });
   });
 
   test('stays away until the last reason is gone', () async {
