@@ -6,6 +6,7 @@ import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/load_view.dart';
 import 'package:client/components/qr_view.dart';
+import 'package:client/components/row_list.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tv_keyboard.dart';
 import 'package:client/icons.dart';
@@ -336,6 +337,18 @@ void main() {
       for (final text in ['A place by the water', 'Leave out episodes you have', "Don't record the series"]) {
         expect(_isWhole(tester, text), isTrue, reason: '$text is cut off');
       }
+      await ctx.finish();
+    });
+  }
+
+  for (final tab in [LiveTvTab.channels, LiveTvTab.schedule]) {
+    testWidgets('rows go from one side of the page to the other on a TV at 100 %, as in ${tab.name}', (tester) async {
+      final server = LiveTvServer(tester);
+      server.context.server.answers['GET $timersPath'] = newPage([newTimer(server, '2-2')]);
+      final ctx = await server.open(tab: tab);
+
+      final rows = tester.getRect(find.descendant(of: find.byType(RowList), matching: find.byType(ListView)));
+      expect(_screen.right - rows.right, closeTo(rows.left, 0.01));
       await ctx.finish();
     });
   }

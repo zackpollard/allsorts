@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   for (final (screen, direction, left, right) in const [
     (1168.0, TextDirection.ltr, 0.0, 1168.0),
-    (2000.0, TextDirection.ltr, 0.0, 1200.0),
-    (2000.0, TextDirection.rtl, 800.0, 2000.0),
+    (2000.0, TextDirection.ltr, 0.0, 1280.0),
+    (2000.0, TextDirection.rtl, 720.0, 2000.0),
   ]) {
     testWidgets('rows on a screen of $screen (${direction.name}) are not too wide to be read across', (tester) async {
       tester.view

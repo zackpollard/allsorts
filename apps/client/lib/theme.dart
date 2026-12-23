@@ -90,8 +90,9 @@ abstract final class Sizes {
   static const listTop = 8.0;
   static const radius = 10.0;
 
-  /// In a wider row it is hard to see what at one end belongs to what at the other.
-  static const widestRow = 1200.0;
+  /// In a wider row it is hard to see what at one end belongs to what at the other. As wide as [canvas], so that it
+  /// never holds back a row on a TV at 100 %.
+  static const widestRow = 1280.0;
 
   /// In longer lines it is hard to find the next one.
   static const widestText = 780.0;
