@@ -75,6 +75,9 @@ const pageSize = 60;
 
 /// How much of a long list stays in memory. A screen shows about half a page.
 const keptPages = 20;
+
+/// How many long lists stay in memory after someone has left them. A full one takes about 4 MB.
+const keptListLimit = 3;
 const searchLimit = 40;
 const searchHistoryLimit = 10;
 

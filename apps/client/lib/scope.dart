@@ -290,6 +290,7 @@ class Session {
     kept: KeptViews(store: _services.platform.store, accountId: account.id, isKnown: _isKnown),
   );
 
+  final keptLists = KeptLists();
   late final arrangement = LibraryArrangement(client: client, profile: profile);
 
   Search newSearch([BaseItemDto? library]) => Search(

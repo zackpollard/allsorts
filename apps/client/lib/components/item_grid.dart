@@ -173,6 +173,14 @@ class ItemGridState extends State<ItemGrid> {
     }
   }
 
+  /// From when the remote is here on, the highlight stays on its item whatever comes before it.
+  void _onFocusChange(bool hasFocus) => setState(() {
+    _hasFocus = hasFocus;
+    if (hasFocus) {
+      _follow();
+    }
+  });
+
   void _announce() {
     if (widget.items[_index] case final BaseItemDto item when mounted) {
       widget.onHighlight?.call(item);
@@ -274,7 +282,7 @@ class ItemGridState extends State<ItemGrid> {
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
     onHold: widget.onHold == null || _total == 0 ? null : _onHold,
-    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+    onFocusChange: _onFocusChange,
     child: _content(),
   );
 
@@ -316,7 +324,7 @@ class ItemGridState extends State<ItemGrid> {
       unawaited(widget.items.ensure(index));
       final item = widget.items[index];
       if (item != null) {
-        markCards(widget.items);
+        markCards(_listKey);
       }
       return Align(
         alignment: AlignmentDirectional.topStart,

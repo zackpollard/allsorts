@@ -83,7 +83,10 @@ class _ItemListViewState extends State<ItemListView> {
   final _letterNode = FocusNode();
   final _grid = GlobalKey<ItemGridState>();
   late ItemQuery _query = _settings?.restore(widget.query) ?? widget.query;
-  late PagedList<BaseItemDto> _items = _library.list(_query);
+  late PagedList<BaseItemDto> _items = switch (widget.settingsName) {
+    final String name => _session.keptLists.take(name, _query) ?? _library.list(_query),
+    null => _library.list(_query),
+  };
   late void Function() _stopItems;
   bool _isGathering = false;
   Exception? _playFailure;
@@ -136,6 +139,9 @@ class _ItemListViewState extends State<ItemListView> {
       stop();
     }
     _stopItems();
+    if (widget.settingsName case final String name) {
+      _session.keptLists.keep(name, _query, _items);
+    }
     _gridNode.removeListener(_leaveEmptyGrid);
     _highlighted.dispose();
     _ownGridNode.dispose();
