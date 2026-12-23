@@ -944,7 +944,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - It never opens larger than the screen, nor where there is no screen any more. It can be made as small as 640 by 360 points.
 - It appears with its first picture in it, never empty.
 - The app runs once. Starting it again brings the window that is there to the front, as far as the desktop lets it.
-- Closing the window asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. A book or comic that is open is ended first, as if someone had gone back out of it (BKS-1). What was changed a moment before is kept. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
+- Closing the window ends the app, except on a Mac (DSK-12). It asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. A book or comic that is open is ended first, as if someone had gone back out of it (BKS-1). What was changed a moment before is kept. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
 - Back on the first screen closes the app, also without asking. The server hears of it in the same way.
 
 **Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Read a short book up to its last page and close the window there: on another device it is marked as read. Close the window ten times right after it opened: the system reports no crash. Go back on the first screen, also on "Who's watching?": the app is gone without a question.
@@ -954,7 +954,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What the app keeps can only be read by the person whose account on the computer it is: settings, sign-ins and pictures. That goes for files that were there before, too.
 - Two people with accounts of their own on a computer have an app of their own.
 
-**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again.
+**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`.
 
 ### DSK-3: what the computer does meanwhile
 
@@ -1048,6 +1048,21 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A computer without an output for sound plays films all the same.
 
 **Check:** on a computer without mpv or VLC, play a film with DTS, one in 4K and HDR, a channel and a song. Compare the colours of the film in HDR with a TV. Open the playback information, and see what decodes. Resize the window, fill the screen, put the window away and bring it back while a film plays: the sound never stops. Pull out the network cable in the middle, and put it back.
+
+### DSK-12: the habits of a Mac
+
+- The app needs a Mac with Apple silicon and macOS 12. It is one file that goes into the folder with the programs, and nothing else is installed.
+- Closing the window, with its button or Cmd+W, leaves the app in the Dock. A film stops then, and the server hears where. Music goes on. A click in the Dock, or opening the app again, brings the window back with the page that was there. For the PIN of a person that counts as leaving the app. Behind other windows, in the Dock and on another desktop everything goes on, as on every computer (DSK-3).
+- Cmd+Q ends the app, from anywhere and without a question. The window is gone at once, and the rest is as in DSK-1. It never holds up logging out or shutting down.
+- Back on the first page closes the window too, after it has ended what plays.
+- The menus at the top of the screen have what people expect there, with the usual keys: about the app, the settings (Cmd+,), hiding and ending; closing the window; undo, redo, cut, copy, paste and select all; the search (Cmd+F); the zoom levels (Cmd with 0, plus and minus) and full screen (Ctrl+Cmd+F); the Dock (Cmd+M), and what macOS itself adds. They are in the language of the app.
+- What would do nothing right now is grey: the settings and the search over a video and while nobody is signed in, copying where nothing is marked, the zoom levels without a window. The settings and the search bring the window back first.
+- The green button fills the screen in a space of its own, and so do F and the menu (DSK-7).
+- While nothing moves, nothing is drawn, so the battery does not notice an app that is open.
+- The server lists the Mac by the name that its owner gave it.
+- The first time, macOS asks whether the app may look for devices at home. The question says what for: to find Jellyfin servers and to play from them. Nothing else is ever asked for.
+
+**Check:** open the app and close the window with Cmd+W. Click it in the Dock: the same page is there. Do the same while a film plays, and look at its place on another device. Close the window while a song plays, and then end the app with Cmd+Q. Give a person a PIN, close the window for more than a minute and bring it back. Go through all menus on the first page, in the search with a marked word, over a film, and with the window closed, and see what is grey. Press Cmd+, on the page of a film. Press the green button, then F. Leave the first page open for a minute, and look at the processor time in the Activity Monitor: it stands still. Log out of the Mac while a film plays: nothing holds it up.
 
 ## When something goes wrong
 

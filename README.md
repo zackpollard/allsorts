@@ -14,7 +14,20 @@ This is a test version. It has run on one TV so far, The Frame of 2021, and is m
 
 Install the next version the same way, over the old one, and everybody stays signed in.
 
-Something wrong? Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which TV you have and what happened. The app itself sends nothing to anyone but the servers you sign in to.
+## Trying it on a Mac
+
+There is no download for it yet: the app runs on a Mac, but plays nothing there so far. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
+
+1. Open `allsorts-<version>.dmg` and drag Allsorts onto the folder beside it.
+2. Open Allsorts from your Applications. macOS says that it could not check the app, because nobody paid Apple for that. Press Done, not Move to Bin.
+3. Open System Settings, Privacy & Security, and scroll down to Security. Beside the line about Allsorts, press Open Anyway, then confirm it with your password or your finger. The button is only there for an hour after step 2.
+4. From macOS 15 on, it also asks whether Allsorts may find devices on your local network. Allow it, or it cannot reach a server in your home.
+
+All this comes again with every new version. On macOS 14 and earlier there is a shorter way for steps 2 and 3: hold Ctrl, click the app, and choose Open, twice if need be.
+
+## When something is wrong
+
+Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which device you have and what happened. The app itself sends nothing to anyone but the servers you sign in to.
 
 ## Licence
 
@@ -32,6 +45,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the packages for a release | `tool/release.sh` |
 | Build the app for Linux, with a player of its own | `tool/build_linux.sh` |
 | Build the app for Android TV, which cannot play anything yet | `tool/build_android.sh` |
+| Build the app for a Mac, on one with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Try a real player with real videos | `tool/test_players.sh` |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |

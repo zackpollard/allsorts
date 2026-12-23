@@ -255,6 +255,24 @@ The host is a small program in Kotlin (`apps/client/android`) with one page that
 - **It runs from Android 7.1 on.** Each version of the app counts higher than the last for Android as well: 1.2.3 is 10203.
 - **It is built in a container** from exact versions of Flutter, Gradle, its plugins and Google's tools. What Gradle fetches for that, about 500 parts, is in `gradle/verification-metadata.xml` with checksums, and anything else stops the build.
 
+### Mac specifics
+
+The window, the menus and whatever else Dart cannot do by itself are in a small program in Swift (`apps/client/macos/Runner`). It has a class for each, and no files of Interface Builder.
+
+- **It is built on a Mac**, with `tool/build_macos.sh`, for Apple silicon only: Intel would double the size for Macs that get no new macOS. macOS 12 is the oldest that Flutter runs on. `tool/check.sh` runs on Linux, so it covers the Dart side only. The tests of the clock, the lock and the kept files find out which system they are on, and run on a Mac as well: `flutter test test/{mac,clock,computer,platform}_test.dart` in `.toolchain/macos/apps/client`.
+- **No package manager.** Flutter wants CocoaPods or a Swift package as soon as a plugin has code for the Mac. None has, and so it asks for neither. The project file is kept by hand: it takes whatever is in `Runner`, and all settings are in `App.xcconfig`.
+- **The icon** is `AppIcon.icon`, the format with layers that macOS 26 wants. Icons of the old kind get a grey frame there. Xcode makes the pictures for older systems from it. The layers are the ones of `docs/icon.svg`.
+- **Signed without a certificate** (ad hoc), because a real one costs money every year. macOS then warns about a download once, and each version is another app to it: it asks again whether it may look around at home. That is also why sign-ins are not in the keychain, which would ask for the password of the Mac after every update. Development versions do not look for servers at all, so that nobody is asked for each build.
+- **No sandbox.** It is for the App Store, and would put our own player and a second copy of the app in the way. The hardened runtime only means something together with a certificate, and refuses libraries that are signed ad hoc. What Xcode adds for its debugger, which lets other programs look into this one, is left out.
+- **What is kept** is in `~/Library/Application Support/<ID of the app>`, the pictures in `~/Library/Caches/<ID of the app>`. Both are closed to others in the same way as on Linux. macOS keeps the place of the window itself.
+- **What goes on while hidden changes.** Behind other windows everything does, and without a window only music. So the platform answers that each time it is asked (`whileHidden`). Flutter is told by macOS when nobody can see the window, and then stops drawing by itself.
+- **Quitting.** macOS asks the app, which hides the window and then lets Dart tell the server where someone stopped. Flutter's own way answers "no" first and ends later, which stops a Mac from logging out. After 5 seconds the system ends the program (`alarm`). Someone who opens the app in that time gets a new one.
+- **Keys** go to the app first. What it has no use for goes on to the menus, so Cmd+, and Cmd+W only stand there. Only the app knows what can be chosen, so it says so whenever that changes (`AppMenus`, `lib/input/menus.dart`). The menus of Flutter were no help: there, what the system could grey out by itself, such as closing a window that is not there, never is.
+- **Two copies** never run side by side. The second one brings the first to the front and ends.
+- **The clock** that goes on while a Mac sleeps has another number than on Linux (`CLOCK_MONOTONIC_RAW`).
+
+To watch it without getting in anyone's way, open the development version with `open -g`: it stays behind, and draws nothing where it is covered.
+
 ### The player on a computer
 
 Films, channels and music play through libmpv. What it does for Linux it can do for Windows and the Mac too, so `platform/shared/mpv` knows nothing of the system: it is told which library to load and where to draw (`MpvScreen`).
@@ -478,6 +496,36 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 | Turned, 720p, 4K, other sizes of text and of the screen | The page stays, with the highlight where it was |
 
 Not yet checked on Android: any real device. What only one can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
+
+The first version for the Mac was tried on the same day, on a MacBook Pro with an M3 Pro and macOS 26.6. It stayed behind the windows of its owner.
+
+| Check | Result |
+| --- | --- |
+| Size | The app has 24 MB, of which Flutter is 15. The download has 8.7 MB |
+| Signing in, a second person, home, a library, a film, the search, the settings, one zoom level up and down, windows from 640 × 360 to 1600 × 700 | Every page looks as it does on Linux |
+| Closing the window with Cmd+W, and opening the app again | The same page is there. Without a window the app takes 0.01 seconds of the processor in half a minute |
+| Every item of the menus, signed out, signed in and without a window | Grey where it would do nothing, and the keys work |
+| Ending it about 20 times, and starting it again right after | No crash, the window is where it was, and opening it while it ends gives a new one |
+| Starting a second copy | It hands over to the first in 0.6 seconds |
+| The first page for a minute, on a screen with 120 pictures per second | One picture is drawn, for the clock. That takes 0.05 seconds of the processor |
+| Memory | 130 to 190 MB. On Linux about 150 |
+| The download, marked as one from the internet | macOS refuses it until someone allows it, as the README says. Its files are whole |
+
+`tool/device/tour.py` went the same way on both, five times, in windows with about as many dots. The figures are milliseconds, the middle and the worst. They do not say which is quicker: the PC is the test server for both, and was busy with other work, with half again as much as it can do at once during the first run and with three times as much during the second.
+
+| | Mac | Linux |
+| --- | --- | --- |
+| Start until the first page | 251, 279 | 777, 910 |
+| Start until its pictures | 360, 552 | 1067, 1227 |
+| A step along a row, until something moves | 10, 24 | 17, 26 |
+| The slowest picture of a step | 4, 17 | 10, 120 |
+| A library, until its page and until its posters | 38, 39 and 49, 164 | 32, 111 and 85, 216 |
+| A film, until its page and until all about it | 33, 57 and 110, 151 | 25, 29 and 170, 293 |
+| The search, until it is open | 26, 43 | 22, 32 |
+
+In twenty steps the Mac left out no picture. Linux left out none in most, and six in the worst.
+
+Not yet checked on the Mac: everything that plays; typing with a real keyboard, an input method or a password manager; full screen with the green button and its own space; a screen that really stays on; the browser; sleeping and logging out; several screens; macOS 12 to 15 and other Macs; opening a download as someone who may answer the questions of macOS, which are the ones of Apple's own help.
 
 ## Getting it on the TV
 
