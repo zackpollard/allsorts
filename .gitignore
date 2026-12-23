@@ -10,3 +10,5 @@ apps/client/tizen/obj/
 apps/client/tizen/flutter/ephemeral/
 apps/client/tizen/.app.deps.json
 apps/client/tizen/*.user
+apps/client/linux/flutter/ephemeral/
+apps/client/.flutter-plugins-dependencies
