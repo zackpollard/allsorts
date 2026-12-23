@@ -61,9 +61,9 @@ class StreamRefused extends PlayerException {
   const StreamRefused(super.reason);
 }
 
-/// There is no player here, so no other way of getting the video helps.
+/// There is no player here, or it lacks what it needs for any video. So no other way of getting this one helps.
 class PlayerMissing extends PlayerException {
-  const PlayerMissing() : super('There is none');
+  const PlayerMissing([super.reason = 'There is none']);
 }
 
 /// How loud the player is within what the device is set to.

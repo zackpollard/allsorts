@@ -100,9 +100,10 @@ class MpvPlayer implements VideoPlayer {
     try {
       // Where there is nothing to draw on when a file is loaded, mpv plays its sound only.
       await (_attaching ??= _screen.attach(_mpv.address));
-    } on PlayerException {
+    } on PlayerException catch (error) {
       _attaching = null;
-      rethrow;
+      // That is so for every video, whatever the server makes of it.
+      throw PlayerMissing(error.reason);
     }
 
     mark(Moment.answered);

@@ -1430,7 +1430,12 @@ class Playback {
         throw PlayerException(reason, isRefusal: isRefusal);
       }
     } on PlayerMissing catch (error) {
-      return isStale() ? null : _fail(error);
+      if (isStale()) {
+        return;
+      }
+
+      _logger.error('Nothing can play', error);
+      return _fail(error);
     } on PlayerException catch (error) {
       return isStale() ? null : _recover(error.reason, isRefusal: error.isRefusal, isServers: error is StreamRefused);
     } on Exception catch (error, stack) {

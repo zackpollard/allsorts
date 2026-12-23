@@ -8,6 +8,7 @@ import 'package:client/platform/shared/c_library.dart';
 import 'package:client/platform/shared/mpv/mpv.dart';
 import 'package:client/platform/shared/mpv/mpv_capabilities.dart';
 import 'package:client/platform/shared/mpv/mpv_player.dart';
+import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../harness.dart';
@@ -16,6 +17,14 @@ import 'player_promises.dart';
 
 /// Pictures and sound go nowhere, at the pace at which someone would see and hear them.
 const _nowhere = {'vo': 'null', 'ao': 'null', 'hwdec': 'no'};
+
+class _BrokenScreen implements MpvScreen {
+  @override
+  Future<void> attach(int player) async => throw const PlayerException('no graphics');
+
+  @override
+  void clear() {}
+}
 
 class _NoScreen implements MpvScreen {
   @override
@@ -35,6 +44,15 @@ void main() {
     () async => MpvPlayer(await open(), screen: _NoScreen(), logger: MemoryLogger()),
     videos: videos,
   );
+
+  test('mpv plays nothing where it has nothing to draw on, however the server sends it', () async {
+    final sut = MpvPlayer(await open(), screen: _BrokenScreen(), logger: MemoryLogger());
+
+    await expectLater(
+      sut.open(Uri.file('${videos.path}/film.mkv')),
+      throwsA(isA<PlayerMissing>().having((error) => error.reason, 'reason', 'no graphics')),
+    );
+  });
 
   test('mpv fills all it is given to draw in, because the app gives that the right shape', () async {
     final screen = MemoryScreen(library);

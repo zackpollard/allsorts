@@ -183,7 +183,7 @@ class FakePlayer implements VideoPlayer {
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, double? aspectRatio}) async {
     if (isMissing) {
-      throw const PlayerMissing();
+      throw const PlayerMissing('no graphics');
     }
 
     if (openFailures > 0) {
@@ -490,6 +490,7 @@ void main() {
 
       expect(ctx.sut.state.value.problem, PlaybackProblem.noPlayer);
       expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+      expect(ctx.logger.errors.single, contains('no graphics'), reason: 'only the log can tell what is missing');
     });
 
     test('reports the previous item under its own name when the next one starts', () async {
