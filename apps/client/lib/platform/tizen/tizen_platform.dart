@@ -11,6 +11,7 @@ import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/video_hole.dart';
 import 'tizen_capabilities.dart';
 import 'tizen_player.dart';
 import 'tv_apps.dart';
@@ -115,7 +116,7 @@ class TizenPlatform implements ClientPlatform {
   final OtherApps otherApps;
 
   @override
-  Widget buildVideo(BuildContext context) => TizenVideoView(player: player);
+  Widget buildVideo(BuildContext context) => VideoHole(picture: player.pictureSize, shape: player.shape);
 
   /// The TV's player sees to that.
   @override

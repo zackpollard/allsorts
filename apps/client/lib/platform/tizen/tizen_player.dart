@@ -28,6 +28,11 @@ class TizenVideoPlayer implements VideoPlayer {
   final _pictureSize = ValueNotifier<Size?>(null);
   final _shape = ValueNotifier(PictureShape.fit);
 
+  /// Null while there is no picture.
+  ValueListenable<Size?> get pictureSize => _pictureSize;
+
+  ValueListenable<PictureShape> get shape => _shape;
+
   @override
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
@@ -297,38 +302,4 @@ class TizenPlayerSession implements PlayerSession {
           _player.setDisplayGeometry(_id, area.left.round(), area.top.round(), area.width.round(), area.height.round()),
     ).ignore();
   }
-}
-
-/// The TV draws the video behind the app. This leaves a hole for it, and paints the bars.
-class TizenVideoView extends StatelessWidget {
-  const TizenVideoView({super.key, required this.player});
-
-  final TizenVideoPlayer player;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([player._pictureSize, player._shape]),
-    builder: (context, _) =>
-        CustomPaint(painter: _HolePainter(player._pictureSize.value, player._shape.value), size: Size.infinite),
-  );
-}
-
-class _HolePainter extends CustomPainter {
-  const _HolePainter(this.picture, this.shape);
-
-  final Size? picture;
-  final PictureShape shape;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final screen = Offset.zero & size;
-    canvas.drawRect(screen, Paint()..color = const Color(0xFF000000));
-    if (picture case final Size picture) {
-      final area = pictureArea(picture: picture, screen: size, shape: shape);
-      canvas.drawRect(area.intersect(screen), Paint()..blendMode = BlendMode.clear);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_HolePainter old) => old.picture != picture || old.shape != shape;
 }
