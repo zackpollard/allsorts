@@ -44,7 +44,7 @@ const mpvOptions = {
   'force-window': 'no',
   // A name for the sound settings of the desktop, which would otherwise show the address with the key in it.
   'audio-client-name': appName,
-  'force-media-title': appName,
+  'title': appName,
   // The app draws them itself.
   'sid': 'no',
   'sub-auto': 'no',
