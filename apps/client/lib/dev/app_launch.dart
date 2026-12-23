@@ -1,6 +1,9 @@
 import 'dart:developer';
+import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
+import '../platform/shared/c_library.dart';
 import '../platform/shared/linux_clock.dart';
 
 /// Where the start of the app is counted from.
@@ -21,8 +24,14 @@ const _startField = 19;
 /// How the names of its first threads begin.
 const _engineThreads = 'io.';
 
+/// `PROC_PIDTBSDINFO`, what macOS tells about a program: how long it is, and where the seconds and microseconds of its
+/// start are.
+const _macFacts = (kind: 3, length: 136, seconds: 120, microseconds: 128);
+
 /// When all this began, by the clock of [Timeline], as far as the device tells.
-Map<LaunchPoint, int> readLaunch() {
+Map<LaunchPoint, int> readLaunch() => Platform.isMacOS ? {LaunchPoint.process: ?_readMacStart()} : _readLinuxStarts();
+
+Map<LaunchPoint, int> _readLinuxStarts() {
   final engine = Directory('/proc/self/task').listSync().map((task) => _readStart(task.path, of: _engineThreads));
   return {
     LaunchPoint.launch: ?readLaunchTime(Platform.environment['APP_START_TIME']),
@@ -44,6 +53,23 @@ int? readLaunchTime(String? text) => switch (text?.split('/').map(int.tryParse).
   [final int seconds, final int nanoseconds] => seconds * Duration.microsecondsPerSecond + nanoseconds ~/ 1000,
   _ => null,
 };
+
+int? _readMacStart() {
+  final ask = cLibrary
+      .lookupFunction<
+        Int Function(Int, Int, Uint64, Pointer<Uint8>, Int),
+        int Function(int, int, int, Pointer<Uint8>, int)
+      >('proc_pidinfo');
+  final (:kind, :length, :seconds, :microseconds) = _macFacts;
+  final facts = allocate(length).cast<Uint8>();
+  if (ask(pid, kind, 0, facts, length) != length) {
+    return null;
+  }
+
+  int read(int at) => ByteData.sublistView(facts.asTypedList(length)).getUint64(at, Endian.host);
+  final start = read(seconds) * Duration.microsecondsPerSecond + read(microseconds);
+  return Timeline.now - (DateTime.now().microsecondsSinceEpoch - start);
+}
 
 /// When the process or thread at [path] began. Null when its name does not start with [of], or it is over.
 int? _readStart(String path, {String of = ''}) {
