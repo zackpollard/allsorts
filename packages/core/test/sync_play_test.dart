@@ -92,9 +92,9 @@ class _ClockSession implements PlayerSession {
 
   void end() => _events.add(const PlayerEnded());
 
-  void interrupt() {
+  void interrupt({bool isBrief = false}) {
     freeze();
-    _events.add(const PlayerInterrupted());
+    _events.add(PlayerInterrupted(isBrief: isBrief));
   }
 
   void release() => _events.add(const PlayerReleased());
@@ -1424,6 +1424,24 @@ void main() {
       await ctx.time.pass(_second);
 
       expect(ctx.asked.skip(before), ['SetIgnoreWait', 'SetIgnoreWait', 'Ready']);
+    });
+
+    check('and hides the app has music back in the group when someone returns to it', (ctx) async {
+      ctx.server.answers['GET /Items/a'] = {..._film('a'), 'Type': 'Audio', 'MediaType': 'Audio'};
+      await ctx.watch();
+      ctx.device.current.interrupt(isBrief: true);
+      await ctx.time.settle();
+      await ctx.player.suspend();
+      await ctx.time.pass(_second * 10);
+
+      ctx.player.resume();
+      await ctx.time.pass(_second);
+      expect(ctx.lastTo('SetIgnoreWait'), {'IgnoreWait': false});
+      expect(ctx.asked.last, 'Ready');
+      await unpause(ctx, position: _second * 12);
+
+      expect(ctx.isPlaying, isTrue);
+      expect(ctx.device.sessions, hasLength(2));
     });
 
     check('has a viewer hear what they choose next', (ctx) async {

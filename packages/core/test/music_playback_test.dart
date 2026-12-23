@@ -245,14 +245,17 @@ void main() {
   });
 
   group('out of sight', () {
-    Future<MusicContext> hide(Duration away, {bool isPaused = false}) async {
-      final ctx = MusicContext();
+    Future<MusicContext> hide(
+      Duration away, {
+      Future<void> Function(MusicContext ctx)? before,
+      List<Map<String, Object?>> items = const [],
+    }) async {
+      final ctx = MusicContext(songs: items.isEmpty ? 4 : 0);
+      items.forEach(ctx.addSong);
       await ctx.player.playAll(ctx.songs);
-      if (isPaused) {
-        await ctx.player.pause();
-      }
       ctx.device.current.position = const Duration(minutes: 1);
       await ctx.player.tick();
+      await before?.call(ctx);
 
       // The TV says so twice.
       await ctx.player.suspend();
@@ -302,9 +305,72 @@ void main() {
     }
 
     test('music that was paused stays paused', () async {
-      final ctx = await hide(const Duration(minutes: 2), isPaused: true);
+      final ctx = await hide(const Duration(minutes: 2), before: (ctx) => ctx.player.pause());
 
       expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+    });
+
+    group('after the device took the sound away', () {
+      Future<void> call(MusicContext ctx) async => ctx.device.current.emit(const PlayerInterrupted(isBrief: true));
+
+      test('for a call, music carries on when the app is back soon', () async {
+        final ctx = await hide(const Duration(minutes: 2), before: call);
+
+        expect(ctx.player.playback.state.value.phase, PlaybackPhase.playing);
+        expect(ctx.device.current.log, contains('seek 60'));
+      });
+
+      test('for a call that still goes on by then, it waits for the end of that', () async {
+        final ctx = await hide(const Duration(minutes: 2), before: call);
+
+        ctx.device.current.emit(const PlayerInterrupted(isBrief: true));
+        expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+        ctx.device.current.emit(const PlayerReleased());
+
+        expect(ctx.player.playback.state.value.phase, PlaybackPhase.playing);
+      });
+
+      for (final (what, away, before, item) in <(String, Duration, Future<void> Function(MusicContext), String)>[
+        ('for a call long ago', const Duration(hours: 9), call, 'Audio'),
+        (
+          'for good, as when headphones are pulled out',
+          const Duration(minutes: 2),
+          (ctx) async => ctx.device.current.emit(const PlayerInterrupted()),
+          'Audio',
+        ),
+        (
+          'for good after a call',
+          const Duration(minutes: 2),
+          (ctx) async {
+            await call(ctx);
+            ctx.device.current.emit(const PlayerInterrupted());
+          },
+          'Audio',
+        ),
+        (
+          'for a call in which someone pressed pause',
+          const Duration(minutes: 2),
+          (ctx) async {
+            await call(ctx);
+            await ctx.player.pause();
+          },
+          'Audio',
+        ),
+        ('from a film', const Duration(minutes: 2), call, 'Video'),
+      ]) {
+        test('$what, it waits for someone', () async {
+          final ctx = await hide(
+            away,
+            before: before,
+            items: [
+              newSong(1, extra: {'MediaType': item, 'Type': item == 'Video' ? 'Movie' : 'Audio'}),
+            ],
+          );
+
+          expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+          expect(ctx.device.sessions, hasLength(1));
+        });
+      }
     });
   });
 

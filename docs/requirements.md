@@ -314,9 +314,10 @@ Some players cannot move around in a stream that is still growing. The platform 
 - When the device gives the sound back, as Android does after a call, it goes on by itself from the same place. When the device says nothing of the kind, as after the headphones were pulled out or another app has taken over for good, it waits for someone.
 - Whoever presses Pause meanwhile is not overruled when the sound comes back. Whoever presses Play asks the device for the sound again, and when that is refused it stays paused.
 - What was opened again or chosen meanwhile does not go on by itself because a call ends.
+- A call often hides the app as well, which gives the player back to the device where nothing plays out of sight. Music then goes on when someone comes back within ten minutes (MUS-1), or once the call is over if that is later. A video waits for someone. After the headphones were pulled out or another app took over for good, music waits as well.
 - A theme song is over then and does not come back.
 
-**Check:** on a phone or an Android TV, play a film and a song, and for each take a call and end it, start music in another app, and pull out the headphones. Do the first again and press Pause during the call, and once more and press Play. Each time look at the dashboard of the server: it says paused while it is. Wait a minute before going on: the video is not opened again.
+**Check:** on a phone or an Android TV, play a film and a song, and for each take a call and end it, start music in another app, and pull out the headphones. Do the first again and press Pause during the call, and once more and press Play. Each time look at the dashboard of the server: it says paused while it is. Wait a minute before going on: the video is not opened again. With music, open the screen of the call so that it hides the app, and come back after the call, and once more during it. Pull out the headphones, leave the app for a minute and come back: it stays silent.
 
 ## Music
 

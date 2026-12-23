@@ -226,7 +226,9 @@ class Playback {
   StreamSubscription<PlayerEvent>? _events;
   PlaybackPlan? _plan;
   bool _isStarted = false;
-  bool _isInterrupted = false;
+
+  /// How the device paused it, as long as nobody has asked for anything since.
+  PlayerInterrupted? _interruption;
 
   Delivery _delivery = Delivery.original;
 
@@ -464,8 +466,9 @@ class Playback {
   };
 
   Future<void> play() async {
-    final wasInterrupted = _isInterrupted;
-    isPaused.value = _isInterrupted = false;
+    final wasInterrupted = isInterrupted;
+    _interruption = null;
+    isPaused.value = false;
     if (state.value.phase != PlaybackPhase.paused) {
       if (wasInterrupted) {
         // While it still opens, nobody else asks the device again.
@@ -487,8 +490,9 @@ class Playback {
   }
 
   Future<void> pause() async {
-    final wasInterrupted = _isInterrupted;
-    _isInterrupted = _isCatchingUp = false;
+    final wasInterrupted = isInterrupted;
+    _interruption = null;
+    _isCatchingUp = false;
     isPaused.value = true;
     if (state.value.phase != PlaybackPhase.playing) {
       if (wasInterrupted) {
@@ -511,9 +515,12 @@ class Playback {
   Future<void> togglePause() => isPaused.value ? play() : pause();
 
   /// Whether the device paused it, and nobody has asked for anything since.
-  bool get isInterrupted => _isInterrupted;
+  bool get isInterrupted => _interruption != null;
 
-  bool get _isPauseWanted => isPaused.value && !_isInterrupted;
+  /// Whether it did so only for a while. See [PlayerInterrupted.isBrief].
+  bool get isBrieflyInterrupted => _interruption?.isBrief ?? false;
+
+  bool get _isPauseWanted => isPaused.value && !isInterrupted;
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
 
@@ -1062,7 +1069,8 @@ class Playback {
   /// Pausing from here on is meant for what comes next.
   Future<void> stop() async {
     _attempt++;
-    isPaused.value = _isInterrupted = false;
+    _interruption = null;
+    isPaused.value = false;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
     unawaited(_reporter.end());
@@ -1521,7 +1529,7 @@ class Playback {
   void _onEvent(PlayerEvent event) {
     switch (event) {
       case PlayerInterrupted():
-        _interrupt();
+        _interrupt(event);
       case PlayerReleased():
         _releases.add(null);
       case PlayerFailed() when !_isStarted:
@@ -1539,12 +1547,13 @@ class Playback {
   }
 
   /// The player is not told to pause: having paused by itself, it may go on by itself as well.
-  void _interrupt() {
+  void _interrupt(PlayerInterrupted interruption) {
     if (_isPauseWanted) {
       return;
     }
 
-    isPaused.value = _isInterrupted = true;
+    _interruption = interruption;
+    isPaused.value = true;
     _isCatchingUp = false;
     if (state.value.phase == PlaybackPhase.playing) {
       _showPaused();
@@ -1658,7 +1667,7 @@ class Playback {
     _isAstray = false;
     _isCatchingUp = false;
     // What is opened again after this waits for someone.
-    _isInterrupted = false;
+    _interruption = null;
     isSeeking.value = isInHdr.value = false;
     _sessionSpeed = 1;
     _earlyFailure = null;

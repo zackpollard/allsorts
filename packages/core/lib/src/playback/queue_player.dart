@@ -758,7 +758,8 @@ class QueuePlayer {
 
   bool get _isMusicOn {
     final phase = playback.state.value.phase;
-    final isOn = phase == PlaybackPhase.playing || phase == PlaybackPhase.loading;
+    // A call that hides the app takes the sound first.
+    final isOn = phase == PlaybackPhase.playing || phase == PlaybackPhase.loading || playback.isBrieflyInterrupted;
     return isOn && state.value.phase == QueuePhase.open && _isHeard;
   }
 

@@ -599,7 +599,8 @@ class GroupFollower {
     }
 
     if (_isHeld) {
-      return;
+      // Music asks for the sound by itself when someone comes back to the app, and then it may have got it.
+      return _playback.state.value.phase == PlaybackPhase.playing ? goOn() : null;
     }
 
     if (_openId != null && _playback.isInterrupted) {
