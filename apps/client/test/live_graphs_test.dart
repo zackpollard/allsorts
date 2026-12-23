@@ -209,7 +209,7 @@ void main() {
       expect(textIn('21.3 s'), findsOneWidget);
       expect(textIn('Behind live'), findsNothing);
       expect(find.byType(LiveGraph), findsNWidgets(2));
-      expect(find.textContaining('26 Mbps'), findsOneWidget);
+      expect(find.textContaining('26\u00a0Mbps'), findsOneWidget);
       await ctx.finish();
     });
 
@@ -220,7 +220,7 @@ void main() {
       await pass(ctx);
 
       expect(find.textContaining('HEVC'), findsOneWidget);
-      expect(find.textContaining('24 Mbps'), findsOneWidget);
+      expect(find.textContaining('24\u00a0Mbps'), findsOneWidget);
       expect(find.textContaining('30'), findsNothing);
       await ctx.finish();
     });
@@ -307,8 +307,8 @@ void main() {
 
     final rows = describePlayback(state, conversion, null, measuredBitrate: 6000000);
 
-    expect(rows, contains(('Picture', 'HEVC  ·  30 Mbps')));
-    expect(rows, contains(('Sent as', 'H.264  ·  6 Mbps')));
+    expect(rows, contains(('Picture', 'HEVC  ·  30\u00a0Mbps')));
+    expect(rows, contains(('Sent as', 'H.264  ·  6\u00a0Mbps')));
     await ctx.finish();
   });
 }

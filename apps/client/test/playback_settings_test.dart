@@ -109,8 +109,8 @@ void main() {
       expect(
         describePlayback(const PlaybackState(), null, (range: VideoRangeType.hdr10, isConverted: false), work: work),
         [
-          ('On screen', 'HDR10  ·  23.976 Hz'),
-          ('Decoded by', 'The graphics chip  ·  3 dropped  ·  c2.maker.hevc.decoder'),
+          ('On screen', 'HDR10  ·  23.976\u00a0Hz'),
+          ('Decoded by', 'The graphics chip  ·  3\u00a0dropped  ·  c2.maker.hevc.decoder'),
         ],
       );
       final [(label, words)] = describePlayback(const PlaybackState(), null, null, hasSoundOutput: false);

@@ -218,9 +218,12 @@ List<(String label, String value)> describePlayback(
   ];
   return [
     for (final (label, facts) in rows)
-      if (facts.nonNulls.isNotEmpty) (label, facts.nonNulls.join('  ·  ')),
+      if (facts.nonNulls.isNotEmpty) (label, facts.nonNulls.map(_keepTogether).join('  ·  ')),
   ];
 }
+
+/// A number stays in one line with its unit.
+String _keepTogether(String fact) => fact.startsWith(RegExp('[0-9]')) ? fact.replaceAll(' ', '\u00a0') : fact;
 
 String? _describeDelivery(PlayMethod? method, TranscodingInfo? conversion) => switch (method) {
   PlayMethod.directPlay => t('info_original'),
