@@ -45,7 +45,7 @@ class TitleCards {
 
   void _askForMore() {
     for (final title in [for (final titles in _wanted.values.toList().reversed) ...titles]) {
-      if (_asked.length >= cardsAtOnce) {
+      if (_asked.length >= titlesAtOnce) {
         return;
       }
 

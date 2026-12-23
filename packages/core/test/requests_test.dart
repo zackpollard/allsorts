@@ -576,6 +576,61 @@ void main() {
       expect(asked().skip(3), unorderedEquals(['GET /collection/77', 'GET /movie/2/recommendations']));
     });
 
+    test('has nothing that our own server has and Seerr does not know', () async {
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        ...answers,
+        'GET /Items': (ApiRequest request) => {
+          'Items': switch (request.uri.queryParameters) {
+            {'searchTerm': 'Title 3', 'includeItemTypes': 'Movie'} => [newOurs('x', 33), newOurs('y', 3)],
+            // Another one with the same name.
+            {'searchTerm': 'Title 4', 'includeItemTypes': 'Movie'} => [newOurs('z', 44)],
+            _ => const <Object?>[],
+          },
+        },
+      });
+
+      final missing = await sut.getMissingAround(newOutside(2));
+
+      expect(missing.map(numberOf), [6, 4]);
+      expect(server.requests.where((request) => request.uri.path == '/Items'), hasLength(3));
+    });
+
+    test('is looked up on our own server a few at a time, until there are enough', () async {
+      var (now, most) = (0, 0);
+      final (:server, :sut, connection: _, logger: _) = newContext({
+        'GET /api/v1/person/9/combined_credits': {
+          'cast': [
+            for (var number = 1; number <= 90; number++) {...newCard(number), 'voteCount': 100 - number},
+          ],
+          'crew': <Object?>[],
+        },
+        'GET /Items': (ApiRequest request) async {
+          most = ++now > most ? now : most;
+          await pumpEventQueue();
+          now--;
+          final number = int.parse(request.uri.queryParameters['searchTerm']!.split(' ').last);
+          return {
+            'Items': [if (number.isOdd) newOurs('$number', number)],
+          };
+        },
+      });
+
+      final missing = await sut.getMissingAround(newOutside(9, kind: OutsideKind.person));
+
+      expect(missing.map(numberOf), [for (var number = 2; number <= 40; number += 2) number]);
+      expect(server.requests.where((request) => request.uri.path == '/Items'), hasLength(40));
+      expect(most, titlesAtOnce);
+    });
+
+    test('is not known without our own server', () async {
+      final (server: _, :sut, connection: _, logger: _) = newContext({
+        ...answers,
+        'GET /Items': const ServerUnreachable(''),
+      });
+
+      await expectLater(sut.getMissingAround(newOutside(2)), throwsA(isA<ServerUnreachable>()));
+    });
+
     test('nobody asks for without the service, or without a number', () async {
       final (:server, :sut, connection: _, logger: _) = newContext(answers, isConnected: false);
       final (server: _, sut: connected, connection: _, logger: _) = newContext(answers);

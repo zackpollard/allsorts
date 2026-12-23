@@ -205,7 +205,7 @@ void main() {
         await ctx.settle();
       }
 
-      expect(answers, lessThanOrEqualTo(cardsAtOnce + 1));
+      expect(answers, lessThanOrEqualTo(titlesAtOnce + 1));
       await ctx.finish();
     });
 

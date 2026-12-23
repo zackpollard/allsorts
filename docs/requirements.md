@@ -637,10 +637,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-10: from what is there to what is not
 
-- The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked.
+- The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked. Seerr knows nothing about a library that is not switched on there, or about what came since it last looked, so our own server is asked for each of them as well.
 - It is asked for when everything else on the page is there. When it cannot be had or is empty, it is left out without a word, and it goes when this person is no longer connected.
 
-**Check:** open a film of a collection that is not complete, and an actor. Stop Seerr and open them again: everything else is as it was.
+**Check:** open a film of a collection that is not complete, and an actor. Switch the library of films off in Seerr and take away what it knows about one of them: that one is still not called missing. Stop Seerr and open them again: everything else is as it was.
 
 ### REQ-11: pictures
 

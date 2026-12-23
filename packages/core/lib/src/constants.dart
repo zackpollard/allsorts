@@ -521,8 +521,8 @@ const seerrActTimeout = Duration(seconds: 20);
 /// How many of its pages to ask for before a list ends that has little left once everything is left out that should be.
 const gatherLimit = 10;
 
-/// How many titles to ask for at once when a list only has their numbers.
-const cardsAtOnce = 4;
+/// How many titles to ask for at once when each needs a question of its own, so that there is room for everything else.
+const titlesAtOnce = 4;
 
 /// How long the rows of what there is elsewhere are good for, and the number of requests that wait.
 const discoverLife = Duration(minutes: 10);

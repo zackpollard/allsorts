@@ -256,7 +256,8 @@ class Requests {
     return found.items.where((ours) => ours.tmdbNumber == item.outside!.number).firstOrNull;
   }
 
-  /// What is not in the library around a film, series, person or collection, also one from outside.
+  /// What is not in the library around a film, series, person or collection, also one from outside. Nothing is called
+  /// missing that our own server could not look up.
   Future<List<BaseItemDto>> getMissingAround(BaseItemDto item) async {
     final number = await _findNumber(item);
     if (number == null) {
@@ -268,10 +269,25 @@ class Requests {
     _learn(cards, asked: asked);
     final kind = _kinds[item.type];
     final seen = <String?>{if (kind != null) outsideId(kind, number)};
-    return [
+    return _getMissing([
       for (final card in cards)
         if (_isMissing(card) && seen.add(card.item.id)) card.item,
-    ].take(shelfLimit).toList();
+    ]);
+  }
+
+  /// The first of [titles] that our own server does not have either. Seerr does not know what is in a library it does not
+  /// look at, or what came since it last looked.
+  Future<List<BaseItemDto>> _getMissing(List<BaseItemDto> titles) async {
+    final missing = <BaseItemDto>[];
+    for (var start = 0; start < titles.length && missing.length < shelfLimit; start += titlesAtOnce) {
+      final some = titles.skip(start).take(titlesAtOnce).toList();
+      final ours = await Future.wait(some.map(findInLibrary));
+      missing.addAll([
+        for (final (index, title) in some.indexed)
+          if (ours[index] == null) title,
+      ]);
+    }
+    return missing.take(shelfLimit).toList();
   }
 
   Future<List<OutsideCard>> _getAround(BaseItemDto item, int number) async => switch (item.type) {

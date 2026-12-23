@@ -137,6 +137,28 @@ void main() {
     });
   });
 
+  testWidgets('has nothing that is in the grid above, also when the service does not know that', (tester) async {
+    final parts = [_newCard(11, 'Low Tide'), _newCard(31, 'Spring Tide'), _newCard(32, 'Neap Tide')];
+    final server = OutsideServer()
+      ..library = [
+        for (final (index, part) in [parts.first, parts.last].indexed)
+          _newNumbered({...newFilm(index), 'Name': part['title']}, part['id']! as int),
+      ];
+    final ctx = await _open(
+      tester,
+      _collection,
+      server: server,
+      answers: {
+        'GET /api/v1/collection/30': {'id': 30, 'parts': parts},
+      },
+    );
+
+    await _goDown(ctx);
+
+    expect(_missing(tester), ['Spring Tide']);
+    await ctx.finish();
+  });
+
   testWidgets('is asked for when everything else is there', (tester) async {
     final similar = Completer<Object?>();
     final ctx = await _open(tester, _film, answers: {'GET /Items/m1/Similar': similar});
