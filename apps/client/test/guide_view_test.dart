@@ -1,3 +1,5 @@
+import 'package:client/components/button_row.dart';
+import 'package:client/components/channel_logo.dart';
 import 'package:client/components/message_panel.dart';
 import 'package:client/constants.dart';
 import 'package:client/format.dart';
@@ -236,6 +238,15 @@ void main() {
     await ctx.press([up, right, select]);
     await ctx.settle();
     expect(find.text('Show 1-0'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a step builds the two channels it is between, and no button', (tester) async {
+    final ctx = await LiveTvServer(tester).open();
+    await ctx.press([down]);
+
+    expect(await countBuilt<ChannelLogo>(() => ctx.press([down])), 2);
+    expect(await countBuilt<ButtonRow>(() => ctx.press([down])), 0);
     await ctx.finish();
   });
 

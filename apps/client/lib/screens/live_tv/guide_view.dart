@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
+import '../../components/kept.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/option_menu.dart';
@@ -353,7 +354,6 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final place = _cursor.place.value;
-    final isAtNow = place.start == _cursor.earliest;
     return RemoteArea(
       canFocus: false,
       onPress: (_) => false,
@@ -380,44 +380,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
                               programme: place.isOnChannel ? null : _cursor.cell?.programme,
                             ),
                     ),
-                    ButtonRow(
-                      focusNode: _bar,
-                      onPress: _onBarPress,
-                      actions: [
-                        RowAction(
-                          label: describeDay(place.start.toLocal(), today: _liveTv.now()),
-                          icon: AppIcons.date,
-                          onSelect: () => unawaited(_chooseDay()),
-                        ),
-                        if (!isAtNow)
-                          RowAction(
-                            label: t('now'),
-                            icon: AppIcons.now,
-                            onSelect: () {
-                              _cursor.goToNow();
-                              _grid.requestFocus();
-                            },
-                          ),
-                        RowAction(
-                          label: describeChannelFilter(_guide.filter.value),
-                          icon: AppIcons.filter,
-                          isOn: _guide.filter.value != ChannelFilter.all,
-                          onSelect: () => unawaited(_chooseChannels()),
-                        ),
-                        RowAction(
-                          label: t('channel_number'),
-                          icon: AppIcons.number,
-                          isIconOnly: true,
-                          onSelect: () => unawaited(_dial(null)),
-                        ),
-                        RowAction(
-                          label: t('guide_settings'),
-                          icon: AppIcons.settings,
-                          isIconOnly: true,
-                          onSelect: () => unawaited(showGuideSettings(context)),
-                        ),
-                      ],
-                    ),
+                    _buttons(),
                   ],
                 ),
               ),
@@ -437,6 +400,50 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buttons() {
+    final place = _cursor.place.value;
+    final day = describeDay(place.start.toLocal(), today: _liveTv.now());
+    final isAtNow = place.start == _cursor.earliest;
+    final filter = _guide.filter.value;
+    return Kept(
+      looks: (day, isAtNow, filter),
+      builder: () => ButtonRow(
+        focusNode: _bar,
+        onPress: _onBarPress,
+        actions: [
+          RowAction(label: day, icon: AppIcons.date, onSelect: () => unawaited(_chooseDay())),
+          if (!isAtNow)
+            RowAction(
+              label: t('now'),
+              icon: AppIcons.now,
+              onSelect: () {
+                _cursor.goToNow();
+                _grid.requestFocus();
+              },
+            ),
+          RowAction(
+            label: describeChannelFilter(filter),
+            icon: AppIcons.filter,
+            isOn: filter != ChannelFilter.all,
+            onSelect: () => unawaited(_chooseChannels()),
+          ),
+          RowAction(
+            label: t('channel_number'),
+            icon: AppIcons.number,
+            isIconOnly: true,
+            onSelect: () => unawaited(_dial(null)),
+          ),
+          RowAction(
+            label: t('guide_settings'),
+            icon: AppIcons.settings,
+            isIconOnly: true,
+            onSelect: () => unawaited(showGuideSettings(context)),
+          ),
+        ],
       ),
     );
   }
@@ -534,6 +541,11 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     WidgetsBinding.instance.addPostFrameCallback((_) => _arrange());
   }
 
+  Widget _channelCell(BaseItemDto? channel, {required bool isFocused, required bool isCurrent}) => Kept(
+    looks: (channel, isFocused, isCurrent),
+    builder: () => _ChannelCell(channel: channel, isFocused: isFocused, isCurrent: isCurrent),
+  );
+
   Widget _channelColumn() {
     final place = _cursor.place.value;
     return ClipRect(
@@ -553,8 +565,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
                 left: 0,
                 right: GuideMetrics.gap,
                 height: GuideMetrics.rowHeight - GuideMetrics.gap,
-                child: _ChannelCell(
-                  channel: row.channel,
+                child: _channelCell(
+                  row.channel,
                   isFocused: _hasFocus && place.isOnChannel && row.index == place.row,
                   isCurrent: row.index == place.row,
                 ),
