@@ -39,6 +39,8 @@ class ArtworkImage extends StatelessWidget {
     }
 
     final image = ServerPicture(
+      // The picture of one title never stands in for that of another, only for an older one of its own.
+      key: ValueKey(artwork.itemId),
       image: artworkProvider(context, artwork, width),
       fit: isWhole ? BoxFit.contain : BoxFit.cover,
       fallback: fallback,

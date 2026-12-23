@@ -1,9 +1,12 @@
 import 'dart:typed_data';
 
+import 'package:client/components/item_card.dart';
 import 'package:client/components/stored_picture.dart';
+import 'package:client/constants.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
@@ -20,6 +23,20 @@ class _DamagedPictures extends FakePictures {
     await super.drop(uri, serverId: serverId);
     return true;
   }
+}
+
+Map<String, Object?> _newFilm(int number, String tag) => newFilm(
+  number,
+  extra: {
+    'ImageTags': {'Primary': tag},
+  },
+);
+
+/// Whether the card of a title has a picture in it.
+bool _isShown(WidgetTester tester, String title) {
+  final card = find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == title);
+  final pictures = tester.widgetList<RawImage>(find.descendant(of: card, matching: find.byType(RawImage)));
+  return pictures.any((picture) => picture.image != null);
 }
 
 void main() {
@@ -89,5 +106,49 @@ void main() {
     await ctx.settle(retryDelay * 2);
     expect(asked(), all);
     await ctx.finish();
+  });
+
+  group('a card that changes', () {
+    late TestContext ctx;
+    late PictureServer pictures;
+
+    /// Shows a film with its picture in the first row.
+    Future<void> start(WidgetTester tester) async {
+      ctx = TestContext(tester, {
+        'GET /UserItems/Resume': newPage([_newFilm(1, 'old')]),
+        'GET /Items/Latest': const <Object?>[],
+      });
+      pictures = ctx.servePictures();
+      await ctx.start();
+      await ctx.settlePictures();
+      expect(_isShown(tester, 'Film 1'), isTrue);
+    }
+
+    /// Puts [film] in its place, whose picture does not come.
+    Future<void> replaceBy(Map<String, Object?> film) async {
+      pictures.isSilent = true;
+      ctx.server.answers['GET /UserItems/Resume'] = newPage([film]);
+      ctx.socket.emit(SessionMessageType.userDataChanged);
+      await ctx.settle(refreshDelay);
+      await ctx.settlePictures();
+    }
+
+    testWidgets('keeps the picture of its title until the new one is there', (tester) async {
+      await start(tester);
+      await replaceBy(_newFilm(1, 'new'));
+
+      expect(pictures.requests.last.queryParameters['tag'], 'new');
+      expect(_isShown(tester, 'Film 1'), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('never shows the picture of the title before', (tester) async {
+      await start(tester);
+      await replaceBy(_newFilm(2, 'other'));
+
+      expect(pictures.requests.last.queryParameters['tag'], 'other');
+      expect(_isShown(tester, 'Film 2'), isFalse);
+      await ctx.finish();
+    });
   });
 }
