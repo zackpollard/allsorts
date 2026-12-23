@@ -556,6 +556,23 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('hangs up and signs out also when the player does not let go', (tester) async {
+      final ctx = await play(tester);
+      ctx.platform.player.sessions.single.canClose = false;
+
+      hideApp(tester);
+      await ctx.settle();
+      expect(ctx.socket.isOpen, isFalse);
+      showApp(tester);
+      await ctx.press([select]);
+      ctx.platform.player.sessions.last.canClose = false;
+      final account = ctx.session.account;
+      await tester.runAsync(ctx.session.signOut);
+
+      expect(ctx.services.accounts.all.value, isNot(contains(account)));
+      await ctx.finish();
+    });
+
     testWidgets('waits for the app to be seen before it takes the player', (tester) async {
       final ctx = TestContext(tester, const {});
       await ctx.start();
