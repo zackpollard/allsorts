@@ -2,6 +2,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/volume.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/player/subtitle_timing.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
@@ -77,6 +78,49 @@ void main() {
 
     await mouse.click(find.byIcon(AppIcons.play));
     expect(phaseOf(ctx), PlaybackPhase.playing);
+    await ctx.finish();
+  });
+
+  testWidgets('arrows in the box for the timing of subtitles move them', (tester) async {
+    final (ctx, mouse) = await play(tester);
+    final offset = ctx.session.player.playback.subtitleOffset;
+    adjustSubtitleTiming(tester.element(find.byType(PlayerScreen)), ctx.session.player.playback).ignore();
+    await ctx.settle();
+    final earlier = tester.getCenter(find.byIcon(AppIcons.arrowLeft));
+
+    for (final (icon, milliseconds) in [
+      (AppIcons.arrowLeft, 100),
+      (AppIcons.rewind, 600),
+      (AppIcons.arrowRight, 500),
+      (AppIcons.forward, 0),
+      (AppIcons.forward, -500),
+    ]) {
+      await mouse.click(find.byIcon(icon));
+      expect(offset.value, Duration(milliseconds: milliseconds));
+      expect(mouse.cursor, SystemMouseCursors.click);
+      // They stay under the mouse, for the next click.
+      expect(tester.getCenter(find.byIcon(AppIcons.arrowLeft)), earlier);
+    }
+    expect(find.bySemanticsLabel('0.5 s later'), findsWidgets);
+    await mouse.moveTo(_picture + const Offset(500, 200));
+    await mouse.press();
+
+    expect(find.text('Subtitle timing'), findsNothing);
+    expect(offset.value, const Duration(milliseconds: -500));
+    expect(phaseOf(ctx), PlaybackPhase.playing);
+    await ctx.finish();
+  });
+
+  testWidgets('a TV has no arrows for the timing of subtitles', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.play(newFilm(1));
+
+    adjustSubtitleTiming(tester.element(find.byType(PlayerScreen)), ctx.session.player.playback).ignore();
+    await ctx.settle();
+
+    expect(find.text('Subtitle timing'), findsOneWidget);
+    expect(find.byIcon(AppIcons.arrowLeft), findsNothing);
     await ctx.finish();
   });
 
