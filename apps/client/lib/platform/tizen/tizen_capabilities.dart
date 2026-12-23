@@ -86,7 +86,7 @@ const _rates = [120, 60, _slowest];
 const _slowest = 30;
 
 final videoQuestions = <VideoQuestion>[
-  for (final codec in _videoNames.values)
+  for (final codec in {..._videoNames.values})
     for (final size in _sizes)
       for (final bits in _depths)
         for (final perSecond in _rates)

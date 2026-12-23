@@ -296,6 +296,16 @@ Inter-|   Receive                                                |  Transmit
     VideoSupport? find(PlaybackCapabilities capabilities, String codec) =>
         capabilities.video.where((video) => video.codec == codec).firstOrNull;
 
+    test('asks the TV each question once, though it has one name for several codecs', () {
+      expect(videoQuestions, hasLength({...videoQuestions}.length));
+      expect(soundQuestions, hasLength({...soundQuestions}.length));
+
+      final windows = answering({
+        'WMV': (width: 1920, bits: 8, rates: {1920: 60}),
+      });
+      expect([for (final video in windows.video) video.codec], ['vc1', 'wmv3', 'wmv2']);
+    });
+
     test('goes as far as the TV says for each codec', () {
       final capabilities = answering({
         'HEVC': (width: 4096, bits: 10, rates: {1920: 120, 3840: 120, 4096: 60}),
