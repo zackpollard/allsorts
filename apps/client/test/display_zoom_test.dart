@@ -135,6 +135,32 @@ void main() {
     });
   }
 
+  testWidgets('posters are not fetched again for a few points more', (tester) async {
+    final film = newFilm(
+      5,
+      extra: {
+        'ImageTags': {'Primary': 'p5'},
+      },
+    );
+    final ctx = TestContext(tester, {
+      'GET /Items/Latest': [film],
+    });
+    final pictures = ctx.servePictures();
+    await ctx.start();
+    Set<String?> widths() => {for (final uri in pictures.requests) uri.queryParameters['fillWidth']};
+
+    for (final zoom in [80, 90, 110]) {
+      ctx.session.preferences.zoom.value = zoom;
+      await ctx.settle();
+    }
+    expect(widths(), {'240'});
+
+    ctx.session.preferences.zoom.value = 125;
+    await ctx.settle();
+    expect(widths(), {'240', '320'});
+    await ctx.finish();
+  });
+
   for (final zoom in _zooms) {
     testWidgets('the first row of the home fits under its heading at $zoom %', (tester) async {
       final ctx = await _start(tester, zoom, {

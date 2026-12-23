@@ -11,6 +11,9 @@ import 'stored_picture.dart';
 /// Rounded up, so that nearly equal sizes share one download.
 const _widthStep = 80;
 
+/// A picture this much narrower than its place looks the same. So one more point does not lead to the next step.
+const _close = 0.995;
+
 /// A picture from the server at the size it is shown, or its name when there is none.
 class ArtworkImage extends StatelessWidget {
   const ArtworkImage({
@@ -62,7 +65,7 @@ class ArtworkImage extends StatelessWidget {
 /// With [isKept] it stays on this device, which is for what is seen again and again.
 ImageProvider artworkProvider(BuildContext context, Artwork artwork, double width, {bool isKept = true}) {
   final pixels = width * MediaQuery.devicePixelRatioOf(context);
-  final rounded = (pixels / _widthStep).ceil() * _widthStep;
+  final rounded = (pixels * _close / _widthStep).ceil() * _widthStep;
   final session = SessionScope.of(context);
   final isOutside = readOutsideId(artwork.itemId) != null;
   final uri = isOutside
