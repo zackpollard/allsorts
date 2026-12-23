@@ -413,6 +413,21 @@ void main() {
     });
   });
 
+  test('opens a recording that stands still far from its end again, however slowly it comes in', () async {
+    final ctx = newContext();
+    await ctx.sut.start(_recording, maxBitrate: qualitySteps.last);
+    await ctx.advance(at(20));
+
+    for (var second = 0; second < stallLimit.inSeconds; second++) {
+      expect(ctx.player.sessions, hasLength(1));
+      ctx.player.current.arrival = (received: second * qualitySteps.last ~/ 10, buffered: null);
+      await ctx.advance(at(1), isMoving: false);
+    }
+
+    expect(ctx.player.sessions, hasLength(2));
+    expect(ctx.notices, isEmpty);
+  });
+
   group('left early', () {
     for (final (name, isPlayedBefore, isPlayedAfter, hasEnded, isUndone) in [
       ('is not watched, whatever the server thinks', false, true, false, true),

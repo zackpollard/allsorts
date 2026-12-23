@@ -103,6 +103,9 @@ const progressReportInterval = Duration(seconds: 10);
 /// How long the picture may stand still before the quality is lowered.
 const stallLimit = Duration(seconds: 15);
 
+/// How long nothing may come in while such a picture waits for more. A video can come in pieces with nothing in between.
+const arrivalGapLimit = Duration(seconds: 10);
+
 /// How long a seek may take before the video is opened again at its target. Now and
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);

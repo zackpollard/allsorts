@@ -246,6 +246,9 @@ class Playback {
   /// what had come in by then.
   ({Duration to, DateTime at, Duration watched, Future<Arrival> arrival})? _jump;
 
+  /// When the picture was seen standing still since it last moved, and what had come in by then.
+  final _standstill = <({DateTime at, Future<Arrival> arrival})>[];
+
   /// Where someone wanted to go back to. Null after a jump ahead, which may land a little later.
   Duration? _backTo;
 
@@ -714,14 +717,41 @@ class Playback {
       return false;
     }
 
-    final (:received, buffered: _) = await session.getArrival();
-    final (received: before, buffered: _) = await jump.arrival;
-    if (received == null || before == null) {
+    final rate = await _measureLine(session, since: jump.at, before: jump.arrival);
+    return rate != null && (rate <= restingRate || rate >= _neededRate);
+  }
+
+  /// Whether the player only waits for more of the video, and still gets it, but more slowly than it is watched. What is
+  /// still being made never comes in faster, so there that says nothing.
+  Future<bool> _isStarved(PlayerSession session) async {
+    if (state.value.isGrowing) {
       return false;
     }
 
-    final rate = (received - before) * 8000 / max(1, _now().difference(jump.at).inMilliseconds);
-    return rate <= restingRate || rate >= (state.value.source?.bitrate ?? double.infinity);
+    final first = _standstill.first;
+    final recent = _standstill.lastWhere((look) => _now().difference(look.at) >= arrivalGapLimit, orElse: () => first);
+    final rate = await _measureLine(session, since: first.at, before: first.arrival);
+    final recentRate = await _measureLine(session, since: recent.at, before: recent.arrival);
+    return rate != null && rate < _neededRate * lineOverhead && recentRate != null && recentRate > restingRate;
+  }
+
+  /// How many bits a second came in since then. Null when the device does not say.
+  Future<double?> _measureLine(
+    PlayerSession session, {
+    required DateTime since,
+    required Future<Arrival> before,
+  }) async {
+    final (:received, buffered: _) = await session.getArrival();
+    final (received: receivedBefore, buffered: _) = await before;
+    return received == null || receivedBefore == null
+        ? null
+        : (received - receivedBefore) * 8000 / max(1, _now().difference(since).inMilliseconds);
+  }
+
+  /// How many bits a second the video has. What the server converts has no more than it was asked for.
+  num get _neededRate {
+    final bitrate = state.value.source?.bitrate ?? double.infinity;
+    return _plan?.method == PlayMethod.directPlay ? bitrate : min(bitrate, _bitrateLimit);
   }
 
   /// Each jump opens the player again there, so only the last of several is worth it.
@@ -1592,13 +1622,18 @@ class Playback {
       return stoodStill >= growingStallLimit ? _open() : null;
     }
 
+    final session = _session!;
+    _standstill
+      ..removeWhere((look) => !look.at.isAfter(_movedAt!))
+      ..add((at: _now(), arrival: session.getArrival()));
     final patience = _watched >= provenAfter ? stallLimit : _patience;
     if (stoodStill < patience) {
       return;
     }
 
-    final session = _session!;
+    final lower = _findLowerQuality();
     final isStuck = await _isStuckAfterJump(session);
+    final isWorthWaiting = lower == null && stoodStill < patience * 2 && await _isStarved(session);
     if (session != _session) {
       return;
     }
@@ -1614,9 +1649,12 @@ class Playback {
       return _open();
     }
 
-    final lower = _findLowerQuality();
+    // Opening it again helps a player that hangs. On a line that is too slow it only costs what has come so far.
+    if (isWorthWaiting) {
+      return;
+    }
+
     if (lower == null) {
-      // This helps a player that hangs. On a line that is too slow it only costs what has come so far.
       _patience = patience * 2;
     } else {
       _stallBitrate = lower;

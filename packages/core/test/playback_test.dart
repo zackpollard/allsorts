@@ -1177,6 +1177,115 @@ void main() {
         expect(ctx.player.sessions, hasLength(2));
         expect(ctx.notices, isEmpty);
       });
+
+      group('by what comes in meanwhile:', () {
+        const needed = 20000000;
+
+        /// The picture stands still while [rate] bits of video come in every second.
+        Future<void> wait(TestContext ctx, Duration time, {required num rate}) async {
+          for (var second = 0; second < time.inSeconds; second++) {
+            final received = ctx.player.current.arrival.received ?? 0;
+            ctx.player.current.arrival = (received: received + (rate * lineOverhead / 8).ceil(), buffered: null);
+            await ctx.advance(const Duration(seconds: 1), isMoving: false);
+          }
+        }
+
+        /// Has played well since it was opened the last time.
+        Future<(TestContext, int)> play() async {
+          final ctx = await stall();
+          await ctx.advance(_minute);
+          return (ctx, ctx.player.sessions.length);
+        }
+
+        for (final share in [0.55, 0.8, 0.99]) {
+          test('not while it is $share of what the video needs', () async {
+            final (ctx, before) = await play();
+
+            await wait(ctx, stallLimit * (1 / share), rate: needed * share);
+            expect(ctx.sut.state.value.isStalled, isTrue);
+            await ctx.advance(const Duration(seconds: 1));
+
+            expect(ctx.player.sessions, hasLength(before));
+            expect(ctx.sut.state.value.isStalled, isFalse);
+          });
+        }
+
+        test('after twice the time when it is still too little', () async {
+          final (ctx, before) = await play();
+
+          await wait(ctx, stallLimit * 2 - const Duration(seconds: 1), rate: needed / 2);
+          expect(ctx.player.sessions, hasLength(before));
+          await wait(ctx, const Duration(seconds: 1), rate: needed / 2);
+
+          expect(ctx.player.sessions, hasLength(before + 1));
+          expect(ctx.player.current.isConverted, isFalse);
+        });
+
+        for (final (name, rate) in [('next to nothing', restingRate / 2), ('all it needs', needed)]) {
+          test('after the usual time when it is $name', () async {
+            final (ctx, before) = await play();
+
+            await wait(ctx, stallLimit - const Duration(seconds: 1), rate: rate);
+            expect(ctx.player.sessions, hasLength(before));
+            await wait(ctx, const Duration(seconds: 1), rate: rate);
+
+            expect(ctx.player.sessions, hasLength(before + 1));
+          });
+        }
+
+        for (final (name, seconds, rate) in [
+          ('the line broke', 5, needed * 0.8),
+          ('there is no room', 3, needed * 4),
+        ]) {
+          test('after the usual time when it stopped coming because $name', () async {
+            final (ctx, before) = await play();
+            await wait(ctx, Duration(seconds: seconds), rate: rate);
+
+            await wait(ctx, stallLimit - Duration(seconds: seconds + 1), rate: 0);
+            expect(ctx.player.sessions, hasLength(before));
+            await wait(ctx, const Duration(seconds: 1), rate: 0);
+
+            expect(ctx.player.sessions, hasLength(before + 1));
+          });
+        }
+
+        test('not when nothing came for a moment', () async {
+          final (ctx, before) = await play();
+          await wait(ctx, const Duration(seconds: 10), rate: needed * 0.8);
+
+          await wait(ctx, arrivalGapLimit - const Duration(seconds: 1), rate: 0);
+
+          expect(ctx.player.sessions, hasLength(before));
+        });
+
+        test('after the usual time when it came before the picture last moved', () async {
+          final (ctx, before) = await play();
+          await wait(ctx, const Duration(seconds: 10), rate: needed * 0.8);
+          await ctx.advance(const Duration(seconds: 1));
+
+          await wait(ctx, stallLimit, rate: 0);
+
+          expect(ctx.player.sessions, hasLength(before + 1));
+        });
+
+        test('after the usual time when it is all that a converted video needs', () async {
+          final ctx = TestContext(isDirect: false);
+          await ctx.sut.start(ctx.item, maxBitrate: qualitySteps.last);
+
+          await wait(ctx, stallLimit, rate: qualitySteps.last);
+
+          expect(ctx.player.sessions, hasLength(2));
+        });
+
+        test('but not where a lower quality is left', () async {
+          final ctx = TestContext();
+          await ctx.sut.start(ctx.item);
+
+          await wait(ctx, stallLimit, rate: needed * 0.8);
+
+          expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+        });
+      });
     });
 
     test('does not count a pause as a stall', () async {
