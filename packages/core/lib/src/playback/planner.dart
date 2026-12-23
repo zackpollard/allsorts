@@ -58,6 +58,10 @@ class PlaybackPlan {
   final MediaSourceInfo source;
 
   bool get isChannel => source.liveStreamId != null;
+
+  /// Whether the server reads this channel itself and hands it on. Otherwise its converter has a line of its own to
+  /// whoever sends it.
+  bool get isShared => isChannel && (source.path?.contains('/LiveTv/LiveStreamFiles/') ?? false);
 }
 
 class NoPlayableStream implements Exception {

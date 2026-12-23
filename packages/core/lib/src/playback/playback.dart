@@ -1424,6 +1424,9 @@ class Playback {
     _logger.error('Player failed as ${_delivery.name}', reason);
     final attempt = _attempt;
     await _client.route.confirm();
+    if (!_isStarted && (_plan?.isShared ?? false)) {
+      await Future<void>.delayed(refusedChannelRest);
+    }
     if (attempt != _attempt) {
       return;
     }

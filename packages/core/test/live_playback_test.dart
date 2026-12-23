@@ -22,6 +22,7 @@ const _opened = {
     {
       'Id': 'live1',
       'LiveStreamId': 'tuner1',
+      'Path': 'http://10.0.0.5:8096/LiveTv/LiveStreamFiles/abc/stream.ts',
       'IsInfiniteStream': true,
       'Container': 'ts',
       'SupportsDirectPlay': true,
@@ -46,6 +47,14 @@ class _RefusingContext extends TestContext {
   final player = _RefusingPlayer();
 }
 
+/// Goes to a channel that does not open the first time.
+Future<void> _startInTwoGoes(TestContext ctx) async {
+  final timers = HeldTimers();
+  unawaited(timers.run(() => ctx.sut.start(_channel)));
+  await timers.elapse(Duration.zero);
+  await timers.elapse(refusedChannelRest);
+}
+
 void main() {
   test('leaves it to the server which stream a channel has', () async {
     final ctx = TestContext(playbackInfo: _opened);
@@ -56,32 +65,71 @@ void main() {
     expect(ctx.phase, PlaybackPhase.playing);
   });
 
-  test('waits until the server has its tuner back before opening the next channel', () async {
+  test('opens the next channel once the last conversion is over and its tuner is back', () async {
     final ctx = TestContext(playbackInfo: _opened);
     await ctx.sut.start(_channel);
-    final answer = Completer<Object?>();
-    ctx.server.answers['POST /Sessions/Playing/Stopped'] = answer;
+    final ending = ctx.server.answers['DELETE /Videos/ActiveEncodings'] = Completer<Object?>();
+    final returning = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
+    const opened = 'POST /Items/item1/PlaybackInfo';
+    Iterable<String> sent() => ctx.server.changes.where((change) => change != 'POST /Sessions/Playing');
 
     unawaited(ctx.sut.start(_channel));
     await ctx.settle();
-    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
-    answer.complete(null);
+    expect(sent(), [opened, 'DELETE /Videos/ActiveEncodings']);
+    ending.complete();
+    await ctx.settle();
+    expect(sent(), [opened, 'DELETE /Videos/ActiveEncodings', 'POST /Sessions/Playing/Stopped']);
+    returning.complete();
     await ctx.settle();
 
-    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(2));
+    expect(sent().last, opened);
+    expect(ctx.phase, PlaybackPhase.playing);
   });
 
   test('has the picture and the sound converted when a channel cannot be played as it is sent', () async {
     final ctx = TestContext(playbackInfo: _opened);
     ctx.player.failures.add('unsupported');
 
-    await ctx.sut.start(_channel);
+    await _startInTwoGoes(ctx);
 
     expect(ctx.phase, PlaybackPhase.playing);
     expect(
       ctx.player.current.uri.queryParameters,
       allOf(containsPair('allowVideoStreamCopy', 'false'), containsPair('allowAudioStreamCopy', 'false')),
     );
+  });
+
+  group('a channel that does not open', () {
+    late HeldTimers timers;
+    late TestContext ctx;
+
+    setUp(() async {
+      timers = HeldTimers();
+      ctx = TestContext(playbackInfo: _opened)..player.failures.add('refused');
+      unawaited(timers.run(() => ctx.sut.start(_channel)));
+      await ctx.settle();
+    });
+
+    test(
+      'is left alone for a moment, in case whoever sends it has not noticed yet that the last line is free',
+      () async {
+        await timers.elapse(refusedChannelRest - const Duration(milliseconds: 1));
+        expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+        expect(ctx.phase, PlaybackPhase.loading);
+        await timers.elapse(const Duration(milliseconds: 1));
+
+        expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(2));
+        expect(ctx.phase, PlaybackPhase.playing);
+      },
+    );
+
+    test('is not tried again when someone leaves meanwhile', () async {
+      await ctx.sut.stop();
+      await timers.elapse(refusedChannelRest);
+
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+      expect(ctx.phase, PlaybackPhase.stopped);
+    });
   });
 
   test('asks for a stream that can be paused, starting with its first piece', () async {
@@ -99,7 +147,7 @@ void main() {
   test('goes back to the untouched picture when another quality is chosen', () async {
     final ctx = TestContext(playbackInfo: _opened);
     ctx.player.failures.add('unsupported');
-    await ctx.sut.start(_channel);
+    await _startInTwoGoes(ctx);
 
     await ctx.sut.setMaxBitrate(8000000);
 
@@ -185,30 +233,34 @@ void main() {
     test('when the player does not even open', () async {
       final ctx = _RefusingContext();
 
-      await ctx.sut.start(_channel);
+      await _startInTwoGoes(ctx);
 
       expect(ctx.phase, PlaybackPhase.playing);
       expect(returned(ctx), isReturned);
     });
   });
 
-  test('asks again when the server took long to end the last channel', () async {
-    final timers = HeldTimers();
-    final stopping = Completer<Object?>();
-    final ctx = TestContext(playbackInfo: Sequence([_opened, 500, _opened]));
-    ctx.server.answers['POST /Sessions/Playing/Stopped'] = stopping;
-    await timers.run(() => ctx.sut.start(_channel));
+  for (final (what, held) in [
+    ('take the tuner back', 'POST /Sessions/Playing/Stopped'),
+    ('end the last conversion', 'DELETE /Videos/ActiveEncodings'),
+  ]) {
+    test('asks again when the server took long to $what', () async {
+      final timers = HeldTimers();
+      final ctx = TestContext(playbackInfo: Sequence([_opened, 500, _opened]));
+      final stopping = ctx.server.answers[held] = Completer<Object?>();
+      await timers.run(() => ctx.sut.start(_channel));
 
-    unawaited(timers.run(() => ctx.sut.start(_channel)));
-    await timers.elapse(tunerReturnLimit);
-    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(2));
-    expect(ctx.phase, PlaybackPhase.loading);
-    stopping.complete(null);
-    await ctx.settle();
+      unawaited(timers.run(() => ctx.sut.start(_channel)));
+      await timers.elapse(tunerReturnLimit);
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(2));
+      expect(ctx.phase, PlaybackPhase.loading);
+      stopping.complete();
+      await ctx.settle();
 
-    expect(ctx.phase, PlaybackPhase.playing);
-    expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
-  });
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+    });
+  }
 
   test('asks again as soon as one of several tuners is back', () async {
     final slow = Completer<Object?>();

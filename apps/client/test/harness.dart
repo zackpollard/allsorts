@@ -695,4 +695,5 @@ final defaultAnswers = <String, Object?>{
   'POST /Sessions/Playing': 204,
   'POST /Sessions/Playing/Progress': 204,
   'POST /Sessions/Playing/Stopped': 204,
+  'DELETE /Videos/ActiveEncodings': 204,
 };

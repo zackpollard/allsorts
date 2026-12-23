@@ -244,6 +244,7 @@ class TestContext {
       'POST /Sessions/Playing': 204,
       'POST /Sessions/Playing/Progress': 204,
       'POST /Sessions/Playing/Stopped': 204,
+      'DELETE /Videos/ActiveEncodings': 204,
       'POST /LiveStreams/Close': 204,
       'GET /Videos/item1/source1/Subtitles/3/0/Stream.js': {
         'TrackEvents': [
@@ -1640,7 +1641,7 @@ void main() {
       expect(ctx.server.to('/Sessions/Playing'), isEmpty);
     });
 
-    test('reports the position, which also ends the conversion', () async {
+    test('reports the position and ends the conversion', () async {
       final ctx = TestContext(isDirect: false);
       await ctx.sut.start(ctx.item);
       await ctx.advance(_minute);
@@ -1648,10 +1649,8 @@ void main() {
       await ctx.sut.stop();
       await ctx.settle();
 
-      expect(
-        ctx.bodies('/Sessions/Playing/Stopped').single,
-        allOf(containsPair('PlaySessionId', 'session1'), containsPair('PositionTicks', _minute.inTicks)),
-      );
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('PositionTicks', _minute.inTicks));
+      expect(ctx.server.to('/Videos/ActiveEncodings'), hasLength(1));
       expect(ctx.stops, 1);
     });
 
@@ -1663,7 +1662,8 @@ void main() {
       await ctx.sut.stop();
       await ctx.settle();
 
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {'PlaySessionId': 'session1', 'Failed': true});
+      expect(ctx.server.to('/Videos/ActiveEncodings'), hasLength(1));
+      expect(ctx.server.to('/Sessions/Playing/Stopped'), isEmpty);
       expect(ctx.stops, 0);
     });
 

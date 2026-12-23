@@ -56,8 +56,7 @@ void main() {
 
       expect(pings, hasLength(4));
       expect(pings.first.uri.queryParameters, {'playSessionId': 'session1'});
-      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {'PlaySessionId': 'session1', 'Failed': true});
-      expect(told(ctx).toSet(), {'POST /Sessions/Playing/Ping', 'POST /Sessions/Playing/Stopped'});
+      expect(told(ctx).toSet(), {'POST /Sessions/Playing/Ping', 'DELETE /Videos/ActiveEncodings'});
     });
 
     test('gives back what never came to play', () async {
@@ -67,8 +66,7 @@ void main() {
       await ctx.sut.start(ctx.item);
       await ctx.sut.reported;
 
-      expect(ctx.bodies('/Sessions/Playing/Stopped').map((body) => body['ItemId']).toSet(), {null});
-      expect(ctx.bodies('/Sessions/Playing/Stopped'), isNotEmpty);
+      expect(told(ctx).toSet(), {'DELETE /Videos/ActiveEncodings'});
     });
 
     test('takes back what was noted of this title before, and leaves the conversion running', () async {

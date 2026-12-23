@@ -152,6 +152,10 @@ const tunerReturnLimit = Duration(seconds: 3);
 /// done with that ends as well.
 const brokenTunerReturnLimit = Duration(seconds: 10);
 
+/// How long a channel that did not open is left alone before it is tried in another way. Whoever sends it may allow one
+/// line, and take a moment to notice that the last one is free again.
+const refusedChannelRest = Duration(milliseconds: 1500);
+
 /// How often to look how far the server is with a video that is still being made. More often while it catches up.
 const growingListLifetime = Duration(seconds: 10);
 const growingListQuickLifetime = Duration(seconds: 2);

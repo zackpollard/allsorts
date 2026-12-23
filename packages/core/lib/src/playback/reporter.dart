@@ -102,11 +102,23 @@ class PlaybackReporter {
   Future<void> stop(PlaybackSnapshot snapshot) => _enqueue(
     noted: () async {
       _isTold = false;
-      await _client.session.reportPlaybackStopped(body: _mapStop(snapshot));
-      if (snapshot.isLeftEarly) {
-        await _undoPlayed(snapshot.itemId);
+      final PlaybackSnapshot(:plan) = snapshot;
+      // While there is something to end, a report that names it is only answered after the files are deleted.
+      if (plan.isShared) {
+        await _endConversion(plan);
       }
-      _onStopped?.call();
+      try {
+        await _client.session.reportPlaybackStopped(body: _mapStop(snapshot));
+        if (snapshot.isLeftEarly) {
+          await _undoPlayed(snapshot.itemId);
+        }
+        _onStopped?.call();
+      } finally {
+        // The place in a film goes first, because the app may be about to disappear.
+        if (!plan.isChannel) {
+          await _endConversion(plan);
+        }
+      }
     },
     unnoted: () async {
       try {
@@ -187,13 +199,31 @@ class PlaybackReporter {
   /// Names no title, because the server writes down whose end it hears of. The report of a stop only gives back a
   /// channel whose start was reported too.
   Future<void> _giveBack(PlaybackPlan plan) async {
-    if (plan.method != PlayMethod.directPlay) {
-      await _client.session.reportPlaybackStopped(
-        body: PlaybackStopInfo.of(playSessionId: plan.playSessionId, failed: true),
-      );
-    }
+    await _endConversion(plan);
     if (plan.source.liveStreamId case final String tuner) {
       await _client.mediaInfo.closeLiveStream(liveStreamId: tuner);
+    }
+  }
+
+  Future<void> _endConversion(PlaybackPlan plan) async {
+    if (plan.method == PlayMethod.directPlay) {
+      return;
+    }
+
+    final PlaybackPlan(:playSessionId) = plan;
+    try {
+      // Whoever sends a channel may allow one line, and needs a moment to notice that this one is free. The report is
+      // answered two seconds later, once the files are deleted.
+      await (plan.isChannel && !plan.isShared
+          ? _client.session.reportPlaybackStopped(body: PlaybackStopInfo.of(playSessionId: playSessionId, failed: true))
+          : _client.send(
+              'DELETE',
+              '/Videos/ActiveEncodings',
+              query: {'deviceId': _client.identity.deviceId, 'playSessionId': playSessionId},
+            ));
+    } on ApiException catch (error) {
+      // A minute after the last news of it the server ends it by itself.
+      _logger.debug('Conversion not ended: $error');
     }
   }
 
@@ -202,7 +232,8 @@ class PlaybackReporter {
     playlistItemId: snapshot.entryId,
     mediaSourceId: snapshot.plan.source.id,
     liveStreamId: snapshot.plan.source.liveStreamId,
-    playSessionId: snapshot.plan.playSessionId,
+    // The conversion of a film ends afterwards.
+    playSessionId: snapshot.plan.isChannel ? snapshot.plan.playSessionId : null,
     positionTicks: snapshot.position.inTicks,
   );
 
