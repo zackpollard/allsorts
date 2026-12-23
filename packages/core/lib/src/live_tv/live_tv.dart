@@ -30,11 +30,7 @@ class LiveTv {
        settings = GuideSettings(profile) {
     events.all.where((event) => _timerEvents.contains(event.type)).listen((_) => _changeSoon());
     // Whatever was said while the line was down is lost.
-    events.isConnected.listen((isConnected) {
-      if (isConnected) {
-        _changeSoon();
-      }
-    });
+    events.gaps.listen((_) => _changeSoon());
   }
 
   static const _timerEvents = {

@@ -83,6 +83,10 @@ void main() {
 
         ctx.events.open();
         await timers.elapse(timerQuiet);
+        expect(ctx.liveTv.revision.value, before, reason: 'the first line has missed nothing');
+        await ctx.events.close();
+        ctx.events.open();
+        await timers.elapse(timerQuiet);
 
         expect(ctx.liveTv.revision.value, before + 1);
         await ctx.events.close();
