@@ -44,7 +44,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
   late final PlayerMenu _menu = PlayerMenu(
     session: _session,
-    capabilities: _services.platform.capabilities,
+    findCapabilities: () => _services.platform.capabilities,
     open: (menu) => unawaited(_openMenu(menu)),
     onPanelGone: () => setState(() => _hasPanel = false),
     say: _say,

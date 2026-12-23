@@ -92,7 +92,7 @@ class TestContext {
     playback: Playback(
       client: server.client(),
       player: player,
-      planner: PlaybackPlanner(client: server.client(), capabilities: testCapabilities),
+      planner: PlaybackPlanner(client: server.client(), findCapabilities: () => testCapabilities),
       reporter: PlaybackReporter(client: server.client(), logger: logger, queue: PlayQueue()),
       files: FakeFiles(const {}),
       logger: logger,
@@ -104,7 +104,7 @@ class TestContext {
     client: server.client(),
     player: player,
     turns: turns,
-    capabilities: testCapabilities,
+    findCapabilities: () => testCapabilities,
     person: person,
     queue: queue,
     logger: logger,

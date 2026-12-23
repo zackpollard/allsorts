@@ -209,7 +209,7 @@ class TestContext {
     String address = 'http://server',
     ServerRoute? route,
     this.relay,
-    PlaybackCapabilities capabilities = testCapabilities,
+    this.capabilities = testCapabilities,
     String container = 'mov,mp4',
     Map<String, Object?> video = const {'Codec': 'h264'},
     Map<String, Object?> firstAudio = const {'Codec': 'aac'},
@@ -277,7 +277,7 @@ class TestContext {
     sut = Playback(
       client: client,
       player: player,
-      planner: PlaybackPlanner(client: client, capabilities: capabilities, findPolicy: () => policy),
+      planner: PlaybackPlanner(client: client, findCapabilities: () => capabilities, findPolicy: () => policy),
       reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: (_) => stops++),
       files: files,
       logger: logger,
@@ -294,6 +294,7 @@ class TestContext {
   }
 
   final bool isDirect;
+  PlaybackCapabilities capabilities;
   final PlaylistRelay? relay;
   late final BaseItemDto item;
   late final FakeServer server;
@@ -359,6 +360,30 @@ void main() {
       await ctx.sut.start(ctx.item);
 
       expect(ctx.player.aspectRatio, 16 / 9);
+    });
+
+    test('goes by what the device can play by now, and leaves alone what plays', () async {
+      final ctx = TestContext();
+      await ctx.sut.start(ctx.item);
+
+      ctx.capabilities = PlaybackCapabilities(
+        containers: testCapabilities.containers,
+        video: testCapabilities.video,
+        audioCodecs: const ['aac', 'truehd'],
+        segmentFormat: testCapabilities.segmentFormat,
+        segmentVideoCodecs: testCapabilities.segmentVideoCodecs,
+        segmentAudioCodecs: testCapabilities.segmentAudioCodecs,
+      );
+      await ctx.advance(const Duration(seconds: 5));
+      expect(ctx.player.sessions, hasLength(1));
+      await ctx.sut.start(ctx.item);
+
+      final sound = ctx
+          .bodies('/Items/item1/PlaybackInfo')
+          .map(
+            (body) => DeviceProfile(body['DeviceProfile']! as Map<String, Object?>).directPlayProfiles.first.audioCodec,
+          );
+      expect(sound, [testCapabilities.audioCodecs.join(','), 'aac,truehd']);
     });
 
     test('plays the version whose position it was given, not the one the server lists first', () async {

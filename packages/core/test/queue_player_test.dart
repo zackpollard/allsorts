@@ -50,7 +50,7 @@ class TestContext {
       playback: Playback(
         client: client,
         player: player,
-        planner: PlaybackPlanner(client: client, capabilities: testCapabilities, now: () => now),
+        planner: PlaybackPlanner(client: client, findCapabilities: () => testCapabilities, now: () => now),
         reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
         files: FakeFiles(const {}),
         logger: logger,

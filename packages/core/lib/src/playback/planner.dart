@@ -80,19 +80,23 @@ typedef _Question = ({Uri server, String itemId, String source, String body});
 class PlaybackPlanner {
   PlaybackPlanner({
     required JellyfinClient client,
-    required PlaybackCapabilities capabilities,
+    required PlaybackCapabilities Function() findCapabilities,
     DevicePreferences? device,
     UserPolicy? Function()? findPolicy,
     DateTime Function()? now,
   }) : _client = client,
-       _capabilities = capabilities,
+       _findCapabilities = findCapabilities,
        _device = device,
        _findPolicy = findPolicy,
        _early = Beforehand(now: now ?? DateTime.now);
 
   final JellyfinClient _client;
-  final PlaybackCapabilities _capabilities;
+
+  /// Asked each time, because what the device can play may change.
+  final PlaybackCapabilities Function() _findCapabilities;
   final Beforehand<_Question, PlaybackInfoResponse> _early;
+
+  PlaybackCapabilities get _capabilities => _findCapabilities();
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
 

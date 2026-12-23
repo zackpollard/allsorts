@@ -37,17 +37,17 @@ enum _SubtitleStep { second, search, drawIn }
 class PlayerMenu {
   PlayerMenu({
     required Session session,
-    required PlaybackCapabilities capabilities,
+    required PlaybackCapabilities Function() findCapabilities,
     required this.open,
     required this.onPanelGone,
     required this.say,
     required this.toggleInfo,
     required this.hasInfo,
   }) : _session = session,
-       _capabilities = capabilities;
+       _findCapabilities = findCapabilities;
 
   final Session _session;
-  final PlaybackCapabilities _capabilities;
+  final PlaybackCapabilities Function() _findCapabilities;
 
   /// Shows a menu, and picks up the controls again afterwards.
   final void Function(_Menu menu) open;
@@ -219,7 +219,7 @@ class PlayerMenu {
             listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
           option(_chooseQuality, t('quality'), AppIcons.quality, describeQuality(state.maxBitrate)),
         if (canChooseSpeed(context)) option(chooseSpeed, t('speed'), AppIcons.speed, describeSpeed(state.speed)),
-        if (_capabilities.pictureShapes.length > 1)
+        if (_findCapabilities().pictureShapes.length > 1)
           option(
             _choosePictureShape,
             t('picture_size'),
@@ -360,7 +360,7 @@ class PlayerMenu {
   Future<void> _choosePictureShape(BuildContext context) => _choose(
     context,
     title: t('picture_size'),
-    choices: _capabilities.pictureShapes,
+    choices: _findCapabilities().pictureShapes,
     current: ServicesScope.of(context).preferences.pictureShape.value,
     describe: _describeShape,
     onSelect: _player.setPictureShape,
@@ -391,7 +391,7 @@ class PlayerMenu {
                 onSelect: (_) => Navigator.of(panel).pop(true),
               ),
             if (_playback.areSubtitlesStyled) styledLookRow(_session.preferences),
-            ...subtitleLookRows(_session.preferences, _capabilities, haveOwnLook: styled != null),
+            ...subtitleLookRows(_session.preferences, _findCapabilities(), haveOwnLook: styled != null),
           ],
         ),
       ),

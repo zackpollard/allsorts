@@ -49,7 +49,7 @@ class _Context extends MusicContext {
     controls: controls,
     player: player,
     profile: profile,
-    speeds: const [0.5, 1, 1.5, 2],
+    findSpeeds: () => const [0.5, 1, 1.5, 2],
     loadPicture: (artwork) => (pictures[artwork.tag] = Completer()).future,
     now: () => now,
     logger: logger,

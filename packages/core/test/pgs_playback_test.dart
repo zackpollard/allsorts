@@ -47,7 +47,7 @@ void main() {
     ('subrip', {'IsTextSubtitleStream': true, 'SupportsExternalStream': true}, false),
   ]) {
     test('${isDrawnIn ? 'leaves' : 'does not leave'} $codec with $facts to the server', () {
-      final planner = PlaybackPlanner(client: FakeServer(const {}).client(), capabilities: testCapabilities);
+      final planner = PlaybackPlanner(client: FakeServer(const {}).client(), findCapabilities: () => testCapabilities);
 
       expect(planner.isDrawnIn(MediaStream({'Codec': codec, ...facts})), isDrawnIn);
     });

@@ -21,14 +21,14 @@ class ControlsLink {
     required MediaControls controls,
     required QueuePlayer player,
     required Profile profile,
-    required List<double> speeds,
+    required List<double> Function() findSpeeds,
     required Future<Uint8List> Function(Artwork artwork) loadPicture,
     required DateTime Function() now,
     required Logger logger,
   }) : _controls = controls,
        _player = player,
        _profile = profile,
-       _speeds = speeds,
+       _findSpeeds = findSpeeds,
        _load = loadPicture,
        _now = now,
        _logger = logger;
@@ -38,7 +38,7 @@ class ControlsLink {
   final MediaControls _controls;
   final QueuePlayer _player;
   final Profile _profile;
-  final List<double> _speeds;
+  final List<double> Function() _findSpeeds;
   final Future<Uint8List> Function(Artwork artwork) _load;
   final DateTime Function() _now;
   final Logger _logger;
@@ -139,7 +139,7 @@ class ControlsLink {
       status: _findStatus(isOpen: isOpen),
       position: isOpen ? _playback.position.value : Duration.zero,
       speed: isOpen ? _playback.pace : 1,
-      speeds: hasSpeeds ? _speeds : _oneSpeed,
+      speeds: hasSpeeds ? _findSpeeds() : _oneSpeed,
       hasNext: queue.after != null,
       // Going back to its start is what this does first in music. In a film it would only cost the place.
       hasPrevious: queue.before != null || item.isHeard,

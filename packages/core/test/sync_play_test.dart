@@ -192,7 +192,7 @@ class _Context {
       playback: Playback(
         client: client,
         player: this.device,
-        planner: PlaybackPlanner(client: client, capabilities: testCapabilities),
+        planner: PlaybackPlanner(client: client, findCapabilities: () => testCapabilities),
         reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
         files: FakeFiles(const {}),
         logger: logger,

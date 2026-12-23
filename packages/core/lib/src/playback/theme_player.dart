@@ -23,7 +23,7 @@ class ThemePlayer {
     required JellyfinClient client,
     required VideoPlayer player,
     required PlayerTurns turns,
-    required PlaybackCapabilities capabilities,
+    required PlaybackCapabilities Function() findCapabilities,
     required PersonPreferences person,
     required QueuePlayer queue,
     required Logger logger,
@@ -31,7 +31,7 @@ class ThemePlayer {
   }) : _client = client,
        _player = player,
        _turns = turns,
-       _capabilities = capabilities,
+       _findCapabilities = findCapabilities,
        _person = person,
        _queue = queue,
        _logger = logger,
@@ -55,7 +55,7 @@ class ThemePlayer {
   final JellyfinClient _client;
   final VideoPlayer _player;
   final PlayerTurns _turns;
-  final PlaybackCapabilities _capabilities;
+  final PlaybackCapabilities Function() _findCapabilities;
   final PersonPreferences _person;
   final QueuePlayer _queue;
   final Logger _logger;
@@ -170,14 +170,15 @@ class ThemePlayer {
       return false;
     }
 
+    final capabilities = _findCapabilities();
     final isVideo = item.mediaType == MediaType.video;
-    final containers = {...isVideo ? _capabilities.containers : _capabilities.audioContainers};
-    final video = {for (final support in _capabilities.video) support.codec};
+    final containers = {...isVideo ? capabilities.containers : capabilities.audioContainers};
+    final video = {for (final support in capabilities.video) support.codec};
     return (source.container ?? '').split(',').any(containers.contains) &&
         source.mediaStreams.every(
           (stream) => switch (stream.type) {
             MediaStreamType.video => video.contains(stream.codec),
-            MediaStreamType.audio => _capabilities.audioCodecs.contains(stream.codec),
+            MediaStreamType.audio => capabilities.audioCodecs.contains(stream.codec),
             _ => true,
           },
         );

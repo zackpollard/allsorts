@@ -46,6 +46,8 @@ abstract interface class ClientPlatform {
   /// How many bytes of memory pictures may take.
   int get pictureMemory;
 
+  /// What this device can show and play right now. That changes when a receiver is switched on, or when the window goes to
+  /// another screen, so whoever needs it asks each time.
   PlaybackCapabilities get capabilities;
 
   VideoPlayer get player;

@@ -322,7 +322,7 @@ class Session {
       controls: controls,
       player: player,
       profile: profile,
-      speeds: _services.platform.capabilities.speeds,
+      findSpeeds: () => _services.platform.capabilities.speeds,
       loadPicture: (artwork) =>
           _services.pictures.load(artwork.uri(client, width: controlsPictureWidth), serverId: account.serverId),
       now: _services.clock.steadyNow,
@@ -347,7 +347,7 @@ class Session {
     client: client,
     player: _services.platform.player,
     turns: _services.playerTurns,
-    capabilities: _services.platform.capabilities,
+    findCapabilities: () => _services.platform.capabilities,
     person: preferences,
     queue: player,
     logger: _services.logger,
@@ -494,7 +494,7 @@ class Session {
         player: _services.platform.player,
         planner: PlaybackPlanner(
           client: client,
-          capabilities: _services.platform.capabilities,
+          findCapabilities: () => _services.platform.capabilities,
           device: _services.preferences,
           findPolicy: () => profile.policy,
           now: _services.clock.steadyNow,
