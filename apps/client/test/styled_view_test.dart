@@ -321,6 +321,17 @@ void main() {
       expect(moved!.place.bottom, inInclusiveRange(470, 502));
     });
 
+    test('a line shows its whole edge where it moves to, also what ran out of the video', () async {
+      final sut = _Drawing([newEvent(r'{\bord20\shad0}Hello', margins: '0,0,1')]);
+      final whole = await _Drawing([r'{\an5\bord20\shad0}Hello']).draw(5000);
+
+      final low = await sut.draw(5000);
+      final moved = await sut.draw(5000, free: const Rect.fromLTRB(0, 0, 1280, 500));
+
+      expect(low!.place.height, lessThan(whole!.place.height - 10));
+      expect(moved!.place.size, within(distance: 1, from: whole.place.size));
+    });
+
     test('lines go beside a menu, smaller when they have to', () async {
       const free = Rect.fromLTRB(0, 0, 700, 720);
 

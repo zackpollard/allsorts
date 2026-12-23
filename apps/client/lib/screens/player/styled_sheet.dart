@@ -259,11 +259,11 @@ class StyledSheet extends ChangeNotifier {
     return _pictures[sprite.line] = picture ?? _Picture(sprite, frame, window: window);
   }
 
-  /// All of a line that can be seen, from where the line is.
+  /// All of a line that can be seen, from where the line is. What moves out of the way may show more of itself then.
   Rect _findWindow(StyledSprite sprite) {
     final StyledCanvas(:width, :height, :across) = _stage.canvas;
     final StyledSprite(:look, :place, :shift) = sprite;
-    var window = Rect.fromLTWH(0, 0, width, height);
+    var window = sprite.isMovable ? Rect.largest : Rect.fromLTWH(0, 0, width, height);
     if (look.window case final StyledBox box when !look.isWindowInverted) {
       window = window.intersect(Rect.fromLTRB(box.left * across, box.top, box.right * across, box.bottom));
     }
