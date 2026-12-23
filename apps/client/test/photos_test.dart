@@ -6,6 +6,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/photos/photo_controls.dart';
 import 'package:client/screens/photos/photo_grid.dart';
+import 'package:client/screens/photos/photo_info.dart';
 import 'package:client/screens/photos/photo_page.dart';
 import 'package:client/screens/photos/photo_viewer.dart';
 import 'package:client/screens/player_screen.dart';
@@ -17,6 +18,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'music_server.dart' show MusicSteps, songAnswers;
+import 'test_mouse.dart';
 
 const total = 200;
 const playPause = LogicalKeyboardKey.mediaPlayPause;
@@ -484,6 +486,31 @@ void main() {
       expect(tester.getBottomLeft(note).dy, lessThan(bottom));
       await ctx.press([up]);
       expect(tester.getBottomLeft(note).dy, greaterThan(bottom));
+      await ctx.finish();
+    });
+
+    testWidgets('goes on in the details from where the wheel has turned them', (tester) async {
+      final photo = {...newPhoto(1), 'Overview': 'We walked along the harbour. ' * 200};
+      final ctx = await openLibrary(tester, extra: {'GET /Items/p1': photo}, window: const Size(1280, 800));
+      showPhotoInfo(tester.element(find.byType(PhotoGrid)), BaseItemDto(photo)).ignore();
+      await ctx.settle();
+      double offset() => tester
+          .widget<SingleChildScrollView>(
+            find.ancestor(of: find.textContaining('We walked'), matching: find.byType(SingleChildScrollView)),
+          )
+          .controller!
+          .offset;
+      await ctx.press([down]);
+      final step = offset();
+      final mouse = TestMouse(ctx);
+      await mouse.moveTo(const Offset(1100, 400));
+
+      await mouse.scroll(800);
+      await ctx.press([down]);
+      expect(offset(), 2 * step + 800);
+      await ctx.press([up]);
+
+      expect(offset(), step + 800);
       await ctx.finish();
     });
 

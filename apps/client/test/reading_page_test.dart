@@ -5,15 +5,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'test_mouse.dart';
 
 Finder get _page => find.byType(ReadingPage);
 
 double _distance(WidgetTester tester) =>
     tester.state<ScrollableState>(find.descendant(of: _page, matching: find.byType(Scrollable))).position.pixels;
 
-Future<TestContext> _open(WidgetTester tester, List<Widget> children) async {
+Future<TestContext> _open(WidgetTester tester, List<Widget> children, {Size? window}) async {
   final ctx = TestContext(tester, const {'GET /Users/Me': <String, Object?>{}});
-  await ctx.start();
+  await ctx.start(window: window);
   openReadingPage(tester.element(find.byType(HomeShell)), title: 'Story', children: children);
   await ctx.settle();
   return ctx;
@@ -31,6 +32,24 @@ void main() {
 
     await ctx.press([up, up, up, up]);
     expect(_distance(tester), 0);
+    await ctx.finish();
+  });
+
+  testWidgets('after the wheel, an arrow goes on from what is on the screen', (tester) async {
+    final ctx = await _open(tester, const [SizedBox(height: 5000)], window: const Size(1280, 800));
+    await ctx.press([down]);
+    final step = _distance(tester);
+    final mouse = TestMouse(ctx);
+    await mouse.pointAt(_page);
+
+    await mouse.scroll(1500);
+    expect(_distance(tester), step + 1500);
+    await ctx.press([down, down]);
+    expect(_distance(tester), 3 * step + 1500);
+    await mouse.scroll(-500);
+    await ctx.press([up]);
+
+    expect(_distance(tester), 2 * step + 1000);
     await ctx.finish();
   });
 

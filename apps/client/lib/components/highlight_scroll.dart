@@ -15,6 +15,21 @@ class ListScroll extends ScrollController {
   final VoidCallback? onHand;
   int _ownMoves = 0;
 
+  /// Where the last own move goes.
+  double _goal = 0;
+
+  /// Where the list is, or will be once it has moved. Presses that come while it still moves count from there.
+  double get destination => _ownMoves > 0 ? _goal : offset;
+
+  /// Goes on by [distance], as far as there is something.
+  void moveBy(double distance) => unawaited(
+    animateTo(
+      (destination + distance).clamp(0, position.maxScrollExtent),
+      duration: scrollDuration,
+      curve: Curves.easeOutCubic,
+    ),
+  );
+
   /// The line of the list to go on from instead of [line]: the same one as long as half of it is in sight, and otherwise
   /// the nearest that is there whole. Each takes [extent], and [before] is above the first.
   int lineInSight(int line, {required double extent, double before = 0}) {
@@ -30,6 +45,7 @@ class ListScroll extends ScrollController {
 
   @override
   void jumpTo(double value) {
+    _goal = value;
     _ownMoves++;
     super.jumpTo(value);
     _ownMoves--;
@@ -37,6 +53,7 @@ class ListScroll extends ScrollController {
 
   @override
   Future<void> animateTo(double offset, {required Duration duration, required Curve curve}) async {
+    _goal = offset;
     _ownMoves++;
     try {
       await super.animateTo(offset, duration: duration, curve: curve);

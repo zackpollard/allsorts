@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'highlight_scroll.dart';
 import 'stay_awake.dart';
 
 void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) {
@@ -33,8 +34,7 @@ class _ReadingPageState extends State<ReadingPage> {
   static const _width = 860.0;
   static const _step = 260.0;
 
-  final _scroll = ScrollController();
-  double _target = 0;
+  final _scroll = ListScroll();
 
   @override
   void dispose() {
@@ -49,13 +49,11 @@ class _ReadingPageState extends State<ReadingPage> {
       _ => 0,
     };
     // From the top, Up goes on to what is around the text.
-    if (direction == 0 || (direction < 0 && _target == 0)) {
+    if (direction == 0 || (direction < 0 && _scroll.destination <= 0)) {
       return false;
     }
 
-    // Presses that come while it still moves count too.
-    _target = (_target + direction * _step).clamp(0, _scroll.position.maxScrollExtent);
-    unawaited(_scroll.animateTo(_target, duration: scrollDuration, curve: Curves.easeOutCubic));
+    _scroll.moveBy(direction * _step);
     return true;
   }
 

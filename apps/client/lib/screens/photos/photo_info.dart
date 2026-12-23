@@ -1,12 +1,10 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/highlight_scroll.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../input/remote.dart';
@@ -32,8 +30,7 @@ class _PhotoInfo extends StatefulWidget {
 class _PhotoInfoState extends State<_PhotoInfo> {
   static const _step = 160.0;
 
-  final _scroll = ScrollController();
-  double _target = 0;
+  final _scroll = ListScroll();
 
   @override
   void dispose() {
@@ -55,15 +52,8 @@ class _PhotoInfoState extends State<_PhotoInfo> {
     return true;
   }
 
-  /// Presses that come while it still moves count too.
-  void _move(double by) {
-    if (!_scroll.hasClients) {
-      return;
-    }
-
-    _target = (_target + by).clamp(0, _scroll.position.maxScrollExtent);
-    unawaited(_scroll.animateTo(_target, duration: scrollDuration, curve: Curves.easeOutCubic));
-  }
+  /// There is no list before the photo is here.
+  void _move(double by) => _scroll.hasClients ? _scroll.moveBy(by) : null;
 
   @override
   Widget build(BuildContext context) => RemoteArea(
