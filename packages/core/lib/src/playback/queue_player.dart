@@ -753,7 +753,7 @@ class QueuePlayer {
 
   bool get _isMusicOn {
     final phase = playback.state.value.phase;
-    final isOn = phase == PlaybackPhase.playing || phase == PlaybackPhase.loading;
+    final isOn = phase == PlaybackPhase.playing || (phase == PlaybackPhase.loading && !playback.isPauseWanted);
     return isOn && state.value.phase == QueuePhase.open && _isHeard;
   }
 
