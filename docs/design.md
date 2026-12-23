@@ -282,7 +282,7 @@ The window is made by a small program in C++ (`apps/client/windows/runner`) with
 
 - **It is built on Windows**, with `tool/build_windows.ps1`, or with `tool/build_windows.sh` from a Linux PC that reaches one with `ssh`. Microsoft's Build Tools have to be there. Flutter, git and the tool for the installer are fetched into one folder, by version and checksum, and nothing is written outside of it. `tool/check.sh` runs on Linux, so it covers the Dart side only. All tests of the client also run on Windows, with `flutter test` in `apps/client`, and leave out what only other systems have. Those in `test/windows_test.dart` run nowhere else, because they ask Windows itself.
 - **Nothing to install beside it.** The runtime of Visual C++ is inside the program (`/MT`), and Flutter's library brings its own.
-- **The older renderer of Flutter draws** (Skia). Impeller, which is the usual one on Windows since 3.50, makes everything it may ever need before the first picture. With it the first page came after 340 to 560 ms instead of 150 to 220, and nothing was quicker afterwards. Look again with every new Flutter, because the older one will go some day.
+- **The older renderer of Flutter draws** (Skia). Impeller, which is the usual one on Windows since 3.50, makes everything it may ever need before the first picture. With it the first page came after 340 to 560 ms instead of 150 to 250, and nothing was quicker afterwards. Look again with every new Flutter, because the older one will go some day.
 - **One copy at a time.** Whoever has the mutex with the ID of the app is the one. A second start hands over the right to come to the front, and ends after 60 ms. If the first one is about to go, the second waits for that and opens.
 - **Closing the window** hides it at once, and then asks Dart in the way that Flutter does (`System.requestAppExit`). Flutter's own way closes without asking as soon as the program has another window, and graphics drivers make some. After 5 seconds a timer on a thread of its own ends the program, because the thread of the window would be stuck too.
 - **Signing out and shutting down** end every program that has answered `WM_ENDSESSION`. So the answer waits until the server knows where someone stopped.
@@ -580,8 +580,8 @@ The first version for Windows was tried on the same day, on a gaming PC with Win
 
 | | Windows |
 | --- | --- |
-| Start until the first page | 148 to 224 |
-| Start until its pictures | 285 to 398, once 543 |
+| Start until the first page | 148 to 247 |
+| Start until its pictures | 285 to 471, once 543 |
 | A step along a row, until something moves | 15, 17 |
 | The slowest picture of a step | 2, 6 |
 | A library, until its page and until its posters | 9, 13 and 33, 102 |
