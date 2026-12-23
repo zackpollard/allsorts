@@ -808,7 +808,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - The clock of a TV can be off by hours, and starts in 1970 on one that is kept off the internet. So the time comes from the server, out of the `Date` header of every answer, and counts for everything: the clock in the corner, "ends at", the guide, and when a book was last read. Until the first answer it is that of the device.
 - How long something took is measured with a clock that goes on evenly, also while the device sleeps, because the device can put its time of day right at any moment. Nobody is asked for a PIN or "Still watching?" only because of that, and no video starts over.
-- The server does not tell in which time zone anyone is, so that comes from the device. Only when the device says UTC, or its own clock is off by five minutes or more, there is a row for the time zone in the settings for the display. It offers places, and knows when summer time begins and ends there.
+- The server does not tell in which time zone anyone is, so that comes from the device. Only when the device says UTC, or its own clock is off by five minutes or more, there is a row for the time zone in the settings for the display. It offers places, and knows when summer time begins and ends there. On Windows there is never one, because no program can have a time zone of its own there.
 - A certificate is not valid yet in 1970. When the device is in an earlier year than the client itself, the client says that the clock is wrong instead of blaming the server.
 
 **Check:** set the device to yesterday, or keep one without a clock of its own off the internet and pull its plug. Start the client: the time is right as soon as there is something from the server, and right for another place once that is chosen. With the right time on the device, there is no such row. Put the clock right during a film, on a page with someone who has a PIN, and see that nothing happens.
@@ -961,15 +961,16 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What the app keeps can only be read by the person whose account on the computer it is: settings, sign-ins and pictures. That goes for files that were there before, too.
 - Two people with accounts of their own on a computer have an app of their own.
 
-**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`.
+**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.allsorts` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read.
 
 ### DSK-3: what the computer does meanwhile
 
 - The screen stays on and is not locked while a video plays. When it is paused or over, and with music, the computer does as it is set. When the window is closed, nothing of this stays.
 - What plays goes on while the window is behind others or put away.
+- When the computer is about to sleep, the server first hears where someone stopped. After waking up, the video waits there and does not start by itself. So far that holds on Windows.
 - Pages outside of the app, such as trailers (TTL-8), open in the browser. Only addresses of the web are opened.
 
-**Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Open the page of a trailer that is on the web.
+**Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Open the page of a trailer that is on the web. On Windows, `powercfg /requests` as an administrator names the app while a film plays, and not when it is paused. Send the computer to sleep in the middle of a film, and look at the place on another device.
 
 ### DSK-4: the mouse
 
@@ -989,7 +990,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
 - Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab and Shift+Tab go through the fields and buttons of the page.
-- Passwords are hidden. The eye at the end of the field shows one, and hides it again. Input methods for other scripts stay out of passwords, PINs and codes: they would show them in a window of their own, and make other letters of them. So far that holds on Linux. On Windows and a Mac the program still has to see to it.
+- Passwords are hidden. The eye at the end of the field shows one, and hides it again. Input methods for other scripts stay out of passwords, PINs and codes: they would show them in a window of their own, and make other letters of them. So far that holds on Linux and Windows. On a Mac the program still has to see to it.
 - Whoever is not in the list types name and password on one page. Until the password is right, the question comes back at once with the reason, and the name is still there.
 - The search has its field above what was found. Down leads there, and so does Enter, which does not wait for more letters: it goes there with the first answer to what is typed, and never to what was found before. Up leads back to the field, and what is typed next takes the place of the old words.
 - PINs, codes and channel numbers are typed on the keyboard too, without a field. The place for the next digit is marked, and a code can be pasted. For those with only the mouse in their hand, a page that asks for a PIN or a code has ten digits to click and one to take the last away. A digit is only lit while the pointer is on its way to it: not once it was clicked, and not for what is typed.
@@ -1010,7 +1011,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### DSK-7: full screen
 
-- F or F11 has the app fill the screen its window is on, and brings the window back. So do the button over a video and a double click on its picture. Escape brings the window back first, and only then goes back. So no text on the screen promises what else it does, such as over a photo that is close.
+- F, F11 or Alt+Enter has the app fill the screen its window is on, and brings the window back. So do the button over a video and a double click on its picture. Escape brings the window back first, and only then goes back. So no text on the screen promises what else it does, such as over a photo that is close.
 - What began during a video ends with it, and goes on from one episode to the next. What began before stays.
 - It follows when the desktop does the same by itself. The window comes back as large as it was.
 
@@ -1070,6 +1071,20 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The first time, macOS asks whether the app may look for devices at home. The question says what for: to find Jellyfin servers and to play from them. Nothing else is ever asked for.
 
 **Check:** open the app and close the window with Cmd+W. Click it in the Dock: the same page is there. Do the same while a film plays, and look at its place on another device. Close the window while a song plays, and then end the app with Cmd+Q. Give a person a PIN, close the window for more than a minute and bring it back. Go through all menus on the first page, in the search with a marked word, over a film, and with the window closed, and see what is grey. Press Cmd+, on the page of a film. Press the green button, then F. Leave the first page open for a minute, and look at the processor time in the Activity Monitor: it stands still. Log out of the Mac while a film plays: nothing holds it up.
+
+### DSK-13: the habits of Windows
+
+- The app needs Windows 11, or Windows 10 from version 1809 on, and a 64-bit processor from Intel or AMD. Nothing else has to be installed, no Visual C++ and no .NET.
+- The installer takes one press, is for one person and asks for no administrator. The app is in the start menu then, and nowhere else. A folder out of a zip does the same wherever it is put, with the same settings.
+- A new version goes over the old one, also while that runs: it closes as with its button, and everybody stays signed in. Files that the new version no longer has are gone.
+- Removing it closes it as well, and asks whether the settings and sign-ins should go. "No" is what Enter does. Apart from those, nothing of it is left.
+- Alt+F4 closes the window, and Alt with the space bar opens its menu. Alt alone does nothing, and no key makes Windows beep. The window goes to a half of the screen, to its top and back as every other one does.
+- The title bar is dark, whatever colours the rest of Windows has.
+- Every screen can show things in a size of its own. The window follows when it goes to another one, and texts stay sharp.
+- Signing out and shutting down end the app as its button does, and it never holds them up for more than 5 seconds.
+- While nothing moves, nothing is drawn, and the processor has nothing to do.
+
+**Check:** install it on a PC that has never seen it, as someone without the rights of an administrator. Sign in, play a film, and install a newer version meanwhile: the film's place is on the server, and the sign-in is still there. Remove the app and keep the settings, install it again, and then remove it with them: `%LOCALAPPDATA%` and `%LOCALAPPDATA%\Programs` have nothing of it. Press Alt+F4, Alt+Enter, Alt alone, and the Windows key with each arrow. Move the window between a screen at 100 % and one at 150 %. Sign out of Windows while a film plays, and look at its place on another device. Leave the first page open for a minute, and look at the processor time in the Task Manager: it stands still.
 
 ## When something goes wrong
 

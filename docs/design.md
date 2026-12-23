@@ -68,7 +68,7 @@ A TV gets our own keyboard on the screen, and a desk Flutter's own text field wi
 - Every key reaches the app first, and the input method only what the app has no use for. So while words are being chosen, the field lets all keys pass. Enter is never used up either. It comes back from the system as "done", unless the input method took it.
 - Letters stop at the field, before a page takes them for a shortcut.
 - An arrow that has nowhere to go in the text is not the field's any more, and does what it does everywhere: it leaves for whatever is next to it. The field offers it to what is around it by itself, because on a Mac Flutter would leave all arrows in a text to the system. The tests of typing run as Linux, Windows and a Mac.
-- On Linux, Flutter tells GTK that a field is for a password, and input methods stay out of it. On Windows and a Mac nobody is told (read in Flutter's source, not tried). The runner there has to switch the input method off while such a field has focus.
+- On Linux, Flutter tells GTK that a field is for a password, and input methods stay out of it. On Windows and a Mac nobody is told (read in Flutter's source). So on Windows the app switches input methods on only where words are typed (`InputMethods`). Elsewhere they would also keep the letters and digits to themselves that are commands. On a Mac this is still to do.
 
 **Password managers.** How much they can do depends on the system, and the most works with Quick Connect in the browser, where they are at home.
 
@@ -275,6 +275,28 @@ The window, the menus and whatever else Dart cannot do by itself are in a small 
 - **The clock** that goes on while a Mac sleeps has another number than on Linux (`CLOCK_MONOTONIC_RAW`).
 
 To watch it without getting in anyone's way, open the development version with `open -g`: it stays behind, and draws nothing where it is covered.
+
+### Windows specifics
+
+The window is made by a small program in C++ (`apps/client/windows/runner`) with nothing but Windows' own libraries. Where one function of Windows is all it takes, as for the clock, Dart calls it directly.
+
+- **It is built on Windows**, with `tool/build_windows.ps1`, or with `tool/build_windows.sh` from a Linux PC that reaches one with `ssh`. Microsoft's Build Tools have to be there. Flutter, git and the tool for the installer are fetched into one folder, by version and checksum, and nothing is written outside of it. `tool/check.sh` runs on Linux, so it covers the Dart side only. What asks Windows itself is checked there: `flutter test test/windows_test.dart`.
+- **Nothing to install beside it.** The runtime of Visual C++ is inside the program (`/MT`), and Flutter's library brings its own.
+- **The older renderer of Flutter draws** (Skia). Impeller, which is the usual one on Windows since 3.50, makes everything it may ever need before the first picture. With it the first page came after 340 to 560 ms instead of 150 to 220, and nothing was quicker afterwards. Look again with every new Flutter, because the older one will go some day.
+- **One copy at a time.** Whoever has the mutex with the ID of the app is the one. A second start hands over the right to come to the front, and ends after 60 ms. If the first one is about to go, the second waits for that and opens.
+- **Closing the window** hides it at once, and then asks Dart in the way that Flutter does (`System.requestAppExit`). Flutter's own way closes without asking as soon as the program has another window, and graphics drivers make some. After 5 seconds a timer on a thread of its own ends the program, because the thread of the window would be stuck too.
+- **Signing out and shutting down** end every program that has answered `WM_ENDSESSION`. So the answer waits until the server knows where someone stopped.
+- **Before the PC sleeps** Windows waits 2 seconds for all programs together. The app takes 1.5 of them at most to tell the server, and closes its line to it. The PC can also wake up by itself at night. The line comes back only when someone is there (`PBT_APMRESUMESUSPEND`).
+- **A display that was off** shows what was drawn meanwhile only after another picture. So one is drawn when it goes on. Without that, the window stayed white.
+- **Alt** belongs to the menu that a window of Windows has, and Flutter's part of the window asks for one. Without a menu that is a beep, or a key that goes missing. The runner lets only Alt with the space bar through.
+- **Sizes** are up to the app on every screen (`PerMonitorV2`). The place of the window is kept in points of the interface, and moved into sight if its screen is gone.
+- **Settings** are in `%LOCALAPPDATA%\<ID of the app>`, which does not go along to other computers of a company. Only the account itself and the system may open the folder, whatever goes for the folders around it.
+- **The settings are also sealed** with the data protection of Windows (DPAPI), because they hold the sign-ins. The rights of a folder count only while this Windows runs. The seal also holds on a disk that was taken out, in a backup, and for another administrator. It does not hold against a program that the same person starts. The price: when an administrator sets a new password for someone, Windows can no longer open it, and that person signs in again. Pictures are not sealed.
+- **No time zone of its own.** Windows has one for all programs, so nobody is asked for one.
+
+**The installer** is made with Inno Setup. Its licence allows this for a free app, and it can be unpacked into a folder without leaving anything elsewhere, which was checked. It asks for no rights, closes a copy that runs, replaces it and writes down what it did for removing it. The others were worse for this: NSIS leaves all of that to us, WiX wants a fee from whoever earns money with it, and needs .NET, Velopack needs .NET, and an MSIX package only installs once it is signed.
+
+**The Microsoft Store** comes later. It wants an account with a proof of identity, the name reserved, an MSIX package with the identity that the Store gives out, and a server that its reviewers can sign in to. Microsoft signs what is in there, so no warning comes, and Smart App Control lets it through. Settings would then lie in the folder of the package, so whoever changes over signs in again, unless we do something about it.
 
 ### The player on a computer
 
@@ -533,6 +555,40 @@ The first version for the Mac was tried on the same day, on a MacBook Pro with a
 In twenty steps the Mac left out no picture. Linux left out none in most, and six in the worst.
 
 Not yet checked on the Mac: everything that plays; typing with a real keyboard, an input method or a password manager; full screen with the green button and its own space; a screen that really stays on; the browser; sleeping and logging out; several screens; macOS 12 to 15 and other Macs; opening a download as someone who may answer the questions of macOS, which are the ones of Apple's own help.
+
+The first version for Windows was tried on the same day, on a gaming PC with Windows 11 and one screen of 1920 × 1080 at 100 %. It plays nothing yet.
+
+| Check | Result |
+| --- | --- |
+| Size | The installer has 11.4 MB, the zip 12.8, and the app 36 once it is installed |
+| Signing in, a second person, home, a library, a film, the search, the settings, zoom levels from 90 to 125 %, two sizes of the window | Every page looks as it does on Linux |
+| Names in Japanese, Chinese, Korean, Arabic, Hebrew, Thai, Hindi, Greek, Russian and Czech | No sign is missing. A few signs of simplified Chinese come thinner than the others beside them |
+| Starting it a second time, also behind another window or put away | The first one comes to the front, and the second is gone after 51 to 63 ms |
+| Closing the window | It is gone after 6 ms and the program after 46. Fourteen times right after the start: no crash |
+| Being told that Windows shuts down, and that the PC sleeps and wakes, as messages to the window | It ends after 32 ms. Before sleeping the line to the server closes within 5 ms, and comes back once someone is there |
+| F11, Alt+Enter, Alt alone, Alt with a letter and with the space bar, arrows, zoom, Ctrl+F, the button for Back on a keyboard, all as real keys, and the one on a mouse as a message | Each does what it should, and Windows never beeps |
+| The window put away, made large, on a half of the screen, larger than the screen, on a screen that is gone, saved at 150 % | It comes back in sight and in the same size |
+| The first page for 40 seconds | No picture is drawn, and the processor does nothing |
+| Memory | 99 MB after the start, up to 140 in use |
+| `icacls` on what is kept | Only the account and the system |
+| `powercfg /requests` while the screen has to stay on, and after | Names the app, and then no longer |
+| Installing, updating a copy that runs, removing one that runs | 1.3, 2.2 and 1.1 seconds. Everybody stays signed in. What the PC knew of before, it knows of after |
+
+`tool/device/tour.py` went the same way as on the Mac, three times, with the test server on the Linux PC. The figures are milliseconds, the middle and the worst, and for the start the quickest and the slowest.
+
+| | Windows |
+| --- | --- |
+| Start until the first page | 148 to 224 |
+| Start until its pictures | 285 to 398, once 543 |
+| A step along a row, until something moves | 15, 17 |
+| The slowest picture of a step | 2, 6 |
+| A library, until its page and until its posters | 9, 13 and 33, 102 |
+| A film, until its page and until all about it | 14, 20 and 83, 141 |
+| The search, until it is open | 12, 16 |
+
+In twenty steps along the rows no picture was left out. All of this took longer on Linux, as the table above shows, but on a PC that was busy with other work. So it does not say which is quicker.
+
+Not yet checked on Windows: everything that plays, and with it the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; a screen at 150 % and several screens; a precise touchpad; a browser that opens; an input method; Windows 10; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
 
 ## Getting it on the TV
 

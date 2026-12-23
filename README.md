@@ -25,6 +25,20 @@ There is no download for it yet: the app runs on a Mac, but plays nothing there 
 
 All this comes again with every new version. On macOS 14 and earlier there is a shorter way for steps 2 and 3: hold Ctrl, click the app, and choose Open, twice if need be.
 
+## Trying it on Windows
+
+There is no download for it yet: the app runs on Windows, but plays nothing there so far. `tool/build_windows.ps1` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
+
+1. Download `allsorts-<version>-windows-x64-setup.exe`. The browser may say that hardly anybody downloads this file. Choose to keep it.
+2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
+3. Press Install. It is only for you, so nobody asks for the password of an administrator, and nothing else is installed. Allsorts is in the start menu after that.
+
+Install the next version the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
+
+If you would rather install nothing, take `allsorts-<version>-windows-x64.zip`, extract all of it to wherever you like, and open `allsorts.exe` in there. The same warning comes once.
+
+On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store.
+
 ## When something is wrong
 
 Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which device you have and what happened. The app itself sends nothing to anyone but the servers you sign in to.
@@ -46,6 +60,8 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Linux, with a player of its own | `tool/build_linux.sh` |
 | Build the app for Android TV, which cannot play anything yet | `tool/build_android.sh` |
 | Build the app for a Mac, on one with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
+| Build the app for Windows, on one with Microsoft's Build Tools | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
+| The same from Linux, on a PC that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
 | Try a real player with real videos | `tool/test_players.sh` |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
