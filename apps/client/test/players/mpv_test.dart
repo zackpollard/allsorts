@@ -54,6 +54,35 @@ void main() {
     );
   });
 
+  group('mpv without an output for sound', () {
+    late Mpv mpv;
+    Future<PlayerSession> prepare(String name) async {
+      mpv = await open(const {'ao': 'alsa', 'audio-device': 'alsa/missing'});
+      final sut = MpvPlayer(mpv, screen: _NoScreen(), logger: MemoryLogger());
+      final session = await sut.open(Uri.file('${videos.path}/$name'));
+      addTearDown(session.close);
+      await session.prepare();
+      return session;
+    }
+
+    test('keeps the track that someone chose, so that the server has nothing to convert', () async {
+      final session = await prepare('film.mkv');
+
+      expect(await session.selectAudio((count) => count - 1), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(await mpv.get('current-tracks/audio/id'), '2');
+    });
+
+    test('plays a song to its end', () async {
+      final session = await prepare('song.flac');
+      final ending = session.events.first;
+      await session.play();
+
+      expect(await ending.timeout(const Duration(seconds: 10)), isA<PlayerEnded>());
+    });
+  });
+
   test('mpv fills all it is given to draw in, because the app gives that the right shape', () async {
     final screen = MemoryScreen(library);
     final sut = MpvPlayer(await open(const {'vo': 'libmpv'}), screen: screen, logger: MemoryLogger());

@@ -51,6 +51,8 @@ const mpvOptions = {
   'audio-display': 'no',
   'cover-art-auto': 'no',
   'audio-file-auto': 'no',
+  // Without an output it would drop the sound of the file, which looks as if it could not decode it.
+  'audio-fallback-to-null': 'yes',
   // The screen gives the picture its shape and leaves room for bars, as someone wants it and the server knows it.
   'keepaspect': 'no',
   'hr-seek': 'yes',
