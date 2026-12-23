@@ -180,7 +180,7 @@ void main() {
   });
 
   group('at a desk', () {
-    const linux = TargetPlatformVariant({TargetPlatform.linux});
+    const desks = TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows});
 
     Future<TestContext> openAtDesk(WidgetTester tester) async {
       final ctx = TestContext(tester, answers());
@@ -189,7 +189,7 @@ void main() {
       return ctx;
     }
 
-    testWidgets('looks things up while someone types, and goes down to them', variant: linux, (tester) async {
+    testWidgets('looks things up while someone types, and goes down to them', variant: desks, (tester) async {
       final ctx = await openAtDesk(tester);
       expect(find.byType(TvKeyboard), findsNothing);
       expect(titles(tester), ['Suggestions']);
@@ -209,7 +209,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('does not wait after Enter', variant: linux, (tester) async {
+    testWidgets('does not wait after Enter', variant: desks, (tester) async {
       final ctx = await openAtDesk(tester);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
@@ -249,7 +249,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
       }
 
-      testWidgets('once it is there', variant: linux, (tester) async {
+      testWidgets('once it is there', variant: desks, (tester) async {
         final ctx = await openSlowly(tester);
 
         await typeQuickly(tester, 'm');
@@ -260,7 +260,7 @@ void main() {
         await ctx.finish();
       });
 
-      testWidgets('and not to what was found before', variant: linux, (tester) async {
+      testWidgets('and not to what was found before', variant: desks, (tester) async {
         final ctx = await openSlowly(tester);
         await ctx.type('m');
         expect(titles(tester), ['Films', 'People']);
@@ -273,7 +273,7 @@ void main() {
         await ctx.finish();
       });
 
-      testWidgets('also when it was looked up already', variant: linux, (tester) async {
+      testWidgets('also when it was looked up already', variant: desks, (tester) async {
         final ctx = await openSlowly(tester);
         await sendKey(tester, LogicalKeyboardKey.keyM, character: 'm');
         await tester.pump(searchDelay);
@@ -287,7 +287,7 @@ void main() {
         await ctx.finish();
       });
 
-      testWidgets('unless someone types on', variant: linux, (tester) async {
+      testWidgets('unless someone types on', variant: desks, (tester) async {
         final ctx = await openSlowly(tester);
 
         await typeQuickly(tester, 'm');
@@ -297,7 +297,7 @@ void main() {
         await ctx.finish();
       });
 
-      testWidgets('unless someone goes elsewhere', variant: linux, (tester) async {
+      testWidgets('unless someone goes elsewhere', variant: desks, (tester) async {
         final ctx = await openSlowly(tester);
 
         await typeQuickly(tester, 'm');
@@ -310,7 +310,7 @@ void main() {
       });
     });
 
-    testWidgets('has the choice of where to look beside the field', variant: linux, (tester) async {
+    testWidgets('has the choice of where to look beside the field', variant: desks, (tester) async {
       final ctx = TestContext(tester, answers());
       await ctx.start(window: const Size(1280, 800));
       await ctx.press([up, right, select]);
@@ -323,13 +323,13 @@ void main() {
       expect(titles(tester), ['Films', 'People']);
       await ctx.press([down]);
       expect(highlighted(tester), 'Film 0');
-      await ctx.press([up, right, left, LogicalKeyboardKey.end]);
+      await ctx.press([up, right, left, right]);
       await ctx.type('b');
       expect(find.text('Nothing found for "ab"'), findsOneWidget);
       await ctx.finish();
     });
 
-    testWidgets('keeps the cursor in the field when the mouse goes over what was found', variant: linux, (
+    testWidgets('keeps the cursor in the field when the mouse goes over what was found', variant: desks, (
       tester,
     ) async {
       final ctx = await openAtDesk(tester);

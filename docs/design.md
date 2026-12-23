@@ -67,7 +67,7 @@ A TV gets our own keyboard on the screen, and a desk Flutter's own text field wi
 
 - Every key reaches the app first, and the input method only what the app has no use for. So while words are being chosen, the field lets all keys pass. Enter is never used up either. It comes back from the system as "done", unless the input method took it.
 - Letters stop at the field, before a page takes them for a shortcut.
-- An arrow that has nowhere to go in the text is not the field's any more, and does what it does everywhere: it leaves for whatever is next to it.
+- An arrow that has nowhere to go in the text is not the field's any more, and does what it does everywhere: it leaves for whatever is next to it. The field offers it to what is around it by itself, because on a Mac Flutter would leave all arrows in a text to the system. The tests of typing run as Linux, Windows and a Mac.
 
 **Password managers.** How much they can do depends on the system, and the most works with Quick Connect in the browser, where they are at home.
 

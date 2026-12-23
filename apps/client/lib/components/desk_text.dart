@@ -88,6 +88,7 @@ class _DeskTextState extends State<DeskText> {
 
   /// What someone presses who uses their phone as the remote.
   static final _select = {LogicalKeyboardKey.select, LogicalKeyboardKey.gameButtonA};
+  static final _upAndDown = {LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown};
   static final _sideways = {LogicalKeyboardKey.arrowLeft: false, LogicalKeyboardKey.arrowRight: true};
 
   /// Nothing to drag at the ends of what is marked: that is for fingers.
@@ -141,9 +142,36 @@ class _DeskTextState extends State<DeskText> {
       return _onEnter(event);
     }
 
+    if (!_leadsOut(key)) {
+      return KeyEventResult.ignored;
+    }
+
     // Whoever holds an arrow wants the end of the text, and not what comes after it.
-    final isHeldAtEnd = event is KeyRepeatEvent && _sideways[key] != null && !_canGo(isForward: _sideways[key]!);
-    return isHeldAtEnd ? KeyEventResult.handled : KeyEventResult.ignored;
+    if (event is! KeyRepeatEvent || !_sideways.containsKey(key)) {
+      _offerAround(event);
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Whether this is an arrow that has nowhere to go in the text. With other keys it is for marking and for whole words.
+  bool _leadsOut(LogicalKeyboardKey key) {
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed || keyboard.isControlPressed || keyboard.isAltPressed || keyboard.isMetaPressed) {
+      return false;
+    }
+
+    return _upAndDown.contains(key) || (_sideways[key] != null && !_canGo(isForward: _sideways[key]!));
+  }
+
+  /// Shows a key to everything around the text, until something uses it. On a Mac nothing there would see an arrow by
+  /// itself, because Flutter's shortcuts for text leave them all to the system.
+  void _offerAround(KeyEvent event) {
+    final nearest = Focus.of(context, scopeOk: true, createDependency: false);
+    for (final node in [nearest, ...nearest.ancestors]) {
+      if (node.onKeyEvent?.call(node, event) == KeyEventResult.handled) {
+        return;
+      }
+    }
   }
 
   KeyEventResult _onEnter(KeyEvent event) {
@@ -227,7 +255,8 @@ class _DeskTextState extends State<DeskText> {
 
 class _NoHandles extends EmptyTextSelectionControls with TextSelectionHandleControls {}
 
-/// Moves the cursor where [canMove] says so. Elsewhere the key goes on to what is around the text.
+/// Moves the cursor only where [canMove] says so. There are other keys for it than the arrows, and an arrow that nothing
+/// around the text had a use for ends at Flutter's shortcuts for the whole app.
 class _Within<T extends Intent> extends Action<T> {
   _Within(this.canMove);
 

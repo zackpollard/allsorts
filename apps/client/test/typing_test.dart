@@ -10,6 +10,7 @@ import 'package:client/screens/live_tv/channel_dial.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/text_entry_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -20,10 +21,14 @@ import 'harness.dart';
 import 'live_tv_server.dart';
 import 'test_mouse.dart';
 
-const _control = LogicalKeyboardKey.controlLeft;
 const _shift = LogicalKeyboardKey.shiftLeft;
 const _tab = LogicalKeyboardKey.tab;
-const _linux = TargetPlatformVariant({TargetPlatform.linux});
+
+/// What keys for copying and the like are pressed with.
+LogicalKeyboardKey get _command =>
+    defaultTargetPlatform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+
+const _desks = TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows});
 
 /// Someone at a desk is asked for the address of a server.
 Future<TestContext> _startAtAddress(WidgetTester tester) async {
@@ -102,7 +107,7 @@ List<(Object?, Object?)> _attempts(TestContext ctx) => [
 
 void main() {
   group('a line of text at a desk', () {
-    testWidgets('is typed where the cursor is, and what is marked goes', variant: _linux, (tester) async {
+    testWidgets('is typed where the cursor is, and what is marked goes', variant: _desks, (tester) async {
       final ctx = await _startAtAddress(tester);
 
       await ctx.type('film');
@@ -110,7 +115,8 @@ void main() {
       await ctx.type('x');
       expect(_read(), 'fix|lm');
 
-      await ctx.press([LogicalKeyboardKey.home, LogicalKeyboardKey.delete]);
+      await ctx.chord(_command, left);
+      await ctx.press([LogicalKeyboardKey.delete]);
       expect(_read(), '|ixlm');
       await ctx.chord(_shift, right);
       expect(_read(), '[i]xlm');
@@ -119,26 +125,26 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('can be copied, pasted and taken back', variant: _linux, (tester) async {
+    testWidgets('can be copied, pasted and taken back', variant: _desks, (tester) async {
       final readClipboard = _putOnClipboard(tester, 'films.example.org\n');
       final ctx = await _startAtAddress(tester);
 
-      await ctx.chord(_control, LogicalKeyboardKey.keyV);
+      await ctx.chord(_command, LogicalKeyboardKey.keyV);
       expect(_read(), 'films.example.org|');
       await ctx.settle();
       await ctx.type('x');
       await ctx.settle();
-      await ctx.chord(_control, LogicalKeyboardKey.keyZ);
+      await ctx.chord(_command, LogicalKeyboardKey.keyZ);
       expect(_read(), 'films.example.org|');
 
-      await ctx.chord(_control, LogicalKeyboardKey.keyA);
-      await ctx.chord(_control, LogicalKeyboardKey.keyX);
+      await ctx.chord(_command, LogicalKeyboardKey.keyA);
+      await ctx.chord(_command, LogicalKeyboardKey.keyX);
       expect(_read(), '|');
       expect(readClipboard(), 'films.example.org');
       await ctx.finish();
     });
 
-    testWidgets('ends with Enter, and keeps all letters to itself', variant: _linux, (tester) async {
+    testWidgets('ends with Enter, and keeps all letters to itself', variant: _desks, (tester) async {
       final ctx = await _startAtAddress(tester);
       await ctx.enter('mkf');
 
@@ -147,7 +153,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('is over a button that a mouse can press', variant: _linux, (tester) async {
+    testWidgets('is over a button that a mouse can press', variant: _desks, (tester) async {
       final ctx = await _startAtAddress(tester);
       await ctx.type('films');
       await ctx.shoot('desk_address');
@@ -167,7 +173,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('leaves its keys to whatever words are chosen with', variant: _linux, (tester) async {
+    testWidgets('leaves its keys to whatever words are chosen with', variant: _desks, (tester) async {
       final ctx = await _startAtAddress(tester);
       tester.testTextInput.updateEditingValue(
         const TextEditingValue(
@@ -192,7 +198,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('follows the mouse', variant: _linux, (tester) async {
+    testWidgets('follows the mouse', variant: _desks, (tester) async {
       _putOnClipboard(tester, 'home');
       final ctx = await _startAtAddress(tester);
       final mouse = TestMouse(ctx);
@@ -232,7 +238,7 @@ void main() {
     });
   });
 
-  testWidgets('a phone fills in the field that is typed into', variant: _linux, (tester) async {
+  testWidgets('a phone fills in the field that is typed into', variant: _desks, (tester) async {
     String? entered;
     final ctx = await _startWith(
       tester,
@@ -254,7 +260,7 @@ void main() {
   });
 
   group('a password at a desk', () {
-    testWidgets('is hidden until someone wants to see it', variant: _linux, (tester) async {
+    testWidgets('is hidden until someone wants to see it', variant: _desks, (tester) async {
       final ctx = await _startAtSignIn(tester);
       await ctx.press([enterKey]);
       expect(find.text('Password for Zed'), findsOneWidget);
@@ -263,6 +269,10 @@ void main() {
       expect(field().obscureText, isTrue);
       await ctx.shoot('desk_password');
 
+      // Whoever holds an arrow only wants the end of the text.
+      await ctx.press([left]);
+      await ctx.hold(right);
+      expect(DeskText.inUse, isNotNull);
       await ctx.press([right, enterKey]);
       expect(field().obscureText, isFalse);
       await ctx.shoot('desk_password_shown');
@@ -284,10 +294,13 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('is asked for together with the name', variant: _linux, (tester) async {
+    testWidgets('is asked for together with the name', variant: _desks, (tester) async {
       final ctx = await _startAtSignIn(tester);
       await ctx.choose('Someone else');
       expect(find.byType(EditableText), findsNWidgets(2));
+      await ctx.press([down, down]);
+      expect(ctx.isHighlighted('Done'), isTrue);
+      await ctx.press([up, up]);
       await ctx.type('amy');
       await ctx.press([_tab]);
       await ctx.type('secret');
@@ -313,7 +326,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('is not sent by an Enter that was meant for the page before', variant: _linux, (tester) async {
+    testWidgets('is not sent by an Enter that was meant for the page before', variant: _desks, (tester) async {
       final ctx = await _startAtSignIn(tester);
       await tester.sendKeyDownEvent(enterKey);
       await tester.pump();
@@ -330,7 +343,7 @@ void main() {
   });
 
   group('digits at a desk', () {
-    testWidgets('are typed without keys on the screen, as a PIN', variant: _linux, (tester) async {
+    testWidgets('are typed without keys on the screen, as a PIN', variant: _desks, (tester) async {
       String? entered;
       final ctx = await _startWith(
         tester,
@@ -342,14 +355,14 @@ void main() {
       expect(tester.widget<EditableText>(find.byType(EditableText)).obscureText, isTrue);
 
       await ctx.type('1x1');
-      await ctx.press([left, up, down, enterKey]);
+      await ctx.press([left, up, down, _tab, enterKey]);
       await ctx.shoot('desk_pin');
       await ctx.type('11');
       expect(find.text("That's not the right PIN"), findsOneWidget);
       await ctx.shoot('desk_pin_wrong');
 
       await ctx.type('29');
-      await ctx.press([LogicalKeyboardKey.backspace]);
+      await ctx.press([up, LogicalKeyboardKey.backspace]);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.digit5, character: '5');
       expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.digit5, character: '5'), isTrue);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.digit5);
@@ -359,7 +372,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('can be pasted, as the code of another device', variant: _linux, (tester) async {
+    testWidgets('can be pasted, as the code of another device', variant: _desks, (tester) async {
       _putOnClipboard(tester, '123 456');
       final ctx = await _startWith(
         tester,
@@ -376,7 +389,7 @@ void main() {
       await tester.tap(find.byType(DigitInput));
       await ctx.settle();
 
-      await ctx.chord(_control, LogicalKeyboardKey.keyV);
+      await ctx.chord(_command, LogicalKeyboardKey.keyV);
       await ctx.settle();
       expect(find.text("That code doesn't work. A new one may be shown by now"), findsOneWidget);
       await ctx.type('654');
@@ -390,7 +403,7 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('lead to a channel', variant: _linux, (tester) async {
+    testWidgets('lead to a channel', variant: _desks, (tester) async {
       final ctx = await LiveTvServer(tester, channels: 300).open(window: const Size(1280, 800));
       BaseItemDto? chosen;
       unawaited(dialChannel(tester.element(find.byType(HomeShell))).then((channel) => chosen = channel));
