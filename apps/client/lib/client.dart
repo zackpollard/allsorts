@@ -27,7 +27,8 @@ typedef PlatformLoader = Future<ClientPlatform> Function(Logger logger, {require
 
 /// The app, on the platform of whoever calls this. [licences] are those of what only that one ships, by their name with
 /// their file.
-void runClient(PlatformLoader loadPlatform, {Map<String, String> licences = const {}}) {
+void runClient(PlatformLoader loadPlatform, {required DeviceKind on, Map<String, String> licences = const {}}) {
+  thisDevice = on;
   final opening = devBridgeUrl.isEmpty ? null : beginRun();
   final logger = ClientLogger();
   runZonedGuarded(() {

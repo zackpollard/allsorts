@@ -16,6 +16,9 @@ final _files = {
     'date_day_first': '{day}. {month} {year}',
     'month_12': 'december',
     'apples_other': '{count} æbler',
+    'this_device': 'Denne {device}',
+    'favorites_hint': 'Hold nede',
+    'favorites_hint_on_computer': 'Højreklik',
   },
   'ar': {'home': 'الرئيسية', 'settings': 'الإعدادات', 'apples_two': 'تفاحتان', 'long': 'ا' * 50000},
 };

@@ -483,6 +483,7 @@ class TestContext {
   /// With a [window] it is a computer on a desk, and otherwise a TV.
   Future<void> start({bool isSignedIn = true, Size? window}) async {
     platform.isAtDesk = window != null;
+    thisDevice = window == null ? DeviceKind.tv : DeviceKind.computer;
     tester.view
       ..physicalSize = window ?? const Size(1920, 1080)
       ..devicePixelRatio = window == null ? 1.6 : 1;

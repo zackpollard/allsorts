@@ -46,7 +46,7 @@ class AboutPage extends StatelessWidget {
 }
 
 String _describeDevice(ClientPlatform platform) => [
-  t('about_version', {'version': appVersion, 'device': platform.deviceName}),
+  t('about_version', {'version': appVersion, 'name': platform.deviceName}),
   platform.capabilities.hdr.isEmpty
       ? t('about_no_hdr')
       : t('about_hdr', {'kinds': platform.capabilities.hdr.map(formatHdr).join(', ')}),

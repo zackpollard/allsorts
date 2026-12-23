@@ -28,7 +28,7 @@ void openDisplaySettings(BuildContext context) {
           label: t('language'),
           icon: AppIcons.language,
           choices: ['', ...languageNames.keys],
-          describe: (language) => languageNames[language] ?? t('as_on_tv'),
+          describe: (language) => languageNames[language] ?? t('as_on_device'),
         ),
       SettingRow(
         label: t('display_size'),
@@ -63,7 +63,8 @@ void openDisplaySettings(BuildContext context) {
         label: t('date_format'),
         icon: AppIcons.date,
         choices: DateOrder.values,
-        describe: (order) => order == DateOrder.automatic ? t('as_on_tv') : formatDate(services.now(), order: order),
+        describe: (order) =>
+            order == DateOrder.automatic ? t('as_on_device') : formatDate(services.now(), order: order),
       ),
       // On any other TV this would only be a way to get the time wrong.
       if (services.clock.isDeviceLost || services.preferences.timeZone.value.isNotEmpty)
@@ -72,7 +73,7 @@ void openDisplaySettings(BuildContext context) {
           label: t('time_zone'),
           icon: AppIcons.world,
           choices: ['', ...timeZones.keys],
-          describe: (name) => name.isEmpty ? t('as_on_tv') : t('zone_$name'),
+          describe: (name) => name.isEmpty ? t('as_on_device') : t('zone_$name'),
         ),
       SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
       SettingRow.flag(preferences.hasBackdrops, label: t('backdrops'), icon: AppIcons.photo),
@@ -92,6 +93,6 @@ void openDisplaySettings(BuildContext context) {
 String _describeZoom(int level) => t('percent', {'number': level});
 
 String _describeClock(ClockFormat format) => switch (format) {
-  ClockFormat.automatic => t('as_on_tv'),
+  ClockFormat.automatic => t('as_on_device'),
   ClockFormat.hours24 || ClockFormat.hours12 => formatTime(_exampleTime, is24Hour: format == ClockFormat.hours24),
 };

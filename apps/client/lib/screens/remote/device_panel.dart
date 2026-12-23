@@ -97,7 +97,7 @@ class _Devices extends StatelessWidget {
         selected: current?.session.value.id ?? _thisDevice,
         onSelect: (id) => Navigator.of(context).pop((found.where((device) => device.id == id).firstOrNull,)),
         options: [
-          Option(value: _thisDevice, label: t('this_tv'), icon: AppIcons.display),
+          Option(value: _thisDevice, label: t('this_device'), icon: AppIcons.display),
           for (final device in found)
             Option(
               value: device.id!,

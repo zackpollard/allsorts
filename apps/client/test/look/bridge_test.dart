@@ -19,6 +19,7 @@ import 'look_app.dart';
 /// It draws only when something has changed, as on a TV. Nothing is painted, so the times leave that out.
 void main() => test('follows the bridge', timeout: Timeout.none, () async {
   _Binding();
+  thisDevice = DeviceKind.tv;
   final look = await LookApp.signIn();
   await TestContext.loadRealText();
   // Before this it was a test. Its process says nothing about the start of the app.

@@ -794,10 +794,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Follows the language and country of the device until someone chooses for themselves. The choice belongs to the person.
 - A text that has not been translated is shown in English, never as a key.
+- Texts call the device what it is: a TV, a computer, or else a device. Where they say what to press, they name what people have in front of them there: OK on a remote, Enter and the mouse on a computer. No text on a computer speaks of a TV or a remote, except where television is meant.
 - Numbers of things use the plural forms of the language. Dates, times and numbers are written its way.
 - In a language read from right to left the whole layout mirrors, and left and right on the remote follow what is on screen. A video and its time line stay as they are.
 
-**Check:** set the device to a language there are no texts for, and one that is only half translated. Set it to one read from right to left, and move through the home screen, a page of a title, the search and a video.
+**Check:** set the device to a language there are no texts for, and one that is only half translated. Set it to one read from right to left, and move through the home screen, a page of a title, the search and a video. On a computer, open Favourites with nothing in it, the settings, About and "Manage people", and look for a TV or a remote in the texts.
 
 ### ENV-4: the right time
 

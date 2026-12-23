@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:client/app.dart';
+import 'package:client/i18n.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/scope.dart';
@@ -70,6 +71,7 @@ void main() {
     await setScreen(environment['SCREEN'] ?? '1920x1080');
     final look = await LookApp.signIn();
     look.platform.isAtDesk = isAtDesk;
+    thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: look.services));

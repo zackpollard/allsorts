@@ -756,9 +756,13 @@ void main() {
       for (final direction in ReadingDirection.values) 'reading_direction_${keyOf(direction)}',
       for (final sort in MusicSort.values)
         if (sort != MusicSort.albumArtist) 'sort_${sort.name}',
+      'device',
     };
 
-    expect(strings.difference(used), isEmpty, reason: 'unused texts');
+    final wordings = {
+      for (final key in used) ...{'${key}_on_tv', '${key}_on_computer'},
+    };
+    expect(strings.difference({...used, ...wordings}), isEmpty, reason: 'unused texts');
     expect(
       RegExp(
         r"\bt\(\s*'([a-z0-9_]+)'",

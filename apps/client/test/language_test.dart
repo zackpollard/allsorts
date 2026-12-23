@@ -70,6 +70,50 @@ void main() {
     });
   });
 
+  group('the device', () {
+    setUp(() => addTearDown(() => thisDevice = DeviceKind.other));
+
+    for (final (device, language, name, hint) in [
+      (DeviceKind.tv, 'en', 'This TV', 'Hold OK on anything to add it to your favourites'),
+      (DeviceKind.computer, 'en', 'This computer', 'Right-click anything to add it to your favourites'),
+      (DeviceKind.other, 'en', 'This device', 'Press and hold anything to add it to your favourites'),
+      // It has no wording for a TV, and no word for any of them.
+      (DeviceKind.tv, 'da', 'Denne TV', 'Hold nede'),
+      (DeviceKind.computer, 'da', 'Denne computer', 'Højreklik'),
+    ]) {
+      testWidgets('has its own words in $language: $name', (tester) async {
+        thisDevice = device;
+
+        await loadStrings(_newWishes(language: language));
+
+        expect((t('this_device'), t('favorites_hint')), (name, hint));
+      });
+    }
+
+    /// These are about television, or the label of a button.
+    const always = {'about_airs', 'live_tv_opens_on', 'ok', 'on_tv'};
+
+    for (final (device, foreign) in [
+      (DeviceKind.computer, RegExp(r'\b(TV|[Rr]emote|OK|[Pp]hoto of|[Tt]ap|[Pp]ress and hold)\b|\{device\}')),
+      (DeviceKind.other, RegExp(r'\b(TV|[Rr]emote|OK|[Cc]lick|Enter\b.*\bEscape)\b|\{device\}')),
+    ]) {
+      testWidgets('is never taken for another one: ${device.name}', (tester) async {
+        thisDevice = device;
+
+        await loadStrings(_newWishes(language: 'en'));
+
+        expect({
+          for (final MapEntry(:key, value: text) in reading.value.texts.entries)
+            if (!key.endsWith('_on_tv') &&
+                !key.endsWith('_on_computer') &&
+                !always.contains(key) &&
+                foreign.hasMatch(text))
+              key: text,
+        }, isEmpty);
+      });
+    }
+  });
+
   group('dates, times and numbers', () {
     final moment = DateTime(2026, 12, 22, 20, 5);
     for (final (country, wishes, time, date, day) in [
@@ -199,12 +243,13 @@ void main() {
         Set<String?> values(Object? text) =>
             RegExp(r'\{\w+\}').allMatches(text! as String).map((match) => match[0]).toSet();
         final english = read(fallbackLanguage);
+        String withoutDevice(String key) => key.replaceFirst(RegExp(r'_on_(tv|computer)$'), '');
         String base(String key) => key.replaceFirst(RegExp('_(zero|one|two|few|many)\$'), '_other');
 
         for (final MapEntry(:key, value: text) in read(language).entries) {
-          final known = english[key] ?? english[base(key)];
+          final known = english[withoutDevice(key)] ?? english[base(withoutDevice(key))];
           expect(known, isNotNull, reason: key);
-          expect(values(known), containsAll(values(text)), reason: key);
+          expect({...values(known), '{device}'}, containsAll(values(text)), reason: key);
         }
       });
     }

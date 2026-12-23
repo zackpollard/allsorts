@@ -50,10 +50,13 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | Input | Which key means Back, how text is typed |
 | Lifecycle | Sleep, wake, Art Mode |
 | Storage and device details | Where settings are kept, model and system version |
+| What texts call it | A TV. The start file says it, because the page for a failed start needs it as well |
 | Media controls | None. Android, Linux, Windows and the Mac each have some |
 | Clocks | How long the TV has been on, asleep or not. Its time of day is not to be relied on: owners of other Samsung TVs report 1970 or a random time without internet |
 
 Shared code never asks which platform it is on. It reads what the platform supplied, such as "supports fMP4 segments: no". A quirk that cannot be described that way belongs inside the platform's folder.
+
+Texts speak of the device they are on, and there are two ways for that in a language file. Most need only the word: `{device}` stands for "TV", "computer" or "device" in every text. Where the whole sentence is another one, as for what to press, `favorites_hint` has `favorites_hint_on_tv` and `favorites_hint_on_computer` beside it, the way plurals have `_one` and `_other`. A language whose grammar does not get by with one word uses the second way for any text. Both are settled when the file is read: 0.05 ms on a PC for all of them, and nothing afterwards.
 
 Fully native apps per platform were considered. They would mean building each screen, and fixing each bug, once per platform. On the Frame every quirk found so far was in playback, which is already separate. Platforms that cannot run Flutter get their own app and must pass the shared `conformance/` cases.
 

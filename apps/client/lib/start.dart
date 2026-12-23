@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'app.dart';
 import 'constants.dart';
+import 'i18n.dart';
 import 'input/remote.dart';
 import 'components/message_panel.dart';
 import 'components/spinner.dart';
@@ -35,6 +36,8 @@ class _StartFailure extends StatelessWidget {
   final Object error;
   final VoidCallback onRetry;
 
+  static String get _picture => thisDevice == DeviceKind.computer ? 'picture' : 'photo';
+
   bool _onPress(RemotePress press) {
     if (press.key != RemoteKey.select || press.isRepeat) {
       return false;
@@ -51,9 +54,9 @@ class _StartFailure extends StatelessWidget {
       onPress: _onPress,
       child: Column(
         children: [
-          const Expanded(
+          Expanded(
             child: MessagePanel(
-              message: '$appName could not start.\nA photo of this page helps to find out why.',
+              message: '$appName could not start.\nA $_picture of this page helps to find out why.',
               action: 'Try again',
               isFocused: true,
             ),
