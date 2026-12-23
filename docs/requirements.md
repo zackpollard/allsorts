@@ -479,9 +479,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - OK pressed twice in a row opens a page once. The second press does not count for the page it has opened, such as for its button to play. That goes for the person chosen in "Who's watching?" as well. Whoever goes on pressing means it, and typing with the keys on the screen is never taken for a double press.
-- Back never closes the client by itself. Where there is nothing left to go back to, it asks first.
+- On a TV, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On a computer it closes the client there without asking (DSK-1).
 
-**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. Press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. On a TV, press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
 
 ### NAV-4: the search
 
@@ -914,8 +914,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - It appears with its first picture in it, never empty.
 - The app runs once. Starting it again brings the window that is there to the front, as far as the desktop lets it.
 - Closing the window asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. A book or comic that is open is ended first, as if someone had gone back out of it (BKS-1). What was changed a moment before is kept. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
+- Back on the first screen closes the app, also without asking. The server hears of it in the same way.
 
-**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Read a short book up to its last page and close the window there: on another device it is marked as read. Close the window ten times right after it opened: the system reports no crash.
+**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Read a short book up to its last page and close the window there: on another device it is marked as read. Close the window ten times right after it opened: the system reports no crash. Go back on the first screen, also on "Who's watching?": the app is gone without a question.
 
 ### DSK-2: other people on the computer
 
