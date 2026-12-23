@@ -205,13 +205,29 @@ Tried with Seerr 3.5.2 and Jellyseerr 2.7.3. The rules are in `packages/core/lib
 - More seasons for a request that still waits are sent with `PUT`, which replaces the list. Once it is approved, Seerr answers 409.
 - What was approved can be taken back by those who decide. For the person who requested it, 3.5.2 refuses.
 
-Pictures come in one of three ways. The app tries them in this order when it connects, and remembers which one works:
+Pictures come in one of three ways. The app tries them in this order once each time it runs, beside the first question that has pictures in its answer:
 
 | Way | Works |
 | --- | --- |
 | `/imageproxy/tmdb/…` at Seerr | Since 3.5.2 only with "Enable Image Caching", which is off at first. Before that always |
 | `/_next/image?url=…` at Seerr | On both versions, whatever the setting, but nobody promises that it stays |
 | The picture service on the internet | Needs internet on the TV, and tells that service what is looked at |
+
+What it costs, with 50 ms for every way to a server and back, and on top what Seerr 3.5.2 took on a PC for each question. Taken with a clock that only runs in tests, so without the time a TV needs to draw:
+
+| | Until | Questions to Seerr |
+| --- | --- | --- |
+| Start without Seerr | | 0 |
+| Start with it | The rows are there as fast as without. The number that waits 95 ms later | 2, for whoever decides 3 |
+| Search | The rows of the library are there as fast as without. The last one 170 ms after them | 1 |
+| Page of a film, a series or a person of ours | The last row 155, 70 or 85 ms after the others | 3, 3 or 1 |
+| Page of a title that is not there | 100 ms, the last row 70 ms later | 4 |
+| Discover | The first cards after 165 to 220 ms | 4, for whoever decides 6, and one for each row and each title someone requested |
+
+The first of these pages takes up to 40 ms longer, for finding out about pictures.
+
+- Seerr answers for a title with everything it has, 100 to 125 KB, whatever is wanted of it. There is nothing smaller for a card of which only the number is known. So those are asked for four at a time, and once.
+- Such an answer is read outside the thread that draws. What is left for that thread takes 0.1 ms on a PC at most.
 
 Not tried yet: Seerr behind https, below a path or behind a proxy with its own sign-in page, and Seerr 3.4 itself.
 

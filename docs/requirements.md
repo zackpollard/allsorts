@@ -562,7 +562,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-2: connecting without typing
 
-- The client looks at port 5055 of the host of the Jellyfin server, over http and https, and offers what it finds. Only otherwise does someone type an address.
+- The client looks at port 5055 of the host of the Jellyfin server and of the address that server gives for itself, over http and https, and offers what it finds. Only otherwise does someone type an address.
 - It signs in through Quick Connect and approves the code itself, with the sign-in of the person who is active. Nobody sees a code. When Quick Connect is off, or Seerr is older than 3.4, it asks for the Jellyfin password once and does not keep it.
 - Afterwards it checks that the account there belongs to this person on this server. A service that is not Seerr, one for another kind of server, and one for another Jellyfin server each get their own message.
 - The address belongs to the Jellyfin server on this device. When it no longer answers, the client looks once more on the host of the server, and an address can be entered without disconnecting first.
@@ -598,7 +598,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### REQ-6: how it stands, in plain words
 
-- Card, page and list use the same words: Requested, On its way, Partly there. "On its way" is only said of something that is being downloaded, not of what was approved.
+- Cards everywhere use the same words: Requested, On its way, Partly there, Arrived, Declined. "On its way" is only said of something that is being downloaded, not of what was approved. The list of requests has more room: there it is "Waiting for approval" or "Approved" instead of "Requested", and a download has its percentage.
 - A small sign on the card says the same. What a request changed shows on every card of that title, also on pages further back.
 - The page of a title says in one sentence what happens next, always in the same place. While something is under way it asks every 30 seconds, and only while it is in front.
 - A title that is in the library after all opens the ordinary page. When it arrives while its page is open, the page says so and offers to open it.
@@ -629,7 +629,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Whoever may decide sees on the tab how many requests wait. OK on one that waits asks, with who would like what, and since when. Approving is the first answer, so that it takes two presses. Afterwards the card is gone at once and the next one has the highlight, also while the list is still asked for.
 - The page of a title and the menu of its card offer the same. Where a request is only about some seasons, or about 4K, the button says so.
 - What someone else decided meanwhile is said, and it is asked for again. When the answer never came, the request still waits.
-- Everyone else sees only that somebody requested it, and not who.
+- Everyone else sees on the page of a title only that somebody requested it, and not who.
 
 **Check:** let three people request something and decide on all three from the couch. Decide one in the browser first, then the same one on the TV. Look at the page of a title that waits as someone who does not decide.
 
@@ -650,11 +650,22 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Whoever is connected has a page "Discover" beside the libraries. It stays while Seerr is away and while someone is signed out, and then says so and leads to signing in, because a page that comes and goes would move the others.
 - First comes what waits for approval, for those who may decide and only while there is something. Then what this person requested: what arrived in the last 14 days, what is on its way, approved or waiting, what was declined in the last 14 days, and what could not be passed on. Then the rows that whoever runs Seerr set up, in their order and under their names.
-- A row that is slow or fails holds up no other. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
+- Everything the page needs that does not depend on another answer is asked for together, and what waits as well once it is known that something does. A row of titles loads when someone gets near it.
+- A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
 - Titles that the library has keep their place, have a sign that says so, and open the ordinary page. When Seerr is set to hide them, or what is requested, they are left out.
 - Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used.
 
-**Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once.
+**Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once. Delay every answer of Seerr by 200 ms: the first cards come after three of them, not after one for each row.
+
+### REQ-13: the list of requests
+
+- The rows of requests on Discover always end with "Show all". It opens a list of what waits, one of everything, and one's own. Only whoever decides has the first, and only whoever may see the requests of others in Seerr has the second. Someone who has just their own finds no tabs.
+- A line has the picture and name of the title, the year or the seasons that were requested, whether it is about 4K, how it stands, and since when. Except among one's own it also has who requested it.
+- What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time. A bar holds the place of each, and one that could not be had is asked for again when someone gets there.
+- For whoever decides, OK on one that waits asks as in REQ-9. On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
+- What was taken back leaves every list. The highlight stays on its request when others come or go around it.
+
+**Check:** open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays.
 
 ## Photos and books
 

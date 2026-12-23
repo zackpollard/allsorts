@@ -60,6 +60,7 @@ The official app has none of this. It needs Seerr beside the server.
 | Choosing seasons, taking a request back | Yes |
 | Discover, with the rows set up in Seerr | Yes |
 | Approving and declining requests | Yes |
+| All requests in a list, with what became of them | Yes |
 | Reporting problems, choosing server and quality | No, in the browser |
 
 ## Music
