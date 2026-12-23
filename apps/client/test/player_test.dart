@@ -49,7 +49,15 @@ Map<String, Object?> _newEpisode(int number, {List<Map<String, Object?>> version
       'HasSegments': true,
       'DefaultAudioStreamIndex': 1,
       'MediaStreams': [
-        {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080, 'RealFrameRate': 23.976},
+        {
+          'Type': 'Video',
+          'Index': 0,
+          'Codec': 'h264',
+          'BitRate': 8800000,
+          'Width': 1920,
+          'Height': 1080,
+          'RealFrameRate': 23.976,
+        },
         {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
         {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'DisplayTitle': 'French'},
         _newSubtitle(3, 'Danish'),
@@ -121,6 +129,26 @@ void main() {
     expect(ctx.platform.player.sessions.single.log.last, 'seek 600');
     await ctx.finish();
   });
+
+  for (final (isAllowed, handling) in [(true, 'repackages it'), (false, 'leaves it as it is')]) {
+    testWidgets('a transport stream in the middle: the server $handling for someone who may have videos converted: '
+        '$isAllowed', (tester) async {
+      final ctx = await play(tester, policy: UserPolicy.of(enableVideoPlaybackTranscoding: isAllowed));
+      final version = (_newEpisode(2)['MediaSources']! as List).cast<Map<String, Object?>>().single;
+      ctx.server.answers['POST /Items/e2/PlaybackInfo'] = {
+        'PlaySessionId': 'p',
+        'MediaSources': [
+          {...version, 'Container': 'ts', 'TranscodingUrl': '/videos/e2/master.m3u8'},
+        ],
+      };
+
+      await ctx.play(_newEpisode(2), from: const Duration(minutes: 5));
+
+      final asked = ctx.server.to('/Items/e2/PlaybackInfo').last.body! as Map<String, Object?>;
+      expect(asked['EnableDirectPlay'], !isAllowed);
+      await ctx.finish();
+    });
+  }
 
   group('sleep timer', () {
     testWidgets('is set in the menu, and says when it stops', (tester) async {

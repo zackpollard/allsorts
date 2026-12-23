@@ -379,21 +379,32 @@ void main() {
     });
   }
 
-  test('plays a recording that ended meanwhile like any video', () async {
-    final ctx = newContext(
-      playbackInfo: {
-        'MediaSources': [
-          {'Id': 'done', 'RunTimeTicks': at(300).inTicks, 'SupportsDirectPlay': true, 'Container': 'ts'},
-        ],
-      },
-    );
+  for (final (container, path) in [('mkv', '/Videos/item1/stream.mkv'), ('ts', '/videos/item1/master.m3u8')]) {
+    test('plays a recording that ended meanwhile like any video, in $container', () async {
+      final ctx = newContext(
+        playbackInfo: {
+          'MediaSources': [
+            {
+              'Id': 'done',
+              'RunTimeTicks': at(300).inTicks,
+              'SupportsDirectPlay': true,
+              'Container': container,
+              'TranscodingUrl': '/videos/item1/master.m3u8',
+              'MediaStreams': [
+                {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'BitRate': 8000000},
+              ],
+            },
+          ],
+        },
+      );
 
-    await ctx.sut.start(_recording, from: at(60));
+      await ctx.sut.start(_recording, from: at(60));
 
-    expect(ctx.player.current.uri.path, '/Videos/item1/stream.ts');
-    expect(ctx.player.current.log, contains('seek 60'));
-    expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.duration), (false, at(300)));
-  });
+      expect(ctx.player.sessions.single.uri.path, path);
+      expect(ctx.player.current.log, contains('seek 60'));
+      expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.duration), (false, at(300)));
+    });
+  }
 
   group('where the video ends for now', () {
     test('waits for more instead of lowering the quality', () async {

@@ -103,6 +103,10 @@ class TizenPlayerSession implements PlayerSession {
   /// What was asked for. The player takes a speed only while playing and seeks only at the
   /// normal one, so it goes back to normal for every pause and seek.
   double _speed = 1;
+
+  /// The one the player was told last, and the one it last agreed to. It may take long to answer, and does everything in
+  /// the order it was told.
+  double _toldSpeed = 1;
   double _playerSpeed = 1;
   bool _isPlaying = false;
 
@@ -144,6 +148,11 @@ class TizenPlayerSession implements PlayerSession {
     }
 
     await _tellSpeed(1);
+    // The player may have taken long over that, and someone may want something else by now.
+    if (_isPlaying || _jump != null) {
+      return _followPlaying();
+    }
+
     await _run(() => _player.pause(_id));
   }
 
@@ -175,15 +184,19 @@ class TizenPlayerSession implements PlayerSession {
   Future<bool> _followSpeed() async => !_isPlaying || _jump != null || await _tellSpeed(_speed);
 
   Future<bool> _tellSpeed(double speed) async {
-    if (speed == _playerSpeed) {
+    if (speed == _toldSpeed) {
       return true;
     }
 
+    _toldSpeed = speed;
     try {
       await _run(() => _player.setPlaybackSpeed(_id, speed));
       _playerSpeed = speed;
       return true;
     } on PlayerException {
+      if (_toldSpeed == speed) {
+        _toldSpeed = _playerSpeed;
+      }
       return false;
     }
   }

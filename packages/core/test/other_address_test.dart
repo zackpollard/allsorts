@@ -227,11 +227,11 @@ void main() {
       return ctx;
     }
 
-    void expectMoved(TestContext ctx) {
+    void expectMoved(TestContext ctx, {bool isConverted = false}) {
       final [first, last] = ctx.player.sessions;
       expect((first.uri.host, last.uri.host), ('home', 'films.example.org'));
       expect(last.log, contains('seek ${place.inSeconds}'));
-      expect(last.isConverted, isFalse);
+      expect(last.isConverted, isConverted);
       expect(ctx.sut.state.value.phase, PlaybackPhase.playing);
     }
 
@@ -271,17 +271,20 @@ void main() {
     });
 
     for (final (name, isKnown) in [('after', true), ('before', false)]) {
-      test('gets no worse by a jump that never ends $name the server was found', () async {
-        final ctx = await play(container: 'ts');
-        isKnown ? await move() : answering = _outside;
-        ctx.player.current.holdSeek = Completer();
-        unawaited(ctx.sut.seekTo(place));
+      test(
+        'without an index goes on as from any other place when a jump never ends $name the server was found',
+        () async {
+          final ctx = await play(container: 'ts');
+          isKnown ? await move() : answering = _outside;
+          ctx.player.current.holdSeek = Completer();
+          unawaited(ctx.sut.seekTo(place));
 
-        await ctx.advance(seekLimit, isMoving: false);
+          await ctx.advance(seekLimit, isMoving: false);
 
-        expectMoved(ctx);
-        expect(ctx.notices, isEmpty);
-      });
+          expectMoved(ctx, isConverted: true);
+          expect(ctx.notices, isEmpty);
+        },
+      );
     }
 
     test('is left alone while it still comes from the old address', () async {

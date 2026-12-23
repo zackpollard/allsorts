@@ -48,6 +48,15 @@ enum _HdrLook {
   accepted,
 }
 
+/// Whether the server repackages a file only because it has no index.
+enum _IndexHelp {
+  unused,
+  used,
+
+  /// What the server made of it did not play.
+  failed,
+}
+
 enum PlaybackProblem { serverUnreachable, notAllowed, unplayable, noPlayer }
 
 /// The version and tracks someone picked before starting. Null leaves it to the server.
@@ -231,6 +240,7 @@ class Playback {
   PlayerInterrupted? _interruption;
 
   Delivery _delivery = Delivery.original;
+  _IndexHelp _indexHelp = _IndexHelp.unused;
 
   /// How someone wants to have this video played. Null for whatever plays best.
   Delivery? _wanted;
@@ -431,6 +441,7 @@ class Playback {
 
   void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source) {
     _delivery = _firstDelivery(item, source);
+    _indexHelp = _IndexHelp.unused;
     _refusals = 0;
     _refusedTo = null;
     _stallBitrate = null;
@@ -607,6 +618,10 @@ class Playback {
       return;
     }
 
+    if (_isHelpWanted && (_watched < knownAfter || _isOneOf(containersReadInOrder))) {
+      return _openIndexed();
+    }
+
     final session = _session;
     isSeeking.value = true;
     _movedAt = _now();
@@ -667,13 +682,42 @@ class Playback {
 
   /// Whether a jump in this file is as slow the next time, and the server can help with the picture as it is. One slow
   /// jump is not worth converting the rest of the video for.
-  bool get _isBetterRepackaged {
-    if (!_canRepackage || !_planner.canCopyPicture(_plan!.source)) {
+  bool get _isBetterRepackaged =>
+      _indexHelp != _IndexHelp.failed &&
+      _canRepackage &&
+      _planner.canCopyPicture(_plan!.source) &&
+      _isOneOf(containersWithoutIndex);
+
+  /// The same before the player got lost in the file. Someone who chose the file itself gets to see how that goes.
+  bool get _isHelpWanted => _wanted == null && _isBetterRepackaged;
+
+  /// Whether the player would first have to find a place in the middle of such a file. It cannot be stopped on its way:
+  /// it goes on loading, and the next one waits for it. Where the file was over too early the server has no more of it.
+  bool get _isFarIn => position.value > Duration.zero && position.value != _cutAt && _isHelpWanted;
+
+  /// Has the server repackage a file that plays well, only because it has no index.
+  Future<void> _openIndexed({PlaybackNotice? notice}) {
+    _indexHelp = _IndexHelp.used;
+    _delivery = Delivery.repackaged;
+    return _open(notice: notice);
+  }
+
+  /// What is tried next. Of a file that plays after all, the server's version has failed before.
+  Delivery? get _nextDelivery =>
+      _indexHelp == _IndexHelp.failed && _delivery == Delivery.original ? Delivery.converted : _delivery.next;
+
+  /// Goes back to the file when what the server made of it does not play.
+  bool _dropIndexHelp() {
+    if (_indexHelp != _IndexHelp.used || _delivery != Delivery.repackaged) {
       return false;
     }
 
-    return _plan!.source.container?.split(',').any(containersWithoutIndex.contains) ?? false;
+    _indexHelp = _IndexHelp.failed;
+    _delivery = Delivery.original;
+    return true;
   }
+
+  bool _isOneOf(Set<String> containers) => _plan?.source.container?.split(',').any(containers.contains) ?? false;
 
   static const _isLost = 'takes too long to find its way';
 
@@ -691,7 +735,7 @@ class Playback {
     }
 
     _logger.debug('The player $reason, so the server repackages the video');
-    _delivery = Delivery.repackaged;
+    _delivery = _nextDelivery!;
     await _open(notice: PlaybackNotice.deliveryChanged);
   }
 
@@ -1289,14 +1333,18 @@ class Playback {
 
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
+      if (current.isGrowing) {
+        _showTracks(plan.source);
+      }
+      if (_isFarIn) {
+        return await _openIndexed(notice: notice);
+      }
+
       if (notice != null) {
         _notices.add(notice);
       }
       final what = describeSource(plan.source, audioIndex: current.audioIndex, subtitleIndex: current.subtitleIndex);
       _logger.debug('Opening ${plan.method.value} as ${_delivery.name}: $what');
-      if (current.isGrowing) {
-        _showTracks(plan.source);
-      }
       final session = await _turns.take(() async {
         if (isStale()) {
           return null;
@@ -1325,9 +1373,19 @@ class Playback {
         await _applyVolume();
       }
       final needsTrack = plan.method == PlayMethod.directPlay && state.value.audioStreams.length > 1;
-      if (needsTrack && !await _pickAudioTrack(session) && !isStale()) {
+      final hasTrack = !needsTrack || await _pickAudioTrack(session);
+      if (isStale()) {
+        return;
+      }
+
+      if (!hasTrack) {
         _delivery = Delivery.repackaged;
         return await _open();
+      }
+
+      // Someone may have jumped meanwhile.
+      if (_isFarIn) {
+        return await _openIndexed();
       }
 
       final isStillWanted = position.value == wanted;
@@ -1339,8 +1397,13 @@ class Playback {
         return;
       }
 
-      if (!hasBegun && _isBetterRepackaged) {
+      if (!hasBegun && _openedAt > Duration.zero && _isBetterRepackaged) {
         return await _repackage(_isLost);
+      }
+
+      if (!hasBegun && _dropIndexHelp()) {
+        _logger.debug('What the server made of the file never began');
+        return await _open();
       }
 
       if (!hasBegun && isSecondTry) {
@@ -1368,6 +1431,11 @@ class Playback {
         _logger.debug('Lower quality refused: $error');
         _stallBitrate = null;
         _canLowerQuality = false;
+        return _open();
+      }
+
+      if (error is! ServerUnreachable && _dropIndexHelp()) {
+        _logger.debug('Not repackaged: $error');
         return _open();
       }
 
@@ -1417,8 +1485,14 @@ class Playback {
 
   /// How long a jump may take. A video that is still being made is only moved around in what there is of it.
   Duration get _seekLimit {
+    if (isSeeking.value && _isHelpWanted) {
+      return lostLimit;
+    }
+
+    // Without the server's help a file without an index takes as long as it takes.
+    final isUnaided = _indexHelp == _IndexHelp.failed;
     final isMadeOnTheWay = _plan?.method != PlayMethod.directPlay && !state.value.isGrowing;
-    return isMadeOnTheWay ? convertedSeekLimit : seekLimit;
+    return isUnaided || isMadeOnTheWay ? convertedSeekLimit : seekLimit;
   }
 
   Future<void> _begin(PlayerSession session, bool Function() isStale, {Duration? from}) async {
@@ -1603,8 +1677,12 @@ class Playback {
       return _open();
     }
 
+    if (_watched < provenAfter && _dropIndexHelp()) {
+      return _open();
+    }
+
     if (_watched < provenAfter) {
-      final next = _delivery.next;
+      final next = _nextDelivery;
       if (next == null) {
         return _acceptLook() ? _open() : _fail(PlayerException(reason));
       }
@@ -1737,13 +1815,18 @@ class Playback {
     }
 
     final isStuck = await _isStuckAfterJump(session);
-    final isWorthWaiting = lower == null && stoodStill < patience * 2 && await _isStarved(session);
+    final isStarved = await _isStarved(session);
+    final isWorthWaiting = lower == null && stoodStill < patience * 2 && isStarved;
     if (session != _session) {
       return;
     }
 
     if (isStuck) {
       return _repackage('stands still after a jump');
+    }
+
+    if (!isStarved && _watched < provenAfter && _dropIndexHelp()) {
+      return _open();
     }
 
     // A smaller picture may be within the reach of a slow server. If not, it is no help. On a slow line it is.

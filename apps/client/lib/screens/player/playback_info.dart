@@ -175,7 +175,7 @@ List<(String label, String value)> describePlayback(
           if (measuredBitrate ?? conversion.bitrate case final int bitrate) formatBitrate(bitrate),
         ],
       ),
-      (t('info_reason'), [...conversion.transcodeReasons.map((reason) => _splitWords(reason.value))]),
+      (t('info_reason'), [...conversion.transcodeReasons.map(_describeReason)]),
       (t('info_done'), [if (conversion.completionPercentage case final double done) '${done.round()} %']),
     ],
   ];
@@ -197,6 +197,8 @@ String? _describeSize(int? width, int? height) => width == null || height == nul
 /// `23.976 fps`, but `25 fps`.
 String _describeRate(double rate) => '${formatShort(rate, decimals: 3)} fps';
 
-/// `ContainerNotSupported` as `Container not supported`. The server has no texts of its own for these.
-String _splitWords(String name) =>
-    name.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');
+/// `ContainerNotSupported` as `Container not supported`. The server has no texts of its own for these. It speaks of an
+/// error whenever the original file was not asked for, whatever the reason was.
+String _describeReason(TranscodeReason reason) => reason == TranscodeReason.directPlayError
+    ? t('info_reason_asked')
+    : reason.value.replaceAllMapped(RegExp('(?<=[a-z])[A-Z]'), (match) => ' ${match[0]!.toLowerCase()}');

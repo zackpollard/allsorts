@@ -121,6 +121,24 @@ void main() {
       expect(ctx.sut.samples.value, hasLength(2));
     });
 
+    test('counts what came in up to the moment the player answers, however long that takes', () async {
+      final ctx = _Context();
+      await ctx.start();
+      ctx.arrival = (received: 1000000, buffered: null);
+      await ctx.look();
+      final hold = ctx.player.current.holdPosition = Completer();
+
+      final look = ctx.sut.measure();
+      await pumpEventQueue();
+      ctx
+        ..now = ctx.now.add(const Duration(seconds: 2))
+        ..arrival = (received: 3000000, buffered: null);
+      hold.complete(Duration.zero);
+      await look;
+
+      expect(ctx.last.incoming, 8000000);
+    });
+
     test('survives a player that is going away, and knows nothing then', () async {
       final ctx = _Context();
       await ctx.start();

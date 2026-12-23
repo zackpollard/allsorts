@@ -272,6 +272,18 @@ void main() {
     await ctx.finish();
   });
 
+  test('the facts speak of no error when the app asked for another way', () {
+    final rows = describePlayback(
+      const PlaybackState(),
+      const TranscodingInfo({
+        'TranscodeReasons': ['ContainerNotSupported', 'DirectPlayError'],
+      }),
+      null,
+    );
+
+    expect(rows, contains(('Because', 'Container not supported  ·  This app asked for it')));
+  });
+
   testWidgets('leaves the guess about a picture that the server converts, whose bitrate nobody measured', (
     tester,
   ) async {
