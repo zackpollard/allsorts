@@ -4,6 +4,7 @@ import 'package:client/components/artwork_image.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
+import 'package:client/constants.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -280,6 +281,26 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('asks at once when the line is back, and again for what changes then', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.settle(refreshDelay);
+    int asked() => ctx.server.to('/UserItems/Resume').length;
+    expect(asked(), 1);
+
+    ctx.socket.hangUp();
+    while (ctx.session.events.gaps.value == 0) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump();
+    expect(asked(), 2);
+
+    ctx.socket.emit(SessionMessageType.userDataChanged);
+    await ctx.settle(refreshDelay * 2);
+    expect(asked(), 3);
+    await ctx.finish();
+  });
+
   testWidgets('tries again by itself while the server cannot be reached', (tester) async {
     final ctx = TestContext(tester, {
       _settings: newSections(const ['resume']),
@@ -399,6 +420,7 @@ void main() {
       expect(latest(ctx), isEmpty);
       await ctx.back();
 
+      await ctx.settle(refreshDelay * 2);
       expect(latest(ctx), unorderedEquals(['films', 'documentaries', 'concerts']));
       expect(ctx.server.to('/UserItems/Resume'), hasLength(1));
       await ctx.finish();

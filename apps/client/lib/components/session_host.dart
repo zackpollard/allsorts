@@ -60,7 +60,7 @@ class _SessionHostState extends State<SessionHost> {
       _player.state.listen((_) => _follow()),
       _player.playback.state.listen((_) => _stayAwake()),
       _player.offer.listen(_onOffer),
-      _session.events.gaps.listen((_) => _refreshSoon(const LibraryChange.anything())),
+      _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
       _music.notices.listen(_onNotice).cancel,
