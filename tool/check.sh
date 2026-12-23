@@ -1,16 +1,30 @@
 #!/usr/bin/env bash
 # Everything that has to be green: format, analysis, tests, and generated code that matches its source.
+# The TV app is built with another Flutter than the rest, so analysis and the client's tests run with both.
 set -uo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$root/.toolchain"
 logs=$(mktemp -d -p "$root/.toolchain")
 trap 'rm -rf "$logs"' EXIT
 declare -A jobs
+skipped=
+# On a machine with few processors they take turns. Some tests wait for real time, and fail where all of it is taken.
+places=$((($(nproc) + 3) / 4))
 
 run() {
   local name=$1; shift
+  while (($(jobs -rp | wc -l) >= places)); do sleep 0.1; done
   "$@" >"$logs/$name" 2>&1 &
   jobs[$name]=$!
+}
+
+# The packages as the lock files have them, from what is here already. tool/setup.sh fetches what is not.
+get_packages() {
+  local code=$1 dart=$2 flutter=$3
+  for package in packages/jellyfin_api packages/core; do
+    (cd "$code/$package" && "$dart" pub get --offline --enforce-lockfile) || return 1
+  done
+  (cd "$code/apps/client" && "$flutter" pub get --offline --enforce-lockfile)
 }
 
 generated() {
@@ -18,16 +32,30 @@ generated() {
   for file in lib/src/*.g.dart; do cmp "$file" "$logs/$(basename "$file")" || return 1; done
 }
 
+get_packages "$root" "$dart" "$flutter_tizen" >"$logs/packages.log" 2>&1 || { cat "$logs/packages.log"; echo "FAIL packages differ from the lock files, or are missing"; exit 1; }
 generated >"$logs/generated.log" 2>&1 || { cat "$logs/generated.log"; echo "FAIL generated code was out of date"; exit 1; }
+# The two longest come first, so that the others fill the time beside them.
+run test-client bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub"
+if [ -x "$flutter" ]; then
+  copy=$root/.toolchain/check
+  official_dart=$OFFICIAL_FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart
+  if copy_code "$copy" && get_packages "$copy" "$official_dart" "$flutter" >"$logs/copy.log" 2>&1; then
+    run "test-client-$flutter_version" bash -c "cd '$copy/apps/client' && '$flutter' test --no-pub"
+    run "analyze-$flutter_version" "$official_dart" analyze "$copy/packages" "$copy/apps"
+  else
+    run "packages-$flutter_version" bash -c "cat '$logs/copy.log'; false"
+  fi
+else
+  skipped="analysis and tests of the client with Flutter $flutter_version, which is not in $OFFICIAL_FLUTTER_ROOT. tool/setup.sh fetches it."
+fi
 run format "$dart" format --page-width 120 --output none --set-exit-if-changed "$root/packages" "$root/apps/client/lib" "$root/apps/client/test"
 for package in packages/jellyfin_api packages/core apps/client; do
   run "analyze-${package##*/}" "$dart" analyze "$root/$package"
 done
 run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
-run test-client bash -c "cd '$root/apps/client' && '$flutter' test"
 # TVs draw with Impeller, which makes something else of letters behind the eye.
-run test-impeller bash -c "cd '$root/apps/client' && '$flutter' test --enable-impeller test/styled_view_test.dart"
+run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller test/styled_view_test.dart"
 run test-tour python3 "$root/tool/device/tour_test.py"
 
 failed=0
@@ -38,4 +66,5 @@ for name in $(printf '%s\n' "${!jobs[@]}" | sort); do
     echo "FAIL $name"; tail -40 "$logs/$name"; failed=1
   fi
 done
+[ -z "$skipped" ] || echo "SKIP $skipped"
 exit $failed

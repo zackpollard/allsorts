@@ -22,7 +22,7 @@ Something wrong? Settings, About Allsorts, Send a report puts what the app did o
 
 ## Working on it
 
-You need Linux, Docker, Python 3 and ffmpeg. The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
+You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
 
 | Task | Command |
 | --- | --- |

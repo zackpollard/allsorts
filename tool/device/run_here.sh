@@ -5,4 +5,4 @@ set -euo pipefail
 source "$(dirname "$0")/../env.sh"
 export SERVER=$1
 cd "$root/apps/client"
-exec "$flutter" test --run-skipped --dart-define=DEV_BRIDGE="http://127.0.0.1:${BRIDGE_PORT:-8787}" test/look/bridge_test.dart
+exec "$flutter_tizen" test --run-skipped --dart-define=DEV_BRIDGE="http://127.0.0.1:${BRIDGE_PORT:-8787}" test/look/bridge_test.dart

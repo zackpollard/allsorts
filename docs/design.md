@@ -69,6 +69,8 @@ tool/                   pinned toolchain, containers, test server, device script
 
 Dependencies point one way: `client` uses `core`, and `core` knows only interfaces. `core` never touches the network, the disk or a player directly, so nearly every rule can be tested in milliseconds without a TV. A folder becomes its own package when a second app needs it.
 
+Two versions of Flutter build it. The TV app needs `flutter-tizen`, which follows the official Flutter by weeks and leaves out some of its patches. Everything else takes the newest patch of the same 3.50 at once, because those mend hangs on Linux and crashes on Windows. `tool/env.sh` names both. They share one set of lock files, and `tool/check.sh` runs analysis and the client's tests with each. When to go to the next 3.x is up to the TV.
+
 The interface is built on Flutter's base widgets, not Material. Flutter 3.50 is moving Material out of the framework, and a TV interface should not look like an Android phone.
 
 Two things about Flutter that cost time to find: whatever asks for its route is built again each time a page opens or closes over it, so that question stands in a small widget of its own beside the rows. And a row that starts beyond its end glides back while someone looks at it, so it starts at its end.
