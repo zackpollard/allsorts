@@ -994,6 +994,21 @@ void main() {
       expect((ctx.position - const Duration(minutes: 3)).abs(), lessThan(const Duration(milliseconds: 600)));
     });
 
+    check('is waited for only once what they came back to is there, also when they pause it before', (ctx) async {
+      await ctx.watch();
+      await ctx.player.stop();
+      await ctx.time.settle();
+      ctx.device.openTime = const Duration(seconds: 3);
+      final before = ctx.asked.length;
+
+      ctx.sut.comeBack();
+      await ctx.time.pass(_second);
+      await ctx.player.pause();
+      await ctx.time.pass(const Duration(seconds: 4));
+
+      expect(ctx.asked.skip(before), ['Pause', 'SetIgnoreWait', 'Ready']);
+    });
+
     check('leaves the group, and the video goes on alone', (ctx) async {
       await ctx.watch();
 

@@ -264,8 +264,7 @@ class GroupFollower {
   }
 
   void pauseAhead() {
-    _isHeld = false;
-    _tellIgnored();
+    _letGo();
     if (_openId == null) {
       return;
     }
@@ -632,6 +631,14 @@ class GroupFollower {
     _isHeld = true;
     _isBuffering = false;
     _tellIgnored();
+  }
+
+  /// What the device holds need not go on by itself any more.
+  void _letGo() {
+    if (_isHeld) {
+      _isHeld = false;
+      _tellIgnored();
+    }
   }
 
   /// Told to pause, a player that the device holds would never hear that it may go on.
