@@ -257,6 +257,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('does not ask where that would change nothing', (tester) async {
+      final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
+      ctx.platform.clock
+        ..hasTimeZone = false
+        ..canSetTimeZone = false;
+      await ctx.start();
+      await ctx.openSettings('Display');
+
+      expect(find.text('Dates'), findsOneWidget);
+      expect(find.text('Time zone'), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('keeps settings of the account from those who may not change it', (tester) async {
       final ctx = await _open(tester, 'Display', {'GET /Users/Me': _newPerson(canChange: false)});
 

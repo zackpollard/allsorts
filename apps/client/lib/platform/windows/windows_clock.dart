@@ -25,7 +25,10 @@ class WindowsClock implements DeviceClock {
   @override
   bool get hasTimeZone => true;
 
-  /// Windows has one time zone for all programs.
+  /// Windows has one for all programs.
+  @override
+  bool get canSetTimeZone => false;
+
   @override
   void setTimeZone(String? rule) {}
 }

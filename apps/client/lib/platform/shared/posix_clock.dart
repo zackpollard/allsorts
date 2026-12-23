@@ -48,6 +48,9 @@ class PosixClock implements DeviceClock {
   }
 
   @override
+  bool get canSetTimeZone => true;
+
+  @override
   void setTimeZone(String? rule) {
     // What the environment said when the app started.
     final value = rule ?? Platform.environment[_variable];

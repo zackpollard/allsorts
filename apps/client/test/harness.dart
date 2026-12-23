@@ -194,6 +194,9 @@ class FakeDeviceClock implements DeviceClock {
   bool hasTimeZone = true;
 
   @override
+  bool canSetTimeZone = true;
+
+  @override
   DateTime now() => _now().add(error);
 
   @override

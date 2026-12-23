@@ -42,6 +42,8 @@ class AppClock {
     }
   }
 
+  bool get canSetTimeZone => _device.canSetTimeZone;
+
   /// Null leaves it to the device.
   void setTimeZone(String? rule) {
     _device.setTimeZone(rule);

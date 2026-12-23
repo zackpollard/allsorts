@@ -29,6 +29,9 @@ abstract interface class DeviceClock {
   /// Whether it knows how far it is from UTC.
   bool get hasTimeZone;
 
+  /// Whether an app can have a time zone of its own.
+  bool get canSetTimeZone;
+
   /// Has all local times follow [rule], one of [timeZones], or the device again.
   void setTimeZone(String? rule);
 }

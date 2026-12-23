@@ -67,7 +67,8 @@ void openDisplaySettings(BuildContext context) {
             order == DateOrder.automatic ? t('as_on_device') : formatDate(services.now(), order: order),
       ),
       // On any other TV this would only be a way to get the time wrong.
-      if (services.clock.isDeviceLost || services.preferences.timeZone.value.isNotEmpty)
+      if (services.clock.canSetTimeZone &&
+          (services.clock.isDeviceLost || services.preferences.timeZone.value.isNotEmpty))
         SettingRow.choice(
           services.preferences.timeZone,
           label: t('time_zone'),
