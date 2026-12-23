@@ -15,9 +15,6 @@ enum LaunchPoint {
   engine,
 }
 
-/// The kernel counts in these on every processor.
-const _ticksPerSecond = 100;
-
 /// Fields of `/proc/<pid>/stat` come after the name of the program, which may have spaces in it.
 const _startField = 19;
 
@@ -28,7 +25,7 @@ const _engineThreads = 'io.';
 Map<LaunchPoint, int> readLaunch() {
   final engine = Directory('/proc/self/task').listSync().map((task) => _readStart(task.path, of: _engineThreads));
   return {
-    LaunchPoint.launch: ?readLaunchTime(Platform.environment['APP_START_TIME'], now: DateTime.now()),
+    LaunchPoint.launch: ?readLaunchTime(Platform.environment['APP_START_TIME']),
     LaunchPoint.process: ?_readStart('/proc/self'),
     LaunchPoint.engine: ?engine.nonNulls.fold(null, (first, start) => first == null || start < first ? start : first),
   };
@@ -42,13 +39,11 @@ LaunchPoint? findOrigin(Map<LaunchPoint, int> launch, {required String program})
   LaunchPoint.process,
 ].where(launch.containsKey).firstOrNull;
 
-/// Tizen leaves the moment as `<seconds>/<microseconds>`, by the time of day.
-int? readLaunchTime(String? text, {required DateTime now}) {
-  final parts = text?.split('/').map(int.tryParse).nonNulls.toList();
-  return parts?.length == 2
-      ? Timeline.now - now.microsecondsSinceEpoch + parts!.first * Duration.microsecondsPerSecond + parts.last
-      : null;
-}
+/// Tizen leaves the moment as `<seconds>/<nanoseconds>`, by the clock of [Timeline]. Seen on a TV with Tizen 6.0.
+int? readLaunchTime(String? text) => switch (text?.split('/').map(int.tryParse).toList()) {
+  [final int seconds, final int nanoseconds] => seconds * Duration.microsecondsPerSecond + nanoseconds ~/ 1000,
+  _ => null,
+};
 
 /// When the process or thread at [path] began. Null when its name does not start with [of], or it is over.
 int? _readStart(String path, {String of = ''}) {
@@ -64,6 +59,7 @@ int? _readStart(String path, {String of = ''}) {
   }
 
   final ticks = int.parse(stat.substring(stat.lastIndexOf(')') + 2).split(' ')[_startField]);
-  final age = LinuxClock().uptime.inMicroseconds - ticks * (Duration.microsecondsPerSecond ~/ _ticksPerSecond);
+  final clock = LinuxClock();
+  final age = clock.uptime.inMicroseconds - ticks * (Duration.microsecondsPerSecond ~/ clock.ticksPerSecond);
   return Timeline.now - age;
 }

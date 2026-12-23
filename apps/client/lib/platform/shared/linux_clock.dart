@@ -20,6 +20,9 @@ class LinuxClock implements DeviceClock {
 
   /// `CLOCK_BOOTTIME`
   static const _sinceBoot = 7;
+
+  /// `_SC_CLK_TCK`
+  static const _ticks = 2;
   static const _variable = 'TZ';
   static final _library = DynamicLibrary.process();
   static final _allocate = _library.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('malloc');
@@ -27,6 +30,7 @@ class LinuxClock implements DeviceClock {
   static final _read = _library.lookupFunction<Int Function(Int, Pointer<_Time>), int Function(int, Pointer<_Time>)>(
     'clock_gettime',
   );
+  static final _ask = _library.lookupFunction<Long Function(Int), int Function(int)>('sysconf');
   static final _set = _library
       .lookupFunction<
         Int Function(Pointer<Uint8>, Pointer<Uint8>, Int),
@@ -48,6 +52,9 @@ class LinuxClock implements DeviceClock {
     _read(_sinceBoot, _time);
     return Duration(seconds: _time.ref.seconds, microseconds: _time.ref.nanoseconds ~/ 1000);
   }
+
+  /// What the kernel counts the starts of programs in. A Samsung TV has 250 where most devices have 100.
+  int get ticksPerSecond => _ask(_ticks);
 
   @override
   void setTimeZone(String? rule) {

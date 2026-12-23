@@ -265,15 +265,13 @@ void main() {
     }, skip: !Platform.isLinux);
 
     test('is read as Tizen writes it', () {
-      final now = DateTime.fromMicrosecondsSinceEpoch(1700000002500000);
-      final before = Run().start;
-
-      expect(readLaunchTime('1700000000/500000', now: now), closeTo(before - 2000000, 100000));
+      expect(readLaunchTime('288/504554379'), 288504554);
     });
 
     test('is unknown when it is written in another way', () {
-      expect(readLaunchTime(null, now: DateTime.now()), isNull);
-      expect(readLaunchTime('soon', now: DateTime.now()), isNull);
+      expect(readLaunchTime(null), isNull);
+      expect(readLaunchTime('soon'), isNull);
+      expect(readLaunchTime('288/soon'), isNull);
     });
 
     for (final (program, known, origin) in [
