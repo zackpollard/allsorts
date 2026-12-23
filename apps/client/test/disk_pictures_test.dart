@@ -218,6 +218,15 @@ void main() {
     expect(requests.map((uri) => uri.path), ['/1']);
   });
 
+  test('has nothing left of a picture that was handed out', () async {
+    final sut = newSut();
+    for (final path in ['a', 'b']) {
+      await sut.load(at(path), serverId: 's');
+    }
+
+    expect(await (sut.rest as Future<Object?>), isNull);
+  });
+
   test('forgets one picture, and those of one server', () async {
     final sut = newSut();
     await sut.load(at('a'), serverId: 's');

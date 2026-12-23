@@ -112,7 +112,8 @@ class DiskPictures implements PictureStore {
   File _fileOf(Uri uri, String serverId) =>
       File('${_folderOf(serverId).path}/${_nameOf(uri.replace(scheme: '', host: '', port: 0).toString())}');
 
-  void _later(Future<void> work) => _rest = Future.wait([_rest, work]);
+  /// Without what they return, which would be kept for as long as the app runs.
+  void _later(Future<void> work) => _rest = Future.wait([_rest, work]).then((_) {});
 
   Future<Uint8List?> _read(File file) async {
     try {
