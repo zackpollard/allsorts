@@ -94,8 +94,9 @@ void main() {
     const always = {'about_airs', 'live_tv_opens_on', 'ok', 'on_tv'};
 
     for (final (device, foreign) in [
-      (DeviceKind.computer, RegExp(r'\b(TV|[Rr]emote|OK|[Pp]hoto of|[Tt]ap|[Pp]ress and hold)\b|\{device\}')),
-      (DeviceKind.other, RegExp(r'\b(TV|[Rr]emote|OK|[Cc]lick|Enter\b.*\bEscape)\b|\{device\}')),
+      // What Escape does is not for a text to promise: in full screen it only brings the window back at first.
+      (DeviceKind.computer, RegExp(r'\b(TV|[Rr]emote|OK|[Pp]hoto of|[Tt]ap|[Pp]ress and hold|Esc(ape)?)\b|\{device\}')),
+      (DeviceKind.other, RegExp(r'\b(TV|[Rr]emote|OK|[Cc]lick|Esc(ape)?)\b|(,| and) Enter\b|\{device\}')),
     ]) {
       testWidgets('is never taken for another one: ${device.name}', (tester) async {
         thisDevice = device;

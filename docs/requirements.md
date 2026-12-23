@@ -974,7 +974,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### DSK-7: full screen
 
-- F or F11 has the app fill the screen its window is on, and brings the window back. So do the button over a video and a double click on its picture. Escape brings the window back first, and only then goes back.
+- F or F11 has the app fill the screen its window is on, and brings the window back. So do the button over a video and a double click on its picture. Escape brings the window back first, and only then goes back. So no text on the screen promises what else it does, such as over a photo that is close.
 - What began during a video ends with it, and goes on from one episode to the next. What began before stays.
 - It follows when the desktop does the same by itself. The window comes back as large as it was.
 

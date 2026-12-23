@@ -735,7 +735,7 @@
   "remote_message_help": "Appears on {name}",
   "remote_pad": "Use the arrows there",
   "remote_pad_help": "What you press here goes to {name}. Go back to stop.",
-  "remote_pad_help_on_computer": "The arrows and Enter now work on {name}. Hold Enter to go back there. Press Escape to stop.",
+  "remote_pad_help_on_computer": "The arrows and Enter now work on {name}. Hold Enter to go back there. Close this to stop.",
   "remote_pad_help_on_tv": "The arrows and OK now work on {name}. Hold OK to go back there. Back returns to this TV.",
   "remote_pad_on_computer": "Use this keyboard there",
   "remote_pad_on_tv": "Use this remote there",
@@ -1193,6 +1193,6 @@
   "zone_yangon": "Yangon",
   "zoom": "Zoom",
   "zoom_hint": "Move around to see the rest, go back to see it all",
-  "zoom_hint_on_computer": "Arrows to look around, Enter to come closer, Escape to see it all",
+  "zoom_hint_on_computer": "Arrows to look around, Enter to come closer, and once more to see it all",
   "zoom_hint_on_tv": "Arrows to look around, OK to come closer, Back to see it all"
 }
