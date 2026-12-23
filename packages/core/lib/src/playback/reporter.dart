@@ -80,6 +80,9 @@ class PlaybackReporter {
   /// Whether the server shows what plays now.
   bool _isTold = false;
 
+  /// The last it noted of the title that is on, also while the stream of that is closed for a while.
+  PlaybackSnapshot? _noted;
+
   /// The queue can be long, so it is sent only when it has changed.
   List<QueueEntry>? _sentEntries;
   Future<void> _last = Future.value();
@@ -93,6 +96,7 @@ class PlaybackReporter {
 
   Future<void> _tell(PlaybackSnapshot snapshot) => _enqueue(
     noted: () async {
+      _noted = snapshot;
       final facts = _mapProgress(snapshot);
       if (_isTold) {
         return _client.session.reportPlaybackProgress(body: facts);
@@ -102,7 +106,7 @@ class PlaybackReporter {
       await _client.session.reportPlaybackStart(body: PlaybackStartInfo(facts.json));
     },
     unnoted: () async {
-      await _withdraw(snapshot);
+      await _withdraw();
       await _keepGoing(snapshot.plan);
     },
   );
@@ -118,9 +122,24 @@ class PlaybackReporter {
     },
     unnoted: () async {
       try {
-        await _withdraw(snapshot);
+        await _withdraw();
       } finally {
         await _giveBack(snapshot.plan);
+      }
+    },
+  );
+
+  /// For when nobody is to know any more what is on, and nothing is open that is reported anyway.
+  Future<void> withdraw() => _enqueue(noted: () async {}, unnoted: _withdraw);
+
+  /// The title is over. What was noted of it until now stays.
+  Future<void> end() => _enqueue(
+    noted: () async => _noted = null,
+    unnoted: () async {
+      try {
+        await _withdraw();
+      } finally {
+        _noted = null;
       }
     },
   );
@@ -141,16 +160,20 @@ class PlaybackReporter {
   );
 
   /// Leaves the server as if this had never been played. Without the numbers of the stream it goes on handing it out.
-  Future<void> _withdraw(PlaybackSnapshot snapshot) async {
-    if (!_isTold) {
+  Future<void> _withdraw() async {
+    final noted = _noted;
+    if (noted == null) {
       return;
     }
 
-    await _client.session.reportPlaybackStopped(body: PlaybackStopInfo.of(itemId: snapshot.itemId, failed: true));
-    if (snapshot.marks case final UserItemDataDto marks) {
-      await _putBack(snapshot.itemId, marks);
+    if (_isTold) {
+      await _client.session.reportPlaybackStopped(body: PlaybackStopInfo.of(itemId: noted.itemId, failed: true));
+      _isTold = false;
     }
-    _isTold = false;
+    if (noted.marks case final UserItemDataDto marks) {
+      await _putBack(noted.itemId, marks);
+    }
+    _noted = null;
     _onStopped?.call();
   }
 

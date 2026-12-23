@@ -323,6 +323,7 @@ class Playback {
       return;
     }
 
+    unawaited(_reporter.end());
     final chosen = _findSource(item, tracks);
     _look = _HdrLook.unknown;
     _wanted = null;
@@ -933,6 +934,7 @@ class Playback {
     _isPauseWanted = false;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
+    unawaited(_reporter.end());
     _dropStyled();
     // The last report has the place by now.
     position.value = reach.value = Duration.zero;
@@ -1403,6 +1405,7 @@ class Playback {
     }
     // Whoever hears of the end may go on to something else at once, so the report comes first.
     final closing = _close(isAtEnd: true);
+    unawaited(_reporter.end());
     _set(phase: PlaybackPhase.ended);
     await closing;
   }
@@ -1817,7 +1820,7 @@ class Playback {
   }
 
   /// Tells the server now, for a change that others see and that is not a change to playing itself.
-  void report() => _reportProgress();
+  void report() => _isStarted ? _reportProgress() : unawaited(_reporter.withdraw());
 
   void _reportProgressWhenDue() {
     if (_now().difference(_reportedAt ?? _now()) >= progressReportInterval) {

@@ -117,6 +117,80 @@ void main() {
       expect(ctx.server.to('/UserItems/item1/UserData'), hasLength(2));
     });
 
+    for (final (name, close) in <(String, Future<void> Function(playback.TestContext ctx))>[
+      ('the app was hidden', (ctx) => ctx.sut.suspend()),
+      (
+        'the server had gone away',
+        (ctx) async {
+          ctx.server.answers['POST /Items/item1/PlaybackInfo'] = const ServerUnreachable('');
+          await ctx.sut.setMaxBitrate(4000000);
+          expect(ctx.sut.state.value.problem, PlaybackProblem.serverUnreachable);
+        },
+      ),
+    ]) {
+      test('takes back what was noted before $name, at once', () async {
+        final ctx = newContext();
+        final answer = ctx.server.answers['POST /Items/item1/PlaybackInfo'];
+        await ctx.sut.start(withMarks(ctx.item, _marks));
+        await ctx.advance(_minute);
+        await close(ctx);
+
+        ctx.sut.isUnnoted.value = true;
+        ctx.sut.report();
+        await ctx.settle();
+        expect(ctx.bodies('/UserItems/item1/UserData'), [_marks]);
+        ctx.server.answers['POST /Items/item1/PlaybackInfo'] = answer;
+        await (ctx.phase == PlaybackPhase.paused ? ctx.sut.play() : ctx.sut.retry());
+        await ctx.advance(_minute);
+        await ctx.sut.stop();
+        await ctx.sut.reported;
+
+        expect(ctx.phase, PlaybackPhase.stopped);
+        expect(told(ctx).toList().reversed.take(2), [
+          'POST /UserItems/item1/UserData',
+          'POST /Sessions/Playing/Stopped',
+        ], reason: 'the server showed nothing any more that had to be ended once more, and hears nothing new');
+        expect(ctx.bodies('/Sessions/Playing/Stopped').single['PositionTicks'], _minute.inTicks);
+      });
+    }
+
+    test('takes back at the end what the server did not hear of while nothing was open', () async {
+      final ctx = newContext();
+      await ctx.sut.start(withMarks(ctx.item, _marks));
+      await ctx.sut.suspend();
+      ctx.server.answers['POST /UserItems/item1/UserData'] = const ServerUnreachable('');
+      ctx.sut.isUnnoted.value = true;
+      ctx.sut.report();
+      await ctx.settle();
+      ctx.server.answers['POST /UserItems/item1/UserData'] = <String, Object?>{};
+
+      await ctx.sut.stop();
+      await ctx.sut.reported;
+
+      expect(ctx.server.to('/UserItems/item1/UserData'), hasLength(2));
+    });
+
+    for (final (name, end) in <(String, Future<void> Function(Playback sut))>[
+      ('stopped', (sut) => sut.stop()),
+      ('watched to its end', (sut) => sut.finish()),
+      ('left for another', (sut) => sut.start(const BaseItemDto({'Id': 'item2'}))),
+    ]) {
+      test('leaves the marks of a title that was $name before', () async {
+        final ctx = newContext();
+        await ctx.sut.start(withMarks(ctx.item, _marks));
+        await ctx.advance(_minute);
+        await end(ctx.sut);
+
+        ctx.sut.isUnnoted.value = true;
+        ctx.sut.report();
+        await ctx.sut.start(ctx.item);
+        await ctx.settle();
+
+        expect(ctx.server.to('/UserItems/item1/UserData'), isEmpty);
+        expect(ctx.bodies('/Sessions/Playing/Stopped'), hasLength(1));
+      });
+    }
+
     test('leaves the marks of a film in several versions, which are not all known', () async {
       final ctx = newContext();
       final sources = ctx.item.json['MediaSources']! as List<Object?>;
