@@ -68,10 +68,20 @@ class GuideViewport extends ChangeNotifier {
 typedef GuideMark = ({int row, bool isOnChannel, GuideCell? cell, DateTime start});
 
 abstract final class GuideMetrics {
+  /// At a desk, half an hour is wide enough for a name as long as this one.
+  static const _usualName = 'The Evening Report';
+
   static const rowHeight = 56.0;
   static const headerHeight = 30.0;
   static const channelWidth = 190.0;
   static const gap = 4.0;
+  static const _inset = 10.0;
+
+  /// What fits in [width], in whole half hours.
+  static Duration spanFor(double width, GuideTexts texts) {
+    final name = texts._get(_usualName, _Ink.name, double.infinity).width;
+    return guideStep * max(1, width ~/ (name + 2 * _inset + gap));
+  }
 }
 
 enum _Ink { name, over, focused, detail, focusedDetail, badge, focusedBadge, empty, time, day }
@@ -93,7 +103,9 @@ final _inks = {
 class GuideTexts {
   GuideTexts(this.around);
 
-  static const _most = 600;
+  /// Enough for all that is in view, several times over.
+  int most = least;
+  static const least = 600;
 
   /// The style of what is around the guide, which has the typeface.
   final TextStyle around;
@@ -101,12 +113,12 @@ class GuideTexts {
   final _known = <(String, _Ink, int), TextPainter>{};
 
   TextPainter _get(String text, _Ink ink, double width) {
-    final key = (text, ink, width.floor());
+    final key = (text, ink, width.isFinite ? width.floor() : -1);
     return _known[key] ??= _lay(text, ink, width);
   }
 
   TextPainter _lay(String text, _Ink ink, double width) {
-    if (_known.length >= _most) {
+    if (_known.length >= most) {
       clear();
     }
     return TextPainter(
@@ -131,7 +143,7 @@ class GuidePainter extends CustomPainter {
   GuidePainter({required this.scene, required this.view, required this.mark, required this.texts})
     : super(repaint: Listenable.merge([view, mark]));
 
-  static const _inset = 10.0;
+  static const _inset = GuideMetrics._inset;
 
   /// Narrower than this, a text says nothing.
   static const _leastText = 26.0;

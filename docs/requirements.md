@@ -111,11 +111,12 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - What is being recorded asks whether to start at the beginning or live.
 - The play key goes to the highlighted channel, also over a channel that is on, and from the list of channels too. On the channel that is on already it pauses, and carries on.
 - It stays quick with hundreds of channels: only what is on the screen, and a little around it, is asked for.
+- On a TV it shows two and a half hours. At a desk it shows as much time as fits, in half hours that are wide enough for a name of about 18 letters, so a larger window or a lower zoom level shows more.
 - Channels without a guide can be watched like all others.
 - Someone who comes back from a channel finds the highlight on it.
 - Everything goes by the clock of the server, see ENV-4.
 
-**Check:** with 200 channels, hold down for five seconds, and right until tomorrow. Go down from a short programme past a long one, and see that the time stays. Do it again on the days when the clocks change.
+**Check:** with 200 channels, hold down for five seconds, and right until tomorrow. Go down from a short programme past a long one, and see that the time stays. Do it again on the days when the clocks change. On a computer, make the window wide and narrow, and go through the zoom levels: names can be read at each of them.
 
 ### LTV-6: recording
 

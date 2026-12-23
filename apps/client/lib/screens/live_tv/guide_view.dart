@@ -40,6 +40,9 @@ class GuideView extends StatefulWidget {
 }
 
 class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMixin {
+  /// Texts that are kept for each box that fits: some for its name and what is below it, in each of its looks and widths.
+  static const _textsPerBox = 10;
+
   /// Rows that are asked for above and below what is in view.
   static const _margin = 6;
 
@@ -50,6 +53,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late final LiveTv _liveTv = _session.liveTv;
   late final Guide _guide = _session.guide;
   late final GuideCursor _cursor = GuideCursor(guide: _guide, now: _liveTv.now);
+  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
   late final AnimationController _motion;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
   late final List<void Function()> _stops;
@@ -589,7 +593,11 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
         return;
       }
 
-      _cursor.fit(rows: size.height / GuideMetrics.rowHeight);
+      // Across the room it is always the same, for the TVs that this was made for.
+      final span = _isAtDesk ? GuideMetrics.spanFor(size.width - GuideMetrics.channelWidth, _texts!) : guideSpan;
+      final boxes = size.height ~/ GuideMetrics.rowHeight * (span.inMinutes ~/ guideStep.inMinutes);
+      _texts!.most = max(GuideTexts.least, _textsPerBox * boxes);
+      _cursor.fit(rows: size.height / GuideMetrics.rowHeight, span: span);
       _arrange();
     });
   }

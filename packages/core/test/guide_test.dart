@@ -131,6 +131,15 @@ void main() {
     });
   });
 
+  test('keeps all that is asked for at once, however much that is', () async {
+    final ctx = LiveTvContext();
+    final channels = [for (var i = 0; i < guideBlockLimit; i++) 'x$i'];
+
+    await ctx.guide.load(channels, from: noon, to: noon.add(guideBlock));
+
+    expect(ctx.guide.lookAt('x0', noon).now.isLoaded, isTrue);
+  });
+
   test('knows what is on and what comes next, across gaps', () async {
     DateTime at(int hour) => DateTime.utc(2026, 5, 1, hour);
     final ctx = LiveTvContext(

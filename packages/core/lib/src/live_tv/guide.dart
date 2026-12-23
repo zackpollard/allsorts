@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -52,6 +53,9 @@ class Guide {
   final _blocks = LinkedHashMap<_Place, _Block>();
   final _loading = <_Place>{};
   final _failedAt = <_Place, DateTime>{};
+
+  /// How many blocks are kept. A window as large as a wall shows more than others ever have.
+  int _most = guideBlockLimit;
   DateTime? _channelsAt;
 
   /// Goes up when what is known became old, also for answers that are still on their way.
@@ -88,7 +92,9 @@ class Guide {
   Future<void> load(Iterable<String> channelIds, {required DateTime from, required DateTime to}) async {
     final now = _liveTv.now();
     final missing = <int, List<String>>{};
-    for (final block in _blocksBetween(from, to)) {
+    final blocks = [..._blocksBetween(from, to)];
+    _most = max(guideBlockLimit, 2 * blocks.length * channelIds.length);
+    for (final block in blocks) {
       for (final channelId in channelIds) {
         if (_isNeeded((channelId: channelId, block: block), now)) {
           (missing[block] ??= []).add(channelId);
@@ -147,7 +153,7 @@ class Guide {
     _blocks
       ..remove(place)
       ..[place] = block;
-    while (_blocks.length > guideBlockLimit) {
+    while (_blocks.length > _most) {
       _blocks.remove(_blocks.keys.first);
     }
   }

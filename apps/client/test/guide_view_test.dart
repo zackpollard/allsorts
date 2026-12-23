@@ -47,6 +47,23 @@ void main() {
     });
   }
 
+  for (final (screen, window, halfHours) in const [
+    ('a TV', null, 5),
+    ('a narrow window', Size(900, 600), 4),
+    ('a window', Size(1280, 800), 6),
+    ('a wide window', Size(2560, 1440), 13),
+  ]) {
+    testWidgets('has room for names, and shows as much time as fits on $screen', (tester) async {
+      final ctx = await LiveTvServer(tester).open(window: window);
+      final grid = tester.widget<CustomPaint>(
+        find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is GuidePainter),
+      );
+
+      expect((grid.painter! as GuidePainter).scene.span, guideStep.inMilliseconds * halfHours);
+      await ctx.finish();
+    });
+  }
+
   testWidgets('asks again how far the guide goes when that failed', (tester) async {
     final server = LiveTvServer(tester);
     final answers = server.context.server.answers;
