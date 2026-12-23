@@ -13,7 +13,8 @@
   bridge.py info                     memory, focus, whether the app is on screen, where it is and what plays
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
   bridge.py go home                  go to home, search, discover or settings
-  bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it
+  bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it.
+                                     Everyone else who is signed in is removed
   bridge.py times                    how long the last key, hold, text, open or go took to show its effect, and
                                      everything that came with it. Waits until that is there
   bridge.py opening                  the same for the start of the app
@@ -117,7 +118,7 @@ def send(name, value=""):
     return ask("command", {"name": name, "value": value})
 
 
-def signin(folder, name=None):
+def signin(folder, name=None, is_alone=True):
     """Everyone on a test server has the same password. The TV does not reach it at the address this PC uses."""
     state = json.loads(pathlib.Path(folder, "server.json").read_text())
     tv = json.loads(ask("target", ""))["address"]
@@ -125,7 +126,7 @@ def signin(folder, name=None):
         way.connect((tv, PORT))
         this_pc = way.getsockname()[0]
     person = {"username": name or state["username"], "password": state["password"]}
-    return send("signin", json.dumps({"url": state["url"].replace(THIS_PC, this_pc), **person}))
+    return send("signin", json.dumps({"url": state["url"].replace(THIS_PC, this_pc), "isAlone": is_alone, **person}))
 
 
 def main():

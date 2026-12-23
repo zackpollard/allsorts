@@ -203,15 +203,21 @@ class DevBridge {
     return {...times, 'isWhole': isWhole, 'from': ?origin?.name, 'process id': pid};
   }
 
-  /// Someone on a test server, who is watching from then on.
+  /// Someone on a test server, who is watching from then on. With `isAlone` everyone else is removed, so that the app
+  /// opens on the home screen.
   Future<void> _signIn(Map<String, Object?> person) async {
     final services = ServicesScope.of(_front);
     final server = await services.connector.connect(person['url']! as String);
-    await SignIn(
+    final account = await SignIn(
       server: server,
       client: services.createClient(OneAddress(server.baseUrl)),
       accounts: services.accounts,
     ).withPassword(username: person['username']! as String, password: person['password']! as String);
+    if (person['isAlone'] == true) {
+      for (final other in [...services.accounts.all.value.where((other) => other.id != account?.id)]) {
+        await services.accounts.remove(other);
+      }
+    }
   }
 
   /// As if its card was pressed.
