@@ -66,6 +66,9 @@ private const val ENOUGH_FOR_PICTURE_MS = 2_000L
 /** Longer than any decoder takes to get from one place that it can start at to the next. */
 private const val NO_PICTURE_MS = 6_000L
 
+/** After so many pieces of a video, every decoder has a picture to show. */
+private const val FED = 24
+
 /** The sound is gone for a moment whenever the device changes where it goes. */
 private const val NO_SOUND_MS = 3_000L
 
@@ -370,6 +373,10 @@ class Video(
         val failed = decoder
         if (failed == null || !choice.exclude(failed)) {
             return fail("No picture came out of ${failed ?: "the decoder"}", isRefusal = true)
+        }
+
+        if (pictures == 0 && counts.queuedInputBufferCount >= FED) {
+            choice.remember(failed)
         }
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.

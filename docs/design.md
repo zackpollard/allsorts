@@ -348,6 +348,13 @@ Films, channels and music play through Media3, Google's own player, with the dec
 - **Sound that a receiver decodes** goes there as it is, at normal speed and full volume. For anything else it has to be decoded here first, so the sound begins anew then. When only the receiver can decode it, the speed stays as it is.
 - A decoder does not outlive the moment in which a receiver takes the sound again. Otherwise the receiver gets plain sound for the rest of the film after the screen has changed its rate ([androidx/media#2258](https://github.com/androidx/media/issues/2258)).
 - The picture stays for one and a half seconds after a video is over. If the next one comes in that time, a TV in HDR does not go black in between.
+- **What the device can play is asked of the device** (`Abilities.kt`, `android_capabilities.dart`): its decoders with sizes, rates, profiles and levels, the kinds of HDR of the screen, and what a receiver takes. It says so again when any of it changes. Asking begins before Flutter does, so nobody waits for it.
+  - Android gives the profiles of each codec numbers of their own, and the same number means something else for the next. So each codec has a table.
+  - A decoder that is only a program counts as far as Android has measured that it keeps up, and up to the size of a DVD.
+  - Sound that can be passed on counts as such only when something is connected that takes it. A TV also says so of its own loudspeakers; that it decodes, wherever that happens.
+  - DTS goes to receivers only. TVs name a decoder for it that nobody has heard yet.
+  - Dolby Vision 5 needs both a decoder for it and a screen that shows it. Dolby Vision with a second layer (7) is never asked for: Media3 finds no decoder for it, and the server takes that layer out. Dolby Vision in AV1 is asked for only where HDR10 or HLG is inside as well.
+  - A decoder for Dolby Vision that took a film and showed nothing is not used again, until the system of the device is updated.
 - **The two permissions that Media3 brings along are left out**: it needs neither, and people would see them in the store.
 - `tool/test_android_player.sh` has the real player keep the same promises as the one on a computer, on a device or in an emulator.
 

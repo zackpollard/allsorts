@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private var isComingBack = false
     private lateinit var sound: Sound
     private lateinit var controls: Controls
+    private lateinit var abilities: Abilities
     private lateinit var picture: Picture
     private lateinit var videos: Videos
 
@@ -43,12 +44,15 @@ class MainActivity : FlutterActivity() {
         Device(this, isComingBack).answerOn(engine.dartExecutor.binaryMessenger)
         sound = Sound(this, engine.dartExecutor.binaryMessenger)
         controls = Controls(this, engine.dartExecutor.binaryMessenger)
+        val blind = BlindDecoders(getPreferences(MODE_PRIVATE))
+        abilities = Abilities(this, engine.dartExecutor.binaryMessenger, blind)
         picture = Picture(this)
-        videos = Videos(this, picture, engine.dartExecutor.binaryMessenger)
+        videos = Videos(this, picture, blind, engine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {
         videos.close()
+        abilities.close()
         super.cleanUpFlutterEngine(engine)
         controls.end()
     }

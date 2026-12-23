@@ -10,6 +10,7 @@ import 'harness.dart';
 
 void main() {
   const channel = MethodChannel('client/device');
+  const abilities = MethodChannel('client/abilities');
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   late Directory home;
   late List<MethodCall> calls;
@@ -37,9 +38,12 @@ void main() {
         _ => null,
       };
     });
+    messenger.setMockMethodCallHandler(abilities, (_) => throw PlatformException(code: 'failed'));
   });
   tearDown(() {
-    messenger.setMockMethodCallHandler(channel, null);
+    messenger
+      ..setMockMethodCallHandler(channel, null)
+      ..setMockMethodCallHandler(abilities, null);
     home.deleteSync(recursive: true);
   });
 

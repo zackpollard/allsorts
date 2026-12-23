@@ -19,10 +19,16 @@ import 'android_sound.dart';
 import 'claiming_player.dart';
 
 class AndroidPlatform implements ClientPlatform {
-  AndroidPlatform._(Logger logger, {required this.store, required AndroidFacts facts, required HttpClient http})
-    : _facts = facts,
-      _http = http,
-      _videos = AndroidPlayer(logger);
+  AndroidPlatform._(
+    Logger logger, {
+    required this.store,
+    required AndroidFacts facts,
+    required AndroidAbilities abilities,
+    required HttpClient http,
+  }) : _facts = facts,
+       _abilities = abilities,
+       _http = http,
+       _videos = AndroidPlayer(logger);
 
   /// What only the package for Android holds, by its name, and the file with its licence. That lies beside the code for
   /// Android, so that no other device gets it.
@@ -32,8 +38,10 @@ class AndroidPlatform implements ClientPlatform {
 
   /// [http] fetches the pictures.
   static Future<AndroidPlatform> load(Logger logger, {required HttpClient http}) async {
+    final asked = AndroidAbilities.ask(logger);
     final facts = await _device.describe();
-    return AndroidPlatform._(logger, store: await FileStore.open(Directory(facts.data)), facts: facts, http: http);
+    final store = await FileStore.open(Directory(facts.data));
+    return AndroidPlatform._(logger, store: store, facts: facts, abilities: await asked, http: http);
   }
 
   /// A part of what the device has: 40 MB of 1 GB, 80 MB of 2 GB as on a Samsung TV. The least is enough for a picture
@@ -41,6 +49,7 @@ class AndroidPlatform implements ClientPlatform {
   static int choosePictureMemory(int memory) => (memory ~/ 24).clamp(40 << 20, 128 << 20);
 
   final AndroidFacts _facts;
+  final AndroidAbilities _abilities;
   final HttpClient _http;
   final AndroidPlayer _videos;
 
@@ -88,7 +97,7 @@ class AndroidPlatform implements ClientPlatform {
   int get pictureMemory => choosePictureMemory(_facts.memory);
 
   @override
-  PlaybackCapabilities get capabilities => androidCapabilities;
+  PlaybackCapabilities get capabilities => _abilities.capabilities;
 
   @override
   PictureStore openPictures(

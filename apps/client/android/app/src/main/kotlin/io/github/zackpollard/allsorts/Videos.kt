@@ -21,8 +21,12 @@ private const val LET_GO_MS = 1_000L
  * order in which the app has said it, so the next one is not opened before the last has let go of its decoder. The names are
  * those of `android_player.dart`.
  */
-class Videos(private val activity: Activity, private val picture: Picture, messenger: BinaryMessenger) :
-    MethodChannel.MethodCallHandler {
+class Videos(
+    private val activity: Activity,
+    private val picture: Picture,
+    private val blind: BlindDecoders,
+    messenger: BinaryMessenger,
+) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "client/video").also { it.setMethodCallHandler(this) }
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("player", Process.THREAD_PRIORITY_DISPLAY).also(HandlerThread::start)
@@ -101,7 +105,7 @@ class Videos(private val activity: Activity, private val picture: Picture, messe
             hasPicture = call.argument("hasPicture")!!,
         )
         videos.values.forEach { it.setSurface(null) }
-        videos[id] = Video(activity.applicationContext, thread.looper, wish, DecoderChoice()) { what, about ->
+        videos[id] = Video(activity.applicationContext, thread.looper, wish, DecoderChoice(blind)) { what, about ->
             main.post { channel.invokeMethod(what, about + ("id" to id)) }
         }.also { it.setSurface(surface) }
     }

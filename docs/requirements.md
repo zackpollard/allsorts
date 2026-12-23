@@ -958,6 +958,15 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning.
 
+### ATV-6: what the device can play
+
+- The app asks the device what it can play, and so do its settings ("What this TV can play"). There is no list of devices.
+- Sound goes to a soundbar or receiver as it is, for everything that this one takes. When it is switched on or off, that counts for the next film, and the one that plays goes on.
+- What the device decodes too slowly, and every kind of HDR that its screen does not show, is converted by the server.
+- When a decoder shows no picture, another one or the server takes over within ten seconds. It does not happen again with the next film.
+
+**Check:** compare "What this TV can play" with what its maker says. Play the test cards of HDR10, HDR10+, HLG and Dolby Vision 5, 7, 8.1, 8.4 and 10.1. With a receiver, play a film with Dolby and one with DTS, and see on the receiver what arrives. Switch it off in the middle, and on again.
+
 ## On a computer
 
 ### DSK-1: the window
