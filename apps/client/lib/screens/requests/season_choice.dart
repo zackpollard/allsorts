@@ -363,6 +363,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
             children: [
               for (final (index, answer) in _answers.indexed)
                 Pressable(
+                  onHighlight: ({required isPointed}) =>
+                      isPointed && index != _answer ? setState(() => _answer = index) : null,
                   onPress: () => _choose(answer),
                   child: SizedBox(
                     height: _answerHeight,

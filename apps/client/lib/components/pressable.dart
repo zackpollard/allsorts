@@ -1,14 +1,77 @@
 import 'package:flutter/widgets.dart';
 
+import '../input/front_screen.dart';
+import '../input/mouse.dart';
+import '../input/remote.dart';
+
 /// One of the things in an area that a mouse or a finger can press. The remote moves the highlight of the area instead,
 /// so this has no focus of its own.
 class Pressable extends StatelessWidget {
-  const Pressable({super.key, required this.onPress, required this.child});
+  const Pressable({super.key, required this.onPress, this.onHighlight, this.onHold, required this.child});
 
   /// The same as select there. Null while there is nothing to press.
   final VoidCallback? onPress;
+
+  /// Moves the highlight of the area here. When it is [isPointed] at, that is the mouse going over it: then everything
+  /// stays in its place.
+  final void Function({required bool isPointed})? onHighlight;
+
+  /// The same as holding select there. For the mouse that is its other button.
+  final VoidCallback? onHold;
   final Widget child;
 
+  void _point(BuildContext context) {
+    if (onHighlight == null) {
+      return;
+    }
+
+    onHighlight!(isPointed: true);
+    final area = Focus.maybeOf(context, createDependency: false);
+    if (area != null && !area.hasPrimaryFocus) {
+      area.requestFocus();
+    }
+  }
+
+  /// A double click opens a page once, see [FrontScreen.notePress].
+  void _press(BuildContext context) {
+    final isTyping = context.findAncestorWidgetOfExactType<RemoteArea>()?.onCharacter != null;
+    if (!FrontScreen.notePress(context, isTyping: isTyping)) {
+      _point(context);
+      onPress!();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => GestureDetector(behavior: HitTestBehavior.opaque, onTap: onPress, child: child);
+  Widget build(BuildContext context) {
+    final mouse = Mouse.of(context);
+    if (mouse == null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPress == null
+            ? null
+            : () {
+                onHighlight?.call(isPointed: false);
+                onPress!();
+              },
+        child: child,
+      );
+    }
+
+    return MouseRegion(
+      cursor: onPress == null ? MouseCursor.defer : SystemMouseCursors.click,
+      onEnter: (_) => mouse.isScrolling ? _point(context) : null,
+      onHover: (event) => event.delta == Offset.zero ? null : _point(context),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPress == null ? null : () => _press(context),
+        onSecondaryTap: onHold == null
+            ? null
+            : () {
+                _point(context);
+                onHold!();
+              },
+        child: child,
+      ),
+    );
+  }
 }

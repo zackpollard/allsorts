@@ -5,10 +5,51 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 
+/// Knows whether a list was scrolled by hand, with the wheel, a finger or its bar, and not to show something.
+class ListScroll extends ScrollController {
+  ListScroll({this.onHand, super.keepScrollOffset}) {
+    addListener(() => _ownMoves == 0 ? onHand?.call() : null);
+  }
+
+  /// Called each time it was. Whoever scrolls a list wants to go on from what they see now.
+  final VoidCallback? onHand;
+  int _ownMoves = 0;
+
+  /// The line of the list to go on from instead of [line]: the same one as long as any of it is in sight, and otherwise
+  /// the nearest that is there whole. Each takes [extent], and [before] is above the first.
+  int lineInSight(int line, {required double extent, double before = 0}) {
+    final top = (offset - before) / extent;
+    final bottom = top + position.viewportDimension / extent;
+    if (line + 1 > top && line < bottom) {
+      return line;
+    }
+
+    final middle = (top + bottom) ~/ 2;
+    return max(0, line < bottom ? min(top.ceil(), middle) : max(bottom.floor() - 1, middle));
+  }
+
+  @override
+  void jumpTo(double value) {
+    _ownMoves++;
+    super.jumpTo(value);
+    _ownMoves--;
+  }
+
+  @override
+  Future<void> animateTo(double offset, {required Duration duration, required Curve curve}) async {
+    _ownMoves++;
+    try {
+      await super.animateTo(offset, duration: duration, curve: curve);
+    } finally {
+      _ownMoves--;
+    }
+  }
+}
+
 /// Scrolls a list to where its highlight is. The list is there from the start, so nothing before that is built, and
 /// again each time more or less of it fits on the screen.
-class HighlightScroll extends ScrollController {
-  HighlightScroll(this._offsetIn) : super(keepScrollOffset: false);
+class HighlightScroll extends ListScroll {
+  HighlightScroll(this._offsetIn, {super.onHand}) : super(keepScrollOffset: false);
 
   /// Where the list belongs, for how much of it is in view. May be past an end.
   final double Function(double viewport) _offsetIn;

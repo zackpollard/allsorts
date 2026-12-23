@@ -99,6 +99,10 @@ class TizenPlatform implements ClientPlatform {
   @override
   bool get isAtDesk => false;
 
+  /// From a mouse, or a remote that points, a TV gets clicks and the wheel. It always worked like that here.
+  @override
+  bool get followsMouse => false;
+
   /// Posters take little, and a TV has little to spare.
   @override
   int get pictureMemory => 80 << 20;

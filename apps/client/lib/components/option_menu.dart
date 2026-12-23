@@ -1,7 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../icons.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'avatar.dart';
@@ -121,7 +124,7 @@ class OptionList<T> extends StatefulWidget {
 
 class _OptionListState<T> extends State<OptionList<T>> {
   late int _index = _selectedIndex;
-  late final _scroll = HighlightScroll(_offsetIn);
+  late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
   bool _hasFocus = false;
   bool _hasMoved = false;
 
@@ -171,11 +174,22 @@ class _OptionListState<T> extends State<OptionList<T>> {
     return true;
   }
 
-  void _highlight(int index) {
-    setState(() => _index = index);
+  void _highlight(int index, {bool isPointed = false}) {
     _hasMoved = true;
-    _scroll.reveal();
+    if (isPointed && index == _index) {
+      return;
+    }
+
+    setState(() => _index = index);
+    if (!isPointed) {
+      _scroll.reveal();
+    }
   }
+
+  void _stayInSight() => _highlight(
+    min(_scroll.lineInSight(_index, extent: widget.rowHeight), max(0, widget.options.length - 1)),
+    isPointed: true,
+  );
 
   /// Keeps the highlighted row near the middle.
   double _offsetIn(double viewport) => (_index + 0.5) * widget.rowHeight - viewport / 2;
@@ -194,10 +208,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
         itemExtent: widget.rowHeight,
         itemCount: widget.options.length,
         itemBuilder: (context, index) => Pressable(
-          onPress: () {
-            _highlight(index);
-            widget.onSelect(widget.options[index]);
-          },
+          onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+          onPress: () => widget.onSelect(widget.options[index]),
           child: OptionRow(
             option: widget.options[index],
             isFocused: _hasFocus && index == _index,

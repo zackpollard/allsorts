@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +9,7 @@ import '../constants.dart';
 import '../dev/timing.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'button_row.dart';
@@ -74,7 +76,10 @@ class ItemGridState extends State<ItemGrid> {
   /// Rows moved by at once with the channel keys, about what a screen shows.
   static const _pageRows = 2;
 
-  late final _scroll = HighlightScroll((_) => _index ~/ _columns * _rowExtent);
+  late final _scroll = HighlightScroll(
+    (_) => _index ~/ _columns * _rowExtent,
+    onHand: Mouse.follow(context, _stayInSight),
+  );
   late void Function() _stop;
   Key _listKey = UniqueKey();
   int _index = 0;
@@ -258,13 +263,24 @@ class ItemGridState extends State<ItemGrid> {
     }
   }
 
-  void _highlight(int index, {Duration duration = scrollDuration}) {
+  void _highlight(int index, {Duration duration = scrollDuration, bool isPointed = false}) {
+    if (isPointed && index == _index) {
+      return;
+    }
+
     _moves++;
     setState(() => _index = index);
     _id = widget.items[index]?.id;
     unawaited(widget.items.visit(index));
-    _scroll.reveal(duration: duration);
+    if (!isPointed) {
+      _scroll.reveal(duration: duration);
+    }
     _announce();
+  }
+
+  void _stayInSight() {
+    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _padding.top);
+    _highlight(min(row * _columns + _index % _columns, max(0, _total - 1)), isPointed: true);
   }
 
   @override
@@ -322,10 +338,9 @@ class ItemGridState extends State<ItemGrid> {
         child: item == null
             ? EmptyCard(shape: widget.shape, isFocused: _hasFocus && index == _index)
             : Pressable(
-                onPress: () {
-                  _highlight(index);
-                  widget.onSelect(item);
-                },
+                onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+                onPress: () => widget.onSelect(item),
+                onHold: widget.onHold == null ? null : () => widget.onHold!(item),
                 child: ItemCard(
                   item: item,
                   shape: widget.shape,

@@ -62,6 +62,7 @@ class _LetterRailState extends State<LetterRail> {
           for (var i = 0; i < _letters.length; i++)
             Expanded(
               child: Pressable(
+                onHighlight: ({required isPointed}) => i == _index ? null : setState(() => _index = i),
                 onPress: () => _select(i),
                 child: _Letter(
                   _letters[i],

@@ -54,6 +54,8 @@ class _StoryState extends State<Story> {
       onPress: _onPress,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       child: Pressable(
+        // There is nothing else here to go to.
+        onHighlight: ({required isPointed}) {},
         onPress: widget.onSelect,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: Story.inset, vertical: Story._space),

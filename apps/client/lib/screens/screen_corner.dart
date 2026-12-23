@@ -201,6 +201,12 @@ class _ScreenCornerState extends State<ScreenCorner> {
     return true;
   }
 
+  void _point({required bool isPerson}) {
+    if (isPerson != _isOnPerson) {
+      setState(() => _isOnPerson = isPerson);
+    }
+  }
+
   void _openPeople() => unawaited(openPersonMenu(context));
 
   @override
@@ -239,12 +245,14 @@ class _ScreenCornerState extends State<ScreenCorner> {
                   children: [
                     if (song != null || isFetching)
                       Pressable(
+                        onHighlight: ({required isPointed}) => isPointed ? _point(isPerson: false) : null,
                         onPress: song == null ? null : () => SessionHost.showMusic(context),
                         child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
                       ),
                     if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
                     if (widget.hasPerson)
                       Pressable(
+                        onHighlight: ({required isPointed}) => isPointed ? _point(isPerson: true) : null,
                         onPress: _openPeople,
                         child: _Person(isFocused: _hasFocus && _isOnPerson),
                       ),

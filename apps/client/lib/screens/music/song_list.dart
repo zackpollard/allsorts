@@ -19,6 +19,7 @@ import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/mouse.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -102,7 +103,7 @@ class _SongListState extends State<SongList> {
   late final QueuePlayer _player = SessionScope.of(context).player;
   late final void Function() _stop;
   late void Function() _stopSongs;
-  late final _scroll = HighlightScroll(_offsetIn);
+  late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
   final _ownHighlight = ValueNotifier(0);
   final _hasFocus = ValueNotifier(false);
   Timer? _passing;
@@ -115,6 +116,9 @@ class _SongListState extends State<SongList> {
   /// Whether the highlight passes over songs too fast to read them.
   bool _isFlying = false;
   int _heldSteps = 0;
+
+  /// The song that the mouse brought the highlight to. The list stays where it is for that.
+  int? _pointed;
 
   ValueNotifier<int> get _highlight => widget.highlight ?? _ownHighlight;
 
@@ -189,6 +193,7 @@ class _SongListState extends State<SongList> {
   void _remedy() => widget.songs.failure == null ? widget.emptyAction?.onSelect() : _retry();
 
   bool _onPress(RemotePress press) {
+    _pointed = null;
     if (_count == 0) {
       if (press.key == RemoteKey.select && !press.isRepeat) {
         _remedy();
@@ -243,7 +248,9 @@ class _SongListState extends State<SongList> {
 
   void _onMoved() {
     _id = widget.songs[_index]?.id;
-    _reveal();
+    if (_index != _pointed) {
+      _reveal();
+    }
     _arrival?.cancel();
     _arrival = Timer(passingDelay, _onArrival);
     if (_passing?.isActive ?? false) {
@@ -293,6 +300,14 @@ class _SongListState extends State<SongList> {
   void _onFocusChange(bool hasFocus) {
     _hasFocus.value = hasFocus;
     _heldSteps = 0;
+  }
+
+  /// Headings make no odds here: there are few, and it is about getting close.
+  void _stayInSight() {
+    final before = widget.padding.resolve(Directionality.of(context)).top;
+    final row = _scroll.lineInSight(_index, extent: SongList.rowHeight, before: before);
+    _pointed = min(row, max(0, _count - 1));
+    _highlight.value = _pointed!;
   }
 
   double _extentOf(int index) => SongList.rowHeight + (widget.headings.containsKey(index) ? SongList.headingHeight : 0);
@@ -351,10 +366,12 @@ class _SongListState extends State<SongList> {
         ),
       );
       final tappable = Pressable(
-        onPress: () {
+        onHighlight: ({required isPointed}) {
+          _pointed = isPointed ? index : null;
           _highlight.value = index;
-          widget.onSelect(index);
         },
+        onPress: () => widget.onSelect(index),
+        onHold: () => widget.onHold(index),
         child: row,
       );
       final heading = widget.headings[index];

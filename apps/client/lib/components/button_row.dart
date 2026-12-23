@@ -91,6 +91,9 @@ class _ButtonRowState extends State<ButtonRow> {
   bool _hasFocus = false;
   bool _wasReached = false;
 
+  /// Whether the mouse brought the highlight to where it is. The row stays in its place for that, and nothing opens.
+  bool _isPointed = false;
+
   /// Whether the highlight has moved since the last frame.
   bool _isMoving = false;
 
@@ -146,6 +149,11 @@ class _ButtonRowState extends State<ButtonRow> {
   }
 
   bool _onPress(RemotePress press) {
+    if (_isPointed && press.key != RemoteKey.left && press.key != RemoteKey.right) {
+      // Whoever goes on with the keys does so from here.
+      _isPointed = false;
+      widget.onHighlight?.call(_index);
+    }
     if (widget.onPress?.call(press) ?? false) {
       return true;
     }
@@ -168,6 +176,7 @@ class _ButtonRowState extends State<ButtonRow> {
   }
 
   void _highlight(int index) {
+    _isPointed = false;
     setState(() => _index = index);
     _isMoving = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _isMoving = false);
@@ -175,8 +184,21 @@ class _ButtonRowState extends State<ButtonRow> {
     widget.onHighlight?.call(index);
   }
 
+  void _point(int index) {
+    if (_isPointed && index == _index) {
+      return;
+    }
+
+    _isPointed = true;
+    setState(() => _index = index);
+  }
+
   /// Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
   void _reveal({Duration duration = scrollDuration}) {
+    if (_isPointed) {
+      return;
+    }
+
     // Whoever has gone on from a button that stays in place still wants to see what is open.
     final index = _index < widget.pinned && !_hasFocus ? _start : _index;
     if (index < widget.pinned) {
@@ -212,6 +234,9 @@ class _ButtonRowState extends State<ButtonRow> {
         setState(() {
           _hasFocus = hasFocus;
           _wasReached = _wasReached || hasFocus;
+          // What the mouse only went over is not where someone was.
+          _index = _isPointed && !hasFocus && _openIn(widget) != null ? _start : _index;
+          _isPointed = _isPointed && hasFocus;
         });
         _revealAfterLayout();
       },
@@ -235,10 +260,8 @@ class _ButtonRowState extends State<ButtonRow> {
     final action = widget.actions[index];
     return Pressable(
       key: _keys[index],
-      onPress: () {
-        _highlight(index);
-        action.onSelect();
-      },
+      onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
+      onPress: action.onSelect,
       child: _Button(action: action, isFocused: _hasFocus && index == _index, isQuiet: widget.isQuiet),
     );
   }

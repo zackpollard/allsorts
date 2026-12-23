@@ -78,6 +78,9 @@ class LinuxPlatform implements ClientPlatform {
   bool get isAtDesk => true;
 
   @override
+  bool get followsMouse => true;
+
+  @override
   WhileHidden get whileHidden => WhileHidden.everything;
 
   /// Large screens have large pictures, and a computer has memory for more of them than a TV.

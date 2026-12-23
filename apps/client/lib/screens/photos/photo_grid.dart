@@ -14,6 +14,7 @@ import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
+import '../../input/mouse.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -53,7 +54,13 @@ class _PhotoGridState extends State<PhotoGrid> {
   static const _strides = [1, 2, 4, 8];
 
   /// Keeps one row in view above the highlighted one.
-  late final _scroll = HighlightScroll((_) => (_index ~/ _columns - 1) * _rowExtent);
+  late final _scroll = HighlightScroll(
+    (_) => (_index ~/ _columns - 1) * _rowExtent,
+    onHand: Mouse.follow(context, _stayInSight),
+  );
+
+  /// The photo that the mouse brought the highlight to. The grid stays where it is for that.
+  int? _pointed;
   int _columns = _fewestColumns;
   bool _hasFocus = false;
   int _held = 0;
@@ -76,7 +83,7 @@ class _PhotoGridState extends State<PhotoGrid> {
   @override
   void didUpdateWidget(PhotoGrid old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index) {
+    if (old.index != widget.index && widget.index != _pointed) {
       _scroll.reveal();
     }
   }
@@ -88,6 +95,7 @@ class _PhotoGridState extends State<PhotoGrid> {
   }
 
   bool _onPress(RemotePress press) {
+    _pointed = null;
     _held = press.isRepeat ? _held + 1 : 0;
     final stride = _strides[(_held ~/ repeatsPerStride).clamp(0, _strides.length - 1)];
     final column = _index % _columns;
@@ -125,6 +133,18 @@ class _PhotoGridState extends State<PhotoGrid> {
     unawaited(widget.items.retry(index));
   }
 
+  void _point(int index) {
+    _pointed = index;
+    if (index != _index) {
+      _highlight(index);
+    }
+  }
+
+  void _stayInSight() {
+    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _topSpace);
+    _point(min(row * _columns + _index % _columns, max(0, _total - 1)));
+  }
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     focusNode: widget.focusNode,
@@ -146,7 +166,9 @@ class _PhotoGridState extends State<PhotoGrid> {
         unawaited(widget.items.ensure(index));
         final item = widget.items[index];
         return Pressable(
+          onHighlight: ({required isPointed}) => isPointed ? _point(index) : null,
           onPress: item == null ? null : () => widget.onSelect(index),
+          onHold: item == null ? null : () => widget.onHold(index),
           child: PhotoTile(item: item, isFocused: _hasFocus && index == _index),
         );
       },

@@ -932,6 +932,17 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Open the page of a trailer that is on the web.
 
+### DSK-4: the mouse
+
+- Everything that can be pressed can be clicked, and the pointer is a hand over it. The highlight goes along with the mouse, and nothing scrolls or opens because of it. The other button of the mouse does what holding OK does.
+- After the wheel, an arrow goes on from what is on the screen, and not from where the highlight was before.
+- A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does.
+- A double click on a title opens one page.
+- Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
+- A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote.
+
+**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Leave the mouse in the middle of the screen, and open a library with the keys.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen

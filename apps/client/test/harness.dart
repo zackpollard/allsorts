@@ -8,6 +8,7 @@ import 'package:client/app.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
+import 'package:client/input/back.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/scope.dart';
 import 'package:client/theme.dart';
@@ -287,6 +288,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool isAtDesk = false;
 
   @override
+  bool followsMouse = false;
+
+  @override
   int get pictureMemory => 80 << 20;
 
   /// What the screen shows.
@@ -483,7 +487,9 @@ class TestContext {
 
   /// With a [window] it is a computer on a desk, and otherwise a TV.
   Future<void> start({bool isSignedIn = true, Size? window}) async {
-    platform.isAtDesk = window != null;
+    platform
+      ..isAtDesk = window != null
+      ..followsMouse = window != null;
     thisDevice = window == null ? DeviceKind.tv : DeviceKind.computer;
     tester.view
       ..physicalSize = window ?? const Size(1920, 1080)
@@ -561,6 +567,9 @@ class TestContext {
       await tester.pump(duration ~/ 10);
     }
   }
+
+  /// Lets what the app tells itself arrive, such as [goBack]. That is outside the test's clock.
+  Future<void> settleMessages() => tester.runAsync(() => Future<void>.delayed(Duration.zero));
 
   /// Makes pictures load in this test. Otherwise they all fail.
   PictureServer servePictures() {

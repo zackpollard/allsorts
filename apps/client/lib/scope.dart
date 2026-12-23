@@ -8,6 +8,7 @@ import 'components/toasts.dart';
 import 'constants.dart';
 import 'i18n.dart';
 import 'icons.dart';
+import 'input/mouse.dart';
 import 'platform/platform.dart';
 
 /// What the whole app shares, whoever is signed in.
@@ -66,6 +67,7 @@ class Services {
     addressesOf: (serverId) => accounts.addressesOf(serverId),
   );
   final playerTurns = PlayerTurns();
+  late final Mouse? mouse = platform.followsMouse ? Mouse() : null;
   final openStreams = OpenStreams();
   final _checking = <String>{};
 
@@ -526,7 +528,10 @@ class ServicesScope extends InheritedWidget {
 
   final Services services;
 
-  static Services of(BuildContext context) => context.getInheritedWidgetOfExactType<ServicesScope>()!.services;
+  static Services of(BuildContext context) => maybeOf(context)!;
+
+  /// Null before the app has found out what it runs on.
+  static Services? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<ServicesScope>()?.services;
 
   @override
   bool updateShouldNotify(ServicesScope old) => false;

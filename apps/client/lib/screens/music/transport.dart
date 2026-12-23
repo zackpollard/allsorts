@@ -210,10 +210,8 @@ class _TransportRowState extends State<TransportRow> {
       children: [
         for (final (index, button) in widget.buttons.indexed)
           Pressable(
-            onPress: () {
-              _highlight(index);
-              button.onSelect();
-            },
+            onHighlight: ({required isPointed}) => index == _index ? null : _highlight(index),
+            onPress: button.onSelect,
             child: _RoundButton(button: button, isFocused: _hasFocus && index == _index),
           ),
       ],

@@ -43,6 +43,9 @@ abstract interface class ClientPlatform {
   /// Whether people sit right in front of it, with a mouse and a keyboard, and not across the room.
   bool get isAtDesk;
 
+  /// Whether the highlight goes along with a mouse, and its other buttons do something.
+  bool get followsMouse;
+
   /// How many bytes of memory pictures may take.
   int get pictureMemory;
 

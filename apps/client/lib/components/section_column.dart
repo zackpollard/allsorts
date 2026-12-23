@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
+import 'highlight_scroll.dart';
 
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
 
@@ -60,7 +62,7 @@ class _SectionColumnState extends State<SectionColumn> {
   /// Enough to have the next section ready before the remote gets there.
   static const _readyAhead = ScrollCacheExtent.pixels(450);
 
-  final _scroll = ScrollController();
+  late final _scroll = ListScroll(onHand: Mouse.follow(context, _stayInSight));
 
   /// Rows that were scrolled away remember their place here, for as long as this column is there.
   final _places = PageStorageBucket();
@@ -171,6 +173,31 @@ class _SectionColumnState extends State<SectionColumn> {
   void _forward() {
     if (_node.hasPrimaryFocus && widget.sections.isNotEmpty) {
       _nodes[_id(_index)]!.requestFocus();
+    }
+  }
+
+  /// Goes on from a section in sight. The one before may be gone once it is scrolled away, and focus with it.
+  void _stayInSight() {
+    final height = _scroll.position.viewportDimension;
+    final seen = [
+      for (final (index, section) in widget.sections.indexed)
+        if (_topIn(widget.sections, index) - _scroll.offset case final top
+            when top < height && top + section.height > 0)
+          (index: index, isWhole: top >= 0 && top + section.height <= height),
+    ];
+    if (seen.any((one) => one.index == _index)) {
+      return;
+    }
+
+    final open = seen.where((one) => widget.sections[one.index].canFocus);
+    final next = open.where((one) => one.isWhole).firstOrNull ?? open.firstOrNull;
+    if (next == null) {
+      return;
+    }
+
+    _index = next.index;
+    if (_node.hasFocus) {
+      _node.requestFocus();
     }
   }
 

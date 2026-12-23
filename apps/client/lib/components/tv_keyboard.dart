@@ -127,6 +127,15 @@ class _TvKeyboardState extends State<TvKeyboard> {
     return true;
   }
 
+  void _point(int row, int column) {
+    if ((row, column) != (_row, _column)) {
+      setState(() {
+        _row = row;
+        _column = column;
+      });
+    }
+  }
+
   /// Rows differ in how many keys they have, so this goes to the key straight above or below.
   void _moveTo(List<List<_Key>> rows, int row) {
     final centre = _centres(rows[_row])[_column];
@@ -199,6 +208,7 @@ class _TvKeyboardState extends State<TvKeyboard> {
                   Expanded(
                     flex: key.width,
                     child: Pressable(
+                      onHighlight: ({required isPointed}) => isPointed ? _point(row, column) : null,
                       onPress: () => _use(key),
                       child: _KeyCap(
                         label: key.text,

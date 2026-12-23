@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight_scroll.dart';
@@ -49,13 +52,16 @@ class RowList extends StatefulWidget {
 }
 
 class _RowListState extends State<RowList> {
-  late final _scroll = HighlightScroll(_offsetIn);
+  late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
   bool _hasFocus = false;
+
+  /// The row that the mouse brought the highlight to. The list stays where it is for that.
+  int? _pointed;
 
   @override
   void didUpdateWidget(RowList old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index || (old.count == 0) != (widget.count == 0)) {
+    if (old.index != widget.index && widget.index != _pointed || (old.count == 0) != (widget.count == 0)) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _scroll.reveal(duration: old.count == 0 ? Duration.zero : scrollDuration),
       );
@@ -69,6 +75,7 @@ class _RowListState extends State<RowList> {
   }
 
   bool _onPress(RemotePress press) {
+    _pointed = null;
     final index = widget.index;
     switch (press.key) {
       case RemoteKey.up when index > 0:
@@ -89,6 +96,18 @@ class _RowListState extends State<RowList> {
     return true;
   }
 
+  void _highlight(int index, {required bool isPointed}) {
+    _pointed = isPointed ? index : null;
+    if (!isPointed || index != widget.index) {
+      widget.onMove(index);
+    }
+  }
+
+  void _stayInSight() => _highlight(
+    min(_scroll.lineInSight(widget.index, extent: widget.extent, before: widget.top), max(0, widget.count - 1)),
+    isPointed: true,
+  );
+
   /// Keeps the highlighted row near the middle.
   double _offsetIn(double viewport) => (widget.index + 0.5) * widget.extent - viewport / 2;
 
@@ -108,10 +127,9 @@ class _RowListState extends State<RowList> {
         itemBuilder: (context, index) {
           final isFocused = _hasFocus && index == widget.index;
           return Pressable(
-            onPress: () {
-              widget.onMove(index);
-              widget.onSelect(index);
-            },
+            onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+            onPress: () => widget.onSelect(index),
+            onHold: widget.onHold == null ? null : () => widget.onHold!(index),
             child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
           );
         },

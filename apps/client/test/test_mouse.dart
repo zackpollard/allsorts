@@ -1,0 +1,55 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+/// A mouse on the desk, for tests of what it does.
+class TestMouse {
+  TestMouse(this.ctx);
+
+  final TestContext ctx;
+  final _pointer = TestPointer(1, PointerDeviceKind.mouse);
+
+  WidgetTester get _tester => ctx.tester;
+
+  /// The one a computer has, which would be null on a TV.
+  bool get isShown => ctx.services.mouse!.isShown.value;
+
+  /// What the pointer looks like now.
+  MouseCursor get cursor => RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1)!;
+
+  Future<void> moveTo(Offset place) async {
+    if (_pointer.location == null) {
+      await _tester.sendEventToBinding(_pointer.addPointer(location: Offset.zero));
+    }
+    await _tester.sendEventToBinding(_pointer.hover(place));
+    await ctx.settle();
+  }
+
+  Future<void> pointAt(Finder what) => moveTo(_tester.getCenter(what.first));
+
+  /// Clicks where it is.
+  Future<void> press({int button = kPrimaryButton}) async {
+    await _tester.sendEventToBinding(_pointer.down(_pointer.location!, buttons: button));
+    await _tester.sendEventToBinding(_pointer.up());
+    await ctx.settleMessages();
+    await ctx.settle();
+  }
+
+  Future<void> click(Finder what, {int button = kPrimaryButton}) async {
+    await pointAt(what);
+    await press(button: button);
+  }
+
+  /// Turns the wheel where it is, one notch at a time.
+  Future<void> scroll(double distance) async {
+    const notch = 53.0;
+    for (var left = distance.abs(); left > 0; left -= notch) {
+      final step = left < notch ? left : notch;
+      await _tester.sendEventToBinding(_pointer.scroll(Offset(0, distance.isNegative ? -step : step)));
+      await _tester.pump();
+    }
+    await ctx.settle();
+  }
+}

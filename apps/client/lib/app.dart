@@ -14,6 +14,7 @@ import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
+import 'input/mouse.dart';
 import 'platform/platform.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
@@ -167,20 +168,24 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                         toasts: widget.services.toasts,
                         child: ScreensaverHost(
                           session: session,
-                          child: session == null
-                              ? _navigate(
-                                  widget.services.accounts.all.value.isEmpty
-                                      ? const ConnectScreen()
-                                      : const PeopleScreen(),
-                                )
-                              : SessionScope(
-                                  session: session,
-                                  child: SessionHost(
-                                    key: ObjectKey(session),
-                                    navigator: _navigator,
-                                    child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                          // Inside, because what ends the screensaver does nothing else.
+                          child: MouseHost(
+                            mouse: widget.services.mouse,
+                            child: session == null
+                                ? _navigate(
+                                    widget.services.accounts.all.value.isEmpty
+                                        ? const ConnectScreen()
+                                        : const PeopleScreen(),
+                                  )
+                                : SessionScope(
+                                    session: session,
+                                    child: SessionHost(
+                                      key: ObjectKey(session),
+                                      navigator: _navigator,
+                                      child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                                    ),
                                   ),
-                                ),
+                          ),
                         ),
                       ),
                     ),

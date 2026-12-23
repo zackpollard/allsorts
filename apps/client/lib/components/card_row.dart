@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight_scroll.dart';
@@ -74,7 +75,7 @@ class _CardRowState extends State<CardRow> {
   /// Of rows that are built only when needed, for those that have scrolled out of sight.
   late final PageStorageBucket? _places = PageStorage.maybeOf(context);
   late int _index;
-  late HighlightScroll _scroll = HighlightScroll(_offsetIn);
+  late HighlightScroll _scroll = _newScroll();
 
   /// The card the remote was on last. While cards are loading, this is still the one from before.
   Object? _id;
@@ -82,6 +83,8 @@ class _CardRowState extends State<CardRow> {
 
   /// Whether the remote was ever here. Until then the row stays at its start.
   bool _isUsed = false;
+
+  HighlightScroll _newScroll() => HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
 
   int _clamp(int index) => index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
 
@@ -131,7 +134,7 @@ class _CardRowState extends State<CardRow> {
   void _startList() {
     final old = _scroll;
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-    _scroll = HighlightScroll(_offsetIn);
+    _scroll = _newScroll();
   }
 
   static bool _isLoading(CardRow row) => row.count > 0 && row.idOf != null && row.idOf!(0) == null;
@@ -197,14 +200,25 @@ class _CardRowState extends State<CardRow> {
     return true;
   }
 
-  void _highlight(int index) {
+  void _highlight(int index, {bool isPointed = false}) {
+    if (isPointed && index == _index && _isUsed) {
+      return;
+    }
+
     setState(() => _index = index);
     _noteCard();
     _isUsed = true;
     _keepPlace();
-    _scroll.animateTo(_offset, duration: scrollDuration, curve: Curves.easeOutCubic);
+    if (!isPointed) {
+      _scroll.animateTo(_offset, duration: scrollDuration, curve: Curves.easeOutCubic);
+    }
     _announce();
   }
+
+  void _stayInSight() => _highlight(
+    min(_scroll.lineInSight(_index, extent: widget.extent, before: Sizes.gutter), max(0, widget.count - 1)),
+    isPointed: true,
+  );
 
   void _announce() {
     if (mounted && widget.count > 0) {
@@ -245,10 +259,9 @@ class _CardRowState extends State<CardRow> {
           itemBuilder: (context, index) => Align(
             alignment: AlignmentDirectional.topStart,
             child: Pressable(
-              onPress: () {
-                _highlight(index);
-                widget.onSelect(index);
-              },
+              onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+              onPress: () => widget.onSelect(index),
+              onHold: widget.onHold == null ? null : () => widget.onHold!(index),
               child: widget.builder(context, index, isFocused: _hasFocus && index == _index),
             ),
           ),
