@@ -106,4 +106,13 @@ void main() {
     expect(sut.deviceName, isNotEmpty);
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
   });
+
+  test('closes its window to end the app', () async {
+    final computer = PretendComputer();
+    final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient());
+
+    await sut.exit();
+
+    expect(computer.calls.last.method, 'close');
+  });
 }

@@ -62,6 +62,11 @@ void Device::Answer(const flutter::MethodCall<flutter::EncodableValue>& call, st
                                                            : result->Error("failed", "The system does not do it");
   }
 
+  if (call.method_name() == "close") {
+    PostMessage(GetAncestor(view_, GA_ROOT), WM_CLOSE, 0, 0);
+    return result->Success();
+  }
+
   if (call.method_name() == "allowInputMethods") {
     ImmAssociateContextEx(view_, nullptr, std::get<bool>(*call.arguments()) ? IACE_DEFAULT : 0);
     return result->Success();

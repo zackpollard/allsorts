@@ -73,8 +73,4 @@ class LinuxPlatform extends ComputerPlatform {
     ),
     null => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand()),
   };
-
-  /// As with the button of the window: that goes at once, and the app does behind it what is left to do.
-  @override
-  Future<void> exit() => Computer.channel.invokeMethod('close');
 }

@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show AppExitType;
 
 import 'package:core/core.dart';
-import 'package:flutter/services.dart';
 
 import '../platform.dart';
 import 'computer.dart';
@@ -98,7 +96,8 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   bool get asksBeforeExit => false;
 
-  /// The app is asked first, as when someone closes its window.
+  /// As with the button of the window: that goes at once, and the app does behind it what is left to do. Only on a Mac
+  /// does it go on without one.
   @override
-  Future<void> exit() => ServicesBinding.instance.exitApplication(AppExitType.cancelable);
+  Future<void> exit() => Computer.channel.invokeMethod('close');
 }

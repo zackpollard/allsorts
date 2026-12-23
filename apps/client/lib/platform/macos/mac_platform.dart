@@ -51,8 +51,4 @@ class MacPlatform extends ComputerPlatform {
 
   @override
   Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
-
-  /// Quitting is up to whoever is there.
-  @override
-  Future<void> exit() => _mac.closeWindow();
 }
