@@ -75,10 +75,7 @@ String describeStanding(
       'when': when(own.askedAt),
     }),
     Standing.waiting when own != null => t('request_own_waits', {'when': when(own.askedAt)}),
-    Standing.waiting when me.canDecide && waiting.isNotEmpty => t('request_by', {
-      'name': waiting.first.askerName,
-      'when': when(waiting.first.askedAt),
-    }),
+    Standing.waiting when me.canDecide && waiting.isNotEmpty => _join([describeAsker(waiting.first, today: today)]),
     Standing.waiting => t('request_other_waits'),
     Standing.failed => [t('request_not_passed_on'), if (!me.canDecide) t('request_not_passed_on_detail')].join(' '),
     Standing.approved when wasLoading => t('request_download_ended'),
@@ -137,6 +134,26 @@ String describeWish(TitleRequest request, {required DateTime today}) {
       ? t('request_wish', values)
       : t('request_wish_seasons', {...values, 'seasons': describeSeasons(seasons)});
 }
+
+/// Who asked, and when.
+String describeAsker(TitleRequest request, {required DateTime today}) =>
+    t('request_by', {'name': request.askerName, 'when': describeWhen(request.askedAt, today: today)});
+
+/// How it stands with a request in a list of them, which knows more than a card. [standing] is null as long as nobody
+/// knows.
+String describeRequest(Standing? standing, {Download? download}) => switch (standing) {
+  Standing.waiting => t('waiting_for_approval'),
+  Standing.approved => t('requests_approved'),
+  Standing.loading => [
+    t('on_its_way'),
+    if (download?.progress case final double progress) '${(progress * 100).round()}%',
+  ].join(' · '),
+  Standing.partlyThere => t('partly_there'),
+  Standing.there => t('arrived'),
+  Standing.declined => t('declined'),
+  Standing.failed => t('not_passed_on'),
+  Standing.free || Standing.blocked || null => '',
+};
 
 /// Such as `today`, `yesterday` or `on 12 December 2026`, within a sentence.
 String describeWhen(DateTime day, {required DateTime today}) {
@@ -211,10 +228,10 @@ Caption captionWaiting(BaseItemDto item, RequestEntry entry) {
 }
 
 /// One that is only known by its number has no name.
-Caption _caption(BaseItemDto item, List<String> facts) => (
-  title: switch (item.name) {
-    final String name when name.isNotEmpty => name,
-    _ => t('title_unknown'),
-  },
-  detail: facts.isEmpty ? null : facts.join(' · '),
-);
+String nameOutside(BaseItemDto item) => switch (item.name) {
+  final String name when name.isNotEmpty => name,
+  _ => t('title_unknown'),
+};
+
+Caption _caption(BaseItemDto item, List<String> facts) =>
+    (title: nameOutside(item), detail: facts.isEmpty ? null : facts.join(' · '));

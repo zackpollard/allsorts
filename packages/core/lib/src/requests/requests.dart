@@ -52,8 +52,9 @@ class Requests {
   /// Goes up with everything someone here asked for, took back or decided, also when it was refused.
   final acts = Observable(0);
 
-  /// Those that waited until someone here decided or took them back, which a list on its way may not know yet.
-  final _settled = <int>{};
+  /// What became of those that waited until someone here decided or took them back, which a list on its way may not know
+  /// yet. Null where someone else was quicker.
+  final _settled = <int, Standing?>{};
 
   final _reports = <String, Report>{};
 
@@ -407,9 +408,13 @@ class Requests {
       report.requests.where((request) => request.status == RequestStatus.waiting && _isOwn(request)).firstOrNull;
 
   /// Whether nobody has to decide on a request any more that a list still has as waiting.
-  bool isSettled(TitleRequest request) => request.status == RequestStatus.waiting && _settled.contains(request.id);
+  bool isSettled(TitleRequest request) => request.status == RequestStatus.waiting && _settled.containsKey(request.id);
 
-  Future<void> withdraw(TitleRequest request) => _settle(request, (service) => service.withdraw(request.id));
+  /// How it stands with what was asked for. Null as long as nobody knows what someone else decided.
+  Standing? standingOf(RequestEntry entry) => isSettled(entry.request) ? _settled[entry.request.id] : entry.standing;
+
+  Future<void> withdraw(TitleRequest request) =>
+      _settle(request, (service) => service.withdraw(request.id), becomes: Standing.free);
 
   Future<void> decide(RequestEntry entry, {required bool isApproved}) {
     final (:request, :report) = entry;
@@ -420,24 +425,28 @@ class Requests {
       (service) => !isApproved && isDone && request.title.kind == OutsideKind.film
           ? service.withdraw(request.id)
           : service.decide(request.id, isApproved: isApproved),
+      becomes: isApproved ? Standing.approved : Standing.declined,
     );
   }
 
   Future<void> retry(TitleRequest request) => _change(request.title, (service) => service.retry(request.id));
 
-  Future<void> _settle(TitleRequest request, Future<void> Function(SeerrClient service) change) =>
-      _change(request.title, (service) async {
-        try {
-          await change(service);
-        } on SeerrRefused catch (error) {
-          // Someone else was quicker.
-          if (const {Refusal.decided, Refusal.tooLate, Refusal.gone}.contains(error.reason)) {
-            _settled.add(request.id);
-          }
-          rethrow;
-        }
-        _settled.add(request.id);
-      });
+  Future<void> _settle(
+    TitleRequest request,
+    Future<void> Function(SeerrClient service) change, {
+    required Standing becomes,
+  }) => _change(request.title, (service) async {
+    try {
+      await change(service);
+    } on SeerrRefused catch (error) {
+      // Someone else was quicker.
+      if (const {Refusal.decided, Refusal.tooLate, Refusal.gone}.contains(error.reason)) {
+        _settled[request.id] = error.reason == Refusal.gone ? Standing.free : null;
+      }
+      rethrow;
+    }
+    _settled[request.id] = becomes;
+  });
 
   /// Whatever was asked before this is out of date by then, also when it was refused.
   Future<void> _change(OutsideRef title, Future<void> Function(SeerrClient service) change) async {
@@ -451,32 +460,28 @@ class Requests {
     }
   }
 
+  /// Newest first. One's own come quickly, so that more of them are asked for at once.
   PagedList<RequestEntry> newRequestList(RequestFilter filter) => PagedList(
-    pageSize: shelfLimit,
+    pageSize: filter == RequestFilter.own ? pageSize : shelfLimit,
     load: (start, limit) async {
-      final (:entries, :total) = await getRequests(filter, start: start, limit: limit);
+      final asked = _turn;
+      final (:entries, :total) = await _connection.run(
+        (service) => service.getRequests(
+          personId: filter == RequestFilter.own ? _connection.person!.id : null,
+          isWaitingOnly: filter == RequestFilter.waiting,
+          start: start,
+          limit: limit,
+        ),
+      );
+      _learn(_summarizeTitles(entries), asked: asked);
       return (items: entries, total: total);
     },
   );
 
-  /// Newest first.
-  Future<({List<RequestEntry> entries, int total})> getRequests(
-    RequestFilter filter, {
-    required int start,
-    required int limit,
-  }) async {
-    final asked = _turn;
-    final answer = await _connection.run(
-      (service) => service.getRequests(
-        personId: filter == RequestFilter.own ? _connection.person!.id : null,
-        isWaitingOnly: filter == RequestFilter.waiting,
-        start: start,
-        limit: limit,
-      ),
-    );
-    _learn(_summarizeTitles(answer.entries), asked: asked);
-    return answer;
-  }
+  /// Asks again for what is in [list]. What someone here did shows at once, because the answer can take long.
+  void renewList(PagedList<RequestEntry> list, RequestFilter filter) => list
+    ..drop((entry) => filter == RequestFilter.waiting ? isSettled(entry.request) : standingOf(entry) == Standing.free)
+    ..refresh();
 
   /// Several requests can be about one title, of which the furthest counts. Those in 4K say nothing about the ordinary
   /// version, which is what cards are about.
@@ -516,7 +521,7 @@ class Requests {
       } on Exception catch (error) {
         _logger.debug('No card for a request: $error');
         unawaited(_cards.remove(id));
-        return BaseItemDto.of(id: id, type: title.kind == OutsideKind.film ? BaseItemKind.movie : BaseItemKind.series);
+        return newNameless(title);
       }
     });
   }

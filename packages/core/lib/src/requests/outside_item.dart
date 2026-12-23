@@ -19,6 +19,12 @@ OutsideRef? readOutsideId(String? id) {
   return kind == null || number == null ? null : (kind: kind, number: number);
 }
 
+/// A film or series of which only the number is known.
+BaseItemDto newNameless(OutsideRef title) => BaseItemDto.of(
+  id: outsideId(title.kind, title.number),
+  type: title.kind == OutsideKind.film ? BaseItemKind.movie : BaseItemKind.series,
+);
+
 /// A title that is not from our library is an ordinary item with an id of its own form, so that every card, grid,
 /// heading and page can show it.
 extension OutsideItem on BaseItemDto {

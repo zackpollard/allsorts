@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../library/paged_list.dart';
 import '../library/shelf.dart';
 import '../ports.dart';
 import 'outside_item.dart';
@@ -56,6 +57,9 @@ class Discover {
   _RequestRow? _waiting;
   _RequestRow? _own;
   bool _hasOwn = false;
+
+  /// What the rows of requests were last taken from.
+  final _lists = <RequestFilter, PagedList<RequestEntry>>{};
 
   /// Goes up with every question about their own requests, so that an older answer can be told.
   int _question = 0;
@@ -131,7 +135,7 @@ class Discover {
   }
 
   Future<List<RequestEntry>> _getOwn() async {
-    final (:entries, total: _) = await _requests.getRequests(RequestFilter.own, start: 0, limit: pageSize);
+    final entries = await _startList(RequestFilter.own, limit: pageSize);
     final since = _now().subtract(recentRequestAge);
     return [
       for (final standing in _ownOrder)
@@ -143,8 +147,22 @@ class Discover {
 
   /// It first asks everything that downloads for it, which can take long.
   Future<List<RequestEntry>> _getWaiting() async {
-    final (:entries, total: _) = await _requests.getRequests(RequestFilter.waiting, start: 0, limit: shelfLimit);
+    final entries = await _startList(RequestFilter.waiting, limit: shelfLimit);
     return entries.where((entry) => !_requests.isSettled(entry.request)).toList();
+  }
+
+  Future<List<RequestEntry>> _startList(RequestFilter filter, {required int limit}) async {
+    final list = _requests.newRequestList(filter);
+    final entries = await list.take(limit);
+    _lists[filter] = list;
+    return entries;
+  }
+
+  /// All requests of a kind. What a row has the start of is there at once, and asked for again.
+  PagedList<RequestEntry> openList(RequestFilter filter) {
+    final list = _lists[filter] ?? _requests.newRequestList(filter);
+    _requests.renewList(list, filter);
+    return list;
   }
 
   void _arrange() {
@@ -171,6 +189,7 @@ class Discover {
     _loading = null;
     _rows = _waiting = _own = null;
     _hasOwn = false;
+    _lists.clear();
     shelves.show(const []);
   }
 

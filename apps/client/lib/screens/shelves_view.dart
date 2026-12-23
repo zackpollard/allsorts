@@ -25,6 +25,7 @@ import 'open_item.dart';
 import 'play_item.dart';
 import 'requests/outside_list.dart';
 import 'requests/request_actions.dart';
+import 'requests/request_list_screen.dart';
 import 'requests/request_texts.dart';
 import 'settings/requests_page.dart';
 
@@ -312,14 +313,19 @@ class _ShelfViewState extends State<_ShelfView> {
     };
   }
 
+  /// Where there is always more to see than in the row.
+  static const _openEnded = {ShelfKind.genre, ShelfKind.waitingRequests, ShelfKind.ownRequests};
+
   /// Null where the row has everything already.
   VoidCallback? get _showAll {
     final shelf = widget.shelf;
-    if (shelf.kind != ShelfKind.genre && !shelf.hasMore) {
+    if (!_openEnded.contains(shelf.kind) && !shelf.hasMore) {
       return null;
     }
 
     final open = switch (shelf) {
+      Shelf(kind: ShelfKind.waitingRequests) => () => openRequests(context, filter: RequestFilter.waiting),
+      Shelf(kind: ShelfKind.ownRequests) => () => openRequests(context, filter: RequestFilter.own),
       Shelf(:final ItemQuery all) => () => openList(context, title: widget.title, query: all, shape: shapeOf(shelf)),
       Shelf(:final whole?) => () => openOutsideList(context, title: widget.title, items: whole()),
       Shelf(:final ProgrammeShelf programmes) => () => openProgrammeList(context, programmes),

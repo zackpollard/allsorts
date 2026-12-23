@@ -869,10 +869,69 @@ void main() {
         },
       });
 
-      await sut.getRequests(RequestFilter.all, start: 0, limit: 20);
+      await sut.newRequestList(RequestFilter.all).ensure(0);
 
       expect(sut.reportOf(newOutside(7)).standing, Standing.free);
       expect(sut.reportOf(newOutside(9)).standing, Standing.approved);
+    });
+
+    group('that is asked for again', () {
+      Future<({SeerrServer server, Requests sut, PagedList<RequestEntry> list})> openList(RequestFilter filter) async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/request': {
+            'pageInfo': const {'results': 2},
+            'results': [newRequest(4, asker: 3), newRequest(5, number: 8)],
+          },
+          'POST /api/v1/request/4/approve': recorded('approve'),
+          'DELETE /api/v1/request/4': recorded('withdraw'),
+          'GET /api/v1/movie/9': newTitle(9),
+        }, permissions: 2);
+        final list = sut.newRequestList(filter);
+        await list.ensure(0);
+        server.answers['GET /api/v1/request'] = const ServerUnreachable('');
+        return (server: server, sut: sut, list: list);
+      }
+
+      List<int> idsIn(PagedList<RequestEntry> list) => [for (var i = 0; i < list.total!; i++) list[i]!.request.id];
+
+      test('has what was decided, but not among those that wait', () async {
+        final (server: _, :sut, list: waiting) = await openList(RequestFilter.waiting);
+        final (server: _, sut: other, list: all) = await openList(RequestFilter.all);
+
+        await sut.decide(waiting[0]!, isApproved: true);
+        await other.decide(all[0]!, isApproved: true);
+        sut.renewList(waiting, RequestFilter.waiting);
+        other.renewList(all, RequestFilter.all);
+
+        expect(
+          [idsIn(waiting), idsIn(all)],
+          [
+            [5],
+            [4, 5],
+          ],
+        );
+        expect((other.standingOf(all[0]!), other.standingOf(all[1]!)), (Standing.approved, Standing.waiting));
+      });
+
+      test('lacks what was taken back', () async {
+        final (server: _, :sut, :list) = await openList(RequestFilter.all);
+
+        await sut.withdraw(list[0]!.request);
+        sut.renewList(list, RequestFilter.all);
+
+        expect(idsIn(list), [5]);
+      });
+
+      test('does not claim to know what someone else decided', () async {
+        final (:server, :sut, :list) = await openList(RequestFilter.all);
+        server.answers['POST /api/v1/request/4/approve'] = recorded('approve-too-late');
+
+        await expectLater(sut.decide(list[0]!, isApproved: true), refuses(Refusal.decided));
+        sut.renewList(list, RequestFilter.all);
+
+        expect(idsIn(list), [4, 5]);
+        expect(sut.standingOf(list[0]!), isNull);
+      });
     });
 
     test('has its cards a few at a time, each asked for once', () async {

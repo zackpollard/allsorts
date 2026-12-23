@@ -163,12 +163,17 @@ class PictureRow extends StatelessWidget {
     this.detail,
     this.text,
     this.trailing,
+    this.beside,
+    this.isLoading = false,
     this.isLifted = false,
   });
 
   final Widget picture;
   final Size pictureSize;
   final String title;
+
+  /// Whether the title is still on its way. A bar holds its place.
+  final bool isLoading;
   final String? detail;
 
   /// Up to two lines below.
@@ -176,6 +181,9 @@ class PictureRow extends StatelessWidget {
 
   /// At the far end, such as a length.
   final String? trailing;
+
+  /// Takes nearly half of the row.
+  final Widget? beside;
   final bool isFocused;
 
   /// While it is being moved.
@@ -201,12 +209,16 @@ class PictureRow extends StatelessWidget {
             child: SizedBox.fromSize(size: pictureSize, child: picture),
           ),
           Expanded(
+            flex: 5,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 3,
               children: [
-                Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (isLoading)
+                  const _TextBar()
+                else
+                  Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                 if (detail case final String detail when detail.isNotEmpty)
                   Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                 if (text case final String text when text.isNotEmpty)
@@ -220,8 +232,22 @@ class PictureRow extends StatelessWidget {
             ),
           ),
           if (trailing case final String trailing) Text(trailing, style: TextStyles.small),
+          if (beside case final Widget beside) Expanded(flex: 4, child: beside),
         ],
       ),
     ),
+  );
+}
+
+/// Holds the place of a name that is on its way.
+class _TextBar extends StatelessWidget {
+  const _TextBar();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 220,
+    height: 12,
+    margin: const EdgeInsets.symmetric(vertical: 5),
+    decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(6)),
   );
 }

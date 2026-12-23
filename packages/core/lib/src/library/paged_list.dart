@@ -140,6 +140,19 @@ class PagedList<T> {
     revision.value++;
   }
 
+  /// Takes out what is gone before a new version says so. The end of a page that others follow then has a gap, until
+  /// [refresh] closes it.
+  void drop(bool Function(T item) test) {
+    _pages.updateAll((page, items) {
+      final left = [...items.where((item) => !test(item))];
+      if ((page + 1) * _pageSize >= _total!) {
+        _total = _total! - (items.length - left.length);
+      }
+      return left;
+    });
+    revision.value++;
+  }
+
   void _touch(int page) {
     if (_pages.isEmpty || _pages.keys.last == page) {
       return;

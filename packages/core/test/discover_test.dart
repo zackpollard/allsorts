@@ -226,6 +226,26 @@ void main() {
       expect(namesIn(sut, ShelfKind.waitingRequests), ['Title 8']);
     });
 
+    test('is there at once in the list of all of it, and asked for again behind it', () async {
+      final held = Completer<Object?>();
+      final (:server, :sut, requests: _, connection: _) = newDiscover({
+        _count: const {'pending': 1},
+        _all: newEntries([newRequest(4, asker: 3)]),
+      });
+      await sut.load();
+      await rowOf(sut, ShelfKind.waitingRequests).ensure();
+      server.answers[_all] = held;
+
+      final list = sut.openList(RequestFilter.waiting);
+      expect((list.total, list[0]!.request.id), (1, 4));
+
+      final asked = list.ensure(0);
+      held.complete(newEntries([newRequest(5, asker: 3), newRequest(4, asker: 3)]));
+      await asked;
+      expect((list.total, list[0]!.request.id), (2, 5));
+      expect(sut.openList(RequestFilter.all).total, isNull);
+    });
+
     test('has one card for each title', () async {
       final (server: _, :sut, requests: _, connection: _) = newDiscover({
         _count: const {'pending': 2},

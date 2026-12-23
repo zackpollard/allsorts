@@ -198,7 +198,7 @@ enum _Answer { approve, decline, details }
 Future<void> decideOn(BuildContext context, BaseItemDto item, RequestEntry entry) async {
   final answer = await askQuestion(
     context,
-    title: [item.name ?? t('title_unknown'), if (entry.request.is4k) t('in_4k')].join(' · '),
+    title: [nameOutside(item), if (entry.request.is4k) t('in_4k')].join(' · '),
     detail: describeWish(entry.request, today: ServicesScope.of(context).now()),
     answers: [(t('approve'), _Answer.approve), (t('decline'), _Answer.decline), (t('open_details'), _Answer.details)],
   );
@@ -403,7 +403,7 @@ Future<void> _showMenu(BuildContext context, BaseItemDto item) {
   final details = ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openItem(context, item));
   return showActionMenu(
     context,
-    title: item.name ?? t('title_unknown'),
+    title: nameOutside(item),
     actions: [details],
     complete: item.type == BaseItemKind.person
         ? null

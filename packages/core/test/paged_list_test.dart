@@ -73,6 +73,39 @@ void main() {
     expect(loaded, [0]);
   });
 
+  group('drop', () {
+    PagedList<int> newList() => PagedList(
+      pageSize: 3,
+      load: (start, limit) async => (items: [for (var i = start; i < start + limit && i < 5; i++) i], total: 5),
+    );
+
+    test('takes out what is gone before a new version says so', () async {
+      final sut = newList();
+      await sut.ensure(3);
+
+      sut.drop((item) => item == 3);
+
+      expect((sut[3], sut[4], sut.total), (4, null, 4));
+    });
+
+    test('leaves a gap where others follow, until they are asked for again', () async {
+      final sut = newList();
+      await sut.ensure(0);
+      await sut.ensure(3);
+
+      sut.drop((item) => item == 0);
+
+      expect([for (var i = 0; i < 5; i++) sut[i]], [1, 2, null, 3, 4]);
+      expect(sut.total, 5);
+    });
+
+    test('has nothing to do before the first page', () {
+      final sut = newList()..drop((_) => true);
+
+      expect(sut.total, isNull);
+    });
+  });
+
   group('take', () {
     test('asks again for what was on its way when the list changed', () async {
       final answers = <Completer<void>>[];

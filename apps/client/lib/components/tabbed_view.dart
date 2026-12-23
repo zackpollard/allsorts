@@ -8,11 +8,14 @@ import '../theme.dart';
 import 'button_row.dart';
 
 class ViewTab {
-  const ViewTab({required this.id, required this.label, required this.builder});
+  const ViewTab({required this.id, required this.label, required this.builder, this.count = 0});
 
   /// What a setting remembers the tab by.
   final String id;
   final String label;
+
+  /// See [RowAction.count].
+  final int count;
 
   /// Builds the content. Its first stop for the remote takes [node].
   final Widget Function(FocusNode node) builder;
@@ -124,7 +127,7 @@ class _TabbedViewState extends State<TabbedView> {
           onPress: _onRowPress,
           actions: [
             for (final (index, tab) in widget.tabs.indexed)
-              RowAction(label: tab.label, isOn: index == _index, onSelect: () => _open(index)),
+              RowAction(label: tab.label, count: tab.count, isOn: index == _index, onSelect: () => _open(index)),
           ],
         ),
       ),

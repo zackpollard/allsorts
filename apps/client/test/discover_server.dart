@@ -120,10 +120,17 @@ class DiscoverServer {
     'GET /api/v1/discover/movies': _newCards(700, count: 5),
     'GET /Items': newPage(const []),
     for (final wish in wishes) ...{
-      'GET /api/v1/${wish.isFilm ? 'movie' : 'tv'}/${wish.number}': (ApiRequest _) => wish.title,
+      'GET /api/v1/${wish.isFilm ? 'movie' : 'tv'}/${wish.number}': (ApiRequest _) => {
+        ...wish.title,
+        if (!wishes.contains(wish)) 'mediaInfo': null,
+      },
       'GET /api/v1/${wish.isFilm ? 'movie' : 'tv'}/${wish.number}/recommendations': const {'results': <Object?>[]},
       'POST /api/v1/request/${wish.id}/approve': (ApiRequest _) => _decide(wish, 2),
       'POST /api/v1/request/${wish.id}/decline': (ApiRequest _) => _decide(wish, 3),
+      'DELETE /api/v1/request/${wish.id}': (ApiRequest _) {
+        wishes.remove(wish);
+        return const ApiResponse(204, null);
+      },
     },
   };
 
