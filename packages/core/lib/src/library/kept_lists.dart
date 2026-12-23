@@ -25,10 +25,10 @@ class KeptLists {
     }
   }
 
-  /// What is in it stays in view until the server has said what is there now. Null when it would not look the same, or
-  /// when it has nothing to show or only a part of it.
+  /// What is in it stays in view until the server has said what is there now. Null when it would not look the same, when
+  /// its start is not here, as after going far down, or when something of it could not be had.
   PagedList<BaseItemDto>? take(String name, ItemQuery query) => switch (_lists.remove(name)) {
-    (:final look, :final list) when look == _lookOf(query) && (list.total ?? 0) > 0 && list.failure == null =>
+    (:final look, :final list) when look == _lookOf(query) && list[0] != null && list.failure == null =>
       list..refresh(),
     _ => null,
   };

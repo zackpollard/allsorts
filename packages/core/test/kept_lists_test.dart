@@ -97,6 +97,18 @@ void main() {
     }
   });
 
+  test('has none for a list whose start had to make room for what is far down', () async {
+    final list = await newList(total: 2000);
+    for (var page = 1; page <= keptPages; page++) {
+      await list.ensure(page * 30);
+    }
+    expect((list[0], list[600]?.id), (null, '600'));
+
+    sut.keep('films', query, list);
+
+    expect(sut.take('films', query), isNull);
+  });
+
   test('keeps those that were left last', () async {
     for (final name in ['films', 'series', 'books', 'films', 'music']) {
       sut.keep(name, query, await newList());
