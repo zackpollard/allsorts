@@ -24,3 +24,37 @@ Rect pictureArea({required Size picture, required Size screen, PictureShape shap
   final scale = shape == PictureShape.fit ? min(across, down) : max(across, down);
   return Alignment.center.inscribe(picture * scale, Offset.zero & screen);
 }
+
+/// Between subtitles and whatever they had to move away from.
+const _gap = 16.0;
+
+/// Where nothing is in the way of subtitles, and nothing is cut off as the edges of a zoomed video are. [insets] is the
+/// room taken by whatever else is there.
+Rect findFreeArea(Size screen, {required EdgeInsets insets, required PictureShape shape}) {
+  double gap(double taken) => taken > 0 || shape != PictureShape.fit ? _gap : 0;
+  final gaps = EdgeInsets.symmetric(horizontal: gap(insets.horizontal), vertical: gap(insets.vertical));
+  return (insets + gaps).deflateRect(Offset.zero & screen);
+}
+
+/// How something moves, and gets smaller, to where there is room for it.
+class Fitting {
+  const Fitting({this.scale = 1, this.offset = Offset.zero});
+
+  final double scale;
+
+  /// Added after scaling.
+  final Offset offset;
+
+  Rect move(Rect place) => (place.topLeft * scale + offset) & place.size * scale;
+}
+
+/// Moves a group as little as it takes to be in what is [free]. It gets smaller only when it does not fit.
+Fitting fitGroup(Rect group, {required Rect free}) {
+  final scale = min(1.0, min(free.width / group.width, free.height / group.height));
+  final size = group.size * scale;
+  final place = Offset(
+    group.left.clamp(free.left, max(free.left, free.right - size.width)),
+    group.top.clamp(free.top, max(free.top, free.bottom - size.height)),
+  );
+  return Fitting(scale: scale, offset: place - group.topLeft * scale);
+}

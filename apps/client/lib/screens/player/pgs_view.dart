@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
@@ -33,9 +32,6 @@ class PgsView extends StatefulWidget {
 }
 
 class _PgsViewState extends State<PgsView> {
-  /// Between the pictures and whatever they had to move away from.
-  static const _gap = 16.0;
-
   /// What is on screen. It stays there until the images of the next one are ready.
   PgsCue? _shown;
   List<ui.Image?> _images = const [];
@@ -122,14 +118,6 @@ class _PgsViewState extends State<PgsView> {
     }
   }
 
-  /// Where nothing is in the way, and nothing is cut off as the edges of a zoomed video are.
-  Rect _findFree(Size screen) {
-    final insets = widget.insets;
-    double gap(double taken) => taken > 0 || widget.shape != PictureShape.fit ? _gap : 0;
-    final gaps = EdgeInsets.symmetric(horizontal: gap(insets.horizontal), vertical: gap(insets.vertical));
-    return (insets + gaps).deflateRect(Offset.zero & screen);
-  }
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -142,7 +130,7 @@ class _PgsViewState extends State<PgsView> {
       final places = placeSubtitles(
         shown,
         frame: filmFrame(shown, source: widget.source, screen: screen, shape: widget.shape),
-        free: _findFree(screen),
+        free: findFreeArea(screen, insets: widget.insets, shape: widget.shape),
       );
       return Stack(
         children: [
@@ -196,23 +184,9 @@ List<Rect> placeSubtitles(PgsCue cue, {required Rect frame, required Rect free})
   bool isLow(Rect place) => place.center.dy >= frame.center.dy;
   return [
     for (final place in places)
-      _fit(
-        place,
-        group: places.where((other) => isLow(other) == isLow(place)).reduce((a, b) => a.expandToInclude(b)),
+      fitGroup(
+        places.where((other) => isLow(other) == isLow(place)).reduce((a, b) => a.expandToInclude(b)),
         free: free,
-      ),
+      ).move(place),
   ];
-}
-
-Rect _fit(Rect place, {required Rect group, required Rect free}) {
-  final scale = min(1.0, min(free.width / group.width, free.height / group.height));
-  final size = group.size * scale;
-  final left = group.left.clamp(free.left, max(free.left, free.right - size.width));
-  final top = group.top.clamp(free.top, max(free.top, free.bottom - size.height));
-  return Rect.fromLTWH(
-    left + (place.left - group.left) * scale,
-    top + (place.top - group.top) * scale,
-    place.width * scale,
-    place.height * scale,
-  );
 }
