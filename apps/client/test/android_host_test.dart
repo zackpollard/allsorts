@@ -1,0 +1,48 @@
+import 'dart:io';
+
+import 'package:client/platform/android/android_platform.dart';
+import 'package:client/theme.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// What the files of the host for Android say. Android itself is not here to ask.
+void main() {
+  String read(String file) => File('android/app/src/main/$file').readAsStringSync();
+  final manifest = read('AndroidManifest.xml');
+  Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
+
+  test('asks for nothing but the network', () {
+    expect(findAll('<uses-permission[^>]* android:name="([^"]+)"', manifest), ['android.permission.INTERNET']);
+  });
+
+  test('is in the start menu of a TV and of anything else, and needs no touchscreen', () {
+    expect(findAll('<category android:name="([^"]+)"', manifest), [
+      'android.intent.category.LAUNCHER',
+      'android.intent.category.LEANBACK_LAUNCHER',
+    ]);
+    expect(findAll('(<uses-feature[^>]*>)', manifest), everyElement(contains('android:required="false"')));
+    expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), contains('android.hardware.touchscreen'));
+  });
+
+  test('has nothing copied to the cloud, nor to the next device', () {
+    expect(manifest, contains('android:allowBackup="false"'));
+    expect(manifest, contains('android:dataExtractionRules="@xml/no_copies"'));
+
+    final rules = read('res/xml/no_copies.xml');
+    for (final way in ['cloud-backup', 'device-transfer']) {
+      final part = RegExp('<$way>(.*)</$way>', dotAll: true).firstMatch(rules)![1]!;
+      expect(findAll('<exclude domain="([^"]+)"/>', part), ['root', 'file', 'database', 'sharedpref', 'external']);
+    }
+  });
+
+  test('begins in the colour that every page has', () {
+    final colour = findAll('<color name="background">#([^<]+)</color>', read('res/values/styles.xml')).single;
+
+    expect(int.parse('FF$colour', radix: 16), Palette.background.toARGB32());
+  });
+
+  test('brings the licences that only it needs', () {
+    for (final file in AndroidPlatform.licences.values) {
+      expect(read('assets/flutter_assets/assets/licences/$file.txt'), contains('Apache License'));
+    }
+  });
+}
