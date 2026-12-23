@@ -8,6 +8,7 @@ import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/music/cover.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/music/music_settings.dart';
@@ -84,6 +85,29 @@ List<String?> _queue(TestContext ctx) => [
 class _OtherDevice extends Fake implements PlaybackDirector {}
 
 void main() {
+  for (final (canvas, alone, besideQueue) in const [
+    (Size(1280, 720), 430.0, 350.0),
+    (Size(1600, 900), 610.0, 530.0),
+    (Size(1024, 576), 286.0, 206.0),
+    // No higher than twice that of a TV, and only as far as there is room for the words.
+    (Size(3440, 1440), 860.0, 700.0),
+    (Size(1000, 1000), 268.0, 1000 / 3),
+  ]) {
+    testWidgets('the cover fits a canvas of ${canvas.width} x ${canvas.height}', (tester) async {
+      final ctx = TestContext(tester, MusicServer(songs: 1).all());
+      await ctx.start(window: canvas);
+      await ctx.playSongs(1);
+      final cover = find.byType(Cover);
+
+      expect(tester.getSize(cover), Size.square(alone));
+
+      await _use(ctx, _toQueue);
+      expect(tester.getSize(cover).width, moreOrLessEquals(besideQueue));
+      expect(tester.getRect(find.byType(QueuePanel)).left, greaterThan(tester.getRect(cover).right));
+      await ctx.finish();
+    });
+  }
+
   testWidgets('opens with the music, and closes when it is over', (tester) async {
     final ctx = await _listen(tester, songs: 1);
     expect(find.byType(NowPlayingScreen), findsOneWidget);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
@@ -7,7 +8,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/load_view.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
-import '../../components/tv_canvas.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -49,6 +49,8 @@ class NowPlayingScreen extends StatefulWidget {
 
 class _NowPlayingScreenState extends State<NowPlayingScreen> {
   static const _timelineWidth = 1040.0;
+  static const _titleWidth = 560.0;
+  static const _sideWidth = 350.0;
 
   late final Session _session = SessionScope.of(context);
   late final MusicPlayer _music = _session.music;
@@ -338,7 +340,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Widget _buildStage() {
     final side = _side;
-    final missing = TvCanvas.missingHeight(context);
+    final canvas = MediaQuery.sizeOf(context);
     final title = _Title(song: _song, line: _describeState(), isBig: side == _Side.none);
     if (side == _Side.none) {
       return Row(
@@ -346,24 +348,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 60,
         children: [
-          Cover(item: _song, size: 430 - missing),
-          Flexible(child: SizedBox(width: 560, child: title)),
+          Cover(
+            item: _song,
+            size: _coverSize(430, canvas: canvas, room: canvas.width - 2 * Sizes.gutter - 60 - _titleWidth),
+          ),
+          Flexible(
+            child: SizedBox(width: _titleWidth, child: title),
+          ),
         ],
       );
     }
 
+    final cover = _coverSize(_sideWidth, canvas: canvas, room: canvas.width / 3);
     return Row(
       key: ValueKey(side),
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 64,
       children: [
         SizedBox(
-          width: 350,
+          width: max(_sideWidth, cover),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 20,
             children: [
-              Cover(item: _song, size: 350 - missing),
+              Cover(item: _song, size: cover),
               title,
             ],
           ),
@@ -372,6 +380,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       ],
     );
   }
+
+  /// [usual] on a TV. A lower or higher canvas takes from the cover or gives to it, as far as there is [room] beside
+  /// the words.
+  static double _coverSize(double usual, {required Size canvas, required double room}) =>
+      min(usual + canvas.height - Sizes.canvas.height, min(usual * 2, room));
 
   Widget _buildQueue() => QueuePanel(
     player: _player,
