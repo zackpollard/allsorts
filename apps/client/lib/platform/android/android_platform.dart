@@ -63,6 +63,9 @@ class AndroidPlatform implements ClientPlatform {
   WhileHidden get whileHidden => WhileHidden.nothing;
 
   @override
+  SleepWatch? get sleep => null;
+
+  @override
   bool get isAtDesk => false;
 
   @override

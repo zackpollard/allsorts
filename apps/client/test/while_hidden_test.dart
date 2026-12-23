@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/people_screen.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -77,4 +80,36 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('a computer sleeps once the server knows where the film stopped, and it waits there', (tester) async {
+    final report = Completer<Object?>();
+    final title = _newTitle(isMusic: false);
+    final ctx = TestContext(tester, {
+      'POST /Items/title/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': title['MediaSources']},
+      'POST /Sessions/Playing/Stopped': report,
+    });
+    ctx.platform.whileHidden = WhileHidden.everything;
+    final sleep = ctx.platform.sleep = FakeSleep();
+    await ctx.start();
+    await ctx.play(title);
+    await ctx.settle();
+
+    var isAsleep = false;
+    unawaited(sleep.fallAsleep().then((_) => isAsleep = true));
+    await ctx.settle();
+    expect(isAsleep, isFalse);
+    report.complete(null);
+    await ctx.settle();
+
+    expect(isAsleep, isTrue);
+    expect(ctx.socket.isOpen, isFalse);
+
+    sleep.wakeUp();
+    await ctx.settle();
+
+    expect(ctx.socket.isOpen, isTrue);
+    expect(ctx.session.player.isMoving, isFalse);
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    await ctx.finish();
+  });
 }

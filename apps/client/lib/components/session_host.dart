@@ -68,6 +68,7 @@ class _SessionHostState extends State<SessionHost> {
       _player.offer.listen(_onOffer),
       if (_platform.fullScreen case final FullScreen screen)
         screen.isOn.listen((isOn) => _isFilled = isOn && _video != null),
+      if (_platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _suspend, onWake: _onShow),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
@@ -125,14 +126,15 @@ class _SessionHostState extends State<SessionHost> {
   };
 
   void _onHide() {
-    if (_goesOn) {
-      return;
+    if (!_goesOn) {
+      unawaited(_suspend());
     }
+  }
 
-    // The device has the player back, so from out there nothing could go on.
+  /// The device has the player back, or sleeps, so from out there nothing could go on. Completes when the server knows.
+  Future<void> _suspend() async {
     _session.controls?.stop();
-    unawaited(_hangUp(_player.suspend()));
-    unawaited(_session.theme.stop());
+    await [_hangUp(_player.suspend()), _session.theme.stop()].wait;
   }
 
   void _onShow() {

@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/platform/shared/computer.dart';
 import 'package:client/platform/shared/computer_platform.dart';
+import 'package:client/platform/shared/computer_sleep.dart';
 import 'package:client/platform/shared/folder_lock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +57,37 @@ void main() {
         expect(ComputerPlatform.nameDevice(host, system: 'Linux'), name);
       });
     }
+  });
+
+  group('ComputerSleep', () {
+    final answered = <String>[];
+    Future<void> tell(String what) =>
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+          ComputerSleep.channel.name,
+          const StandardMethodCodec().encodeMethodCall(MethodCall(what)),
+          (_) => answered.add(what),
+        );
+
+    test('has the computer wait for everyone who listens, until they no longer do', () async {
+      final heard = <String>[];
+      final work = Completer<void>();
+      final sut = ComputerSleep();
+      final stop = sut.listen(onSleep: () => work.future, onWake: () => heard.add('first'));
+      sut.listen(onSleep: () async {}, onWake: () => heard.add('second'));
+
+      final sleeping = tell('sleep');
+      await pumpEventQueue();
+      expect(answered, isEmpty);
+      work.complete();
+      await sleeping;
+      expect(answered, ['sleep']);
+
+      await tell('wake');
+      stop();
+      await tell('wake');
+
+      expect(heard, ['first', 'second', 'second']);
+    });
   });
 
   group('Computer', () {

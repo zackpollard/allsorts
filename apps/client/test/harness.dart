@@ -285,6 +285,18 @@ class FakeMenus implements AppMenus {
   void offer(Set<MenuChoice> choices) => offered = choices;
 }
 
+class FakeSleep implements SleepWatch {
+  late Future<void> Function() fallAsleep;
+  late void Function() wakeUp;
+
+  @override
+  void Function() listen({required Future<void> Function() onSleep, required void Function() onWake}) {
+    fallAsleep = onSleep;
+    wakeUp = onWake;
+    return () {};
+  }
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -316,6 +328,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   WhileHidden whileHidden = WhileHidden.nothing;
+
+  @override
+  FakeSleep? sleep;
 
   @override
   bool isAtDesk = false;

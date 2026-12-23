@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "message_loop.h"
 #include "resource.h"
 #include "window_place.h"
 
@@ -79,6 +80,7 @@ Window::Window(int show) : show_(show) {
 Window::~Window() {
   WindowPlace::Save(full_screen_->PlaceWithout());
   UnregisterPowerSettingNotification(display_);
+  sleep_.reset();
   full_screen_.reset();
   device_.reset();
   flutter_.reset();
@@ -100,6 +102,7 @@ void Window::AddFlutter() {
   RegisterPlugins(engine);
   device_ = std::make_unique<Device>(engine->messenger());
   full_screen_ = std::make_unique<FullScreen>(engine->messenger(), handle_);
+  sleep_ = std::make_unique<SleepWatch>(engine->messenger());
 
   HWND view = flutter_->view()->GetNativeWindow();
   SetParent(view, handle_);
@@ -141,14 +144,8 @@ void Window::Leave() {
 
 void Window::LeaveNow() {
   Leave();
-  MSG message;
-  while (!has_left_ && GetMessage(&message, nullptr, 0, 0) > 0) {
-    TranslateMessage(&message);
-    DispatchMessage(&message);
-  }
+  run_until(has_left_, kCloseLimit);
   WindowPlace::Save(full_screen_->PlaceWithout());
-  // The one that ended the loop above is still wanted by the one around it.
-  PostQuitMessage(EXIT_SUCCESS);
 }
 
 LRESULT CALLBACK Window::OnMessage(HWND handle, UINT message, WPARAM wide, LPARAM low) {
@@ -236,6 +233,13 @@ LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
       break;
 
     case WM_POWERBROADCAST:
+      if (wide == PBT_APMSUSPEND) {
+        sleep_->Begin();
+      }
+      // Not every time that the computer wakes up is there someone to see it.
+      if (wide == PBT_APMRESUMESUSPEND) {
+        sleep_->End();
+      }
       // What was drawn while the display was off never got there, and it would show what was on it before.
       if (wide == PBT_POWERSETTINGCHANGE && tells_display_is_on(low)) {
         flutter_->ForceRedraw();

@@ -8,6 +8,7 @@
 
 #include "device.h"
 #include "full_screen.h"
+#include "sleep_watch.h"
 
 class Window {
  public:
@@ -41,6 +42,7 @@ class Window {
   std::unique_ptr<flutter::FlutterViewController> flutter_;
   std::unique_ptr<Device> device_;
   std::unique_ptr<FullScreen> full_screen_;
+  std::unique_ptr<SleepWatch> sleep_;
 };
 
 #endif  // RUNNER_WINDOW_H_

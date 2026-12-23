@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../platform.dart';
 import 'computer.dart';
+import 'computer_sleep.dart';
 import 'disk_pictures.dart';
 import 'lan_discovery.dart';
 import 'playlist_relay.dart';
@@ -56,6 +57,9 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   @override
   AppMenus? get menus => null;
+
+  @override
+  final SleepWatch sleep = ComputerSleep();
 
   /// Large screens have large pictures, and a computer has memory for more of them than a TV.
   @override

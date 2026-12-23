@@ -41,6 +41,12 @@ abstract interface class AppMenus {
   void offer(Set<MenuChoice> choices);
 }
 
+/// Falling asleep and waking up, on a device that says so beforehand.
+abstract interface class SleepWatch {
+  /// The device waits a moment for [onSleep], and calls [onWake] once someone is there again. Returns what ends this.
+  void Function() listen({required Future<void> Function() onSleep, required void Function() onWake});
+}
+
 extension ToggleFullScreen on FullScreen {
   void toggle() => unawaited(set(isOn: !isOn.value));
 }
@@ -64,6 +70,9 @@ abstract interface class ClientPlatform {
 
   /// Read each time it is hidden, because a computer can hide it behind other windows or close its own.
   WhileHidden get whileHidden;
+
+  /// Null where the app is out of sight before the device sleeps.
+  SleepWatch? get sleep;
 
   /// Whether people sit right in front of it, with a mouse and a keyboard, and not across the room.
   bool get isAtDesk;
