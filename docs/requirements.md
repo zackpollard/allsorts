@@ -557,7 +557,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Without Seerr there is one row in the settings, and nothing else: no page, no row, no button, and no question to any address before someone opens that row.
 - It needs no plugin on the Jellyfin server and never a key of the administrator.
-- Someone can leave it for themselves or for everyone on the device. What was requested stays requested.
+- Someone can leave it for themselves or for everyone on the device. What was requested stays requested. Who left it for themselves only comes back by connecting themselves, also after somebody else has left for everyone and connected again.
 
 **Check:** sign in on a server without Seerr and watch what the device asks for: nothing goes to port 5055. Connect, then disconnect for everyone, and start again.
 

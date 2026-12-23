@@ -21,10 +21,10 @@ class RequestsStore {
 
   Future<void> setAddress(String serverId, Uri url) => _store.write(_serverKey(serverId), jsonEncode({'url': '$url'}));
 
-  /// Also ends it for each of [accounts].
+  /// Also ends it for each of [accounts]. Who did not want it before still does not, should it be there again.
   Future<void> forgetServer(String serverId, {Iterable<Account> accounts = const []}) => Future.wait([
     _store.write(_serverKey(serverId), null),
-    for (final account in accounts) _store.write(_personKey(account.id), null),
+    for (final account in accounts) forget(account.id, isOff: isOff(account.id)),
   ]);
 
   /// Null when there is none for [url], so that it never goes to another address.

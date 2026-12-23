@@ -889,6 +889,19 @@ void main() {
       ]);
     });
 
+    test('for everyone keeps that somebody else did not want it', () async {
+      final (server: first, sut: ben, :store, :kept, profile: _) = newContext(address: beside, cookie: 'one');
+      final anna = newAccount(userId: 'u2');
+      await store.forget(anna.id, isOff: true);
+      ben.start();
+
+      await ben.disconnectAll([newAccount(), anna]);
+
+      expect(kept.values.keys, ['${anna.id}/requests']);
+      expect((store.isOff(newAccount().id), store.isOff(anna.id)), (false, true));
+      expect(first.to('/api/v1/auth/logout'), hasLength(1));
+    });
+
     test('works when the service is away', () async {
       final (server: _, :sut, store: _, :kept, profile: _) = newContext(
         address: beside,
