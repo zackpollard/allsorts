@@ -47,7 +47,7 @@ class Report {
     this.download,
     this.requests = const [],
     this.seasons = const {},
-    this.isNamed = false,
+    this.serverId,
     this.lastArrival,
   });
 
@@ -60,8 +60,8 @@ class Report {
   /// By number. A season that is missing here is free.
   final Map<int, Standing> seasons;
 
-  /// Whether the service knows which item of our server it is.
-  final bool isNamed;
+  /// Which item of our server it is, as far as the service knows.
+  final String? serverId;
 
   /// When a season of it was last complete.
   final DateTime? lastArrival;
@@ -75,7 +75,7 @@ class Report {
       for (final number in numbers)
         if (seasons[number] != Standing.partlyThere) number: Standing.there,
     },
-    isNamed: isNamed,
+    serverId: serverId,
     lastArrival: lastArrival,
   );
 }

@@ -237,7 +237,10 @@ class Requests {
         return ours;
       }
     }
-    return null;
+
+    // It can lack the number there. Our server leaves out what this person cannot see.
+    final id = reportOf(item).serverId;
+    return id == null ? null : (await ItemSource(_client).getInOrder([id])).firstOrNull;
   }
 
   Future<BaseItemDto?> _findByName(String name, BaseItemDto item) async {

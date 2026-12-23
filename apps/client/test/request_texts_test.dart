@@ -38,7 +38,7 @@ void main() {
         'in a library this person cannot see',
         OutsideTitle(
           item: film,
-          normal: const Report(standing: Standing.there, isNamed: true),
+          normal: const Report(standing: Standing.there, serverId: 'm1'),
         ),
         "It's on your server, but not in the libraries you can see.",
       ),

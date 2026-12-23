@@ -145,7 +145,7 @@ void main() {
       expect(report.standing, Standing.free);
       expect(report.download, isNull);
       expect(report.requests, isEmpty);
-      expect(report.isNamed, isFalse);
+      expect(report.serverId, isNull);
     });
 
     test('requests are the ones of this quality, newest first', () {
@@ -291,7 +291,7 @@ void main() {
       })!;
 
       expect(card.report.standing, Standing.there);
-      expect(card.report.isNamed, isTrue);
+      expect(card.report.serverId, isNotNull);
     });
 
     test('takes nothing from another title with the same number', () {
@@ -375,7 +375,7 @@ void main() {
       expect(title.seasons.map((season) => season.name), ['Series 1', 'Series 2']);
       expect(title.seasons.first.childCount, 6);
       expect(title.seasons.first.premiereDay, DateTime(1975, 9, 19));
-      expect(title.normal.isNamed, isTrue);
+      expect(title.normal.serverId, isNotNull);
     });
 
     test('of a series that goes on has no last year', () {

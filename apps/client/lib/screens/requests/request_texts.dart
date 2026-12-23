@@ -68,7 +68,7 @@ String describeStanding(
   final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
-    Standing.there || Standing.partlyThere => t(report.isNamed ? 'request_hidden_library' : 'request_arrived'),
+    Standing.there || Standing.partlyThere => t(report.serverId == null ? 'request_arrived' : 'request_hidden_library'),
     Standing.blocked => _join([t('request_blocked')]),
     Standing.loading => _describeDownload(report.download),
     Standing.waiting when own != null && isSeries => t('request_seasons_wait', {

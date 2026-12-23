@@ -397,6 +397,28 @@ void main() {
       expect(server.to('/Items'), hasLength(1));
     });
 
+    for (final (who, found) in [('can see', 'ours'), ('cannot see', null)]) {
+      test('without a number here is known by the id the service has, for someone who $who it', () async {
+        final (:server, :sut, connection: _, logger: _) = newContext({
+          'GET /api/v1/movie/2': {
+            ...newTitle(2),
+            'mediaInfo': {'status': 5, 'jellyfinMediaId': 'ours'},
+          },
+          'GET /Items': (ApiRequest request) => {
+            'Items': [
+              if (request.uri.queryParameters['ids'] == found)
+                {...newOurs('ours', 2), 'ProviderIds': const <String, Object?>{}},
+            ],
+          },
+        });
+
+        final title = await sut.getTitle(newOutside(2));
+
+        expect((title.inLibrary?.id, title.normal.serverId), (found, 'ours'));
+        expect(server.to('/Items').last.uri.queryParameters['ids'], 'ours');
+      });
+    }
+
     test('that nobody has is not in the library', () async {
       final (server: _, :sut, connection: _, logger: _) = newContext({'GET /api/v1/movie/2': newTitle(2)});
 

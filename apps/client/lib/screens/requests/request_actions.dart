@@ -249,7 +249,7 @@ bool _canRequest(BuildContext context, OutsideFacts facts) {
 String? _findObstacle(BuildContext context, OutsideTitle title, {bool is4k = false}) => switch (title.normal) {
   _ when !SessionScope.of(context).requests.canAsk(title.item, is4k: is4k) => t('error_not_allowed'),
   Report(standing: Standing.blocked) => t('request_blocked'),
-  Report(standing: Standing.there || Standing.partlyThere, isNamed: true) when title.inLibrary == null => t(
+  Report(standing: Standing.there || Standing.partlyThere, serverId: _?) when title.inLibrary == null => t(
     'request_hidden_library',
   ),
   _ when !title.canBeFetched => t('request_no_number'),
