@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
-import '../components/tv_keyboard.dart';
+import '../components/digit_input.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../theme.dart';
@@ -21,26 +21,25 @@ class PinScreen extends StatefulWidget {
 }
 
 class _PinScreenState extends State<PinScreen> {
-  String _pin = '';
+  final _pin = TextEditingController();
   bool _isWrong = false;
 
-  void _type(String text) {
-    if (_pin.length == pinLength || int.tryParse(text) == null) {
-      return;
-    }
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
 
-    final pin = _pin + text;
+  void _onChanged(String pin) {
     final isComplete = pin.length == pinLength;
     if (isComplete && widget.accepts(pin)) {
-      setState(() => _pin = pin);
-      Navigator.of(context).pop(pin);
-      return;
+      return Navigator.of(context).pop(pin);
     }
 
-    setState(() {
-      _pin = isComplete ? '' : pin;
-      _isWrong = isComplete;
-    });
+    if (isComplete) {
+      _pin.clear();
+    }
+    setState(() => _isWrong = isComplete);
   }
 
   @override
@@ -52,24 +51,14 @@ class _PinScreenState extends State<PinScreen> {
         children: [
           Text(widget.title, style: TextStyles.title),
           const SizedBox(height: 30),
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          DigitInput(
+            controller: _pin,
+            length: pinLength,
+            onChanged: _onChanged,
+            cell: (digit) => _Dot(isFilled: digit != null),
             spacing: 22,
-            children: [for (var i = 0; i < pinLength; i++) _Dot(isFilled: i < _pin.length)],
-          ),
-          SizedBox(
-            height: 64,
-            child: Center(
-              child: Text(_isWrong ? t('pin_wrong') : '', style: TextStyles.body.copyWith(color: Palette.accent)),
-            ),
-          ),
-          SizedBox(
-            width: 340,
-            child: TvKeyboard(
-              layout: KeyboardLayout.digits,
-              onType: _type,
-              onErase: () => setState(() => _pin = _pin.characters.skipLast(1).string),
-            ),
+            message: _isWrong ? t('pin_wrong') : '',
+            messageHeight: 64,
           ),
         ],
       ),

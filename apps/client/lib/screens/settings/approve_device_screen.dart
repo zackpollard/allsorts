@@ -6,9 +6,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
+import '../../components/digit_input.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
-import '../../components/tv_keyboard.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -28,7 +28,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   late final Session _session = SessionScope.of(context);
   final _keyboard = FocusNode();
   final _who = FocusNode();
-  String _code = '';
+  final _code = TextEditingController();
   String _message = '';
 
   /// Null for the person signed in here.
@@ -40,26 +40,20 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   void dispose() {
     _keyboard.dispose();
     _who.dispose();
+    _code.dispose();
     super.dispose();
   }
 
-  void _type(String text) {
-    if (_code.length == quickConnectLength || int.tryParse(text) == null) {
-      return;
-    }
-
-    setState(() {
-      _code += text;
-      _message = '';
-    });
-    if (_code.length == quickConnectLength) {
-      unawaited(_approve());
+  void _onChanged(String code) {
+    setState(() => _message = '');
+    if (code.length == quickConnectLength) {
+      unawaited(_approve(code));
     }
   }
 
-  Future<void> _approve() async {
+  Future<void> _approve(String code) async {
     try {
-      final answer = await holdWhile(context, _session.own.approveDevice(_code, userId: _person?.id));
+      final answer = await holdWhile(context, _session.own.approveDevice(code, userId: _person?.id));
       if (!mounted) {
         return;
       }
@@ -81,10 +75,10 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     }
   }
 
-  void _reject(String message) => setState(() {
-    _code = '';
-    _message = message;
-  });
+  void _reject(String message) {
+    _code.clear();
+    setState(() => _message = message);
+  }
 
   Future<void> _choosePerson() async {
     try {
@@ -145,28 +139,13 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
               ),
             ),
             const SizedBox(height: 26),
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 12,
-                children: [for (var i = 0; i < quickConnectLength; i++) _Digit(_code.characters.elementAtOrNull(i))],
-              ),
-            ),
-            SizedBox(
-              height: 54,
-              child: Center(
-                child: Text(_message, style: TextStyles.body.copyWith(color: Palette.accent)),
-              ),
-            ),
-            SizedBox(
-              width: 340,
-              child: TvKeyboard(
-                layout: KeyboardLayout.digits,
-                focusNode: _keyboard,
-                onType: _type,
-                onErase: () => setState(() => _code = _code.characters.skipLast(1).string),
-              ),
+            DigitInput(
+              controller: _code,
+              length: quickConnectLength,
+              onChanged: _onChanged,
+              cell: _Digit.new,
+              focusNode: _keyboard,
+              message: _message,
             ),
             if (_session.profile.isAdministrator) ...[
               const SizedBox(height: 26),
