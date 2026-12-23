@@ -313,6 +313,21 @@ class Session {
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
+  /// What plays, shown and controlled outside of this app. Null where the device has nothing for it.
+  late final ControlsLink? controls = switch (_services.platform.mediaControls) {
+    final MediaControls controls => ControlsLink(
+      controls: controls,
+      player: player,
+      profile: profile,
+      speeds: _services.platform.capabilities.speeds,
+      loadPicture: (artwork) =>
+          _services.pictures.load(artwork.uri(client, width: controlsPictureWidth), serverId: account.serverId),
+      now: _services.clock.steadyNow,
+      logger: _services.logger,
+    ),
+    null => null,
+  };
+
   late final subtitles = SubtitleSearch(
     client: client,
     library: library,

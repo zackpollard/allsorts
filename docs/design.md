@@ -50,6 +50,7 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | Input | Which key means Back, how text is typed |
 | Lifecycle | Sleep, wake, Art Mode |
 | Storage and device details | Where settings are kept, model and system version |
+| Media controls | None. Android, Linux, Windows and the Mac each have some |
 | Clocks | How long the TV has been on, asleep or not. Its time of day is not to be relied on: owners of other Samsung TVs report 1970 or a random time without internet |
 
 Shared code never asks which platform it is on. It reads what the platform supplied, such as "supports fMP4 segments: no". A quirk that cannot be described that way belongs inside the platform's folder.
@@ -105,6 +106,22 @@ On Android a call, another app or pulled out headphones pause the player without
 - Only the player that was interrupted can hear that it may go on. If it had to be opened again meanwhile, that is an ordinary pause from then on.
 - Whether to go on is decided where playing is decided: here, or by the group. A group is not paused, because nobody there wished for it. The official web client does the same: a pause that comes from the browser is not passed on, and once it plays again it tells the group that it is ready. The official app for Android TV has no groups. Here the device also asks not to be waited for in the meantime, and does not carry out what the group says, because playing would take the sound from the call.
 - The player of a Samsung TV says neither, so nothing changes there.
+
+### The media controls of a device
+
+Android, Linux, Windows and the Mac each show what plays in any app, and pass on what is pressed there. One small interface (`MediaControls`) serves all four: it is shown the whole of what plays (`NowPlaying`), and hands back what someone asked for. `ControlsLink` in `core` does the rest, so an adapter only translates.
+
+- All four work out the place by themselves from where it was, when that was and how fast it goes. So they are told only when that would be wrong by a second or more, or when something else changes. `PlayingTitle` stays the same object for as long as it says the same, so an adapter sees at once whether the words, the length or the picture have to go over again.
+- The picture goes over as the bytes of its file, and not as an address. A Mac takes no address at all. On Android and Linux an address is handed on to other programs, which would then ask the server themselves. The addresses of pictures hold no token, but they do say where someone's server is.
+- Channels and running recordings have no length. `waiting` says that it should play but the picture stands still, so that nobody counts on meanwhile.
+- What is asked for goes through `QueuePlayer`, as the keys of the remote do. A media key may reach the window of the app as well as these controls. Each adapter has to see to it that such a press counts once.
+
+| | What its adapter has to see to |
+| --- | --- |
+| Android (`MediaSession`) | The picture becomes a bitmap, no length is -1, and `waiting` is buffering. Its buttons for forward and back say no distance: `skipForward` and `skipBack` do |
+| Linux (MPRIS) | It is reached over D-Bus, for which nothing here is a dependency yet. The picture is written to a file that only this person can read, below `XDG_RUNTIME_DIR`, and goes when it is taken away. Others ask for the place at any time, so it is worked out then, and `Seeked` is sent when it was told anew. A place asked for under another `id` than the current one is for the song before and is left. A speed of 0 means pause |
+| Windows (`SystemMediaTransportControls`) | The picture goes over as a stream in memory. Its time line is to be told anew every 5 seconds, which the adapter does with a timer of its own |
+| Mac (`MPNowPlayingInfoCenter`) | The picture becomes an image. A channel is marked as live. The distances of its two buttons are given beforehand, from `skipForward` and `skipBack` |
 
 ### Samsung specifics
 

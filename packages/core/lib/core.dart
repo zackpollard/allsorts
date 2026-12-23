@@ -127,6 +127,8 @@ export 'src/playback/untouched.dart';
 export 'src/playback/viewing_settings.dart';
 export 'src/realtime/server_events.dart';
 export 'src/realtime/server_notices.dart';
+export 'src/remote/controls_link.dart';
+export 'src/remote/media_controls.dart';
 export 'src/remote/remote_commands.dart';
 export 'src/remote/remote_devices.dart';
 export 'src/remote/remote_player.dart';

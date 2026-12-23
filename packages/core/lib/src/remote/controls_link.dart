@@ -1,0 +1,238 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../accounts/profile.dart';
+import '../constants.dart';
+import '../library/artwork.dart';
+import '../library/item_facts.dart';
+import '../music/music_facts.dart';
+import '../observable.dart';
+import '../playback/playback.dart';
+import '../playback/queue_player.dart';
+import '../playback/viewing_settings.dart';
+import '../ports.dart';
+import 'media_controls.dart';
+
+/// Keeps the [MediaControls] of the device in step with what plays here, and does what someone presses there.
+class ControlsLink {
+  ControlsLink({
+    required MediaControls controls,
+    required QueuePlayer player,
+    required Profile profile,
+    required List<double> speeds,
+    required Future<Uint8List> Function(Artwork artwork) loadPicture,
+    required DateTime Function() now,
+    required Logger logger,
+  }) : _controls = controls,
+       _player = player,
+       _profile = profile,
+       _speeds = speeds,
+       _load = loadPicture,
+       _now = now,
+       _logger = logger;
+
+  static const _oneSpeed = [1.0];
+
+  final MediaControls _controls;
+  final QueuePlayer _player;
+  final Profile _profile;
+  final List<double> _speeds;
+  final Future<Uint8List> Function(Artwork artwork) _load;
+  final DateTime Function() _now;
+  final Logger _logger;
+
+  List<void Function()> _stops = const [];
+  bool _isDue = false;
+
+  /// What the device knows, and since when.
+  NowPlaying? _shown;
+  late DateTime _shownAt;
+
+  Artwork? _artwork;
+  Uint8List? _picture;
+
+  Playback get _playback => _player.playback;
+
+  void start() {
+    if (_stops.isNotEmpty) {
+      return;
+    }
+
+    final requests = _controls.requests.listen(_obey);
+    _stops = [
+      () => unawaited(requests.cancel()),
+      for (final change in <Observable<Object?>>[
+        _player.state,
+        _player.queue.state,
+        _player.isUnnoted,
+        _playback.state,
+        _playback.position,
+        _playback.isSeeking,
+      ])
+        change.listen((_) => _followSoon()),
+    ];
+    _follow();
+  }
+
+  /// Leaves nothing behind on the device, and nothing can be asked from there.
+  void stop() {
+    for (final stop in _stops) {
+      stop();
+    }
+    _stops = const [];
+    _artwork = null;
+    _picture = null;
+    _follow();
+  }
+
+  /// One change often comes as several, one right after the other.
+  void _followSoon() {
+    if (!_isDue) {
+      _isDue = true;
+      scheduleMicrotask(_follow);
+    }
+  }
+
+  void _follow() {
+    _isDue = false;
+    final playing = _stops.isEmpty ? null : _look();
+    if (_isKnown(playing)) {
+      return;
+    }
+
+    _shown = playing;
+    _shownAt = _now();
+    unawaited(_controls.show(playing));
+  }
+
+  bool _isKnown(NowPlaying? playing) {
+    final shown = _shown;
+    if (shown == null || playing == null) {
+      return shown == playing;
+    }
+
+    final passed = shown.status == PlayingStatus.playing ? _now().difference(_shownAt) * shown.speed : Duration.zero;
+    return playing.isLike(shown) && (playing.position - shown.position - passed).abs() < controlsTolerance;
+  }
+
+  NowPlaying? _look() {
+    final item = _player.state.value.item;
+    final queue = _player.queue.state.value;
+    final entry = queue.current;
+    if (_player.isIdle || item == null || entry == null) {
+      return null;
+    }
+
+    final playing = _playback.state.value;
+    final isOpen = _player.state.value.phase == QueuePhase.open && playing.item?.id == item.id;
+    final hasSpeeds = _player.canSetSpeed && !item.isSong;
+    return NowPlaying(
+      title: _describe(
+        item,
+        id: entry.id,
+        length: isOpen && !playing.isGrowing && playing.duration > Duration.zero ? playing.duration : null,
+      ),
+      status: _findStatus(isOpen: isOpen),
+      position: isOpen ? _playback.position.value : Duration.zero,
+      speed: isOpen ? _playback.pace : 1,
+      speeds: hasSpeeds ? _speeds : _oneSpeed,
+      hasNext: queue.after != null,
+      // Going back to its start is what this does first in music. In a film it would only cost the place.
+      hasPrevious: queue.before != null || item.isHeard,
+      canSeek: isOpen && !_player.hasFailed && _player.canSeek,
+      skipBack: _profile.skipBackLength,
+      skipForward: _profile.skipForwardLength,
+    );
+  }
+
+  PlayingStatus _findStatus({required bool isOpen}) {
+    final QueuePlayerState(:phase, :secondsLeft) = _player.state.value;
+    final isPaused = phase == QueuePhase.upNext ? secondsLeft == null : _playback.isPaused || _player.hasFailed;
+    if (isPaused) {
+      return PlayingStatus.paused;
+    }
+
+    return isOpen && _playback.clock.pace > 0 ? PlayingStatus.playing : PlayingStatus.waiting;
+  }
+
+  PlayingTitle _describe(BaseItemDto item, {required String id, required Duration? length}) {
+    final isTold = !_player.isUnnoted.value;
+    final title = PlayingTitle(
+      id: id,
+      isVideo: !item.isHeard,
+      name: isTold ? item.name ?? '' : null,
+      detail: isTold ? _join(_findDetails(item)) : null,
+      album: isTold && item.isHeard ? _join([item.album]) : null,
+      picture: isTold ? _findPicture(item.poster) : null,
+      length: length,
+    );
+    return title == _shown?.title ? _shown!.title : title;
+  }
+
+  List<String?> _findDetails(BaseItemDto item) => switch (item.type) {
+    BaseItemKind.episode => [item.seriesName, item.episodeCode],
+    BaseItemKind.recording => [item.episodeCode, item.episodeTitle],
+    BaseItemKind.musicVideo => [item.albumArtist ?? item.artists.firstOrNull],
+    _ when item.isHeard => [item.artistLine],
+    _ => const [],
+  };
+
+  String? _join(List<String?> facts) {
+    final known = facts.nonNulls.where((fact) => fact.isNotEmpty);
+    return known.isEmpty ? null : known.join(' · ');
+  }
+
+  /// Null until it is here. The songs of an album share one.
+  Uint8List? _findPicture(Artwork? artwork) {
+    if (artwork != _artwork) {
+      _artwork = artwork;
+      _picture = null;
+      if (artwork != null) {
+        unawaited(_loadPicture(artwork));
+      }
+    }
+    return _picture;
+  }
+
+  Future<void> _loadPicture(Artwork artwork) async {
+    try {
+      final picture = await _load(artwork);
+      if (artwork == _artwork) {
+        _picture = picture;
+        _followSoon();
+      }
+    } on Exception catch (error) {
+      _logger.debug('No picture for the media controls: $error');
+    }
+  }
+
+  /// The same as with the keys of the remote. What was not offered is not done.
+  void _obey(ControlRequest request) {
+    final shown = _shown;
+    if (shown == null || _player.isIdle) {
+      return;
+    }
+
+    _player.noteActivity();
+    final done = switch (request) {
+      ControlPress(:final button) => switch (button) {
+        ControlButton.play => _player.unpause(),
+        ControlButton.pause => _player.pause(),
+        ControlButton.playPause => _player.togglePause(),
+        ControlButton.stop => _player.stop(),
+        ControlButton.next => _player.next(),
+        ControlButton.previous => _player.previous(),
+      },
+      ControlSkip(:final by) when shown.canSeek => _player.seekBy(by),
+      ControlSeek(:final to) when shown.canSeek => _player.seekTo(to),
+      ControlSpeed(:final speed) when shown.speeds.length > 1 => _player.setSpeed(_findNearest(speed, shown.speeds)),
+      _ => null,
+    };
+    unawaited(done);
+  }
+
+  double _findNearest(double speed, List<double> speeds) =>
+      speeds.reduce((a, b) => (a - speed).abs() <= (b - speed).abs() ? a : b);
+}

@@ -225,6 +225,26 @@ class FakeApps implements OtherApps {
   }
 }
 
+/// Shows nothing, but remembers what it was told.
+class FakeControls implements MediaControls {
+  final _requests = StreamController<ControlRequest>.broadcast(sync: true);
+  NowPlaying? shown;
+  int changes = 0;
+
+  bool get isListenedTo => _requests.hasListener;
+
+  void press(ControlRequest request) => _requests.add(request);
+
+  @override
+  Stream<ControlRequest> get requests => _requests.stream;
+
+  @override
+  Future<void> show(NowPlaying? playing) async {
+    shown = playing;
+    changes++;
+  }
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -287,6 +307,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeApps? otherApps;
+
+  @override
+  FakeControls? mediaControls;
 
   @override
   Stream<DiscoveredServer> search() async* {

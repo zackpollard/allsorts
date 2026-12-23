@@ -537,6 +537,12 @@ const remoteLookInterval = Duration(seconds: 2);
 /// A device gone for this long will not be back in a moment.
 const remoteAbsenceLimit = Duration(seconds: 12);
 
+/// What a device counts for its media controls is right for as long as it is off by less than this.
+const controlsTolerance = Duration(seconds: 1);
+
+/// How wide the picture on them is. No device shows a larger one.
+const controlsPictureWidth = 600;
+
 /// Where Seerr usually is.
 const seerrPort = 5055;
 

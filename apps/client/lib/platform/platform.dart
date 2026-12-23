@@ -58,6 +58,9 @@ abstract interface class ClientPlatform {
   /// Null where this app cannot open another.
   OtherApps? get otherApps;
 
+  /// Null where the device shows nothing of what plays outside of the app that plays it.
+  MediaControls? get mediaControls;
+
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);
 

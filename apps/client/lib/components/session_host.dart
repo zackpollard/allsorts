@@ -70,6 +70,7 @@ class _SessionHostState extends State<SessionHost> {
       _session.changes.stream.listen(_onChange).cancel,
     ];
     _session.events.open();
+    _session.controls?.start();
     _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
   }
 
@@ -82,6 +83,7 @@ class _SessionHostState extends State<SessionHost> {
     _rest();
     _ticker?.cancel();
     _refresh?.cancel();
+    _session.controls?.stop();
     unawaited(_hangUp(_player.close()));
     unawaited(_session.theme.stop());
     super.dispose();
@@ -108,6 +110,8 @@ class _SessionHostState extends State<SessionHost> {
       return;
     }
 
+    // The device has the player back, so from out there nothing could go on.
+    _session.controls?.stop();
     unawaited(_hangUp(_player.suspend()));
     unawaited(_session.theme.stop());
   }
@@ -119,6 +123,7 @@ class _SessionHostState extends State<SessionHost> {
 
     _isLeaving = false;
     _player.resume();
+    _session.controls?.start();
     _session.events.open();
   }
 

@@ -119,6 +119,9 @@ class TizenPlatform implements ClientPlatform {
   final OtherApps otherApps;
 
   @override
+  MediaControls? get mediaControls => null;
+
+  @override
   Widget buildVideo(BuildContext context) => VideoHole(picture: player.pictureSize, shape: player.shape);
 
   /// The TV's player sees to that.

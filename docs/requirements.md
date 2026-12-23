@@ -436,7 +436,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-8: watching without a note
 
-- "Don't note what I watch" is in the menu of the person, under "More" over a video, and in the menu of the music. While it is on, the server keeps no place, no watched mark, no day and no count for what this person plays here, its activity log stays empty, and others who are signed in do not see what it is. Someone who may see all devices can still see that the server converts something for this one. In a group, the others see what the group watches (DEV-3). A phone that controls this device is not told what plays, and what someone sends to another device is noted there (DEV-2).
+- "Don't note what I watch" is in the menu of the person, under "More" over a video, and in the menu of the music. While it is on, the server keeps no place, no watched mark, no day and no count for what this person plays here, its activity log stays empty, and others who are signed in do not see what it is. Someone who may see all devices can still see that the server converts something for this one. In a group, the others see what the group watches (DEV-3). A phone that controls this device is not told what plays, the media controls of the device only say that something does (DEV-5), and what someone sends to another device is noted there (DEV-2).
 - It counts for everything that plays or is read: videos, channels, recordings, music, audiobooks, books and comics. The place in a book stays where it was, too.
 - Switched on in the middle, it counts for the whole title: what the server noted since it was opened is taken back, down to the day it was last played. That goes for a title that waits as well, such as one that was paused when the app went out of sight, or during an outage. What was noted of a title that is over stays. Of a film in several versions that is not possible, because the server gives the marks of one only. There, what was noted until then stays. Switched off in the middle, it is noted from there on, from the place it is at.
 - This client agrees with it. Tracks chosen meanwhile go for what follows (PLY-4) but are not kept for the series, and the pages behind the video do not move on to the next episode (PLY-3). What this device learned about a file is kept, such as that it cannot play it: that belongs to the TV and names nobody. A favourite, a mark or a playlist that someone sets by hand is still set.
@@ -885,6 +885,19 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When an administrator signs the device out, it says so and asks who is watching.
 
 **Check:** restart the server while the client is on the first screen, and again during a film. Mark a film as watched on another device. Remove the device in the dashboard.
+
+### DEV-5: the media controls of the device
+
+- Many devices show what plays outside of the app that plays it, and have buttons for it: on the lock screen, in the panel of a desktop, on a keyboard or on headphones. There everything that plays here is shown too: its title, the series and number of an episode or the artist and album of a song, its picture, its length, where it is, how fast it plays and whether it is paused. Theme songs are not.
+- Play, pause, stop, next, previous, a jump by some seconds or to a place, and the speed do there what the keys of the remote do here. In a group they are for everyone (DEV-3).
+- What cannot be done is not offered. A channel and a recording that is running have no length. Songs, channels and groups have no other speed.
+- It is right within a second of any change, whoever made it. While something just plays on, the device counts by itself and is told nothing.
+- The picture is handed over as a file. Other programs learn neither the address of the server nor anything to sign in with, and neither gets into the log of the device.
+- Nothing stays there once playing ends, someone signs out, someone else takes over or the PIN is asked for. The same goes while the app is out of sight on a device that takes the player away then. Nothing can be started from there after that.
+- Of someone who watches without a note (PPL-8), it only shows that something plays.
+- A device without any of this, such as a Samsung TV, does nothing for it.
+
+**Check:** play a film, an episode, a song and a channel, and look at the controls of the device each time: the title, the second line, the picture and the length are right, and the channel has none. Use every button there, move the mark, and choose another speed for the film. Pause, jump and go to the next song here, and see it change there. Leave a song alone for three minutes: the place there is still right. Open the page of a film with a theme song: nothing appears. Sign out while something plays, then do it again with a PIN by leaving the app out of sight for more than a minute: nothing is left there, and the play key of the keyboard starts nothing. Turn on "Don't note what I watch": the title goes. Look through what the device tells other programs, such as with `playerctl metadata` on Linux or `adb shell dumpsys media_session` on Android: the address of the server is not in it.
 
 ## When something goes wrong
 
