@@ -2,6 +2,7 @@ import 'package:client/components/artwork_image.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/screens/people_screen.dart';
+import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/settings/profile_page.dart';
 import 'package:core/core.dart';
@@ -455,6 +456,19 @@ void main() {
       final ctx = await _open(tester, 'About Allsorts', const {});
 
       expect(find.textContaining("This TV doesn't show HDR"), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says of HDR on a computer what the playback information says', (tester) async {
+      final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
+      await ctx.start(window: const Size(1280, 720));
+
+      await ctx.openSettings('About Allsorts');
+
+      const words = 'This version shows HDR in normal brightness';
+      expect(find.textContaining(words), findsOneWidget);
+      const shown = (range: VideoRangeType.sdr, isConverted: true);
+      expect(describePlayback(const PlaybackState(), null, shown).single.$2, endsWith(words));
       await ctx.finish();
     });
 

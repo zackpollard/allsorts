@@ -1051,7 +1051,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Everything plays that plays on a TV, and more: the original file goes out untouched for nearly all kinds of video and sound. The graphics chip decodes where it can, and otherwise the processor does. The playback information says which.
 - Nothing else has to be installed, no player and no codecs. The licences of what comes with the app are in About, each with where its source is and what was changed in it.
-- HDR is shown in normal brightness for now, in the right colours. The playback information says so for a video in HDR, and only then.
+- HDR is shown in normal brightness for now, in the right colours. The playback information says so for a video in HDR, and only then. About says it for this version, in the same words.
 - Nothing pauses by itself, whatever other programs do.
 - What breaks off shortly before its end is not taken for watched, and the next one does not start. It goes on from there as soon as the server answers.
 - A computer without an output for sound plays everything all the same, and the server has nothing to convert because of that. Once there is an output, the next video has sound.

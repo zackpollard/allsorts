@@ -89,7 +89,7 @@ void main() {
       for (final (shown, words) in const [
         ((range: VideoRangeType.hdr10, isConverted: false), 'HDR10'),
         ((range: VideoRangeType.sdr, isConverted: false), 'SDR'),
-        ((range: VideoRangeType.sdr, isConverted: true), 'SDR  ·  This version shows HDR in normal brightness'),
+        ((range: VideoRangeType.sdr, isConverted: true), "SDR  ·  This TV doesn't show HDR"),
       ]) {
         expect(describePlayback(const PlaybackState(), null, shown), [('On screen', words)]);
       }

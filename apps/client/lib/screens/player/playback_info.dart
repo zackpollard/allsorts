@@ -159,7 +159,7 @@ List<(String label, String value)> describePlayback(
         if ((isPictureKept ? measuredBitrate : null) ?? video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
     ),
-    (t('info_shown'), [shown?.range.value, if (shown?.isConverted ?? false) t('info_hdr_converted')]),
+    (t('info_shown'), [shown?.range.value, if (shown?.isConverted ?? false) t('no_hdr')]),
     (
       t('info_decoder'),
       [
