@@ -26,14 +26,6 @@ class _BrokenScreen implements MpvScreen {
   void clear() {}
 }
 
-class _NoScreen implements MpvScreen {
-  @override
-  Future<void> attach(int player) async {}
-
-  @override
-  void clear() {}
-}
-
 void main() {
   final library = Platform.environment['MPV_LIBRARY']!;
   final videos = Directory(Platform.environment['TEST_VIDEOS']!);
@@ -41,7 +33,7 @@ void main() {
       Mpv.open(() => library, options: {...mpvOptions, ..._nowhere, ...options});
 
   describePlayer(
-    () async => MpvPlayer(await open(), screen: _NoScreen(), logger: MemoryLogger()),
+    () async => MpvPlayer(await open(), screen: NoScreen(), logger: MemoryLogger()),
     videos: videos,
   );
 
@@ -58,7 +50,7 @@ void main() {
     late Mpv mpv;
     Future<PlayerSession> prepare(String name) async {
       mpv = await open(const {'ao': 'alsa', 'audio-device': 'alsa/missing'});
-      final sut = MpvPlayer(mpv, screen: _NoScreen(), logger: MemoryLogger());
+      final sut = MpvPlayer(mpv, screen: NoScreen(), logger: MemoryLogger());
       final session = await sut.open(Uri.file('${videos.path}/$name'));
       addTearDown(session.close);
       await session.prepare();
@@ -98,7 +90,7 @@ void main() {
         withText('ALSA_CONFIG_PATH', (name) => withText(outputs.path, (path) => setVariable(name, path, 1)));
         sut = MpvPlayer(
           await open(const {'ao': 'alsa', 'audio-device': 'alsa/later'}),
-          screen: _NoScreen(),
+          screen: NoScreen(),
           logger: MemoryLogger(),
           findSoundOutputs: () async => {if (outputs.lengthSync() > 0) 'later'},
         );

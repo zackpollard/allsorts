@@ -67,7 +67,7 @@ done
 make_stand_in() {
   local library=$1 names=$2
   nm -D --with-symbol-versions --undefined-only /out/lib/*.so.* | awk '{print $2}' | grep -P "$names" | sort -u >"$work/names"
-  awk -F@ '{print "long " $1 "(void) { return " ($1 ~ /_open$/ ? -19 : 0) "; }"}' "$work/names" >"$work/stand_in.c"
+  awk -F@ '{print "long " $1 "(void) { return " ($1 ~ /_open$|^snd_device_name_hint$/ ? -19 : 0) "; }"}' "$work/names" >"$work/stand_in.c"
   awk -F@ '$2 {its[$2] = its[$2] $1 "; "} END {for (one in its) print one " { global: " its[one] "};"; if (!length(its)) print "{ global: *; };"}' "$work/names" >"$work/versions"
   gcc -O2 -shared -fPIC -Wl,-soname,"$library" -Wl,--version-script="$work/versions" -o "/out/lib/stand-ins/$library" "$work/stand_in.c"
   strip --strip-unneeded "/out/lib/stand-ins/$library"

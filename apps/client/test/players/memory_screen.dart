@@ -10,6 +10,15 @@ final class _Parameter extends Struct {
   external Pointer<Void> value;
 }
 
+/// For what is only listened to.
+class NoScreen implements MpvScreen {
+  @override
+  Future<void> attach(int player) async {}
+
+  @override
+  void clear() {}
+}
+
 /// Has mpv draw into memory, so that a test can look at the picture. Needs an mpv that was started with `vo=libmpv`.
 class MemoryScreen implements MpvScreen {
   MemoryScreen(String library) : _library = DynamicLibrary.open(library);
