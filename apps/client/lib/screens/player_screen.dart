@@ -47,6 +47,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final QueuePlayer _player = _session.player;
   late final Playback _playback = _player.playback;
   late final Mouse? _mouse = _services.mouse;
+  late final bool _isAtDesk = _services.platform.isAtDesk;
   late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
   late final PlayerMenu _menu = PlayerMenu(
     session: _session,
@@ -61,7 +62,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final LiveRemote _live = LiveRemote(
     session: _session,
     open: (menu) => unawaited(_openMenu(menu)),
-    showControls: () => _showControls(_isReady ? _firstStop : _screen),
+    showControls: () => _showControls(_isReady ? _resting : _screen),
+    goToControls: () => _goTo(_isReady ? _firstStop : _screen),
   );
 
   /// Has focus while there is nothing on the screen but the video.
@@ -76,6 +78,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _hasControls = true;
   bool _hasInfo = false;
   bool _hasPanel = false;
+
+  /// Someone went to the offer from the controls. It did not only come up.
+  bool _isOfferChosen = false;
 
   /// The offer has been there for a while, so it now only shows together with the controls.
   bool _isOfferOld = false;
@@ -124,6 +129,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Where the remote is while the controls show, unless someone moves on.
   FocusNode get _firstStop => _player.canSeek ? _timeline : _buttons;
+
+  bool get _isAmongControls =>
+      _timeline.hasFocus || _buttons.hasFocus || _hasControls && _offer.hasFocus && _isOfferChosen;
+
+  /// At a desk only keys that mean the controls lead there. Until then up and down are for how loud it is, whatever
+  /// brought the controls.
+  FocusNode get _resting => _isAtDesk && !_isAmongControls ? _besideControls : _firstStop;
+
+  FocusNode get _besideControls => _isOfferShown ? _offer : _screen;
 
   /// Back first puts away what is over the video, then leaves.
   bool get _canLeave {
@@ -307,8 +321,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _hideSoon();
   }
 
+  /// Someone went there with the keys.
+  void _goTo(FocusNode focus) {
+    _isOfferChosen = focus == _offer;
+    _showControls(focus);
+  }
+
+  /// Tab goes round what the arrows reach.
+  void _goOn(int direction) {
+    if (!_isReady || _isCovered) {
+      return;
+    }
+
+    final places = [_firstStop, if (_player.canSeek) _buttons, if (_isOfferShown) _offer];
+    final index = places.indexWhere((place) => place.hasFocus);
+    _goTo(places[(index < 0 && direction < 0 ? direction : index + direction) % places.length]);
+  }
+
   void _hideControls() {
     _hasControls = false;
+    _isOfferChosen = false;
     _mouse?.hide();
     _refresh();
   }
@@ -323,10 +355,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final places = [
       if (_isOfferShown) _offer,
       if (hasButtons) ...[_firstStop, _buttons],
-      if (!_isOfferShown && !hasButtons) _screen,
+      if (!_isOfferShown && (_isAtDesk || !hasButtons)) _screen,
     ];
     if (!places.any((place) => place.hasPrimaryFocus)) {
-      (hasButtons ? _firstStop : places.first).requestFocus();
+      (hasButtons ? _resting : places.first).requestFocus();
     }
   });
 
@@ -357,8 +389,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   bool _onPress(RemotePress press) {
+    final isBeside = _isAtDesk && !_isAmongControls;
+    if (isBeside && !_isCovered && (press.key == RemoteKey.up || press.key == RemoteKey.down)) {
+      turnVolume(_services, _player, steps: press.key == RemoteKey.up ? 1 : -1);
+      return true;
+    }
+
     final isAtTop = press.key == RemoteKey.up && _timeline.hasFocus;
-    if (_live.onPress(press, isBare: !_hasControls || !_isReady || _isCovered || isAtTop)) {
+    if (_live.onPress(press, isBare: isBeside || !_hasControls || !_isReady || _isCovered || isAtTop)) {
       return true;
     }
 
@@ -372,18 +410,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
       case RemoteKey.right || RemoteKey.forward:
         _scrub(1, press);
       case RemoteKey.down:
-        _showControls(_hasControls && _offer.hasFocus ? _firstStop : _buttons);
+        _goTo(_hasControls && _offer.hasFocus ? _firstStop : _buttons);
       case RemoteKey.up:
-        _showControls(_isOfferShown && _timeline.hasFocus ? _offer : _firstStop);
+        _goTo(_isOfferShown && _timeline.hasFocus ? _offer : _firstStop);
       case RemoteKey.select when !press.isRepeat:
-        _select();
+        _select(_firstStop);
       case RemoteKey.playPause when !press.isRepeat:
-        _showControls(_firstStop);
+        _showControls(_resting);
         unawaited(_player.togglePause());
       case RemoteKey.play:
         unawaited(_player.unpause());
       case RemoteKey.pause:
-        _showControls(_firstStop);
+        _showControls(_resting);
         unawaited(_player.pause());
       case RemoteKey.stop:
         Navigator.of(context).pop();
@@ -395,26 +433,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _scrubToChapter(1);
       case RemoteKey.channelDown when !press.isRepeat:
         _scrubToChapter(-1);
+      case RemoteKey.louder || RemoteKey.quieter || RemoteKey.mute:
+        return false;
       case _:
         break;
     }
     return true;
   }
 
-  void _select() {
+  void _select(FocusNode focus) {
     if (_isScrubbing) {
       _scrubber.confirm();
       return;
     }
 
-    _showControls(_firstStop);
+    _showControls(focus);
     unawaited(_player.togglePause());
   }
 
   /// A click on the picture itself.
   void _onClick() {
     if (_isReady && !_isCovered) {
-      _select();
+      _select(_isAtDesk ? _besideControls : _firstStop);
     }
   }
 
@@ -423,19 +463,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
 
-    _showControls(_firstStop);
+    _showControls(_resting);
     _scrubber.move(direction, isRepeat: press.isRepeat);
   }
 
   void _scrubToChapter(int direction) {
     if (_isReady && _player.chapters.value.length > 1) {
-      _showControls(_firstStop);
+      _showControls(_resting);
       _scrubber.moveToChapter(direction);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: {
+      if (_isAtDesk) ...{
+        const SingleActivator(LogicalKeyboardKey.tab): () => _goOn(1),
+        const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _goOn(-1),
+      },
+    },
+    child: _buildScreen(context),
+  );
+
+  Widget _buildScreen(BuildContext context) {
     final state = _playback.state.value;
     final queue = _player.state.value;
     final offer = _player.offer.value;
@@ -449,6 +499,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         takesLetters: true,
         onPress: _onPress,
         onNumber: _live.isOn ? _live.onNumber : null,
+        canBeginWithDash: !_isAtDesk,
         child: WheelSteps(
           onStep: (direction) => turnVolume(_services, _player, steps: -direction),
           child: Stack(

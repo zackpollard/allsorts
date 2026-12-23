@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../components/desk_text.dart';
-import '../components/volume.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
@@ -84,7 +83,6 @@ class _ShortcutHostState extends State<ShortcutHost> {
       LogicalKeyboardKey.keyF when keyboard.isControlPressed != keyboard.isMetaPressed => _search,
       _ when isShortcut(event) => null,
       LogicalKeyboardKey.keyF => fullScreen?.toggle,
-      LogicalKeyboardKey.keyM => _mute,
       _ => null,
     };
   }
@@ -98,11 +96,6 @@ class _ShortcutHostState extends State<ShortcutHost> {
       Place.search,
       widget.navigator.currentState!,
     ),
-    _ => null,
-  };
-
-  VoidCallback? get _mute => switch (widget.session?.player) {
-    final QueuePlayer player when !player.isIdle => () => toggleMute(widget.services, player),
     _ => null,
   };
 

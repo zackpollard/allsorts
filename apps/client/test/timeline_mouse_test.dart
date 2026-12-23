@@ -79,7 +79,6 @@ void main() {
     await mouse.moveTo(placeAt(tester, 0.5));
     await mouse.press();
     expect(jumps(ctx), ['seek 3000']);
-    expect(hasHighlight(tester), isTrue);
 
     await ctx.press([right]);
     await ctx.settle();
@@ -181,11 +180,11 @@ void main() {
     final (ctx, mouse) = await play(tester);
     await mouse.moveTo(placeAt(tester, 0.5));
 
-    await ctx.press([down]);
+    await ctx.press([LogicalKeyboardKey.tab]);
     expect(mouse.isShown, isFalse);
     expect(hint(tester), isNull);
     await ctx.settle(controlsTimeout);
-    await ctx.press([down]);
+    await ctx.press([LogicalKeyboardKey.tab]);
 
     expect(find.byType(PlayerControls), findsOneWidget);
     expect(hint(tester), isNull, reason: 'the line came under a pointer that nobody sees');

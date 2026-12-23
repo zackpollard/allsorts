@@ -356,6 +356,10 @@ class _SessionHostState extends State<SessionHost> {
       return false;
     }
 
+    if (_onVolume(press)) {
+      return true;
+    }
+
     final action = switch (press.key) {
       RemoteKey.playPause => _player.togglePause,
       RemoteKey.play => _player.unpause,
@@ -373,6 +377,22 @@ class _SessionHostState extends State<SessionHost> {
 
     if (!press.isRepeat) {
       unawaited(action());
+    }
+    return true;
+  }
+
+  bool _onVolume(RemotePress press) {
+    final services = ServicesScope.of(context);
+    switch (press.key) {
+      // A TV has keys of its own for this, which the app never sees.
+      case RemoteKey.louder when _platform.isAtDesk:
+        turnVolume(services, _player, steps: 1);
+      case RemoteKey.quieter when _platform.isAtDesk:
+        turnVolume(services, _player, steps: -1);
+      case RemoteKey.mute when !press.isRepeat:
+        toggleMute(services, _player);
+      case _:
+        return false;
     }
     return true;
   }

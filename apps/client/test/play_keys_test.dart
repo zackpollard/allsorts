@@ -60,7 +60,7 @@ void main() {
     final ctx = TestContext(tester, const {});
     await ctx.start(window: _window);
     await ctx.play(newFilm(1));
-    await ctx.press([down, enterKey]);
+    await ctx.press([LogicalKeyboardKey.tab, down, enterKey]);
     expect(ModalRoute.of(tester.element(find.byType(PlayerScreen)))!.isCurrent, isFalse);
 
     await ctx.press([_space]);
@@ -128,7 +128,7 @@ void main() {
     final ctx = TestContext(tester, const {});
     await ctx.start(window: _window);
 
-    for (final key in [_space, _k, _j, _l, _m]) {
+    for (final key in [_space, _k, _j, _l, _m, LogicalKeyboardKey.numpadAdd, LogicalKeyboardKey.minus]) {
       expect(await tester.sendKeyEvent(key), isFalse, reason: '$key');
     }
 
@@ -143,11 +143,12 @@ void main() {
     await ctx.press([up, enterKey]);
     final field = DeskText.inUse!;
 
-    await ctx.type('jk lmf');
+    await ctx.type('jk lmf=-');
 
-    expect(field.textEditingValue.text, 'jk lmf');
+    expect(field.textEditingValue.text, 'jk lmf=-');
     expect(phaseOf(ctx), PlaybackPhase.playing);
-    expect(ctx.session.player.playback.volume.value.isMuted, isFalse);
+    final volume = ctx.session.player.playback.volume.value;
+    expect((volume.isMuted, volume.level), (false, PlaybackVolume.highest));
     expect(ctx.platform.fullScreen!.isOn.value, isFalse);
     await ctx.finish();
   });

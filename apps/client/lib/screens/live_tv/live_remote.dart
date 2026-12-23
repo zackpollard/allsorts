@@ -22,13 +22,17 @@ typedef _Menu = Future<void> Function(BuildContext context);
 
 /// What the remote and the buttons do while a channel is on the screen.
 class LiveRemote {
-  LiveRemote({required Session session, required this.open, required this.showControls}) : _session = session;
+  LiveRemote({required Session session, required this.open, required this.showControls, required this.goToControls})
+    : _session = session;
 
   final Session _session;
 
   /// Shows a menu over the video, and picks up the controls again afterwards.
   final void Function(_Menu menu) open;
   final VoidCallback showControls;
+
+  /// With the highlight on them.
+  final VoidCallback goToControls;
 
   LiveWatch get _watch => _session.watch;
 
@@ -53,7 +57,7 @@ class LiveRemote {
           open(_showChannels);
         }
       case RemoteKey.select when isBare:
-        showControls();
+        goToControls();
       case _:
         return false;
     }

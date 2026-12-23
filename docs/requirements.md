@@ -88,7 +88,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 ### LTV-4: from channel to channel
 
 - OK shows what is on and what comes next, with the buttons. It does not pause. A second OK on the time line does.
-- Up and down open the list of channels with what is on each of them, starting at this one.
+- Up and down open the list of channels with what is on each of them, starting at this one. At a desk they are for how loud it is (DSK-8), and the list has its button.
 - The channel keys show the next channel at once, with its name and programme. Several presses in a row open only the last one.
 - One button leads back to the channel before, and then forth again.
 - The guide opens over the video, which plays on. It goes away when a channel is chosen in it, and so does everything else that is open over the video, wherever the channel was chosen.
@@ -1020,11 +1020,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DSK-8: keys for playing
 
 - Space and K pause and go on, and J and L jump back and ahead, over a video and wherever music plays. M turns the sound off and on, and says so. F is full screen (DSK-7). Ctrl+F (Cmd+F on a Mac) opens the search from everywhere but a video.
-- They work on every keyboard, also on one at a TV. Digits stay channel numbers.
+- At a desk, up and down make a video louder and quieter, also a channel. + and - do the same wherever something plays. A sign says how loud it is, and holding the key goes on.
+- Up and down are for the buttons over a video as soon as those have the highlight. At a desk it only goes there with Tab, or with Enter, which also pauses a film. Tab goes on from the timeline to the buttons and to an offer such as "Skip intro", and Shift+Tab goes back. The mouse, Space and jumping bring the controls without it.
+- They work on every keyboard, also on one at a TV, but there how loud it is belongs to the TV. Digits stay channel numbers, and so does a dash after one of them.
 - They never start or open what is highlighted, and do nothing while someone types.
 - On the page for another device they are for that device, and among photos they are for the slideshow.
 
-**Check:** play a film and press each. Open the menu for subtitles, and press Space. Put on some music, go to a page with films, and press Space on a film: the music pauses. Press L, and then M twice. Press Ctrl+F there, and type a word that has all of these letters. Type the number of a channel over another one.
+**Check:** play a film and press each. Open the menu for subtitles, and press Space. Put on some music, go to a page with films, and press Space on a film: the music pauses. Press L, then M twice, and hold -. In a film press down five times, once after moving the mouse, and once after a click on the picture. Press Tab twice and down, and go to the subtitles with the arrows alone. Press Ctrl+F there, and type a word that has all of these letters. Type the number of a channel over another one.
 
 ### DSK-9: what only a TV needs
 

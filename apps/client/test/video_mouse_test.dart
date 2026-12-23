@@ -7,6 +7,7 @@ import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -213,7 +214,7 @@ void main() {
 
   testWidgets('over a menu the wheel is for the menu', (tester) async {
     final (ctx, mouse) = await play(tester);
-    await ctx.press([down, enterKey]);
+    await ctx.press([LogicalKeyboardKey.tab, down, enterKey]);
     await mouse.pointAt(find.byWidgetPredicate((widget) => widget is OptionList));
 
     await mouse.scroll(53 * 3);
@@ -242,7 +243,7 @@ void main() {
   testWidgets('the keys reach the button for full screen, at the end of the line', (tester) async {
     final (ctx, _) = await play(tester);
 
-    await ctx.press([down, for (var i = 0; i < 20; i++) right, enterKey]);
+    await ctx.press([LogicalKeyboardKey.tab, down, for (var i = 0; i < 20; i++) right, enterKey]);
     expect(ctx.platform.fullScreen!.isOn.value, isTrue);
     await ctx.press([left, enterKey]);
 

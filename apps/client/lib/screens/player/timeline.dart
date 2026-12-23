@@ -48,7 +48,9 @@ class _TimelineState extends State<Timeline> {
 
   void _drop() {
     _scrubber.confirm();
-    widget.focusNode.requestFocus();
+    if (!_isAtDesk) {
+      widget.focusNode.requestFocus();
+    }
   }
 
   @override

@@ -68,6 +68,7 @@ class _ChannelsViewState extends State<ChannelsView> {
     canFocus: false,
     onPress: _onPress,
     onNumber: (character) => unawaited(_list.currentState!.dial(character)),
+    canBeginWithDash: !ServicesScope.of(context).platform.isAtDesk,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

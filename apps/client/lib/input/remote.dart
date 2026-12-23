@@ -26,11 +26,15 @@ enum RemoteKey {
   next,
   previous,
   channelUp,
-  channelDown;
+  channelDown,
+  louder,
+  quieter,
+  mute;
 
   /// Belongs to what plays, on every screen.
   bool get isMedia => switch (this) {
     playPause || play || pause || stop || forward || rewind || next || previous => true,
+    louder || quieter || mute => true,
     _ => false,
   };
 }
@@ -73,6 +77,13 @@ final _letters = {
   LogicalKeyboardKey.keyK: RemoteKey.playPause,
   LogicalKeyboardKey.keyJ: RemoteKey.rewind,
   LogicalKeyboardKey.keyL: RemoteKey.forward,
+  LogicalKeyboardKey.keyM: RemoteKey.mute,
+  LogicalKeyboardKey.add: RemoteKey.louder,
+  // The key for plus on many keyboards, without Shift.
+  LogicalKeyboardKey.equal: RemoteKey.louder,
+  LogicalKeyboardKey.numpadAdd: RemoteKey.louder,
+  LogicalKeyboardKey.minus: RemoteKey.quieter,
+  LogicalKeyboardKey.numpadSubtract: RemoteKey.quieter,
 };
 
 final _digits = {
@@ -112,6 +123,7 @@ class RemoteArea extends StatefulWidget {
     this.onCharacter,
     this.onErase,
     this.onNumber,
+    this.canBeginWithDash = true,
   });
 
   /// Returns whether the press was used. Unused presses go to the area around this one.
@@ -125,8 +137,8 @@ class RemoteArea extends StatefulWidget {
   final bool isAutofocused;
   final bool canFocus;
 
-  /// Whether Space, K, J and L are keys for playing here. Only for what plays: in a list, those keys start what is
-  /// highlighted.
+  /// Whether Space, K, J, L, M, plus and minus are keys for playing here. Only for what plays: in a list, some of those
+  /// keys start what is highlighted.
   final bool takesLetters;
   final ValueChanged<bool>? onFocusChange;
 
@@ -136,6 +148,9 @@ class RemoteArea extends StatefulWidget {
 
   /// The digits of a remote, and the dash or point between them, which always comes as a dash.
   final ValueChanged<String>? onNumber;
+
+  /// At a desk the dash is also the key for quieter, and no number begins with one.
+  final bool canBeginWithDash;
 
   @override
   State<RemoteArea> createState() => _RemoteAreaState();
@@ -185,7 +200,8 @@ class _RemoteAreaState extends State<RemoteArea> {
       return false;
     }
 
-    final isLetter = widget.takesLetters && DeskText.inUse == null;
+    final number = _numberOf(event);
+    final isLetter = widget.takesLetters && DeskText.inUse == null && number == null;
     final key = _mirror(_keys[event.logicalKey] ?? (isLetter ? _letters[event.logicalKey] : null));
     if (key == RemoteKey.select &&
         event is KeyDownEvent &&
@@ -217,9 +233,9 @@ class _RemoteAreaState extends State<RemoteArea> {
       return true;
     }
 
-    if (widget.onNumber != null && _numbers[event.logicalKey] != null) {
+    if (number != null) {
       if (event is KeyDownEvent) {
-        widget.onNumber!(_numbers[event.logicalKey]!);
+        widget.onNumber!(number);
       }
       return true;
     }
@@ -235,6 +251,11 @@ class _RemoteAreaState extends State<RemoteArea> {
       widget.onCharacter!(character);
     }
     return true;
+  }
+
+  String? _numberOf(KeyEvent event) {
+    final number = widget.onNumber == null ? null : _numbers[event.logicalKey];
+    return number == '-' && !widget.canBeginWithDash ? null : number;
   }
 
   RemoteKey? _mirror(RemoteKey? key) {

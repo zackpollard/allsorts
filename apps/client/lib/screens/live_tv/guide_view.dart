@@ -358,6 +358,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       canFocus: false,
       onPress: (_) => false,
       onNumber: (character) => unawaited(_dial(character)),
+      canBeginWithDash: !ServicesScope.of(context).platform.isAtDesk,
       // Time runs from left to right in every language.
       child: Directionality(
         textDirection: TextDirection.ltr,

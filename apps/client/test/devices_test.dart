@@ -282,6 +282,28 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('turn the volume there with plus, minus and M', (tester) async {
+      final ctx = await newContext(tester, window: const Size(1280, 800));
+      await control(ctx);
+
+      await ctx.press([LogicalKeyboardKey.numpadAdd]);
+      await ctx.press([LogicalKeyboardKey.minus]);
+      await ctx.press([LogicalKeyboardKey.keyM]);
+
+      expect(commandsTo(ctx), [
+        {
+          'Name': 'SetVolume',
+          'Arguments': {'Volume': '55'},
+        },
+        {
+          'Name': 'SetVolume',
+          'Arguments': {'Volume': '50'},
+        },
+        {'Name': 'Mute', 'Arguments': <String, Object?>{}},
+      ]);
+      await ctx.finish();
+    });
+
     testWidgets('leave out what the device cannot do', (tester) async {
       final ctx = await newContext(tester);
       await control(ctx, commands: const []);
