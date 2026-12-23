@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Makes the short videos that players are tried with. Needs an ffmpeg with x264, which people have more often than us.
+# Makes the short videos that players are tried with. Needs openssl, and an ffmpeg with x264, which people have more often
+# than us.
 #   make_test_videos.sh <folder>
 set -euo pipefail
 mkdir -p "$1"
@@ -22,3 +23,6 @@ make -f lavfi -i "$(picture 12)" -f lavfi -i "$(tone 440 12)" "${x264[@]}" -g 25
 # A name for the picture that no decoder goes by.
 sed 's#V_MPEG4/ISO/AVC#V_MPEG4/ISO/???#' film.mkv >unknown.mkv
 head -c 100000 /dev/urandom >noise.mkv
+# For a server that nobody vouches for.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 -subj /CN=localhost \
+  -addext subjectAltName=IP:127.0.0.1 -keyout key.pem -out certificate.pem 2>/dev/null

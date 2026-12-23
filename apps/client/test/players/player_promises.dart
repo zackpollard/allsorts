@@ -85,6 +85,15 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
       await expectLater(open('missing.mkv'), fails(isRefusal: false));
     });
 
+    test('takes nothing from a server that nobody vouches for, as someone may stand between', () async {
+      final untrusted = await VideoServer.startUntrusted(videos);
+      addTearDown(untrusted.close);
+      final session = await sut.open(untrusted.find('film.mkv'));
+      addTearDown(session.close);
+
+      await expectLater(session.prepare(), fails(isRefusal: false));
+    });
+
     test('refuses what is no video', () => expectLater(open('noise.mkv'), fails(isRefusal: true)));
 
     test('refuses a film whose picture it cannot decode, rather than play the sound of it', () async {

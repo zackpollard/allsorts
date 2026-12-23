@@ -3,12 +3,21 @@ import 'dart:io';
 
 /// Hands out the videos of `tool/make_test_videos.sh`, and misbehaves where a test wants that.
 class VideoServer {
-  VideoServer._(this._server, this._files) {
-    _server.listen((request) => _answer(request).onError<IOException>((_, _) {}));
+  VideoServer._(this._server, this._files, {this.scheme = 'http'}) {
+    // A handshake that a player breaks off is an error here as well.
+    _server.listen((request) => _answer(request).onError<IOException>((_, _) {}), onError: (_) {});
   }
 
   static Future<VideoServer> start(Directory files) async =>
       VideoServer._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0), files);
+
+  /// One with a certificate that nobody vouches for.
+  static Future<VideoServer> startUntrusted(Directory files) async {
+    final context = SecurityContext()
+      ..useCertificateChain('${files.path}/certificate.pem')
+      ..usePrivateKey('${files.path}/key.pem');
+    return VideoServer._(await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, context), files, scheme: 'https');
+  }
 
   /// Never answers.
   static const silent = 'silent';
@@ -21,12 +30,13 @@ class VideoServer {
 
   final HttpServer _server;
   final Directory _files;
+  final String scheme;
   bool _isCut = false;
 
   /// How many pieces there are by now of the video that is still being made.
   int pieces = 3;
 
-  Uri find(String name) => Uri(scheme: 'http', host: _server.address.host, port: _server.port, path: name);
+  Uri find(String name) => Uri(scheme: scheme, host: _server.address.host, port: _server.port, path: name);
 
   Future<void> close() => _server.close(force: true);
 
