@@ -6,7 +6,8 @@ import 'package:flutter/widgets.dart';
 import '../theme.dart';
 
 /// Lays everything out on a canvas 1280 units wide and scales it to the screen. A narrower canvas makes everything
-/// on it larger: texts, pictures and buttons alike.
+/// on it larger: texts, pictures and buttons alike. Where the screen is wider than a TV the canvas is too, because pages
+/// need the height.
 class TvCanvas extends StatelessWidget {
   const TvCanvas({super.key, this.displaySize = DisplaySize.normal, required this.child});
 
@@ -26,7 +27,11 @@ class TvCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = _widths[displaySize]!;
+      final narrowest = _widths[displaySize]!;
+      final isWide = constraints.maxWidth * Sizes.canvasHeight > constraints.maxHeight * Sizes.canvasWidth;
+      final width = isWide
+          ? narrowest * Sizes.canvasHeight / Sizes.canvasWidth * constraints.maxWidth / constraints.maxHeight
+          : narrowest;
       final scale = constraints.maxWidth / width;
       final size = Size(width, constraints.maxHeight / scale);
       final media = MediaQuery.of(context);
