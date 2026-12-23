@@ -10,6 +10,7 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${APP_SUFFIX:-dev}
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
+"$root/tool/build_player.sh"
 copy=$root/.toolchain/linux
 copy_code "$copy"
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -20,4 +21,8 @@ docker run --rm --user "$(id -u):$(id -g)" \
     "$flutter" pub get --enforce-lockfile
     "$flutter" build linux --no-pub --release --target lib/main_linux.dart "$@"' build "$flutter" "$@"
 rsync -a --delete "$copy/apps/client/build/linux" "$root/apps/client/build/" --include='/linux/' --include='/linux/*/' --include='/linux/*/release/' --include='/linux/*/release/bundle/***' --exclude='*'
-du -sh --apparent-size "$root"/apps/client/build/linux/*/release/bundle
+for bundle in "$root"/apps/client/build/linux/*/release/bundle; do
+  cp -r "$root/.toolchain/player/lib" "$bundle/"
+  cp -r "$root/.toolchain/player/licences" "$bundle/share/"
+  du -sh --apparent-size "$bundle"
+done

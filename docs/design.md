@@ -251,6 +251,9 @@ Films, channels and music play through libmpv. What it does for Linux it can do 
 - **HDR is made ordinary by mpv**, because a texture has no more than ordinary colours. For real HDR the video has to be a surface below the app, which then takes the place of the texture and changes nothing else.
 - **Dolby Vision without another picture inside goes to the server.** Drawn this way, mpv shows it in green and purple.
 - What it can play is what this mpv was built with. It is asked, and nothing is assumed.
+- **We build it ourselves**, because the mpv of most systems is under the GPL, and the app is not. `tool/build_player.sh` makes mpv, FFmpeg and what they need from sources that `tool/toolchain/player_sources.txt` names by version and checksum. They are separate libraries beside the program, as the LGPL asks, and their licences are in the app. Nothing is in there that the app does not use: no encoders, no scripts, and only the kinds of files that a server is asked for.
+- **It starts on any desktop that has GTK 3.** The libraries for sound and for the graphics chip belong to the system, and some have none. An empty one of ours then takes the place: there is no sound, or the processor decodes.
+- While the app is developed without that build, it plays with the mpv of the PC.
 - What it says goes to our log, up to 30 lines for each video and without the keys in addresses.
 - `tool/test_players.sh` has a real mpv play short videos and checks everything the rest of the app counts on. Any other player can go through the same (`test/players/player_promises.dart`).
 

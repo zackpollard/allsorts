@@ -1,0 +1,10 @@
+# The player of the app for Linux: mpv, and what it needs that a desktop does not have by itself. Built from these files
+# by tool/toolchain/player.sh, which says how. The others are only needed to build it.
+# name version sha256 address
+mpv 0.42.0 bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz
+ffmpeg 9.0.3 ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz
+libplacebo 7.387.0 3bf5d72786682c194387c33d563872f6bfe202a9816f9dde6535a31a9b2e0d74 https://code.videolan.org/videolan/libplacebo/-/archive/v7.387.0/libplacebo-v7.387.0.tar.gz
+libass 0.17.5 2dca25c0e0c837ddf00b52011b3f82cac1e4ddd3ad018227806b0c2288864acc https://github.com/libass/libass/releases/download/0.17.5/libass-0.17.5.tar.xz
+dav1d 1.5.5 ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
+nv-codec-headers 13.0.19.1 eab9d02d461035a4baded23d4f2e2834e5b17934820b79cea45baaf0c85383eb https://github.com/FFmpeg/nv-codec-headers/releases/download/n13.0.19.1/nv-codec-headers-13.0.19.1.tar.gz
+meson 1.13.1 5d9174368bcbd90902a8283311ac28f8d8a4aca7e0a01a8da4d547917add3cf2 https://github.com/mesonbuild/meson/releases/download/1.13.1/meson-1.13.1.tar.gz

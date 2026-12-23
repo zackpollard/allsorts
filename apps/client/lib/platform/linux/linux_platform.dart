@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show AppExitType;
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -42,6 +43,8 @@ class LinuxPlatform implements ClientPlatform {
     Future<Mpv?> Function(Logger logger) openMpv = openMpv,
   }) async {
     final opening = openMpv(logger);
+    final program = File(Platform.resolvedExecutable).parent.path;
+    LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/share/licences')));
     final computer = Computer(logger);
     final (:store, :cache) = await computer.openFolders();
     return LinuxPlatform._(

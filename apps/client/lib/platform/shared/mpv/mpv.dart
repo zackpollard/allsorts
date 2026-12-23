@@ -167,15 +167,18 @@ class Mpv {
   static const _optionUnknown = -5;
   static const _ends = {0: MpvEnd.reached, 4: MpvEnd.failed, 5: MpvEnd.redirected};
 
-  /// Loads the [library] and starts a player beside the thread that draws, because that takes a moment. Options that this
-  /// build of mpv does not have are left out: what they turn off is not there. Throws when there is no library, or when it
-  /// does not start.
-  static Future<Mpv> open(String library, {required Map<String, String> options}) async {
-    final (:address, :codecs, :files) = await Isolate.run(() => _start(library, options));
-    return Mpv._(DynamicLibrary.open(library), address, (codecs: codecs, files: files));
+  /// Loads the library that [find] names and starts a player. All of that happens beside the thread that draws, because it
+  /// takes a moment. Options that this build of mpv does not have are left out: what they turn off is not there. Throws
+  /// when there is no library, or when it does not start.
+  static Future<Mpv> open(String Function() find, {required Map<String, String> options}) async {
+    final (:path, :address, :codecs, :files) = await Isolate.run(() => _start(find(), options));
+    return Mpv._(DynamicLibrary.open(path), address, (codecs: codecs, files: files));
   }
 
-  static ({int address, Set<String> codecs, Set<String> files}) _start(String path, Map<String, String> options) {
+  static ({String path, int address, Set<String> codecs, Set<String> files}) _start(
+    String path,
+    Map<String, String> options,
+  ) {
     final library = DynamicLibrary.open(path);
     final describe = library.lookupFunction<_Text Function(Int), _Text Function(int)>('mpv_error_string');
     final player = library.lookupFunction<_Player Function(), _Player Function()>('mpv_create')();
@@ -209,6 +212,7 @@ class Mpv {
     }
 
     return (
+      path: path,
       address: player.address,
       codecs: {
         for (final decoder in jsonDecode(read('decoder-list')) as List<Object?>)

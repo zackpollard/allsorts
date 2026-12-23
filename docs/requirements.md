@@ -1009,6 +1009,16 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** play a film and leave the mouse alone: controls and pointer are gone after four seconds. Move it, and click the picture twice slowly, then twice quickly. Pause and wait. Put another window in front of a part of the film, and click on the film: it comes to the front and plays on. Turn the wheel, look at the line, and drag it to the other end. Turn the sound off there. Start the app again and play something: it is as loud as it was.
 
+### DSK-11: films, channels and music on a computer
+
+- Everything plays that plays on a TV, and more: the original file goes out untouched for nearly all kinds of video and sound. The graphics chip decodes where it can, and otherwise the processor does. The playback information says which.
+- Nothing else has to be installed, no player and no codecs. The licences of what comes with the app are in About.
+- HDR is shown in normal brightness for now, in the right colours. The playback information says so for a video in HDR, and only then.
+- Nothing pauses by itself, whatever other programs do.
+- A computer without an output for sound plays films all the same.
+
+**Check:** on a computer without mpv or VLC, play a film with DTS, one in 4K and HDR, a channel and a song. Compare the colours of the film in HDR with a TV. Open the playback information, and see what decodes. Resize the window, fill the screen, put the window away and bring it back while a film plays: the sound never stops. Pull out the network cable in the middle, and put it back.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen

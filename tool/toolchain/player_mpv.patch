@@ -1,0 +1,24 @@
+Decode with VA-API into a picture of OpenGL without mpv's own way of drawing on a bare screen, which asks for libraries
+that Ubuntu 22.04 does not have.
+--- a/meson.build
++++ b/meson.build
+@@ -1485,7 +1485,7 @@
+ libva = dependency('libva', version: '>= 1.1.0', required: get_option('vaapi'))
+ 
+ vaapi_drm = dependency('libva-drm', version: '>= 1.1.0', required:
+-    get_option('vaapi-drm').require(libva.found() and features['drm']))
++    get_option('vaapi-drm').require(libva.found()))
+ features += {'vaapi-drm': vaapi_drm.found()}
+ if features['vaapi-drm']
+     dependencies += vaapi_drm
+@@ -1526,9 +1526,8 @@
+                      'video/out/hwdec/dmabuf_interop_pl.c')
+ endif
+ 
+-features += {'dmabuf-interop-gl': features['egl'] and drm.found()}
++features += {'dmabuf-interop-gl': features['egl']}
+ if features['dmabuf-interop-gl']
+-    dependencies += drm.partial_dependency(includes: true, compile_args: true)
+     sources += files('video/out/hwdec/dmabuf_interop_gl.c')
+ endif
+ 

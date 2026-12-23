@@ -50,7 +50,6 @@ const _sound = [
   'aac_latm',
   'ac3',
   'eac3',
-  'ac4',
   'dts',
   'truehd',
   'mlp',
