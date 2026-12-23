@@ -21,10 +21,12 @@ import 'find_server.dart';
 import 'pin_screen.dart';
 import 'remote/device_panel.dart';
 import 'remote/group_panel.dart';
+import 'unnoted.dart';
 
 /// The menu of whoever is watching, with what people do together.
 Future<void> openPersonMenu(BuildContext context) {
-  final Session(:syncPlay, :devices) = SessionScope.of(context);
+  final session = SessionScope.of(context);
+  final Session(:syncPlay, :devices) = session;
   return choosePerson(
     context,
     more: [
@@ -41,6 +43,13 @@ Future<void> openPersonMenu(BuildContext context) {
         detail: devices.current.value?.name,
         icon: AppIcons.cast,
       ),
+      if (session.canGoUnnoted)
+        Option(
+          value: () => switchUnnoted(context),
+          label: t('unnoted'),
+          detail: t(session.player.isUnnoted.value ? 'on' : 'off'),
+          icon: AppIcons.unnoted,
+        ),
     ],
   );
 }

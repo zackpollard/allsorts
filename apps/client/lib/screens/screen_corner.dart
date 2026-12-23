@@ -13,6 +13,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'music/music_sign.dart';
 import 'people_screen.dart';
+import 'unnoted.dart';
 
 /// Room for the corner on a screen that has something else there. Takes none while the corner is empty.
 class CornerSpace extends StatelessWidget {
@@ -34,14 +35,21 @@ class CornerSpace extends StatelessWidget {
     final hasPerson = context.findAncestorWidgetOfExactType<ScreenCorner>()?.hasPerson ?? false;
     return Observe(
       session.music.song,
-      builder: (context, song) {
-        final widths = [if (song != null) MusicSign.width, if (hasPerson) _Person.width];
-        return switch (widths) {
-          [] => const SizedBox.shrink(),
-          _ when _isBeside => SizedBox(width: widths.fold(0, (sum, width) => sum! + width + ScreenCorner._gap)),
-          _ => const SizedBox(height: 40),
-        };
-      },
+      builder: (context, song) => Observe(
+        session.player.isUnnoted,
+        builder: (context, isUnnoted) {
+          final widths = [
+            if (song != null) MusicSign.width,
+            if (hasPerson && isUnnoted) UnnotedSign.size,
+            if (hasPerson) _Person.width,
+          ];
+          return switch (widths) {
+            [] => const SizedBox.shrink(),
+            _ when _isBeside => SizedBox(width: widths.fold(0, (sum, width) => sum! + width + ScreenCorner._gap)),
+            _ => const SizedBox(height: 40),
+          };
+        },
+      ),
     );
   }
 }
@@ -65,7 +73,8 @@ class ScreenCorner extends StatefulWidget {
 
 class _ScreenCornerState extends State<ScreenCorner> {
   /// Null before someone has signed in.
-  late final MusicPlayer? _music = SessionScope.maybeOf(context)?.music;
+  late final Session? _session = SessionScope.maybeOf(context);
+  late final MusicPlayer? _music = _session?.music;
   late final List<void Function()> _stops;
   final _node = FocusNode();
   final _screenNode = FocusNode();
@@ -77,7 +86,11 @@ class _ScreenCornerState extends State<ScreenCorner> {
   @override
   void initState() {
     super.initState();
-    _stops = [?_music?.song.listen(_onSong), ?_music?.isFetching.listen((_) => setState(() {}))];
+    _stops = [
+      ?_music?.song.listen(_onSong),
+      ?_music?.isFetching.listen((_) => setState(() {})),
+      ?_session?.player.isUnnoted.listen((_) => setState(() {})),
+    ];
   }
 
   @override
@@ -179,6 +192,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
                       onTap: song == null ? null : () => SessionHost.showMusic(context),
                       child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
                     ),
+                  if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
                   if (widget.hasPerson)
                     GestureDetector(
                       onTap: _openPeople,

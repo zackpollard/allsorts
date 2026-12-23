@@ -27,6 +27,7 @@ import 'remote/group_panel.dart';
 import 'screen_corner.dart';
 import 'search_view.dart';
 import 'settings/settings_view.dart';
+import 'unnoted.dart';
 
 /// The first screen after signing in: navigation above, the chosen part below.
 class HomeShell extends StatelessWidget {
@@ -297,6 +298,7 @@ class _TabsState extends State<_Tabs> {
                   ),
                 ),
               ),
+              const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
               Observe(
                 SessionScope.of(context).preferences.hasClock,
                 builder: (context, isShown) => isShown

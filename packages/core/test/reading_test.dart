@@ -91,7 +91,7 @@ void main() {
     late bool isPlayerBusy;
     late int closed;
 
-    ReadingReport newSut({BaseItemDto? item, Map<String, Object?> answers = reports}) {
+    ReadingReport newSut({BaseItemDto? item, Map<String, Object?> answers = reports, bool isUnnoted = false}) {
       server = FakeServer(answers);
       logger = MemoryLogger();
       now = DateTime(2026);
@@ -102,6 +102,7 @@ void main() {
         logger: logger,
         item: item ?? newBook(),
         isPlayerBusy: () => isPlayerBusy,
+        isUnnoted: isUnnoted,
         onClosed: () => closed++,
         now: () => now,
       );
@@ -119,6 +120,16 @@ void main() {
         expect((request.body! as Map)['IsPaused'], isTrue);
       }
       expect(closed, 1);
+    });
+
+    test('says nothing of a book that is read without a note, not even at its end', () async {
+      final sut = newSut(isUnnoted: true)..moveTo(10);
+      await pumpEventQueue();
+      sut.moveTo(20);
+      await sut.close(isFinished: true);
+
+      expect(server.requests, isEmpty);
+      expect(closed, 0);
     });
 
     test('marks a book as read once it was finished', () async {
@@ -245,6 +256,7 @@ void main() {
             ..failure = failure,
           logger: MemoryLogger(),
           isPlayerBusy: () => false,
+          isUnnoted: () => false,
           now: () => DateTime(2026),
           preferences: BookPreferences(MemoryStore(), 'me'),
         ),

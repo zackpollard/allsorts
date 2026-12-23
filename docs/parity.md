@@ -14,6 +14,7 @@ What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" mea
 | Chapters and preview pictures while scrubbing | Yes |
 | Choice of version, audio, subtitles, quality, speed and picture size | Yes |
 | Further languages for when the wished one is missing | Yes, the official app has one language only |
+| Watching without the server noting it | Yes, the official app has nothing like it |
 | Text subtitles with their own look, timing and a second language | Yes |
 | Subtitles made of pictures | Those of Blu-ray discs yes. Those of DVDs and broadcasts are drawn in by the server |
 | Finding and deleting subtitles | Yes |

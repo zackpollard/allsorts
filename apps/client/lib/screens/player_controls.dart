@@ -13,6 +13,7 @@ import '../i18n.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'player/timeline.dart';
+import 'unnoted.dart';
 
 /// Title, timeline and buttons over the video.
 class PlayerControls extends StatelessWidget {
@@ -97,6 +98,7 @@ class PlayerControls extends StatelessWidget {
     spacing: 24,
     children: [
       Expanded(child: heading ?? _buildName()),
+      const UnnotedSign(padding: EdgeInsets.only(bottom: 10)),
       if (isReady) _Clock(playback: player.playback),
     ],
   );

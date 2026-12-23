@@ -18,6 +18,7 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../player/offer_view.dart';
 import '../player/playing_choices.dart';
+import '../unnoted.dart';
 import 'cover.dart';
 import 'lyrics_panel.dart';
 import 'music_menu.dart';
@@ -172,6 +173,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         icon: AppIcons.sleep,
         onSelect: () => chooseSleep(context),
       ),
+      if (_session.canGoUnnoted)
+        ItemAction(
+          label: '${t('unnoted')}  ·  ${t(_player.isUnnoted.value ? 'on' : 'off')}',
+          icon: AppIcons.unnoted,
+          onSelect: () => switchUnnoted(context),
+        ),
       ItemAction(label: t('music_settings'), icon: AppIcons.volume, onSelect: () => openMusicSettings(context)),
       ItemAction(label: t(_isSong ? 'music_stop' : 'stop'), icon: AppIcons.stop, onSelect: _player.stop),
     ],
@@ -442,6 +449,7 @@ class _Title extends StatelessWidget {
               children: [
                 if (line.isProblem) const Icon(AppIcons.error, size: 22, color: Palette.text),
                 Flexible(child: _text(line.text, line.isProblem ? TextStyles.label : TextStyles.small, lines: 2)),
+                const UnnotedSign(),
               ],
             ),
           ),

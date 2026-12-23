@@ -15,6 +15,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../unnoted.dart';
 import 'book_screen.dart';
 import 'place_bar.dart';
 
@@ -228,11 +229,18 @@ class _ReaderFrameState extends State<ReaderFrame> {
   Widget _buildTitle() => Container(
     padding: const EdgeInsets.fromLTRB(Sizes.gutter, 28, Sizes.gutter, 60),
     decoration: const BoxDecoration(gradient: _fromTop),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    child: Row(
       children: [
-        Text(widget.item.name ?? '', style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
-        Text(widget.detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.item.name ?? '', style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(widget.detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          ),
+        ),
+        const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
       ],
     ),
   );

@@ -95,6 +95,7 @@ class QueuePlayer {
        _now = now ?? DateTime.now {
     playback.state.listen(_onPlayback);
     queue.state.listen(_onQueue);
+    isUnnoted.listen((_) => playback.report());
     person.loudness.listen((_) => unawaited(_applyLoudness()));
     _stopListening = device.maxMusicBitrate.listen(_onMusicQuality);
   }
@@ -115,6 +116,9 @@ class QueuePlayer {
 
   final state = Observable(const QueuePlayerState());
   QueueState _reported = const QueueState();
+
+  /// Whether nothing of what plays is noted, neither on the server nor in this app.
+  Observable<bool> get isUnnoted => playback.isUnnoted;
 
   /// What someone could say yes to right now, such as passing over the intro. That is [acceptOffer].
   final offer = Observable<Offer?>(null);
@@ -429,7 +433,7 @@ class QueuePlayer {
     final audio = _profile.isAudioRemembered.value ? chosen.audioIndex : null;
     final subtitle = _profile.areSubtitlesRemembered.value ? chosen.subtitleIndex : null;
     final seriesId = item.seriesId;
-    if (seriesId == null || source == null || (audio == null && subtitle == null)) {
+    if (isUnnoted.value || seriesId == null || source == null || (audio == null && subtitle == null)) {
       return;
     }
 
@@ -611,7 +615,7 @@ class QueuePlayer {
 
   LastPlayed? _findLastPlayed() {
     final QueueState(:current, :after, :index, :entries) = queue.state.value;
-    if (current == null || isIdle) {
+    if (current == null || isIdle || isUnnoted.value) {
       return null;
     }
 
@@ -651,7 +655,12 @@ class QueuePlayer {
     // The TV may have stopped our clock as well, so the time away is not on it.
     _countedAt = _now();
     if (_hidden case final Completer<bool> hidden) {
-      final isSoon = _now().difference(_hiddenAt!) < musicReturnLimit;
+      final away = _now().difference(_hiddenAt!);
+      final isSoon = away < musicReturnLimit;
+      // For most people this is the app starting again. What they left halfway still goes on as it was.
+      if (isIdle && away >= visitLimit) {
+        isUnnoted.value = false;
+      }
       _hidden = null;
       hidden.complete(isSoon);
       if (_isMusicCut && isSoon) {

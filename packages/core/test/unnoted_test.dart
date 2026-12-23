@@ -1,0 +1,218 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'playback_test.dart' as playback show TestContext;
+import 'queue_player_test.dart' show TestContext, newItem;
+
+const _minute = Duration(minutes: 1);
+const _marks = {
+  'PlaybackPositionTicks': 400,
+  'PlayCount': 2,
+  'Played': true,
+  'LastPlayedDate': '2026-01-05T03:04:05.000Z',
+};
+
+void main() {
+  group('playing without a note', () {
+    playback.TestContext newContext({bool isDirect = true}) {
+      final ctx = playback.TestContext(isDirect: isDirect);
+      ctx.server.answers.addAll({
+        'POST /Sessions/Playing/Ping': 204,
+        'DELETE /UserPlayedItems/item1': <String, Object?>{},
+        'POST /UserItems/item1/UserData': <String, Object?>{},
+      });
+      return ctx;
+    }
+
+    Iterable<String> told(playback.TestContext ctx) =>
+        ctx.server.changes.where((change) => !change.contains('/PlaybackInfo'));
+
+    BaseItemDto withMarks(BaseItemDto item, Map<String, Object?> marks) =>
+        BaseItemDto({...item.json, 'UserData': marks});
+
+    test('says nothing at all of a file that the player reads by itself', () async {
+      final ctx = newContext()..sut.isUnnoted.value = true;
+
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+      await ctx.sut.pause();
+      await ctx.sut.stop();
+
+      expect(told(ctx), isEmpty);
+      expect(ctx.stops, 0);
+    });
+
+    test('keeps a conversion alive, also while paused, and gives it back without naming the title', () async {
+      final ctx = newContext(isDirect: false)..sut.isUnnoted.value = true;
+
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(progressReportInterval);
+      await ctx.sut.pause();
+      await ctx.advance(progressReportInterval, isMoving: false);
+      final pings = ctx.server.to('/Sessions/Playing/Ping').toList();
+      await ctx.sut.stop();
+      await ctx.sut.reported;
+
+      expect(pings, hasLength(4));
+      expect(pings.first.uri.queryParameters, {'playSessionId': 'session1'});
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {'PlaySessionId': 'session1', 'Failed': true});
+      expect(told(ctx).toSet(), {'POST /Sessions/Playing/Ping', 'POST /Sessions/Playing/Stopped'});
+    });
+
+    test('gives back what never came to play', () async {
+      final ctx = newContext(isDirect: false)..sut.isUnnoted.value = true;
+      ctx.player.failures.addAll(['no', 'no', 'no']);
+
+      await ctx.sut.start(ctx.item);
+      await ctx.sut.reported;
+
+      expect(ctx.bodies('/Sessions/Playing/Stopped').map((body) => body['ItemId']).toSet(), {null});
+      expect(ctx.bodies('/Sessions/Playing/Stopped'), isNotEmpty);
+    });
+
+    test('takes back what was noted of this title before, and leaves the conversion running', () async {
+      final ctx = newContext(isDirect: false);
+      await ctx.sut.start(withMarks(ctx.item, _marks));
+      await ctx.advance(_minute);
+
+      ctx.sut.isUnnoted.value = true;
+      ctx.sut.report();
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Stopped').single, {'ItemId': 'item1', 'Failed': true});
+      expect(ctx.server.to('/UserItems/item1/UserData').single.body, _marks);
+      expect(ctx.server.to('/UserPlayedItems/item1'), isEmpty);
+      expect(ctx.server.to('/Sessions/Playing/Ping'), hasLength(1));
+      expect(ctx.stops, 1, reason: 'the lists on screen have to change');
+    });
+
+    test('makes the server forget the day of a title nobody had played', () async {
+      final ctx = newContext();
+      await ctx.sut.start(withMarks(ctx.item, const {'PlaybackPositionTicks': 0, 'PlayCount': 0, 'Played': false}));
+
+      ctx.sut.isUnnoted.value = true;
+      ctx.sut.report();
+      await ctx.settle();
+
+      expect(told(ctx).skip(1), [
+        'POST /Sessions/Playing/Stopped',
+        'DELETE /UserPlayedItems/item1',
+        'POST /UserItems/item1/UserData',
+      ]);
+    });
+
+    test('takes back again what the server did not hear of', () async {
+      final ctx = newContext();
+      await ctx.sut.start(withMarks(ctx.item, _marks));
+      ctx.server.answers['POST /UserItems/item1/UserData'] = const ServerUnreachable('');
+      ctx.sut.isUnnoted.value = true;
+      ctx.sut.report();
+      await ctx.settle();
+      ctx.server.answers['POST /UserItems/item1/UserData'] = <String, Object?>{};
+
+      await ctx.sut.stop();
+      await ctx.sut.reported;
+
+      expect(ctx.server.to('/UserItems/item1/UserData'), hasLength(2));
+    });
+
+    test('leaves the marks of a film in several versions, which are not all known', () async {
+      final ctx = newContext();
+      final sources = ctx.item.json['MediaSources']! as List<Object?>;
+      await ctx.sut.start(
+        BaseItemDto({
+          ...ctx.item.json,
+          'UserData': _marks,
+          'MediaSources': [
+            ...sources,
+            {...sources.single! as Map<String, Object?>, 'Id': 'other'},
+          ],
+        }),
+      );
+
+      ctx.sut.isUnnoted.value = true;
+      ctx.sut.report();
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Stopped'), hasLength(1));
+      expect(ctx.server.to('/UserItems/item1/UserData'), isEmpty);
+    });
+
+    test('notes again from where it is when it is switched off', () async {
+      final ctx = newContext()..sut.isUnnoted.value = true;
+      await ctx.sut.start(ctx.item);
+      await ctx.advance(_minute);
+
+      ctx.sut.isUnnoted.value = false;
+      ctx.sut.report();
+      await ctx.advance(progressReportInterval);
+      await ctx.sut.stop();
+      await ctx.sut.reported;
+
+      expect(told(ctx), [
+        'POST /Sessions/Playing',
+        'POST /Sessions/Playing/Progress',
+        'POST /Sessions/Playing/Stopped',
+      ]);
+      expect(ctx.bodies('/Sessions/Playing').single['PositionTicks'], _minute.inTicks);
+    });
+  });
+
+  group('a player that notes nothing', () {
+    Future<TestContext> play({required bool isUnnoted}) async {
+      final ctx = TestContext()..sut.isUnnoted.value = isUnnoted;
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.playUpTo(_minute);
+      return ctx;
+    }
+
+    test('tells the server at once when it is switched on', () async {
+      final ctx = await play(isUnnoted: false);
+
+      ctx.sut.isUnnoted.value = true;
+      await pumpEventQueue();
+
+      expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+    });
+
+    test('leaves the pages where they are, and forgets what was chosen for the series', () async {
+      final ctx = await play(isUnnoted: true);
+
+      await ctx.sut.selectSubtitle(null);
+      await ctx.sut.stop();
+
+      expect(ctx.sut.lastPlayed.value, isNull);
+      expect(ctx.person.tracksOfSeries('s1').toJson(), isEmpty);
+    });
+
+    test('goes on with the next episode in the same way', () async {
+      final ctx = await play(isUnnoted: true);
+
+      await ctx.sut.next();
+      await pumpEventQueue();
+
+      expect(ctx.playing, 'e2');
+      expect(ctx.server.changes.where((change) => change.contains('/Sessions/')), isEmpty);
+    });
+
+    for (final (name, away, isPlaying, isOver) in [
+      ('is over for whoever comes back much later', visitLimit, false, true),
+      ('goes on for someone who was away for a moment', visitLimit - _minute, false, false),
+      ('goes on with what was left halfway', visitLimit, true, false),
+    ]) {
+      test(name, () async {
+        final ctx = await play(isUnnoted: true);
+        if (!isPlaying) {
+          await ctx.sut.stop();
+        }
+
+        await ctx.sut.suspend();
+        ctx.now = ctx.now.add(away);
+        ctx.sut.resume();
+
+        expect(ctx.sut.isUnnoted.value, !isOver);
+      });
+    }
+  });
+}

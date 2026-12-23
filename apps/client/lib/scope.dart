@@ -304,6 +304,9 @@ class Session {
     onAdded: () => changes.add(const LibraryChange.anything()),
   );
 
+  /// Whether this person may have it that nothing they watch is noted. Whoever set an age limit may want to look.
+  bool get canGoUnnoted => profile.hasAgeLimit == false;
+
   /// Songs and videos behind the pages of titles, which make way for [player].
   late final theme = ThemePlayer(
     client: client,
@@ -323,6 +326,7 @@ class Session {
     files: _services.files,
     logger: _services.logger,
     isPlayerBusy: () => !player.isIdle,
+    isUnnoted: () => player.isUnnoted.value,
     now: _services.now,
     preferences: BookPreferences(settings, account.id),
   );
@@ -413,6 +417,9 @@ class Session {
             (known) => known.copyWith(userName: user.name, imageTag: () => user.primaryImageTag),
           ),
         );
+      }
+      if (!canGoUnnoted) {
+        player.isUnnoted.value = false;
       }
     });
     events.isConnected.listen((isConnected) {

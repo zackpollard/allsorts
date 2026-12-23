@@ -21,6 +21,7 @@ import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
 import '../subtitle_files.dart';
 import '../track_options.dart';
+import '../unnoted.dart';
 import 'about_panel.dart';
 import 'playing_choices.dart';
 import 'subtitle_timing.dart';
@@ -236,6 +237,8 @@ class PlayerMenu {
         if (_session.syncPlay.canJoin)
           option(openGroups, t('watch_together'), AppIcons.group, _session.syncPlay.group.value?.name),
         option(_switchPerson, t('switch_person'), AppIcons.switchPerson, _session.account.userName),
+        if (_session.canGoUnnoted)
+          option(_switchUnnoted, t('unnoted'), AppIcons.unnoted, t(_player.isUnnoted.value ? 'on' : 'off')),
         if (_player.deliveries.isNotEmpty)
           option(chooseDelivery, t('how_played'), AppIcons.server, _describeDelivery(_playback.chosenDelivery)),
         option(_switchInfo, t('playback_info'), AppIcons.statistics, t(hasInfo() ? 'on' : 'off')),
@@ -286,6 +289,8 @@ class PlayerMenu {
       }
     },
   );
+
+  Future<void> _switchUnnoted(BuildContext context) async => switchUnnoted(context);
 
   Future<void> _switchInfo(BuildContext context) async => toggleInfo();
 

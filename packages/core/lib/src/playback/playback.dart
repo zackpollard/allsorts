@@ -272,6 +272,9 @@ class Playback {
   Duration? _cutAt;
 
   String? _entryId;
+
+  /// See [PlaybackSnapshot.marks].
+  UserItemDataDto? _marks;
   double _loudness = 1;
 
   /// What the line can carry, as far as anyone knows.
@@ -310,6 +313,8 @@ class Playback {
     _measuredBitrate = measuredBitrate;
     _cutAt = null;
     _entryId = entryId;
+    // The versions of a film share some of it, and only that of one is known.
+    _marks = item.mediaSources.length > 1 ? null : item.userData;
     position.value = reach.value = from;
     subtitleOffset.value = Duration.zero;
     _areSubtitlesDrawnIn = false;
@@ -864,6 +869,9 @@ class Playback {
 
   /// Completes when the server knows all there is to tell so far.
   Future<void> get reported => _reporter.isDone;
+
+  /// Whether the server is to note nothing of what plays.
+  Observable<bool> get isUnnoted => _reporter.isUnnoted;
 
   /// Follows the player's position, subtitles, stalls and progress reports.
   Future<void> tick() async {
@@ -1685,6 +1693,7 @@ class Playback {
 
   PlaybackSnapshot _snapshot(PlaybackPlan plan, {bool isLeftEarly = false}) => PlaybackSnapshot(
     itemId: state.value.item!.id!,
+    marks: _marks,
     entryId: _entryId,
     plan: plan,
     position: position.value,

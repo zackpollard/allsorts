@@ -13,11 +13,13 @@ class ReadingReport {
     required BaseItemDto item,
     required bool Function() isPlayerBusy,
     required DateTime Function() now,
+    bool isUnnoted = false,
     void Function()? onClosed,
   }) : _client = client,
        _logger = logger,
        _item = item,
        _isPlayerBusy = isPlayerBusy,
+       _isUnnoted = isUnnoted,
        _onClosed = onClosed,
        _now = now;
 
@@ -26,6 +28,9 @@ class ReadingReport {
   final BaseItemDto _item;
   final bool Function() _isPlayerBusy;
   final void Function()? _onClosed;
+
+  /// Whether the server is to hear nothing at all of this book.
+  final bool _isUnnoted;
   final DateTime Function() _now;
 
   int? _position;
@@ -36,7 +41,7 @@ class ReadingReport {
 
   /// Pages are turned faster than the server answers, so only the newest place is sent.
   void moveTo(int ticks) {
-    if (ticks == _position) {
+    if (ticks == _position || _isUnnoted) {
       return;
     }
 
