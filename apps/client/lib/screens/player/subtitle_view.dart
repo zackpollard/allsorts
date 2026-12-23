@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
+import '../../components/tv_canvas.dart';
 import '../../theme.dart';
 
 /// Draws subtitles the way this person likes them, over the whole canvas. They belong to the picture: on a canvas with
@@ -39,7 +40,7 @@ class SubtitleView extends StatelessWidget {
       final background = preferences.subtitleBackground.value;
       final hasColors = preferences.subtitleColor.value == SubtitleColor.original;
       final canvas = MediaQuery.sizeOf(context);
-      final scale = max(1.0, min(canvas.width / Sizes.canvas.width, canvas.height / Sizes.canvas.height));
+      final scale = TvCanvas.growth(context);
       final sides = insets.horizontal == 0 ? _sides * canvas.width / scale : _sidesBesideMenu;
       final taken = insets / scale;
       final lines = Padding(

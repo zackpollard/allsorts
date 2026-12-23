@@ -37,6 +37,10 @@ class TvCanvas extends StatelessWidget {
   /// them still fit.
   static double missingHeight(BuildContext context) => max(0, Sizes.canvas.height - MediaQuery.sizeOf(context).height);
 
+  /// How much larger the canvas is than the usual one of a TV, and at least 1. What fills a part of the screen, and not
+  /// a number of units, grows by this.
+  static double growth(BuildContext context) => max(1, _fit(Sizes.canvas, MediaQuery.sizeOf(context)));
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {

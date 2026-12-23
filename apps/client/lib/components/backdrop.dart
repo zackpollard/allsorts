@@ -8,9 +8,13 @@ import '../scope.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
 import 'observe.dart';
+import 'tv_canvas.dart';
+
+/// As a part of a TV.
+const _size = Size(960, 540);
 
 /// Wide enough behind the fade that a sharper picture would not show.
-const _backdropWidth = 1000.0;
+const _pictureWidth = 1000.0;
 
 /// The picture behind a screen, for those who want one. Waits until the highlight rests before changing.
 class Backdrop extends StatelessWidget {
@@ -49,10 +53,12 @@ class _PictureState extends State<_Picture> {
     _change = Timer(backdropDelay, () => unawaited(_show(widget.artwork)));
   }
 
+  double get _width => _pictureWidth * TvCanvas.growth(context);
+
   /// Loads the picture first, so it never fades in half finished.
   Future<void> _show(Artwork? artwork) async {
     if (artwork != null) {
-      await precacheImage(artworkProvider(context, artwork, _backdropWidth), context, onError: (_, _) {});
+      await precacheImage(artworkProvider(context, artwork, _width), context, onError: (_, _) {});
     }
     if (mounted && artwork == widget.artwork) {
       setState(() => _shown = artwork);
@@ -72,24 +78,22 @@ class _PictureState extends State<_Picture> {
       const ColoredBox(color: Palette.background),
       Align(
         alignment: AlignmentDirectional.topEnd,
-        child: SizedBox(
-          width: 960,
-          height: 540,
+        child: SizedBox.fromSize(
+          size: _size * TvCanvas.growth(context),
           child: AnimatedSwitcher(
             duration: backdropFade,
             child: SizedBox.expand(
               key: ValueKey(_shown),
-              child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _backdropWidth),
+              child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _width),
             ),
           ),
         ),
       ),
-      const Align(
+      Align(
         alignment: AlignmentDirectional.topEnd,
-        child: SizedBox(
-          width: 962,
-          height: 542,
-          child: DecoratedBox(
+        child: SizedBox.fromSize(
+          size: _size * TvCanvas.growth(context) + const Offset(2, 2),
+          child: const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: AlignmentDirectional.centerStart,

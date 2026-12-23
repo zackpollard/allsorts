@@ -1,4 +1,6 @@
+import 'package:client/components/artwork_image.dart';
 import 'package:client/components/avatar.dart';
+import 'package:client/components/backdrop.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
@@ -134,6 +136,33 @@ void main() {
       await ctx.finish();
     });
   }
+
+  testWidgets('the picture behind a page is the same, and as large, at every level', (tester) async {
+    final film = newFilm(
+      3,
+      extra: {
+        'BackdropImageTags': ['b1'],
+      },
+    );
+    final ctx = TestContext(tester, {
+      'GET /Items/Latest': [film],
+      'GET /Items/m3': film,
+    });
+    final pictures = ctx.servePictures();
+    await ctx.start(window: const Size(1920, 1080));
+    await ctx.press([down, select]);
+
+    for (final zoom in [100, 60, 150]) {
+      ctx.services.preferences.zoom.value = zoom;
+      await ctx.settle();
+
+      final picture = find.descendant(of: find.byType(Backdrop), matching: find.byType(ArtworkImage));
+      expect(tester.getRect(picture), rectMoreOrLessEquals(const Rect.fromLTRB(480, 0, 1920, 810), epsilon: 1));
+    }
+    final asked = pictures.requests.where((uri) => uri.path.contains('Backdrop'));
+    expect(asked.map((uri) => uri.queryParameters['fillWidth']).toSet(), {'1520'});
+    await ctx.finish();
+  });
 
   testWidgets('posters are not fetched again for a few points more', (tester) async {
     final film = newFilm(
