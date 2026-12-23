@@ -24,6 +24,7 @@ import 'open_item.dart';
 import 'people_screen.dart';
 import 'remote/control_screen.dart';
 import 'remote/group_panel.dart';
+import 'requests/discover_view.dart';
 import 'screen_corner.dart';
 import 'search_view.dart';
 import 'settings/settings_view.dart';
@@ -79,11 +80,14 @@ class HomeShell extends StatelessWidget {
 }
 
 class _Tab {
-  const _Tab({required this.id, required this.label, required this.builder, this.icon});
+  const _Tab({required this.id, required this.label, required this.builder, this.icon, this.count = 0});
 
   final String id;
   final String label;
   final IconData? icon;
+
+  /// How much waits there for this person.
+  final int count;
   final Widget Function(FocusNode node) builder;
 }
 
@@ -99,6 +103,7 @@ class _Tabs extends StatefulWidget {
 class _TabsState extends State<_Tabs> {
   /// Where you start.
   static const _homeId = 'home';
+  static const _discoverId = 'discover';
 
   final _navigation = FocusNode();
   final _content = PageNode();
@@ -106,6 +111,7 @@ class _TabsState extends State<_Tabs> {
   late int _index = _homeIndex;
   late int _highlighted = _index;
   Timer? _change;
+  late final Timer _count;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
   late final List<void Function()> _stops;
@@ -127,6 +133,14 @@ class _TabsState extends State<_Tabs> {
       builder: (node) => HomeView(views: widget.views, focusNode: node),
     ),
     for (final view in widget.views) _Tab(id: view.id!, label: view.name ?? '', builder: (node) => tabFor(view, node)),
+    // It also stays while the service is away, because one that comes and goes would move the others.
+    if (SeerrState.connected.contains(_session.seerr.state.value))
+      _Tab(
+        id: _discoverId,
+        label: t('discover'),
+        count: _session.requests.waiting.value,
+        builder: (node) => DiscoverView(focusNode: node),
+      ),
     _Tab(
       id: 'favorites',
       label: t('favorites'),
@@ -141,10 +155,14 @@ class _TabsState extends State<_Tabs> {
     ),
   ];
 
-  /// Libraries can appear, move and disappear. The open one stays open for as long as it is there.
   @override
   void didUpdateWidget(_Tabs old) {
     super.didUpdateWidget(old);
+    _renewTabs();
+  }
+
+  /// Tabs can appear, move and disappear. The open one stays open for as long as it is there.
+  void _renewTabs() {
     final (open, highlighted) = (_tabs[_index].id, _tabs[_highlighted].id);
     _tabs = _newTabs();
     final hadFocus = _content.hasFocus;
@@ -162,19 +180,30 @@ class _TabsState extends State<_Tabs> {
     _stops = [
       _session.syncPlay.group.listen((_) => setState(() {})),
       _session.devices.current.listen((_) => setState(() {})),
+      _session.requests.waiting.listen((_) => setState(_renewTabs)),
+      _session.seerr.state.listen((_) {
+        setState(_renewTabs);
+        _countWaiting();
+      }),
     ];
+    _countWaiting();
+    _count = Timer.periodic(waitingLife, (_) => ModalRoute.of(context)?.isCurrent ?? false ? _countWaiting() : null);
     _places = _session.places.stream.listen(
       (place) => _open(switch (place) {
         Place.search => 0,
         Place.home => _homeIndex,
+        Place.discover => _indexOf(_discoverId),
         Place.settings => _tabs.length - 1,
       }),
     );
   }
 
+  void _countWaiting() => unawaited(_session.requests.countWaiting());
+
   @override
   void dispose() {
     unawaited(_places.cancel());
+    _count.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -221,8 +250,12 @@ class _TabsState extends State<_Tabs> {
       ),
   ];
 
-  /// Goes to the content, or only to the [isTop] of the page.
+  /// Goes to the content, or only to the [isTop] of the page. Nowhere for a tab that is not there.
   void _open(int index, {bool isTop = false}) {
+    if (index < 0) {
+      return;
+    }
+
     _change?.cancel();
     setState(() => _index = _highlighted = index);
     WidgetsBinding.instance.addPostFrameCallback((_) => (isTop ? _content.top : _content).requestFocus());
@@ -290,6 +323,7 @@ class _TabsState extends State<_Tabs> {
                         RowAction(
                           label: tab.label,
                           icon: tab.icon,
+                          count: tab.count,
                           isIconOnly: tab.icon != null,
                           isOn: index == _index,
                           onSelect: () => _open(index),

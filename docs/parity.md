@@ -58,7 +58,7 @@ The official app has none of this. It needs Seerr beside the server.
 | --- | --- |
 | Finding and requesting films and series that the library does not have | Yes |
 | Choosing seasons, taking a request back | Yes |
-| Discover, with the rows set up in Seerr | Not yet |
+| Discover, with the rows set up in Seerr | Yes |
 | Approving and declining requests | Not yet |
 | Reporting problems, choosing server and quality | No, in the browser |
 

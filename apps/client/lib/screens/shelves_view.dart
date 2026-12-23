@@ -66,7 +66,9 @@ class ShelvesView extends StatefulWidget {
 
 class _ShelvesViewState extends State<ShelvesView> {
   late Timer _again;
-  bool _hasFocus = false;
+
+  /// What takes the place of something with the remote has it from the start, and is not told.
+  late bool _hasFocus = widget.focusNode?.hasFocus ?? false;
 
   @override
   void initState() {
@@ -276,7 +278,7 @@ class _ShelfViewState extends State<_ShelfView> {
     items: items,
     failure: items == null && failure != null ? describeError(failure) : null,
     onRetry: _onRetry,
-    caption: (item) => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
+    caption: _caption,
     shape: shapeOf(widget.shelf),
     focusNode: widget.focusNode,
     isAutofocused: widget.isAutofocused,
@@ -294,6 +296,15 @@ class _ShelfViewState extends State<_ShelfView> {
       null => null,
     },
   );
+
+  Caption _caption(BaseItemDto item) {
+    final discover = SessionScope.of(context).discover;
+    return switch (widget.shelf.kind) {
+      ShelfKind.waitingRequests => captionWaiting(item, discover.waitingFor(item)!),
+      ShelfKind.ownRequests => captionOwn(item, discover.ownFor(item)!),
+      _ => item.isOutside ? captionOutside(_requests, item) : captionAnywhere(item),
+    };
+  }
 
   /// Null where the row has everything already.
   VoidCallback? get _showAll {

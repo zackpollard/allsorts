@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
+import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/load_view.dart';
 import '../../components/outside_gate.dart';
@@ -25,6 +26,17 @@ void openRequestsPage(BuildContext context) => unawaited(
   SessionScope.of(context).seerr.state.value == SeerrState.ageLimited
       ? tell(context, title: t('requests_age_limit'), detail: t('requests_age_limit_detail'))
       : Navigator.of(context).push(screenRoute<void>(const RequestsPage())),
+);
+
+/// Stands where something from outside could not be loaded.
+Widget explainOutside(BuildContext context, Object error, VoidCallback retry, {FocusNode? focusNode}) => ErrorPanel.of(
+  error,
+  focusNode: focusNode,
+  onRetry: retry,
+  otherActions: [
+    if (error case SeerrRefused(reason: Refusal.signedOut))
+      RowAction(label: t('sign_in_again'), onSelect: () => openRequestsPage(context)),
+  ],
 );
 
 /// What stands on the page. The first of the [rows] is what most would do now.
@@ -105,7 +117,14 @@ class _RequestsPageState extends State<RequestsPage> {
     final connected = t('requests_connected', {'name': _name, 'address': _describeAddress(url)});
     try {
       await _seerr.refreshPerson();
-      return (detail: null, text: [connected, ...await _describeRights()].join('\n'), rows: [_leaveRow]);
+      return (
+        detail: null,
+        text: [connected, t('requests_where'), ...await _describeRights()].join('\n'),
+        rows: [
+          SettingRow(label: t('open_discover'), icon: AppIcons.look, onSelect: (_) => _openDiscover()),
+          _leaveRow,
+        ],
+      );
     } on Exception catch (error) {
       logger.debug('Requests do not answer: $error');
       return (
@@ -118,6 +137,11 @@ class _RequestsPageState extends State<RequestsPage> {
         ],
       );
     }
+  }
+
+  void _openDiscover() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _session.places.add(Place.discover);
   }
 
   Future<List<String>> _describeRights() async {

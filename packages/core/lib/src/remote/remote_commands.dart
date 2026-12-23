@@ -19,7 +19,7 @@ import '../retry.dart';
 enum RemoteButton { up, down, left, right, select, back, channelUp, channelDown }
 
 /// The parts of the app that others can ask for by name.
-enum Place { home, search, settings }
+enum Place { home, search, discover, settings }
 
 class RemoteMessage {
   const RemoteMessage({required this.text, this.title, this.duration});

@@ -21,13 +21,26 @@ double _shelvesTop(BuildContext context) =>
 
 /// Rows with the highlighted item described above them.
 class ShelvesWithHeading extends StatefulWidget {
-  const ShelvesWithHeading({super.key, required this.shelves, required this.focusNode, this.wideArtwork});
+  const ShelvesWithHeading({
+    super.key,
+    required this.shelves,
+    required this.focusNode,
+    this.wideArtwork,
+    this.emptyMessage,
+    this.isLazy = false,
+  });
 
   final Shelves shelves;
   final FocusNode focusNode;
 
   /// Picks another picture for wide cards.
   final ArtworkPicker? wideArtwork;
+
+  /// See [ShelvesView.emptyMessage].
+  final String? emptyMessage;
+
+  /// See [ShelvesView.isLazy].
+  final bool isLazy;
 
   @override
   State<ShelvesWithHeading> createState() => _ShelvesWithHeadingState();
@@ -50,7 +63,13 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           widget.shelves.visible,
           builder: (context, shelves) => ValueListenableBuilder(
             valueListenable: _highlighted,
-            builder: (context, item, _) => _Highlight(item: item ?? shelves?.firstOrNull?.items.value?.firstOrNull),
+            builder: (context, item, _) => switch (shelves?.firstOrNull) {
+              final Shelf first when item == null => Observe(
+                first.items,
+                builder: (context, items) => _Highlight(item: items?.firstOrNull),
+              ),
+              _ => _Highlight(item: item),
+            },
           ),
         ),
       ),
@@ -63,6 +82,8 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           shelves: widget.shelves,
           focusNode: widget.focusNode,
           wideArtwork: widget.wideArtwork,
+          emptyMessage: widget.emptyMessage,
+          isLazy: widget.isLazy,
           onHighlight: (item) => _highlighted.value = item,
         ),
       ),

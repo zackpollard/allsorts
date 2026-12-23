@@ -624,6 +624,16 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** with image caching on and off in Seerr, look at what the device asks for. Take the internet away from the device.
 
+### REQ-12: looking around
+
+- Whoever is connected has a page "Discover" beside the libraries. It stays while Seerr is away and while someone is signed out, and then says so and leads to signing in, because a page that comes and goes would move the others.
+- First comes what waits for approval, for those who may decide and only while there is something. Then what this person requested: what arrived in the last 14 days, what is on its way, approved or waiting, what was declined in the last 14 days, and what could not be passed on. Then the rows that whoever runs Seerr set up, in their order and under their names.
+- A row that is slow or fails holds up no other. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
+- Titles that the library has keep their place, have a sign that says so, and open the ordinary page. When Seerr is set to hide them, or what is requested, they are left out.
+- Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used.
+
+**Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once.
+
 ## Photos and books
 
 ### PHO-1: looking at photos

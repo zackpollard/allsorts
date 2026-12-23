@@ -140,7 +140,7 @@ void main() {
   testWidgets('is asked for when everything else is there', (tester) async {
     final similar = Completer<Object?>();
     final ctx = await _open(tester, _film, answers: {'GET /Items/m1/Similar': similar});
-    expect(ctx.askedSeerr, isEmpty);
+    expect(ctx.askedSeerr, isNot(contains('GET /movie/11')));
 
     similar.complete(newPage(const []));
     await ctx.settle();

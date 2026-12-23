@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight.dart';
@@ -14,6 +15,7 @@ class RowAction {
     required this.onSelect,
     this.icon,
     this.picture,
+    this.count = 0,
     this.isOn = false,
     this.isIconOnly = false,
     this.summons,
@@ -24,6 +26,9 @@ class RowAction {
 
   /// Shown instead of an icon.
   final Widget? picture;
+
+  /// How much waits behind it. Nothing is said about none.
+  final int count;
   final VoidCallback onSelect;
 
   /// Marks a choice that is in force, such as the open library.
@@ -243,7 +248,7 @@ class _Button extends StatelessWidget {
     return Semantics(
       button: true,
       selected: action.isOn,
-      label: action.label,
+      label: [action.label, if (action.count > 0) formatNumber(action.count)].join(' '),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: action.isIconOnly ? 13 : 20, vertical: 11),
         decoration: BoxDecoration(
@@ -259,6 +264,7 @@ class _Button extends StatelessWidget {
             else if (action.icon case final IconData icon)
               Icon(icon, size: 22, color: color),
             if (!action.isIconOnly) Text(action.label, style: TextStyles.label.copyWith(color: color)),
+            if (action.count > 0) Text(formatNumber(action.count), style: TextStyles.label.copyWith(color: color)),
           ],
         ),
       ),

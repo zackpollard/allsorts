@@ -177,12 +177,35 @@ String describeSeason(Standing standing) => switch (standing) {
 };
 
 /// Below a card: how it stands with it, and the year.
-Caption captionOutside(Requests requests, BaseItemDto item) {
-  final name = item.name ?? '';
-  if (name.isEmpty) {
-    return (title: t('title_unknown'), detail: null);
-  }
+Caption captionOutside(Requests requests, BaseItemDto item) =>
+    _caption(item, [?describeProgress(requests.reportOf(item).standing), ?item.years]);
 
-  final facts = [?describeProgress(requests.reportOf(item).standing), ?item.years];
-  return (title: name, detail: facts.isEmpty ? null : facts.join(' · '));
+/// The same for what someone asked for, which can have an end.
+Caption captionOwn(BaseItemDto item, RequestEntry entry) => _caption(item, [
+  ?switch (entry.standing) {
+    Standing.there => t('arrived'),
+    Standing.declined => t('declined'),
+    Standing.failed => t('not_passed_on'),
+    final standing => describeProgress(standing),
+  },
+  if (entry.request.is4k) t('in_4k') else ?item.years,
+]);
+
+/// Who would like it, for whoever decides.
+Caption captionWaiting(BaseItemDto item, RequestEntry entry) {
+  final TitleRequest(:askerName, :seasons, :is4k) = entry.request;
+  return _caption(item, [
+    askerName,
+    if (seasons.isNotEmpty) plural('season_count', seasons.length),
+    if (is4k) t('in_4k'),
+  ]);
 }
+
+/// One that is only known by its number has no name.
+Caption _caption(BaseItemDto item, List<String> facts) => (
+  title: switch (item.name) {
+    final String name when name.isNotEmpty => name,
+    _ => t('title_unknown'),
+  },
+  detail: facts.isEmpty ? null : facts.join(' · '),
+);

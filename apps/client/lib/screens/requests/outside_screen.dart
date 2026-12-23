@@ -162,26 +162,17 @@ class _OutsideScreenState extends State<OutsideScreen> {
           ? LoadView(
               load: _loadPerson,
               reloadOn: _reload,
-              onFailure: _explain,
+              onFailure: explainOutside,
               builder: (_, person) => _isMakingWay ? const LoadingPanel() : _buildPerson(person),
             )
           : LoadView(
               load: _loadTitle,
               reloadOn: _reload,
               interval: titleRefresh,
-              onFailure: _explain,
+              onFailure: explainOutside,
               builder: (_, facts) => _isMakingWay ? const LoadingPanel() : _buildTitle(facts),
             ),
     ),
-  );
-
-  Widget _explain(BuildContext context, Object error, VoidCallback retry) => ErrorPanel.of(
-    error,
-    onRetry: retry,
-    otherActions: [
-      if (error case SeerrRefused(reason: Refusal.signedOut))
-        RowAction(label: t('sign_in_again'), onSelect: () => openRequestsPage(context)),
-    ],
   );
 
   Widget _buildPerson(BaseItemDto person) => MissingAround(

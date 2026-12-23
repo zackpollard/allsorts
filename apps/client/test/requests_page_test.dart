@@ -15,6 +15,7 @@ import 'seerr_server.dart';
 
 const _public = 'GET /api/v1/settings/public';
 const _elsewhere = 'http://films.example.org:5055';
+const _where = "You'll find it as Discover in the bar at the top, and at the end of every search.";
 
 /// The service, but only at [host].
 Object? Function(ApiRequest) _onlyAt(String host) =>
@@ -51,8 +52,8 @@ void main() {
 
     await ctx.press([select]);
 
-    expect(ctx.text, 'Connected as Zed, at server:5055.');
-    expect(ctx.isHighlighted('Disconnect'), isTrue);
+    expect(ctx.text, 'Connected as Zed, at server:5055.\n$_where');
+    expect(ctx.isHighlighted('Open Discover'), isTrue);
     expect(ctx.services.requestsStore.cookieOf('s1/u1', url: Uri.parse(seerrAddress)), 'session');
     await ctx.finish();
   });
@@ -77,7 +78,7 @@ void main() {
     }
     await ctx.enter('films.example.org');
 
-    expect(ctx.text, 'Connected as Zed, at films.example.org:5055.');
+    expect(ctx.text, 'Connected as Zed, at films.example.org:5055.\n$_where');
     expect('${ctx.session.seerr.address}', _elsewhere);
     await ctx.finish();
   });
@@ -181,7 +182,7 @@ void main() {
         },
       );
 
-      expect(ctx.text?.split('\n').skip(1), ['3 of 5 film requests left, counted over 7 days.', '1 of 1 season left.']);
+      expect(ctx.text?.split('\n').skip(2), ['3 of 5 film requests left, counted over 7 days.', '1 of 1 season left.']);
       await ctx.shoot('requests-limits');
       await ctx.finish();
     });
@@ -240,14 +241,14 @@ void main() {
       }
       await ctx.enter('films.example.org');
 
-      expect(ctx.text, 'Connected as Zed, at films.example.org:5055.');
-      expect(ctx.isHighlighted('Disconnect'), isTrue);
+      expect(ctx.text, 'Connected as Zed, at films.example.org:5055.\n$_where');
+      expect(ctx.isHighlighted('Open Discover'), isTrue);
       await ctx.finish();
     });
 
     testWidgets('leaving asks first, and forgets the address when nobody else is here', (tester) async {
       final ctx = await start(tester);
-      await ctx.press([select]);
+      await ctx.choose('Disconnect');
       expect(find.text('Disconnect requests?'), findsOneWidget);
       expect(find.text('For everyone on this TV'), findsNothing);
       await ctx.press([select]);
@@ -263,7 +264,7 @@ void main() {
 
     testWidgets('one of several leaves alone', (tester) async {
       final ctx = await start(tester, hasOthers: true);
-      await ctx.press([select, right]);
+      await ctx.press([down, select, right]);
       expect(ctx.isHighlighted('Only for Zed'), isTrue);
       await ctx.shoot('requests-leaving');
 
@@ -278,7 +279,7 @@ void main() {
     testWidgets('or everyone does', (tester) async {
       final ctx = await start(tester, hasOthers: true);
 
-      await ctx.press([select, right, right, select]);
+      await ctx.press([down, select, right, right, select]);
 
       expect(ctx.session.seerr.address, isNull);
       expect(ctx.isHighlighted('Seerr'), isTrue);
@@ -301,7 +302,7 @@ void main() {
       await ctx.press([select]);
       await ctx.enter('right');
 
-      expect(ctx.text, 'Connected as Zed, at server:5055.');
+      expect(ctx.text, 'Connected as Zed, at server:5055.\n$_where');
       await ctx.finish();
     });
 

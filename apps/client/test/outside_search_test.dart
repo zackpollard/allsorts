@@ -152,7 +152,7 @@ void main() {
 
     expect(find.text("Can't reach your server"), findsOneWidget);
     expect(titles(tester), isEmpty);
-    expect(ctx.askedSeerr, isEmpty);
+    expect(ctx.askedSeerr, isNot(contains('GET /search')));
 
     ctx.server.answers.addAll(_newAnswers(found: [newFilm(1)]));
     await ctx.press([..._toResults, select]);
@@ -220,7 +220,9 @@ void main() {
 
         expect(find.text('Requests'), findsOneWidget);
         expect(find.text(detail), findsOneWidget);
-        expect(ctx.askedSeerr.where((call) => call != 'POST /auth/logout'), isEmpty);
+        // The bar has to know whether something waits for them.
+        final isOn = isConnected && policy.isEmpty;
+        expect(ctx.askedSeerr.where((call) => call != 'POST /auth/logout'), isOn ? isNotEmpty : isEmpty);
         await ctx.finish();
       });
     }

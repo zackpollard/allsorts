@@ -248,6 +248,9 @@ class Session {
     logger: _services.logger,
   );
 
+  /// The rows of the page for looking around there. Kept so that they are still there when someone comes back to them.
+  late final discover = Discover(connection: seerr, requests: requests, now: _services.now, logger: _services.logger);
+
   /// What the server says without being asked. Open while the app is in view.
   late final events = ServerEvents(client: client, connector: _services.socketConnector, logger: _services.logger);
 

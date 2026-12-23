@@ -1,0 +1,278 @@
+import 'dart:async';
+
+import 'package:client/components/button_row.dart';
+import 'package:client/components/item_heading.dart';
+import 'package:client/components/spinner.dart';
+import 'package:client/screens/home_view.dart';
+import 'package:client/screens/requests/discover_view.dart';
+import 'package:client/screens/requests/outside_list.dart';
+import 'package:client/screens/requests/outside_screen.dart';
+import 'package:client/screens/settings/requests_page.dart';
+import 'package:client/theme.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'discover_server.dart';
+import 'harness.dart';
+import 'home_view_test.dart' show highlighted, titles;
+import 'seerr_server.dart';
+
+const _rows = 'GET /api/v1/settings/discover';
+
+extension on TestContext {
+  /// What is in the bar behind the menus, with the number that waits.
+  List<String> get tabs => [
+    for (final RowAction(:label, :count) in tester.widget<ButtonRow>(find.byType(ButtonRow).last).actions)
+      count > 0 ? '$label $count' : label,
+  ].skip(1).toList();
+
+  /// Someone is there, so the screensaver is not.
+  Future<void> stay(Duration time) async {
+    for (var i = 0; i < 4; i++) {
+      await press([down]);
+      await settle(time ~/ 4);
+    }
+  }
+
+  void limit() => session.profile.user.value = UserDto.of(
+    id: 'u1',
+    name: 'Zed',
+    policy: const UserPolicy({'MaxParentalRating': 9}),
+  );
+}
+
+void main() {
+  group('the tab', () {
+    testWidgets('is not there without the service', (tester) async {
+      final ctx = TestContext(tester, DiscoverServer([Wish(1)]).answers);
+
+      await ctx.start();
+
+      expect(ctx.tabs, ['Search', 'Home', 'Films', 'Favourites', 'Settings']);
+      expect(ctx.askedSeerr, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('comes after the libraries when they connect, and says how much waits', (tester) async {
+      final ctx = TestContext(tester, DiscoverServer([Wish(1), Wish(2)]).answers);
+      await ctx.start();
+
+      await ctx.session.seerr.connect(Uri.parse(seerrAddress));
+      await ctx.settle();
+
+      expect(ctx.tabs, ['Search', 'Home', 'Films', 'Discover 2', 'Favourites', 'Settings']);
+      await ctx.finish();
+    });
+
+    testWidgets('says nothing of what waits to someone who does not decide', (tester) async {
+      final ctx = await startWith(tester, DiscoverServer([Wish(1)], permissions: 32));
+
+      expect(ctx.tabs, contains('Discover'));
+      expect(ctx.askedSeerr, isNot(contains('GET /request/count')));
+      await ctx.finish();
+    });
+
+    testWidgets('asks again after a while, but not behind another page', (tester) async {
+      final server = DiscoverServer([Wish(1)]);
+      final ctx = await startWith(tester, server);
+      server.wishes.single.status = 2;
+      openRequestsPage(tester.element(find.byType(HomeView)));
+      await ctx.settle();
+      final asked = ctx.askedSeerr.length;
+
+      await ctx.stay(waitingLife);
+      expect(ctx.askedSeerr, hasLength(asked));
+      await ctx.back();
+      await ctx.stay(waitingLife);
+
+      expect(ctx.tabs, contains('Discover'));
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the highlight in the bar where it is when the number changes', (tester) async {
+      final server = DiscoverServer([Wish(1), Wish(2)]);
+      final ctx = await openDiscover(tester, server);
+      await ctx.press([up, right, right]);
+
+      server.wishes.first.status = 2;
+      await ctx.session.requests.countWaiting();
+      await ctx.settle();
+      await ctx.press([left, left, left]);
+
+      expect(ctx.tabs, contains('Discover 1'));
+      expect(ctx.isHighlighted('Films'), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('goes with an age limit, and home takes its place', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]));
+      expect(find.byType(DiscoverView), findsOneWidget);
+
+      ctx.limit();
+      await ctx.settle();
+
+      expect(ctx.tabs, ['Search', 'Home', 'Films', 'Favourites', 'Settings']);
+      expect(find.byType(DiscoverView), findsNothing);
+      expect(highlighted(tester), 'Film 1');
+      await ctx.finish();
+    });
+
+    testWidgets('opens from the page for connecting', (tester) async {
+      final ctx = await startWith(tester, DiscoverServer(const []));
+      openRequestsPage(tester.element(find.byType(HomeView)));
+      await ctx.settle();
+      expect(ctx.isHighlighted('Open Discover'), isTrue);
+
+      await ctx.press([select]);
+
+      expect(find.byType(RequestsPage), findsNothing);
+      expect(highlighted(tester), 'Outside 500');
+      await ctx.finish();
+    });
+
+    testWidgets('that is not there cannot be opened', (tester) async {
+      final ctx = TestContext(tester, defaultAnswers);
+      await ctx.start();
+
+      ctx.session.places.add(Place.discover);
+      await ctx.settle();
+
+      expect(find.byType(HomeView), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await ctx.finish();
+    });
+  });
+
+  group('the page', () {
+    testWidgets('has what waits first, what they asked for, and the rows of the server', (tester) async {
+      final ctx = await openDiscover(
+        tester,
+        DiscoverServer([
+          Wish(1),
+          Wish(2, askerId: 3, seasons: [1, 2]),
+          Wish(3, askerId: 1, status: 5),
+          Wish(4, askerId: 1, status: 3),
+          Wish(5, askerId: 1, status: 2, is4k: true),
+        ]),
+      );
+
+      expect(titles(tester).take(2), ['Waiting for approval', 'Your requests']);
+      expect(highlighted(tester), 'Wish 1');
+      expect(find.text('Ann 2'), findsOneWidget);
+      expect(find.text('Ann 3 · 2 seasons'), findsOneWidget);
+      expect(find.text('Arrived · 2010'), findsOneWidget);
+      expect(find.text('Declined · 2010'), findsOneWidget);
+      expect(find.text('Requested · In 4K'), findsOneWidget);
+      await ctx.shoot('discover');
+
+      await ctx.press([down, down]);
+      expect(titles(tester), ['Trending', 'Film genres']);
+      await ctx.press([down]);
+      expect(ctx.isHighlighted('Action'), isTrue);
+      await ctx.press([select]);
+      expect(find.byType(OutsideListScreen), findsOneWidget);
+      expect(highlighted(tester), 'Outside 900');
+      await ctx.finish();
+    });
+
+    testWidgets('describes the first title before the remote gets there', (tester) async {
+      final ctx = await startWith(tester, DiscoverServer([Wish(1)]));
+
+      // Resting on the tab opens it.
+      await ctx.press([up, right, right]);
+
+      expect(ctx.isHighlighted('Discover'), isTrue);
+      expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, 'Wish 1');
+      await ctx.finish();
+    });
+
+    testWidgets('is still there on coming back, and so is the highlight', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]));
+      await ctx.press([down, right, right, select]);
+      expect(find.byType(OutsideScreen), findsOneWidget);
+
+      await ctx.back();
+
+      expect(highlighted(tester), 'Outside 502');
+      await ctx.finish();
+    });
+
+    testWidgets('has the rows of the server while what waits is still on its way', (tester) async {
+      final held = Completer<Object?>();
+      final ctx = await openDiscover(tester, DiscoverServer([Wish(1)]), answers: {'GET /api/v1/request': held});
+
+      expect(titles(tester).take(2), ['Waiting for approval', 'Trending']);
+      expect(find.text('Outside 500'), findsWidgets);
+      await ctx.press([down]);
+      expect(highlighted(tester), 'Outside 500');
+      held.complete(null);
+      await ctx.finish();
+    });
+
+    testWidgets('says that there is nothing, and still lets the remote out', (tester) async {
+      final ctx = await openDiscover(tester, DiscoverServer(const [], rows: const []));
+      final message = tester.widget<Text>(find.text('Nothing here yet. Search for a film or series to request it.'));
+      expect(message.style?.color, Palette.text, reason: 'It shows that the remote is there');
+      await ctx.shoot('discover-empty');
+
+      await ctx.press([up, left, select]);
+
+      expect(find.text('100 items'), findsNothing);
+      expect(find.byType(DiscoverView), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('says that the service is away, and comes by itself once it is back', (tester) async {
+      final server = DiscoverServer(const []);
+      final ctx = await openDiscover(tester, server, answers: {_rows: const ServerUnreachable('silent')});
+      expect(find.text("Can't reach the service for requests"), findsOneWidget);
+      expect(ctx.isHighlighted('Try again'), isTrue);
+
+      ctx.server.answers[_rows] = server.answers[_rows];
+      await ctx.settle(retryDelay * 2);
+
+      expect(highlighted(tester), 'Outside 500');
+      await ctx.finish();
+    });
+
+    testWidgets('leads someone who was signed out to signing in, and is there afterwards', (tester) async {
+      final server = DiscoverServer(const []);
+      final ctx = await openDiscover(
+        tester,
+        server,
+        answers: {
+          'GET /QuickConnect/Enabled': false,
+          'GET /api/v1/auth/me': const ApiResponse(403, {'status': 403, 'error': 'Not signed in'}),
+          'POST /api/v1/auth/jellyfin': ApiResponse(200, newSeerrPerson(), null, const {'connect.sid': 'next'}),
+        },
+      );
+      expect(ctx.tabs, contains('Discover'));
+      expect(find.text('Sign in again under Settings, Requests'), findsOneWidget);
+      await ctx.shoot('discover-signed-out');
+
+      ctx.server.answers['GET /api/v1/auth/me'] = newSeerrPerson();
+      await ctx.press([right, select]);
+      await ctx.press([select]);
+      await ctx.enter('right');
+      await ctx.back();
+
+      expect(highlighted(tester), 'Outside 500');
+      await ctx.finish();
+    });
+
+    testWidgets('shows a spinner while it asks, and holds the remote', (tester) async {
+      final held = Completer<Object?>();
+      final server = DiscoverServer(const []);
+      final ctx = await openDiscover(tester, server, answers: {_rows: held});
+      expect(find.byType(Spinner), findsOneWidget);
+
+      held.complete(server.answers[_rows]);
+      await ctx.settle();
+
+      expect(highlighted(tester), 'Outside 500');
+      await ctx.finish();
+    });
+  });
+}

@@ -181,7 +181,7 @@ void main() {
     await ctx.connectSeerr();
     await ctx.start();
     await ctx.openPage(const BaseItemDto(_series));
-    expect(ctx.askedSeerr, isEmpty);
+    expect(ctx.askedSeerr, isNot(contains('GET /tv/12')));
 
     ctx.server.answers['GET /Shows/series/Seasons'] = _ownSeries['GET /Shows/series/Seasons'];
     await tester.pump(retryDelay);
