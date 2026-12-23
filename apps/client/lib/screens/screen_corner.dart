@@ -83,8 +83,8 @@ class _ScreenCornerState extends State<ScreenCorner> {
   bool _hasFocus = false;
   bool _isOnPerson = false;
 
-  /// Whether the top of the screen has scrolled away, and the corner with it.
-  bool _isGone = false;
+  /// The list that has scrolled under the corner and taken it along. Null while the corner is there.
+  BuildContext? _over;
 
   bool get _hasSong => _music?.song.value != null;
 
@@ -145,20 +145,42 @@ class _ScreenCornerState extends State<ScreenCorner> {
       // Whoever holds the key to get to the top of a list wants to stop there.
       press.key == RemoteKey.up && !press.isRepeat && !_hasFocus && _enter();
 
-  /// Only what gets under the corner takes it along. Below a row that stays in place, the corner stays as well.
-  bool _onScroll(ScrollUpdateNotification notification) {
-    if (notification.depth > 0 || notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-
-    final view = notification.context?.findRenderObject() as RenderBox?;
-    final top = view?.localToGlobal(Offset.zero, ancestor: context.findRenderObject()).dy ?? double.infinity;
-    final isGone = top < ScreenCorner._top + Sizes.corner && notification.metrics.extentBefore > ScreenCorner._top;
-    if (isGone != _isGone) {
-      setState(() => _isGone = isGone);
+  /// A list also gets elsewhere without scrolling: when what is above changes, or another list takes its place.
+  bool _onNotification(Notification notification) {
+    switch (notification) {
+      case ScrollUpdateNotification(depth: 0, :final metrics, :final BuildContext context) ||
+          ScrollMetricsNotification(depth: 0, :final metrics, :final context):
+        _place(context, metrics);
     }
     return false;
   }
+
+  /// Only what gets under the corner takes it along. Below a row that stays in place, the corner stays as well.
+  void _place(BuildContext list, ScrollMetrics metrics) {
+    if (!mounted || !list.mounted || metrics.axis != Axis.vertical) {
+      return;
+    }
+
+    final view = list.findRenderObject()! as RenderBox;
+    final top = view.localToGlobal(Offset.zero, ancestor: context.findRenderObject()).dy;
+    final isUnder = top < ScreenCorner._top + Sizes.corner && metrics.extentBefore > ScreenCorner._top;
+    // One beside it says nothing about the one that is under the corner.
+    if (isUnder ? _over == list : _over != list) {
+      return;
+    }
+
+    setState(() => _over = isUnder ? list : null);
+    _watch();
+  }
+
+  /// A list that goes away tells nobody.
+  void _watch() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || _over == null) {
+      return;
+    }
+
+    _over!.mounted ? _watch() : setState(() => _over = null);
+  });
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
@@ -195,8 +217,8 @@ class _ScreenCornerState extends State<ScreenCorner> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          NotificationListener<ScrollUpdateNotification>(
-            onNotification: _onScroll,
+          NotificationListener(
+            onNotification: _onNotification,
             child: RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
           ),
           PositionedDirectional(
@@ -204,7 +226,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
             end: Sizes.gutter - 16,
             child: AnimatedOpacity(
               key: const ValueKey('corner'),
-              opacity: _isGone && !_hasFocus ? 0 : 1,
+              opacity: _over != null && !_hasFocus ? 0 : 1,
               duration: scrollDuration,
               child: RemoteArea(
                 focusNode: _node,

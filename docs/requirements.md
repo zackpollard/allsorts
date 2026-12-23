@@ -311,7 +311,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### MUS-1: music goes on while someone does something else
 
-- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, a photo or a book, and can be reached with the arrow keys.
+- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, a photo or a book, and can be reached with the arrow keys. On a page that scrolls under it, it goes with the top of the page and comes back with it.
 - The keys for play, pause, stop, next and previous work on every screen while music plays, also in photos and books, where they otherwise turn pages and run the slideshow. On a list they start what is highlighted only while nothing plays. The keys for forward and rewind go as far as PLY-1 says.
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why, on whatever screen someone is, and the sign shows it. While the server is only out of reach, it waits.
@@ -355,7 +355,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-1: switch between people
 
-- Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. It is only missing where something fills the screen: over a photo, a book, a video and the music.
+- Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. It is only missing where something fills the screen: over a photo, a book, a video and the music. On a page that scrolls under it, it goes with the top of the page and comes back with it.
 - Over a video it is in "More". The video waits while someone enters a PIN, unless others are watching along.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
@@ -429,7 +429,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - It counts for everything that plays or is read: videos, channels, recordings, music, audiobooks, books and comics. The place in a book stays where it was, too.
 - Switched on in the middle, it counts for the whole title: what the server noted since it was opened is taken back, down to the day it was last played. That goes for a title that waits as well, such as one that was paused when the app went out of sight, or during an outage. What was noted of a title that is over stays. Of a film in several versions that is not possible, because the server gives the marks of one only. There, what was noted until then stays. Switched off in the middle, it is noted from there on, from the place it is at.
 - This client agrees with it. Tracks chosen meanwhile go for what follows (PLY-4) but are not kept for the series, and the pages behind the video do not move on to the next episode (PLY-3). What this device learned about a file is kept, such as that it cannot play it: that belongs to the TV and names nobody. A favourite, a mark or a playlist that someone sets by hand is still set.
-- A sign, an eye with a line through it, stands beside the clock in the top bar, beside the picture of the person elsewhere, with the controls of a video, with the song and in the bar of a book.
+- A sign, an eye with a line through it, stands beside the clock in the top bar, beside the picture of the person elsewhere (and, like that, gone while a page is scrolled under it), with the controls of a video, with the song and in the bar of a book.
 - It is for this person on this device, and is not stored. It ends when the app starts again, when the person changes, and when the app comes back into view after ten minutes, unless something was left halfway in it. So nobody loses their place for weeks.
 - People with an age limit do not get it.
 - For whoever builds it: a report of any kind makes the server note a title. Without reports it ends a conversion after a minute, a paused one as well. `POST /Sessions/Playing/Ping` with the `playSessionId` every ten seconds keeps it going. At the end, `POST /Sessions/Playing/Stopped` with only `PlaySessionId`, `LiveStreamId` and `Failed`, and no item, ends the conversion and gives back the tuner. A file that the player reads by itself needs neither. To take back what was noted, send a stop with the item and `Failed` but without the play session, so that the stream goes on, then the marks the title had before (`POST /UserItems/{id}/UserData`). The day can only be emptied with `DELETE /UserPlayedItems/{id}`.
