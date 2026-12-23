@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/requests/outside_screen.dart';
@@ -78,6 +80,23 @@ void main() {
     expect(ctx.choices, ['Details', 'Take back']);
     await ctx.press([select]);
     expect(find.byType(OutsideScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('the words follow as well when the answer comes after the menu has gone', (tester) async {
+    final ctx = await openRow(tester, OutsideServer());
+    final title = ctx.server.answers['GET /api/v1/movie/11']! as Object? Function(ApiRequest);
+    await ctx.hold(select);
+    final isThere = Completer<void>();
+    ctx.server.answers['GET /api/v1/movie/11'] = (ApiRequest request) => isThere.future.then((_) => title(request));
+    await ctx.press([down, select]);
+    expect(find.text('2019'), findsOneWidget);
+
+    isThere.complete();
+    await ctx.settle();
+
+    expect(find.byIcon(AppIcons.schedule), findsOneWidget);
+    expect(find.text('Requested · 2019'), findsOneWidget);
     await ctx.finish();
   });
 

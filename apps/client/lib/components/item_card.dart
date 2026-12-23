@@ -70,14 +70,15 @@ class ItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = item.isProgramme || item.isRecordingNow ? SessionScope.of(context).liveTv.now() : null;
+    final caption = _caption(now);
     return Kept(
       looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, now),
-      builder: () => _card(now),
+      builder: () => _card(caption),
     );
   }
 
-  Widget _card(DateTime? now) {
-    final (:title, :detail) = _caption(now);
+  Widget _card(Caption caption) {
+    final (:title, :detail) = caption;
     return PictureCard(
       size: shape.size,
       title: title,

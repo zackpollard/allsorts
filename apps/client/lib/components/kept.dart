@@ -4,7 +4,8 @@ import 'package:flutter/widgets.dart';
 class Kept extends StatefulWidget {
   const Kept({super.key, required this.looks, required this.builder});
 
-  /// Everything the child is built from that can change, as a record.
+  /// Everything the child is built from that can change, as a record. Of a function that is what it returns, because
+  /// the function itself stays the same one.
   final Object looks;
   final Widget Function() builder;
 
