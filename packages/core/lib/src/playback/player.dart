@@ -1,5 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
+
 /// Something that happened in a player without being asked for.
 sealed class PlayerEvent {
   const PlayerEvent();
@@ -125,8 +127,9 @@ class PlayerTurns {
 
 /// Reads the server's lists of video pieces, and offers the player a list of our own.
 abstract interface class PlaylistRelay {
-  /// Throws [PlayerException].
-  Future<String> read(Uri uri);
+  /// Throws [PlayerException], also when it takes longer than [limit]: a server that still makes the first pieces only
+  /// answers once they are there.
+  Future<String> read(Uri uri, {Duration limit = playlistLimit});
 
   /// The text at an address from a byte on. Null when the server does not hand out parts, or has nothing there.
   /// Throws [PlayerException].

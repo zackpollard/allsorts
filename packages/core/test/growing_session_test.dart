@@ -20,6 +20,9 @@ class FakeRelay implements PlaylistRelay {
   /// Older servers may hand out nothing but the whole list.
   bool canReadRest = true;
   final reads = <String>[];
+
+  /// How long each list was waited for the last time.
+  final limits = <String, Duration>{};
   int bytes = 0;
 
   /// By the names of the pieces. For the others the server does not say.
@@ -27,12 +30,19 @@ class FakeRelay implements PlaylistRelay {
   final weighed = <String>[];
   Completer<void>? holdSizes;
   Completer<void>? holdReads;
+
+  /// The server answers once it has made the first pieces.
+  Completer<void>? holdPieces;
   Future<String> Function()? offered;
 
   @override
-  Future<String> read(Uri uri) async {
+  Future<String> read(Uri uri, {Duration limit = playlistLimit}) async {
     reads.add(uri.pathSegments.last);
+    limits[uri.pathSegments.last] = limit;
     await holdReads?.future;
+    if (!uri.path.endsWith('master.m3u8')) {
+      await holdPieces?.future;
+    }
     if (isDown) {
       throw const PlayerException('down');
     }
@@ -110,45 +120,73 @@ void main() {
     expect(await sut.getPosition(), Duration.zero);
   });
 
-  group('while the player says nothing yet', () {
+  group('while the server makes the first pieces', () {
     late _Context ctx;
     late GrowingSession sut;
+    late Completer<void> made;
     setUp(() {
-      ctx = _Context()..player.holdPrepare = Completer();
-      sut = ctx.session(canPlayerSeek: true);
+      ctx = _Context();
+      made = ctx.relay.holdPieces = Completer();
+      sut = ctx.session();
     });
 
-    test('a server that says no counts at once, because the player goes on asking for a minute', () async {
+    test('one request waits for them, for as long as it takes, and the player asks after that', () async {
+      final preparing = sut.prepare();
+      await pumpEventQueue();
+      expect(ctx.relay.reads, ['master.m3u8', 'live.m3u8']);
+      expect(ctx.relay.limits['live.m3u8'], growingWaitLimit);
+      expect(ctx.player.current.log, isNot(contains('prepare')));
+
+      made.complete();
+      await preparing;
+
+      expect(ctx.relay.reads, ['master.m3u8', 'live.m3u8']);
+      expect(ctx.player.current.log, contains('prepare'));
+    });
+
+    test('a no from the server counts at once', () async {
       ctx.relay.isRefused = true;
+      made.complete();
 
       await expectLater(sut.prepare(), throwsA(isA<StreamRefused>()));
+
+      expect(ctx.player.current.log, isNot(contains('prepare')));
     });
 
-    test('a server that takes long is asked again, in case it says no in the end', () async {
-      final timers = HeldTimers();
+    test('whoever leaves waits for nothing, and the player never asks', () async {
+      final outcome = expectLater(sut.prepare(), throwsA(isA<PlayerException>()));
+      await pumpEventQueue();
+
+      await sut.close();
+      await outcome;
+      made.completeError(const StreamRefused('500'));
+      await pumpEventQueue();
+
+      expect(ctx.relay.reads, ['master.m3u8', 'live.m3u8']);
+      expect(ctx.player.current.log, isNot(contains('prepare')));
+      expect(ctx.player.current.log, contains('close'));
+    });
+
+    test('whoever leaves before the server has said where they are asks for none', () async {
+      final where = ctx.relay.holdReads = Completer();
+      final outcome = expectLater(sut.prepare(), throwsA(isA<PlayerException>()));
+      await pumpEventQueue();
+
+      await sut.close();
+      where.complete();
+      await outcome;
+      await pumpEventQueue();
+
+      expect(ctx.relay.reads, ['master.m3u8']);
+    });
+
+    test('a player may have more luck when no answer comes', () async {
       ctx.relay.isDown = true;
-      Object? outcome;
-      unawaited(timers.run(() => sut.prepare().onError((error, _) => outcome = error)));
+      made.complete();
 
-      await timers.elapse(growingListQuickLifetime);
-      expect(outcome, isNull);
-      ctx.relay
-        ..isDown = false
-        ..isRefused = true;
-      await timers.elapse(growingListQuickLifetime);
+      await sut.prepare();
 
-      expect(outcome, isA<StreamRefused>());
-    });
-
-    test('nobody asks any more once the list is there', () async {
-      final timers = HeldTimers();
-      unawaited(timers.run(sut.prepare));
-      await timers.elapse(Duration.zero);
-      final reads = ctx.relay.reads.length;
-
-      await timers.elapse(growingListQuickLifetime * 5);
-
-      expect(ctx.relay.reads, hasLength(reads));
+      expect(ctx.player.current.log, contains('prepare'));
     });
   });
 

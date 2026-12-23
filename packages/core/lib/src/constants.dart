@@ -160,6 +160,9 @@ const refusedChannelRest = Duration(milliseconds: 1500);
 /// How many times a channel the server says no to is tried the same way. After that it may be how it is sent.
 const refusedChannelTries = 3;
 
+/// How long a list of video pieces may take to come from a server that has it.
+const playlistLimit = Duration(seconds: 10);
+
 /// How often to look how far the server is with a video that is still being made. More often while it catches up.
 const growingListLifetime = Duration(seconds: 10);
 const growingListQuickLifetime = Duration(seconds: 2);

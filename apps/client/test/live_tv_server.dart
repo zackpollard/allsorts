@@ -66,7 +66,7 @@ class FakeRelay implements PlaylistRelay {
   int requests = 0;
 
   @override
-  Future<String> read(Uri uri) async {
+  Future<String> read(Uri uri, {Duration limit = playlistLimit}) async {
     requests++;
     return uri.path.endsWith('master.m3u8')
         ? '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlive.m3u8?x=1\n'

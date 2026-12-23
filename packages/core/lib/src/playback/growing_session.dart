@@ -52,7 +52,8 @@ class GrowingSession implements PlayerSession {
   Future<void> _opening = Future.value();
   bool _isPlaying = false;
   double _speed = 1;
-  bool _isClosed = false;
+  final _closing = Completer<void>();
+  bool get _isClosed => _closing.isCompleted;
   double _volume = 1;
 
   /// Where the player's list starts, and what the player says at its start. Broadcasts have clocks of their own.
@@ -181,30 +182,27 @@ class GrowingSession implements PlayerSession {
       return _openAt(from);
     }
 
-    final opening = _open(_uri, base: Duration.zero);
-    await Future.any([opening, _findRefusal(opening)]);
+    await _open(_uri, base: Duration.zero, after: _findPieces());
     if (from != null) {
       await _waitFor(from);
     }
     _start = canPlayerSeek ? from ?? Duration.zero : null;
   }
 
-  /// Fails as soon as the server says no, and otherwise ends with [opening]. The player of a Samsung TV goes on asking
-  /// for the list for a minute, and does not tell.
-  Future<void> _findRefusal(Future<void> opening) async {
-    var isOpening = true;
-    opening.whenComplete(() => isOpening = false).ignore();
-    while (isOpening) {
-      try {
-        await _relay.read(findPieceList(await _relay.read(_uri), of: _uri));
-        break;
-      } on StreamRefused {
-        rethrow;
-      } on PlayerException {
-        await Future<void>.delayed(growingListQuickLifetime);
+  /// Completes once the server has the first pieces, which is when the player may ask for them. That of a Samsung TV
+  /// goes on asking for a minute after the server said no, and does not tell. And one request has to be enough: of two
+  /// that wait for the same pieces, the server serves the second by starting all over when someone leaves meanwhile.
+  Future<void> _findPieces() async {
+    try {
+      final list = findPieceList(await _relay.read(_uri), of: _uri);
+      if (!_isClosed) {
+        await _relay.read(list, limit: growingWaitLimit);
       }
+    } on StreamRefused {
+      rethrow;
+    } on PlayerException {
+      // The player may have more luck, and otherwise says what is wrong.
     }
-    return opening;
   }
 
   @override
@@ -327,7 +325,9 @@ class GrowingSession implements PlayerSession {
 
   @override
   Future<void> close() async {
-    _isClosed = true;
+    if (!_isClosed) {
+      _closing.complete();
+    }
     await _inner?.close();
     await _opening;
     unawaited(_innerEvents?.cancel());
@@ -379,13 +379,14 @@ class GrowingSession implements PlayerSession {
     }
   }
 
-  Future<void> _open(Uri uri, {required Duration base}) {
-    final opening = _replace(uri, base: base);
+  /// [after] is what the player has to wait for once it is there itself.
+  Future<void> _open(Uri uri, {required Duration base, Future<void>? after}) {
+    final opening = _replace(uri, base: base, after: after?..ignore());
     _opening = opening.onError<Exception>((_, _) {});
     return opening;
   }
 
-  Future<void> _replace(Uri uri, {required Duration base}) async {
+  Future<void> _replace(Uri uri, {required Duration base, Future<void>? after}) async {
     final old = _inner;
     _inner = null;
     unawaited(_innerEvents?.cancel());
@@ -399,6 +400,10 @@ class GrowingSession implements PlayerSession {
 
     _inner = inner;
     _innerEvents = inner.events.listen(_onEvent);
+    if (after != null) {
+      await Future.any([after, _closing.future]);
+      _requireOpen();
+    }
     await inner.prepare();
     if (_volume < 1) {
       await inner.setVolume(_volume);

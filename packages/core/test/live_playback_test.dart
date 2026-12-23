@@ -16,13 +16,18 @@ const _channel = BaseItemDto({
   ],
 });
 
-const _opened = {
+final _opened = _open('http://10.0.0.5:8096/LiveTv/LiveStreamFiles/abc/stream.ts');
+
+/// The converter of the server fetches this one itself.
+final _openedAlone = _open('http://10.0.0.9/channel/1.m3u8');
+
+Map<String, Object?> _open(String path) => {
   'PlaySessionId': 'session1',
   'MediaSources': [
     {
       'Id': 'live1',
       'LiveStreamId': 'tuner1',
-      'Path': 'http://10.0.0.5:8096/LiveTv/LiveStreamFiles/abc/stream.ts',
+      'Path': path,
       'IsInfiniteStream': true,
       'Container': 'ts',
       'SupportsDirectPlay': true,
@@ -132,53 +137,61 @@ void main() {
     });
   });
 
-  group('a channel that the server says no to', () {
-    late HeldTimers timers;
-    late TestContext ctx;
-    bool isConverted() => ctx.player.current.uri.queryParameters['allowVideoStreamCopy'] == 'false';
+  for (final (kind, answer) in [('shared', _opened), ('with a line of its own', _openedAlone)]) {
+    group('a channel $kind that the server says no to', () {
+      late HeldTimers timers;
+      late TestContext ctx;
+      bool isConverted() => ctx.player.current.uri.queryParameters['allowVideoStreamCopy'] == 'false';
 
-    /// Goes to a channel that comes after as many tries.
-    Future<void> start({required int refusals}) async {
-      timers = HeldTimers();
-      ctx = TestContext(playbackInfo: _opened)..player.serverRefusals = refusals;
-      unawaited(timers.run(() => ctx.sut.start(_channel)));
-      await ctx.settle();
-    }
-
-    test('is asked for again as it is, because nothing is wrong with how it is sent', () async {
-      await start(refusals: 2);
-
-      await timers.elapse(refusedChannelRest);
-      expect(ctx.phase, PlaybackPhase.loading);
-      await timers.elapse(refusedChannelRest * 2);
-
-      expect(ctx.phase, PlaybackPhase.playing);
-      expect(isConverted(), isFalse);
-      expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
-    });
-
-    test('is converted when it still does not come, in case it is that', () async {
-      await start(refusals: 3);
-
-      for (var i = 1; i <= 3; i++) {
-        await timers.elapse(refusedChannelRest * i);
+      /// Goes to a channel that comes after as many tries.
+      Future<void> start({required int refusals}) async {
+        timers = HeldTimers();
+        ctx = TestContext(playbackInfo: answer)..player.serverRefusals = refusals;
+        unawaited(timers.run(() => ctx.sut.start(_channel)));
+        await ctx.settle();
       }
 
-      expect(ctx.phase, PlaybackPhase.playing);
-      expect(isConverted(), isTrue);
-    });
-
-    test('ends with a word when nothing helps', () async {
-      await start(refusals: 9);
-
-      for (var i = 1; i <= 4; i++) {
-        await timers.elapse(refusedChannelRest * i);
+      Future<void> passTries(int count) async {
+        for (var i = 1; i <= count; i++) {
+          await timers.elapse(refusedChannelRest * i);
+        }
       }
 
-      expect(ctx.phase, PlaybackPhase.failed);
-      expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+      test('is asked for again as it is, because nothing is wrong with how it is sent', () async {
+        await start(refusals: 2);
+
+        await passTries(1);
+        expect(ctx.phase, PlaybackPhase.loading);
+        await timers.elapse(refusedChannelRest * 2);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(isConverted(), isFalse);
+        expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(3));
+      });
+
+      test('is converted when it still does not come, in case it is that', () async {
+        await start(refusals: 3);
+
+        await passTries(3);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(isConverted(), isTrue);
+      });
+
+      test('ends with a word when nothing helps, and has as many tries when someone asks again', () async {
+        await start(refusals: 4 + 2);
+        await passTries(4);
+        expect(ctx.phase, PlaybackPhase.failed);
+        expect(ctx.sut.state.value.problem, PlaybackProblem.unplayable);
+
+        unawaited(timers.run(ctx.sut.retry));
+        await passTries(2);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(isConverted(), isFalse);
+      });
     });
-  });
+  }
 
   test('asks for a stream that can be paused, starting with its first piece', () async {
     final ctx = TestContext(playbackInfo: _opened);

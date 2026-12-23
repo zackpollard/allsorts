@@ -914,8 +914,8 @@ class Playback {
   Future<void> _applyVolume() => _command((session) => session.setVolume(volume.value.factor * _loudness));
 
   Future<void> retry() {
-    if (state.value.problem == PlaybackProblem.serverUnreachable) {
-      // What an outage cost in quality says nothing about the time after it.
+    if (state.value.problem == PlaybackProblem.serverUnreachable || _refusals > 0) {
+      // What an outage cost in quality says nothing about the time after it. Nor does a channel that did not come.
       _beginAtBest(state.value.item, state.value.source);
     }
     return _open();
@@ -1429,8 +1429,9 @@ class Playback {
     _logger.error('Player failed as ${_delivery.name}', reason);
     final attempt = _attempt;
     await _client.route.confirm();
-    final isChannel = !_isStarted && (_plan?.isShared ?? false);
-    if (isChannel) {
+    final isChannel = !_isStarted && (_plan?.isChannel ?? false);
+    // Giving back a channel that is not shared takes long enough by itself, unless the server had nothing for it.
+    if (isChannel && (isServers || _plan!.isShared)) {
       await Future<void>.delayed(refusedChannelRest * ++_refusals);
     }
     if (attempt != _attempt) {

@@ -8,18 +8,17 @@ import '../../constants.dart';
 
 /// Offers our own lists to the player on an address only this device can reach.
 class LoopbackRelay implements PlaylistRelay {
-  static const _timeout = Duration(seconds: 10);
   static final _type = ContentType('application', 'vnd.apple.mpegurl');
 
   final _client = HttpClient()
-    ..connectionTimeout = _timeout
+    ..connectionTimeout = playlistLimit
     ..userAgent = videoAgent;
   Future<HttpServer>? _server;
   Future<String> Function()? _list;
   int _offers = 0;
 
   @override
-  Future<String> read(Uri uri) => _ask(() => _get(uri));
+  Future<String> read(Uri uri, {Duration limit = playlistLimit}) => _ask(() => _get(uri), limit: limit);
 
   @override
   Future<String?> readFrom(Uri uri, int from) => _ask(() async {
@@ -30,9 +29,9 @@ class LoopbackRelay implements PlaylistRelay {
   @override
   Future<int?> getSize(Uri uri) => _ask(() => _getSize(uri));
 
-  Future<T> _ask<T>(Future<T> Function() question) async {
+  Future<T> _ask<T>(Future<T> Function() question, {Duration limit = playlistLimit}) async {
     try {
-      return await question().timeout(_timeout);
+      return await question().timeout(limit);
     } on IOException {
       throw const PlayerException('The server does not answer');
     } on TimeoutException {

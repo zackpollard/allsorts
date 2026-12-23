@@ -187,6 +187,8 @@ void main() {
       sut = Scrubber(player: live.queuePlayer, profile: live.profile);
       await live.queuePlayer.play(BaseItemDto(newChannel(1)));
       await live.queuePlayer.tick();
+      // The list is read beside that.
+      await pumpEventQueue();
       live.player.current.position = const Duration(minutes: 5) - behind;
       await live.queuePlayer.tick();
       live.player.current.log.clear();
