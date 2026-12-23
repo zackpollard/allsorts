@@ -115,6 +115,9 @@ class GuidePainter extends CustomPainter {
   /// Narrower than this, a text says nothing.
   static const _leastText = 26.0;
   static const _roomForBadges = 150.0;
+
+  /// The most that [_paintMark] takes.
+  static const _roomForMark = 24.0;
   static final _span = guideSpan.inMilliseconds;
 
   final GuideScene scene;
@@ -188,8 +191,9 @@ class GuidePainter extends CustomPainter {
     }
 
     // On the way to another time a box is narrower than it will be, and badges can be too much for a small one.
+    // The mark of one that goes on past the edge stands at the edge, and can take more than what is in sight.
     // All others fit, and a cut for each of them would cost a TV time.
-    final sticksOut = left + max(_roomForBadges, width) > box.right;
+    final sticksOut = left + max(_roomForBadges, width) > box.right || left + _roomForMark > size.width;
     if (sticksOut) {
       canvas
         ..save()

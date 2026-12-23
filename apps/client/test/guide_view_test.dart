@@ -4,7 +4,10 @@ import 'package:client/components/message_panel.dart';
 import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
+import 'package:client/screens/live_tv/guide_painter.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -247,6 +250,32 @@ void main() {
 
     expect(await countBuilt<ChannelLogo>(() => ctx.press([down])), 2);
     expect(await countBuilt<ButtonRow>(() => ctx.press([down])), 0);
+    await ctx.finish();
+  });
+
+  testWidgets('the dot of one that starts just before the edge stays off the one before it', (tester) async {
+    final server = LiveTvServer(tester);
+    final edge = server.start.toUtc().add(guideSpan);
+    for (final channel in [2, 3]) {
+      final starts = '${edge.subtract(const Duration(minutes: 1))}';
+      server.changed['$channel-2'] = {'EndDate': starts};
+      server.changed['$channel-3'] = {
+        'StartDate': starts,
+        if (channel == 2) ...{'TimerId': 't', 'SeriesTimerId': 's'},
+      };
+    }
+    final ctx = await server.open();
+
+    final grid = tester.getRect(
+      find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is GuidePainter),
+    );
+    Future<Color> endOf(int channel) {
+      final top = grid.top + (channel - 1) * GuideMetrics.rowHeight;
+      final right = grid.right - grid.width / guideSpan.inMinutes;
+      return ctx.brightestIn(Rect.fromLTRB(right - 20, top, right, top + GuideMetrics.rowHeight));
+    }
+
+    expect(await endOf(2), await endOf(3));
     await ctx.finish();
   });
 
