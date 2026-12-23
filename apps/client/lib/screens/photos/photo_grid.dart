@@ -194,6 +194,7 @@ class PhotoTile extends StatelessWidget {
       ArtworkImage(
         artwork: item.wide,
         width: pictureWidth,
+        isCard: true,
         name: isFolder ? null : item.name,
         icon: isFolder ? AppIcons.folder : (isVideo ? AppIcons.movie : AppIcons.photo),
       ),

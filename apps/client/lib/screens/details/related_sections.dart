@@ -113,7 +113,7 @@ Section chapterSection(BaseItemDto item, {required ValueChanged<Duration> onSele
         title: chapters[index].name,
         detail: formatClock(chapters[index].start),
         picture: hasPictures
-            ? ArtworkImage(artwork: chapters[index].picture, width: size.width, icon: AppIcons.chapters)
+            ? ArtworkImage(artwork: chapters[index].picture, width: size.width, icon: AppIcons.chapters, isCard: true)
             : ColoredBox(
                 color: Palette.surfaceRaised,
                 child: Center(child: Text('${index + 1}', style: TextStyles.heading)),

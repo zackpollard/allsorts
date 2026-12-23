@@ -20,6 +20,7 @@ class ArtworkImage extends StatelessWidget {
     this.name,
     this.icon,
     this.isWhole = false,
+    this.isCard = false,
   });
 
   final Artwork? artwork;
@@ -29,6 +30,9 @@ class ArtworkImage extends StatelessWidget {
 
   /// Fits all of it in, for a logo, rather than fill the space.
   final bool isWhole;
+
+  /// See [ServerPicture.isCard].
+  final bool isCard;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +48,7 @@ class ArtworkImage extends StatelessWidget {
       image: artworkProvider(context, artwork, width),
       fit: isWhole ? BoxFit.contain : BoxFit.cover,
       fallback: fallback,
+      isCard: isCard,
     );
     return isWhole
         ? ColoredBox(

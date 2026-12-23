@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/components/server_picture.dart';
 import 'package:client/components/stored_picture.dart';
 import 'package:client/constants.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,6 +151,91 @@ void main() {
       expect(pictures.requests.last.queryParameters['tag'], 'other');
       expect(_isShown(tester, 'Film 2'), isFalse);
       await ctx.finish();
+    });
+  });
+
+  group('a picture on a card', () {
+    late PictureServer pictures;
+    final surface = find.byWidgetPredicate((widget) => widget is ColoredBox && widget.color == Palette.surface);
+    final hasPicture = find.byWidgetPredicate((widget) => widget is RawImage && widget.image != null);
+
+    Future<TestContext> prepare(WidgetTester tester) async {
+      final ctx = TestContext(tester, const {});
+      pictures = ctx.servePictures();
+      await tester.runAsync(TestContext.loadRealText);
+      return ctx;
+    }
+
+    Widget newPicture(String path, {bool isCard = true}) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: ServerPicture(
+        image: StoredPicture(Uri.parse('http://server/$path'), serverId: 's1', store: FakePictures()),
+        fit: BoxFit.cover,
+        fallback: const Text('Name'),
+        isCard: isCard,
+      ),
+    );
+
+    testWidgets('leaves the colour of an empty card until it is there', (tester) async {
+      final ctx = await prepare(tester);
+      await tester.pumpWidget(newPicture('a'));
+      expect(surface, findsOneWidget);
+
+      await ctx.settlePictures();
+
+      expect(surface, findsNothing);
+      expect(hasPicture, findsOneWidget);
+    });
+
+    testWidgets('draws nothing instead of it anywhere else', (tester) async {
+      await prepare(tester);
+
+      await tester.pumpWidget(newPicture('a', isCard: false));
+
+      expect(surface, findsNothing);
+    });
+
+    testWidgets('lies over the colour while a newer one comes', (tester) async {
+      final ctx = await prepare(tester);
+      await tester.pumpWidget(newPicture('a'));
+      await ctx.settlePictures();
+      pictures.isSilent = true;
+
+      await tester.pumpWidget(newPicture('b'));
+      await ctx.settlePictures();
+
+      expect(pictures.requests.last.path, '/b');
+      expect(find.descendant(of: surface, matching: hasPicture), findsOneWidget);
+    });
+
+    testWidgets('is there in the first frame when it was shown before', (tester) async {
+      final ctx = await prepare(tester);
+      await tester.pumpWidget(newPicture('a'));
+      await ctx.settlePictures();
+      await tester.pumpWidget(const SizedBox());
+
+      await tester.pumpWidget(newPicture('a'));
+
+      expect(surface, findsNothing);
+      expect(hasPicture, findsOneWidget);
+    });
+
+    testWidgets('leaves the name when it failed, also while it is asked for again', (tester) async {
+      final ctx = await prepare(tester);
+      pictures.isDown = true;
+      await tester.pumpWidget(newPicture('a'));
+      await ctx.settlePictures();
+      expect(find.text('Name'), findsOneWidget);
+      pictures
+        ..isDown = false
+        ..isSilent = true;
+
+      await tester.pump(retryDelay);
+      await ctx.settlePictures();
+
+      expect(pictures.requests, hasLength(2));
+      expect(find.text('Name'), findsOneWidget);
+      expect(surface, findsNothing);
     });
   });
 }

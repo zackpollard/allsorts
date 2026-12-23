@@ -148,6 +148,7 @@ class ItemPicture extends StatelessWidget {
         name: name,
         icon: iconOf(item),
         isWhole: item.type == BaseItemKind.tvChannel,
+        isCard: item.type != BaseItemKind.tvChannel,
       ),
       if (item.isOutside)
         Positioned.fill(child: RequestMark(item: item))
