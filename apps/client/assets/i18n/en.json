@@ -601,6 +601,7 @@
   "password_changed_detail": "Your other devices have to sign in again.",
   "password_current": "Your current password",
   "password_different": "Those two were not the same. Try once more.",
+  "password_empty": "Enter a new one. To have none, choose Remove password.",
   "password_forgotten": "Forgot your password?",
   "password_hide": "Hide the password",
   "password_label": "Password",

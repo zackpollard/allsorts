@@ -33,24 +33,37 @@ class FormLine {
   final List<String> autofillHints;
 }
 
+/// What is wrong with what was typed.
+class FormProblem {
+  const FormProblem(this.text, {this.line});
+
+  final String text;
+
+  /// The place of the line it is about. None when it is about no line in particular.
+  final int? line;
+}
+
 /// Asks for all [lines] on one page, which takes a real keyboard. Returns them in the same order, or null when left
-/// with Back.
+/// with Back. The page only goes once [check] finds nothing wrong with them.
 Future<List<String>?> fillIn(
   BuildContext context, {
   required String title,
   String detail = '',
   required List<FormLine> lines,
-}) =>
-    Navigator.of(context).push(screenRoute(_FormScreen(title: title, detail: detail, lines: lines), hasPerson: false));
+  Future<FormProblem?> Function(List<String> texts)? check,
+}) => Navigator.of(
+  context,
+).push(screenRoute(_FormScreen(title: title, detail: detail, lines: lines, check: check), hasPerson: false));
 
 class _FormScreen extends StatefulWidget {
-  const _FormScreen({required this.title, required this.detail, required this.lines});
+  const _FormScreen({required this.title, required this.detail, required this.lines, required this.check});
 
   final String title;
 
   /// A word of help under the title. Empty for none.
   final String detail;
   final List<FormLine> lines;
+  final Future<FormProblem?> Function(List<String> texts)? check;
 
   @override
   State<_FormScreen> createState() => _FormScreenState();
@@ -64,6 +77,8 @@ class _FormScreenState extends State<_FormScreen> {
 
   /// The first line that is still to be typed.
   late final _start = max(0, widget.lines.indexWhere((line) => line.initial.isEmpty));
+
+  FormProblem? _problem;
 
   @override
   void dispose() {
@@ -79,7 +94,31 @@ class _FormScreenState extends State<_FormScreen> {
   /// Enter goes on to the next line, and from the last one it is done.
   void _goOn(int index) => index < _nodes.length - 1 ? _nodes[index + 1].requestFocus() : _finish();
 
-  void _finish() => Navigator.of(context).pop([for (final text in _texts) text.text]);
+  Future<void> _finish() async {
+    final texts = [for (final text in _texts) text.text];
+    final check = widget.check;
+    final problem = check == null ? null : await check(texts);
+    if (!mounted) {
+      return;
+    }
+
+    if (problem == null) {
+      return Navigator.of(context).pop(texts);
+    }
+
+    setState(() => _problem = problem);
+    if (problem.line case final line?) {
+      _nodes[line].requestFocus();
+      // What is typed next takes its place.
+      _texts[line].selection = TextSelection(baseOffset: 0, extentOffset: texts[line].length);
+    }
+  }
+
+  void _forgetProblem() {
+    if (_problem != null) {
+      setState(() => _problem = null);
+    }
+  }
 
   static bool _onPress(RemotePress press) {
     final direction = switch (press.key) {
@@ -113,8 +152,14 @@ class _FormScreenState extends State<_FormScreen> {
                     ),
                   for (final (index, line) in widget.lines.indexed) ..._line(index, line),
                   const SizedBox(height: 26),
-                  ButtonRow(
-                    actions: [RowAction(label: t('done'), onSelect: _finish)],
+                  Row(
+                    spacing: 18,
+                    children: [
+                      ButtonRow(
+                        actions: [RowAction(label: t('done'), onSelect: _finish)],
+                      ),
+                      if (_problem case FormProblem(line: null, :final text)) Expanded(child: _ProblemText(text)),
+                    ],
                   ),
                 ],
               ),
@@ -131,7 +176,14 @@ class _FormScreenState extends State<_FormScreen> {
     if (widget.lines.length > 1)
       Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: ExcludeSemantics(child: Text(line.label, style: TextStyles.small)),
+        child: Row(
+          spacing: 18,
+          children: [
+            ExcludeSemantics(child: Text(line.label, style: TextStyles.small)),
+            if (_problem case final problem? when problem.line == index)
+              Expanded(child: _ProblemText(problem.text, align: TextAlign.end)),
+          ],
+        ),
       ),
     DeskField(
       controller: _texts[index],
@@ -141,7 +193,25 @@ class _FormScreenState extends State<_FormScreen> {
       isAutofocused: index == _start,
       isSecret: line.isSecret,
       autofillHints: line.autofillHints,
+      onChanged: (_) => _forgetProblem(),
       onDone: () => _goOn(index),
     ),
   ];
+}
+
+class _ProblemText extends StatelessWidget {
+  const _ProblemText(this.text, {this.align});
+
+  final String text;
+  final TextAlign? align;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      text,
+      textAlign: align,
+      style: TextStyles.small.copyWith(color: Palette.accent),
+    ),
+  );
 }

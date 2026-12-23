@@ -12,6 +12,7 @@ import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../form_screen.dart';
 import '../people_screen.dart';
 import '../text_entry_screen.dart';
 import 'approve_device_screen.dart';
@@ -45,7 +46,55 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _changePassword() async {
+  Future<void> _changePassword() =>
+      _services.platform.isAtDesk ? _changePasswordOnOnePage() : _changePasswordStepByStep();
+
+  Future<void> _changePasswordOnOnePage() async {
+    final typed = await fillIn(
+      context,
+      title: t('password_change'),
+      lines: [
+        FormLine(
+          label: t('password_current'),
+          hint: t('password_none'),
+          isSecret: true,
+          autofillHints: const [AutofillHints.password],
+        ),
+        for (final label in ['password_new', 'password_repeat'])
+          FormLine(label: t(label), isSecret: true, autofillHints: const [AutofillHints.newPassword]),
+      ],
+      check: _tryPassword,
+    );
+    if (typed != null && mounted) {
+      await _tellPasswordChanged();
+    }
+  }
+
+  /// Returns what is wrong, or null once it is changed.
+  Future<FormProblem?> _tryPassword(List<String> typed) async {
+    final [current, next, repeated] = typed;
+    if (next.isEmpty) {
+      // Enter alone would lead here, so nobody loses theirs this way.
+      return FormProblem(t(_session.profile.isAdministrator ? 'password_needed' : 'password_empty'), line: 1);
+    }
+
+    if (repeated != next) {
+      return FormProblem(t('password_different'), line: 2);
+    }
+
+    try {
+      final answer = await holdWhile(context, _own.changePassword(current: current, next: next));
+      return answer == PasswordAnswer.accepted ? null : FormProblem(t('password_wrong'), line: 0);
+    } on Exception catch (error, stack) {
+      _services.logger.error('Could not change the password', error, stack);
+      return FormProblem(describeError(error));
+    }
+  }
+
+  Future<void> _tellPasswordChanged() =>
+      tell(context, title: t('password_changed'), detail: t('password_changed_detail'));
+
+  Future<void> _changePasswordStepByStep() async {
     var current = await enterText(context, title: t('password_current'), detail: t('password_none'), isSecret: true);
     if (current == null || !mounted) {
       return;
@@ -55,7 +104,7 @@ class _ProfilePageState extends State<ProfilePage> {
     while (next != null && current != null && mounted) {
       switch (await _try(_own.changePassword(current: current, next: next))) {
         case PasswordAnswer.accepted when mounted:
-          return tell(context, title: t('password_changed'), detail: t('password_changed_detail'));
+          return _tellPasswordChanged();
         case PasswordAnswer.wrongPassword when mounted:
           current = await _askAgain();
         case _:

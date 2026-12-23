@@ -1,4 +1,5 @@
 import 'package:client/components/artwork_image.dart';
+import 'package:client/components/desk_text.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/screens/people_screen.dart';
@@ -23,9 +24,9 @@ Map<String, Object?> _newPerson({bool canChange = true, bool isAdministrator = f
 };
 
 /// Opens a page of the settings by the name it has there.
-Future<TestContext> _open(WidgetTester tester, String page, Map<String, Object?> answers) async {
+Future<TestContext> _open(WidgetTester tester, String page, Map<String, Object?> answers, {Size? window}) async {
   final ctx = TestContext(tester, {'GET /Users/Me': _newPerson(), ...answers});
-  await ctx.start();
+  await ctx.start(window: window);
   await ctx.openSettings(page);
   return ctx;
 }
@@ -92,6 +93,105 @@ void main() {
       expect(find.byType(ProfilePage), findsOneWidget);
       expect(ctx.server.to('/Users/Password'), isEmpty);
       await ctx.finish();
+    });
+
+    group('at a desk', () {
+      /// The page with the old password, the new one, and the new one once more.
+      Future<TestContext> openPasswords(WidgetTester tester, Map<String, Object?> answers) async {
+        final ctx = await _open(tester, 'Profile', answers, window: const Size(1280, 800));
+        await ctx.choose('Change password');
+        return ctx;
+      }
+
+      /// What stands beside the name of a line.
+      Finder beside(String line, String text) => find.descendant(
+        of: find.ancestor(of: find.text(line), matching: find.byType(Row)).first,
+        matching: find.text(text),
+      );
+
+      /// What is typed in the line someone is in.
+      String readLine() => DeskText.inUse!.textEditingValue.text;
+
+      testWidgets('changes a password on one page', (tester) async {
+        final ctx = await openPasswords(tester, {'POST /Users/Password': 204});
+
+        await ctx.enter('old');
+        await ctx.enter('new');
+        await ctx.enter('new');
+
+        expect(find.text('Your password was changed'), findsOneWidget);
+        expect(ctx.server.to('/Users/Password').single.body, {'CurrentPw': 'old', 'NewPw': 'new'});
+        await ctx.press([select]);
+        expect(ctx.isHighlighted('Change password'), isTrue);
+        await ctx.finish();
+      });
+
+      testWidgets('says what is wrong beside the line it is about, and keeps the rest', (tester) async {
+        final ctx = await openPasswords(tester, {'POST /Users/Password': 403});
+
+        await ctx.enter('odl');
+        await ctx.enter('new');
+        await ctx.enter('nwe');
+        const different = 'Those two were not the same. Try once more.';
+        expect(beside('New password once more', different), findsOneWidget);
+        expect(readLine(), 'nwe');
+        expect(ctx.server.to('/Users/Password'), isEmpty);
+        await ctx.shoot('passwords_different');
+
+        await ctx.enter('new');
+        const wrong = "That wasn't your password. Try once more.";
+        expect(find.text(different), findsNothing);
+        expect(beside('Your current password', wrong), findsOneWidget);
+        expect(readLine(), 'odl');
+
+        ctx.server.answers['POST /Users/Password'] = 204;
+        await ctx.type('old');
+        expect(find.text(wrong), findsNothing);
+        await ctx.press([enterKey, enterKey, enterKey]);
+        expect(ctx.server.to('/Users/Password').last.body, {'CurrentPw': 'old', 'NewPw': 'new'});
+        expect(find.text('Your password was changed'), findsOneWidget);
+        await ctx.finish();
+      });
+
+      testWidgets('never takes a password away with Enter alone', (tester) async {
+        final ctx = await openPasswords(tester, {'POST /Users/Password': 204});
+
+        await ctx.enter('old');
+        await ctx.press([enterKey, enterKey]);
+
+        expect(beside('New password', 'Enter a new one. To have none, choose Remove password.'), findsOneWidget);
+        expect(ctx.server.to('/Users/Password'), isEmpty);
+        await ctx.finish();
+      });
+
+      testWidgets('tells an administrator that they need one', (tester) async {
+        final ctx = await openPasswords(tester, {
+          'GET /Users/Me': _newPerson(isAdministrator: true),
+          'POST /Users/Password': 204,
+        });
+
+        await ctx.press([enterKey, enterKey, enterKey]);
+
+        expect(beside('New password', 'An administrator needs a password.'), findsOneWidget);
+        expect(ctx.server.to('/Users/Password'), isEmpty);
+        await ctx.finish();
+      });
+
+      testWidgets('stays when the server is out of reach', (tester) async {
+        final ctx = await openPasswords(tester, {'POST /Users/Password': const ServerUnreachable('')});
+
+        await ctx.enter('old');
+        await ctx.enter('new');
+        await ctx.enter('new');
+        expect(find.text("Can't reach your server"), findsOneWidget);
+        expect(readLine(), 'new');
+        await ctx.shoot('passwords_unreachable');
+
+        ctx.server.answers['POST /Users/Password'] = 204;
+        await ctx.press([enterKey]);
+        expect(find.text('Your password was changed'), findsOneWidget);
+        await ctx.finish();
+      });
     });
 
     testWidgets('signs out other devices with the password it already has', (tester) async {
