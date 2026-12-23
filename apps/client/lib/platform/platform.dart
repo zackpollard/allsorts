@@ -30,6 +30,17 @@ abstract interface class FullScreen {
   Future<void> set({required bool isOn});
 }
 
+/// What the app does itself of what its menus offer.
+enum MenuChoice { settings, undo, redo, cut, copy, paste, selectAll, search, zoomReset, zoomIn, zoomOut }
+
+/// The menus that a Mac has at the top of the screen.
+abstract interface class AppMenus {
+  Stream<MenuChoice> get chosen;
+
+  /// Everything else is grey until this is called again.
+  void offer(Set<MenuChoice> choices);
+}
+
 extension ToggleFullScreen on FullScreen {
   void toggle() => unawaited(set(isOn: !isOn.value));
 }
@@ -62,6 +73,9 @@ abstract interface class ClientPlatform {
 
   /// Null where the app always fills the screen.
   FullScreen? get fullScreen;
+
+  /// Null where the app has none outside of its window.
+  AppMenus? get menus;
 
   /// How many bytes of memory pictures may take.
   int get pictureMemory;

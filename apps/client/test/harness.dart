@@ -271,6 +271,17 @@ class FakeFullScreen implements FullScreen {
   Future<void> set({required bool isOn}) async => this.isOn.value = isOn;
 }
 
+class FakeMenus implements AppMenus {
+  final sink = StreamController<MenuChoice>.broadcast(sync: true);
+  Set<MenuChoice> offered = const {};
+
+  @override
+  Stream<MenuChoice> get chosen => sink.stream;
+
+  @override
+  void offer(Set<MenuChoice> choices) => offered = choices;
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -311,6 +322,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeFullScreen? fullScreen;
+
+  @override
+  FakeMenus? menus;
 
   @override
   int get pictureMemory => 80 << 20;

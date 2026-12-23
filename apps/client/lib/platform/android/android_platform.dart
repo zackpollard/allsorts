@@ -70,6 +70,9 @@ class AndroidPlatform implements ClientPlatform {
   FullScreen? get fullScreen => null;
 
   @override
+  AppMenus? get menus => null;
+
+  @override
   int get pictureMemory => choosePictureMemory(_facts.memory);
 
   @override

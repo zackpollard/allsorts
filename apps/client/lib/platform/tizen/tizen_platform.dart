@@ -106,6 +106,9 @@ class TizenPlatform implements ClientPlatform {
   @override
   FullScreen? get fullScreen => null;
 
+  @override
+  AppMenus? get menus => null;
+
   /// Posters take little, and a TV has little to spare.
   @override
   int get pictureMemory => 80 << 20;

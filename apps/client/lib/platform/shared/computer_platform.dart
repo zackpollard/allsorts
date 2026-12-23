@@ -54,6 +54,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   WhileHidden get whileHidden => WhileHidden.everything;
 
+  @override
+  AppMenus? get menus => null;
+
   /// Large screens have large pictures, and a computer has memory for more of them than a TV.
   @override
   int get pictureMemory => 256 << 20;

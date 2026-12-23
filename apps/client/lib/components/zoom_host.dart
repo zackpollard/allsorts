@@ -10,6 +10,19 @@ import 'observe.dart';
 import 'toasts.dart';
 import 'tv_canvas.dart';
 
+/// One step from the level that is.
+enum ZoomChange {
+  larger,
+  smaller,
+  reset;
+
+  int _from(int level, DisplayZoom room) => switch (this) {
+    larger => room.larger(level),
+    smaller => room.smaller(level),
+    reset => DisplayZoom.usual,
+  };
+}
+
 /// Draws everything as large as someone chose. Whoever has a keyboard changes that wherever they are, with the keys of
 /// a browser: Ctrl or Cmd with plus, minus and 0.
 class ZoomHost extends StatefulWidget {
@@ -20,24 +33,26 @@ class ZoomHost extends StatefulWidget {
   final Widget child;
 
   /// What the screen has room for now.
-  static DisplayZoom roomOf(BuildContext context) => context.findAncestorStateOfType<_ZoomHostState>()!._room;
+  static DisplayZoom roomOf(BuildContext context) => _of(context)._room;
+
+  static void change(BuildContext context, ZoomChange change) => _of(context)._apply(change);
+
+  static _ZoomHostState _of(BuildContext context) => context.findAncestorStateOfType<_ZoomHostState>()!;
 
   @override
   State<ZoomHost> createState() => _ZoomHostState();
 }
 
-typedef _Change = int Function(DisplayZoom room, int level);
-
 class _ZoomHostState extends State<ZoomHost> {
-  static final _changes = <LogicalKeyboardKey, _Change>{
-    for (final key in [LogicalKeyboardKey.add, LogicalKeyboardKey.equal, LogicalKeyboardKey.numpadAdd])
-      key: (room, level) => room.larger(level),
-    for (final key in [LogicalKeyboardKey.minus, LogicalKeyboardKey.numpadSubtract])
-      key: (room, level) => room.smaller(level),
-    for (final key in [LogicalKeyboardKey.digit0, LogicalKeyboardKey.numpad0]) key: _reset,
+  static final _changes = {
+    LogicalKeyboardKey.add: ZoomChange.larger,
+    LogicalKeyboardKey.equal: ZoomChange.larger,
+    LogicalKeyboardKey.numpadAdd: ZoomChange.larger,
+    LogicalKeyboardKey.minus: ZoomChange.smaller,
+    LogicalKeyboardKey.numpadSubtract: ZoomChange.smaller,
+    LogicalKeyboardKey.digit0: ZoomChange.reset,
+    LogicalKeyboardKey.numpad0: ZoomChange.reset,
   };
-
-  static int _reset(DisplayZoom room, int level) => DisplayZoom.usual;
 
   late final Services _services = ServicesScope.of(context);
 
@@ -77,7 +92,7 @@ class _ZoomHostState extends State<ZoomHost> {
     return KeyEventResult.handled;
   }
 
-  static _Change? _changeOf(KeyEvent event) {
+  static ZoomChange? _changeOf(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     // On Windows, Ctrl and Alt together type what is third on a key.
     if (keyboard.isAltPressed || !keyboard.isControlPressed && !keyboard.isMetaPressed) {
@@ -85,11 +100,11 @@ class _ZoomHostState extends State<ZoomHost> {
     }
 
     // Where the digits need Shift, as in France, the key for 0 is something else without it.
-    return _changes[event.logicalKey] ?? (event.physicalKey == PhysicalKeyboardKey.digit0 ? _reset : null);
+    return _changes[event.logicalKey] ?? (event.physicalKey == PhysicalKeyboardKey.digit0 ? ZoomChange.reset : null);
   }
 
-  void _apply(_Change change) {
-    final level = widget.level.value = change(_room, widget.level.value);
+  void _apply(ZoomChange change) {
+    final level = widget.level.value = change._from(widget.level.value, _room);
     _services.toasts.show(
       Toast(t('percent', {'number': level}), icon: AppIcons.textSize, subject: 'zoom', duration: signDuration),
     );

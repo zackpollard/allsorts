@@ -15,6 +15,7 @@ import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
+import 'input/menus.dart';
 import 'input/mouse.dart';
 import 'input/scrolling.dart';
 import 'input/shortcuts.dart';
@@ -183,20 +184,22 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                               services: widget.services,
                               session: session,
                               navigator: _navigator,
-                              child: session == null
-                                  ? _navigate(
-                                      widget.services.accounts.all.value.isEmpty
-                                          ? const ConnectScreen()
-                                          : const PeopleScreen(),
-                                    )
-                                  : SessionScope(
-                                      session: session,
-                                      child: SessionHost(
-                                        key: ObjectKey(session),
-                                        navigator: _navigator,
-                                        child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                              child: _withMenus(
+                                session == null
+                                    ? _navigate(
+                                        widget.services.accounts.all.value.isEmpty
+                                            ? const ConnectScreen()
+                                            : const PeopleScreen(),
+                                      )
+                                    : SessionScope(
+                                        session: session,
+                                        child: SessionHost(
+                                          key: ObjectKey(session),
+                                          navigator: _navigator,
+                                          child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                                        ),
                                       ),
-                                    ),
+                              ),
                             ),
                           ),
                         ),
@@ -211,6 +214,11 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
       ),
     );
   }
+
+  Widget _withMenus(Widget child) => switch (widget.services.platform.menus) {
+    final AppMenus menus => MenuHost(menus: menus, session: _session, navigator: _navigator, child: child),
+    null => child,
+  };
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,

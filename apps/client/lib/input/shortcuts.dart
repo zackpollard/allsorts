@@ -73,7 +73,8 @@ class _ShortcutHostState extends State<ShortcutHost> {
       LogicalKeyboardKey.bracketLeft when keyboard.isMetaPressed => goBack,
       LogicalKeyboardKey.f11 => fullScreen?.toggle,
       _ when DeskText.inUse != null => null,
-      LogicalKeyboardKey.keyF when keyboard.isControlPressed || keyboard.isMetaPressed => _search,
+      // With both, a Mac fills the screen.
+      LogicalKeyboardKey.keyF when keyboard.isControlPressed != keyboard.isMetaPressed => _search,
       _ when isShortcut(event) => null,
       LogicalKeyboardKey.keyF => fullScreen?.toggle,
       LogicalKeyboardKey.keyM => _mute,
