@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 
 const _length = Duration(minutes: 5);
+const _place = Duration(minutes: 2);
 
 Map<String, Object?> _newTitle({required bool isMusic}) => {
   'Id': 'title',
@@ -58,6 +59,71 @@ void main() {
       expect(ctx.socket.isOpen, plays);
       showApp(tester);
       await ctx.finish();
+    });
+  }
+
+  testWidgets('a film that went on after a while away is followed again', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    await ctx.play(newFilm(1));
+    hideApp(tester);
+    await ctx.settle();
+    showApp(tester);
+    await ctx.settle();
+    await ctx.session.player.unpause();
+    ctx.server.requests.clear();
+
+    await ctx.settle(const Duration(seconds: 30));
+
+    expect(ctx.server.requests.map((request) => request.uri.path), contains('/Sessions/Playing/Progress'));
+    await ctx.finish();
+  });
+
+  /// What an app has kept that was left during a film.
+  Future<Map<String, String>> leaveFilm(WidgetTester tester, {required bool? isComingBack}) async {
+    final ctx = TestContext(tester, const {})..platform.isComingBack = isComingBack;
+    await ctx.start();
+    await ctx.play(newFilm(1), from: _place);
+    hideApp(tester);
+    await ctx.settle();
+    final kept = {...ctx.platform.store.values};
+    showApp(tester);
+    await ctx.finish();
+    return kept;
+  }
+
+  for (final (isComingBack, what) in [
+    (true, 'is back where it was, paused, when the device ended the app'),
+    (false, 'is not back after someone closed the app'),
+  ]) {
+    testWidgets('a film $what', (tester) async {
+      final kept = await leaveFilm(tester, isComingBack: false);
+      final ctx = TestContext(tester, {
+        'GET /Items': {
+          'Items': [newFilm(1)],
+        },
+        'GET /Items/${newFilm(1)['Id']}': newFilm(1),
+      })..platform.isComingBack = isComingBack;
+      ctx.platform.store.values.addAll(kept);
+
+      await ctx.start();
+      await ctx.settle();
+
+      expect(find.byType(PlayerScreen), isComingBack ? findsOneWidget : findsNothing);
+      if (isComingBack) {
+        expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+        expect(ctx.session.player.playback.position.value, _place);
+      }
+      expect(ctx.platform.store.values, isNot(contains('left_halfway')));
+      await ctx.finish();
+    });
+  }
+
+  for (final (isComingBack, what) in [(null, 'nothing'), (false, 'the film')]) {
+    testWidgets('$what is kept where the device says $isComingBack', (tester) async {
+      final kept = await leaveFilm(tester, isComingBack: isComingBack);
+
+      expect(kept.containsKey('left_halfway'), isComingBack != null);
     });
   }
 

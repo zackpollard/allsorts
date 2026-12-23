@@ -1108,6 +1108,13 @@ class Playback {
     await _close();
   }
 
+  /// Shows the picture again that [suspend] took away, and leaves it to [play] to carry on.
+  Future<void> showAgain() async {
+    if (state.value.phase == PlaybackPhase.paused && _session == null) {
+      await _open();
+    }
+  }
+
   /// Leaves out the rest, as if it had been watched to the end.
   Future<void> finish() async {
     if (_isStarted) {

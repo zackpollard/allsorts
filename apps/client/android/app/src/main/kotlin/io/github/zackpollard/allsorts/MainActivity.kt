@@ -20,6 +20,7 @@ private const val REPEAT_MS = 100
 /** The app may be seen through, for the video that lies below it. */
 class MainActivity : FlutterActivity() {
     private var lastPress = 0L
+    private var isComingBack = false
     private lateinit var sound: Sound
     private lateinit var controls: Controls
 
@@ -27,14 +28,16 @@ class MainActivity : FlutterActivity() {
 
     override fun getTransparencyMode() = TransparencyMode.transparent
 
+    /** Android keeps a state of what it ends out of sight, and of nothing that somebody closed. */
     override fun onCreate(savedInstanceState: Bundle?) {
+        isComingBack = savedInstanceState != null
         super.onCreate(savedInstanceState)
         setFrameworkHandlesBack(true)
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
-        Device(this).answerOn(engine.dartExecutor.binaryMessenger)
+        Device(this, isComingBack).answerOn(engine.dartExecutor.binaryMessenger)
         sound = Sound(this, engine.dartExecutor.binaryMessenger)
         controls = Controls(this, engine.dartExecutor.binaryMessenger)
     }

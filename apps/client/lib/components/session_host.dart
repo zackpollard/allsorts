@@ -83,6 +83,9 @@ class _SessionHostState extends State<SessionHost> {
     ];
     _session.events.open();
     _session.controls?.start();
+    if (_session.comeback case final Comeback comeback) {
+      unawaited(_platform.isComingBack! ? comeback.startAgain() : comeback.forget());
+    }
     _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
   }
 
@@ -138,7 +141,9 @@ class _SessionHostState extends State<SessionHost> {
   /// The device has the player back, or sleeps, so from out there nothing could go on. Completes when the server knows.
   Future<void> _suspend() async {
     _session.controls?.stop();
-    await [_hangUp(_player.suspend()), _session.theme.stop()].wait;
+    final suspended = [_hangUp(_player.suspend()), _session.theme.stop(), ?_session.comeback?.leave()].wait;
+    _follow();
+    await suspended;
   }
 
   void _onShow() {
@@ -148,6 +153,8 @@ class _SessionHostState extends State<SessionHost> {
 
     _isLeaving = false;
     _player.resume();
+    _follow();
+    unawaited(_session.comeback?.comeBack());
     _session.controls?.start();
     _session.events.open();
   }
@@ -216,7 +223,7 @@ class _SessionHostState extends State<SessionHost> {
   }
 
   void _follow() {
-    if (_player.isIdle) {
+    if (_player.isIdle || _isLeaving) {
       _ticker?.cancel();
       _ticker = null;
     } else {

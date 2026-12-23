@@ -249,6 +249,7 @@ The host is a small program in Kotlin (`apps/client/android`) with one page that
 - **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
 - **Back belongs to the app.** Since Android 13 the system may take Back for itself and leave the app without asking it. Then it could not close a menu or its screensaver, so the host always says that the app wants it.
 - **Leaving puts the app away and does not end it**, as Android itself does since version 12. So coming back is not a new start.
+- **What was on is there again, whatever became of the app.** The player goes back to the device as soon as nobody sees the app, and is opened again, paused, for whoever returns. Android ends apps out of sight when it needs their memory. It starts them with a saved state then, and without one after somebody closed them, so the host passes that on (`isComingBack`). What was on is kept in the settings, for one person at a time (`Comeback`). Devices that do not say whether somebody comes back are left as they were: a Samsung TV shows black until Play is pressed.
 - **The sound is asked for around the player** (`ClaimingPlayer`, `Sound.kt`), whichever player that is. So the player itself leaves audio focus alone. The claim is given back with every pause, except while the app waits for the end of a call. From Android 8 on the system turns an app down by itself while another talks over it, and nobody is told.
 - **Only headphones that go away pause.** Android sends the same message (`ACTION_AUDIO_BECOMING_NOISY`) when HDMI does, and a box may lose that for a moment when the TV changes its picture for a film.
 - **The screen stays on during music as well** (`screensaverEndsMusic`). Android's screensaver is a page of its own in front of the app, which then counts as left. Tried: the music stopped. So for whoever has turned our own screensaver off, what plays still becomes small and moves after five minutes (MUS-5), on every page.
@@ -521,7 +522,7 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 | Start from the menu of Android TV, filmed | The menu fades into the page. Nothing white in between |
 | Holding Down in a library, once it has been scrolled before | 60 pictures a second at best. While the PC was very busy a tenth of them came late, with Flutter as a surface and as a texture |
 | Back, Home, the screen off and on, a second start | It comes back in 0.1 to 0.3 seconds, as it was left |
-| Ended by Android while away | Starts on the home page, everybody signed in |
+| Ended by Android while away | Starts on the home page, everybody signed in. A film that was on is there, paused to the second |
 | Turned, 720p, 4K, other sizes of text and of the screen, another language | The page stays, with the highlight where it was |
 | Another time zone while it runs | The clock is right from the next minute on |
 | A copy in the cloud, and moving to a new device | Android refuses the first and finds nothing to take along for the second |

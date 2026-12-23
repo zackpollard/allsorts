@@ -1,0 +1,209 @@
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+import 'playback_director_test.dart' show FakeDirector;
+import 'queue_player_test.dart' show TestContext, newItem;
+
+const _place = Duration(minutes: 5);
+
+void main() {
+  late MemoryStore store;
+  setUp(() => store = MemoryStore());
+
+  (TestContext, Comeback) start({String accountId = 'p'}) {
+    final ctx = TestContext();
+    ctx.server.answers['GET /Items'] = {
+      'Items': [
+        for (final id in ['e3', 'e1', 'e2']) newItem(id),
+      ],
+    };
+    return (ctx, Comeback(store: store, accountId: accountId, player: ctx.sut, logger: ctx.logger));
+  }
+
+  Future<(TestContext, Comeback)> watch() async {
+    final (ctx, sut) = start();
+    await ctx.sut.playAll([
+      for (final id in ['e1', 'e2', 'e3']) BaseItemDto(newItem(id)),
+    ], start: 1);
+    await ctx.playUpTo(_place);
+    return (ctx, sut);
+  }
+
+  test('brings back what was on when the app went away, paused at the same place', () async {
+    final (before, away) = await watch();
+    await before.sut.suspend();
+    await away.leave();
+
+    final (ctx, sut) = start();
+    await sut.startAgain();
+
+    expect((ctx.queued, ctx.playing), ('e1 e2 e3', 'e2'));
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+    expect(ctx.sut.playback.position.value, _place);
+    await ctx.sut.unpause();
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+  });
+
+  test('keeps the tracks and the version', () {
+    const left = Halfway(
+      itemIds: ['e1'],
+      index: 0,
+      position: _place,
+      tracks: TrackChoice(sourceId: 'v2', audioIndex: 3, subtitleIndex: -1),
+    );
+
+    final read = Halfway.fromJson(left.toJson());
+
+    expect(read.toJson(), left.toJson());
+    expect(read.tracks.sourceId, 'v2');
+    expect(read.tracks.subtitleIndex, -1);
+  });
+
+  test('brings it back once', () async {
+    final (_, away) = await watch();
+    await away.leave();
+    await start().$2.startAgain();
+
+    final (ctx, sut) = start();
+    await sut.startAgain();
+
+    expect(ctx.phase, QueuePhase.idle);
+  });
+
+  test('is gone once someone else came first', () async {
+    final (_, away) = await watch();
+    await away.leave();
+    final (other, theirs) = start(accountId: 'q');
+    await theirs.startAgain();
+    expect(other.phase, QueuePhase.idle);
+
+    final (ctx, sut) = start();
+    await sut.startAgain();
+
+    expect(ctx.phase, QueuePhase.idle);
+  });
+
+  test('shows the film again where the app was only away, and keeps nothing', () async {
+    final (ctx, sut) = await watch();
+    await ctx.sut.suspend();
+    await sut.leave();
+    expect(store.values, isNotEmpty);
+    ctx.sut.resume();
+
+    await sut.comeBack();
+
+    expect(store.values, isEmpty);
+    expect(ctx.player.sessions, hasLength(2));
+    expect(ctx.player.sessions.first.log.last, 'close');
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+    expect(ctx.sut.playback.position.value, _place);
+    expect(ctx.player.current.log, isNot(contains('play')));
+  });
+
+  for (final (what, prepare) in <(String, Future<void> Function(TestContext ctx))>[
+    ('what is still on', (ctx) async {}),
+    ('what was stopped', (ctx) => ctx.sut.stop()),
+    (
+      'what a group watches',
+      (ctx) async {
+        ctx.sut.director = FakeDirector();
+        await ctx.sut.suspend();
+      },
+    ),
+  ]) {
+    test('opens $what no second time', () async {
+      final (ctx, sut) = await watch();
+      await prepare(ctx);
+
+      await sut.comeBack();
+
+      expect(ctx.player.sessions, hasLength(1));
+    });
+  }
+
+  for (final (what, change) in <(String, Future<void> Function(TestContext ctx))>[
+    ('what was stopped', (ctx) => ctx.sut.stop()),
+    ('what nobody is to know of', (ctx) async => ctx.sut.isUnnoted.value = true),
+    ('what a group watches', (ctx) async => ctx.sut.director = FakeDirector()),
+    ('an episode that is over', (ctx) => ctx.finishItem()),
+  ]) {
+    test('does not keep $what', () async {
+      final (ctx, sut) = await watch();
+      await change(ctx);
+
+      await sut.leave();
+
+      expect(store.values, isEmpty);
+    });
+  }
+
+  test('keeps no channel, which goes on without anyone, and opens it only when asked', () async {
+    final (ctx, sut) = start();
+    final sources = [
+      {'Id': 't', 'IsInfiniteStream': true, 'SupportsTranscoding': true, 'TranscodingUrl': '/videos/t/master.m3u8'},
+    ];
+    final channel = {...newItem('e1', type: 'TvChannel'), 'MediaSources': sources};
+    ctx.server.answers['GET /Items/e1'] = channel;
+    ctx.server.answers['POST /Items/e1/PlaybackInfo'] = {'PlaySessionId': 'e1', 'MediaSources': sources};
+    await ctx.sut.play(BaseItemDto(channel));
+    expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    await ctx.sut.suspend();
+
+    await sut.leave();
+    expect(store.values, isEmpty);
+    await sut.comeBack();
+
+    expect(ctx.player.sessions, hasLength(1));
+  });
+
+  test('keeps no trailer that leads up to a film', () async {
+    final (ctx, sut) = start();
+    ctx.addIntro();
+    await ctx.sut.play(BaseItemDto(newItem('e1')));
+    expect((ctx.playing, ctx.sut.playback.state.value.phase), ('i1', PlaybackPhase.playing));
+
+    await sut.leave();
+
+    expect(store.values, isEmpty);
+  });
+
+  for (final (what, answer) in [
+    ('was deleted', {'Items': <Object>[]}),
+    ('cannot be fetched', 500),
+  ]) {
+    test('opens nothing when it $what', () async {
+      final (_, away) = await watch();
+      await away.leave();
+      final (ctx, sut) = start();
+      ctx.server.answers['GET /Items'] = answer;
+
+      await sut.startAgain();
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+  }
+
+  test('makes nothing of what it cannot read', () async {
+    store.values['left_halfway'] = '{"account": "p", "items": 3';
+    final (ctx, sut) = start();
+
+    await sut.startAgain();
+
+    expect(ctx.phase, QueuePhase.idle);
+    expect(store.values, isEmpty);
+  });
+
+  test('gives way to what someone chose meanwhile', () async {
+    final (_, away) = await watch();
+    await away.leave();
+    final (ctx, sut) = start();
+    final coming = sut.startAgain();
+
+    await ctx.sut.playAll([BaseItemDto(newItem('e3'))]);
+    await coming;
+
+    expect(ctx.queued, 'e3');
+  });
+}

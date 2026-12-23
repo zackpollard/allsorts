@@ -397,6 +397,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool screensaverEndsMusic = false;
 
   @override
+  bool? isComingBack;
+
+  @override
   bool asksBeforeExit = true;
 
   @override

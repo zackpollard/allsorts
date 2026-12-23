@@ -14,7 +14,8 @@ class AndroidFacts {
       memory = description['memory']! as int,
       data = description['data']! as String,
       cache = description['cache']! as String,
-      hasYouTube = description['hasYouTube']! as bool;
+      hasYouTube = description['hasYouTube']! as bool,
+      isComingBack = description['isComingBack']! as bool;
 
   /// As its owner calls it, or else its maker does. Some makers have themselves in the name of the model.
   final String name;
@@ -34,6 +35,9 @@ class AndroidFacts {
   final String cache;
 
   final bool hasYouTube;
+
+  /// Whether Android ended the app behind the back of whoever opens it now.
+  final bool isComingBack;
 
   static String _choose({required String? given, required String maker, required String model}) {
     if (given != null && given.trim().isNotEmpty) {

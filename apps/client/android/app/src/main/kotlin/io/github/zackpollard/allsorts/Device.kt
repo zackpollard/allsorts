@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 private val YOUTUBE = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
 
 /** Says what Dart cannot find out, and does what it cannot do. */
-class Device(private val activity: Activity) {
+class Device(private val activity: Activity, private val isComingBack: Boolean) {
     fun answerOn(messenger: BinaryMessenger) =
         MethodChannel(messenger, "client/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -40,6 +40,7 @@ class Device(private val activity: Activity) {
         "data" to activity.noBackupFilesDir.path,
         "cache" to activity.cacheDir.path,
         "hasYouTube" to (findYouTube() != null),
+        "isComingBack" to isComingBack,
     )
 
     private fun findYouTube() = YOUTUBE.firstOrNull(::isThere)

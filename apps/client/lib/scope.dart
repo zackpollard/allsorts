@@ -333,6 +333,11 @@ class Session {
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
+  /// What was left halfway when the device ended the app. Null where it does not say that it did.
+  late final Comeback? comeback = _services.platform.isComingBack == null
+      ? null
+      : Comeback(store: _services.platform.store, accountId: account.id, player: player, logger: _services.logger);
+
   /// What plays, shown and controlled outside of this app. Null where the device has nothing for it.
   late final ControlsLink? controls = switch (_services.platform.mediaControls) {
     final MediaControls controls => ControlsLink(

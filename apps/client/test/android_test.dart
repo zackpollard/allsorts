@@ -27,6 +27,7 @@ void main() {
       'data': '${home.path}/no_backup',
       'cache': '${home.path}/cache',
       'hasYouTube': true,
+      'isComingBack': false,
     };
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
@@ -103,6 +104,14 @@ void main() {
 
     expect((await load()).otherApps, isNull);
   });
+
+  for (final isComingBack in [true, false]) {
+    test('knows that it was ${isComingBack ? '' : 'not '}ended behind the back of whoever opens it', () async {
+      description['isComingBack'] = isComingBack;
+
+      expect((await load()).isComingBack, isComingBack);
+    });
+  }
 
   test('plays nothing yet, and says so', () async {
     final sut = await load();

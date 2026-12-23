@@ -147,6 +147,9 @@ class TizenPlatform implements ClientPlatform {
   @override
   bool get screensaverEndsMusic => false;
 
+  @override
+  bool? get isComingBack => null;
+
   /// Samsung wants TV apps to, and Back is easily pressed once too often.
   @override
   bool get asksBeforeExit => true;

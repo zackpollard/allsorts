@@ -114,6 +114,9 @@ class AndroidPlatform implements ClientPlatform {
   @override
   bool get screensaverEndsMusic => true;
 
+  @override
+  bool get isComingBack => _facts.isComingBack;
+
   /// Google wants Back to lead out of every app without a question.
   @override
   bool get asksBeforeExit => false;

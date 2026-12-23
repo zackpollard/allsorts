@@ -14,6 +14,7 @@ import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import 'chapters.dart';
+import 'comeback.dart';
 import 'connection.dart';
 import 'language_wishes.dart';
 import 'last_played.dart';
@@ -348,9 +349,54 @@ class QueuePlayer {
     await _open(from: from, tracks: tracks, isFirst: true);
   }
 
-  /// For a [director]: opens what the queue is at, and waits there to be started.
+  /// Opens what the queue is at, and waits there to be started.
   Future<void> openPaused({required Duration from, TrackChoice tracks = const TrackChoice()}) =>
       _open(from: from, tracks: tracks, isPaused: true);
+
+  /// What someone could go on with another day. Null for what cannot wait, is not theirs alone or is not to be noted
+  /// anywhere, and for what only leads up to a film.
+  Halfway? get halfway {
+    final PlaybackState(:phase, :source, :audioIndex, :subtitleIndex, :secondSubtitleIndex, :isLive) =
+        playback.state.value;
+    final QueueState(:entries, :index, :current) = queue.state.value;
+    final isOn = state.value.phase == QueuePhase.open && phase != PlaybackPhase.ended && phase != PlaybackPhase.failed;
+    if (!isOn || isLive || director != null || isUnnoted.value || _isIntro(current)) {
+      return null;
+    }
+
+    return Halfway(
+      itemIds: [for (final entry in entries) entry.item.id!],
+      index: index,
+      position: playback.position.value,
+      tracks: TrackChoice(
+        sourceId: source?.id,
+        audioIndex: audioIndex,
+        subtitleIndex: subtitleIndex ?? noSubtitles,
+        secondSubtitleIndex: secondSubtitleIndex,
+      ),
+    );
+  }
+
+  /// Lines up again what was left, and waits for someone to go on. Nothing when it is gone from the server.
+  Future<void> bringBack(Halfway left) async {
+    final request = ask();
+    final items = await _library.getItems(left.itemIds);
+    final start = items.indexWhere((item) => item.id == left.itemIds[left.index]);
+    if (request != asked.value || start < 0) {
+      return;
+    }
+
+    queue.replace(items, start: start);
+    await openPaused(from: left.position, tracks: left.tracks);
+  }
+
+  /// Whoever comes back to a film sees where they left it, rather than black. A [director] and a channel start by
+  /// themselves where the others are.
+  Future<void> showAgain() async {
+    if (hasVideo && director == null && !playback.state.value.isLive) {
+      await playback.showAgain();
+    }
+  }
 
   // Screens and remotes press these rather than [playback]'s own, so there is one place that knows
   // what the viewer asked for.

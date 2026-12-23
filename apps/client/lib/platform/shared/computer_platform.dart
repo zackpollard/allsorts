@@ -94,6 +94,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get screensaverEndsMusic => false;
 
   @override
+  bool? get isComingBack => null;
+
+  @override
   bool get asksBeforeExit => false;
 
   /// As with the button of the window: that goes at once, and the app does behind it what is left to do. Only on a Mac

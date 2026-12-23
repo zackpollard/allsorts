@@ -916,10 +916,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Until the first page is there, the screen has the colour of the app. It is never white.
 - Back on the first screen leaves without asking, also on "Who's watching?". Everywhere else it goes back, or closes what is open.
 - Whoever comes back finds the app as they left it, at once. That goes for Back, the Home key, and a screen that was off. Starting it while it runs shows the one that runs.
-- When Android has ended the app in the meantime, it starts from the beginning, with everybody still signed in.
+- A film that was on when they left waits for them, paused, with its picture. Leaving stops it at once: within two seconds the sound and the decoders of the device are free for others, and the server knows the place. After that nothing of the app runs until they come back.
+- When Android has ended the app in the meantime, it starts from the beginning, with everybody still signed in. What the same person had on is there again, paused at the same place, with the same tracks and what was lined up. A channel is not, nor what a group watched (DEV-3), nor anything that was not to be noted (PPL-8). Nothing is there after somebody closed the app in the list of apps, or once someone else has used it.
 - Nothing about the device or the screen starts it anew: another resolution or size of text, turning it, a keyboard that is plugged in, another language.
 
-**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home, end it with `adb shell am kill io.github.zackpollard.allsorts`, and start it: it opens on the home page. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
+**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home on a page, end it with `adb shell am kill io.github.zackpollard.allsorts`, and start it: it opens on the home page. Do the same during a film, during an album, during a channel, and once more as someone else. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
 
 ### ATV-2: the remote
 
@@ -933,6 +934,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Sign-ins and settings are never copied: not to the cloud, and not when somebody moves to a new device. No other app can read them.
 - The app may use the network, and asks for nothing else.
+- What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
 **Check:** `adb shell bmgr backupnow io.github.zackpollard.allsorts` says that a backup is not allowed. In the settings of the TV the app has no permissions.
