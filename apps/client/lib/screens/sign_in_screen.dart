@@ -143,8 +143,9 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
-    if (person == null && _services.platform.isAtDesk) {
-      return _signInAsAnother();
+    final needsPassword = person?.hasPassword ?? true;
+    if (needsPassword && _services.platform.isAtDesk) {
+      return _signInAtDesk(person?.name);
     }
 
     final name = person?.name ?? await enterText(context, title: t('username'));
@@ -152,7 +153,6 @@ class _SignInScreenState extends State<SignInScreen> {
       return;
     }
 
-    final needsPassword = person?.hasPassword ?? true;
     final password = needsPassword
         ? await enterText(context, title: t('password', {'name': name}), detail: t('password_none'), isSecret: true)
         : '';
@@ -161,25 +161,34 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  /// Both at once, as people with a keyboard and password managers expect it.
-  Future<void> _signInAsAnother() async {
-    final typed = await fillIn(
-      context,
-      title: t('sign_in_title', {'server': widget.server.name}),
-      lines: [
-        FormLine(label: t('username'), initial: _typedName, autofillHints: const [AutofillHints.username]),
-        FormLine(
-          label: t('password_label'),
-          hint: t('password_none'),
-          isSecret: true,
-          autofillHints: const [AutofillHints.password],
-        ),
-      ],
-    );
-    if (typed case [final String name, final String password] when name.isNotEmpty && mounted) {
-      _typedName = name;
-      await _submit(name, password);
-    }
+  /// With no [name] asks for both at once, as people with a keyboard and password managers expect it. Asks again until
+  /// it works, because another try takes a second there.
+  Future<void> _signInAtDesk(String? name) async {
+    setState(() => _message = null);
+    do {
+      final typed = await fillIn(
+        context,
+        title: name == null ? t('sign_in_title', {'server': widget.server.name}) : t('password', {'name': name}),
+        detail: _message ?? '',
+        lines: [
+          if (name == null)
+            FormLine(label: t('username'), initial: _typedName, autofillHints: const [AutofillHints.username]),
+          FormLine(
+            label: t('password_label'),
+            hint: t('password_none'),
+            isSecret: true,
+            autofillHints: const [AutofillHints.password],
+          ),
+        ],
+      );
+      final username = name ?? typed?.first ?? '';
+      if (typed == null || username.isEmpty || !mounted) {
+        return;
+      }
+
+      _typedName = username;
+      await _submit(username, typed.last);
+    } while (mounted && _message != null);
   }
 
   Future<void> _submit(String name, String password) async {

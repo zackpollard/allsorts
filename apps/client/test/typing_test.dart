@@ -267,8 +267,10 @@ void main() {
       await ctx.shoot('desk_password_shown');
       await ctx.press([left]);
       await ctx.enter('s');
-
       expect(_attempts(ctx), [('Zed', 'secrets')]);
+
+      await ctx.enter('other');
+      expect(_attempts(ctx).last, ('Zed', 'other'));
       await ctx.finish();
     });
 
@@ -282,18 +284,22 @@ void main() {
       await ctx.shoot('desk_name_and_password');
       await ctx.press([enterKey]);
       expect(_attempts(ctx), [('amy', 'secret')]);
-      expect(find.text("That name and password don't match"), findsOneWidget);
 
-      // The name is still there.
-      await ctx.press([enterKey]);
+      // The question is still there, and so is the name.
+      expect(find.text("That name and password don't match"), findsOneWidget);
       await ctx.enter('other');
       expect(_attempts(ctx).last, ('amy', 'other'));
 
-      await ctx.press([enterKey]);
       await ctx.chord(_shift, _tab);
       await ctx.type('bo');
       await ctx.press([enterKey, enterKey]);
       expect(_attempts(ctx).last, ('bo', ''));
+
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await ctx.settleMessages();
+      await ctx.settle();
+      expect(find.byType(EditableText), findsNothing);
+      expect(find.text("That name and password don't match"), findsOneWidget);
       await ctx.finish();
     });
 

@@ -953,7 +953,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
 - Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab and Shift+Tab go through the fields and buttons of the page.
 - Passwords are hidden. The eye at the end of the field shows one, and hides it again.
-- Whoever is not in the list types name and password on one page. When they do not match, the name is still there.
+- Whoever is not in the list types name and password on one page. Until the password is right, the question comes back at once with the reason, and the name is still there.
 - The search has its field above what was found. Down leads there, and so does Enter, which does not wait for more letters. Up leads back to the field, and what is typed next takes the place of the old words.
 - PINs, codes and channel numbers are typed on the keyboard too, without a field or keys on the screen. The place for the next digit is marked, and a code can be pasted.
 - Letters that do something elsewhere do nothing but type here. The mouse on its way over a button does not end the typing, and a click does.
