@@ -175,19 +175,26 @@ ItemAction _pinAction(BuildContext context, BaseItemDto item) {
 
 /// The way to whatever the item is part of.
 List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required String? pageId}) {
-  ItemAction? link(String label, IconData icon, BaseItemKind kind, String? id, {String? name}) =>
+  ItemAction? link(String label, IconData icon, BaseItemKind kind, String? id, {String? name, String? seriesId}) =>
       id == null || id == pageId || kind == item.type
       ? null
       : ItemAction(
           label: label,
           icon: icon,
-          onSelect: () => openItem(context, BaseItemDto.of(id: id, type: kind, name: name)),
+          onSelect: () => openItem(context, BaseItemDto.of(id: id, type: kind, name: name, seriesId: seriesId)),
         );
 
   final artists = item.artistItems.isEmpty ? item.albumArtists : item.artistItems;
   return [
     ?link(t('go_to_series'), AppIcons.series, BaseItemKind.series, item.seriesId, name: item.seriesName),
-    ?link(t('go_to_season'), AppIcons.folder, BaseItemKind.season, item.seasonId, name: item.seasonName),
+    ?link(
+      t('go_to_season'),
+      AppIcons.folder,
+      BaseItemKind.season,
+      item.seasonId,
+      name: item.seasonName,
+      seriesId: item.seriesId,
+    ),
     ?link(t('go_to_album'), AppIcons.album, BaseItemKind.musicAlbum, item.albumId, name: item.album),
     for (final artist in artists.take(artistLinkLimit))
       ?link(

@@ -1,0 +1,250 @@
+import 'dart:async';
+
+import 'package:client/components/button_row.dart';
+import 'package:client/components/item_card.dart';
+import 'package:client/screens/details/season_episodes.dart';
+import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
+import 'package:client/scope.dart';
+import 'package:core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+const _series = <String, Object?>{'Id': 'series', 'Name': 'Harbour', 'Type': 'Series'};
+const _seasonsPath = 'GET /Shows/series/Seasons';
+
+Map<String, Object?> _newSeason(int number, {String? id}) => {
+  'Id': id ?? 'season$number',
+  'Name': 'Season $number',
+  'Type': 'Season',
+  'SeriesId': 'series',
+  'SeriesName': 'Harbour',
+  'IndexNumber': number,
+};
+
+Map<String, Object?> _newEpisode(int season, int number, {Map<String, Object?> extra = const {}}) => {
+  ...newFilm(season * 10 + number),
+  'Id': 'e$season$number',
+  'Name': 'Chapter $season.$number',
+  'Type': 'Episode',
+  'SeriesId': 'series',
+  'SeriesName': 'Harbour',
+  'SeasonId': 'season$season',
+  'ParentIndexNumber': season,
+  'IndexNumber': number,
+  ...extra,
+};
+
+/// Three seasons, with the second episode of the second one next.
+final _answers = <String, Object?>{
+  'GET /Items/series': _series,
+  'GET /Shows/NextUp': newPage([_newEpisode(2, 2)]),
+  _seasonsPath: newPage([_newSeason(1), _newSeason(2), _newSeason(3)]),
+  'GET /Shows/series/Episodes': (ApiRequest request) {
+    final season = int.parse(request.uri.queryParameters['seasonId']!.substring(6, 7));
+    return newPage([for (var number = 1; number <= 3; number++) _newEpisode(season, number)]);
+  },
+};
+
+/// Opens the page of what a card shows, and gives the server the time it needs for everything that is not held.
+Future<TestContext> _open(
+  WidgetTester tester,
+  Map<String, Object?> card, [
+  Map<String, Object?> answers = const {},
+]) async {
+  final ctx = TestContext(tester, {..._answers, ...answers});
+  await ctx.start();
+  openItem(tester.element(find.byType(HomeShell)), BaseItemDto(card));
+  await ctx.settle();
+  return ctx;
+}
+
+double _topOfEpisodes(WidgetTester tester) => tester.getTopLeft(find.byType(SeasonEpisodes)).dy;
+
+/// What the row of seasons has marked as open.
+List<String> _openSeasons(WidgetTester tester) => [
+  for (final row in tester.widgetList<ButtonRow>(find.byType(ButtonRow)))
+    if (row.isQuiet)
+      for (final action in row.actions)
+        if (action.isOn) action.label,
+];
+
+List<String> _cards(WidgetTester tester) => [
+  for (final card in tester.widgetList<ItemCard>(
+    find.descendant(of: find.byType(SeasonEpisodes), matching: find.byType(ItemCard)),
+  ))
+    card.item.id!,
+];
+
+void main() {
+  testWidgets('shows seasons and episodes without waiting for titles like it, and nothing moves when those come', (
+    tester,
+  ) async {
+    final similar = Completer<Object?>();
+    final ctx = await _open(tester, _series, {'GET /Items/series/Similar': similar});
+    expect(_openSeasons(tester), ['Season 2']);
+    expect(_cards(tester), containsAll(['e21', 'e22', 'e23']));
+    final top = _topOfEpisodes(tester);
+
+    similar.complete(newPage([newFilm(5)]));
+    await ctx.settle();
+
+    expect(_topOfEpisodes(tester), top);
+    expect(ctx.isHighlighted('Play S2 E2'), isTrue);
+    await ctx.press([down, down, down]);
+    expect(find.text('More like this'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('shows the episodes before the seasons, and stays with them when those come', (tester) async {
+    final seasons = Completer<Object?>();
+    final ctx = await _open(tester, _series, {_seasonsPath: seasons});
+    final top = _topOfEpisodes(tester);
+    // There is nothing yet to stop at on the way.
+    await ctx.press([down, right]);
+    expect(tester.widgetList<ItemCard>(find.byType(ItemCard)).where((card) => card.isFocused).single.item.id, 'e23');
+    await ctx.press([up]);
+    expect(ctx.isHighlighted('Play S2 E2'), isTrue);
+    await ctx.press([down]);
+
+    seasons.complete(_answers[_seasonsPath]);
+    await ctx.settle();
+
+    expect(tester.widgetList<ItemCard>(find.byType(ItemCard)).where((card) => card.isFocused).single.item.id, 'e23');
+    expect(_openSeasons(tester), ['Season 2']);
+    await ctx.press([up]);
+    expect(ctx.isHighlighted('Season 2'), isTrue);
+    await ctx.press([up]);
+    expect(_topOfEpisodes(tester), top);
+    expect(ctx.server.to('/Shows/series/Episodes'), hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('of an episode shows the others of its season before the seasons', (tester) async {
+    final ctx = await _open(tester, _newEpisode(3, 1), {
+      'GET /Items/e31': _newEpisode(3, 1),
+      _seasonsPath: Completer<Object?>(),
+    });
+
+    expect(_cards(tester), contains('e32'));
+    await ctx.finish();
+  });
+
+  for (final (name, id, open) in [
+    ('the season is listed under another id', 'other2', ['Season 2']),
+    ('the season is not listed at all', null, <String>[]),
+  ]) {
+    testWidgets('stays with the season of the next episode when $name', (tester) async {
+      final seasons = Completer<Object?>();
+      final ctx = await _open(tester, _series, {_seasonsPath: seasons});
+      expect(_cards(tester), contains('e22'));
+
+      seasons.complete(newPage([_newSeason(1), if (id != null) _newSeason(2, id: id), _newSeason(3)]));
+      await ctx.settle();
+
+      expect(_cards(tester), contains('e22'));
+      expect(_openSeasons(tester), open);
+      expect(ctx.server.to('/Shows/series/Episodes'), hasLength(1));
+      await ctx.press([down, right]);
+      expect(_cards(tester), isNot(contains('e22')));
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('waits for the seasons with an episode that is not there, whose own season may be left out', (
+    tester,
+  ) async {
+    final unaired = _newEpisode(4, 1, extra: {'LocationType': 'Virtual', 'MediaSources': null});
+    final seasons = Completer<Object?>();
+    final ctx = await _open(tester, unaired, {'GET /Items/e41': unaired, _seasonsPath: seasons});
+    expect(find.byType(SeasonEpisodes), findsNothing);
+
+    seasons.complete(_answers[_seasonsPath]);
+    await ctx.settle();
+
+    expect(_openSeasons(tester), ['Season 1']);
+    expect(_cards(tester), contains('e11'));
+    await ctx.finish();
+  });
+
+  testWidgets('keeps the seasons of the latest question', (tester) async {
+    final first = Completer<Object?>();
+    final ctx = await _open(tester, _series, {_seasonsPath: first});
+    ctx.server.answers[_seasonsPath] = newPage([_newSeason(2), _newSeason(3)]);
+    SessionScope.of(tester.element(find.byType(DetailsScreen))).library.markChanged();
+    await ctx.settle();
+    expect(find.text('Season 3'), findsOneWidget);
+
+    first.complete(_answers[_seasonsPath]);
+    await ctx.settle();
+
+    expect(find.text('Season 1'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('keeps the seasons that came while the rest did not, when they fail the next time', (tester) async {
+    final ctx = await _open(tester, _series, {'GET /Items/series/Similar': Completer<Object?>()});
+    ctx.server.answers[_seasonsPath] = 500;
+
+    SessionScope.of(tester.element(find.byType(DetailsScreen))).library.markChanged();
+    await ctx.settle();
+
+    expect(find.text('Season 3'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  for (final (name, answer) in [('fails', 500), ('finds nothing', newPage(const []))]) {
+    testWidgets('is there without a button to play when the question for the next episode $name', (tester) async {
+      final ctx = await _open(tester, _series, {
+        'GET /Shows/NextUp': answer,
+        if (answer != 500) 'GET /Shows/series/Episodes': answer,
+      });
+
+      expect(find.textContaining('Play'), findsNothing);
+      expect(ctx.isHighlighted('Shuffle'), isTrue);
+      expect(_openSeasons(tester), ['Season 1']);
+      await ctx.finish();
+    });
+  }
+
+  for (final (name, card, shown) in [('a series', _series, 'Play S2 E2'), ('a season', _newSeason(2), 'Chapter 2.3')]) {
+    testWidgets('of $name says that the server is away, and comes by itself once it is back', (tester) async {
+      final path = 'GET /Items/${card['Id']}';
+      final ctx = await _open(tester, card, {path: const ServerUnreachable('')});
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      expect(ctx.isHighlighted('Try again'), isTrue);
+
+      ctx.server.answers[path] = card;
+      await tester.pump(retryDelay);
+      await ctx.settle();
+
+      expect(find.text('Try again'), findsNothing);
+      expect(find.textContaining(shown), findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('of a season comes in one trip, also from the menu of an episode', (tester) async {
+    final season = Completer<Object?>();
+    final ctx = TestContext(tester, {
+      ..._answers,
+      'GET /Items/Latest': [_newEpisode(2, 1)],
+      'GET /Items/e21': _newEpisode(2, 1),
+      'GET /Items/season2': season,
+    });
+    await ctx.start();
+    await ctx.press([down]);
+    await ctx.hold(select);
+    await ctx.choose('Go to the season');
+    expect(ctx.server.to('/Shows/series/Episodes'), hasLength(1));
+
+    season.complete(_newSeason(2));
+    await ctx.settle();
+
+    expect(find.textContaining('Chapter 2.3'), findsOneWidget);
+    await ctx.finish();
+  });
+}

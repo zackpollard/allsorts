@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -62,7 +64,7 @@ void main() {
         test(reason, () async {
           final (sut, _, _) = newSut({'GET /Items/e1': episode(marks), 'GET /Shows/s1/Episodes': episodes});
 
-          expect((await sut.load('e1')).following?.id, following);
+          expect((await sut.load(const BaseItemDto({'Id': 'e1'}))).following?.id, following);
         });
       }
 
@@ -71,14 +73,14 @@ void main() {
           'GET /Items/e1': episode({'Played': true}),
         });
 
-        expect((await sut.load('e1')).following, isNull);
+        expect((await sut.load(const BaseItemDto({'Id': 'e1'}))).following, isNull);
       });
     });
 
     test('starts with the version the server puts first', () async {
       final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other});
 
-      final details = await sut.load('m1');
+      final details = await sut.load(const BaseItemDto({'Id': 'm1'}));
 
       expect((details.item.id, details.version.id), ('m1', 'm1-4k'));
       expect(details.version.isInProgress, isTrue);
@@ -88,34 +90,132 @@ void main() {
       MediaSourceInfo? findOwn(BaseItemDto item) => item.mediaSources.last;
       final (sut, _, _) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': other}, findVersion: findOwn);
 
-      expect((await sut.load('m1')).version.id, 'm1');
-      expect((await sut.load('m1', versionId: 'm1-4k')).version.id, 'm1-4k');
+      expect((await sut.load(const BaseItemDto({'Id': 'm1'}))).version.id, 'm1');
+      expect((await sut.load(const BaseItemDto({'Id': 'm1'}), versionId: 'm1-4k')).version.id, 'm1-4k');
     });
 
     test('asks once when the wanted version is the item itself', () async {
       final (sut, server, _) = newSut({'GET /Items/m1': film});
 
-      expect((await sut.load('m1', versionId: 'm1')).version.id, 'm1');
+      expect((await sut.load(const BaseItemDto({'Id': 'm1'}), versionId: 'm1')).version.id, 'm1');
       expect(server.requests, hasLength(1));
     });
 
     test('shows the item when the version cannot be read', () async {
       final (sut, _, logger) = newSut({'GET /Items/m1': film, 'GET /Items/m1-4k': 404});
 
-      expect((await sut.load('m1')).version.id, 'm1');
+      expect((await sut.load(const BaseItemDto({'Id': 'm1'}))).version.id, 'm1');
       expect(logger.errors, hasLength(1));
     });
 
-    test('finds the next episode of a series', () async {
-      final (sut, _, _) = newSut({
-        'GET /Items/s1': {'Id': 's1', 'Type': 'Series'},
-        'GET /Shows/NextUp': newPage(const [
-          {'Id': 'e2'},
-        ]),
+    group('of a series', () {
+      const series = {'Id': 's1', 'Type': 'Series'};
+      final nextUp = newPage(const [
+        {'Id': 'e2'},
+      ]);
+
+      for (final (name, card, early) in [
+        ('asks for the next episode at the same time as for the title', series, 1),
+        ('asks for the next episode afterwards when the card does not say what it is', {'Id': 's1'}, 0),
+      ]) {
+        test(name, () async {
+          final title = Completer<Object?>();
+          final (sut, server, _) = newSut({'GET /Items/s1': title, 'GET /Shows/NextUp': nextUp});
+
+          final details = sut.load(BaseItemDto(card));
+          await pumpEventQueue();
+          expect(server.to('/Shows/NextUp'), hasLength(early));
+          title.complete(series);
+
+          expect((await details).nextUp?.id, 'e2');
+          expect(server.to('/Shows/NextUp'), hasLength(1));
+        });
+      }
+
+      test('does without the next episode when that does not come', () async {
+        final (sut, _, logger) = newSut({'GET /Items/s1': series, 'GET /Shows/NextUp': 500});
+
+        expect((await sut.load(const BaseItemDto(series))).nextUp, isNull);
+        expect(logger.errors, hasLength(1));
       });
 
-      expect((await sut.load('s1')).nextUp?.id, 'e2');
+      for (final next in [nextUp, const ServerUnreachable('')]) {
+        test(
+          'says what is wrong with the title itself, while the next episode ${next is Exception ? 'fails too' : 'comes'}',
+          () async {
+            final (sut, _, _) = newSut({'GET /Items/s1': const ServerUnreachable(''), 'GET /Shows/NextUp': next});
+
+            await expectLater(sut.load(const BaseItemDto(series)), throwsA(isA<ServerUnreachable>()));
+          },
+        );
+      }
+
+      test('has no next episode when it turns out to be a film', () async {
+        final (sut, _, _) = newSut({
+          'GET /Items/s1': {'Id': 's1', 'Type': 'Movie'},
+          'GET /Shows/NextUp': nextUp,
+        });
+
+        expect((await sut.load(const BaseItemDto(series))).nextUp, isNull);
+      });
     });
+  });
+
+  group('loadSeason', () {
+    const season = {'Id': 'season', 'SeriesId': 's1'};
+    final episodes = newPage(const [
+      {'Id': 'e1'},
+    ]);
+
+    for (final (name, card, early) in [
+      ('asks for the episodes at the same time as for the season', season, 1),
+      ('asks for the episodes afterwards when the card does not name the series', {'Id': 'season'}, 0),
+    ]) {
+      test(name, () async {
+        final title = Completer<Object?>();
+        final (sut, server, _) = newSut({'GET /Items/season': title, 'GET /Shows/s1/Episodes': episodes});
+
+        final loading = sut.loadSeason(BaseItemDto(card));
+        await pumpEventQueue();
+        expect(server.to('/Shows/s1/Episodes'), hasLength(early));
+        title.complete(season);
+
+        final loaded = await loading;
+        expect((loaded.season.id, loaded.episodes.single.id), ('season', 'e1'));
+        expect(server.to('/Shows/s1/Episodes').single.uri.queryParameters, containsPair('seasonId', 'season'));
+      });
+    }
+
+    for (final (name, title, answer) in [
+      ('the season', const ServerUnreachable(''), Completer<Object?>()),
+      ('the episodes', Completer<Object?>(), const ServerUnreachable('')),
+    ]) {
+      test('says at once what is wrong with $name', () async {
+        final (sut, _, _) = newSut({'GET /Items/season': title, 'GET /Shows/s1/Episodes': answer});
+
+        await expectLater(sut.loadSeason(const BaseItemDto(season)), throwsA(isA<ServerUnreachable>()));
+      });
+    }
+  });
+
+  group('findSeason', () {
+    const seasons = [
+      BaseItemDto({'Id': 'specials', 'IndexNumber': 0}),
+      BaseItemDto({'Id': 'one', 'IndexNumber': 1}),
+      BaseItemDto({'Id': 'unknown'}),
+    ];
+    for (final (name, episode, place) in [
+      ('goes by the id', {'SeasonId': 'one', 'ParentIndexNumber': 0}, 1),
+      (
+        'goes by the number when the season is listed under another id',
+        {'SeasonId': 'one-b', 'ParentIndexNumber': 1},
+        1,
+      ),
+      ('does not take a season without a number for that of an episode without one', {'SeasonId': 'other'}, -1),
+      ('finds nothing for a season that is not listed', {'SeasonId': 'two', 'ParentIndexNumber': 2}, -1),
+    ]) {
+      test(name, () => expect(findSeason(seasons, BaseItemDto(episode)), place));
+    }
   });
 
   test('tracks puts what is in the file first, then forced and default ones', () {
@@ -213,6 +313,28 @@ void main() {
         expect(server.to('/LiveTv/Programs'), hasLength(hasLiveTv ? 1 : 0));
       });
     }
+
+    test('hands over the seasons without waiting for the rest', () async {
+      final similar = Completer<Object?>();
+      final (sut, _, _) = newSut({
+        'GET /Shows/s1/Seasons': newPage(const [
+          {'Id': 'season'},
+        ]),
+        'GET /Items/s1/Similar': similar,
+      });
+      final handed = <String?>[];
+
+      final loading = sut.loadRelated(
+        const BaseItemDto({'Id': 's1', 'Type': 'Series'}),
+        onSeasons: (seasons) => handed.addAll(seasons.map((season) => season.id)),
+      );
+      await pumpEventQueue();
+      expect(handed, ['season']);
+      similar.complete(newPage(const []));
+
+      expect((await loading).seasons.single.id, 'season');
+      expect(handed, ['season']);
+    });
 
     test('finds the seasons next to an episode', () async {
       final (sut, _, _) = newSut({

@@ -23,22 +23,20 @@ import 'season_episodes.dart';
 
 /// All episodes of one season with what they are about, starting at the one to watch.
 class SeasonScreen extends StatelessWidget {
-  const SeasonScreen({super.key, required this.seasonId});
+  const SeasonScreen({super.key, required this.card});
 
-  final String seasonId;
+  /// What is known about it already, which may be little more than its id.
+  final BaseItemDto card;
 
   @override
   Widget build(BuildContext context) {
-    final library = SessionScope.of(context).library;
+    final session = SessionScope.of(context);
     return ColoredBox(
       color: Palette.background,
       child: LoadView(
-        reloadOn: library.revision,
-        load: () async {
-          final season = await library.getItem(seasonId);
-          return (season, await library.getEpisodes(seriesId: season.seriesId!, seasonId: seasonId));
-        },
-        builder: (context, loaded) => _SeasonView(season: loaded.$1, episodes: loaded.$2),
+        reloadOn: session.library.revision,
+        load: () => session.details.loadSeason(card),
+        builder: (context, loaded) => _SeasonView(season: loaded.season, episodes: loaded.episodes),
       ),
     );
   }

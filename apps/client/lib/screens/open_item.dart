@@ -65,7 +65,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
   _ when item.isProgramme => ProgrammeScreen(programmeId: item.id!),
   BaseItemKind.boxSet => CollectionScreen(collectionId: item.id!),
   BaseItemKind.playlist => PlaylistScreen(playlistId: item.id!),
-  BaseItemKind.season => SeasonScreen(seasonId: item.id!),
+  BaseItemKind.season => SeasonScreen(card: item),
   BaseItemKind.person => PersonScreen(personId: item.id!),
   BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
   BaseItemKind.collectionFolder || BaseItemKind.userView => _LibraryScreen(view: item),
@@ -80,7 +80,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
     title: item.name ?? '',
     whole: item,
   ),
-  _ => DetailsScreen(itemId: item.id!),
+  _ => DetailsScreen(card: item),
 };
 
 /// What a library shows under its tab.

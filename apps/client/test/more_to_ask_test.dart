@@ -186,7 +186,11 @@ void main() {
         tester,
         OutsideServer(),
         item: const BaseItemDto(_series),
-        answers: {..._ownSeries, 'GET /Shows/series/Seasons': newPage(const [])},
+        answers: {
+          ..._ownSeries,
+          'GET /Shows/series/Seasons': newPage(const []),
+          'GET /Shows/series/Episodes': newPage(const []),
+        },
       );
 
       await ctx.press([down, select]);

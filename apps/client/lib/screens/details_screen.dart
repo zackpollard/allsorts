@@ -34,9 +34,12 @@ import 'track_options.dart';
 
 /// One film, episode, series or anything else without a page of its own kind.
 class DetailsScreen extends StatefulWidget {
-  const DetailsScreen({super.key, required this.itemId});
+  const DetailsScreen({super.key, required this.card});
 
-  final String itemId;
+  /// What is known about it already, which may be little more than its id.
+  final BaseItemDto card;
+
+  String get itemId => card.id!;
 
   @override
   State<DetailsScreen> createState() => _DetailsScreenState();
@@ -71,7 +74,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
     child: LoadView(
-      load: () => _session.details.load(widget.itemId, versionId: _versionId),
+      load: () => _session.details.load(widget.card, versionId: _versionId),
       reloadOn: _reload,
       builder: (context, details) => _DetailsView(details: details, onVersion: _choose),
     ),
@@ -178,8 +181,14 @@ class _DetailsViewState extends State<_DetailsView> {
     final request = ++_request;
     _retry?.cancel();
     final hasLiveTv = _session.profile.policy?.enableLiveTvAccess ?? false;
-    final related = await _session.details.loadRelated(_item, hasLiveTv: hasLiveTv, known: _related);
-    if (!mounted || request != _request) {
+    bool isLate() => !mounted || request != _request;
+    final related = await _session.details.loadRelated(
+      _item,
+      hasLiveTv: hasLiveTv,
+      known: _related,
+      onSeasons: (seasons) => isLate() ? null : setState(() => _related = _related.withSeasons(seasons)),
+    );
+    if (isLate()) {
       return;
     }
 
@@ -377,10 +386,22 @@ class _DetailsViewState extends State<_DetailsView> {
     );
   }
 
-  String? get _shownSeasonId {
-    final wanted = _seasonId ?? widget.details.nextUp?.seasonId ?? _item.seasonId;
+  /// The season whose episodes are on show, and its place among the others. Those come later, and must not lead away
+  /// from it.
+  ({String? id, int place}) get _shownSeason {
     final seasons = _related.seasons;
-    return (seasons.where((season) => season.id == wanted).firstOrNull ?? seasons.firstOrNull)?.id;
+    final chosen = seasons.indexWhere((season) => season.id == _seasonId);
+    if (chosen >= 0) {
+      return (id: _seasonId, place: chosen);
+    }
+
+    final episode = widget.details.nextUp ?? _item;
+    final place = findSeason(seasons, episode);
+    // Of an episode that is not there, the server may not show the season either.
+    final isSure = place >= 0 || !episode.isMissing;
+    return episode.seasonId != null && isSure
+        ? (id: episode.seasonId, place: place)
+        : (id: seasons.firstOrNull?.id, place: 0);
   }
 
   /// Waits for the highlight to rest, so passing over a season does not load it. What comes after the seasons has no
@@ -408,7 +429,7 @@ class _DetailsViewState extends State<_DetailsView> {
 
   /// With [more] at the end, for the seasons that are not here.
   List<Section> _seasonSections({required RowAction? more}) {
-    final seasonId = _shownSeasonId;
+    final (id: seasonId, :place) = _shownSeason;
     final seriesId = _isSeries ? _item.id : _item.seriesId;
     if (seriesId == null || (seasonId == null && more == null)) {
       return const [];
@@ -418,6 +439,8 @@ class _DetailsViewState extends State<_DetailsView> {
       Section(
         id: 'seasons',
         height: 66,
+        // Their row keeps its room until they are there.
+        canFocus: _related.seasons.isNotEmpty || more != null,
         builder: (node, {required isAutofocused}) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
           child: ButtonRow(
@@ -426,11 +449,11 @@ class _DetailsViewState extends State<_DetailsView> {
             onHighlight: _onSeason,
             onPress: _onSeasonPress,
             actions: [
-              for (final season in _related.seasons)
+              for (final (index, season) in _related.seasons.indexed)
                 RowAction(
                   label: season.name ?? '',
                   icon: season.isPlayed ? AppIcons.check : null,
-                  isOn: season.id == seasonId,
+                  isOn: index == place,
                   onSelect: () => openItem(context, season),
                 ),
               ?more,

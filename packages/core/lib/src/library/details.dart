@@ -70,6 +70,25 @@ class RelatedItems {
 
   /// Whether the server could be reached for all of it.
   final bool isComplete;
+
+  RelatedItems withSeasons(List<BaseItemDto> seasons) => RelatedItems(
+    seasons: seasons,
+    parts: parts,
+    volumes: volumes,
+    extras: extras,
+    programs: programs,
+    collections: collections,
+    similar: similar,
+    isComplete: isComplete,
+  );
+}
+
+/// Where the season of [episode] is among [seasons], or -1. A series that lies in several folders has the same season in
+/// each of them, and the server lists only one, so the number tells as well.
+int findSeason(List<BaseItemDto> seasons, BaseItemDto episode) {
+  final place = seasons.indexWhere((season) => season.id == episode.seasonId);
+  final number = episode.parentIndexNumber;
+  return place >= 0 || number == null ? place : seasons.indexWhere((season) => season.indexNumber == number);
 }
 
 /// Loads what the page about one item shows.
@@ -105,8 +124,12 @@ class DetailsLoader {
   /// Finds the version this device plays best.
   final MediaSourceInfo? Function(BaseItemDto item)? _findVersion;
 
-  /// Starts with the version watched last, unless another is asked for.
-  Future<ItemDetails> load(String id, {String? versionId}) async {
+  /// Everything about what a [card] stands for. It may know little more than the id. Starts with the version watched
+  /// last, unless another is asked for.
+  Future<ItemDetails> load(BaseItemDto card, {String? versionId}) async {
+    final id = card.id!;
+    // Apart from the title, because what goes wrong with that has to come out as it is.
+    final early = card.type == BaseItemKind.series ? _findNextUp(id) : null;
     final item = await _library.getItem(id);
     // The server puts the version watched last first.
     final first = item.mediaSources.length > 1 ? _findVersion?.call(item) ?? item.mediaSources.first : null;
@@ -114,17 +137,32 @@ class DetailsLoader {
     final isWatchedEpisode = item.type == BaseItemKind.episode && item.isPlayed && !item.isStarted;
     final (version, nextUp, following) = await (
       wanted == item.id ? Future.value(item) : _optional(_library.getItem(wanted), item),
-      item.type == BaseItemKind.series ? _optional(_library.getSeriesNextUp(id), null) : Future.value(null),
+      item.type == BaseItemKind.series ? early ?? _findNextUp(id) : Future.value(null),
       isWatchedEpisode ? _optional(_library.getFollowing(item, limit: 1), const []) : Future.value(const []),
     ).wait;
     return ItemDetails(item: item, version: version, nextUp: nextUp, following: following.firstOrNull);
   }
 
-  /// The page is useful without these, so whatever fails stays as it is [known].
+  /// The season that [card] stands for. Its episodes come with it when the card says which series it is from.
+  Future<({BaseItemDto season, List<BaseItemDto> episodes})> loadSeason(BaseItemDto card) async {
+    final id = card.id!;
+    final title = _library.getItem(id);
+    final seriesId = card.seriesId ?? (await title).seriesId!;
+    final [season as BaseItemDto, episodes as List<BaseItemDto>] = await Future.wait<Object>([
+      title,
+      _library.getEpisodes(seriesId: seriesId, seasonId: id),
+    ], eagerError: true);
+    return (season: season, episodes: episodes);
+  }
+
+  Future<BaseItemDto?> _findNextUp(String seriesId) => _optional(_library.getSeriesNextUp(seriesId), null);
+
+  /// The page is useful without these, so whatever fails stays as it is [known]. The seasons do not wait for the rest.
   Future<RelatedItems> loadRelated(
     BaseItemDto item, {
     bool hasLiveTv = false,
     RelatedItems known = const RelatedItems(),
+    void Function(List<BaseItemDto> seasons)? onSeasons,
   }) async {
     final id = item.id!;
     final isSeries = item.type == BaseItemKind.series;
@@ -138,8 +176,18 @@ class DetailsLoader {
         ? _optional(request(), known, onFailure: (error) => isComplete &= error is! ServerUnreachable)
         : Future.value(const []);
 
+    Future<List<BaseItemDto>> loadSeasons() async {
+      if (seriesId == null) {
+        return const [];
+      }
+
+      final seasons = await load(known.seasons, () => _library.getSeasons(seriesId), when: true);
+      onSeasons?.call(seasons);
+      return seasons;
+    }
+
     final [seasons, parts, volumes, extras, programs, collections, similar] = await Future.wait([
-      load(known.seasons, () => _library.getSeasons(seriesId!), when: seriesId != null),
+      loadSeasons(),
       load(
         known.parts,
         () async => (await _client.video.getAdditionalPart(itemId: id)).items,
