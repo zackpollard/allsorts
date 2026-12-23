@@ -1,0 +1,67 @@
+import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("com.android.application")
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+fun wish(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmpty() }
+
+/** Another app beside the real one, with settings of its own, as tool/build_android.sh makes for development. */
+val suffix = wish("APP_SUFFIX")
+
+/** A folder outside of this repository, with a key and what opens it. See tool/build_android.sh. */
+val keyFolder = wish("ANDROID_KEYS")?.let(::File)
+
+android {
+    namespace = "io.github.zackpollard.allsorts"
+    compileSdk = 36
+    ndkVersion = flutter.ndkVersion
+
+    defaultConfig {
+        applicationId = "io.github.zackpollard.allsorts"
+        applicationIdSuffix = suffix?.let { ".$it" }
+        manifestPlaceholders["label"] = if (suffix == null) "Allsorts" else "Allsorts ($suffix)"
+        // Android 7.1. Newer than 16 would have to ask before it may look for servers at home.
+        minSdk = 25
+        targetSdk = 36
+        versionName = flutter.versionName
+        // Android only goes by this number, and installs nothing over a higher one: 1.2.3 is 10203.
+        versionCode = flutter.versionName.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+    }
+
+    signingConfigs {
+        if (keyFolder != null) {
+            create("release") {
+                val access = Properties()
+                File(keyFolder, "key.properties").inputStream().use(access::load)
+                storeFile = File(keyFolder, access.getProperty("storeFile"))
+                storePassword = access.getProperty("storePassword")
+                keyAlias = access.getProperty("keyAlias")
+                keyPassword = access.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName(if (keyFolder == null) "debug" else "release")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}

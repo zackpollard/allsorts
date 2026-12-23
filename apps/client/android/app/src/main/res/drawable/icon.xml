@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- docs/icon.svg, for Android 7. Newer ones cut out the shape themselves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <clip-path android:pathData="M112,0H400A112,112 0,0 1,512 112V400A112,112 0,0 1,400 512H112A112,112 0,0 1,0 400V112A112,112 0,0 1,112 0Z"/>
+    <path android:pathData="M0,0H512V512H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="512" android:startColor="#141B2B" android:endColor="#0A0D14"/>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#F4F6FB" android:pathData="M164,226a92,92 0,1 1,184 0a92,92 0,1 1,-184 0z"/>
+    <path android:fillColor="#6FE0CF" android:pathData="M0,262C90,212 166,212 256,262S422,312 512,262V512H0Z"/>
+    <path android:fillColor="#3AA99B" android:pathData="M0,336C90,286 166,286 256,336S422,386 512,336V512H0Z"/>
+    <path android:fillColor="#1D6A66" android:pathData="M0,410C90,360 166,360 256,410S422,460 512,410V512H0Z"/>
+</vector>
