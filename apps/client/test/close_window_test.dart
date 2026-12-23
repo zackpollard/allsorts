@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:client/screens/books/text_reader.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'books_test.dart' show newBook, newStory, openBookOf, savedPlaces;
 import 'harness.dart';
+import 'music_server.dart' show MusicSteps, songAnswers;
 
 void main() {
   /// What the system asks before it closes the window. Null while the app is not ready for that.
@@ -58,6 +61,71 @@ void main() {
     await tester.pump(lastReportLimit);
 
     expect(answer, AppExitResponse.exit);
+    await ctx.finish();
+  });
+
+  testWidgets('a book that was read up to its end is finished before the window closes', (tester) async {
+    final mark = Completer<Object?>();
+    final ctx = await openBookOf(
+      tester,
+      item: newBook('b1', ticks: textTicks(0.999)),
+      file: newStory(),
+      extra: {'POST /UserPlayedItems/b1': mark},
+    );
+    await ctx.press([right]);
+
+    closeWindow();
+    await ctx.settle();
+    expect(savedPlaces(ctx, '/Sessions/Playing/Stopped'), hasLength(1));
+    expect(ctx.server.to('/UserPlayedItems/b1'), hasLength(1));
+    expect(answer, isNull);
+    mark.complete(null);
+    await ctx.settle();
+
+    expect(answer, AppExitResponse.exit);
+    await ctx.finish();
+    expect(savedPlaces(ctx, '/Sessions/Playing/Stopped'), hasLength(1));
+  });
+
+  testWidgets('the page reached while music plays is kept, also right after the last one', (tester) async {
+    final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory(), extra: songAnswers);
+    await ctx.playSongs(1);
+    await ctx.back();
+    await ctx.press([right]);
+    await ctx.press([right]);
+    final reading = tester.widget<TextReader>(find.byType(TextReader)).reading;
+
+    closeWindow();
+    await ctx.settle();
+
+    expect(answer, AppExitResponse.exit);
+    final stops = {
+      for (final request in ctx.server.to('/Sessions/Playing/Stopped'))
+        if (request.body case {'ItemId': final Object id, 'PositionTicks': final int ticks}) id: ticks,
+    };
+    expect(stops.keys, unorderedEquals(['b1', 's1']));
+    expect(stops['b1'], textTicks(reading.progress));
+    await ctx.finish();
+  });
+
+  testWidgets('a book that was just left does not lose its place when the window closes', (tester) async {
+    final report = Completer<Object?>();
+    final ctx = await openBookOf(
+      tester,
+      item: newBook('b1'),
+      file: newStory(),
+      extra: {'POST /Sessions/Playing/Stopped': report},
+    );
+    await ctx.back();
+
+    closeWindow();
+    await ctx.settle();
+    expect(answer, isNull);
+    report.complete(null);
+    await ctx.settle();
+
+    expect(answer, AppExitResponse.exit);
+    expect(ctx.server.to('/UserPlayedItems/b1'), isEmpty);
     await ctx.finish();
   });
 

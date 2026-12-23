@@ -89,20 +89,24 @@ void main() {
     late MemoryLogger logger;
     late DateTime now;
     late bool isPlayerBusy;
+    late bool isFinished;
+    late int noted;
     late int closed;
 
     ReadingReport newSut({BaseItemDto? item, Map<String, Object?> answers = reports, bool isUnnoted = false}) {
       server = FakeServer(answers);
       logger = MemoryLogger();
       now = DateTime(2026);
-      isPlayerBusy = false;
-      closed = 0;
+      isPlayerBusy = isFinished = false;
+      noted = closed = 0;
       return ReadingReport(
         client: server.client(),
         logger: logger,
         item: item ?? newBook(),
         isPlayerBusy: () => isPlayerBusy,
+        isFinished: () => isFinished,
         isUnnoted: isUnnoted,
+        onNoted: () => noted++,
         onClosed: () => closed++,
         now: () => now,
       );
@@ -119,25 +123,41 @@ void main() {
       for (final request in server.requests.take(3)) {
         expect((request.body! as Map)['IsPaused'], isTrue);
       }
-      expect(closed, 1);
+      expect((noted, closed), (1, 1));
     });
 
     test('says nothing of a book that is read without a note, not even at its end', () async {
       final sut = newSut(isUnnoted: true)..moveTo(10);
       await pumpEventQueue();
       sut.moveTo(20);
-      await sut.close(isFinished: true);
+      isFinished = true;
+      await sut.close();
 
       expect(server.requests, isEmpty);
-      expect(closed, 0);
+      expect((noted, closed), (0, 1));
     });
 
     test('marks a book as read once it was finished', () async {
       final sut = newSut()..moveTo(10);
-      await sut.close(isFinished: true);
+      isFinished = true;
+      await sut.close();
 
       expect(sent(server).skip(2), [('Stopped', 10), ('b1', null)]);
       expect(server.requests.last.method, 'POST');
+      expect((noted, closed), (1, 1));
+    });
+
+    test('ends once, and hears of no page after that', () async {
+      final sut = newSut()..moveTo(10);
+      await pumpEventQueue();
+      final closing = sut.close();
+      isFinished = true;
+      sut.moveTo(20);
+      await Future.wait([closing, sut.close()]);
+      sut.moveTo(30);
+      await pumpEventQueue();
+
+      expect(sent(server), [('Playing', 10), ('Progress', 10), ('Stopped', 10)]);
       expect(closed, 1);
     });
 
@@ -156,12 +176,12 @@ void main() {
     });
 
     test('says nothing about a page that is already known, or a book that was not opened', () async {
-      final sut = newSut();
-      await sut.close();
+      final unopened = newSut();
+      await unopened.close();
       expect(server.requests, isEmpty);
-      expect(closed, 0);
+      expect(noted, 0);
 
-      sut.moveTo(10);
+      final sut = newSut()..moveTo(10);
       await pumpEventQueue();
       final count = server.requests.length;
       sut.moveTo(10);
@@ -289,6 +309,29 @@ void main() {
         await expectLater(sut.open(newBook(path: path)), throwsProblem(problem));
       });
     }
+
+    test('leaves every book once, and waits for one that is being closed', () async {
+      final last = Completer<Object?>();
+      final (sut, server) = newSut(answers: {...reports, 'POST /UserPlayedItems/b1': last});
+      final before = sut.report(newBook(), isFinished: () => true)..moveTo(10);
+      final open = sut.report(newBook(), isFinished: () => false)..moveTo(20);
+      await pumpEventQueue();
+      unawaited(before.close());
+      var hasLeft = false;
+
+      unawaited(sut.leave().then((_) => hasLeft = true));
+      await pumpEventQueue();
+      expect(sent(server).where((it) => it.$1 == 'Stopped'), [('Stopped', 10), ('Stopped', 20)]);
+      expect(hasLeft, isFalse);
+      last.complete(null);
+      await pumpEventQueue();
+      expect(hasLeft, isTrue);
+
+      final count = server.requests.length;
+      await open.close();
+      await sut.leave();
+      expect(server.requests, hasLength(count));
+    });
 
     test('says when the server is away', () async {
       final (sut, _) = newSut(failure: const ServerUnreachable(''));

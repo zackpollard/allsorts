@@ -38,7 +38,7 @@ class _TextReaderState extends State<TextReader> {
   static const _pictureBox = (width: 1920, height: 1080);
 
   late final Books _books = SessionScope.of(context).books;
-  late final ReadingReport _report = _books.report(widget.item);
+  late final ReadingReport _report = _books.report(widget.item, isFinished: () => _isReadUpTo && _reading.isAtEnd);
   late final List<void Function()> _stops;
 
   /// What the pages are laid out for. The screen may have changed since then, while the book was loading.
@@ -83,7 +83,7 @@ class _TextReaderState extends State<TextReader> {
     for (final stop in _stops) {
       stop();
     }
-    unawaited(_report.close(isFinished: _isReadUpTo && _reading.isAtEnd));
+    unawaited(_report.close());
     super.dispose();
   }
 

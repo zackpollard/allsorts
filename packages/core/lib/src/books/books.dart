@@ -57,6 +57,9 @@ class Books {
   final bool Function() _isUnnoted;
   final DateTime Function() _now;
 
+  /// Those of which the server has not heard the last yet.
+  final _reports = <ReadingReport>{};
+
   /// How this person likes to read.
   final BookPreferences preferences;
 
@@ -79,15 +82,25 @@ class Books {
     return isText ? OpenText(await Epub.open(archive)) : OpenComic(await Comic.open(archive));
   }
 
-  ReadingReport report(BaseItemDto item) => ReadingReport(
-    client: _client,
-    logger: _logger,
-    item: item,
-    isPlayerBusy: _isPlayerBusy,
-    isUnnoted: _isUnnoted(),
-    now: _now,
-    onClosed: _library.markChanged,
-  );
+  ReadingReport report(BaseItemDto item, {required bool Function() isFinished}) {
+    late final ReadingReport report;
+    report = ReadingReport(
+      client: _client,
+      logger: _logger,
+      item: item,
+      isPlayerBusy: _isPlayerBusy,
+      isFinished: isFinished,
+      isUnnoted: _isUnnoted(),
+      now: _now,
+      onNoted: _library.markChanged,
+      onClosed: () => _reports.remove(report),
+    );
+    _reports.add(report);
+    return report;
+  }
+
+  /// Completes when the server knows where reading stopped, also in a book that was left just before.
+  Future<void> leave() => Future.wait([for (final report in _reports) report.close()]);
 
   /// The next issue of a comic, or the next book of a series.
   Future<BaseItemDto?> getNext(BaseItemDto item) async {

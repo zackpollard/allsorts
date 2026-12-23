@@ -12,14 +12,18 @@ class ReadingReport {
     required Logger logger,
     required BaseItemDto item,
     required bool Function() isPlayerBusy,
+    required bool Function() isFinished,
     required DateTime Function() now,
     bool isUnnoted = false,
+    void Function()? onNoted,
     void Function()? onClosed,
   }) : _client = client,
        _logger = logger,
        _item = item,
        _isPlayerBusy = isPlayerBusy,
+       _isFinished = isFinished,
        _isUnnoted = isUnnoted,
+       _onNoted = onNoted,
        _onClosed = onClosed,
        _now = now;
 
@@ -27,6 +31,12 @@ class ReadingReport {
   final Logger _logger;
   final BaseItemDto _item;
   final bool Function() _isPlayerBusy;
+
+  /// Whether someone has read up to the end.
+  final bool Function() _isFinished;
+
+  /// Called when the server has something new about the book in the end.
+  final void Function()? _onNoted;
   final void Function()? _onClosed;
 
   /// Whether the server is to hear nothing at all of this book.
@@ -38,10 +48,11 @@ class ReadingReport {
   bool _hasNews = false;
   DateTime? _savedAt;
   Future<void>? _sending;
+  Future<void>? _closing;
 
   /// Pages are turned faster than the server answers, so only the newest place is sent.
   void moveTo(int ticks) {
-    if (ticks == _position || _isUnnoted) {
+    if (ticks == _position || _isUnnoted || _closing != null) {
       return;
     }
 
@@ -50,17 +61,20 @@ class ReadingReport {
     _sending ??= _send().whenComplete(() => _sending = null);
   }
 
-  /// Marks the book as read when it [isFinished], which also takes it off the list of books to go on with.
-  /// The server never does that by itself.
-  Future<void> close({bool isFinished = false}) async {
+  /// Marks the book as read when it is finished, which also takes it off the list of books to go on with. The server
+  /// never does that by itself. Closing it again only waits for the first time.
+  Future<void> close() => _closing ??= _close(isFinished: _isFinished());
+
+  Future<void> _close({required bool isFinished}) async {
     await _sending;
     if (_position case final int ticks) {
       await _try(() => _isStarted && !_isQuiet ? _reportStop(ticks) : _save(ticks));
       if (isFinished) {
         await _try(() => _client.userData.markPlayedItem(itemId: _item.id!));
       }
-      _onClosed?.call();
+      _onNoted?.call();
     }
+    _onClosed?.call();
   }
 
   /// The server shows one thing at a time per device, so a book stays quiet while music plays. It must also

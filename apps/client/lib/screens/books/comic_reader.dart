@@ -43,7 +43,7 @@ class _ComicReaderState extends State<ComicReader> {
   static const _strides = [1, 2, 5];
 
   late final Books _books = SessionScope.of(context).books;
-  late final ReadingReport _report = _books.report(widget.item);
+  late final ReadingReport _report = _books.report(widget.item, isFinished: () => _isReadUpTo && _reading.isAtEnd);
   late final Setting<ReadingDirection> _readingDirection = _books.preferences.directionOf(
     widget.item,
     initial: _reading.comic.isRightToLeft ? ReadingDirection.rightToLeft : ReadingDirection.leftToRight,
@@ -102,7 +102,7 @@ class _ComicReaderState extends State<ComicReader> {
     _rest?.cancel();
     _retry?.cancel();
     _keeper.dispose();
-    unawaited(_report.close(isFinished: _isReadUpTo && _reading.isAtEnd));
+    unawaited(_report.close());
     super.dispose();
   }
 

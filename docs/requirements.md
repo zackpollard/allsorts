@@ -913,9 +913,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - It never opens larger than the screen, nor where there is no screen any more. It can be made as small as 640 by 360 points.
 - It appears with its first picture in it, never empty.
 - The app runs once. Starting it again brings the window that is there to the front, as far as the desktop lets it.
-- Closing the window asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
+- Closing the window asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. A book or comic that is open is ended first, as if someone had gone back out of it (BKS-1). What was changed a moment before is kept. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
 
-**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Close the window ten times right after it opened: the system reports no crash.
+**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Read a short book up to its last page and close the window there: on another device it is marked as read. Close the window ten times right after it opened: the system reports no crash.
 
 ### DSK-2: other people on the computer
 
