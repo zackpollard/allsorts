@@ -31,7 +31,10 @@ void main() {
   Future<Mpv> open([Map<String, String> options = const {}]) =>
       Mpv.open(() => library, options: {...mpvOptions, ..._nowhere, ...options});
 
-  describePlayer(() async => MpvPlayer(await open(), screen: _NoScreen(), logger: MemoryLogger()), videos: videos);
+  describePlayer(
+    () async => MpvPlayer(await open(), screen: _NoScreen(), logger: MemoryLogger()),
+    videos: videos,
+  );
 
   test('mpv fills all it is given to draw in, because the app gives that the right shape', () async {
     final screen = MemoryScreen(library);

@@ -30,10 +30,7 @@ class MemoryScreen implements MpvScreen {
           int Function(Pointer<Pointer<Void>>, Pointer<Void>, Pointer<_Parameter>)
         >('mpv_render_context_create');
     final made = allocate(sizeOf<Pointer<Void>>()).cast<Pointer<Void>>();
-    final result = withText(
-      'sw',
-      (kind) => create(made, Pointer.fromAddress(player), _list({_apiType: kind.cast()})),
-    );
+    final result = withText('sw', (kind) => create(made, Pointer.fromAddress(player), _list({_apiType: kind.cast()})));
     if (result < 0) {
       throw StateError('mpv cannot draw into memory: $result');
     }
@@ -56,10 +53,11 @@ class MemoryScreen implements MpvScreen {
       (format) => render(
         _context,
         _list({
-          _size: (allocate(2 * sizeOf<Int>()).cast<Int>()
-                ..[0] = width
-                ..[1] = height)
-              .cast(),
+          _size:
+              (allocate(2 * sizeOf<Int>()).cast<Int>()
+                    ..[0] = width
+                    ..[1] = height)
+                  .cast(),
           _format: format.cast(),
           _stride: (allocate(sizeOf<Size>()).cast<Size>()..value = width * _bytesOfPoint).cast(),
           _pointer: points.cast(),

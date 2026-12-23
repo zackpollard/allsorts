@@ -175,6 +175,9 @@ class MpvSession implements PlayerSession {
   /// Longer than anyone waits for a jump. Whoever asked for it knows better when to give up.
   static const _seekTimeout = Duration(seconds: 45);
 
+  /// mpv says it anew every second, but not while it waits for the server. Then nothing comes in.
+  static const _speedLifetime = Duration(seconds: 2);
+
   /// How long after its start a video that is still being made is told to go to where it already began.
   static const _beginning = Duration(seconds: 2);
 
@@ -214,7 +217,7 @@ class MpvSession implements PlayerSession {
   /// Bytes a second, since when, and what came in before.
   double _speed = 0;
   final _speedAge = Stopwatch()..start();
-  double _received = 0;
+  double _receivedBefore = 0;
 
   Mpv get _mpv => _player._mpv;
 
@@ -340,14 +343,13 @@ class MpvSession implements PlayerSession {
   @override
   Future<Arrival> getArrival() async {
     final buffered = double.tryParse(await _run(() => _mpv.get('demuxer-cache-duration')) ?? '');
-    _count();
     return (received: _received.round(), buffered: buffered == null ? null : _toDuration(buffered));
   }
 
   /// mpv says how fast it comes in, and not how much that is.
-  void _count() {
-    _received += _speed * _speedAge.elapsedMicroseconds / Duration.microsecondsPerSecond;
-    _speedAge.reset();
+  double get _received {
+    final age = min(_speedAge.elapsedMicroseconds, _speedLifetime.inMicroseconds);
+    return _receivedBefore + _speed * age / Duration.microsecondsPerSecond;
   }
 
   /// mpv takes the third power of what it is told.
@@ -393,7 +395,8 @@ class MpvSession implements PlayerSession {
       case MpvChanged(name: 'seekable', :final value):
         _canSeek = value != 'no';
       case MpvChanged(name: 'cache-speed', :final value):
-        _count();
+        _receivedBefore = _received;
+        _speedAge.reset();
         _speed = double.tryParse(value ?? '') ?? 0;
       case _:
     }
