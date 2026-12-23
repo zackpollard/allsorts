@@ -86,6 +86,7 @@ Uint8List newFont({
     ..setInt16(26, 50)
     ..setInt16(28, 260)
     ..setUint16(62, (isBold ? 0x20 : 0) | (isItalic ? 1 : 0))
+    ..setInt16(70, -120)
     ..setUint16(74, reach.$1)
     ..setUint16(76, reach.$2);
   final head = Uint8List(54);

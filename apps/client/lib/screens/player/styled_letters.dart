@@ -79,6 +79,7 @@ class StyledScribe {
               fontFeatures: [
                 if (!letters.hasKerning) const FontFeature.disable('kern'),
                 if (letters.spacing != 0) const FontFeature.disable('liga'),
+                if (letters.isUpright) const FontFeature.enable('vert'),
               ],
             ),
           )

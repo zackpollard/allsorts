@@ -265,9 +265,6 @@ class StyledBrush {
   void _drawLetters(StyledSegment segment, StyledLetters letters, {required int color, double? stroke}) {
     final (scaleX, scaleY) = _geometry.scaleOf(segment);
     final pen = segment.pen;
-    final paragraph = _scribe.write(letters, color: color, stroke: stroke);
-    // The engine puts half of the space before each letter.
-    final left = -letters.spacing * StyledScribe.em / 2;
     _canvas
       ..save()
       ..translate(0, segment.reach.ascent)
@@ -282,6 +279,43 @@ class StyledBrush {
     if (pen.isStruckOut) {
       drawStroke(letters.face?.strikeThrough ?? _usualStrike);
     }
+    if (letters.isUpright) {
+      _drawUpright(segment, letters, color: color, stroke: stroke);
+    } else {
+      _drawText(segment, letters, color: color, stroke: stroke);
+    }
+    _canvas.restore();
+  }
+
+  /// Each letter is turned within its own square.
+  void _drawUpright(StyledSegment segment, StyledLetters letters, {required int color, double? stroke}) {
+    final foot = (letters.face?.cellFoot ?? FontFace.usualCellFoot) * StyledScribe.em;
+    for (final (index, letter) in letters.text.runes.indexed) {
+      _canvas
+        ..save()
+        ..translate((index * (1 + letters.spacing) + 1) * StyledScribe.em - foot, foot)
+        ..rotate(-pi / 2);
+      _drawText(segment, _pick(letters, String.fromCharCode(letter)), color: color, stroke: stroke);
+      _canvas.restore();
+    }
+  }
+
+  static StyledLetters _pick(StyledLetters letters, String letter) => (
+    text: letter,
+    face: letters.face,
+    weight: letters.weight,
+    spacing: 0,
+    hasKerning: letters.hasKerning,
+    isRightToLeft: letters.isRightToLeft,
+    isUpright: true,
+  );
+
+  /// From where the canvas is, on its foot.
+  void _drawText(StyledSegment segment, StyledLetters letters, {required int color, double? stroke}) {
+    final paragraph = _scribe.write(letters, color: color, stroke: stroke);
+    // The engine puts half of the space before each letter.
+    final left = -letters.spacing * StyledScribe.em / 2;
+    _canvas.save();
     if (segment.isLeaning) {
       _canvas.skew(-(letters.face?.isPostScript ?? false ? _postScriptLean : _lean), 0);
     }

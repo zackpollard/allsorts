@@ -144,6 +144,17 @@ void main() {
       expect((await write(700)).width, greaterThan((await write(400)).width + 2));
     });
 
+    test('shows letters upright in a font for text from top to bottom', () async {
+      Future<Rect> write(String font) async =>
+          (await _Drawing(['{\\an7\\pos(300,200)\\bord0\\shad0\\fs100\\fn$font}\u2014']).draw(5000))!.place;
+
+      final (lying, upright) = (await write('None'), await write('@None'));
+
+      expect(upright.size, within(distance: 1.5, from: lying.size.flipped));
+      // In the middle of its place, which is as wide as it is high.
+      expect(upright.center.dx, inInclusiveRange(330, 360));
+    });
+
     test('shows words that are read from the right, with their spaces', () async {
       _Drawing write(String text) => _Drawing(['{\\fe-1\\an7\\pos(300,200)}$text']);
 

@@ -20,6 +20,7 @@ class FontFace {
     required this.isPostScript,
     required this.isSymbol,
     required this.reach,
+    required this.cellFoot,
     required this.underline,
     required this.strikeThrough,
     required this.size,
@@ -63,6 +64,10 @@ class FontFace {
 
   /// That of Arial, which nearly all files ask for that ask for no other.
   static const FontReach usualReach = (ascent: 0.905, descent: 0.212);
+
+  /// How far below the foot of the letters the square begins that each Japanese one fills.
+  final double cellFoot;
+  static const usualCellFoot = 0.12;
   final FontStroke? underline;
   final FontStroke? strikeThrough;
 
@@ -112,6 +117,7 @@ class _Describer {
       isPostScript: _tables.has('CFF ') || _tables.has('CFF2'),
       isSymbol: _readIsSymbol(),
       reach: _readReach(),
+      cellFoot: -(_tables.readInt16('OS/2', 70) ?? 0) / _em,
       underline: _readStroke('post', position: 8, thickness: 10, isBelow: true),
       strikeThrough: _readStroke('OS/2', position: 28, thickness: 26, isBelow: false),
       size: _tables.size,

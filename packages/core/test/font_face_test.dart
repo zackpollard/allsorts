@@ -19,6 +19,7 @@ void main() {
     expect([...sut.families, ...sut.fullNames, sut.postScriptName], ['my font', 'my font bold', 'myfont-bold']);
     expect((sut.weight, sut.isBold, sut.isItalic, sut.isPostScript, sut.isSymbol), (700, true, false, false, false));
     expect(sut.reach, (ascent: 0.9, descent: 0.3));
+    expect(sut.cellFoot, 0.12);
     expect(sut.underline, (top: 0.07, thickness: 0.06));
     expect(sut.strikeThrough, (top: -0.285, thickness: 0.05));
   });

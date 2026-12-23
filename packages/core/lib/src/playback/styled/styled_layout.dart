@@ -38,6 +38,8 @@ class StyledCanvas {
 
 /// A piece of text to be measured and drawn. Lengths count in heights of the letters. [weight] is for those that the font
 /// does not have.
+///
+/// Text from top to bottom is a line that lies on its side. Letters that are upright in it lean back on the line.
 typedef StyledLetters = ({
   String text,
   FontFace? face,
@@ -45,6 +47,7 @@ typedef StyledLetters = ({
   double spacing,
   bool hasKerning,
   bool isRightToLeft,
+  bool isUpright,
 });
 
 /// How wide letters are, which only what draws them knows.
@@ -162,6 +165,10 @@ class StyledSetter {
 
   static final _splitter = RegExp(r'\n| +|[^ \n]+');
 
+  /// From where on letters stand upright in text from top to bottom, which leaves out those of Europe.
+  static final _uprightSplitter = RegExp('\n| +|[^ \n\u02F1-\u{10FFFF}]+|[\u02F1-\u{10FFFF}]+', unicode: true);
+  static const _firstUpright = 0x02F1;
+
   /// Null when there is nothing to see. [room] is how wide lines may get.
   StyledBlock? set(StyledLook look, {required double room}) {
     // Files that do not ask for it have all pieces side by side as they are written.
@@ -171,7 +178,7 @@ class StyledSetter {
         if (run.shape case final StyledShapeCode code)
           _Piece(run, '', _setShape(run, code))
         else
-          for (final part in _splitter.allMatches(run.text))
+          for (final part in (isVertical(run.pen.family) ? _uprightSplitter : _splitter).allMatches(run.text))
             _Piece(run, part[0]!, _setLetters(run, part[0]!, isRightToLeft: isRightToLeft ?? false)),
     ];
     if (pieces.isEmpty) {
@@ -187,19 +194,27 @@ class StyledSetter {
     final face = fonts.find(pen.family, weight: pen.weight, isItalic: pen.isItalic);
     final (:ascent, :descent) = face?.reach ?? FontFace.usualReach;
     final em = pen.size / (ascent + descent);
+    final isUpright = isVertical(pen.family) && text.codeUnitAt(0) >= _firstUpright;
+    final spacing = em == 0 ? 0.0 : pen.spacing * _canvas.across / em;
     final letters = (
       text: face != null && face.isSymbol ? _toSymbols(text) : text,
       face: face,
       weight: face?.weight ?? pen.weight,
-      spacing: em == 0 ? 0.0 : pen.spacing * _canvas.across / em,
+      spacing: spacing,
       hasKerning: _canvas.file.hasKerning,
       isRightToLeft: isRightToLeft,
+      isUpright: isUpright,
     );
+    final width = switch (text) {
+      '\n' => 0.0,
+      _ when isUpright => text.runes.length * (1 + spacing),
+      _ => measure(letters),
+    };
     return StyledSegment._(
       pen: pen,
       letters: letters,
       em: em,
-      width: text == '\n' ? 0 : measure(letters) * em * pen.scaleX,
+      width: width * em * pen.scaleX,
       reach: (ascent: ascent * em * pen.scaleY, descent: descent * em * pen.scaleY),
       sung: run.sung,
       karaoke: run.karaoke,
@@ -383,9 +398,9 @@ class StyledSetter {
     StyledRun? run;
     for (final piece in pieces) {
       final segment = piece.segment;
-      if (piece.run == run && segment.letters != null) {
+      final letters = piece.run == run ? joined.last.letters : null;
+      if (letters != null && letters.isUpright == segment.letters?.isUpright) {
         final before = joined.removeLast();
-        final letters = before.letters!;
         joined.add(
           StyledSegment._(
             pen: segment.pen,
@@ -396,6 +411,7 @@ class StyledSetter {
               spacing: letters.spacing,
               hasKerning: letters.hasKerning,
               isRightToLeft: letters.isRightToLeft,
+              isUpright: letters.isUpright,
             ),
             em: segment.em,
             width: before.width + segment.width,

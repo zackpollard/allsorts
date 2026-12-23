@@ -114,6 +114,21 @@ void main() {
     ]);
   });
 
+  test('Japanese stands upright in a font for text from top to bottom, one height from letter to letter', () {
+    final ctx = _TestContext(['{\\an1\\fn@Test}ab\u6F22\u5B57{\\fsp10}\u6F22\u5B57{\\fnTest\\fsp0}\u6F22c']);
+
+    expect(ctx.places(5 * _second), [
+      ('ab', 40.0, 690.0),
+      ('\u6F22\u5B57', 80.0, 690.0),
+      ('\u6F22\u5B57', 160.0, 690.0),
+      ('\u6F22c', 260.0, 690.0),
+    ]);
+    expect(
+      [for (final segment in ctx.sut.at(5 * _second).single.block.segments) segment.letters!.isUpright],
+      [false, true, true, false],
+    );
+  });
+
   group('Hebrew', () {
     final free = '${_style.substring(0, _style.length - 1)}-1';
 

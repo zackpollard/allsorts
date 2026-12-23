@@ -68,8 +68,10 @@ class StyledFile {
   static const defaultStyle = 'Default';
 }
 
-/// Fonts for text from top to bottom have an `@` before their name.
 String normalizeFamily(String family) => family.trim().replaceFirst('@', '').toLowerCase();
+
+/// Fonts for text from top to bottom have an `@` before their name.
+bool isVertical(String family) => family.startsWith('@');
 
 enum Wrapping {
   /// Lines of about the same length.
