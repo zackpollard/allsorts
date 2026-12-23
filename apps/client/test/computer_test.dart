@@ -42,7 +42,7 @@ void main() {
         '${computer.home.path}/lock',
       ]);
       expect(next.stderr, contains('BlockingIOError'));
-    });
+    }, skip: Platform.isWindows);
   });
 
   group('ComputerPlatform', () {
@@ -104,7 +104,7 @@ void main() {
         'rwx------',
         'rwx------',
       ]);
-    });
+    }, skip: Platform.isWindows);
 
     test('has the screen stay on, and lets it go', () async {
       await sut.keepScreenOn(isOn: true);

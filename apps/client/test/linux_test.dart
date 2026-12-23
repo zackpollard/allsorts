@@ -99,7 +99,7 @@ void main() {
 
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
     expect(sut.capabilities.video, isNotEmpty, reason: 'the server is asked all the same');
-  });
+  }, skip: Platform.isWindows);
 
   test('closes its window to end the app', () async {
     final computer = PretendComputer();

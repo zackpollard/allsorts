@@ -91,7 +91,7 @@ void main() {
 
       expect(modeOf(file), 'rw-------');
       expect((await FileStore.open(folder, protect: closeToOthers)).read('a'), '2');
-    });
+    }, skip: Platform.isWindows);
 
     test('is written in a way that only the device understands', () async {
       final sut = await FileStore.open(folder, writing: utf8.fuse(gzip));

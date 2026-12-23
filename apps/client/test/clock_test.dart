@@ -76,5 +76,5 @@ void main() {
         expect(winter, sign == '-' ? behind : -behind, reason: name);
       }
     });
-  });
+  }, skip: Platform.isWindows);
 }

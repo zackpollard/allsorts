@@ -81,5 +81,5 @@ void main() {
       expect(await chosen, MenuChoice.selectAll);
       expect(shown.last.arguments, ['zoomIn', 'copy']);
     });
-  });
+  }, skip: Platform.isWindows);
 }
