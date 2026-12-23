@@ -226,8 +226,9 @@ void main() {
       await ctx.settle(const Duration(seconds: 20));
 
       expect(ctx.session.player.playback.liveStats.samples.value.length, lessThanOrEqualTo(looks + 2));
-      // The timeline has the list read every ten seconds.
-      expect(relay.requests - requests, lessThanOrEqualTo(4));
+      // The timeline has the list read every ten seconds, and the channel, which never moves here, is opened once more. An
+      // overlay that goes on asks about thirty times.
+      expect(relay.requests - requests, lessThanOrEqualTo(6));
       await ctx.finish();
     });
 
