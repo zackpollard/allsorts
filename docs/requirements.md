@@ -149,7 +149,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PLY-1: moving through a video
 
-- Left and right move a mark along the time line first, with its picture and time. The video goes there when the hand rests for a moment, or at once on OK. Back puts the mark back where the video is.
+- Left and right move a mark along the time line first, with its picture and time. The video goes there when the hand rests for a moment, or at once on OK. That moment is shorter for a file that is played as it is, because one that is converted starts anew with every jump. Back puts the mark back where the video is.
 - Holding the key goes faster and faster, so that any place in a long film is a few seconds away. A short video never rushes by.
 - The mark stops a little before the end, because the end itself starts the next video.
 - Pause and play count at any time, also while the video is still on its way to another place. Players that refuse them then are told once they have got there.

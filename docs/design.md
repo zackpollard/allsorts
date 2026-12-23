@@ -140,6 +140,7 @@ These libraries are not part of the public API, so nothing depends on them:
 
 - The answers count only when the library knows HEVC and AAC and refuses a codec that does not exist.
 - If the app does not survive asking twice, it stops asking until the TV's software changes.
+- Asking takes about half a second of the start, so the answers are kept until the TV's software or the app changes.
 - Without answers the app goes by what Samsung publishes for all TVs since 2021, limited by the width of the screen, and assumes HDR. A Full HD screen is sent Full HD. The check while playing then finds what was wrong.
 
 A few things cannot be asked for, or the TV answers them wrongly. They are fixed in `tizen_capabilities.dart`:
