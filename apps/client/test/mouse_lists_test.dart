@@ -1,6 +1,5 @@
 import 'package:client/components/letter_rail.dart';
 import 'package:client/components/row_list.dart';
-import 'package:client/components/tv_keyboard.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/photos/photo_grid.dart';
@@ -24,13 +23,6 @@ Future<TestContext> _openFilms(WidgetTester tester) async {
   final ctx = TestContext(tester, const {});
   await ctx.start(window: _window);
   await ctx.press([up, right, select]);
-  return ctx;
-}
-
-Future<TestContext> _openSearch(WidgetTester tester) async {
-  final ctx = TestContext(tester, const {});
-  await ctx.start(window: _window);
-  await ctx.press([up, left, select]);
   return ctx;
 }
 
@@ -73,7 +65,6 @@ void main() {
 
   final cases = <(String, Future<TestContext> Function(WidgetTester), List<Finder>)>[
     ('the letters beside a library', _openFilms, [inside(LetterRail, 'M'), inside(LetterRail, 'D')]),
-    ('the keyboard', _openSearch, [inside(TvKeyboard, 'g'), inside(TvKeyboard, 'k')]),
     ('the seasons to ask for', _openSeasons, [find.text('Season 3'), find.text('Cancel')]),
     ('the settings', _openSettings, [find.text('Playback'), find.text('Subtitles')]),
     ('the songs', _openSongs, [find.text('Song 4'), find.text('Song 2')]),

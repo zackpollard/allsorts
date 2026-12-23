@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/button_row.dart';
+import '../components/desk_field.dart';
 import '../components/observe.dart';
 import '../components/section_column.dart';
 import '../components/text_input.dart';
@@ -14,8 +15,10 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
+import '../input/tab_keys.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'screen_corner.dart';
 import 'shelves_view.dart';
 
 /// Opens a search of its own that starts inside [library].
@@ -47,12 +50,12 @@ class _SearchScreenState extends State<_SearchScreen> {
   );
 }
 
-/// What was found appears beside the keyboard while typing. Until then there are earlier searches, and
-/// something to pick without typing.
+/// What was found appears while typing: beside the keyboard of a TV, or below the field at a desk. Until then there are
+/// earlier searches, and something to pick without typing.
 class SearchView extends StatefulWidget {
   const SearchView({super.key, required this.focusNode, this.library, this.top = Sizes.topBar});
 
-  /// The keyboard takes it.
+  /// Goes to where the words are typed.
   final FocusNode focusNode;
 
   /// Where to look at first, with the choice to look everywhere.
@@ -66,7 +69,11 @@ class SearchView extends StatefulWidget {
 }
 
 class _SearchViewState extends State<SearchView> {
+  /// The buttons beside the field keep some room for theirs.
+  static const _widestField = 620.0;
+
   late final Session _session = SessionScope.of(context);
+  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
   late final List<void Function()> _stops;
   final _results = FocusNode();
   final _places = FocusNode();
@@ -171,12 +178,37 @@ class _SearchViewState extends State<SearchView> {
     }
   }
 
-  /// Stays on the keyboard while there is nothing to go to.
+  /// Enter does not wait for more letters.
+  Future<void> _findNow() async {
+    _wait?.cancel();
+    if (_term.trim() != _searched) {
+      await _find(_term);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted && widget.focusNode.hasFocus ? _goToResults() : null);
+  }
+
+  /// Stays where it is while there is nothing to go to.
   bool _goToResults() {
     final hasRows = _shown.visible.value?.isNotEmpty ?? false;
     final hasHistory = _searched.isEmpty && _session.preferences.searches.value.isNotEmpty;
     if (hasRows || hasHistory || _shown.failure != null) {
       _results.requestFocus();
+    }
+    return true;
+  }
+
+  bool _onPressAtDesk(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.down when !_results.hasFocus:
+        _goToResults();
+      case RemoteKey.up when _results.hasFocus:
+        widget.focusNode.requestFocus();
+      case RemoteKey.right when widget.focusNode.hasFocus && widget.library != null:
+        _places.requestFocus();
+      case RemoteKey.left when _places.hasFocus:
+        widget.focusNode.requestFocus();
+      case _:
+        return false;
     }
     return true;
   }
@@ -200,37 +232,74 @@ class _SearchViewState extends State<SearchView> {
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
-    onPress: _onPress,
+    onPress: _isAtDesk ? _onPressAtDesk : _onPress,
     child: Padding(
       padding: EdgeInsets.only(top: widget.top),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 400,
-            padding: const EdgeInsetsDirectional.only(start: Sizes.gutter),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 18,
-              children: [
-                TextInput(
-                  controller: _text,
-                  hint: t('search'),
-                  layout: KeyboardLayout.plain,
-                  gap: 18,
-                  focusNode: widget.focusNode,
-                  onChanged: _onChanged,
-                  onLeave: _goToResults,
-                ),
-                if (widget.library case final BaseItemDto library) _placeChoice(library),
-              ],
-            ),
-          ),
-          // Rows that were scrolled end beside the keyboard.
-          Expanded(child: ClipRect(child: _panel())),
-        ],
-      ),
+      child: _isAtDesk ? _belowField() : _besideKeyboard(),
     ),
+  );
+
+  Widget _belowField() => TabKeys(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+          child: Row(
+            spacing: 18,
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _widestField),
+                  child: DeskField(
+                    controller: _text,
+                    label: t('search'),
+                    hint: t('search'),
+                    focusNode: widget.focusNode,
+                    onChanged: _onChanged,
+                    onDone: () => unawaited(_findNow()),
+                  ),
+                ),
+              ),
+              if (widget.library case final BaseItemDto library) ...[
+                Flexible(child: _placeChoice(library)),
+                const CornerSpace.beside(),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Expanded(child: ClipRect(child: _panel())),
+      ],
+    ),
+  );
+
+  Widget _besideKeyboard() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: 400,
+        padding: const EdgeInsetsDirectional.only(start: Sizes.gutter),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 18,
+          children: [
+            TextInput(
+              controller: _text,
+              hint: t('search'),
+              layout: KeyboardLayout.plain,
+              gap: 18,
+              focusNode: widget.focusNode,
+              onChanged: _onChanged,
+              onLeave: _goToResults,
+            ),
+            if (widget.library case final BaseItemDto library) _placeChoice(library),
+          ],
+        ),
+      ),
+      // Rows that were scrolled end beside the keyboard.
+      Expanded(child: ClipRect(child: _panel())),
+    ],
   );
 
   Widget _placeChoice(BaseItemDto library) => ButtonRow(

@@ -239,7 +239,7 @@ void main() {
       final ctx = await openSearch(tester);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.altRight);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ, character: '@');
+      await sendKey(tester, LogicalKeyboardKey.keyQ, character: '@');
       await tester.sendKeyUpEvent(LogicalKeyboardKey.altRight);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await ctx.settle();

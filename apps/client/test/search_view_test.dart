@@ -1,14 +1,19 @@
 import 'dart:async';
 
+import 'package:client/components/desk_text.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/tv_keyboard.dart';
+import 'package:client/constants.dart';
 import 'package:client/scope.dart';
+import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/search_view.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
+import 'test_mouse.dart';
 
 void main() {
   /// Answers a search by kind. Suggestions are films from 80 on.
@@ -172,5 +177,88 @@ void main() {
 
     expect(titles(tester), ['Films', 'People']);
     await ctx.finish();
+  });
+
+  group('at a desk', () {
+    const linux = TargetPlatformVariant({TargetPlatform.linux});
+
+    Future<TestContext> openAtDesk(WidgetTester tester) async {
+      final ctx = TestContext(tester, answers());
+      await ctx.start(window: const Size(1280, 800));
+      await ctx.press([up, left, select]);
+      return ctx;
+    }
+
+    testWidgets('looks things up while someone types, and goes down to them', variant: linux, (tester) async {
+      final ctx = await openAtDesk(tester);
+      expect(find.byType(TvKeyboard), findsNothing);
+      expect(titles(tester), ['Suggestions']);
+
+      await ctx.type('a');
+      expect(titles(tester), ['Films', 'People']);
+      await ctx.shoot('desk_search');
+      await ctx.press([down]);
+      expect(highlighted(tester), 'Film 0');
+      await ctx.press([right, up, right]);
+      expect(highlighted(tester), isNull);
+
+      await ctx.type('b');
+      expect(find.text('Nothing found for "ab"'), findsOneWidget);
+      await ctx.press([down]);
+      expect(DeskText.inUse, isNotNull);
+      await ctx.finish();
+    });
+
+    testWidgets('does not wait after Enter', variant: linux, (tester) async {
+      final ctx = await openAtDesk(tester);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      tester.testTextInput.enterText('ada');
+      await tester.pump();
+      expect(ctx.server.to('/Persons'), isEmpty);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(searchDelay ~/ 2);
+      expect(ctx.server.to('/Persons').single.uri.queryParameters['searchTerm'], 'ada');
+      await ctx.settle();
+
+      expect(highlighted(tester), 'Film 0');
+      expect(ctx.server.to('/Persons'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('has the choice of where to look beside the field', variant: linux, (tester) async {
+      final ctx = TestContext(tester, answers());
+      await ctx.start(window: const Size(1280, 800));
+      await ctx.press([up, right, select]);
+      await ctx.press([up, right, right, right, right, right, right, select]);
+      await ctx.type('a');
+      expect(titles(tester), ['Films']);
+      await ctx.shoot('desk_search_library');
+
+      await ctx.press([right, right, select]);
+      expect(titles(tester), ['Films', 'People']);
+      await ctx.press([down]);
+      expect(highlighted(tester), 'Film 0');
+      await ctx.press([up, right, left, LogicalKeyboardKey.end]);
+      await ctx.type('b');
+      expect(find.text('Nothing found for "ab"'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the cursor in the field when the mouse goes over what was found', variant: linux, (
+      tester,
+    ) async {
+      final ctx = await openAtDesk(tester);
+      await ctx.type('a');
+      final mouse = TestMouse(ctx);
+
+      await mouse.pointAt(find.text('Film 1'));
+      await ctx.type('d');
+      expect(ctx.server.to('/Persons').last.uri.queryParameters['searchTerm'], 'ad');
+
+      await mouse.click(find.text('Film 1'));
+      expect(find.byType(DetailsScreen), findsOneWidget);
+      await ctx.finish();
+    });
   });
 }

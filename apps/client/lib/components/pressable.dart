@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
 import '../input/mouse.dart';
-import '../input/remote.dart';
 import 'desk_text.dart';
 
 /// One of the things in an area that a mouse or a finger can press. The remote moves the highlight of the area instead,
@@ -36,8 +35,7 @@ class Pressable extends StatelessWidget {
 
   /// A double click opens a page once, see [FrontScreen.notePress].
   void _press(BuildContext context) {
-    final isTyping = context.findAncestorWidgetOfExactType<RemoteArea>()?.onCharacter != null;
-    if (!FrontScreen.notePress(context, isTyping: isTyping)) {
+    if (!FrontScreen.notePress(context, isTyping: false)) {
       _point(context, isClick: true);
       onPress!();
     }

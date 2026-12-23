@@ -102,6 +102,13 @@ class _DeskTextState extends State<DeskText> {
   TextEditingValue get _value => widget.controller.value;
 
   @override
+  void initState() {
+    super.initState();
+    // Whatever had it before may have listened to its keys, and Flutter's text field would leave that as it is.
+    widget.focusNode?.onKeyEvent = null;
+  }
+
+  @override
   void dispose() {
     _ownNode.dispose();
     super.dispose();
