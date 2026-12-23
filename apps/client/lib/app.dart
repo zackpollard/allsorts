@@ -13,6 +13,7 @@ import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
+import 'platform/platform.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/exit_dialog.dart';
@@ -49,8 +50,9 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _enter();
     final accounts = widget.services.accounts;
     _stops = [accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
+    final isAway = widget.services.platform.whileHidden != WhileHidden.everything;
     _visibility = AppLifecycleListener(
-      onHide: () => accounts.leave(Absence.outOfSight),
+      onHide: isAway ? () => accounts.leave(Absence.outOfSight) : null,
       onShow: () => accounts
         ..lookAround()
         ..comeBack(Absence.outOfSight),

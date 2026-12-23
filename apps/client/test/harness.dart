@@ -255,6 +255,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   String get software => '1';
 
   @override
+  WhileHidden whileHidden = WhileHidden.nothing;
+
+  @override
   int get pictureMemory => 80 << 20;
 
   /// What the screen shows.

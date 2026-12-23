@@ -10,6 +10,7 @@ import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player_screen.dart';
@@ -95,7 +96,17 @@ class _SessionHostState extends State<SessionHost> {
     }
   }
 
+  bool get _goesOn => switch (ServicesScope.of(context).platform.whileHidden) {
+    WhileHidden.nothing => false,
+    WhileHidden.music => !_player.isIdle && !_isVideo,
+    WhileHidden.everything => true,
+  };
+
   void _onHide() {
+    if (_goesOn) {
+      return;
+    }
+
     unawaited(_hangUp(_player.suspend()));
     unawaited(_session.theme.stop());
   }

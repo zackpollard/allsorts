@@ -91,6 +91,10 @@ class TizenPlatform implements ClientPlatform {
   @override
   final PlaylistRelay relay = LoopbackRelay();
 
+  /// The TV takes the player away from hidden apps.
+  @override
+  WhileHidden get whileHidden => WhileHidden.nothing;
+
   /// Posters take little, and a TV has little to spare.
   @override
   int get pictureMemory => 80 << 20;

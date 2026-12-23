@@ -18,6 +18,9 @@ abstract interface class PictureStore {
   Future<void> removeServer(String serverId);
 }
 
+/// What goes on while nobody can see the app.
+enum WhileHidden { nothing, music, everything }
+
 /// Everything a platform does its own way. Shared code never asks which platform
 /// it is on; it reads what is supplied here.
 abstract interface class ClientPlatform {
@@ -34,6 +37,8 @@ abstract interface class ClientPlatform {
   /// Goes by [now], because the device may not know the time. [addressesOf] says where the
   /// server with an ID is.
   PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf});
+
+  WhileHidden get whileHidden;
 
   /// How many bytes of memory pictures may take.
   int get pictureMemory;
