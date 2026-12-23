@@ -7,9 +7,10 @@ import 'styled_letters.dart';
 
 /// Works out what the pieces of styled subtitles cover on the canvas of their file.
 class StyledGeometry {
-  StyledGeometry(this.stage, {required this.dot});
+  StyledGeometry(this.stage, {required this.detail, required this.dot});
 
   final StyledStage stage;
+  final StyledDetail detail;
 
   /// How long a dot of the screen is.
   final double dot;
@@ -110,7 +111,7 @@ class StyledGeometry {
   Offset shadowOf(StyledPen pen) => Offset(pen.shadowX * stage.canvas.edgeX, pen.shadowY * stage.canvas.edgeY);
 
   double sigmaOf(StyledPen pen) {
-    if (stage.detail != StyledDetail.full) {
+    if (detail != StyledDetail.full) {
       return 0;
     }
 

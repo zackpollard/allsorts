@@ -175,6 +175,18 @@ void main() {
       }
     });
 
+    test('keeps glows while many lines stand still beside one that moves', () async {
+      final sut = _Drawing([
+        '$place{\\blur8}$_block',
+        for (var i = 0; i < 80; i++) newEvent('$place{\\blur8}$_block', layer: -1),
+        '{\\an7\\move(300,200,310,210)\\1a&HFF&}$_block',
+      ]);
+
+      for (final moment in [2000, 2033, 2066]) {
+        expect((await sut.draw(moment))!.place.width, inExclusiveRange(110, 200));
+      }
+    });
+
     test('shows all of what waits beside the screen once it moves in', () async {
       final sut = _Drawing(['{\\an7\\move(-60,200,300,200,5000,6000)}$_block']);
 

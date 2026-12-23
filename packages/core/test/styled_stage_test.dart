@@ -249,18 +249,38 @@ void main() {
   group('When there is too much', () {
     List<String> repeat(String text, int count) => List.filled(count, text);
 
-    for (final (name, event, count, detail) in [
-      ('a few glows are drawn', r'{\pos(1,1)\blur5}x', 40, StyledDetail.full),
-      ('glows go first', r'{\pos(1,1)\blur5}x', 100, StyledDetail.noGlow),
-      ('shadows go next', r'{\pos(1,1)\bord1\shad1}x', 200, StyledDetail.plain),
-      ('shapes go last', '{\\pos(1,1)\\p1}m 0 0 ${'l 1 1 ' * 100}', 200, StyledDetail.words),
+    const glow = r'{\pos(1,1)\blur5}x';
+    for (final (name, event, count, isOnce, detail) in [
+      ('a few glows are drawn', glow, 40, false, StyledDetail.full),
+      ('glows go first', glow, 100, false, StyledDetail.noGlow),
+      ('glows stay when they are drawn only once', glow, 200, true, StyledDetail.full),
+      ('shadows go next', r'{\pos(1,1)\bord1\shad1}x', 200, false, StyledDetail.plain),
+      ('shapes go last', '{\\pos(1,1)\\p1}m 0 0 ${'l 1 1 ' * 100}', 200, false, StyledDetail.words),
     ]) {
       test(name, () {
-        final ctx = _TestContext(repeat(event, count))..rows(5000);
+        final ctx = _TestContext(repeat(event, count));
+        final sprites = ctx.sut.at(5000);
 
-        expect(ctx.sut.detail, detail);
+        ctx.sut.shareWork(once: isOnce ? sprites : [], always: isOnce ? [] : sprites);
+
+        expect(sprites.map((sprite) => sprite.detail).toSet(), {detail});
       });
     }
+
+    test('lines that have been drawn stay as they are when others come', () {
+      final ctx = _TestContext([
+        ...repeat(glow, 40),
+        for (var i = 0; i < 100; i++) newEvent(glow, start: '0:00:06.00', end: '0:00:07.00'),
+      ]);
+      final first = ctx.sut.at(5000);
+      ctx.sut.shareWork(always: first);
+
+      final others = ctx.sut.at(6000).where((sprite) => !first.contains(sprite)).toList();
+      ctx.sut.shareWork(always: others);
+
+      expect(others.map((sprite) => sprite.detail).toSet(), {StyledDetail.noGlow});
+      expect(first.map((sprite) => sprite.detail).toSet(), {StyledDetail.full});
+    });
 
     test('what is at the back is left out', () {
       final ctx = _TestContext([...repeat('back', 5000), newEvent('front', layer: 1)]);
@@ -281,16 +301,23 @@ void main() {
       expect(ctx.rows(7000), hasLength(201));
     });
 
-    test('less is drawn while the device does not keep up', () {
-      final ctx = _TestContext(repeat(r'{\pos(1,1)\blur5}x', 40))..rows(5000);
+    test('less is drawn while the device does not keep up, and no more before it does', () {
+      const turning = r'{\t(\frz90)\blur5}x';
+      final ctx = _TestContext([...repeat(turning, 25), ...repeat(newEvent(turning, end: '0:00:06.00'), 25)]);
+      StyledDetail draw(int moment) {
+        final sprites = ctx.sut.at(moment);
+        ctx.sut.shareWork(always: sprites);
+        return sprites.first.detail;
+      }
+
+      expect(draw(5000), StyledDetail.full);
 
       ctx.sut.easeOff();
-      ctx.rows(5000);
-      expect(ctx.sut.detail, StyledDetail.noGlow);
+      expect(draw(5033), StyledDetail.noGlow);
+      expect(draw(7000), StyledDetail.noGlow);
 
       ctx.sut.recover();
-      ctx.rows(5000);
-      expect(ctx.sut.detail, StyledDetail.full);
+      expect(draw(7033), StyledDetail.full);
     });
 
     test('a file with a hundred thousand lines is gone through in time', () {

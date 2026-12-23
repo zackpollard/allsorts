@@ -29,7 +29,7 @@ class StyledBrush {
 
   static const _clear = 255;
 
-  StyledDetail get _detail => _geometry.stage.detail;
+  StyledDetail get _detail => _geometry.detail;
 
   /// Shadows lie below all edges, and those below all letters.
   void paint(StyledSprite sprite) {

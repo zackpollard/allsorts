@@ -38,6 +38,10 @@ class StyledSprite {
   /// For how many milliseconds it looks the same from now on, apart from its place and its fading.
   final int lasting;
 
+  /// How much of it is drawn. It gets no more again while the device does not keep up, or it would flicker. See
+  /// [StyledStage.shareWork].
+  StyledDetail detail = StyledDetail.full;
+
   /// How far it has moved down, or up when below 0, to make room for others.
   double shift = 0;
 
@@ -50,7 +54,7 @@ class StyledSprite {
   bool get isLow => look.alignment <= 3;
 
   /// How long it takes to draw, compared to a piece of text without an edge.
-  double measureWork(StyledDetail detail) {
+  double _measureWork(StyledDetail detail) {
     var work = switch (look.stencil) {
       null => 0.0,
       (:final commands, scale: _, lift: _) => 2 + commands.length / _commandsLikeText,
@@ -118,13 +122,13 @@ class StyledStage {
   /// All events before this one have come already.
   int _next = 0;
 
-  /// See [StyledDetail]. Chosen by how much there was to draw last.
-  StyledDetail detail = StyledDetail.full;
-
   /// How much may be drawn at once, counted in pieces of text without an edge. See [easeOff].
   int _mostWork = _usualWork;
   static const _usualWork = 600;
   static const _leastWork = 60;
+
+  /// How much more of what is drawn only once may come together. It delays a single picture and none of those after it.
+  static const _onceMore = 8;
 
   /// Lines beyond this are left out.
   static const _mostLines = 250;
@@ -136,7 +140,16 @@ class StyledStage {
   void easeOff() => _mostWork = max(_leastWork, _mostWork ~/ 2);
 
   /// Draws as much as at first again.
-  void recover() => _mostWork = _usualWork;
+  void recover() {
+    if (_mostWork == _usualWork) {
+      return;
+    }
+
+    _mostWork = _usualWork;
+    for (final sprite in _sprites.values) {
+      sprite.detail = StyledDetail.full;
+    }
+  }
 
   /// Forgets how wide letters are, as fonts have come since.
   void setAgain() => _sprites.clear();
@@ -151,8 +164,26 @@ class StyledStage {
       }
     }
     _makeRoom(sprites);
-    detail = _chooseDetail(sprites);
     return sprites;
+  }
+
+  /// Decides how much is drawn of lines that have to be drawn now: [once], as they are kept as pictures afterwards, or
+  /// [always], each time that something moves. All others are such pictures already, which cost next to nothing.
+  void shareWork({List<StyledSprite> once = const [], List<StyledSprite> always = const []}) {
+    _reduceTo(_mostWork * _onceMore, once);
+    _reduceTo(_mostWork, always);
+  }
+
+  static void _reduceTo(int most, List<StyledSprite> sprites) {
+    final detail = StyledDetail.values.firstWhere(
+      (detail) => sprites.fold(0.0, (sum, sprite) => sum + sprite._measureWork(detail)) <= most,
+      orElse: () => StyledDetail.words,
+    );
+    for (final sprite in sprites) {
+      if (detail.index > sprite.detail.index) {
+        sprite.detail = detail;
+      }
+    }
   }
 
   /// Whether the picture is a different one with every moment that passes.
@@ -246,6 +277,9 @@ class StyledStage {
       place: place,
       center: _findCenter(look, block, place),
     );
+    if (last != null) {
+      sprite.detail = last.detail;
+    }
     if (last != null && last.block.height == block.height) {
       sprite
         ..shift = last.shift
@@ -324,13 +358,4 @@ class StyledStage {
       a.top < b.bottom - _touch && b.top < a.bottom - _touch && a.left < b.right - _touch && b.left < a.right - _touch;
 
   static const _touch = 0.01;
-
-  StyledDetail _chooseDetail(List<StyledSprite> sprites) {
-    for (final detail in StyledDetail.values) {
-      if (sprites.fold(0.0, (sum, sprite) => sum + sprite.measureWork(detail)) <= _mostWork) {
-        return detail;
-      }
-    }
-    return StyledDetail.words;
-  }
 }
