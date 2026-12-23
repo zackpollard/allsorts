@@ -9,6 +9,7 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/scope.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -193,6 +194,26 @@ void main() {
       expect(_highlighted(tester), 'e214');
       await ctx.finish();
     });
+  });
+
+  testWidgets('takes the way to other people along as it scrolls, and brings it back', (tester) async {
+    final ctx = await _open(tester, _series, {
+      'GET /Items/series': {
+        ..._series,
+        'People': [
+          for (var i = 0; i < 4; i++) {'Id': 'p$i', 'Name': 'Person $i', 'Type': 'Actor'},
+        ],
+      },
+    });
+    double seen() => tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('corner'))).opacity;
+    expect(seen(), 1);
+
+    await ctx.press([down, down, down]);
+    expect(seen(), 0);
+
+    await ctx.press([up, up, up]);
+    expect(seen(), 1);
+    await ctx.finish();
   });
 
   testWidgets('of an episode shows the others of its season before the seasons', (tester) async {

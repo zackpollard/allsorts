@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/avatar.dart';
 import '../components/observe.dart';
 import '../components/session_host.dart';
+import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../scope.dart';
@@ -60,6 +61,7 @@ class ScreenCorner extends StatefulWidget {
   const ScreenCorner({super.key, required this.child, required this.hasPerson});
 
   static const _gap = 12.0;
+  static const _top = 22.0;
 
   final Widget child;
   final bool hasPerson;
@@ -80,6 +82,9 @@ class _ScreenCornerState extends State<ScreenCorner> {
   final _screenNode = FocusNode();
   bool _hasFocus = false;
   bool _isOnPerson = false;
+
+  /// Whether the top of the screen has scrolled away, and the corner with it.
+  bool _isGone = false;
 
   bool get _hasSong => _music?.song.value != null;
 
@@ -140,6 +145,21 @@ class _ScreenCornerState extends State<ScreenCorner> {
       // Whoever holds the key to get to the top of a list wants to stop there.
       press.key == RemoteKey.up && !press.isRepeat && !_hasFocus && _enter();
 
+  /// Only what gets under the corner takes it along. Below a row that stays in place, the corner stays as well.
+  bool _onScroll(ScrollUpdateNotification notification) {
+    if (notification.depth > 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+
+    final view = notification.context?.findRenderObject() as RenderBox?;
+    final top = view?.localToGlobal(Offset.zero, ancestor: context.findRenderObject()).dy ?? double.infinity;
+    final isGone = top < ScreenCorner._top + Sizes.corner && notification.metrics.extentBefore > ScreenCorner._top;
+    if (isGone != _isGone) {
+      setState(() => _isGone = isGone);
+    }
+    return false;
+  }
+
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.left when _isOnPerson && _hasSong:
@@ -175,30 +195,38 @@ class _ScreenCornerState extends State<ScreenCorner> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
+          NotificationListener<ScrollUpdateNotification>(
+            onNotification: _onScroll,
+            child: RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
+          ),
           PositionedDirectional(
-            top: 22,
+            top: ScreenCorner._top,
             end: Sizes.gutter - 16,
-            child: RemoteArea(
-              focusNode: _node,
-              canFocus: song != null || widget.hasPerson,
-              onPress: _onPress,
-              onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-              child: Row(
-                spacing: ScreenCorner._gap,
-                children: [
-                  if (song != null || isFetching)
-                    GestureDetector(
-                      onTap: song == null ? null : () => SessionHost.showMusic(context),
-                      child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
-                    ),
-                  if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
-                  if (widget.hasPerson)
-                    GestureDetector(
-                      onTap: _openPeople,
-                      child: _Person(isFocused: _hasFocus && _isOnPerson),
-                    ),
-                ],
+            child: AnimatedOpacity(
+              key: const ValueKey('corner'),
+              opacity: _isGone && !_hasFocus ? 0 : 1,
+              duration: scrollDuration,
+              child: RemoteArea(
+                focusNode: _node,
+                canFocus: song != null || widget.hasPerson,
+                onPress: _onPress,
+                onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+                child: Row(
+                  spacing: ScreenCorner._gap,
+                  children: [
+                    if (song != null || isFetching)
+                      GestureDetector(
+                        onTap: song == null ? null : () => SessionHost.showMusic(context),
+                        child: MusicSign(song: song, isFetching: isFetching, isFocused: _hasFocus && !_isOnPerson),
+                      ),
+                    if (widget.hasPerson && _session!.player.isUnnoted.value) const UnnotedSign(),
+                    if (widget.hasPerson)
+                      GestureDetector(
+                        onTap: _openPeople,
+                        child: _Person(isFocused: _hasFocus && _isOnPerson),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
