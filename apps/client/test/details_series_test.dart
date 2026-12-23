@@ -79,6 +79,23 @@ List<String> _cards(WidgetTester tester) => [
     card.item.id!,
 ];
 
+/// The one with the highlight, if it is in sight.
+String? _highlighted(WidgetTester tester) => find
+    .byType(ItemCard)
+    .hitTestable()
+    .evaluate()
+    .map((card) => card.widget as ItemCard)
+    .where((card) => card.isFocused)
+    .firstOrNull
+    ?.item
+    .id;
+
+/// Seasons with more episodes than fit on the screen.
+Object? _manyEpisodes(ApiRequest request) {
+  final season = int.parse(request.uri.queryParameters['seasonId']!.substring(6, 7));
+  return newPage([for (var number = 1; number <= 20; number++) _newEpisode(season, number)]);
+}
+
 void main() {
   testWidgets('shows seasons and episodes without waiting for titles like it, and nothing moves when those come', (
     tester,
@@ -120,6 +137,18 @@ void main() {
     await ctx.press([up]);
     expect(_topOfEpisodes(tester), top);
     expect(ctx.server.to('/Shows/series/Episodes'), hasLength(1));
+    await ctx.finish();
+  });
+
+  testWidgets('starts late in a season at the episode to watch', (tester) async {
+    final ctx = await _open(tester, _series, {
+      'GET /Shows/NextUp': newPage([_newEpisode(2, 11)]),
+      'GET /Shows/series/Episodes': _manyEpisodes,
+    });
+
+    await ctx.press([down, down]);
+
+    expect(_highlighted(tester), 'e211');
     await ctx.finish();
   });
 

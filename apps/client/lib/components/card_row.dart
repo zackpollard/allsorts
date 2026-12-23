@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
@@ -141,8 +143,15 @@ class _CardRowState extends State<CardRow> {
 
   void _jump() {
     if (mounted && _scroll.hasClients) {
-      _scroll.jumpTo((_index * widget.extent).clamp(0, _scroll.position.maxScrollExtent));
+      _scroll.jumpTo(_offsetOf(_index));
     }
+  }
+
+  /// The list learns how long it is only when it is laid out, and does not do that for cards out of sight. So this
+  /// counts for itself.
+  double _offsetOf(int index) {
+    final end = widget.count * widget.extent + 2 * Sizes.gutter - context.size!.width;
+    return min(index * widget.extent, max(0, end));
   }
 
   @override
@@ -179,11 +188,7 @@ class _CardRowState extends State<CardRow> {
     _id = widget.idOf?.call(index);
     _isUsed = true;
     _keepPlace();
-    _scroll.animateTo(
-      (index * widget.extent).clamp(0, _scroll.position.maxScrollExtent),
-      duration: scrollDuration,
-      curve: Curves.easeOutCubic,
-    );
+    _scroll.animateTo(_offsetOf(index), duration: scrollDuration, curve: Curves.easeOutCubic);
     _announce();
   }
 

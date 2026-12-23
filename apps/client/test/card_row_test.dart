@@ -49,6 +49,14 @@ void main() {
     expect(find.text('[26]'), findsOneWidget);
   });
 
+  testWidgets('starts where told also when those that were loading went past the edge', (tester) async {
+    await show(tester, List.filled(8, null));
+
+    await show(tester, [for (var i = 0; i < 40; i++) i], initialIndex: 25);
+
+    expect(find.text('[25]').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('stays where it is when told to start elsewhere later', (tester) async {
     await show(tester, [1, 2, 3, 4], initialIndex: 1);
 
