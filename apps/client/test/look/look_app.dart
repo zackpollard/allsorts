@@ -1,0 +1,226 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:client/logger.dart';
+import 'package:client/platform/shared/http_file_reader.dart';
+import 'package:client/platform/shared/playlist_relay.dart';
+import 'package:client/platform/tizen/tizen_capabilities.dart';
+import 'package:client/platform/tizen/tv_facts.dart';
+import 'package:client/scope.dart';
+import 'package:client/transport.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/io.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../harness.dart';
+
+/// The app as it runs on this PC, with someone signed in on a real test server. `look_test.dart` says what can be chosen.
+class LookApp {
+  LookApp._({
+    required this.platform,
+    required this.logger,
+    required this.services,
+    required this.client,
+    required this.password,
+  });
+
+  final LookPlatform platform;
+  final ClientLogger logger;
+  final Services services;
+
+  /// Asks the server in the name of whoever is signed in.
+  final JellyfinClient client;
+  final String password;
+
+  static Future<LookApp> signIn() async {
+    final environment = Platform.environment;
+    final state = jsonDecode(File('${environment['SERVER']}/server.json').readAsStringSync()) as Map<String, Object?>;
+    final baseUrl = Uri.parse(state['url']! as String);
+    final route = OneAddress(baseUrl);
+    // The server signs out whoever was there before with the same ID, such as another run at the same time.
+    final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
+    final server = IoTransport();
+    final transport = environment['FOLLOW'] == null ? _AloneTransport(server) : server;
+    final person = environment['PERSON'] ?? state['username']! as String;
+    final password = environment['PASSWORD'] ?? state['password']! as String;
+    final signedIn = await JellyfinClient(route: route, identity: identity, transport: transport).authentication
+        .authenticateUserByName(
+          body: AuthenticateUserByName.of(username: person, pw: password),
+        );
+    final platform = LookPlatform();
+    final logger = _PrintLogger();
+    late final Services services;
+    services = Services(
+      platform: platform,
+      logger: logger,
+      journal: logger.journal,
+      transport: transport,
+      socketConnector: IoSocketConnector(),
+      files: HttpFileReader(),
+      createClient: (route, {token}) => JellyfinClient(
+        route: route,
+        identity: identity,
+        token: token,
+        transport: SignedInTransport(transport, onRefused: () => unawaited(services.checkSignIn(token ?? ''))),
+      ),
+    );
+    final account = Account(
+      serverId: signedIn.serverId!,
+      serverName: 'Test server',
+      userId: signedIn.user!.id!,
+      userName: person,
+      token: signedIn.accessToken!,
+    );
+    for (final choice in (environment['CHOICES'] ?? '').split(' ').where((choice) => choice.isNotEmpty)) {
+      final [name, value] = choice.split('=');
+      await services.platform.store.write('${account.id}/$name', value);
+    }
+    if (state[environment['SEERR'] ?? 'seerr'] case {'url': final String url}) {
+      await services.requestsStore.setAddress(account.serverId, Uri.parse(url));
+    }
+    await services.accounts.signIn(account, address: baseUrl);
+    if (environment['OTHER'] case final String other) {
+      services.accounts.addressesOf(account.serverId)!.add(Uri.parse(other));
+    }
+    return LookApp._(
+      platform: platform,
+      logger: logger,
+      services: services,
+      client: services.createClient(route, token: signedIn.accessToken),
+      password: password,
+    );
+  }
+
+  /// The server ends the recording of a channel when the line goes away before it has dealt with the last report.
+  Future<void> signOut() async {
+    await Future<void>.delayed(lastReportLimit);
+    // Refused when it was signing out that was looked at.
+    await client.session.reportSessionEnded().onError<RequestRejected>((_, _) {});
+  }
+}
+
+class _PrintLogger extends ClientLogger {
+  @override
+  void debug(String message) {
+    journal.add(message);
+    sink?.call(message);
+  }
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) {
+    debug('ERROR $message: $error');
+    stdout.writeln('APP ERROR $message: $error');
+  }
+}
+
+/// Runs share the people of the test servers. What one chooses must not greet the next, so it stays here.
+class _AloneTransport implements ApiTransport {
+  const _AloneTransport(this._inner);
+
+  final ApiTransport _inner;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async =>
+      request.uri.path.endsWith('/DisplayPreferences/settings') ? const ApiResponse(403) : _inner.send(request);
+}
+
+class LookPlatform extends FakePlatform {
+  @override
+  final PlaylistRelay relay = LoopbackRelay();
+
+  @override
+  final player = _ClockPlayer();
+
+  @override
+  PlaybackCapabilities get capabilities => tizenCapabilities(const TvFacts(platformVersion: '6.0'));
+
+  @override
+  FakeApps? get otherApps => _LookApps();
+}
+
+/// APPS=no has nothing open.
+class _LookApps extends FakeApps {
+  @override
+  Future<bool> open(Uri page) async {
+    stdout.writeln('ANOTHER APP opens $page');
+    return Platform.environment['APPS'] != 'no';
+  }
+}
+
+class _ClockPlayer extends FakePlayer {
+  @override
+  Future<PlayerSession> open(Uri uri, {Duration? startBuffer, double? aspectRatio}) async {
+    stdout.writeln('PLAYER opens $uri');
+    return _ClockSession(uri);
+  }
+}
+
+class _ClockSession extends FakeSession {
+  _ClockSession(this._uri);
+
+  final Uri _uri;
+  final _clock = Stopwatch();
+  final _line = double.tryParse(Platform.environment['LINE'] ?? '');
+  bool _isClosed = false;
+  int _received = 0;
+  Duration _loaded = Duration.zero;
+  Duration _askedAt = Duration.zero;
+
+  bool get _isLoading => _uri.path.endsWith('master.m3u8');
+
+  @override
+  Future<void> prepare() async {
+    if (_isLoading) {
+      unawaited(_load().onError<Exception>((error, _) => stdout.writeln('PLAYER stops loading: $error')));
+    }
+  }
+
+  Future<void> _load() async {
+    final (relay, http) = (LoopbackRelay(), HttpClient());
+    final versions = const LineSplitter().convert(await relay.read(_uri));
+    final list = GrowingList(_uri.resolve(versions.firstWhere((line) => line.isNotEmpty && !line.startsWith('#'))));
+    for (; !_isClosed; await Future<void>.delayed(const Duration(seconds: 1))) {
+      list.read(await relay.read(list.uri));
+      for (final piece in list.newest(list.length - _loaded).toList().reversed) {
+        final response = await (await http.getUrl(piece.uri)).close();
+        await for (final chunk in response) {
+          _received += chunk.length;
+          if (_line case final double line) {
+            await Future<void>.delayed(Duration(microseconds: chunk.length * 8 ~/ line));
+          }
+        }
+        _loaded = piece.end;
+      }
+    }
+  }
+
+  @override
+  Future<Arrival> getArrival() async {
+    final left = _loaded - await getPosition();
+    return (received: _received, buffered: left.isNegative ? Duration.zero : left);
+  }
+
+  @override
+  Future<void> close() async => _isClosed = true;
+
+  @override
+  Future<void> play() async => _clock.start();
+
+  @override
+  Future<void> pause() async => _clock.stop();
+
+  @override
+  Future<void> seek(Duration target) async {
+    position = target;
+    _askedAt = _clock.elapsed;
+  }
+
+  /// The picture stands still where nothing is there yet.
+  @override
+  Future<Duration> getPosition() async {
+    final next = position + _clock.elapsed - _askedAt;
+    _askedAt = _clock.elapsed;
+    return position = _isLoading && next > _loaded ? _loaded : next;
+  }
+}
