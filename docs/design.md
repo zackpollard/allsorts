@@ -122,6 +122,8 @@ Measured on the Frame unless a source is named.
 | It wants 9 to 12 seconds of video before it shows a picture, unless told otherwise. With `player_set_streaming_buffering_time` at 3 seconds the picture is there 0.1 to 0.3 seconds after opening, and jumps take 0.15 seconds | Growing streams are opened with a buffer of 3 seconds |
 | Channels with a key frame every 10 seconds still need 16 to 25 seconds, because the server cannot cut the video anywhere else | Such a channel is given a minute to open |
 | An endless MPEG-TS stream took 15 seconds to start | Channels are asked for as HLS |
+| Building every card again and cutting every text to its box cost pictures while a key was held: 1.7 of 100 came late in the guide, and 0.3 after both were gone | A step builds only the two cards whose highlight changes (`Kept`). A text is cut only where it sticks out |
+| It draws with Impeller, Flutter's newer renderer, which turns letters over that reach behind the eye in a tilted sign, and smears them across the screen | Such letters are left out. `flutter test --enable-impeller` shows on a PC what the TV shows |
 
 **Fallback:** a converter inside the app can read a live HLS stream and hand the player one continuous stream over loopback. It works on the Frame. Native HLS works too, so this stays in reserve for older or newer models that behave differently.
 
