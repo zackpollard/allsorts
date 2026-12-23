@@ -326,13 +326,26 @@ void main() {
       expect(draw(7033), StyledDetail.full);
     });
 
-    test('there is an end to drawing less', () {
-      final ctx = _TestContext([newEvent('said')]);
+    for (final (name, event, count, eased) in [
+      (
+        'drawing less saves something until only words and their edges are left',
+        r'{\t(\frz90)\blur5\bord1\shad1}x',
+        40,
+        [true, true, false, false, false],
+      ),
+      ('drawing less saves nothing of a single glow', r'{\t(\frz90)\blur5}x', 1, List.filled(5, false)),
+      ('drawing less saves nothing of words alone', r'{\t(\frz90)}x', 500, List.filled(5, false)),
+    ]) {
+      test(name, () {
+        final ctx = _TestContext(repeat(event, count));
+        bool easeOff(int moment) {
+          ctx.sut.shareWork(always: ctx.sut.at(moment));
+          return ctx.sut.easeOff();
+        }
 
-      final eased = [for (var i = 0; i < 6; i++) ctx.sut.easeOff()];
-
-      expect(eased, [true, true, true, true, false, false]);
-    });
+        expect([for (var i = 0; i < 5; i++) easeOff(5000 + i * 33)], eased);
+      });
+    }
 
     test('a file with a hundred thousand lines is gone through in time', () {
       final ctx = _TestContext([

@@ -475,40 +475,48 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('moves at its pace again as soon as less is drawn', (tester) async {
-      final ctx = await play(tester, file: newStyled([r'{\an7\pos(500,300)\blur5\t(\frz3600)}Turning']));
-      final canvas = tester.renderObject(
-        find.descendant(of: find.byType(StyledView), matching: find.byType(CustomPaint)),
-      );
-      var pictures = 0;
-      debugOnProfilePaint = (object) => pictures += object == canvas ? 1 : 0;
-      addTearDown(() => debugOnProfilePaint = null);
-      Future<int> countPictures() async {
-        pictures = 0;
-        for (var i = 0; i < 10; i++) {
-          ctx.platform.player.sessions.last.position += const Duration(milliseconds: 33);
-          await tester.pump(const Duration(milliseconds: 33));
+    for (final (name, count, pace) in [
+      ('moves at its pace again as soon as less is drawn', 40, greaterThan(7)),
+      ('moves slowly while nothing can be left out', 1, lessThan(4)),
+    ]) {
+      testWidgets(name, (tester) async {
+        final ctx = await play(
+          tester,
+          file: newStyled(List.filled(count, r'{\an7\pos(500,300)\blur5\t(\frz3600)}Turning')),
+        );
+        final canvas = tester.renderObject(
+          find.descendant(of: find.byType(StyledView), matching: find.byType(CustomPaint)),
+        );
+        var pictures = 0;
+        debugOnProfilePaint = (object) => pictures += object == canvas ? 1 : 0;
+        addTearDown(() => debugOnProfilePaint = null);
+        Future<int> countPictures() async {
+          pictures = 0;
+          for (var i = 0; i < 10; i++) {
+            ctx.platform.player.sessions.last.position += const Duration(milliseconds: 33);
+            await tester.pump(const Duration(milliseconds: 33));
+          }
+          return pictures;
         }
-        return pictures;
-      }
 
-      expect(await countPictures(), greaterThan(7));
+        expect(await countPictures(), greaterThan(7));
 
-      tester.binding.platformDispatcher.onReportTimings!([
-        FrameTiming(
-          vsyncStart: 0,
-          buildStart: 0,
-          buildFinish: 0,
-          rasterStart: 0,
-          rasterFinish: const Duration(milliseconds: 150).inMicroseconds,
-          rasterFinishWallTime: 0,
-        ),
-      ]);
+        tester.binding.platformDispatcher.onReportTimings!([
+          FrameTiming(
+            vsyncStart: 0,
+            buildStart: 0,
+            buildFinish: 0,
+            rasterStart: 0,
+            rasterFinish: const Duration(milliseconds: 150).inMicroseconds,
+            rasterFinishWallTime: 0,
+          ),
+        ]);
 
-      expect(await countPictures(), greaterThan(7));
-      debugOnProfilePaint = null;
-      await ctx.finish();
-    });
+        expect(await countPictures(), pace);
+        debugOnProfilePaint = null;
+        await ctx.finish();
+      });
+    }
 
     testWidgets('can be shown in the look of the person instead, at once', (tester) async {
       final ctx = await play(tester);

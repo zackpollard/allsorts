@@ -127,6 +127,9 @@ class StyledStage {
   static const _usualWork = 600;
   static const _leastWork = 60;
 
+  /// What had to be drawn for the last picture and has to be for the next one, as it moves. See [shareWork].
+  List<StyledSprite> _always = const [];
+
   /// How much more of what is drawn only once may come together. It delays a single picture and none of those after it.
   static const _onceMore = 8;
 
@@ -139,11 +142,13 @@ class StyledStage {
   /// Shapes that cut lines are of the same kind as those that are drawn.
   StyledShape readShape(String commands) => _setter.readShape(commands);
 
-  /// Draws less from now on, as the device does not keep up. Returns whether there was anything left to save.
+  /// Draws less from now on, as the device does not keep up. Returns whether that leaves out anything that is there.
   bool easeOff() {
-    final before = _mostWork;
+    double measure() => _always.fold(0, (sum, sprite) => sum + sprite._measureWork(sprite.detail));
+    final before = measure();
     _mostWork = max(_leastWork, _mostWork ~/ 2);
-    return _mostWork < before;
+    _reduceTo(_mostWork, _always);
+    return measure() < before;
   }
 
   /// Draws as much as at first again.
@@ -177,6 +182,7 @@ class StyledStage {
   /// Decides how much is drawn of lines that have to be drawn now: [once], as they are kept as pictures afterwards, or
   /// [always], each time that something moves. All others are such pictures already, which cost next to nothing.
   void shareWork({List<StyledSprite> once = const [], List<StyledSprite> always = const []}) {
+    _always = always;
     _reduceTo(_mostWork * _onceMore, once);
     _reduceTo(_mostWork, always);
   }
