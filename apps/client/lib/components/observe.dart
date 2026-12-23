@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Rebuilds when an [Observable] changes.
@@ -42,7 +43,7 @@ class _ObserveState<T> extends State<Observe<T>> {
   Widget build(BuildContext context) => widget.builder(context, widget.observable.value);
 }
 
-/// Rebuilds when any of several values changes. They have to stay the same ones.
+/// Rebuilds when any of several values changes.
 class ObserveAll extends StatefulWidget {
   const ObserveAll(this.observables, {super.key, required this.builder});
 
@@ -54,19 +55,36 @@ class ObserveAll extends StatefulWidget {
 }
 
 class _ObserveAllState extends State<ObserveAll> {
-  late final List<void Function()> _stops;
+  late List<void Function()> _stops;
 
   @override
   void initState() {
     super.initState();
-    _stops = [for (final observable in widget.observables) observable.listen((_) => setState(() {}))];
+    _stops = _listen();
+  }
+
+  List<void Function()> _listen() => [
+    for (final observable in widget.observables) observable.listen((_) => setState(() {})),
+  ];
+
+  void _stop() {
+    for (final stop in _stops) {
+      stop();
+    }
+  }
+
+  @override
+  void didUpdateWidget(ObserveAll old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(old.observables, widget.observables)) {
+      _stop();
+      _stops = _listen();
+    }
   }
 
   @override
   void dispose() {
-    for (final stop in _stops) {
-      stop();
-    }
+    _stop();
     super.dispose();
   }
 

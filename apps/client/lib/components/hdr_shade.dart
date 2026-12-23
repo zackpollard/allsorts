@@ -19,7 +19,6 @@ class HdrShade extends StatelessWidget {
       child,
       if (session case Session(:final player, :final preferences))
         ObserveAll(
-          key: ObjectKey(session),
           [player.playback.isInHdr, preferences.hdrBrightness],
           builder: (context) => TweenAnimationBuilder(
             tween: Tween<double>(end: player.playback.isInHdr.value ? preferences.hdrBrightness.value / 100 : 1),
