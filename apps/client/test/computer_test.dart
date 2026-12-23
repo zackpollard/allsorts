@@ -106,6 +106,20 @@ void main() {
       ]);
     }, skip: Platform.isWindows);
 
+    test('keeps settings that it cannot read beside the new ones, and says so', () async {
+      final file = File('${computer.home.path}/data/app/settings.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"token": "old secret');
+      final logger = MemoryLogger();
+
+      final (:store, cache: _) = await Computer(logger, close: (_) => true).openFolders();
+      await store.write('token', 'secret');
+
+      expect(logger.errors, [allOf(contains('cannot be read'), isNot(contains('secret')))]);
+      expect(File('${file.path}.unreadable').readAsStringSync(), contains('old secret'));
+      expect(jsonDecode(file.readAsStringSync()), {'token': 'secret'});
+    });
+
     test('has the screen stay on, and lets it go', () async {
       await sut.keepScreenOn(isOn: true);
       await sut.keepScreenOn(isOn: false);

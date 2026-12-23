@@ -2,6 +2,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:client/platform/shared/folder_lock.dart';
@@ -15,6 +16,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 import 'pretend_computer.dart';
+
+final _security = DynamicLibrary.open('advapi32.dll');
+final _becomeNobody = _security.lookupFunction<Int32 Function(IntPtr), int Function(int)>('ImpersonateAnonymousToken');
+final _becomeOneself = _security.lookupFunction<Int32 Function(), int Function()>('RevertToSelf');
+
+/// Runs [work] as someone who is not signed in to Windows.
+T withoutAccount<T>(T Function() work) {
+  const thisThread = -2;
+  expect(_becomeNobody(thisThread), isNot(0));
+  try {
+    return work();
+  } finally {
+    _becomeOneself();
+  }
+}
 
 /// For a computer with Windows. Anywhere else there is nothing to ask.
 void main() {
@@ -52,16 +68,33 @@ void main() {
     });
   });
 
-  group('accountSeal', () {
+  group('AccountSeal', () {
+    final logger = MemoryLogger();
+    final sut = AccountSeal(logger);
+    final plain = utf8.encode('a sign-in');
+    setUp(logger.errors.clear);
+
     test('has something else on the disk than what was written, and gives that back', () {
-      final sealed = accountSeal.encode(utf8.encode('a sign-in'));
+      final sealed = sut.encode(plain);
 
       expect(latin1.decode(sealed), isNot(contains('a sign-in')));
-      expect(utf8.decode(accountSeal.decode(sealed)), 'a sign-in');
+      expect(sut.decode(sealed), plain);
+      expect(logger.errors, isEmpty);
     });
 
     test('gives back what Windows never sealed as it is', () {
-      expect(accountSeal.decode(utf8.encode('{"a":"1"}')), utf8.encode('{"a":"1"}'));
+      expect(sut.decode(plain), plain);
+    });
+
+    test('leaves everything as it is while Windows has no key, and says so', () {
+      final sealed = sut.encode(plain);
+
+      final (written, read) = withoutAccount(() => (sut.encode(plain), sut.decode(sealed)));
+
+      expect(written, plain);
+      expect(read, sealed);
+      expect(logger.errors, hasLength(2));
+      expect(sut.decode(sealed), plain, reason: 'the key is back');
     });
   });
 

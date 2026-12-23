@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:core/core.dart';
+
 import 'win32.dart';
 
 /// `DATA_BLOB`
@@ -27,21 +29,23 @@ typedef _Seal =
 
 /// Windows' own protection of data (DPAPI). The key comes from the password of the account, so nobody can read this from a
 /// disk that was taken out, from a backup, or as someone else who may manage this computer.
-const accountSeal = _AccountSeal();
+///
+/// Leaves as it is what Windows does not seal or open, such as in an account without a key, so that nobody loses their
+/// settings for that.
+class AccountSeal extends Codec<List<int>, List<int>> {
+  const AccountSeal(this._logger);
 
-class _AccountSeal extends Codec<List<int>, List<int>> {
-  const _AccountSeal();
+  final Logger _logger;
 
   @override
-  Converter<List<int>, List<int>> get encoder => const _SealStep('CryptProtectData');
+  Converter<List<int>, List<int>> get encoder => _SealStep('CryptProtectData', _logger);
 
   @override
-  Converter<List<int>, List<int>> get decoder => const _SealStep('CryptUnprotectData');
+  Converter<List<int>, List<int>> get decoder => _SealStep('CryptUnprotectData', _logger);
 }
 
-/// Leaves as it is what Windows cannot do, such as in an account without a key, so that nobody loses their settings.
 class _SealStep extends Converter<List<int>, List<int>> {
-  const _SealStep(this._name);
+  const _SealStep(this._name, this._logger);
 
   /// `CRYPTPROTECT_UI_FORBIDDEN`
   static const _withoutAsking = 0x1;
@@ -49,6 +53,7 @@ class _SealStep extends Converter<List<int>, List<int>> {
   static final _library = DynamicLibrary.open('crypt32.dll');
 
   final String _name;
+  final Logger _logger;
 
   @override
   Uint8List convert(List<int> input) {
@@ -60,6 +65,7 @@ class _SealStep extends Converter<List<int>, List<int>> {
         ..start = (memory.cast<_Bytes>() + 2).cast();
       given.ref.start.asTypedList(input.length).setAll(0, input);
       if (run(given, nullptr, nullptr, nullptr, nullptr, _withoutAsking, made) == 0) {
+        _logger.error('$_name failed, so the settings are taken as they are');
         return Uint8List.fromList(input);
       }
 

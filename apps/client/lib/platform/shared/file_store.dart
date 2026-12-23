@@ -9,11 +9,12 @@ class FileStore implements KeyValueStore {
 
   /// [protect] gets the folder and every file, new ones before anything is in them. For devices that several people have
   /// an account on, because the sign-ins are in there. With [writing] the file can be something that only this device
-  /// understands.
+  /// understands. [onUnreadable] gets a file that is there but cannot be read, before anything takes its place.
   static Future<FileStore> open(
     Directory directory, {
     void Function(FileSystemEntity entity)? protect,
     Codec<String, List<int>> writing = utf8,
+    void Function(File file, Object error)? onUnreadable,
   }) async {
     await directory.create(recursive: true);
     protect?.call(directory);
@@ -21,7 +22,7 @@ class FileStore implements KeyValueStore {
     if (protect != null && await file.exists()) {
       protect(file);
     }
-    return FileStore._(file, await _read(file, writing), protect, writing);
+    return FileStore._(file, await _read(file, writing, onUnreadable), protect, writing);
   }
 
   final File _file;
@@ -65,11 +66,18 @@ class FileStore implements KeyValueStore {
     });
   }
 
-  static Future<Map<String, String>> _read(File file, Codec<String, List<int>> writing) async {
+  static Future<Map<String, String>> _read(
+    File file,
+    Codec<String, List<int>> writing,
+    void Function(File file, Object error)? onUnreadable,
+  ) async {
     try {
       final content = writing.decode(await file.readAsBytes());
       return (jsonDecode(content) as Map<String, Object?>).cast<String, String>().map(MapEntry.new);
-    } on Object {
+    } on PathNotFoundException {
+      return {};
+    } on Object catch (error) {
+      onUnreadable?.call(file, error);
       return {};
     }
   }

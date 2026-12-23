@@ -971,6 +971,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DSK-2: other people on the computer
 
 - What the app keeps can only be read by the person whose account on the computer it is: settings, sign-ins and pictures. That goes for files that were there before, too.
+- When the settings cannot be read, the app starts with new ones. The old ones stay beside them (`settings.json.unreadable`), and a report says so.
 - Two people with accounts of their own on a computer have an app of their own.
 
 **Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.allsorts` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read.

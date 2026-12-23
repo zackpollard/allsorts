@@ -36,9 +36,16 @@ class Computer implements OtherApps {
       }
     }
 
+    // The system may understand it again some day, such as when an old password of the account is back.
+    void setAside(File file, Object error) {
+      // The whole of the error would have a piece of what is in there.
+      logger.error('The settings cannot be read, so they start anew', error is FormatException ? error.message : error);
+      file.renameSync('${file.path}.unreadable');
+    }
+
     final folders = (await channel.invokeMapMethod<String, String>('folders'))!;
     final data = Directory(folders['data']!);
-    final store = await FileStore.open(data, protect: protect, writing: writing);
+    final store = await FileStore.open(data, protect: protect, writing: writing, onUnreadable: setAside);
     await lockFolder(data);
     // The pictures tell what someone looks at.
     final cache = await Directory(folders['cache']!).create(recursive: true);

@@ -117,10 +117,17 @@ void main() {
       expect([reopened.read('a'), reopened.read('b')], ['1', '2']);
     });
 
-    test('starts empty when the file is damaged', () async {
-      File('${folder.path}/settings.json').writeAsStringSync('{"a": ');
-
+    test('starts empty when the file is damaged, and hands that over first', () async {
+      final file = File('${folder.path}/settings.json')..writeAsStringSync('{"a": ');
       expect((await FileStore.open(folder)).read('a'), isNull);
+
+      final found = <String>[];
+      final sut = await FileStore.open(folder, onUnreadable: (file, _) => found.add(file.readAsStringSync()));
+
+      expect(sut.read('a'), isNull);
+      expect(found, ['{"a": ']);
+      file.deleteSync();
+      await FileStore.open(folder, onUnreadable: (file, _) => fail('There was none yet'));
     });
   });
 

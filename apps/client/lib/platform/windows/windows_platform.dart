@@ -20,7 +20,7 @@ class WindowsPlatform extends ComputerPlatform {
 
   /// [http] fetches the pictures.
   static Future<WindowsPlatform> load(Logger logger, {required HttpClient http}) async {
-    final computer = Computer(logger, close: closeToOthers, writing: utf8.fuse(accountSeal));
+    final computer = Computer(logger, close: closeToOthers, writing: utf8.fuse(AccountSeal(logger)));
     InputMethods().follow();
     return WindowsPlatform._(computer: computer, files: await computer.openFolders(), http: http);
   }
