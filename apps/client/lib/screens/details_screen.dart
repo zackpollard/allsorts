@@ -88,16 +88,24 @@ class _DetailsScreenState extends State<DetailsScreen> {
         final LibraryChange change => details.after(change),
         null => details,
       },
-      placeholder: DetailsPage.of(widget.card, backdrop: widget.card.backdrop ?? widget.card.wide),
-      builder: (context, details) => _DetailsView(details: details, onVersion: _choose),
+      placeholder: DetailsPage.of(
+        widget.card,
+        backdrop: widget.card.backdrop ?? widget.card.wide,
+        keepsTagline: widget.card.mayHaveTagline,
+      ),
+      builder: (context, details) =>
+          _DetailsView(details: details, keepsTagline: widget.card.mayHaveTagline, onVersion: _choose),
     ),
   );
 }
 
 class _DetailsView extends StatefulWidget {
-  const _DetailsView({required this.details, required this.onVersion});
+  const _DetailsView({required this.details, required this.keepsTagline, required this.onVersion});
 
   final ItemDetails details;
+
+  /// See [DetailsHeading.keepsTagline].
+  final bool keepsTagline;
   final ValueChanged<String> onVersion;
 
   @override
@@ -593,7 +601,8 @@ class _DetailsViewState extends State<_DetailsView> {
         builder: (_, {seasons, required actions}) => DetailsPage(
           backdrop: _item.backdrop ?? _item.wide,
           theme: _item,
-          heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
+          heading: (node) =>
+              DetailsHeading(item: _item, version: _version, keepsTagline: widget.keepsTagline, focusNode: node),
           canOpenHeading: hasAbout(_item),
           onPlay: _onPlayKey,
           actions: _actions(special: actions),

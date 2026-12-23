@@ -182,11 +182,7 @@ List<ItemAction> _linkActions(BuildContext context, BaseItemDto item, {required 
 
   final artists = item.artistItems.isEmpty ? item.albumArtists : item.artistItems;
   return [
-    ?link(
-      t('go_to_series'),
-      AppIcons.series,
-      BaseItemDto.of(id: item.seriesId, type: BaseItemKind.series, name: item.seriesName),
-    ),
+    ?link(t('go_to_series'), AppIcons.series, item.seriesCard),
     ?link(
       t('go_to_season'),
       AppIcons.folder,

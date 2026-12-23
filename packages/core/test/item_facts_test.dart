@@ -55,6 +55,44 @@ void main() {
     });
   }
 
+  group('an episode knows of its series', () {
+    const episode = {'Type': 'Episode', 'SeriesId': 's1', 'SeriesName': 'Harbour'};
+
+    test('its name and its pictures', () {
+      final card = const BaseItemDto({
+        ...episode,
+        'Taglines': <String>[],
+        'ParentLogoItemId': 's1',
+        'ParentLogoImageTag': 'l1',
+        'ParentBackdropItemId': 's1',
+        'ParentBackdropImageTags': ['b1'],
+      }).seriesCard;
+
+      expect((card.id, card.type, card.name), ('s1', BaseItemKind.series, 'Harbour'));
+      expect(card.logo, const Artwork(itemId: 's1', type: ImageType.logo, tag: 'l1'));
+      expect(card.backdrop, const Artwork(itemId: 's1', type: ImageType.backdrop, tag: 'b1'));
+      expect(card.mayHaveTagline, isTrue);
+    });
+
+    test('but takes no picture of its season for one of the series', () {
+      final card = const BaseItemDto({
+        ...episode,
+        'ParentLogoItemId': 'season1',
+        'ParentLogoImageTag': 'l1',
+        'ParentBackdropItemId': 'season1',
+        'ParentBackdropImageTags': ['b1'],
+      }).seriesCard;
+
+      expect((card.logo, card.backdrop), (null, null));
+    });
+  });
+
+  test('a series may have a tagline until the server says there is none', () {
+    expect(const BaseItemDto({'Type': 'Series', 'Taglines': <String>[]}).mayHaveTagline, isFalse);
+    expect(const BaseItemDto({'Type': 'Series'}).mayHaveTagline, isTrue);
+    expect(const BaseItemDto({'Type': 'Episode'}).mayHaveTagline, isFalse);
+  });
+
   test('only an episode without a file is missing', () {
     expect(const BaseItemDto({'Type': 'Episode', 'LocationType': 'Virtual'}).isMissing, isTrue);
     expect(const BaseItemDto({'Type': 'Episode', 'LocationType': 'FileSystem'}).isMissing, isFalse);

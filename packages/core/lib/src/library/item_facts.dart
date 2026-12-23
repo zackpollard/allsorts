@@ -34,6 +34,19 @@ extension ItemFacts on BaseItemDto {
 
   bool get isFavorite => userData?.isFavorite ?? false;
 
+  /// What an episode or a season knows about its series, for the page of that until the server has told the rest.
+  BaseItemDto get seriesCard => BaseItemDto.of(
+    id: seriesId,
+    type: BaseItemKind.series,
+    name: seriesName,
+    // What is nearest counts, which may be that of the season.
+    imageTags: parentLogoItemId == seriesId ? {ImageType.logo.value: ?parentLogoImageTag} : null,
+    backdropImageTags: parentBackdropItemId == seriesId ? parentBackdropImageTags : null,
+  );
+
+  /// Whether this is a series that nobody has asked for its tagline yet, as with [seriesCard].
+  bool get mayHaveTagline => type == BaseItemKind.series && json['Taglines'] == null;
+
   Duration? get runtime => runTimeTicks?.ticks;
 
   Duration get resumePosition {

@@ -28,11 +28,11 @@ class DetailsPage extends StatelessWidget {
   });
 
   /// What the [card] of something knows, in its place already, until the server has told the rest.
-  DetailsPage.of(BaseItemDto card, {Key? key, required Artwork? backdrop})
+  DetailsPage.of(BaseItemDto card, {Key? key, required Artwork? backdrop, bool keepsTagline = false})
     : this(
         key: key,
         backdrop: backdrop,
-        heading: (node) => DetailsHeading(item: card, isWaiting: true, focusNode: node),
+        heading: (node) => DetailsHeading(item: card, isWaiting: true, keepsTagline: keepsTagline, focusNode: node),
         canOpenHeading: false,
         actions: null,
       );

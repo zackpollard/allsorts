@@ -117,6 +117,53 @@ void main() {
       });
     }
 
+    for (final (name, series) in const <(String, Map<String, Object?>)>[
+      ('with nothing more to say', {}),
+      ('with a tagline', tagline),
+      ('with a logo', logo),
+      ('with a logo and a tagline', {...logo, ...tagline}),
+    ]) {
+      testWidgets('for a series $name, opened from the menu of an episode', (tester) async {
+        final answer = Completer<Object?>();
+        final hasLogo = series.containsKey('ImageTags');
+        final known = {
+          ...episode,
+          'Id': 'e1',
+          'SeriesId': 'x',
+          'ParentBackdropItemId': 'x',
+          'ParentBackdropImageTags': ['b1'],
+          if (hasLogo) ...{'ParentLogoItemId': 'x', 'ParentLogoImageTag': 'l1'},
+        };
+        final ctx = TestContext(tester, {
+          'GET /UserItems/Resume': newPage([known]),
+          'GET /Items/e1': known,
+          'GET /Items/x': answer,
+        });
+        await ctx.start();
+        await ctx.hold(select);
+        await ctx.choose('Go to the series');
+        await ctx.settle();
+        final before = _placesInHeading(tester, hasLogo: hasLogo);
+        final backdrop = tester.widget<Backdrop>(find.byType(Backdrop)).artwork;
+        expect(backdrop?.itemId, 'x');
+
+        answer.complete({
+          ..._series,
+          ..._crew,
+          ...story,
+          ...series,
+          'BackdropImageTags': ['b1'],
+        });
+        await ctx.settle();
+
+        expect(find.byType(Story), findsOneWidget);
+        final after = _placesInHeading(tester, hasLogo: hasLogo);
+        expect((after.name, after.facts), (before.name, before.facts));
+        expect(tester.widget<Backdrop>(find.byType(Backdrop)).artwork, backdrop);
+        await ctx.finish();
+      });
+    }
+
     for (final (name, end) in const [('someone', null), ('someone who died', '2001-03-04T00:00:00Z')]) {
       testWidgets('for $name, whose work is asked for at once', (tester) async {
         final [person, work] = [Completer<Object?>(), Completer<Object?>()];

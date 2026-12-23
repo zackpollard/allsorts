@@ -19,7 +19,14 @@ import 'story.dart';
 /// Every line keeps its room, also while there is nothing to say in it. So the name stands where it does from the start,
 /// whatever the server adds to what a card knows.
 class DetailsHeading extends StatefulWidget {
-  const DetailsHeading({super.key, required this.item, this.version, this.isWaiting = false, required this.focusNode});
+  const DetailsHeading({
+    super.key,
+    required this.item,
+    this.version,
+    this.isWaiting = false,
+    this.keepsTagline = false,
+    required this.focusNode,
+  });
 
   static const height = 372.0;
 
@@ -30,6 +37,9 @@ class DetailsHeading extends StatefulWidget {
 
   /// Whether [item] is only what a card knows.
   final bool isWaiting;
+
+  /// Whether the tagline has room even if there is none, for when nobody knew that when the page was opened.
+  final bool keepsTagline;
   final FocusNode focusNode;
 
   @override
@@ -68,7 +78,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       if (_item.type == BaseItemKind.musicVideo && _item.artists.isNotEmpty)
         Text(_item.artists.join(', '), style: TextStyles.heading, maxLines: 1),
       if (_item.wholeName case final String whole) Text(whole, style: TextStyles.heading, maxLines: 1),
-      if (_item.taglines.firstOrNull case final String tagline when tagline.isNotEmpty)
+      if (_item.taglines.firstOrNull ?? '' case final tagline when tagline.isNotEmpty || widget.keepsTagline)
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 1),
       SizedBox(
         height: _smallLine,
