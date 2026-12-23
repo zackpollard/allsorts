@@ -67,9 +67,8 @@ class _ShortcutHostState extends State<ShortcutHost> {
     final fullScreen = platform.fullScreen;
     return switch (event.logicalKey) {
       LogicalKeyboardKey.escape when fullScreen?.isOn.value ?? false => fullScreen!.toggle,
-      LogicalKeyboardKey.escape => goBack,
-      // A TV answers its own key for this, and sends that along too.
-      LogicalKeyboardKey.browserBack when platform.isAtDesk => goBack,
+      // The remote of a Samsung TV has Escape for its Back key. The TV answers that by itself, once it is let go.
+      LogicalKeyboardKey.escape || LogicalKeyboardKey.browserBack when platform.isAtDesk => goBack,
       LogicalKeyboardKey.arrowLeft when keyboard.isAltPressed => goBack,
       LogicalKeyboardKey.bracketLeft when keyboard.isMetaPressed => goBack,
       LogicalKeyboardKey.f11 => fullScreen?.toggle,

@@ -89,13 +89,20 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('a TV leaves its own key to the system, which sends it along', (tester) async {
+  testWidgets('a TV leaves the Back key of its remote to the system, which answers when it is let go', (tester) async {
     final ctx = await openTwoPages(tester, window: null);
-
-    await pressWith(ctx, null, LogicalKeyboardKey.browserBack);
-
-    expect(pagesOf(tester), 2);
     expect(find.byType(BackArrow), findsNothing);
+
+    // It comes as Escape on a Samsung TV.
+    for (final send in [tester.sendKeyDownEvent, tester.sendKeyUpEvent]) {
+      expect(await send(_escape, platform: 'linux', physicalKey: PhysicalKeyboardKey.browserBack), isFalse);
+      await ctx.settleMessages();
+      await ctx.settle();
+      expect(pagesOf(tester), 2);
+    }
+    await ctx.back();
+
+    expect(pagesOf(tester), 1);
     await ctx.finish();
   });
 
