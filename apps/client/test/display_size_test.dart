@@ -1,3 +1,4 @@
+import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
@@ -5,10 +6,16 @@ import 'package:client/components/load_view.dart';
 import 'package:client/components/qr_view.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tv_keyboard.dart';
+import 'package:client/icons.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/music/music_sign.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/player/subtitle_view.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
@@ -33,6 +40,15 @@ Future<TestContext> _start(WidgetTester tester, DisplaySize size, [Map<String, O
   PersonPreferences(ctx.platform.store, 's1/u1').displaySize.value = size;
   await ctx.start();
   return ctx;
+}
+
+/// Whether nothing of [text] had to be left out.
+bool _isWhole(WidgetTester tester, String text) =>
+    !tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines;
+
+Rect _rectOf(Element element) {
+  final box = element.renderObject! as RenderBox;
+  return MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size);
 }
 
 void main() {
@@ -131,6 +147,50 @@ void main() {
       await ctx.playSongs(1);
 
       expect(find.text('Out on the water'), findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
+  for (final (size, typeface) in [
+    for (final size in DisplaySize.values)
+      for (final typeface in Typeface.values) (size, typeface),
+  ]) {
+    final look = 'in the size ${size.name} and the ${typeface.name} typeface';
+
+    testWidgets('lists have room for their name and buttons beside the corner $look', (tester) async {
+      final ctx = await _start(tester, size, {
+        ...songAnswers,
+        'GET /Items': newPage([for (var i = 0; i < 60; i++) newFilm(i)], total: 1240),
+      });
+      ctx.session.preferences.typeface.value = typeface;
+      final home = tester.element(find.byType(HomeShell));
+      void check(String name, {required Finder beside}) {
+        expect(_isWhole(tester, name), isTrue, reason: '$name is cut off');
+        final corner = tester.getRect(beside.last);
+        for (final part in [find.text(name), find.byIcon(AppIcons.surprise), find.text('Favourites')]) {
+          expect(part.evaluate().any((part) => _rectOf(part).overlaps(corner)), isFalse);
+        }
+      }
+
+      const films = ItemQuery(kinds: [BaseItemKind.movie], sort: ItemSort.added);
+      for (final (name, open) in [
+        ('Adventure', () => openList(home, title: 'Adventure', query: films)),
+        ('Ada Moor · Films', () => openList(home, title: 'Ada Moor · Films', query: films)),
+        (
+          'Autumn walks',
+          () => openItem(home, BaseItemDto.of(id: 'p1', name: 'Autumn walks', type: BaseItemKind.photoAlbum)),
+        ),
+      ]) {
+        open();
+        await ctx.settle();
+        check(name, beside: find.byType(OwnAvatar));
+      }
+      await ctx.playSongs(1);
+      await ctx.back();
+      for (final name in ['Autumn walks', 'Ada Moor · Films', 'Adventure']) {
+        check(name, beside: find.byType(MusicSign));
+        await ctx.back();
+      }
       await ctx.finish();
     });
   }

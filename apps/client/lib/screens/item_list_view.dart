@@ -363,69 +363,31 @@ class _ItemListViewState extends State<ItemListView> {
   );
 
   Widget _bar() {
-    final filters = _query.choices.count;
-    final hasFilters = _query.filterGroups.isNotEmpty;
+    final hasTitles = _hasTitles.value;
     return Row(
+      // The number of items stays beside the name when the buttons go below it.
+      crossAxisAlignment: widget.title == null ? CrossAxisAlignment.center : CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       spacing: 26,
       children: [
         Expanded(
-          child: Row(
+          child: OverflowBar(
             spacing: 26,
+            overflowSpacing: 12,
             children: [
               if (widget.title case final String title)
-                Flexible(
-                  child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ButtonRow(
-                focusNode: _barNode,
-                actions: [
-                  if (_query.sorts.length > 1)
-                    RowAction(
-                      label: '${t('sort')}: ${t('sort_${keyOf(_query.sort)}')}',
-                      icon: _query.sort == ItemSort.random
-                          ? AppIcons.sort
-                          : (_isAscending ? AppIcons.ascending : AppIcons.descending),
-                      onSelect: () => unawaited(_chooseSort()),
-                    ),
-                  if (hasFilters)
-                    RowAction(
-                      label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
-                      icon: AppIcons.filter,
-                      isOn: filters > 0,
-                      onSelect: () => unawaited(_chooseFilters()),
-                    ),
-                  RowAction(
-                    label: t('view'),
-                    icon: AppIcons.look,
-                    isIconOnly: true,
-                    onSelect: () => unawaited(_chooseLook()),
+                Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 26,
+                children: [
+                  Flexible(
+                    flex: hasTitles ? 1 : 0,
+                    child: ButtonRow(focusNode: _barNode, actions: _tools()),
                   ),
-                  if (_canPlay) ...[
-                    RowAction(
-                      label: t('play_all'),
-                      icon: AppIcons.play,
-                      isIconOnly: true,
-                      onSelect: () => unawaited(_play(isShuffled: false)),
-                    ),
-                    RowAction(
-                      label: t('shuffle'),
-                      icon: AppIcons.shuffle,
-                      isIconOnly: true,
-                      onSelect: () => unawaited(_play(isShuffled: true)),
-                    ),
-                  ],
-                  if (_query.canSurprise && (_items.total ?? 0) > 1)
-                    RowAction(
-                      label: t('surprise_me'),
-                      icon: AppIcons.surprise,
-                      isIconOnly: true,
-                      onSelect: () => unawaited(_surprise()),
-                    ),
-                  if (widget.onSearch case final VoidCallback onSearch)
-                    RowAction(label: t('search'), icon: AppIcons.search, isIconOnly: true, onSelect: onSearch),
+                  if (!hasTitles) Expanded(child: _highlightedName()),
                 ],
               ),
-              if (!_hasTitles.value) Expanded(child: _highlightedName()),
             ],
           ),
         ),
@@ -433,6 +395,51 @@ class _ItemListViewState extends State<ItemListView> {
         if (widget.title != null) const CornerSpace.beside(),
       ],
     );
+  }
+
+  List<RowAction> _tools() {
+    final filters = _query.choices.count;
+    return [
+      if (_query.sorts.length > 1)
+        RowAction(
+          label: '${t('sort')}: ${t('sort_${keyOf(_query.sort)}')}',
+          icon: _query.sort == ItemSort.random
+              ? AppIcons.sort
+              : (_isAscending ? AppIcons.ascending : AppIcons.descending),
+          onSelect: () => unawaited(_chooseSort()),
+        ),
+      if (_query.filterGroups.isNotEmpty)
+        RowAction(
+          label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
+          icon: AppIcons.filter,
+          isOn: filters > 0,
+          onSelect: () => unawaited(_chooseFilters()),
+        ),
+      RowAction(label: t('view'), icon: AppIcons.look, isIconOnly: true, onSelect: () => unawaited(_chooseLook())),
+      if (_canPlay) ...[
+        RowAction(
+          label: t('play_all'),
+          icon: AppIcons.play,
+          isIconOnly: true,
+          onSelect: () => unawaited(_play(isShuffled: false)),
+        ),
+        RowAction(
+          label: t('shuffle'),
+          icon: AppIcons.shuffle,
+          isIconOnly: true,
+          onSelect: () => unawaited(_play(isShuffled: true)),
+        ),
+      ],
+      if (_query.canSurprise && (_items.total ?? 0) > 1)
+        RowAction(
+          label: t('surprise_me'),
+          icon: AppIcons.surprise,
+          isIconOnly: true,
+          onSelect: () => unawaited(_surprise()),
+        ),
+      if (widget.onSearch case final VoidCallback onSearch)
+        RowAction(label: t('search'), icon: AppIcons.search, isIconOnly: true, onSelect: onSearch),
+    ];
   }
 
   /// Without titles under the cards, the one the remote is on is named here.

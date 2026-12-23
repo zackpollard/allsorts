@@ -17,6 +17,7 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../screen_corner.dart';
 import 'photo_grid.dart';
 import 'photo_viewer.dart';
 
@@ -241,13 +242,20 @@ class _PhotoListState extends State<PhotoList> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
           child: Row(
-            spacing: 26,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.title case final String title)
-                Flexible(
-                  child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Expanded(
+                child: OverflowBar(
+                  spacing: 26,
+                  overflowSpacing: 12,
+                  children: [
+                    if (widget.title case final String title)
+                      Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ButtonRow(focusNode: _headerNode, actions: _actions()),
+                  ],
                 ),
-              ButtonRow(focusNode: _headerNode, actions: _actions()),
+              ),
+              if (widget.title != null) const CornerSpace.beside(),
             ],
           ),
         ),
