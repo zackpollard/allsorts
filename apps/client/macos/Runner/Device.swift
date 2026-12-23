@@ -5,22 +5,18 @@ import SystemConfiguration
 /// What `lib/platform/shared/computer.dart` and `lib/platform/macos/mac_computer.dart` ask of the Mac.
 final class Device {
   private let window: NSWindow
+  private let channel: FlutterMethodChannel
   /// While this is here, the screen stays on.
   private var watching: NSObjectProtocol?
+  /// Whether it is there at all, also where nobody can see it.
+  var hasWindow = true {
+    didSet { channel.invokeMethod("hasWindow", arguments: hasWindow) }
+  }
 
   init(_ messenger: FlutterBinaryMessenger, window: NSWindow) {
     self.window = window
-    let channel = FlutterMethodChannel(name: "client/device", binaryMessenger: messenger)
+    channel = FlutterMethodChannel(name: "client/device", binaryMessenger: messenger)
     channel.setMethodCallHandler { [unowned self] call, result in result(answer(call)) }
-    let center = NotificationCenter.default
-    center.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: nil) { _ in
-      channel.invokeMethod("hasWindow", arguments: false)
-    }
-    center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: nil) { _ in
-      if window.occlusionState.contains(.visible) {
-        channel.invokeMethod("hasWindow", arguments: true)
-      }
-    }
   }
 
   private func answer(_ call: FlutterMethodCall) -> Any? {

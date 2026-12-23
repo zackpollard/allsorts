@@ -531,7 +531,7 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 
 Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
 
-The first version for the Mac was tried on the same day, on a MacBook Pro with an M3 Pro and macOS 26.6. It stayed behind the windows of its owner.
+The first version for the Mac was tried on 23 December 2026, on a MacBook Pro with an M3 Pro and macOS 26.6. It stayed behind the windows of its owner.
 
 | Check | Result |
 | --- | --- |

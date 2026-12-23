@@ -8,6 +8,7 @@ private let smallestSize = NSSize(width: 640, height: 360)
 
 final class MainWindow: NSWindow {
   private let flutter = FlutterViewController()
+  private var device: Device!
   private var parts: [AnyObject] = []
 
   init() {
@@ -33,9 +34,8 @@ final class MainWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutter)
     let messenger = flutter.engine.binaryMessenger
-    parts = [
-      Device(messenger, window: self), FullScreen(messenger, window: self), MenuBar(messenger, window: self),
-    ]
+    device = Device(messenger, window: self)
+    parts = [FullScreen(messenger, window: self), MenuBar(messenger, window: self)]
   }
 
   /// Where it was, or else in a size that fits the largest screen. The system keeps it on a screen that is there.
@@ -55,6 +55,13 @@ final class MainWindow: NSWindow {
       deminiaturize(nil)
     }
     makeKeyAndOrderFront(nil)
+    device.hasWindow = true
+  }
+
+  /// The app hears of it before it goes out of sight.
+  override func close() {
+    device.hasWindow = false
+    super.close()
   }
 
   /// Has the app do what is left to do before it ends.
