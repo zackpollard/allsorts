@@ -42,7 +42,8 @@ String _read() {
       : '${selection.textBefore(text)}[${selection.textInside(text)}]${selection.textAfter(text)}';
 }
 
-/// What other programs have copied. Returns what is on the clipboard now.
+/// What other programs have copied. Comes before the app, because a field asks for it as soon as it is there. Returns
+/// what is on the clipboard now.
 String? Function() _putOnClipboard(WidgetTester tester, String text) {
   String? copied = text;
   final messenger = tester.binding.defaultBinaryMessenger
@@ -119,8 +120,8 @@ void main() {
     });
 
     testWidgets('can be copied, pasted and taken back', variant: _linux, (tester) async {
-      final ctx = await _startAtAddress(tester);
       final readClipboard = _putOnClipboard(tester, 'films.example.org\n');
+      final ctx = await _startAtAddress(tester);
 
       await ctx.chord(_control, LogicalKeyboardKey.keyV);
       expect(_read(), 'films.example.org|');
@@ -192,9 +193,9 @@ void main() {
     });
 
     testWidgets('follows the mouse', variant: _linux, (tester) async {
+      _putOnClipboard(tester, 'home');
       final ctx = await _startAtAddress(tester);
       final mouse = TestMouse(ctx);
-      _putOnClipboard(tester, 'home');
       await ctx.type('my films');
       final start = tester.getTopLeft(find.byType(EditableText)) + const Offset(2, 12);
 
@@ -359,6 +360,7 @@ void main() {
     });
 
     testWidgets('can be pasted, as the code of another device', variant: _linux, (tester) async {
+      _putOnClipboard(tester, '123 456');
       final ctx = await _startWith(
         tester,
         (context) => unawaited(Navigator.of(context).push(screenRoute<void>(const ApproveDeviceScreen()))),
@@ -369,7 +371,6 @@ void main() {
           'POST /QuickConnect/Authorize': 404,
         },
       );
-      _putOnClipboard(tester, '123 456');
       await ctx.press([down]);
       expect(ctx.isHighlighted('For Zed'), isTrue);
       await tester.tap(find.byType(DigitInput));
