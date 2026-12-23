@@ -323,10 +323,7 @@ class Playback {
       return;
     }
 
-    final chosen =
-        item.mediaSources.where((source) => source.id == tracks.sourceId).firstOrNull ??
-        findOwnVersion(item) ??
-        (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
+    final chosen = _findSource(item, tracks);
     _look = _HdrLook.unknown;
     _wanted = null;
     _beginAtBest(item, chosen);
@@ -350,18 +347,31 @@ class Playback {
       return;
     }
 
-    state.value = PlaybackState(
-      item: item,
-      source: chosen,
-      audioIndex: tracks.audioIndex ?? chosen.defaultAudioStreamIndex,
-      subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? chosen.defaultSubtitleStreamIndex),
-      secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
-      maxBitrate: maxBitrate,
-      speed: speed,
-    );
+    state.value = _mapStart(item, chosen, tracks, maxBitrate: maxBitrate, speed: speed);
     _recallShift();
     await _open();
   }
+
+  MediaSourceInfo? _findSource(BaseItemDto item, TrackChoice tracks) =>
+      item.mediaSources.where((source) => source.id == tracks.sourceId).firstOrNull ??
+      findOwnVersion(item) ??
+      (_isBroadcast(item) ? MediaSourceInfo.of(isInfiniteStream: true) : null);
+
+  PlaybackState _mapStart(
+    BaseItemDto item,
+    MediaSourceInfo source,
+    TrackChoice tracks, {
+    required int? maxBitrate,
+    double speed = 1,
+  }) => PlaybackState(
+    item: item,
+    source: source,
+    audioIndex: tracks.audioIndex ?? source.defaultAudioStreamIndex,
+    subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? source.defaultSubtitleStreamIndex),
+    secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
+    maxBitrate: maxBitrate,
+    speed: speed,
+  );
 
   void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source) {
     _delivery = _firstDelivery(item, source);
@@ -1080,12 +1090,8 @@ class Playback {
     final current = state.value;
     try {
       final plan = await _prepare(
-        PlaybackRequest(
-          itemId: current.item!.id!,
-          source: current.source!,
-          kind: current.item!.mediaType ?? MediaType.video,
-          audioIndex: current.audioIndex,
-          subtitleIndex: current.subtitleIndex,
+        _mapRequest(
+          current,
           areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
           maxBitrate: _bitrateLimit,
           delivery: _delivery,
@@ -1195,6 +1201,24 @@ class Playback {
     // These can take minutes, and nothing else has to wait for them.
     unawaited(_loadSubtitles());
   }
+
+  PlaybackRequest _mapRequest(
+    PlaybackState wanted, {
+    required int maxBitrate,
+    required Delivery delivery,
+    bool isForced = false,
+    bool areSubtitlesDrawnIn = false,
+  }) => PlaybackRequest(
+    itemId: wanted.item!.id!,
+    source: wanted.source!,
+    kind: wanted.item!.mediaType ?? MediaType.video,
+    audioIndex: wanted.audioIndex,
+    subtitleIndex: wanted.subtitleIndex,
+    areSubtitlesDrawnIn: areSubtitlesDrawnIn,
+    maxBitrate: maxBitrate,
+    delivery: delivery,
+    isForced: isForced,
+  );
 
   /// How long a jump may take. A video that is still being made is only moved around in what there is of it.
   Duration get _seekLimit {
