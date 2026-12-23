@@ -13,17 +13,22 @@ class FrontScreen extends StatefulWidget {
   final Widget child;
 
   /// Notes that select went down, and returns whether that is left over from a double press, whose first half has
-  /// opened another page already. A menu or a question is no page: they start at what may be pressed quickly.
-  static bool notePress(BuildContext context) =>
-      context.findAncestorStateOfType<_FrontScreenState>()?._notePress() ?? false;
+  /// opened another page already. A menu or a question is no page: they start at what may be pressed quickly. Nor is
+  /// it one when someone was typing before and still is, as with a PIN that has to be entered twice.
+  static bool notePress(BuildContext context, {required bool isTyping}) =>
+      context.findAncestorStateOfType<_FrontScreenState>()?._notePress(isTyping: isTyping) ?? false;
 
   @override
   State<FrontScreen> createState() => _FrontScreenState();
 }
 
 class _FrontScreenState extends State<FrontScreen> {
-  Timer? _lastPress;
+  /// The press that let someone in counts as well. They get pages of their own, which know nothing of it.
+  Timer _lastPress = _startPress();
   ModalRoute<void>? _pressedOn;
+  bool _wasTyping = false;
+
+  static Timer _startPress() => Timer(doublePressDelay, () {});
 
   @override
   void initState() {
@@ -33,15 +38,16 @@ class _FrontScreenState extends State<FrontScreen> {
 
   @override
   void dispose() {
-    _lastPress?.cancel();
+    _lastPress.cancel();
     FocusManager.instance.removeListener(_takeBack);
     super.dispose();
   }
 
-  bool _notePress() {
-    final wasJustPressed = _lastPress?.isActive ?? false;
-    _lastPress?.cancel();
-    _lastPress = Timer(doublePressDelay, () {});
+  bool _notePress({required bool isTyping}) {
+    final wasJustPressed = _lastPress.isActive && !(isTyping && _wasTyping);
+    _lastPress.cancel();
+    _lastPress = _startPress();
+    _wasTyping = isTyping;
 
     final navigator = widget.navigator.currentState;
     final front = navigator == null ? null : _frontOf(navigator);
@@ -49,9 +55,8 @@ class _FrontScreenState extends State<FrontScreen> {
       return false;
     }
 
-    if (!wasJustPressed) {
-      _pressedOn = front;
-    }
+    // Only the second half of a double press is left over. Whoever goes on pressing means it.
+    _pressedOn = front;
     return wasJustPressed;
   }
 

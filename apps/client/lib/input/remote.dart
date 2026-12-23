@@ -166,7 +166,9 @@ class _RemoteAreaState extends State<RemoteArea> {
 
   bool _handle(KeyEvent event) {
     final key = _mirror(_keys[event.logicalKey]);
-    if (key == RemoteKey.select && event is KeyDownEvent && FrontScreen.notePress(context)) {
+    if (key == RemoteKey.select &&
+        event is KeyDownEvent &&
+        FrontScreen.notePress(context, isTyping: widget.onCharacter != null)) {
       return true;
     }
 

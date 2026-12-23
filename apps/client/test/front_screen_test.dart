@@ -56,6 +56,23 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('OK pressed on and on opens the page of a film, and starts it with the third press', (tester) async {
+    final ctx = TestContext(tester, {'GET /Items/m1': newFilm(1)});
+    await ctx.start();
+
+    for (var press = 0; press < 3; press++) {
+      expect(ctx.platform.player.sessions, isEmpty);
+      await tester.sendKeyEvent(select);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+    await ctx.settle();
+
+    expect(ctx.platform.player.sessions, isNotEmpty);
+    await ctx.finish();
+  });
+
   testWidgets('OK pressed twice in a row counts twice on the same screen', (tester) async {
     var count = 0;
     final navigator = GlobalKey<NavigatorState>();
@@ -80,7 +97,7 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pump(doublePressDelay);
 
     await tester.sendKeyEvent(select);
     await tester.sendKeyEvent(select);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/constants.dart';
 import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/card_row.dart';
@@ -248,6 +249,38 @@ void main() {
       expect(find.byType(PeopleScreen), findsNothing);
       await ctx.finish();
     });
+  });
+
+  testWidgets('OK pressed twice on a person opens nothing on their home screen', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
+
+    await tester.sendKeyEvent(select);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.byType(CardRow), findsWidgets);
+    await tester.sendKeyEvent(select);
+    await ctx.settle();
+
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.byType(DetailsScreen), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a PIN typed quickly is taken, and so is the same once more', (tester) async {
+    final ctx = await _start(tester, [_newAccount('u1', 'Zed'), _newAccount('u2', 'Amy')]);
+    await ctx.press([down, select]);
+
+    for (var press = 0; press < 2 * pinLength; press++) {
+      await tester.sendKeyEvent(select);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    expect(ctx.services.accounts.all.value.where((account) => account.pin == '1111'), hasLength(1));
+    await ctx.finish();
   });
 
   testWidgets('several people are not asked when that is turned off', (tester) async {
