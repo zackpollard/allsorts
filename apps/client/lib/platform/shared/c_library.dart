@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 
-/// What every program on Linux has at hand. For the little that Dart itself cannot do.
+/// What every program on Linux and on a Mac has at hand. For the little that Dart itself cannot do.
 final cLibrary = DynamicLibrary.process();
 
 final allocate = cLibrary.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('malloc');
