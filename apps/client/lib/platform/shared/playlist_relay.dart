@@ -4,12 +4,16 @@ import 'dart:io';
 
 import 'package:core/core.dart';
 
+import '../../constants.dart';
+
 /// Offers our own lists to the player on an address only this device can reach.
 class LoopbackRelay implements PlaylistRelay {
   static const _timeout = Duration(seconds: 10);
   static final _type = ContentType('application', 'vnd.apple.mpegurl');
 
-  final _client = HttpClient()..connectionTimeout = _timeout;
+  final _client = HttpClient()
+    ..connectionTimeout = _timeout
+    ..userAgent = videoAgent;
   Future<HttpServer>? _server;
   Future<String> Function()? _list;
   int _offers = 0;

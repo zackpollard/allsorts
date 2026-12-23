@@ -56,6 +56,10 @@ const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 const noticeDuration = Duration(seconds: 4);
 
+/// Who asks the server for a video. It converts one for each name that asks, so the player and everything else here that
+/// looks at the same video share this.
+const videoAgent = 'Allsorts';
+
 /// How long select is down before it counts as held.
 const holdDelay = Duration(milliseconds: 500);
 

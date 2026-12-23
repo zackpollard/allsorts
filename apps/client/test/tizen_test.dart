@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/platform/tizen/tizen_player.dart';
 import 'package:client/platform/tizen/tv_apps.dart';
@@ -20,12 +21,16 @@ class _FakeTizen extends tizen.VideoPlayerPlatform {
   Completer<void>? holdSeek;
   bool canSetSpeed = true;
   int audioCount = 0;
+  late tizen.DataSource source;
 
   @override
   Stream<tizen.VideoEvent> videoEventsFor(int playerId) => events.stream;
 
   @override
-  Future<int?> create(tizen.DataSource dataSource) async => 1;
+  Future<int?> create(tizen.DataSource dataSource) async {
+    source = dataSource;
+    return 1;
+  }
 
   @override
   Future<void> prepare(int playerId) async {}
@@ -103,6 +108,12 @@ void main() {
       expect(failure, isA<PlayerException>());
     });
   }
+
+  test('asks under the name that the server converts the video for', () async {
+    await TizenVideoPlayer().open(Uri.parse('http://server/a.m3u8'));
+
+    expect(player.source.httpHeaders, {'User-Agent': videoAgent});
+  });
 
   test('says so when the player does not know where it is', () async {
     await expectLater(sut.getPosition(), throwsA(isA<PlayerException>()));

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import 'package:video_player_videohole/video_player_platform_interface.dart' as tizen;
 
+import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../picture_area.dart';
 import 'tv_facts.dart';
@@ -33,6 +34,7 @@ class TizenVideoPlayer implements VideoPlayer {
           sourceType: tizen.DataSourceType.network,
           uri: '$uri',
           formatHint: uri.path.endsWith('.m3u8') ? tizen.VideoFormat.hls : null,
+          httpHeaders: const {'User-Agent': videoAgent},
           playerOptions: {'prebufferMs': ?startBuffer?.inMilliseconds},
         ),
       );

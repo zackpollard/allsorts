@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/shared/file_store.dart';
@@ -88,10 +89,13 @@ void main() {
   group('LoopbackRelay', () {
     late HttpServer server;
     late Uri address;
+    final agents = <String?>{};
     setUp(() async {
+      agents.clear();
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       address = Uri.http('${server.address.address}:${server.port}', '/live.m3u8');
       server.listen((request) {
+        agents.add(request.headers.value(HttpHeaders.userAgentHeader));
         request.response
           ..statusCode = request.uri.path == address.path ? HttpStatus.ok : HttpStatus.notFound
           ..write('#EXTM3U');
@@ -109,6 +113,12 @@ void main() {
       await expectLater(sut.read(address.resolve('/other')), throwsA(isA<StreamRefused>()));
       await server.close(force: true);
       await expectLater(sut.read(address), throwsA(allOf(isA<PlayerException>(), isNot(isA<StreamRefused>()))));
+    });
+
+    test('asks under the name of the player, for which the server converts the video already', () async {
+      await LoopbackRelay().read(address);
+
+      expect(agents, {videoAgent});
     });
 
     test('reads the rest of a list where the server hands out parts', () async {
