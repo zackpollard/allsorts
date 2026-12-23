@@ -593,7 +593,7 @@ class GroupFollower {
 
     if (_hasFailed && _isSettled) {
       // The viewer tried again, and this time it worked. Or it did by itself, which does not get it the sound.
-      _isHeld = _isHeld && _playback.isPaused;
+      _isHeld = _isHeld && _playback.isPaused.value;
       _place = _timeline?.at(_clock.now) ?? _place;
       return _load();
     }

@@ -630,7 +630,7 @@ class QueuePlayer {
     final canGoOn = state.value.phase == QueuePhase.open && playback.state.value.source != null;
     if (!canGoOn) {
       // A group says when to go on.
-      return _openAgain(isPaused: director != null || playback.isPaused);
+      return _openAgain(isPaused: director != null || playback.isPaused.value);
     }
 
     await playback.retry();

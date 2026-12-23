@@ -188,6 +188,9 @@ class Playback {
   late final clock = PositionClock(_now);
   final volume = Observable(const PlaybackVolume());
 
+  /// Whether what is on, or comes next, waits for [play].
+  final isPaused = Observable(false);
+
   /// The player is on its way to where someone wanted to be.
   final isSeeking = Observable(false);
 
@@ -223,7 +226,6 @@ class Playback {
   StreamSubscription<PlayerEvent>? _events;
   PlaybackPlan? _plan;
   bool _isStarted = false;
-  bool _isPauseWanted = false;
   bool _isInterrupted = false;
 
   Delivery _delivery = Delivery.original;
@@ -463,7 +465,7 @@ class Playback {
 
   Future<void> play() async {
     final wasInterrupted = _isInterrupted;
-    _isPauseWanted = _isInterrupted = false;
+    isPaused.value = _isInterrupted = false;
     if (state.value.phase != PlaybackPhase.paused) {
       if (wasInterrupted) {
         // While it still opens, nobody else asks the device again.
@@ -486,8 +488,8 @@ class Playback {
 
   Future<void> pause() async {
     final wasInterrupted = _isInterrupted;
-    _isPauseWanted = true;
     _isInterrupted = _isCatchingUp = false;
+    isPaused.value = true;
     if (state.value.phase != PlaybackPhase.playing) {
       if (wasInterrupted) {
         // Else the player would go on by itself once the device lets it.
@@ -506,13 +508,12 @@ class Playback {
     _subtitleTurn?.cancel();
   }
 
-  Future<void> togglePause() => isPaused ? play() : pause();
-
-  /// Whether what is on, or comes next, waits for [play].
-  bool get isPaused => _isPauseWanted || _isInterrupted;
+  Future<void> togglePause() => isPaused.value ? play() : pause();
 
   /// Whether the device paused it, and nobody has asked for anything since.
   bool get isInterrupted => _isInterrupted;
+
+  bool get _isPauseWanted => isPaused.value && !_isInterrupted;
 
   Future<void> seekBy(Duration offset) => seekTo(position.value + offset);
 
@@ -956,7 +957,7 @@ class Playback {
   /// Stays for the videos after this one, also past music in between. An audiobook hands it on to audiobooks only.
   Future<void> setSpeed(double speed) async {
     _set(speed: speed);
-    if (_isStarted && !isPaused) {
+    if (_isStarted && !isPaused.value) {
       await _applySpeed();
     }
   }
@@ -1046,7 +1047,7 @@ class Playback {
     }
 
     _attempt++;
-    _isPauseWanted = true;
+    isPaused.value = true;
     _set(phase: PlaybackPhase.paused, isStalled: false);
     await _close();
   }
@@ -1061,7 +1062,7 @@ class Playback {
   /// Pausing from here on is meant for what comes next.
   Future<void> stop() async {
     _attempt++;
-    _isPauseWanted = _isInterrupted = false;
+    isPaused.value = _isInterrupted = false;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
     unawaited(_reporter.end());
@@ -1372,7 +1373,7 @@ class Playback {
     _isStarted = true;
     _refusals = 0;
     _startedAt = _movedAt = _seenAt = _reportedAt = _now();
-    _set(phase: isPaused ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
+    _set(phase: isPaused.value ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
     unawaited(_reporter.start(_snapshot(_plan!)));
     unawaited(_applySpeed());
     if (_session case GrowingSession(hasMissedStart: true)) {
@@ -1543,7 +1544,7 @@ class Playback {
       return;
     }
 
-    _isInterrupted = true;
+    isPaused.value = _isInterrupted = true;
     _isCatchingUp = false;
     if (state.value.phase == PlaybackPhase.playing) {
       _showPaused();
@@ -1656,8 +1657,7 @@ class Playback {
     _starts = null;
     _isAstray = false;
     _isCatchingUp = false;
-    // The device lets only the player go on that it interrupted, so the next one has to be asked for.
-    _isPauseWanted = isPaused;
+    // What is opened again after this waits for someone.
     _isInterrupted = false;
     isSeeking.value = isInHdr.value = false;
     _sessionSpeed = 1;
@@ -1982,7 +1982,7 @@ class Playback {
   Future<void> _applySpeed() async {
     final session = _session;
     final speed = pace;
-    if (session == null || isPaused || speed == _sessionSpeed) {
+    if (session == null || isPaused.value || speed == _sessionSpeed) {
       return;
     }
 
@@ -2038,7 +2038,7 @@ class Playback {
     entryId: _entryId,
     plan: plan,
     position: position.value,
-    isPaused: isPaused,
+    isPaused: isPaused.value,
     audioIndex: state.value.audioIndex,
     subtitleIndex: state.value.subtitleIndex,
     canSeek: canSeek,

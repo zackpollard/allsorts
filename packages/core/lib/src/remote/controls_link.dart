@@ -149,7 +149,7 @@ class ControlsLink {
 
   PlayingStatus _findStatus({required bool isOpen}) {
     final QueuePlayerState(:phase, :secondsLeft) = _player.state.value;
-    final isPaused = phase == QueuePhase.upNext ? secondsLeft == null : _playback.isPaused || _player.hasFailed;
+    final isPaused = phase == QueuePhase.upNext ? secondsLeft == null : _playback.isPaused.value || _player.hasFailed;
     if (isPaused) {
       return PlayingStatus.paused;
     }

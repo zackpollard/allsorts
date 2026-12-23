@@ -1004,7 +1004,7 @@ void main() {
       final ctx = await given();
 
       expect(ctx.phase, PlaybackPhase.paused);
-      expect(ctx.sut.isPaused, isTrue);
+      expect(ctx.sut.isPaused.value, isTrue);
       expect(ctx.sut.isInterrupted, isTrue);
       expect(ctx.player.current.log, isEmpty);
       expect(ctx.bodies('/Sessions/Playing/Progress').last['IsPaused'], isTrue);
@@ -1091,7 +1091,7 @@ void main() {
       final ctx = await given();
 
       await ctx.sut.stop();
-      expect(ctx.sut.isPaused, isFalse);
+      expect(ctx.sut.isPaused.value, isFalse);
       await ctx.sut.start(ctx.item);
 
       expect(ctx.phase, PlaybackPhase.playing);
