@@ -287,17 +287,23 @@ void main() {
 
       final rows = ctx.rows(5000);
 
-      expect((rows.length, rows.last), (250, 'front'));
+      expect((rows.length, rows.last), (1000, 'front'));
+    });
+
+    test('more is left out of what is gone at once', () {
+      final ctx = _TestContext(repeat(newEvent('back', start: '0:00:05.00', end: '0:00:05.04'), 5000));
+
+      expect(ctx.rows(5000), hasLength(250));
     });
 
     test('signs are left out before what is said, however far back that is', () {
       final signs = [
-        for (var i = 0; i < 400; i++)
-          newEvent('{\\pos(1,1)}sign', layer: 5, end: i < 200 ? '0:00:06.00' : '0:00:11.00'),
+        for (var i = 0; i < 1200; i++)
+          newEvent('{\\pos(1,1)}sign', layer: 5, end: i < 1000 ? '0:00:06.00' : '0:00:11.00'),
       ];
       final ctx = _TestContext([newEvent('said'), ...signs]);
 
-      expect((ctx.rows(5000).length, ctx.rows(5000).first), (250, 'said'));
+      expect((ctx.rows(5000).length, ctx.rows(5000).first), (1000, 'said'));
       expect(ctx.rows(7000), hasLength(201));
     });
 

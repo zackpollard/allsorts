@@ -130,8 +130,11 @@ class StyledStage {
   /// How much more of what is drawn only once may come together. It delays a single picture and none of those after it.
   static const _onceMore = 8;
 
-  /// Lines beyond this are left out.
-  static const _mostLines = 250;
+  /// Lines beyond this are left out. Those that are gone after a few pictures count for more than one, since others have
+  /// to be set and drawn in their place all the time.
+  static const _mostLines = 1000;
+  static const _shortLife = 200;
+  static const _shortWeight = 4;
 
   /// Shapes that cut lines are of the same kind as those that are drawn.
   StyledShape readShape(String commands) => _setter.readShape(commands);
@@ -235,13 +238,16 @@ class StyledStage {
   /// Of too many, lines to be read count more than signs, and what is in front more than what is behind it.
   static List<StyledEvent> _choose(List<StyledEvent> events) {
     final chosen = [...events];
-    if (chosen.length > _mostLines) {
-      chosen
-        ..sort((a, b) => a.isPlaced == b.isPlaced ? _compare(b, a) : (a.isPlaced ? 1 : -1))
-        ..length = _mostLines;
+    if (chosen.length * _shortWeight > _mostLines) {
+      chosen.sort((a, b) => a.isPlaced == b.isPlaced ? _compare(b, a) : (a.isPlaced ? 1 : -1));
+      var room = _mostLines;
+      final end = chosen.indexWhere((event) => (room -= _weigh(event)) < 0);
+      chosen.length = end < 0 ? chosen.length : end;
     }
     return chosen..sort(_compare);
   }
+
+  static int _weigh(StyledEvent event) => event.end - event.start < _shortLife ? _shortWeight : 1;
 
   static int _compare(StyledEvent a, StyledEvent b) =>
       a.layer != b.layer ? a.layer.compareTo(b.layer) : a.order.compareTo(b.order);
