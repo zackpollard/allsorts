@@ -122,7 +122,7 @@ Android, Linux, Windows and the Mac each show what plays in any app, and pass on
 | | What its adapter has to see to |
 | --- | --- |
 | Android (`MediaSession`) | The picture becomes a bitmap, no length is -1, and `waiting` is buffering. Its buttons for forward and back say no distance: `skipForward` and `skipBack` do |
-| Linux (MPRIS) | It is reached over D-Bus, for which nothing here is a dependency yet. The picture is written to a file that only this person can read, below `XDG_RUNTIME_DIR`, and goes when it is taken away. Others ask for the place at any time, so it is worked out then, and `Seeked` is sent when it was told anew. A place asked for under another `id` than the current one is for the song before and is left. A speed of 0 means pause |
+| Linux (MPRIS) | It is reached over D-Bus, which the runner already is on through GTK, so it needs no dependency. The picture is written to a file that only this person can read, below `XDG_RUNTIME_DIR`, and goes when it is taken away. Others ask for the place at any time, so it is worked out then, and `Seeked` is sent when it was told anew. A place asked for under another `id` than the current one is for the song before and is left. A speed of 0 means pause |
 | Windows (`SystemMediaTransportControls`) | The picture goes over as a stream in memory. Its time line is to be told anew every 5 seconds, which the adapter does with a timer of its own |
 | Mac (`MPNowPlayingInfoCenter`) | The picture becomes an image. A channel is marked as live. The distances of its two buttons are given beforehand, from `skipForward` and `skipBack` |
 
@@ -189,6 +189,19 @@ A few things cannot be asked for, or the TV answers them wrongly. They are fixed
 | Containers | The list Samsung publishes |
 
 The server converts HDR to ordinary colours well only when tone mapping is turned on for its graphics chip. It is off by default there, and Dolby Vision 5 then comes out in green and purple. When the server converts Dolby Vision 5 it marks the picture as full range, which the TV overlooks: the contrast is slightly too strong.
+
+### Linux specifics
+
+The window is made by a small program in C++ (`apps/client/linux/runner`), which started as Flutter's template and uses GTK 3 as that does. It also answers what Dart cannot find out or do by itself, over one channel.
+
+- **It is built in a container** with Ubuntu 22.04, because a program does not run on systems older than the one it was built on. So it runs from Ubuntu 22.04, Debian 12 and other systems with glibc 2.34 on, whatever the PC has that builds it.
+- **One copy at a time.** GTK registers the ID of the app on the bus of the session. A second start only tells the first one, which comes to the front. Without a bus nobody notices, so the folder with the settings is locked as well, and the second one says that it cannot start.
+- **Closing the window** hides it at once. Flutter then asks the app, which tells the server where someone stopped and has 3 seconds for that. After 5 seconds the system ends the program (`alarm`): a timer of GTK would be stuck together with the app, because Flutter runs both on one thread. Someone who starts the app in the meantime would be sent to one that is about to go. That one starts itself anew.
+- **It ends with `_exit`.** After an ordinary `exit` the graphics driver is taken down while Flutter still draws on another thread. That crashed about one time in twenty when the window was closed right after it opened. Taking the window apart first does not help, because Flutter lets go of its engine only when the program is idle.
+- **The screen stays on** through the `idle-inhibit` protocol of Wayland. On X11, and on desktops that do not know it, `org.freedesktop.ScreenSaver` on the bus is asked. What GTK offers for this asks the session manager only, which Sway does not have.
+- **The place of the window** is known on X11 only. Wayland tells no window where it is, so there only its size is kept.
+- **Settings** are in `$XDG_DATA_HOME/<ID of the app>`, and pictures in `$XDG_CACHE_HOME/<ID of the app>`. Both folders are closed to other people on the computer, because the settings hold the sign-ins. The development version has an ID of its own, so it never touches those of the real one.
+- **Pages open in the browser** through GTK. It is asked without naming our window: with one it says yes before it has looked whether there is a browser.
 
 ### Subtitles
 
@@ -358,6 +371,18 @@ HDR and live TV were checked the same day, with the whole app and, for the kinds
 | A channel | Pauses, goes back to the moment it was opened, and returns to live |
 
 Not yet checked: how surround sound is output; the number and media keys of the real remote; standby and Art Mode; films longer than a few minutes; large libraries; any other TV.
+
+The first version for Linux was tried on 23 December 2026, on screens that exist only in memory. It has no player yet.
+
+| Check | Result |
+| --- | --- |
+| Sway 1.12 on a PC (Wayland), signed in to a Jellyfin 12.4 test server | The home screen is there with its first pictures 0.3 to 0.9 seconds after the start |
+| Ubuntu 22.04 and Debian 12 in containers (X11, Openbox, graphics in software) | It starts, and comes back at the size and place it was closed at, also filling the screen |
+| Closing the window while a pretended film plays | The server knows the place 0.2 seconds later. With a server that does not answer, the program is gone after 3 seconds. The window is gone at once |
+| Closing right after the start, 80 times | No crash |
+| Starting it a second time | The first one comes to the front on X11. Sway marks it, or shows it if it is set to do so |
+
+Not yet checked on Linux: GNOME and KDE; a real screen with a real keyboard; several screens; a screen that really stays on.
 
 ## Getting it on the TV
 

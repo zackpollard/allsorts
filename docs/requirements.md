@@ -901,6 +901,33 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** play a film, an episode, a song and a channel, and look at the controls of the device each time: the title, the second line, the picture and the length are right, and the channel has none. Use every button there, move the mark, and choose another speed for the film. Pause, jump and go to the next song here, and see it change there. Leave a song alone for three minutes: the place there is still right. Open the page of a film with a theme song: nothing appears. Sign out while something plays, then do it again with a PIN by leaving the app out of sight for more than a minute: nothing is left there, and the play key of the keyboard starts nothing. Where playing goes on out of sight, play something, hide the window and remove the device in the dashboard of the server: within a minute it is silent and nothing is left there. Turn on "Don't note what I watch": the title goes. Look through what the device tells other programs, such as with `playerctl metadata` on Linux or `adb shell dumpsys media_session` on Android: the address of the server is not in it.
 
+## On a computer
+
+### DSK-1: the window
+
+- The first time, it is as wide as two thirds of the largest screen, but at least 1280 points where the screen has them, in the shape of a film. After that it is as large as someone left it, and fills the screen if it did then. It is also in the same place, on desktops that tell an app where its window is.
+- It never opens larger than the screen, nor where there is no screen any more. It can be made as small as 640 by 360 points.
+- It appears with its first picture in it, never empty.
+- The app runs once. Starting it again brings the window that is there to the front, as far as the desktop lets it.
+- Closing the window asks nothing. The window is gone at once, and the server hears where someone stopped, just as when leaving on a TV. For that the app may stay a moment longer, but never more than 5 seconds. Starting it again in that moment opens it again.
+
+**Check:** open the app for the first time. Make the window larger, move it, close it and open it: it is as it was. Do the same with one that fills the screen, and then make that small again. Start the app from the menu while it runs behind another window. Play a film, close the window, and look at the place on another device. Do it again with the server switched off, and see in the list of processes that the app is gone within 5 seconds. Close the window ten times right after it opened: the system reports no crash.
+
+### DSK-2: other people on the computer
+
+- What the app keeps can only be read by the person whose account on the computer it is: settings, sign-ins and pictures. That goes for files that were there before, too.
+- Two people with accounts of their own on a computer have an app of their own.
+
+**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again.
+
+### DSK-3: what the computer does meanwhile
+
+- The screen stays on and is not locked while a video plays. When it is paused or over, and with music, the computer does as it is set. When the window is closed, nothing of this stays.
+- What plays goes on while the window is behind others or put away.
+- Pages outside of the app, such as trailers (TTL-8), open in the browser. Only addresses of the web are opened.
+
+**Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Open the page of a trailer that is on the web.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen
@@ -908,6 +935,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When the client cannot start, it says so, with the reason, its version and what it knows about the device, so that a photo of the page tells enough. "Try again" starts over, and Back leaves the client. The page needs nothing that may be what failed: no texts from a file, no settings, no answers of the device.
 - A device that does not answer within 30 seconds counts as failed. A sign that it is still starting is there after half a second.
 - A page that cannot be shown says so, and Back leaves it. Anything smaller that cannot be shown leaves a sign in its place, and the rest of the page works.
+- A version for a new kind of device that has no player yet says that it cannot play anything, and not that something is wrong with the title or the server.
 
 **Check:** make the device refuse to name its folder for settings in a test build, and see the page. Let it work again, and start with "Try again".
 
