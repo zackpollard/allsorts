@@ -541,6 +541,16 @@ void main() {
       expect(ctx.player.playback.position.value, Duration.zero);
     });
 
+    test('is left where it would only cost someone their place in a film', () async {
+      final ctx = given([video('Movie', const {})]);
+      await ctx.play();
+      await ctx.pass(_minute);
+
+      await ctx.press(const ControlPress(ControlButton.previous));
+
+      expect(ctx.player.playback.position.value, _minute);
+    });
+
     test('goes to the group while there is one', () async {
       final ctx = given([video('Movie', const {})]);
       await ctx.play();

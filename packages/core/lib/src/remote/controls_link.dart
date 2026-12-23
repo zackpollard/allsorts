@@ -225,7 +225,7 @@ class ControlsLink {
         ControlButton.playPause => _player.togglePause(),
         ControlButton.stop => _player.stop(),
         ControlButton.next => _player.next(),
-        ControlButton.previous => _player.previous(),
+        ControlButton.previous => shown.hasPrevious ? _player.previous() : null,
       },
       ControlSkip(:final by) when shown.canSeek => _player.seekBy(by),
       ControlSeek(:final to) when shown.canSeek => _player.seekTo(to),
