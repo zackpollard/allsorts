@@ -64,6 +64,7 @@ String describeStanding(
   final waiting = report.requests.where((request) => request.status == RequestStatus.waiting);
   final own = waiting.where((request) => request.askerId == me.id).firstOrNull;
   final release = title.item.premiereDay;
+  final usedUp = canAsk && !allowance.allows(1) ? _describeUsedUp(allowance, isSeries: isSeries, today: today) : null;
   final comesOut = release != null && release.isAfter(today) ? {'date': formatDate(release)} : null;
   return switch (report.standing) {
     _ when title.inLibrary != null => t('request_in_library'),
@@ -82,11 +83,14 @@ String describeStanding(
     Standing.approved when comesOut != null => t('request_approved_out_on', comesOut),
     Standing.approved when isSeries && title.openSeasons(is4k: false).isEmpty => t('request_seasons_all'),
     Standing.approved => t('request_approved'),
-    Standing.declined => t('request_declined', {
-      'when': when(report.requests.firstWhere((request) => request.status == RequestStatus.declined).changedAt),
-    }),
+    Standing.declined => [
+      t('request_declined', {
+        'when': when(report.requests.firstWhere((request) => request.status == RequestStatus.declined).changedAt),
+      }),
+      ?usedUp,
+    ].join(' '),
     Standing.free when isSeries && !title.canBeFetched => t('request_no_number'),
-    Standing.free when canAsk && !allowance.allows(1) => _describeUsedUp(allowance, isSeries: isSeries, today: today),
+    Standing.free when usedUp != null => usedUp,
     Standing.free => _join([
       t('not_in_library'),
       if (canAsk) ?describeAllowance(allowance, isSeries: isSeries),

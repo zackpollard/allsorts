@@ -218,6 +218,28 @@ void main() {
     }
   });
 
+  test('describeStanding says why what was declined cannot be asked for again', () {
+    String describe({required bool canAsk}) => describeStanding(
+      OutsideTitle(
+        item: newOutsideFilm(),
+        normal: Report(
+          standing: Standing.declined,
+          requests: [newRequest(status: RequestStatus.declined)],
+        ),
+      ),
+      me: me,
+      allowance: Allowance(limit: 2, used: 2, days: 7, nextOn: today.add(const Duration(days: 1))),
+      canAsk: canAsk,
+      today: today,
+    );
+
+    expect(
+      describe(canAsk: true),
+      "Declined yesterday. You've used your 2 film requests. The next one is possible tomorrow.",
+    );
+    expect(describe(canAsk: false), 'Declined yesterday.');
+  });
+
   test('describeWish says who would like what', () {
     expect(describeWish(newRequest(askerId: 2), today: today), 'Ann would like this. Requested yesterday.');
     expect(
