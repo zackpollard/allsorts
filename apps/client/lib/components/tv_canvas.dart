@@ -44,7 +44,8 @@ class TvCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final screen = constraints.biggest;
+      // A window that is put away can have no size at all.
+      final screen = constraints.biggest.isEmpty ? Sizes.canvas : constraints.biggest;
       final room = roomOn(screen, isAtDesk: isAtDesk);
       final scale = _usualScale(screen, isAtDesk: isAtDesk) * room.shown(zoom) / 100;
       final size = screen / scale;

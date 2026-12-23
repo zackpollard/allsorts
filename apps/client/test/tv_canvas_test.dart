@@ -50,6 +50,20 @@ void main() {
     });
   }
 
+  testWidgets('a window that is put away keeps what is in it', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const child = TvCanvas(isAtDesk: true, child: Placeholder());
+    await tester.pumpWidget(child);
+    final state = tester.element(find.byType(Placeholder));
+
+    tester.view.physicalSize = Size.zero;
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(tester.element(find.byType(Placeholder)), same(state));
+  });
+
   test('a TV and a window have room for different levels', () {
     final tv = TvCanvas.roomOn(const Size(1200, 675), isAtDesk: false);
     final window = TvCanvas.roomOn(const Size(1920, 1080), isAtDesk: true);
