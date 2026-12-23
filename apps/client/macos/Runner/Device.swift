@@ -34,9 +34,6 @@ final class Device {
     case ("allowInputMethods", let isOn as Bool):
       window.allowsInputMethods = isOn
       return nil
-    case ("close", _):
-      window.close()
-      return nil
     default:
       return FlutterMethodNotImplemented
     }

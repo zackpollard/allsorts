@@ -19,10 +19,9 @@ void main() {
       messenger.handlePlatformMessage(channel.name, channel.codec.encodeMethodCall(MethodCall(name, value)), (_) {});
 
   group('MacPlatform', () {
-    late PretendComputer mac;
     late List<MethodCall> shown;
     setUp(() {
-      mac = PretendComputer(answers: const {'name': "Anna's MacBook Air"});
+      PretendComputer(answers: const {'name': "Anna's MacBook Air"});
       shown = [];
       messenger.setMockMethodCallHandler(_menus, (call) async {
         shown.add(call);
@@ -45,12 +44,6 @@ void main() {
       await tell(Computer.channel, 'hasWindow', true);
 
       expect(sut.whileHidden, WhileHidden.everything);
-    });
-
-    test('closes its window where others end', () async {
-      await (await load()).exit();
-
-      expect(mac.calls.last.method, 'close');
     });
 
     test('says that nothing plays yet', () async {
