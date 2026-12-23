@@ -276,6 +276,29 @@ void main() {
     }
   });
 
+  test('a mark says at once how things stand with what was marked, and with nothing else', () async {
+    final (sut, _) = newSut({
+      'POST /UserFavoriteItems/m1': {'IsFavorite': true, 'Key': 'k1'},
+    });
+    const item = BaseItemDto({
+      'Id': 'm1',
+      'Name': 'Film',
+      'UserData': {'PlayedPercentage': 40, 'Key': 'k1'},
+    });
+    const other = BaseItemDto({'Id': 'm2'});
+
+    await sut.setFavorite('m1', isFavorite: true);
+
+    expect(sut.change.applyTo(item).json, {
+      'Id': 'm1',
+      'Name': 'Film',
+      'UserData': {'IsFavorite': true, 'Key': 'k1'},
+    });
+    expect(sut.change.applyTo(other), same(other));
+    sut.markChanged(LibraryChange.marked(const {'m1'}));
+    expect(sut.change.applyTo(item), same(item));
+  });
+
   test('setPlayed tells lists to reload, those with the series of an episode too', () async {
     final (sut, _) = newSut({
       'POST /UserPlayedItems/e1': {'Played': true, 'Key': '77001002'},

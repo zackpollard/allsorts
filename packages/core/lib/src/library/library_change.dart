@@ -2,18 +2,19 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 /// What is known about a change on the server, so that only what shows it has to load again.
 class LibraryChange {
-  const LibraryChange.anything() : _marked = null, _libraries = null;
+  const LibraryChange.anything() : _marked = null, _libraries = null, _data = null;
 
   /// Something was watched or marked, and nobody knows yet what that changed.
-  const LibraryChange.watched() : _marked = null, _libraries = const {};
+  const LibraryChange.watched() : _marked = null, _libraries = const {}, _data = null;
 
-  /// These were watched or marked, by id or by [UserItemDataDto.key].
-  const LibraryChange.marked(Set<String> this._marked) : _libraries = const {};
+  /// These were watched or marked, by id or by [UserItemDataDto.key]. With [data], the server has said how things stand
+  /// with the only one there is.
+  const LibraryChange.marked(Set<String> this._marked, {UserItemDataDto? data}) : _libraries = const {}, _data = data;
 
   /// These libraries gained or lost something.
-  const LibraryChange.content(Set<String> this._libraries) : _marked = const {};
+  const LibraryChange.content(Set<String> this._libraries) : _marked = const {}, _data = null;
 
-  const LibraryChange._(this._marked, this._libraries);
+  const LibraryChange._(this._marked, this._libraries) : _data = null;
 
   factory LibraryChange.fromMarks(Object? data) => switch (data) {
     {'UserDataList': final List<Object?> marks} => LibraryChange.marked({
@@ -34,6 +35,7 @@ class LibraryChange {
   /// Null when it could be any.
   final Set<String>? _marked;
   final Set<String>? _libraries;
+  final UserItemDataDto? _data;
 
   /// Behind the key of a series come its season and episode, three digits each.
   static final _isPartOf = RegExp(r'^\d{3}(\d{3})?$');
@@ -50,6 +52,13 @@ class LibraryChange {
   /// A series counts too when it is about one of its episodes, because it says how many are left.
   bool isAbout(Iterable<BaseItemDto> items) =>
       _marked == null || items.any((item) => _marked.contains(item.id) || _hasPart(item, _marked));
+
+  /// [item] with what the server said about it, so that nobody has to load it again to see that. The same when it said
+  /// nothing about this one.
+  BaseItemDto applyTo(BaseItemDto item) => switch (_data) {
+    final UserItemDataDto data when _marked!.contains(item.id) => BaseItemDto({...item.json, 'UserData': data.json}),
+    _ => item,
+  };
 
   static bool _hasPart(BaseItemDto item, Set<String> marked) {
     final key = item.userData?.key;

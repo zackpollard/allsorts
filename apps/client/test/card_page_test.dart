@@ -117,26 +117,32 @@ void main() {
       });
     }
 
-    testWidgets('for someone, whose work is asked for at once', (tester) async {
-      final answer = Completer<Object?>();
-      final ctx = await _open(tester, _person, {'GET /Items/x': answer});
-      final top = tester.getTopLeft(find.text('Ada Moor')).dy;
-      expect(ctx.server.to('/Items').where((request) => request.uri.query.contains('personIds=x')), isNotEmpty);
+    for (final (name, end) in const [('someone', null), ('someone who died', '2001-03-04T00:00:00Z')]) {
+      testWidgets('for $name, whose work is asked for at once', (tester) async {
+        final [person, work] = [Completer<Object?>(), Completer<Object?>()];
+        final ctx = await _open(tester, _person, {'GET /Items/x': person, 'GET /Items': work});
+        final top = tester.getTopLeft(find.text('Ada Moor')).dy;
+        expect(ctx.server.to('/Items').where((request) => request.uri.query.contains('personIds=x')), isNotEmpty);
 
-      answer.complete({
-        ..._person,
-        'Overview': _longStory,
-        'PremiereDate': '1950-03-05T00:00:00Z',
-        'EndDate': '2001-03-04T00:00:00Z',
-        'ProductionLocations': ['Bergen'],
+        person.complete({
+          ..._person,
+          'Overview': _longStory,
+          'PremiereDate': '1950-03-05T00:00:00Z',
+          'EndDate': ?end,
+          'ProductionLocations': ['Bergen'],
+        });
+        await ctx.settle();
+
+        expect(find.byType(Story), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Ada Moor')).dy, top);
+        expect(ctx.isHighlighted('Favourite'), isTrue);
+        work.complete(newPage([newFilm(1)]));
+        await ctx.settle();
+        expect(tester.getTopLeft(find.text('Ada Moor')).dy, top);
+        expect(ctx.isHighlighted('Favourite'), isTrue);
+        await ctx.finish();
       });
-      await ctx.settle();
-
-      expect(find.byType(Story), findsOneWidget);
-      expect(tester.getTopLeft(find.text('Ada Moor')).dy, top);
-      expect(ctx.isHighlighted('Favourite'), isTrue);
-      await ctx.finish();
-    });
+    }
   });
 
   testWidgets('shows what the card knows, and says nothing that may be wrong', (tester) async {

@@ -50,13 +50,16 @@ class _DetailsScreenState extends State<DetailsScreen> {
   late final void Function() _stop;
   final _reload = Observable(0);
 
+  /// Why it loads again. Null when that is for another version.
+  LibraryChange? _change;
+
   /// The version chosen here. Null leaves it to the server.
   String? _versionId;
 
   @override
   void initState() {
     super.initState();
-    _stop = _session.library.revision.listen((_) => _reload.value++);
+    _stop = _session.library.revision.listen((_) => _loadAgain(_session.library.change));
   }
 
   @override
@@ -65,9 +68,14 @@ class _DetailsScreenState extends State<DetailsScreen> {
     super.dispose();
   }
 
+  void _loadAgain(LibraryChange? change) {
+    _change = change;
+    _reload.value++;
+  }
+
   void _choose(String versionId) {
     _versionId = versionId;
-    _reload.value++;
+    _loadAgain(null);
   }
 
   @override
@@ -76,6 +84,10 @@ class _DetailsScreenState extends State<DetailsScreen> {
     child: LoadView(
       load: () => _session.details.load(widget.card, versionId: _versionId),
       reloadOn: _reload,
+      update: (details) => switch (_change) {
+        final LibraryChange change => details.after(change),
+        null => details,
+      },
       placeholder: DetailsPage.of(widget.card, backdrop: widget.card.backdrop ?? widget.card.wide),
       builder: (context, details) => _DetailsView(details: details, onVersion: _choose),
     ),
@@ -149,7 +161,9 @@ class _DetailsViewState extends State<_DetailsView> {
 
     _audioIndex = follow(_audioIndex);
     _subtitleIndex = follow(_subtitleIndex);
-    unawaited(_loadRelated());
+    if (!widget.details.isInterim) {
+      unawaited(_loadRelated());
+    }
   }
 
   /// Both the button and the row of episodes move on, whichever the remote is on. Music that ends moves nothing.

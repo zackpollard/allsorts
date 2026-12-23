@@ -46,6 +46,7 @@ class SeasonEpisodes extends StatelessWidget {
     return LoadView(
       load: () => library.getEpisodes(seriesId: seriesId, seasonId: seasonId),
       reloadOn: library.revision,
+      update: (episodes) => [...episodes.map(library.change.applyTo)],
       focusNode: focusNode,
       // The remote can go there already, and is on the right one when they come.
       placeholder: _row(context, null),

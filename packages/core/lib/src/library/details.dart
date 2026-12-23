@@ -7,10 +7,11 @@ import 'collections.dart';
 import 'item_abilities.dart';
 import 'item_facts.dart';
 import 'library.dart';
+import 'library_change.dart';
 
 /// One item, as its page shows it.
 class ItemDetails {
-  const ItemDetails({required this.item, required this.version, this.nextUp, this.following});
+  const ItemDetails({required this.item, required this.version, this.nextUp, this.following, this.isInterim = false});
 
   final BaseItemDto item;
 
@@ -23,6 +24,17 @@ class ItemDetails {
 
   /// For an episode that was watched, the one after it.
   final BaseItemDto? following;
+
+  /// Whether this only adds what the server said to a mark, and all of it is about to be loaded again.
+  final bool isInterim;
+
+  /// The same when the change says nothing about it.
+  ItemDetails after(LibraryChange change) {
+    final (item, version) = (change.applyTo(this.item), change.applyTo(this.version));
+    return identical(item, this.item) && identical(version, this.version)
+        ? this
+        : ItemDetails(item: item, version: version, nextUp: nextUp, following: following, isInterim: true);
+  }
 
   MediaSourceInfo? get source =>
       version.mediaSources.where((source) => source.id == version.id).firstOrNull ?? version.mediaSources.firstOrNull;

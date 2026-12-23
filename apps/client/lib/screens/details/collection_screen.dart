@@ -47,6 +47,7 @@ class CollectionScreen extends StatelessWidget {
           ]);
           return (collection: collection, contents: contents);
         },
+        update: (loaded) => (collection: session.library.change.applyTo(loaded.collection), contents: loaded.contents),
         placeholder: DetailsPage.of(card, backdrop: card.backdrop),
         builder: (_, loaded) => MissingAround(
           item: loaded.collection,

@@ -199,7 +199,7 @@ class Library {
 
   Future<UserItemDataDto> _mark(String id, Future<UserItemDataDto> request) async {
     final data = await request;
-    markChanged(LibraryChange.marked({id, ?data.key}));
+    markChanged(LibraryChange.marked({id, ?data.key}, data: data));
     return data;
   }
 }

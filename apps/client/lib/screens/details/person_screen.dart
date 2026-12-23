@@ -40,6 +40,7 @@ class PersonScreen extends StatelessWidget {
       child: LoadView(
         reloadOn: session.library.revision,
         load: () => session.library.getItem(card.id!),
+        update: (person) => session.library.change.applyTo(person),
         placeholder: _withWork(session, card, isWaiting: true),
         builder: (_, person) => _withWork(session, person),
       ),

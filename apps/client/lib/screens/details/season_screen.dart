@@ -32,11 +32,13 @@ class SeasonScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
+    BaseItemDto update(BaseItemDto item) => session.library.change.applyTo(item);
     return ColoredBox(
       color: Palette.background,
       child: LoadView(
         reloadOn: session.library.revision,
         load: () => session.details.loadSeason(card),
+        update: (loaded) => (season: update(loaded.season), episodes: [...loaded.episodes.map(update)]),
         placeholder: _SeasonView(key: const ValueKey('card'), season: card),
         // Another one, so that the remote starts at the right place in it.
         builder: (context, loaded) => _SeasonView(season: loaded.season, episodes: loaded.episodes),
