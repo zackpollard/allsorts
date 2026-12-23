@@ -595,6 +595,18 @@ Future<void> saveScreen(String path) async {
   await File(path).writeAsBytes(bytes!.buffer.asUint8List());
 }
 
+/// How many widgets of one kind are built while [act] goes on, also those that were there before.
+Future<int> countBuilt<T extends Widget>(Future<void> Function() act, {bool Function(Element element)? where}) async {
+  var count = 0;
+  debugOnRebuildDirtyWidget = (element, _) => count += element.widget is T && (where == null || where(element)) ? 1 : 0;
+  try {
+    await act();
+  } finally {
+    debugOnRebuildDirtyWidget = null;
+  }
+  return count;
+}
+
 /// The same steps a device goes through.
 void hideApp(WidgetTester tester) => [
   AppLifecycleState.inactive,

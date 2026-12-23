@@ -108,6 +108,11 @@ void main() {
     });
     await ctx.start();
     expect(find.text("Can't reach your server"), findsOneWidget);
+    expect(ctx.isHighlighted('Try again'), isTrue);
+    await ctx.press([up]);
+    expect(ctx.isHighlighted('Try again'), isFalse);
+    await ctx.press([down]);
+    expect(ctx.isHighlighted('Try again'), isTrue);
 
     ctx.server.answers['GET /UserItems/Resume'] = newPage([newFilm(1)]);
     await ctx.press([select]);

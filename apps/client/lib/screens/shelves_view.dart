@@ -12,6 +12,7 @@ import '../components/observe.dart';
 import '../components/section_column.dart';
 import '../components/shelf_row.dart';
 import '../components/spinner.dart';
+import '../components/while_in_front.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -67,31 +68,14 @@ class ShelvesView extends StatefulWidget {
 }
 
 class _ShelvesViewState extends State<ShelvesView> {
-  late Timer _again;
-
+  /// Only the message in the place of the rows shows it, so the rows are left alone when the remote comes and goes.
   /// What takes the place of something with the remote has it from the start, and is not told.
-  late bool _hasFocus = widget.focusNode?.hasFocus ?? false;
-
-  @override
-  void initState() {
-    super.initState();
-    _again = Timer(retryDelay, _tryAgain);
-  }
+  late final _hasFocus = ValueNotifier(widget.focusNode?.hasFocus ?? false);
 
   @override
   void dispose() {
-    _again.cancel();
+    _hasFocus.dispose();
     super.dispose();
-  }
-
-  Future<void> _tryAgain() async {
-    // What is in front, such as a video, needs the line more.
-    if (ModalRoute.of(context)?.isCurrent ?? true) {
-      await widget.shelves.retry();
-    }
-    if (mounted) {
-      _again = Timer(retryDelay, _tryAgain);
-    }
   }
 
   bool _onPress(RemotePress press) {
@@ -127,42 +111,46 @@ class _ShelvesViewState extends State<ShelvesView> {
   }
 
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    canFocus: false,
-    onPress: _onPress,
-    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: Observe(
-      widget.shelves.visible,
-      builder: (context, visible) => Stack(
-        children: [
-          Positioned.fill(
-            child: SectionColumn(
-              firstNode: widget.focusNode,
-              isAutofocused: widget.isAutofocused,
-              isLazy: widget.isLazy,
-              sections: [...widget.above, for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+  Widget build(BuildContext context) => WhileInFront(
+    every: retryDelay,
+    onTurn: () => unawaited(widget.shelves.retry()),
+    child: RemoteArea(
+      canFocus: false,
+      onPress: _onPress,
+      onFocusChange: (hasFocus) => _hasFocus.value = hasFocus,
+      child: Observe(
+        widget.shelves.visible,
+        builder: (context, visible) => Stack(
+          children: [
+            Positioned.fill(
+              child: SectionColumn(
+                firstNode: widget.focusNode,
+                isAutofocused: widget.isAutofocused,
+                isLazy: widget.isLazy,
+                sections: [...widget.above, for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+              ),
             ),
-          ),
-          if (widget.above.isEmpty && (visible == null || visible.isEmpty))
-            Positioned.fill(child: _message(isLoading: visible == null)),
-        ],
+            if (widget.above.isEmpty && (visible == null || visible.isEmpty))
+              Positioned.fill(
+                child: visible == null
+                    ? const Center(child: Spinner())
+                    : ValueListenableBuilder(valueListenable: _hasFocus, builder: _message),
+              ),
+          ],
+        ),
       ),
     ),
   );
 
-  Widget _message({required bool isLoading}) {
-    if (isLoading) {
-      return const Center(child: Spinner());
-    }
-
+  Widget _message(BuildContext context, bool hasFocus, Widget? _) {
     final failure = widget.shelves.failure;
     return failure == null
-        ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'), isFocused: _hasFocus)
+        ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'), isFocused: hasFocus)
         : MessagePanel(
             icon: AppIcons.error,
             message: describeError(failure),
             action: t('try_again'),
-            isFocused: _hasFocus,
+            isFocused: hasFocus,
           );
   }
 

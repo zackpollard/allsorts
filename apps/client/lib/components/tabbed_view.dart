@@ -86,13 +86,24 @@ class _TabbedViewState extends State<TabbedView> {
   void _onHighlight(int index) {
     _change?.cancel();
     _highlighted = index;
-    _change = Timer(backdropDelay, () => setState(() => _index = index));
+    _change = Timer(backdropDelay, () => _show(index));
+  }
+
+  /// The view that is open already is left alone, because building it again takes a while.
+  void _show(int index) {
+    if (index != _index) {
+      setState(() => _index = index);
+    }
   }
 
   void _open(int index) {
     _change?.cancel();
-    setState(() => _index = _highlighted = index);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _content.requestFocus());
+    _highlighted = index;
+    _show(index);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _content.requestFocus())
+      // Nothing may have changed that is drawn.
+      ..ensureVisualUpdate();
   }
 
   bool _onRowPress(RemotePress press) {

@@ -10,6 +10,7 @@ import '../components/clock.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/tabbed_view.dart';
+import '../components/while_in_front.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -111,7 +112,6 @@ class _TabsState extends State<_Tabs> {
   late int _index = _homeIndex;
   late int _highlighted = _index;
   Timer? _change;
-  late final Timer _count;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
   late final List<void Function()> _stops;
@@ -187,7 +187,6 @@ class _TabsState extends State<_Tabs> {
       }),
     ];
     _countWaiting();
-    _count = Timer.periodic(waitingLife, (_) => ModalRoute.of(context)?.isCurrent ?? false ? _countWaiting() : null);
     _places = _session.places.stream.listen(
       (place) => _open(switch (place) {
         Place.search => 0,
@@ -203,7 +202,6 @@ class _TabsState extends State<_Tabs> {
   @override
   void dispose() {
     unawaited(_places.cancel());
-    _count.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -223,7 +221,14 @@ class _TabsState extends State<_Tabs> {
     }
 
     _highlighted = index;
-    _change = Timer(backdropDelay, () => setState(() => _index = _highlighted));
+    _change = Timer(backdropDelay, () => _show(_highlighted));
+  }
+
+  /// The page that is open already is left alone, because building it again takes a while.
+  void _show(int index) {
+    if (index != _index) {
+      setState(() => _index = index);
+    }
   }
 
   /// These stand before the tabs, and open a menu instead of a page.
@@ -257,8 +262,12 @@ class _TabsState extends State<_Tabs> {
     }
 
     _change?.cancel();
-    setState(() => _index = _highlighted = index);
-    WidgetsBinding.instance.addPostFrameCallback((_) => (isTop ? _content.top : _content).requestFocus());
+    _highlighted = index;
+    _show(index);
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => (isTop ? _content.top : _content).requestFocus())
+      // Nothing may have changed that is drawn.
+      ..ensureVisualUpdate();
   }
 
   bool _onContentPress(RemotePress press) {
@@ -284,66 +293,70 @@ class _TabsState extends State<_Tabs> {
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
-    child: Stack(
-      children: [
-        Positioned.fill(
-          child: RemoteArea(
-            canFocus: false,
-            onPress: _onContentPress,
-            child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
+    child: WhileInFront(
+      every: waitingLife,
+      onTurn: _countWaiting,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: RemoteArea(
+              canFocus: false,
+              onPress: _onContentPress,
+              child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
+            ),
           ),
-        ),
-        Positioned(
-          top: 24,
-          left: Sizes.gutter - 20,
-          right: Sizes.gutter - 20,
-          child: Row(
-            children: [
-              // Long rows of libraries end at the clock instead of running under it.
-              Expanded(
-                child: RemoteArea(
-                  canFocus: false,
-                  // Whoever holds the key to get to the end of the row wants to stop there.
-                  onPress: (press) => press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
-                  child: ButtonRow(
-                    focusNode: _navigation,
-                    isQuiet: true,
-                    isOpenEnded: true,
-                    pinned: _menus.length,
-                    onHighlight: _onHighlight,
-                    onPress: (press) {
-                      if (press.key == RemoteKey.down) {
-                        _open(_highlighted, isTop: true);
-                      }
-                      return press.key == RemoteKey.down;
-                    },
-                    actions: [
-                      ..._menus,
-                      for (final (index, tab) in _tabs.indexed)
-                        RowAction(
-                          label: tab.label,
-                          icon: tab.icon,
-                          count: tab.count,
-                          isIconOnly: tab.icon != null,
-                          isOn: index == _index,
-                          onSelect: () => _open(index),
-                        ),
-                    ],
+          Positioned(
+            top: 24,
+            left: Sizes.gutter - 20,
+            right: Sizes.gutter - 20,
+            child: Row(
+              children: [
+                // Long rows of libraries end at the clock instead of running under it.
+                Expanded(
+                  child: RemoteArea(
+                    canFocus: false,
+                    // Whoever holds the key to get to the end of the row wants to stop there.
+                    onPress: (press) => press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
+                    child: ButtonRow(
+                      focusNode: _navigation,
+                      isQuiet: true,
+                      isOpenEnded: true,
+                      pinned: _menus.length,
+                      onHighlight: _onHighlight,
+                      onPress: (press) {
+                        if (press.key == RemoteKey.down) {
+                          _open(_highlighted, isTop: true);
+                        }
+                        return press.key == RemoteKey.down;
+                      },
+                      actions: [
+                        ..._menus,
+                        for (final (index, tab) in _tabs.indexed)
+                          RowAction(
+                            label: tab.label,
+                            icon: tab.icon,
+                            count: tab.count,
+                            isIconOnly: tab.icon != null,
+                            isOn: index == _index,
+                            onSelect: () => _open(index),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
-              Observe(
-                SessionScope.of(context).preferences.hasClock,
-                builder: (context, isShown) => isShown
-                    ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
-                    : const SizedBox.shrink(),
-              ),
-              const CornerSpace.beside(),
-            ],
+                const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
+                Observe(
+                  SessionScope.of(context).preferences.hasClock,
+                  builder: (context, isShown) => isShown
+                      ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
+                      : const SizedBox.shrink(),
+                ),
+                const CornerSpace.beside(),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

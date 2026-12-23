@@ -66,4 +66,16 @@ void main() {
     expect(find.text('inside studios'), findsOneWidget);
     expect(content.hasFocus, isTrue);
   });
+
+  testWidgets('leaves the content alone when the remote goes to the row and comes back', (tester) async {
+    final content = await show(tester);
+
+    final built = await countBuilt<TabbedView>(() async {
+      await press(tester, [up]);
+      await press(tester, [right, left]);
+      await press(tester, [down]);
+    });
+
+    expect((built, content.hasFocus), (0, true));
+  });
 }
