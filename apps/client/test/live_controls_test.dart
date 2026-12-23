@@ -194,6 +194,22 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a click chooses among channels with the same number', (tester) async {
+    final channels = newPage([
+      newChannel(1),
+      newChannel(7),
+      newChannel(8, extra: const {'ChannelNumber': '7'}),
+    ]);
+    final ctx = await watch(LiveTvServer(tester, answers: {'GET /LiveTv/Channels': channels}));
+
+    await ctx.press(digits('7'));
+    await tester.tap(find.text('Channel 8'));
+    await ctx.settle();
+
+    expect((opened(ctx, 7), opened(ctx, 8)), (0, 1));
+    await ctx.finish();
+  });
+
   testWidgets('a number can be typed with arrows alone', (tester) async {
     final ctx = await watch(LiveTvServer(tester));
 
