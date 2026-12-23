@@ -1257,6 +1257,12 @@ class Playback {
 
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
+      if (wanted > Duration.zero && _wanted == null && _isBetterRepackaged) {
+        // A player cannot be stopped on its way through such a file. It goes on loading, and the next one waits for it.
+        _delivery = Delivery.repackaged;
+        return await _open(notice: notice);
+      }
+
       if (notice != null) {
         _notices.add(notice);
       }

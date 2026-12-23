@@ -221,16 +221,76 @@ void main() {
         expect(ctx.notices, isEmpty);
       });
 
-      test('is made in a repackaged one also on the way to where someone stopped', () async {
+      test('is made in a repackaged one also on the way through a file that someone chose', () async {
         final timers = HeldTimers();
         await timers.run(() async {
-          final ctx = TestContext(container: 'ts')..player.stuckSeeks = 1;
-          unawaited(ctx.sut.start(ctx.item, from: _minute));
+          final ctx = TestContext(container: 'ts');
+          await ctx.sut.start(ctx.item);
+          await ctx.advance(_minute);
+          ctx.player.stuckSeeks = 1;
+          unawaited(ctx.sut.selectDelivery(Delivery.original));
+          await ctx.settle();
+          expect(ctx.player.current.isConverted, isFalse);
 
           await timers.elapse(seekLimit);
 
-          expectRepackaged(ctx, at: _minute);
+          expect(ctx.player.current.isConverted, isTrue);
+          expect(ctx.player.current.log, contains('seek 60'));
         });
+      });
+    });
+
+    group('to where someone stopped', () {
+      Future<TestContext> goOn({
+        String container = 'ts',
+        String codec = 'h264',
+        Duration from = _minute,
+        UserPolicy? policy,
+      }) async {
+        final ctx = TestContext(container: container, video: {'Codec': codec}, policy: policy);
+        await ctx.sut.start(ctx.item, from: from);
+        await ctx.settle();
+        return ctx;
+      }
+
+      for (final container in ['ts', 'mpegts', 'flv']) {
+        test('goes to a repackaged one at once in a $container file, which has no index', () async {
+          final ctx = await goOn(container: container);
+
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.player.sessions.single.isConverted, isTrue);
+          expect(ctx.player.current.log, contains('seek 60'));
+          expect(ctx.notices, isEmpty, reason: 'nothing went wrong, and it looks the same');
+        });
+      }
+
+      for (final (name, container, codec, from, policy) in [
+        ('has an index', 'mov,mp4', 'h264', _minute, null),
+        ('has a picture that the server cannot copy', 'ts', 'mpeg2video', _minute, null),
+        ('begins at the beginning', 'ts', 'h264', Duration.zero, null),
+        (
+          'is for someone who may not have videos converted',
+          'ts',
+          'h264',
+          _minute,
+          const UserPolicy({'EnableVideoPlaybackTranscoding': false}),
+        ),
+      ]) {
+        test('stays in the original file when that $name', () async {
+          final ctx = await goOn(container: container, codec: codec, from: from, policy: policy);
+
+          expect(ctx.player.sessions.single.isConverted, isFalse);
+          expect(ctx.server.to('/Items/item1/PlaybackInfo'), hasLength(1));
+        });
+      }
+
+      test('goes to the original file when someone chose that', () async {
+        final ctx = await goOn();
+
+        await ctx.sut.selectDelivery(Delivery.original);
+
+        expect(ctx.player.current.isConverted, isFalse);
+        expect(ctx.sut.chosenDelivery, Delivery.original);
       });
     });
 
