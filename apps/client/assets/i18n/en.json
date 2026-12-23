@@ -394,6 +394,7 @@
   "info_pixel_format": "Pixel format",
   "info_range": "Dynamic range",
   "info_reason": "Because",
+  "info_reason_asked": "This app asked for it",
   "info_repackaged": "Repackaged by your server",
   "info_resolution": "Resolution",
   "info_sample_rate": "Sample rate",
