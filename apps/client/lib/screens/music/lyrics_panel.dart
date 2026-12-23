@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -105,6 +106,13 @@ class _LyricsPanelState extends State<LyricsPanel> {
   /// The top of each verse, and the end of the last.
   List<double> _tops = const [0];
 
+  /// The verse at the top of words without times. It stays the same when they are measured again, also while so many
+  /// fit that it cannot be at the top.
+  int _first = 0;
+
+  /// How far the words were scrolled for it. Anywhere else means that someone has moved on.
+  double _firstOffset = 0;
+
   /// The verse someone moved to. Null while following the song.
   int? _chosen;
   bool _hasFocus = false;
@@ -208,8 +216,16 @@ class _LyricsPanelState extends State<LyricsPanel> {
   /// To the start of a verse, so that none is cut in half at the top.
   void _read(int direction) {
     final offset = _scroll.offset + direction * _readStep * _scroll.position.viewportDimension;
-    _scrollTo(_tops.lastWhere((top) => top <= offset, orElse: () => 0));
+    _scrollTo(_tops[_verseAt(offset)]);
   }
+
+  void _putBack() {
+    _scrollTo(_tops[_first], isAtOnce: true);
+    _firstOffset = _scroll.offset;
+  }
+
+  /// The verse at the top of the panel, when it is scrolled this far.
+  int _verseAt(double offset) => max(0, _tops.lastIndexWhere((top) => top <= offset));
 
   void _reveal({bool isAtOnce = false}) {
     if (!_scroll.hasClients) {
@@ -241,6 +257,9 @@ class _LyricsPanelState extends State<LyricsPanel> {
     }
 
     _width = width;
+    if (_scroll.hasClients && _scroll.offset != _firstOffset) {
+      _first = _verseAt(_scroll.offset);
+    }
     final painter = TextPainter(textDirection: TextDirection.ltr);
     _tops = [0];
     for (final verse in _verses) {
@@ -250,7 +269,11 @@ class _LyricsPanelState extends State<LyricsPanel> {
       _tops.add(_tops.last + painter.height + _inset.vertical);
     }
     painter.dispose();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _isTimed && mounted ? _reveal(isAtOnce: true) : null);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _isTimed ? _reveal(isAtOnce: true) : _putBack();
+      }
+    });
   }
 
   @override

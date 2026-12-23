@@ -35,9 +35,10 @@ Future<TestContext> _listen(
   int songs = 3,
   int start = 0,
   Map<String, Object?> answers = const {},
+  Size? window,
 }) async {
   final ctx = TestContext(tester, MusicServer(songs: songs, answers: answers).all());
-  await ctx.start();
+  await ctx.start(window: window);
   await ctx.playSongs(songs, start: start);
   return ctx;
 }
@@ -352,6 +353,75 @@ void main() {
       await ctx.press([up, up, down, down]);
 
       expect(find.text('Line 1 without a time'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('without times stay at the line at the top when the level changes', (tester) async {
+      final ctx = await _listen(
+        tester,
+        songs: 2,
+        start: 1,
+        answers: {
+          ..._lyrics,
+          'GET /Audio/s2/Lyrics': {
+            'Lyrics': [
+              for (var i = 1; i <= 40; i++) {'Text': 'Line $i ${'goes on and on ' * (i % 5)}'},
+            ],
+          },
+        },
+      );
+      await ctx.press([up, up, down, down, down]);
+      final lines = find.descendant(of: find.byType(LyricsPanel), matching: find.byType(Text));
+      String line() => tester.widget<Text>(lines.first).textSpan!.toPlainText();
+      final before = line();
+      expect(before, isNot(startsWith('Line 1 ')));
+
+      for (final zoom in [125, 80, 100]) {
+        ctx.session.preferences.zoom.value = zoom;
+        await ctx.settle();
+
+        expect(line(), before, reason: '$zoom %');
+        expect(tester.getRect(lines.first).top, greaterThanOrEqualTo(tester.getRect(find.byType(LyricsPanel)).top));
+      }
+      await ctx.finish();
+    });
+
+    testWidgets('without times stay there also when all of them fitted for a while', (tester) async {
+      final ctx = await _listen(
+        tester,
+        songs: 2,
+        start: 1,
+        window: const Size(1920, 1080),
+        answers: {
+          ..._lyrics,
+          'GET /Audio/s2/Lyrics': {
+            'Lyrics': [
+              for (var i = 1; i <= 25; i++) {'Text': 'Line $i'},
+            ],
+          },
+        },
+      );
+      final zoom = ctx.services.preferences.zoom..value = 150;
+      await ctx.press([up, up, down, down]);
+      final lines = find.descendant(of: find.byType(LyricsPanel), matching: find.byType(Text));
+      String line() => tester.widget<Text>(lines.first).textSpan!.toPlainText();
+      final before = line();
+      expect(before, isNot('Line 1'));
+
+      zoom.value = 60;
+      await ctx.settle();
+      expect(lines, findsNWidgets(25));
+      zoom.value = 150;
+      await ctx.settle();
+      expect(line(), before);
+
+      // Words that all fit had left the remote to the buttons.
+      await ctx.press([up, up, up]);
+      final next = line();
+      expect(next, isNot(before));
+      zoom.value = 175;
+      await ctx.settle();
+      expect(line(), next);
       await ctx.finish();
     });
 
