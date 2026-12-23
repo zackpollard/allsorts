@@ -1,0 +1,252 @@
+#include "window.h"
+
+#include <dwmapi.h>
+
+#include <string_view>
+
+#include "flutter/generated_plugin_registrant.h"
+#include "resource.h"
+#include "window_place.h"
+
+namespace {
+
+// After this the app has got stuck: telling the server where someone stopped has a shorter limit of its own.
+constexpr DWORD kCloseLimit = 5'000;
+constexpr int kSmallestWidth = 640;
+constexpr int kSmallestHeight = 360;
+
+// The same as `Palette.background`, so that nobody sees an empty window before the first picture.
+constexpr COLORREF kBackground = RGB(0x0A, 0x0D, 0x13);
+
+// What versions of Windows before 20H1 call DWMWA_USE_IMMERSIVE_DARK_MODE.
+constexpr DWORD kEarlierDarkMode = 19;
+
+// The app is dark whatever the rest of the desktop is, and so is what the system draws around it.
+void make_dark(HWND handle) {
+  const BOOL is_dark = TRUE;
+  if (FAILED(DwmSetWindowAttribute(handle, DWMWA_USE_IMMERSIVE_DARK_MODE, &is_dark, sizeof(is_dark)))) {
+    DwmSetWindowAttribute(handle, kEarlierDarkMode, &is_dark, sizeof(is_dark));
+  }
+  // Windows 11 has the title in the colour of the page below it. Windows 10 knows nothing of that.
+  DwmSetWindowAttribute(handle, DWMWA_CAPTION_COLOR, &kBackground, sizeof(kBackground));
+}
+
+// The usual ways to start a program leave it to the window how it opens.
+bool is_usual(int show) { return show == SW_SHOWNORMAL || show == SW_SHOWDEFAULT || show == SW_SHOW; }
+
+bool tells_display_is_on(LPARAM low) {
+  const auto* news = reinterpret_cast<const POWERBROADCAST_SETTING*>(low);
+  return IsEqualGUID(news->PowerSetting, GUID_SESSION_DISPLAY_STATUS) && news->Data[0] == PowerMonitorOn;
+}
+
+void end_when_stuck() {
+  // On a thread of its own, because the one of the window would be stuck too.
+  PTP_TIMER timer = CreateThreadpoolTimer(
+      [](PTP_CALLBACK_INSTANCE, void*, PTP_TIMER) { TerminateProcess(GetCurrentProcess(), EXIT_FAILURE); }, nullptr,
+      nullptr);
+  ULARGE_INTEGER delay;
+  delay.QuadPart = static_cast<ULONGLONG>(-static_cast<LONGLONG>(kCloseLimit) * 10'000);
+  FILETIME due = {delay.LowPart, delay.HighPart};
+  SetThreadpoolTimer(timer, &due, 0, 0);
+}
+
+}  // namespace
+
+Window::Window(int show) : show_(show) {
+  HINSTANCE program = GetModuleHandle(nullptr);
+  WNDCLASS kind = {};
+  kind.lpfnWndProc = OnMessage;
+  kind.hInstance = program;
+  kind.hIcon = LoadIcon(program, MAKEINTRESOURCE(IDI_ALLSORTS));
+  kind.hCursor = LoadCursor(nullptr, IDC_ARROW);
+  kind.hbrBackground = CreateSolidBrush(kBackground);
+  kind.lpszClassName = APPLICATION_ID;
+  RegisterClass(&kind);
+
+  const WindowPlace place = WindowPlace::Load();
+  if (place.is_maximized && is_usual(show_)) {
+    show_ = SW_SHOWMAXIMIZED;
+  }
+  const RECT& area = place.area;
+  // Without the second part, the background would be painted over the app.
+  CreateWindow(kind.lpszClassName, APPLICATION_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, area.left, area.top,
+               area.right - area.left, area.bottom - area.top, nullptr, nullptr, program, this);
+  make_dark(handle_);
+  AddFlutter();
+  display_ = RegisterPowerSettingNotification(handle_, &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
+}
+
+Window::~Window() {
+  WindowPlace::Save(full_screen_->PlaceWithout());
+  UnregisterPowerSettingNotification(display_);
+  full_screen_.reset();
+  device_.reset();
+  flutter_.reset();
+  SetWindowLongPtr(handle_, GWLP_USERDATA, 0);
+  DestroyWindow(handle_);
+}
+
+UINT Window::ShowMessage() {
+  static const UINT message = RegisterWindowMessage(APPLICATION_ID);
+  return message;
+}
+
+void Window::AddFlutter() {
+  RECT area;
+  GetClientRect(handle_, &area);
+  flutter::DartProject project(L"data");
+  flutter_ = std::make_unique<flutter::FlutterViewController>(area.right, area.bottom, project);
+  flutter::FlutterEngine* engine = flutter_->engine();
+  RegisterPlugins(engine);
+  device_ = std::make_unique<Device>(engine->messenger());
+  full_screen_ = std::make_unique<FullScreen>(engine->messenger(), handle_);
+
+  HWND view = flutter_->view()->GetNativeWindow();
+  SetParent(view, handle_);
+  MoveWindow(view, 0, 0, area.right, area.bottom, TRUE);
+  // The window comes with its first picture, so nobody sees an empty one. That picture may be there already.
+  engine->SetNextFrameCallback([this] { ShowFirst(); });
+  flutter_->ForceRedraw();
+}
+
+void Window::ShowFirst() {
+  if (!is_leaving_) {
+    ShowWindow(handle_, show_);
+  }
+}
+
+void Window::BringForward() {
+  if (IsIconic(handle_)) {
+    ShowWindow(handle_, SW_RESTORE);
+  }
+  SetForegroundWindow(handle_);
+}
+
+void Window::Leave() {
+  if (is_leaving_) {
+    return;
+  }
+
+  is_leaving_ = true;
+  ShowWindow(handle_, SW_HIDE);
+  end_when_stuck();
+  // Flutter's own way closes at once when it sees another window, such as one that a graphics driver keeps.
+  constexpr std::string_view question = R"({"method":"System.requestAppExit","args":[{"type":"required"}]})";
+  flutter_->engine()->messenger()->Send("flutter/platform", reinterpret_cast<const uint8_t*>(question.data()),
+                                        question.size(), [this](const uint8_t*, size_t) {
+                                          has_left_ = true;
+                                          PostQuitMessage(EXIT_SUCCESS);
+                                        });
+}
+
+void Window::LeaveNow() {
+  Leave();
+  MSG message;
+  while (!has_left_ && GetMessage(&message, nullptr, 0, 0) > 0) {
+    TranslateMessage(&message);
+    DispatchMessage(&message);
+  }
+  WindowPlace::Save(full_screen_->PlaceWithout());
+  // The one that ended the loop above is still wanted by the one around it.
+  PostQuitMessage(EXIT_SUCCESS);
+}
+
+LRESULT CALLBACK Window::OnMessage(HWND handle, UINT message, WPARAM wide, LPARAM low) {
+  if (message == WM_NCCREATE) {
+    auto* window = static_cast<Window*>(reinterpret_cast<CREATESTRUCT*>(low)->lpCreateParams);
+    window->handle_ = handle;
+    SetWindowLongPtr(handle, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(window));
+  }
+
+  auto* window = reinterpret_cast<Window*>(GetWindowLongPtr(handle, GWLP_USERDATA));
+  if (window == nullptr || window->flutter_ == nullptr) {
+    return DefWindowProc(handle, message, wide, low);
+  }
+
+  return window->Answer(message, wide, low);
+}
+
+LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
+  if (message == ShowMessage()) {
+    if (is_leaving_) {
+      return FALSE;
+    }
+
+    BringForward();
+    return TRUE;
+  }
+
+  // Before Flutter, which would close it in another way.
+  if (message == WM_CLOSE) {
+    Leave();
+    return 0;
+  }
+
+  if (auto answer = flutter_->HandleTopLevelWindowProc(handle_, message, wide, low)) {
+    return *answer;
+  }
+
+  switch (message) {
+    case WM_SIZE:
+      MoveWindow(flutter_->view()->GetNativeWindow(), 0, 0, LOWORD(low), HIWORD(low), TRUE);
+      return 0;
+
+    case WM_SETFOCUS:
+      SetFocus(flutter_->view()->GetNativeWindow());
+      return 0;
+
+    case WM_GETMINMAXINFO: {
+      const UINT density = GetDpiForWindow(handle_);
+      RECT smallest = {0, 0, MulDiv(kSmallestWidth, density, USER_DEFAULT_SCREEN_DPI),
+                       MulDiv(kSmallestHeight, density, USER_DEFAULT_SCREEN_DPI)};
+      AdjustWindowRectExForDpi(&smallest, WS_OVERLAPPEDWINDOW, FALSE, 0, density);
+      reinterpret_cast<MINMAXINFO*>(low)->ptMinTrackSize = {smallest.right - smallest.left,
+                                                            smallest.bottom - smallest.top};
+      return 0;
+    }
+
+    case WM_DPICHANGED: {
+      const RECT& area = *reinterpret_cast<const RECT*>(low);
+      SetWindowPos(handle_, nullptr, area.left, area.top, area.right - area.left, area.bottom - area.top,
+                   SWP_NOZORDER | SWP_NOACTIVATE);
+      full_screen_->Follow();
+      return 0;
+    }
+
+    case WM_MOVE:
+    case WM_DISPLAYCHANGE:
+      full_screen_->Follow();
+      break;
+
+    case WM_SYSCOMMAND: {
+      const WPARAM command = wide & 0xFFF0;
+      // Alt by itself would lead to a menu that is not there, and take the next key.
+      if (command == SC_KEYMENU && low == 0) {
+        return 0;
+      }
+
+      if (command == SC_SCREENSAVE && device_->is_screen_kept_on()) {
+        return 0;
+      }
+      break;
+    }
+
+    case WM_FONTCHANGE:
+      flutter_->engine()->ReloadSystemFonts();
+      break;
+
+    case WM_POWERBROADCAST:
+      // What was drawn while the display was off never got there, and it would show what was on it before.
+      if (wide == PBT_POWERSETTINGCHANGE && tells_display_is_on(low)) {
+        flutter_->ForceRedraw();
+      }
+      break;
+
+    case WM_ENDSESSION:
+      if (wide) {
+        LeaveNow();
+      }
+      return 0;
+  }
+  return DefWindowProc(handle_, message, wide, low);
+}
