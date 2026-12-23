@@ -28,8 +28,9 @@ It has to feel excellent: as quick as it can be made without anything that could
 - Between OK and the first picture there is nothing that could have been done before, or at the same time as something else. The screen answers the press at once.
 - The next episode, the next channel and a jump in a film count as starting something as well.
 - What is prepared before someone asks for it costs the server next to nothing, holds no tuner and starts no conversion, and is thrown away when it no longer fits.
+- Someone who has stayed on the page of a film or an episode for a moment, or to whom the next episode is offered, waits for no answer of the server any more. Changing the version or a track, marking the title as watched, watching some of it on another device or choosing another quality between the two counts all the same.
 
-**Check:** note the time from OK to the first picture for a film, for one that is continued in the middle, for the next episode, for a channel and for the change to another. Do it again with every answer delayed by 200 ms.
+**Check:** note the time from OK to the first picture for a film, for one that is continued in the middle, for the next episode, for a channel and for the change to another. Do it again with every answer delayed by 200 ms: from a page that has been open for two seconds, a film starts later only by what the video itself is delayed. Then stay on the page of a film for a few seconds, choose another sound and press Play at once: it plays with that one. Watch some of it on a phone and stop, wait until the page shows the new place, and press Resume: it goes on there. The server shows no conversion and nothing playing while a page is only open.
 
 ## Live TV
 

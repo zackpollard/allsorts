@@ -80,7 +80,19 @@ This is where TV clients fail, so it gets the most structure.
 4. **Recover.** If direct play fails, step down to remux, then to transcode, keeping the position. The user sees one short message, not an error page.
 5. **Report.** Start, progress, stop and transcode cleanup are part of the state machine, so they also happen on errors and when the TV suspends the app.
 
-Between pressing Play and opening the player lie two questions to the server, one after the other: for the title as it is now, and for the way to play it. Measured on a PC against a test server, that is 55 ms, 135 ms with a line that adds 50 ms to every answer, and 240 ms with 100 ms. Asking both before someone presses Play would save that much at best, and needs a rule for everything that can change in between. So it is not done.
+Opening the player takes two answers from the server: the title as it is now, and the way to play it. The page of a title asks for both as soon as someone has stayed on it for a moment, and so does a video for the next episode once that is offered. Whoever presses Play earlier has both asked at the same time, because the page knows enough about the title to guess the second question. Measured on a PC against a test server, from pressing Play to opening the player:
+
+| The line adds to every answer | One question after the other, as before | Both at once | Asked beforehand |
+| --- | --- | --- | --- |
+| 0 ms | 32 ms | 19 ms | 3 ms |
+| 50 ms | 130 ms | 72 ms | 2 ms |
+| 100 ms | 230 ms | 115 ms | 1 ms |
+
+- An early answer is only used for exactly the same question, and once. The question holds everything the answer depends on: the server's address, the file as the server describes it, the tracks, the limit for the bitrate and what the device can play. A title counts as known only until something in the library or in the settings of the person changes. So there is no list of cases to keep in step. What does not fit is asked again, as if nothing had been asked before.
+- After two minutes an answer is too old. A question that has waited two seconds for its answer is asked again.
+- Where to go on is never taken from an early answer. Whoever presses Play says it.
+- Asking how to play a file starts nothing on the server: it converts only once the video is fetched. But it opens channels and streams from elsewhere for that question, and looks into files it knows nothing about. Those are never asked about beforehand.
+- Away from home the first start measures the line, which takes a second or more. That is not done beforehand, because the pictures of the page would make the line look slower than it is.
 
 ### Samsung specifics
 

@@ -9,6 +9,7 @@ import '../components/button_row.dart';
 import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
+import '../components/prepared_start.dart';
 import '../components/section_column.dart';
 import '../constants.dart';
 import '../format.dart';
@@ -191,27 +192,20 @@ class _DetailsViewState extends State<_DetailsView> {
     }
   }
 
-  void _play(BaseItemDto target, {required Duration from}) => unawaited(
-    _session.player.play(
-      target,
-      from: from,
-      // Another episode is another file.
-      tracks: target.id == _item.id
-          ? TrackChoice(
-              sourceId: _hasVersions ? _version.id : null,
-              audioIndex: _audioIndex,
-              subtitleIndex: _subtitleIndex,
-            )
-          : const TrackChoice(),
-    ),
-  );
+  void _play(BaseItemDto target, {required Duration from}) =>
+      unawaited(_session.player.play(target, from: from, tracks: _tracksFor(target)));
+
+  /// Another episode is another file.
+  TrackChoice _tracksFor(BaseItemDto? target) => target?.id == _item.id
+      ? TrackChoice(sourceId: _hasVersions ? _version.id : null, audioIndex: _audioIndex, subtitleIndex: _subtitleIndex)
+      : const TrackChoice();
 
   void _goOn(BaseItemDto target, Duration position) =>
       _play(target, from: _session.player.getResumePoint(target, position));
 
   /// The same as the button to play, or the one for the next episode once this one was played.
   bool _onPlayKey() {
-    final target = _playedOn ?? _target;
+    final target = _next;
     if (target == null || !_session.player.isIdle) {
       return playWithKey(context, _item);
     }
@@ -221,6 +215,8 @@ class _DetailsViewState extends State<_DetailsView> {
   }
 
   Future<void> _playTrailers() => playLineup(context, _session.details.getTrailers(_item.id!).then(Lineup.new));
+
+  ({BaseItemDto item, Duration position})? get _next => _playedOn ?? _target;
 
   /// What the play button starts, and where the server keeps how far it was watched.
   ({BaseItemDto item, Duration position})? get _target {
@@ -545,22 +541,27 @@ class _DetailsViewState extends State<_DetailsView> {
   }
 
   @override
-  Widget build(BuildContext context) => MissingAround(
-    item: _item,
-    isReady: _hasRelated,
-    builder: (_, missing) => MoreToAsk(
+  Widget build(BuildContext context) => PreparedStart(
+    item: _next?.item,
+    from: _next?.position ?? Duration.zero,
+    tracks: _tracksFor(_next?.item),
+    child: MissingAround(
       item: _item,
       isReady: _hasRelated,
-      about: [for (final season in _related.seasons) season.id].join(' '),
-      builder: (_, {seasons, required actions}) => DetailsPage(
-        backdrop: _item.backdrop ?? _item.wide,
-        theme: _item,
-        heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
-        canOpenHeading: hasAbout(_item),
-        onPlay: _onPlayKey,
-        actions: _actions(special: actions),
-        choices: _choices(),
-        sections: _sections(moreSeasons: seasons, missing: missing),
+      builder: (_, missing) => MoreToAsk(
+        item: _item,
+        isReady: _hasRelated,
+        about: [for (final season in _related.seasons) season.id].join(' '),
+        builder: (_, {seasons, required actions}) => DetailsPage(
+          backdrop: _item.backdrop ?? _item.wide,
+          theme: _item,
+          heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
+          canOpenHeading: hasAbout(_item),
+          onPlay: _onPlayKey,
+          actions: _actions(special: actions),
+          choices: _choices(),
+          sections: _sections(moreSeasons: seasons, missing: missing),
+        ),
       ),
     ),
   );

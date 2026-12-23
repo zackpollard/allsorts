@@ -64,12 +64,20 @@ class Connection {
     return (chosen: chosen, measured: chosen != null || await isAtHome() ? null : await _measure());
   }
 
+  /// The same without a test of the line, which would show too little while pictures are loading. Null when it takes one.
+  Future<BitrateLimit?> getKnownLimit() async {
+    final isKnown = (await getQuality()).value != null || await isAtHome() || _isMeasured;
+    return isKnown ? getLimit() : null;
+  }
+
+  bool get _isMeasured => _measuredAt != null && _now().difference(_measuredAt!) < speedTestLifetime;
+
   Future<int?> _measure() async {
-    final now = _now();
-    if (_measuredAt case final DateTime at when now.difference(at) < speedTestLifetime) {
+    if (_isMeasured) {
       return _measured;
     }
 
+    final now = _now();
     final speed = await measureSpeed();
     _measuredAt = now;
     return _measured = speed == null ? null : (speed * usableSpeed).round();

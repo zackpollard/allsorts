@@ -73,6 +73,20 @@ void main() {
     expect(ctx.speedTests, hasLength(4));
   });
 
+  test('knows the limit without a test at home, by choice, and for an hour after one', () async {
+    expect(await TestContext(isAtHome: true).sut.getKnownLimit(), (chosen: null, measured: null));
+    final ctx = TestContext(isAtHome: false)..setPace(const Duration(seconds: 1));
+
+    expect(await ctx.sut.getKnownLimit(), isNull);
+    expect(ctx.speedTests, isEmpty);
+    final limit = await ctx.sut.getLimit();
+    expect(await ctx.sut.getKnownLimit(), limit);
+    ctx.now = ctx.now.add(speedTestLifetime);
+    expect(await ctx.sut.getKnownLimit(), isNull);
+    ctx.device.maxBitrateAway.value = 4000000;
+    expect(await ctx.sut.getKnownLimit(), (chosen: 4000000, measured: null));
+  });
+
   test('counts a download that never ends as a slow line', () async {
     final ctx = TestContext(isAtHome: false);
     ctx.server.answers['GET /Playback/BitrateTest'] = Completer<Object?>();

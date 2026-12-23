@@ -26,7 +26,8 @@ Map<String, Object?> newItem(String id, {String type = 'Episode'}) => {
 };
 
 class TestContext {
-  TestContext({String type = 'Episode', MemoryStore? personStore}) : personStore = personStore ?? MemoryStore() {
+  TestContext({String type = 'Episode', MemoryStore? personStore, ServerRoute? route})
+    : personStore = personStore ?? MemoryStore() {
     for (final id in ['e1', 'e2', 'e3']) {
       server.answers['GET /Items/$id'] = newItem(id, type: type);
       server.answers['POST /Items/$id/PlaybackInfo'] = {
@@ -34,7 +35,7 @@ class TestContext {
         'MediaSources': newItem(id)['MediaSources'],
       };
     }
-    final client = server.client();
+    final client = server.client(route: route);
     final queue = PlayQueue();
     sut = QueuePlayer(
       queue: queue,
@@ -49,7 +50,7 @@ class TestContext {
       playback: Playback(
         client: client,
         player: player,
-        planner: PlaybackPlanner(client: client, capabilities: testCapabilities),
+        planner: PlaybackPlanner(client: client, capabilities: testCapabilities, now: () => now),
         reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
         files: FakeFiles(const {}),
         logger: logger,

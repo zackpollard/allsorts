@@ -559,6 +559,8 @@ void main() {
       final ctx = TestContext(tester, const {});
       await ctx.start();
       await ctx.press([down, right, select]);
+      // What was asked for when the page opened is too old by then.
+      await tester.pump(earlyAnswerLifetime);
       final held = ctx.server.answers['GET /Items/m2'] = Completer<Object?>();
       await ctx.press([select]);
 

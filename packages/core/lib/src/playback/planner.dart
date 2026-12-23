@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../beforehand.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../preferences.dart';
@@ -64,17 +67,24 @@ class NoPlayableStream implements Exception {
   String toString() => 'No playable stream: ${code?.value ?? 'none offered'}';
 }
 
+/// All that the server's answer depends on. The file as it was known is part of it, because a newer one may have taken
+/// its place.
+typedef _Question = ({Uri server, String itemId, String source, String body});
+
 class PlaybackPlanner {
-  const PlaybackPlanner({
+  PlaybackPlanner({
     required JellyfinClient client,
     required PlaybackCapabilities capabilities,
     DevicePreferences? device,
+    DateTime Function()? now,
   }) : _client = client,
        _capabilities = capabilities,
-       _device = device;
+       _device = device,
+       _early = Beforehand(now: now ?? DateTime.now);
 
   final JellyfinClient _client;
   final PlaybackCapabilities _capabilities;
+  final Beforehand<_Question, PlaybackInfoResponse> _early;
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
 
@@ -113,36 +123,52 @@ class PlaybackPlanner {
   /// Whether the device plays this kind of sound at all, with however many channels.
   bool knowsSound(MediaStream audio) => isKnownSound(audio, _capabilities);
 
+  /// Has the answer ready for [plan]. The server converts nothing before someone fetches the video.
+  void askBeforehand(PlaybackRequest request) => _early.ask(_describe(request), () => _ask(request)).ignore();
+
+  _Question _describe(PlaybackRequest request) => (
+    server: _client.baseUrl,
+    itemId: request.itemId,
+    source: jsonEncode(request.source),
+    body: jsonEncode(_mapBody(request)),
+  );
+
+  Future<PlaybackInfoResponse> _ask(PlaybackRequest request) =>
+      _client.mediaInfo.getPostedPlaybackInfo(itemId: request.itemId, body: _mapBody(request));
+
+  PlaybackInfoDto _mapBody(PlaybackRequest request) {
+    final isOriginal = request.delivery == Delivery.original;
+    final isCopyAllowed = request.delivery != Delivery.converted;
+    return PlaybackInfoDto.of(
+      deviceProfile: mapDeviceProfile(
+        _capabilities,
+        maxBitrate: request.maxBitrate,
+        video: request.source.videoStream,
+        audio: request.source.audioStreams.where((stream) => stream.index == request.audioIndex).firstOrNull,
+        isConverted: !isCopyAllowed,
+        isLive: request.source.isInfiniteStream ?? false,
+        areSubtitlesDrawnIn: request.areSubtitlesDrawnIn,
+        choices: _choices,
+      ),
+      maxStreamingBitrate: request.maxBitrate,
+      // The server ignores the track choice, and may promise direct play of
+      // audio the device cannot decode, unless the source is named too.
+      mediaSourceId: request.source.id,
+      audioStreamIndex: request.audioIndex,
+      subtitleStreamIndex: request.subtitleIndex ?? noSubtitles,
+      enableDirectPlay: isOriginal,
+      enableDirectStream: isOriginal,
+      enableTranscoding: true,
+      allowVideoStreamCopy: isCopyAllowed,
+      allowAudioStreamCopy: isCopyAllowed,
+      autoOpenLiveStream: true,
+    );
+  }
+
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final isOriginal = request.delivery == Delivery.original;
     final isCopyAllowed = request.delivery != Delivery.converted;
-    final answer = await _client.mediaInfo.getPostedPlaybackInfo(
-      itemId: request.itemId,
-      body: PlaybackInfoDto.of(
-        deviceProfile: mapDeviceProfile(
-          _capabilities,
-          maxBitrate: request.maxBitrate,
-          video: request.source.videoStream,
-          audio: request.source.audioStreams.where((stream) => stream.index == request.audioIndex).firstOrNull,
-          isConverted: !isCopyAllowed,
-          isLive: request.source.isInfiniteStream ?? false,
-          areSubtitlesDrawnIn: request.areSubtitlesDrawnIn,
-          choices: _choices,
-        ),
-        maxStreamingBitrate: request.maxBitrate,
-        // The server ignores the track choice, and may promise direct play of
-        // audio the device cannot decode, unless the source is named too.
-        mediaSourceId: request.source.id,
-        audioStreamIndex: request.audioIndex,
-        subtitleStreamIndex: request.subtitleIndex ?? noSubtitles,
-        enableDirectPlay: isOriginal,
-        enableDirectStream: isOriginal,
-        enableTranscoding: true,
-        allowVideoStreamCopy: isCopyAllowed,
-        allowAudioStreamCopy: isCopyAllowed,
-        autoOpenLiveStream: true,
-      ),
-    );
+    final answer = await _early.take(_describe(request), () => _ask(request));
     final source = answer.mediaSources.firstOrNull;
     if (source == null) {
       throw NoPlayableStream(answer.errorCode);

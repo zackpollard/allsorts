@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/profile.dart';
+import '../beforehand.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
@@ -48,6 +49,9 @@ enum QueuePhase {
 class PlaybackNotAllowed implements Exception {
   const PlaybackNotAllowed();
 }
+
+/// All that the server's answer about a title depends on. The tracks to start with follow the settings of the person.
+typedef _TitleQuestion = ({String id, int revision, UserDto? person});
 
 class QueuePlayerState {
   const QueuePlayerState({
@@ -131,6 +135,10 @@ class QueuePlayer {
   late final _offers = OfferWatch(_person);
   late final sleep = SleepTimer(now: _now);
   late final _stillWatching = StillWatching(limit: () => _person.stillWatching.value, now: _now);
+
+  /// See [prepare].
+  late final _titles = Beforehand<_TitleQuestion, BaseItemDto>(now: _now);
+  late final _leadingUp = Beforehand<String, List<BaseItemDto>>(now: _now);
 
   /// Every request to play takes a new number. Work that finds its number is old gives up.
   int _attempt = 0;
@@ -232,6 +240,47 @@ class QueuePlayer {
     }
     await started;
   }
+
+  /// For someone who is about to [play] this: asks the server now what it would have to be asked then. That costs it
+  /// little and changes nothing there. What no longer fits by then is asked again.
+  Future<void> prepare(BaseItemDto item, {Duration from = Duration.zero, TrackChoice tracks = const TrackChoice()}) {
+    if (from == Duration.zero && _hasIntros(item)) {
+      _leadingUp.ask(item.id!, () => _extras.getIntros(item.id!)).ignore();
+    }
+    return _prepare(item, tracks: tracks);
+  }
+
+  Future<void> _prepare(BaseItemDto item, {TrackChoice tracks = const TrackChoice(), PlaybackState? previous}) async {
+    if (item.isHeard || item.type == BaseItemKind.tvChannel) {
+      return;
+    }
+
+    try {
+      // The server first has to hear how far the last video was watched.
+      await playback.reported;
+      final found = await _titles.ask(_describe(item), () => _library.getItem(item.id!));
+      if (await _connection.getKnownLimit() case final BitrateLimit limit) {
+        _askHowToPlay(found, limit: limit, tracks: tracks, previous: previous);
+      }
+    } on Exception catch (error) {
+      _logger.debug('Nothing prepared: $error');
+    }
+  }
+
+  _TitleQuestion _describe(BaseItemDto item) =>
+      (id: item.id!, revision: _library.revision.value, person: _profile.user.value);
+
+  void _askHowToPlay(
+    BaseItemDto item, {
+    required BitrateLimit limit,
+    required TrackChoice tracks,
+    PlaybackState? previous,
+  }) => playback.askBeforehand(
+    item,
+    tracks: _findTracks(item, picked: tracks, previous: previous),
+    maxBitrate: limit.chosen,
+    measuredBitrate: limit.measured,
+  );
 
   /// Where to go on in a video that was left at [place]. The others in a group are already where they want to be.
   Duration getResumePoint(BaseItemDto item, Duration place) {
@@ -742,8 +791,16 @@ class QueuePlayer {
 
     final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(entry.item) : null;
     final limits = _getLimit(isMusic: entry.item.isHeard);
+    // What is known of the title is nearly always still true, so both questions go out together.
+    unawaited(
+      limits.then((limit) {
+        if (attempt == _attempt) {
+          _askHowToPlay(entry.item, limit: limit, tracks: tracks, previous: previous);
+        }
+      }),
+    );
     try {
-      final found = await _library.getItem(entry.item.id!);
+      final found = await _titles.take(_describe(entry.item), () => _library.getItem(entry.item.id!));
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
       final item = found.type == BaseItemKind.recording
           ? BaseItemDto({...found.json, 'Name': ?entry.item.name})
@@ -854,10 +911,12 @@ class QueuePlayer {
     others: _person.otherSubtitleLanguages.map((language) => language.value),
   );
 
-  Future<List<BaseItemDto>>? _getIntros(BaseItemDto item) {
+  Future<List<BaseItemDto>>? _getIntros(BaseItemDto item) =>
+      _hasIntros(item) ? _leadingUp.take(item.id!, () => _extras.getIntros(item.id!)) : null;
+
+  bool _hasIntros(BaseItemDto item) {
     final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted;
-    final canHaveIntros = item.type == BaseItemKind.movie || item.type == BaseItemKind.episode;
-    return isWanted && canHaveIntros ? _extras.getIntros(item.id!) : null;
+    return isWanted && (item.type == BaseItemKind.movie || item.type == BaseItemKind.episode);
   }
 
   Future<void> _playIntros(List<BaseItemDto> intros, {required TrackChoice tracks}) {
@@ -962,9 +1021,19 @@ class QueuePlayer {
       next: _findNextOffer(playing),
       isShared: director != null,
     );
+    final isNextNews = found is NextOffer && offer.value is! NextOffer;
     offer.value = found;
+    if (isNextNews) {
+      _prepareNext();
+    }
     if (skipped != null) {
       unawaited(_pass(skipped));
+    }
+  }
+
+  void _prepareNext() {
+    if (queue.state.value.next case final QueueEntry next) {
+      unawaited(_prepare(next.item, previous: playback.state.value));
     }
   }
 
@@ -1074,6 +1143,7 @@ class QueuePlayer {
       secondsLeft: isAutomatic ? _countdown.inSeconds : null,
       isAskingToGoOn: _profile.isAutoplayOn.value && !isAutomatic,
     );
+    _prepareNext();
   }
 
   /// Episodes are worth a pause. Songs, and the parts of one film, run on.

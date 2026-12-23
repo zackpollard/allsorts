@@ -628,6 +628,7 @@ Map<String, Object?> newFilm(int number, {Map<String, Object?> extra = const {}}
   'MediaSources': [
     {
       'Id': 'source$number',
+      'Protocol': 'File',
       'Container': 'mkv',
       'RunTimeTicks': const Duration(minutes: 90).inTicks,
       'SupportsDirectPlay': true,

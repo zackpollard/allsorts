@@ -464,6 +464,7 @@ class Session {
           client: client,
           capabilities: _services.platform.capabilities,
           device: _services.preferences,
+          now: _services.clock.steadyNow,
         ),
         reporter: PlaybackReporter(
           client: client,

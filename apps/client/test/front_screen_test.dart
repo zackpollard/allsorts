@@ -27,7 +27,7 @@ void main() {
     await ctx.press([select]);
 
     expect(find.text('Dinner is ready'), findsNothing);
-    expect(ctx.server.to('/Items/m1/PlaybackInfo'), isEmpty);
+    expect(ctx.platform.player.sessions, isEmpty);
     expect(ctx.isHighlighted('Resume') || ctx.isHighlighted('Play'), isTrue);
     await ctx.finish();
   });

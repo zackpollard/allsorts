@@ -139,6 +139,9 @@ const lastReportLimit = Duration(seconds: 3);
 /// How long someone waits for the server to open what they want to watch. It may examine a channel for longer.
 const openingLimit = Duration(minutes: 3);
 
+/// How long an answer is good that was asked for before anyone needed it. Someone reads about a film before they play it.
+const earlyAnswerLifetime = Duration(minutes: 2);
+
 /// How long the next channel waits for the server to be done with the last one.
 const tunerReturnLimit = Duration(seconds: 3);
 

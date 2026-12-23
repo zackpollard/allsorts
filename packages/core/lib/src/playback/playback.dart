@@ -352,6 +352,35 @@ class Playback {
     await _open();
   }
 
+  /// Asks the server now what [start] will ask it. Only about files, because anything else the server may open just to
+  /// have a look at it, such as a stream from elsewhere or a tuner.
+  void askBeforehand(
+    BaseItemDto item, {
+    TrackChoice tracks = const TrackChoice(),
+    int? maxBitrate,
+    int? measuredBitrate,
+  }) {
+    final source = _findSource(item, tracks);
+    if (source == null || ![source, ...item.mediaSources].every(_isVideoFile)) {
+      return;
+    }
+
+    _planner.askBeforehand(
+      _mapRequest(
+        _mapStart(item, source, tracks, maxBitrate: maxBitrate),
+        maxBitrate: maxBitrate ?? measuredBitrate ?? qualitySteps.first,
+        delivery: _findDelivery(item, source, look: _expectLook(source)),
+      ),
+    );
+  }
+
+  bool _isVideoFile(MediaSourceInfo source) =>
+      source.protocol == MediaProtocol.file &&
+      source.videoStream != null &&
+      !(source.isRemote ?? false) &&
+      !(source.requiresOpening ?? false) &&
+      !(source.isInfiniteStream ?? false);
+
   MediaSourceInfo? _findSource(BaseItemDto item, TrackChoice tracks) =>
       item.mediaSources.where((source) => source.id == tracks.sourceId).firstOrNull ??
       findOwnVersion(item) ??
@@ -383,21 +412,29 @@ class Playback {
 
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
 
-  /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
   Delivery _firstDelivery(BaseItemDto? item, MediaSourceInfo? source) {
     if (_wanted case final Delivery wanted) {
       return wanted;
     }
 
-    if (_look == _HdrLook.unknown && (_ranges?.isPale(source) ?? false)) {
-      _look = _keptPale.contains(source?.id) ? _HdrLook.accepted : _HdrLook.converted;
+    if (_look == _HdrLook.unknown) {
+      _look = _expectLook(source);
     }
-    if (_look == _HdrLook.converted) {
-      return Delivery.converted;
-    }
-
-    return item?.type == BaseItemKind.tvChannel ? Delivery.repackaged : _refused?.find(source) ?? Delivery.original;
+    return _findDelivery(item, source, look: _look);
   }
+
+  /// What is known before the video was ever on.
+  _HdrLook _expectLook(MediaSourceInfo? source) => switch (_ranges?.isPale(source) ?? false) {
+    false => _HdrLook.unknown,
+    true => _keptPale.contains(source?.id) ? _HdrLook.accepted : _HdrLook.converted,
+  };
+
+  /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
+  Delivery _findDelivery(BaseItemDto? item, MediaSourceInfo? source, {required _HdrLook look}) => switch (item?.type) {
+    _ when look == _HdrLook.converted => Delivery.converted,
+    BaseItemKind.tvChannel => Delivery.repackaged,
+    _ => _refused?.find(source) ?? Delivery.original,
+  };
 
   Future<void> play() async {
     _isPauseWanted = false;
