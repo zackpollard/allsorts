@@ -340,7 +340,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         spacing: 60,
         children: [
           Cover(item: _song, size: 430 - missing),
-          SizedBox(width: 560, child: title),
+          Flexible(child: SizedBox(width: 560, child: title)),
         ],
       );
     }

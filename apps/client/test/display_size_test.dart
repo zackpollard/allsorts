@@ -98,6 +98,16 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('a song without words fits beside its cover in the size ${size.name}', (tester) async {
+      final ctx = await _start(tester, size, MusicServer(songs: 1).all());
+
+      // What does not fit would fail the test by itself.
+      await ctx.playSongs(1);
+
+      expect(find.text('Song 1'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('a song that plays fits beside its words in the size ${size.name}', (tester) async {
       final ctx = await _start(
         tester,
@@ -115,7 +125,6 @@ void main() {
         ).all(),
       );
 
-      // What does not fit would fail the test by itself.
       await ctx.playSongs(1);
 
       expect(find.text('Out on the water'), findsOneWidget);
