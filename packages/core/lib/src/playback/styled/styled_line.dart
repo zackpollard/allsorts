@@ -421,7 +421,6 @@ class _Compiler {
   int _codes = 0;
   int _letters = 0;
 
-  static final _opening = RegExp(r'(?<!\\)\{');
   static final _openCodes = RegExp(r'(?<!\\)\{\\');
   static final _escape = RegExp(r'\\[Nnh{}]|\t');
 
@@ -430,7 +429,7 @@ class _Compiler {
     final text = _line.event.text;
     var at = 0;
     while (true) {
-      final open = text.indexOf(_opening, at);
+      final open = _findOpening(text, at);
       final close = open < 0 ? -1 : text.indexOf('}', open);
       // Codes that the end of a cut line is missing of are still no text.
       final start = open < 0 || close >= 0 ? open : text.indexOf(_openCodes, open);
@@ -447,6 +446,15 @@ class _Compiler {
       at = close < 0 ? text.length : close + 1;
     }
     _write(text.substring(at));
+  }
+
+  /// Shapes may be far longer than any text, so this has to be quick.
+  static int _findOpening(String text, int from) {
+    var at = text.indexOf('{', from);
+    while (at > 0 && text[at - 1] == r'\') {
+      at = text.indexOf('{', at + 1);
+    }
+    return at;
   }
 
   void _write(String text) {
@@ -551,8 +559,13 @@ class _Compiler {
     ...['u', 'pbo', 'p', 'q', 'fe'],
   ];
 
+  static final _namesByLetter = {
+    for (final letter in {for (final name in _names) name[0]})
+      letter: [..._names.where((name) => name.startsWith(letter))],
+  };
+
   _Code? _compile(String code, List<String> bracketed, {required bool isNested}) {
-    final name = _names.where(code.startsWith).firstOrNull;
+    final name = code.isEmpty ? null : _namesByLetter[code[0]]?.where(code.startsWith).firstOrNull;
     if (name == null) {
       return null;
     }
