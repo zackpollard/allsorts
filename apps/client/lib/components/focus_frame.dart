@@ -18,14 +18,12 @@ class FocusFrame extends StatelessWidget {
     curve: Curves.easeOut,
     child: DecoratedBox(
       position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: isFocused ? Palette.focus : const Color(0x00FFFFFF),
-          width: 3,
-          strokeAlign: BorderSide.strokeAlignOutside,
-        ),
-      ),
+      decoration: isFocused
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: Palette.focus, width: 3, strokeAlign: BorderSide.strokeAlignOutside),
+            )
+          : const BoxDecoration(),
       child: child,
     ),
   );
