@@ -26,4 +26,9 @@ if grep -rlaE "/$person/|$root|$FLUTTER_TIZEN_ROOT|192\.168\.[0-9]+\.[0-9]+" "$f
   echo "The files above name this PC or its network"
   exit 1
 fi
+# The package has what it always had, and nothing that is meant for another device.
+if ! diff "$folder/code/tool/toolchain/package.txt" <(cd "$folder/opened" && find . -type f -printf '%P\n' | LC_ALL=C sort); then
+  echo "The files above are missing in the package (<) or new (>). tool/toolchain/package.txt says what belongs in there"
+  exit 1
+fi
 sha256sum "$package"
