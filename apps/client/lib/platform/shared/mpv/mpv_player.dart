@@ -144,7 +144,7 @@ class MpvPlayer implements VideoPlayer {
         _file = number;
         _words = 0;
       case MpvSaid(:final part, :final text, :final isError):
-        _session?._lastWord = isError ? text : _session?._lastWord;
+        _session?._hear(text, isError: isError);
         if (++_words <= _mostWords) {
           _logger.debug(withoutSecrets('mpv, $part: $text'));
         }
@@ -170,7 +170,13 @@ class MpvSession implements PlayerSession {
     _ready.future.ignore();
   }
 
-  static const _watched = ['video-params', 'vid', 'seekable', 'cache-speed'];
+  static const _watched = ['video-params', 'vid', 'seekable', 'cache-speed', 'demuxer-cache-time', 'duration'];
+
+  /// What FFmpeg begins with when it is about the way to the server, and not about what is in the file.
+  static final _aboutConnection = RegExp('(https?|tcp|tls|hls): ');
+
+  /// How much less than its length a file can have and still be all there.
+  static const _missingAtEnd = Duration(seconds: 2);
 
   /// Longer than anyone waits for a jump. Whoever asked for it knows better when to give up.
   static const _seekTimeout = Duration(seconds: 45);
@@ -213,6 +219,11 @@ class MpvSession implements PlayerSession {
 
   Map<String, Object?>? _picture;
   String? _lastWord;
+
+  /// Whether anything was wrong with the connection, how far the file came in, and how long it is.
+  bool _hadTrouble = false;
+  Duration? _loaded;
+  Duration? _length;
 
   /// Bytes a second, since when, and what came in before.
   double _speed = 0;
@@ -322,10 +333,8 @@ class MpvSession implements PlayerSession {
   }
 
   @override
-  Future<Duration> getPosition() async {
-    final seconds = double.tryParse(await _run(() => _mpv.get('time-pos')) ?? '');
-    return seconds == null ? _position : _position = _toDuration(seconds);
-  }
+  Future<Duration> getPosition() async =>
+      _position = _readDuration(await _run(() => _mpv.get('time-pos'))) ?? _position;
 
   /// The app's own picture has no HDR, so mpv makes ordinary colours of it.
   @override
@@ -342,8 +351,8 @@ class MpvSession implements PlayerSession {
 
   @override
   Future<Arrival> getArrival() async {
-    final buffered = double.tryParse(await _run(() => _mpv.get('demuxer-cache-duration')) ?? '');
-    return (received: _received.round(), buffered: buffered == null ? null : _toDuration(buffered));
+    final buffered = _readDuration(await _run(() => _mpv.get('demuxer-cache-duration')));
+    return (received: _received.round(), buffered: buffered);
   }
 
   /// mpv says how fast it comes in, and not how much that is.
@@ -382,7 +391,7 @@ class MpvSession implements PlayerSession {
         }
         _showPicture();
       case MpvEnded(end: MpvEnd.reached):
-        _onOver();
+        _isBrokenOff ? _fail('The connection broke off', isRefusal: false) : _onOver();
       case MpvEnded(end: MpvEnd.failed, :final problem):
         _fail([problem, ?_lastWord].join(': '), isRefusal: problem?.isAboutFile ?? false);
       case MpvEnded(end: MpvEnd.redirected):
@@ -398,8 +407,24 @@ class MpvSession implements PlayerSession {
         _receivedBefore = _received;
         _speedAge.reset();
         _speed = double.tryParse(value ?? '') ?? 0;
+      case MpvChanged(name: 'demuxer-cache-time', :final value):
+        _loaded = _readDuration(value);
+      case MpvChanged(name: 'duration', :final value):
+        _length = _readDuration(value);
       case _:
     }
+  }
+
+  void _hear(String text, {required bool isError}) {
+    _lastWord = isError ? text : _lastWord;
+    _hadTrouble |= text.startsWith(_aboutConnection);
+  }
+
+  /// mpv takes what came before the connection broke off for all there is. A file that is shorter than it says proves
+  /// nothing by itself, because some are wrong about that.
+  bool get _isBrokenOff {
+    final (loaded, length) = (_loaded, _length);
+    return _hadTrouble && (loaded == null || length == null || loaded < length - _missingAtEnd);
   }
 
   /// A jump to the very end ends there, without another picture. Nobody hears of an end before it is told to play.
@@ -481,6 +506,8 @@ class MpvSession implements PlayerSession {
 
   static String _toSeconds(Duration time) => '${time.inMicroseconds / Duration.microsecondsPerSecond}';
 
-  static Duration _toDuration(double seconds) =>
-      Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round());
+  static Duration? _readDuration(String? seconds) => switch (double.tryParse(seconds ?? '')) {
+    final double seconds => Duration(microseconds: (seconds * Duration.microsecondsPerSecond).round()),
+    null => null,
+  };
 }

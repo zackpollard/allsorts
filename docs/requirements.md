@@ -1045,9 +1045,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Nothing else has to be installed, no player and no codecs. The licences of what comes with the app are in About.
 - HDR is shown in normal brightness for now, in the right colours. The playback information says so for a video in HDR, and only then.
 - Nothing pauses by itself, whatever other programs do.
+- What breaks off shortly before its end is not taken for watched, and the next one does not start. It goes on from there as soon as the server answers.
 - A computer without an output for sound plays films all the same.
 
-**Check:** on a computer without mpv or VLC, play a film with DTS, one in 4K and HDR, a channel and a song. Compare the colours of the film in HDR with a TV. Open the playback information, and see what decodes. Resize the window, fill the screen, put the window away and bring it back while a film plays: the sound never stops. Pull out the network cable in the middle, and put it back.
+**Check:** on a computer without mpv or VLC, play a film with DTS, one in 4K and HDR, a channel and a song. Compare the colours of the film in HDR with a TV. Open the playback information, and see what decodes. Resize the window, fill the screen, put the window away and bring it back while a film plays: the sound never stops. Pull out the network cable in the middle, and put it back. Do the same half a minute before the end of an episode and of a song, before the rest has come in.
 
 ### DSK-12: the habits of a Mac
 

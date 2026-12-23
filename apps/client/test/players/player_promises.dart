@@ -210,12 +210,22 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
       expect(await ending.timeout(limit), isA<PlayerEnded>());
     });
 
-    test('does not wait for ever for what does not come any more', () async {
-      final session = await open(VideoServer.cut);
+    test('does not take a connection that broke off for the end', () async {
+      final session = await open(VideoServer.cut, start: const Duration(seconds: 8));
+      await session.setSpeed(2);
       final ending = session.events.first;
       await session.play();
 
-      expect(await ending.timeout(const Duration(seconds: 20)), anyOf(isA<PlayerFailed>(), isA<PlayerEnded>()));
+      expect(await ending.timeout(const Duration(seconds: 20)), isA<PlayerFailed>());
+    });
+
+    test('goes on to the end when the connection comes back', () async {
+      final session = await open(VideoServer.interrupted, start: const Duration(seconds: 8));
+      await session.setSpeed(2);
+      final ending = session.events.first;
+      await session.play();
+
+      expect(await ending.timeout(const Duration(seconds: 20)), isA<PlayerEnded>());
     });
 
     test('plays a song', () async {

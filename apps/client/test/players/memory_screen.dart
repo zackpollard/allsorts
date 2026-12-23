@@ -14,7 +14,7 @@ final class _Parameter extends Struct {
 class MemoryScreen implements MpvScreen {
   MemoryScreen(String library) : _library = DynamicLibrary.open(library);
 
-  /// The names that `third_party/mpv/mpv/render.h` has for them, without what they all begin with.
+  /// Kinds of parameters, as `third_party/mpv/mpv/render.h` numbers them.
   static const _apiType = 1, _size = 17, _format = 18, _stride = 19, _pointer = 20;
 
   static const _bytesOfPoint = 4;
