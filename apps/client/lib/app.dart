@@ -55,9 +55,8 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _enter();
     final accounts = widget.services.accounts;
     _stops = [accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
-    final isAway = widget.services.platform.whileHidden != WhileHidden.everything;
     _visibility = AppLifecycleListener(
-      onHide: isAway ? () => accounts.leave(Absence.outOfSight) : null,
+      onHide: _onHide,
       onShow: () => accounts
         ..lookAround()
         ..comeBack(Absence.outOfSight),
@@ -75,6 +74,13 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     }
     _stopReading?.call();
     super.dispose();
+  }
+
+  /// Behind another window it still counts as in sight.
+  void _onHide() {
+    if (widget.services.platform.whileHidden != WhileHidden.everything) {
+      widget.services.accounts.leave(Absence.outOfSight);
+    }
   }
 
   Future<void> _changePerson() async {
