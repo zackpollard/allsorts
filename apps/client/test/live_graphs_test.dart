@@ -100,7 +100,7 @@ void main() {
       final session = ctx.platform.player.sessions.last;
       session
         ..position += isMoving ? liveStatsRefresh : Duration.zero
-        ..arrival = (
+        ..arrival = Arrival(
           received: bytes == null ? null : (session.arrival.received ?? 0) + bytes,
           buffered: buffered == null ? null : Duration(milliseconds: (buffered * 1000).round()),
         );

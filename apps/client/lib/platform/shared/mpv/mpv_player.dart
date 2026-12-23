@@ -352,7 +352,7 @@ class MpvSession implements PlayerSession {
   @override
   Future<Arrival> getArrival() async {
     final buffered = _readDuration(await _ask('demuxer-cache-duration'));
-    return (received: _received.round(), buffered: buffered);
+    return Arrival(received: _received.round(), buffered: buffered);
   }
 
   /// mpv says how fast it comes in, and not how much that is.

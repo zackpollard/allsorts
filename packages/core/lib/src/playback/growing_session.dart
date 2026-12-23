@@ -311,7 +311,7 @@ class GrowingSession implements PlayerSession {
   Future<PictureWork?> getPictureWork() async => _inner?.getPictureWork();
 
   @override
-  Future<Arrival> getArrival() async => await _inner?.getArrival() ?? unknownArrival;
+  Future<Arrival> getArrival() async => await _inner?.getArrival() ?? const Arrival();
 
   @override
   Future<void> setVolume(double volume) async {

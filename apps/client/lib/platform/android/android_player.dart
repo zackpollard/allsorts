@@ -197,12 +197,12 @@ class AndroidPlayerSession implements PlayerSession {
 
   @override
   Future<Arrival> getArrival() async => switch (await _describe()) {
-    {'received': final int received, 'buffered': final int buffered} => (
+    {'received': final int received, 'buffered': final int buffered} => Arrival(
       // Android says so where it does not count.
       received: received < 0 ? null : received,
       buffered: Duration(milliseconds: buffered),
     ),
-    _ => unknownArrival,
+    _ => const Arrival(),
   };
 
   @override

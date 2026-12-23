@@ -436,7 +436,7 @@ void main() {
 
     for (var second = 0; second < stallLimit.inSeconds; second++) {
       expect(ctx.player.sessions, hasLength(1));
-      ctx.player.current.arrival = (received: second * qualitySteps.last ~/ 10, buffered: null);
+      ctx.player.current.arrival = Arrival(received: second * qualitySteps.last ~/ 10);
       await ctx.advance(at(1), isMoving: false);
     }
 
@@ -454,7 +454,7 @@ void main() {
         await ctx.advance(at(20));
         for (var second = 0; second < 6; second++) {
           final received = ctx.player.current.arrival.received ?? 0;
-          ctx.player.current.arrival = (received: received + 500000, buffered: null);
+          ctx.player.current.arrival = Arrival(received: received + 500000);
           await ctx.advance(at(1), isMoving: false);
         }
         await ctx.advance(at(1));

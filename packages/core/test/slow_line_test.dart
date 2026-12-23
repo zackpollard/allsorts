@@ -18,7 +18,7 @@ void main() {
       for (final rate in rates) {
         for (var half = 0; half < 2; half++) {
           final received = ctx.player.current.arrival.received ?? 0;
-          ctx.player.current.arrival = (received: received + (rate * 1000000 / 8 / 2).ceil(), buffered: null);
+          ctx.player.current.arrival = Arrival(received: received + (rate * 1000000 / 8 / 2).ceil());
           await ctx.advance(_moment, isMoving: false);
         }
       }
@@ -115,7 +115,7 @@ void main() {
 
       for (var second = 0; second < 6; second++) {
         final received = ctx.player.current.arrival.received ?? 0;
-        ctx.player.current.arrival = (received: received + 2000000, buffered: null);
+        ctx.player.current.arrival = Arrival(received: received + 2000000);
         for (var look = 0; look < 4; look++) {
           await ctx.advance(_moment ~/ 2, isMoving: false);
         }

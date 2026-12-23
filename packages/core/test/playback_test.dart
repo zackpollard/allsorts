@@ -29,7 +29,7 @@ class FakeSession implements PlayerSession {
   final log = <String>[];
   final _events = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
-  Arrival arrival = unknownArrival;
+  Arrival arrival = const Arrival();
   Completer<void>? holdSeek;
   Completer<Duration>? holdPosition;
   Completer<void>? holdClose;
@@ -1461,7 +1461,7 @@ void main() {
         Future<void> wait(TestContext ctx, Duration time, {required num rate}) async {
           for (var second = 0; second < time.inSeconds; second++) {
             final received = ctx.player.current.arrival.received ?? 0;
-            ctx.player.current.arrival = (received: received + (rate * lineOverhead / 8).ceil(), buffered: null);
+            ctx.player.current.arrival = Arrival(received: received + (rate * lineOverhead / 8).ceil());
             await ctx.advance(const Duration(seconds: 1), isMoving: false);
           }
         }

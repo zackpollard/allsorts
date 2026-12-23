@@ -109,7 +109,7 @@ class FakeSession implements PlayerSession {
   final log = <String>[];
   final sink = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
-  Arrival arrival = unknownArrival;
+  Arrival arrival = const Arrival();
   ShownRange? shown;
   PictureWork? work;
   bool canSetSpeed = true;

@@ -130,7 +130,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 ### LTV-7: see why a channel stops
 
-- The playback information of a channel or a running recording shows what it shows of every video, see PLY-14, and between the two how far the picture is behind live.
+- The playback information of a channel or a running recording shows what it shows of every video, see PLY-15, and between the two how far the picture is behind live.
 - "Behind live" goes from the picture to the newest there is on the server. For a healthy channel it stays the same. It shrinks when the channel reaches the server too slowly. When only the way from the server to the device is too slow, the buffer shrinks alone.
 - The newest there is on the server is the end of the last piece in its list, plus the time since that piece came. A piece came when it was due, as long after the one before as it is itself, unless the list shows otherwise. The list is read every 2 seconds.
 - The server never shortens that list. Reading all of it every 2 seconds takes more than 1 Mbps after three hours, from the very line that is looked at. So the client reads only what is new, with a `Range` from its last entry on, out of the file behind the list. For the piece `hls/<id>/<id>7.ts` that is `hls/<id>/<id>.m3u8`. It reads all of the list only where that does not work, or where the answer does not begin with that entry.

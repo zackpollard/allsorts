@@ -244,7 +244,8 @@ void main() {
     test('knows what came in, unless Android does not count', () async {
       final session = await open();
       media3.answers['describe'] = () => {'received': 5000, 'buffered': 1200};
-      expect(await session.getArrival(), (received: 5000, buffered: const Duration(milliseconds: 1200)));
+      final arrival = await session.getArrival();
+      expect((arrival.received, arrival.buffered), (5000, const Duration(milliseconds: 1200)));
 
       media3.answers['describe'] = () => {'received': -1, 'buffered': 1200};
       expect((await session.getArrival()).received, isNull);
@@ -254,7 +255,8 @@ void main() {
       final session = await open();
       await session.close();
 
-      expect(await session.getArrival(), unknownArrival);
+      final arrival = await session.getArrival();
+      expect((arrival.received, arrival.buffered), (null, null));
       expect(await session.getShownRange(), isNull);
       expect(await session.getPictureWork(), isNull);
     });

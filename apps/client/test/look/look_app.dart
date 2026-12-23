@@ -207,7 +207,7 @@ class _ClockSession extends FakeSession {
   @override
   Future<Arrival> getArrival() async {
     final left = _loaded - await getPosition();
-    return (received: _received, buffered: left.isNegative ? Duration.zero : left);
+    return Arrival(received: _received, buffered: left.isNegative ? Duration.zero : left);
   }
 
   @override

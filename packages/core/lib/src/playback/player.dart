@@ -84,12 +84,15 @@ class PlaybackVolume {
 }
 
 /// How a video comes in, as far as the device can say.
-///
-/// [received] counts the bytes that came in over the network, from anywhere on, and only grows. [buffered] is how
-/// much video waits to be shown.
-typedef Arrival = ({int? received, Duration? buffered});
+class Arrival {
+  const Arrival({this.received, this.buffered});
 
-const Arrival unknownArrival = (received: null, buffered: null);
+  /// Counts the bytes that came in over the network, from anywhere on, and only grows.
+  final int? received;
+
+  /// How much video waits to be shown.
+  final Duration? buffered;
+}
 
 /// Plays one stream. Closing it at any time makes calls still waiting on it fail, but for [getShownRange],
 /// [getPictureWork] and [getArrival]: those never fail, and may have nothing to tell.

@@ -397,10 +397,10 @@ void main() {
       test('is made in the file after all when the picture never moves on a good line', () async {
         final ctx = TestContext(container: 'ts');
         await ctx.sut.start(ctx.item, from: _minute);
-        ctx.player.current.arrival = (received: 0, buffered: null);
+        ctx.player.current.arrival = Arrival(received: 0);
         await ctx.advance(const Duration(seconds: 1), isMoving: false);
 
-        ctx.player.current.arrival = (received: 100000000, buffered: null);
+        ctx.player.current.arrival = Arrival(received: 100000000);
         await ctx.advance(stallLimit, isMoving: false);
 
         expect(ctx.player.current.isConverted, isFalse);
@@ -411,7 +411,7 @@ void main() {
         final ctx = TestContext(container: 'ts');
         await ctx.sut.start(ctx.item, from: _minute);
         for (var second = 0; second <= stallLimit.inSeconds; second++) {
-          ctx.player.current.arrival = (received: second * 100000, buffered: null);
+          ctx.player.current.arrival = Arrival(received: second * 100000);
           await ctx.advance(const Duration(seconds: 1), isMoving: false);
         }
 
@@ -609,12 +609,12 @@ void main() {
 
       Future<TestContext> freeze({required int? received, Duration moved = Duration.zero}) async {
         final ctx = await play();
-        ctx.player.current.arrival = (received: received == null ? null : 0, buffered: null);
+        ctx.player.current.arrival = Arrival(received: received == null ? null : 0);
         await ctx.sut.seekTo(_minute * 10);
         if (moved > Duration.zero) {
           await ctx.advance(moved);
         }
-        ctx.player.current.arrival = (received: received, buffered: null);
+        ctx.player.current.arrival = Arrival(received: received);
         await ctx.advance(stallLimit, isMoving: false);
         return ctx;
       }
@@ -630,7 +630,7 @@ void main() {
       test('is made in a repackaged one when the picture moved for less time than the jump took', () async {
         final ctx = await play();
         ctx.player.current
-          ..arrival = (received: 0, buffered: null)
+          ..arrival = Arrival(received: 0)
           ..onSeek = () => ctx.now = ctx.now.add(const Duration(milliseconds: 900));
         await ctx.sut.seekTo(_minute * 10);
         ctx.player.current.position += const Duration(milliseconds: 40);

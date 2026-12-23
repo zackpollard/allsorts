@@ -71,7 +71,7 @@ class _Context {
       relay.seconds = [...relay.seconds, pieceLength];
     }
     if (bytes != null) {
-      arrival = (received: (arrival.received ?? 0) + bytes, buffered: arrival.buffered);
+      arrival = Arrival(received: (arrival.received ?? 0) + bytes, buffered: arrival.buffered);
     }
     await measure();
   }
@@ -124,7 +124,7 @@ void main() {
     test('counts what came in up to the moment the player answers, however long that takes', () async {
       final ctx = _Context();
       await ctx.start();
-      ctx.arrival = (received: 1000000, buffered: null);
+      ctx.arrival = Arrival(received: 1000000);
       await ctx.look();
       final hold = ctx.player.current.holdPosition = Completer();
 
@@ -132,7 +132,7 @@ void main() {
       await pumpEventQueue();
       ctx
         ..now = ctx.now.add(const Duration(seconds: 2))
-        ..arrival = (received: 3000000, buffered: null);
+        ..arrival = Arrival(received: 3000000);
       hold.complete(Duration.zero);
       await look;
 
@@ -143,7 +143,7 @@ void main() {
       final ctx = _Context();
       await ctx.start();
       await ctx.look();
-      ctx.arrival = (received: 1, buffered: const Duration(seconds: 8));
+      ctx.arrival = Arrival(received: 1, buffered: const Duration(seconds: 8));
       ctx.view = (videoId: 'c1', session: _GoneSession(), jumps: 0);
 
       await ctx.look();
@@ -194,7 +194,7 @@ void main() {
       ('a jump', (ctx) => ctx.view = (videoId: 'c1', session: ctx.session, jumps: 1)),
       ('a player that was opened again', (ctx) => ctx.view = (videoId: 'c1', session: _OtherSession(ctx), jumps: 0)),
       ('going to another channel', (ctx) => ctx.view = (videoId: 'c2', session: ctx.session, jumps: 0)),
-      ('a player that counts from the beginning', (ctx) => ctx.arrival = (received: 0, buffered: null)),
+      ('a player that counts from the beginning', (ctx) => ctx.arrival = Arrival(received: 0)),
     ]) {
       test('starts afresh after $name, without a leap', () async {
         final ctx = _Context();
@@ -299,7 +299,7 @@ void main() {
       await ctx.start();
       await ctx.lookFor(20, bytes: 2500000);
       ctx.now = ctx.now.add(const Duration(seconds: 30));
-      ctx.arrival = (received: ctx.arrival.received! + 50000000, buffered: null);
+      ctx.arrival = Arrival(received: ctx.arrival.received! + 50000000);
 
       await ctx.look(bytes: 0);
       expect((ctx.last.incoming, ctx.last.averageIncoming), (null, null));
@@ -481,7 +481,7 @@ void main() {
     Future<void> watch(_Context ctx, {Duration? buffered}) async {
       ctx.relay.sizes.addAll({for (var i = 0; i < 10; i++) 'x$i.ts': pieceBytes});
       await ctx.start();
-      ctx.arrival = (received: 0, buffered: buffered);
+      ctx.arrival = Arrival(received: 0, buffered: buffered);
       for (var second = 1; second <= 12; second++) {
         await ctx.look(bytes: second % 3 == 0 ? pieceBytes : 0);
       }
@@ -585,7 +585,7 @@ void main() {
     });
 
     Future<void> look(playback.TestContext ctx, {int received = 0, Duration? buffered}) async {
-      ctx.player.current.arrival = (received: received, buffered: buffered);
+      ctx.player.current.arrival = Arrival(received: received, buffered: buffered);
       await ctx.advance(liveStatsRefresh);
       await ctx.sut.liveStats.measure();
       await ctx.settle();

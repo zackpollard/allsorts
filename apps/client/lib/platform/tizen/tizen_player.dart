@@ -235,9 +235,9 @@ class TizenPlayerSession implements PlayerSession {
   @override
   Future<Arrival> getArrival() async {
     try {
-      return (received: countReceived(await File('/proc/net/dev').readAsString()), buffered: null);
+      return Arrival(received: countReceived(await File('/proc/net/dev').readAsString()));
     } on FileSystemException {
-      return unknownArrival;
+      return const Arrival();
     }
   }
 
