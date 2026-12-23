@@ -44,21 +44,23 @@ class PersonScreen extends StatelessWidget {
         builder: (context, person) => LoadView(
           reloadOn: revision,
           load: () => session.people.getWork(personId),
-          placeholder: PersonView(
-            person: person,
-            work: const [],
-            instead: (node) => LoadingPanel(focusNode: node),
-          ),
-          onFailure: (_, error, retry) => PersonView(
-            person: person,
-            work: const [],
+          placeholder: _page(person, instead: (node) => LoadingPanel(focusNode: node)),
+          onFailure: (_, error, retry) => _page(
+            person,
             instead: (node) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
           ),
-          builder: (_, work) => PersonView(person: person, work: work),
+          builder: (_, work) => _page(person, work: work),
         ),
       ),
     );
   }
+
+  /// The same while their work is loading and after it, so that the remote stays where it is.
+  Widget _page(BaseItemDto person, {List<Work>? work, Widget Function(FocusNode node)? instead}) => MissingAround(
+    item: person,
+    isReady: work != null,
+    builder: (_, missing) => PersonView(person: person, work: work ?? const [], missing: missing, instead: instead),
+  );
 }
 
 class PersonView extends StatelessWidget {

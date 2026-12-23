@@ -27,6 +27,7 @@ import 'details/season_episodes.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
+import 'requests/missing_around.dart';
 import 'requests/more_to_ask.dart';
 import 'track_options.dart';
 
@@ -463,7 +464,7 @@ class _DetailsViewState extends State<_DetailsView> {
 
   void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
 
-  List<Section> _sections({required RowAction? moreSeasons}) {
+  List<Section> _sections({required RowAction? moreSeasons, required List<BaseItemDto> missing}) {
     final castAndCrew = _item.castAndCrew;
     final guests = _item.guestStars;
     return [
@@ -525,6 +526,7 @@ class _DetailsViewState extends State<_DetailsView> {
       if (_related.similar.isNotEmpty)
         itemSection(context, id: 'similar', title: t('more_like_this'), items: _related.similar),
       ?exploreSection(context, _item),
+      if (missing.isNotEmpty) missingSection(context, missing),
     ];
   }
 
@@ -543,19 +545,23 @@ class _DetailsViewState extends State<_DetailsView> {
   }
 
   @override
-  Widget build(BuildContext context) => MoreToAsk(
+  Widget build(BuildContext context) => MissingAround(
     item: _item,
     isReady: _hasRelated,
-    about: [for (final season in _related.seasons) season.id].join(' '),
-    builder: (_, {seasons, required actions}) => DetailsPage(
-      backdrop: _item.backdrop ?? _item.wide,
-      theme: _item,
-      heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
-      canOpenHeading: hasAbout(_item),
-      onPlay: _onPlayKey,
-      actions: _actions(special: actions),
-      choices: _choices(),
-      sections: _sections(moreSeasons: seasons),
+    builder: (_, missing) => MoreToAsk(
+      item: _item,
+      isReady: _hasRelated,
+      about: [for (final season in _related.seasons) season.id].join(' '),
+      builder: (_, {seasons, required actions}) => DetailsPage(
+        backdrop: _item.backdrop ?? _item.wide,
+        theme: _item,
+        heading: (node) => DetailsHeading(item: _item, version: _version, focusNode: node),
+        canOpenHeading: hasAbout(_item),
+        onPlay: _onPlayKey,
+        actions: _actions(special: actions),
+        choices: _choices(),
+        sections: _sections(moreSeasons: seasons, missing: missing),
+      ),
     ),
   );
 }

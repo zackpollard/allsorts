@@ -584,6 +584,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** request two seasons of a series that has five, with three left. Add another before it is approved, and see one request. Open a series of which the library has two seasons.
 
+### REQ-10: from what is there to what is not
+
+- The pages of films, series, people and collections end with a row "Not in your library". For a film it has the rest of its collection and then what is similar, for a series what is similar, for a person what else they are in, for a collection the films it lacks. It has 20 titles at most, and none that are there, partly there or blocked.
+- It is asked for when everything else on the page is there. When it cannot be had or is empty, it is left out without a word, and it goes when this person is no longer connected.
+
+**Check:** open a film of a collection that is not complete, and an actor. Stop Seerr and open them again: everything else is as it was.
+
 ### REQ-11: pictures
 
 - They come through Seerr whenever it hands them on, so that a TV without internet has them and nobody outside learns what is looked at. Only otherwise do they come from the picture service on the internet, and the settings tell whoever runs the server how to change that.

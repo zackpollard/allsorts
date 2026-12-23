@@ -20,6 +20,7 @@ import '../attempt.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../requests/missing_around.dart';
 import 'about_page.dart';
 import 'details_heading.dart';
 import 'details_page.dart';
@@ -43,19 +44,26 @@ class CollectionScreen extends StatelessWidget {
             session.library.getItem(collectionId),
             session.collections.getContents(collectionId),
           ]);
-          return _CollectionView(collection: collection, contents: contents);
+          return (collection: collection, contents: contents);
         },
-        builder: (context, view) => view,
+        builder: (_, loaded) => MissingAround(
+          item: loaded.collection,
+          builder: (_, missing) =>
+              _CollectionView(collection: loaded.collection, contents: loaded.contents, missing: missing),
+        ),
       ),
     );
   }
 }
 
 class _CollectionView extends StatelessWidget {
-  const _CollectionView({required this.collection, required this.contents});
+  const _CollectionView({required this.collection, required this.contents, required this.missing});
 
   final BaseItemDto collection;
   final CollectionContents contents;
+
+  /// What belongs to it that the library does not have.
+  final List<BaseItemDto> missing;
 
   /// The grid itself says why when a long one does not come.
   bool get _isEmpty => switch (contents.list) {
@@ -126,6 +134,7 @@ class _CollectionView extends StatelessWidget {
             special: (item) => _special(context, item),
           ),
         if (contents.list case final PagedList<BaseItemDto> list) _grid(context, list),
+        if (missing.isNotEmpty) missingSection(context, missing),
       ],
     );
   }
