@@ -2,7 +2,19 @@
 
 A native Jellyfin client: one app for every platform, starting with Samsung TVs from 2021.
 
-It is still being built, and nothing is released yet. The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
+It plays films, series, live TV, recordings, music, photos and books, for everyone in the house. What it does and does not do yet, next to the official app, is in [docs/parity.md](docs/parity.md).
+
+## Trying it on a Samsung TV
+
+This is a test version. It has run on one TV so far, The Frame of 2021, and is made for every Samsung TV from 2021 on (Tizen 6.0). It is in English, and not in Samsung's app store.
+
+1. Download `allsorts-<version>.tpk` from [Releases](https://github.com/zackpollard/allsorts/releases).
+2. Put the TV in Developer Mode: [how that goes](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ#-how-to-enable-developer-mode-on-your-tv).
+3. Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) on a computer or phone in the same network, pick the TV, pick the file and press Install.
+
+Install the next version the same way, over the old one, and everybody stays signed in.
+
+Something wrong? Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which TV you have and what happened. The app itself sends nothing to anyone but the servers you sign in to.
 
 ## Licence
 
@@ -10,7 +22,7 @@ It is still being built, and nothing is released yet. The design, and what has b
 
 ## Working on it
 
-You need Linux, Docker, Python 3 and ffmpeg.
+You need Linux, Docker, Python 3 and ffmpeg. The design, and what has been tested on a real TV, is in [docs/design.md](docs/design.md).
 
 | Task | Command |
 | --- | --- |
