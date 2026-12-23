@@ -111,6 +111,9 @@ void Window::AddFlutter() {
   RECT area;
   GetClientRect(handle_, &area);
   flutter::DartProject project(L"data");
+  // The newer renderer makes everything that it may ever need before the first picture, for which people would wait twice
+  // as long.
+  project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
   flutter_ = std::make_unique<flutter::FlutterViewController>(area.right, area.bottom, project);
   flutter::FlutterEngine* engine = flutter_->engine();
   RegisterPlugins(engine);
