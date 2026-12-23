@@ -15,10 +15,14 @@ const _name = 'libmpv.so.2';
 /// processor decodes, or there is no sound.
 const _standIns = ['libva.so.2', 'libva-drm.so.2', 'libpulse.so.0', 'libasound.so.2'];
 
+/// PipeWire answers to the name of PulseAudio. The mpv of a PC has more, and one of them ends the app where there is no
+/// sound: OpenAL reports that with a C++ exception, and Flutter's library gets in the way of those.
+const _soundOutputs = {'ao': 'pulse,alsa'};
+
 /// Null when there is no mpv that works, and then nothing plays.
 Future<Mpv?> openMpv(Logger logger) async {
   try {
-    return await Mpv.open(_findLibrary, options: const {...mpvOptions, ...VideoTexture.options});
+    return await Mpv.open(_findLibrary, options: const {...mpvOptions, ..._soundOutputs, ...VideoTexture.options});
   } on MpvProblem catch (error) {
     logger.error('mpv does not start', error);
   } on ArgumentError catch (error) {
