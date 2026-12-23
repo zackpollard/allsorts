@@ -1,3 +1,4 @@
+import 'package:client/components/tv_canvas.dart';
 import 'package:client/screens/player/subtitle_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -58,4 +59,41 @@ void main() {
     expect(pieces.values.map((style) => style.color).toSet(), {subtitleColors[SubtitleColor.yellow]});
     expect(pieces['Far']!.fontStyle, FontStyle.italic);
   });
+
+  for (final (name, screen, isAtDesk, heights) in const [
+    ('on a TV they grow, and never get smaller', Size(1280, 720), false, {80: 1.0, 100: 1.0, 125: 1.25}),
+    ('in a window they are as large as the picture asks for', Size(1920, 1080), true, {60: 1.5, 100: 1.5, 150: 1.5}),
+    ('in a small window they stay readable', Size(1000, 600), true, {60: 0.78, 100: 1.0}),
+  ]) {
+    testWidgets('at every level, $name', (tester) async {
+      tester.view
+        ..physicalSize = screen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final preferences = PersonPreferences(MemoryStore(), 'person');
+      final line = SubtitleText(main: SubtitleWords.read('Quiet'));
+
+      Future<Rect> draw(int zoom) async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: TvCanvas(
+              zoom: zoom,
+              isAtDesk: isAtDesk,
+              child: SubtitleView(text: line, preferences: preferences),
+            ),
+          ),
+        );
+        return tester.getRect(find.byType(RichText));
+      }
+
+      const usual = 32 * 1.3;
+      for (final MapEntry(key: zoom, value: height) in heights.entries) {
+        final words = await draw(zoom);
+        expect(words.height / usual, closeTo(height, 0.02), reason: '$zoom %');
+        expect(screen.height - words.bottom, closeTo(48 * height, 1), reason: '$zoom %');
+        expect(words.center.dx, closeTo(screen.width / 2, 0.5));
+      }
+    });
+  }
 }

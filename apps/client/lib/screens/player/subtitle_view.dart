@@ -1,20 +1,18 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
 import '../../theme.dart';
 
-/// Draws subtitles the way this person likes them.
+/// Draws subtitles the way this person likes them, over the whole canvas. They belong to the picture: on a canvas with
+/// more room than that of a TV they are as large as on one.
 class SubtitleView extends StatelessWidget {
-  const SubtitleView({
-    super.key,
-    required this.text,
-    required this.preferences,
-    this.insets = const EdgeInsets.only(bottom: margin),
-  });
+  const SubtitleView({super.key, required this.text, required this.preferences, this.insets = EdgeInsets.zero});
 
   /// Room between the words and the edge of the screen.
-  static const margin = 46.0;
+  static const _margin = 46.0;
 
   /// Of the width, so that lines break at the same words on a canvas of any size.
   static const _sides = 0.156;
@@ -40,9 +38,12 @@ class SubtitleView extends StatelessWidget {
       final style = subtitleStyle(preferences);
       final background = preferences.subtitleBackground.value;
       final hasColors = preferences.subtitleColor.value == SubtitleColor.original;
-      final sides = insets.horizontal == 0 ? _sides * MediaQuery.sizeOf(context).width : _sidesBesideMenu;
-      return Padding(
-        padding: insets + EdgeInsets.fromLTRB(sides, margin, sides, 0),
+      final canvas = MediaQuery.sizeOf(context);
+      final scale = max(1.0, min(canvas.width / Sizes.canvas.width, canvas.height / Sizes.canvas.height));
+      final sides = insets.horizontal == 0 ? _sides * canvas.width / scale : _sidesBesideMenu;
+      final taken = insets / scale;
+      final lines = Padding(
+        padding: EdgeInsets.fromLTRB(taken.left + sides, _margin, taken.right + sides, max(taken.bottom, _margin)),
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -70,6 +71,9 @@ class SubtitleView extends StatelessWidget {
             ),
           ],
         ),
+      );
+      return FittedBox(
+        child: SizedBox.fromSize(size: canvas / scale, child: lines),
       );
     },
   );

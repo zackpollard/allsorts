@@ -825,7 +825,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What someone chose stays chosen when the window gets too small for it. Everything is then as large as fits, and as chosen once there is room again.
 - Nothing is cut off at any level. With less room fewer cards stand beside each other, and large pictures make way for the words beside them. Buttons that do not fit beside the name of a list go below it.
 - The highlight stays on what it was on when the level changes.
-- Subtitles grow with everything else. They have a size of their own on top of that.
+- Subtitles belong to the picture. A lower level never makes them smaller than on a TV at 100 %, and in a window they are as large as the picture asks for, at any level that leaves a page as large as on a TV. A higher level than that makes them grow with everything else. They break at the same words at every level, and have a size of their own on top of that.
 
 **Check:** on a TV, choose the lowest and the highest level. Go through the home screen, a library, all films of a genre, a page of a title, a season, the search, the guide, the page of a series recording, a song with lyrics, the controls over a video and all settings, and look for texts that are cut off or too small to read from the sofa. Change to another person and back. On a computer, do the same in a small window and on a full wide screen. Choose 150 %, make the window as small as it goes and large again, and sign in as someone else: it is still 150 %.
 

@@ -104,12 +104,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   double get _offerInset => _hasControls ? _controlsHeight : Sizes.gutter;
 
-  /// Above whatever else is at the bottom, or else [margin], and beside a menu. A button to skip fits beside the
-  /// subtitles.
-  EdgeInsets _subtitleInsets({double margin = 0}) {
+  /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
+  EdgeInsets get _subtitleInsets {
     final bottom = _isOfferShown && _player.offer.value is! SkipOffer
         ? _offerInset + OfferView.cardHeight
-        : (_hasControls ? _controlsHeight : margin);
+        : (_hasControls ? _controlsHeight : 0.0);
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
@@ -461,11 +460,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (_isReady && !_isCovered && !_isScrubbing) ...[
               Observe(
                 _playback.subtitle,
-                builder: (context, text) => SubtitleView(
-                  text: text,
-                  preferences: _session.preferences,
-                  insets: _subtitleInsets(margin: SubtitleView.margin),
-                ),
+                builder: (context, text) =>
+                    SubtitleView(text: text, preferences: _session.preferences, insets: _subtitleInsets),
               ),
               ObserveAll(
                 [_playback.subtitlePictures, _services.preferences.pictureShape],
@@ -473,7 +469,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   cue: _playback.subtitlePictures.value,
                   source: state.source,
                   shape: _services.preferences.pictureShape.value,
-                  insets: _subtitleInsets(),
+                  insets: _subtitleInsets,
                 ),
               ),
               ObserveAll(
@@ -491,7 +487,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     offset: _playback.subtitleOffset.value,
                     source: state.source,
                     shape: _services.preferences.pictureShape.value,
-                    insets: _subtitleInsets(),
+                    insets: _subtitleInsets,
                   ),
                 },
               ),

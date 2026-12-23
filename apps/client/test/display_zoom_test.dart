@@ -272,8 +272,8 @@ void main() {
       await ctx.openSettings('Subtitles');
       final example = find.byType(SubtitleView);
       widths.add(
-        tester.getSize(find.descendant(of: example, matching: find.byType(Stack)).first).width /
-            tester.getSize(example).width,
+        tester.getRect(find.descendant(of: example, matching: find.byType(Stack)).first).width /
+            tester.getRect(example).width,
       );
       await ctx.finish();
     }
