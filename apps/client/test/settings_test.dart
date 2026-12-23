@@ -1,5 +1,6 @@
 import 'package:client/components/artwork_image.dart';
 import 'package:client/licences.dart';
+import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/settings/profile_page.dart';
@@ -442,13 +443,13 @@ void main() {
     });
 
     test('has the licences of what we add ourselves', () async {
-      final own = await readOwnLicences().toList();
+      final own = await readOwnLicences(TizenPlatform.licences).toList();
 
       expect(own.expand((entry) => entry.packages), [
         'Atkinson Hyperlegible Next',
         'Figtree',
-        'JSON for Modern C++',
         'Material Icons',
+        'JSON for Modern C++',
         'flutter-tizen',
       ]);
       expect(own.every((entry) => entry.paragraphs.length > 5), isTrue);

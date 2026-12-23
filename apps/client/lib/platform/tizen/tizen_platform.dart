@@ -28,6 +28,12 @@ class TizenPlatform implements ClientPlatform {
   }) : _directory = directory,
        _http = http;
 
+  /// What only the TV's package holds, by its name, and the file with its licence.
+  static const licences = {
+    // Inside the video plugin.
+    'JSON for Modern C++': 'nlohmann_json',
+    'flutter-tizen': 'flutter_tizen',
+  };
   static const _device = TvDevice();
 
   /// [http] fetches the pictures.

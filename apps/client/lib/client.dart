@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -17,7 +18,6 @@ import 'licences.dart';
 import 'logger.dart';
 import 'platform/platform.dart';
 import 'platform/shared/http_file_reader.dart';
-import 'platform/tizen/tizen_platform.dart';
 import 'scope.dart';
 import 'start.dart';
 import 'transport.dart';
@@ -25,28 +25,33 @@ import 'transport.dart';
 /// Posters take little memory, and a TV has little to spare.
 const _imageCacheBytes = 80 << 20;
 
-void main() {
+/// Finds out what this device is. The pictures are fetched through [http].
+typedef PlatformLoader = Future<ClientPlatform> Function(Logger logger, {required HttpClient http});
+
+/// The app, on the platform of whoever calls this. [licences] are those of what only that one ships, by their name with
+/// their file.
+void runClient(PlatformLoader loadPlatform, {Map<String, String> licences = const {}}) {
   final opening = devBridgeUrl.isEmpty ? null : beginRun();
   final logger = ClientLogger();
   runZonedGuarded(() {
     WidgetsFlutterBinding.ensureInitialized();
     FlutterError.onError = (details) => logger.error('Interface error', details.exceptionAsString(), details.stack);
     ErrorWidget.builder = (_) => const BrokenView();
-    LicenseRegistry.addLicense(readOwnLicences);
+    LicenseRegistry.addLicense(() => readOwnLicences(licences));
     SchedulerBinding.instance.addTimingsCallback(logger.noteFrames);
     PaintingBinding.instance.imageCache.maximumSizeBytes = _imageCacheBytes;
     if (opening != null) {
       DevBridge(Uri.parse(devBridgeUrl), logger).start(opening);
     }
 
-    unawaited(startApp(() => _load(logger), logger: logger));
+    unawaited(startApp(() => _load(logger, loadPlatform), logger: logger));
   }, (error, stack) => logger.error('Unhandled error', error, stack));
 }
 
-Future<Services> _load(ClientLogger logger) async {
+Future<Services> _load(ClientLogger logger, PlatformLoader loadPlatform) async {
   // One for answers and pictures, so that pictures come over the lines that answers have opened.
   final http = HttpClient();
-  final platform = await TizenPlatform.load(logger, http: http);
+  final platform = await loadPlatform(logger, http: http);
   mark(Moment.platform);
   final services = _newServices(platform, logger, http);
   await loadStrings(services.readingOf(services.accounts.active.value));

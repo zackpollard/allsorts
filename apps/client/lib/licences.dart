@@ -1,18 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// What we ship that Flutter's own list leaves out, and the file with its licence.
+/// What every platform ships that Flutter's own list leaves out, and the file with its licence.
 const _own = {
   'Atkinson Hyperlegible Next': 'atkinson_hyperlegible_next',
   'Figtree': 'figtree',
-  // Inside the video plugin.
-  'JSON for Modern C++': 'nlohmann_json',
   'Material Icons': 'material_icons',
-  'flutter-tizen': 'flutter_tizen',
 };
 
-Stream<LicenseEntry> readOwnLicences() async* {
-  for (final MapEntry(key: name, value: file) in _own.entries) {
+/// With those [ofPlatform] that only one platform needs.
+Stream<LicenseEntry> readOwnLicences(Map<String, String> ofPlatform) async* {
+  for (final MapEntry(key: name, value: file) in {..._own, ...ofPlatform}.entries) {
     yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/licences/$file.txt', cache: false));
   }
 }

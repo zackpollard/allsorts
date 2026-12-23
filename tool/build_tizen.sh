@@ -25,5 +25,5 @@ docker run --rm --cap-add IPC_LOCK --mount "type=tmpfs,destination=$earlier,tmpf
   -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true \
   -e DebugType=none -e PathMap="$FLUTTER_TIZEN_ROOT=/flutter-tizen,$place=/allsorts" \
   -e PATH="$FLUTTER_TIZEN_ROOT/bin:$sdk/tools:$sdk/tools/ide/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/share/dotnet" \
-  -w "$place/apps/client" "$tizen_image" bash "$place/tool/toolchain/package.sh" --release --target-arch arm "$@"
+  -w "$place/apps/client" "$tizen_image" bash "$place/tool/toolchain/package.sh" --release --target-arch arm --target lib/main_tizen.dart "$@"
 ls -lat "$root"/apps/client/build/tizen/tpk/*.tpk | head -1

@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:client/app.dart';
 import 'package:client/licences.dart';
+import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/scope.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
@@ -60,7 +61,7 @@ void main() {
       ..devicePixelRatio = 1.6;
     await binding.setSurfaceSize(const Size(1200, 675));
     final look = await LookApp.signIn();
-    LicenseRegistry.addLicense(readOwnLicences);
+    LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
     await tester.pumpWidget(ClientApp(services: look.services));
     Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));

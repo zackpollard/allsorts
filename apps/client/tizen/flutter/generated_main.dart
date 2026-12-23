@@ -12,7 +12,7 @@
 // ignore_for_file: unnecessary_cast
 // ignore_for_file: unused_import
 
-import 'package:client/main.dart' as entrypoint;
+import 'package:client/main_tizen.dart' as entrypoint;
 import 'package:flutter/src/dart_plugin_registrant.dart';
 
 @pragma('vm:entry-point')
