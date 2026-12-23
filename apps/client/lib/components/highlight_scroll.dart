@@ -5,7 +5,8 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 
-/// Scrolls a list to where its highlight is. The list is there from the start, so nothing before that is built.
+/// Scrolls a list to where its highlight is. The list is there from the start, so nothing before that is built, and
+/// again each time more or less of it fits on the screen.
 class HighlightScroll extends ScrollController {
   HighlightScroll(this._offsetIn) : super(keepScrollOffset: false);
 
@@ -45,7 +46,7 @@ class _HighlightPosition extends ScrollPositionWithSingleContext {
 
   @override
   bool applyViewportDimension(double viewportDimension) {
-    if (hasViewportDimension) {
+    if (hasViewportDimension && viewportDimension == this.viewportDimension) {
       return super.applyViewportDimension(viewportDimension);
     }
 

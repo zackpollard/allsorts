@@ -36,6 +36,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('keeps the highlighted button in view when the screen gets narrower', (tester) async {
+    addTearDown(tester.view.reset);
+    final row = Align(
+      alignment: Alignment.topLeft,
+      child: ButtonRow(isAutofocused: true, actions: [for (var i = 0; i < 12; i++) newAction('button $i')]),
+    );
+    Future<void> showOn(double width) async {
+      tester.view
+        ..physicalSize = Size(width, 600)
+        ..devicePixelRatio = 1;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery.fromView(view: tester.view, child: row),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await showOn(4000);
+    for (var i = 0; i < 8; i++) {
+      await press(tester, right);
+    }
+    await showOn(600);
+
+    expect(highlighted(tester), 'button 8');
+    expect(tester.getCenter(find.text('button 8')).dx, inInclusiveRange(0, 600));
+  });
+
   testWidgets('moving along a row leaves the page where it is', (tester) async {
     await show(
       tester,

@@ -106,8 +106,10 @@ class _ButtonRowState extends State<ButtonRow> {
   };
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Another size of the screen has room for other buttons.
+    MediaQuery.sizeOf(context);
     _revealAfterLayout();
   }
 

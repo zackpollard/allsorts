@@ -76,6 +76,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('keeps the highlighted person in view at another zoom level', (tester) async {
+    final many = [for (var i = 1; i <= 30; i++) _newPerson(i)];
+    final ctx = await play(tester, _newFilmAbout(overview: _story, people: many));
+    ctx.session.preferences.zoom.value = 80;
+    await ctx.choose('About this title');
+    while (!ctx.isHighlighted('Person 15')) {
+      await ctx.press([down]);
+    }
+
+    for (final zoom in [125, 80]) {
+      ctx.session.preferences.zoom.value = zoom;
+      await ctx.settle();
+
+      expect(ctx.isHighlighted('Person 15'), isTrue);
+      expect(tester.getCenter(find.text('Person 15')).dy, inInclusiveRange(300, 500));
+    }
+    await ctx.finish();
+  });
+
   testWidgets('a film that was paused stays so', (tester) async {
     final ctx = await play(tester, _newFilmAbout(people: people));
     await ctx.press([LogicalKeyboardKey.mediaPause]);

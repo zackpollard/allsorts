@@ -56,6 +56,14 @@ class _AboutTitleState extends State<_AboutTitle> {
   double get _viewHeight => _scroll.position.viewportDimension;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Another size of the screen shows more or less of the panel.
+    MediaQuery.sizeOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _scrollTo(_offset, duration: Duration.zero) : null);
+  }
+
+  @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
@@ -84,12 +92,16 @@ class _AboutTitleState extends State<_AboutTitle> {
 
   void _highlight(int index) {
     setState(() => _index = index);
-    _scrollTo(_textEnd + (index + 0.5) * _rowHeight - _viewHeight / 2);
+    _scrollTo(_offset);
   }
 
-  void _scrollTo(double offset) {
+  double get _offset => _index == _none ? _target : _textEnd + (_index + 0.5) * _rowHeight - _viewHeight / 2;
+
+  void _scrollTo(double offset, {Duration duration = scrollDuration}) {
     _target = min(max(0, offset), _scroll.position.maxScrollExtent);
-    _scroll.animateTo(_target, duration: scrollDuration, curve: Curves.easeOutCubic);
+    duration == Duration.zero
+        ? _scroll.jumpTo(_target)
+        : _scroll.animateTo(_target, duration: duration, curve: Curves.easeOutCubic);
   }
 
   @override

@@ -102,6 +102,39 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (name, keys) in [
+    ('a row', [down, for (var i = 0; i < 10; i++) right]),
+    ('a library', [up, right, select, for (var i = 0; i < 9; i++) down]),
+  ]) {
+    testWidgets('a change of level leaves the highlight on its title and on the screen in $name', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: const Size(1920, 1080));
+      await ctx.press(keys);
+      final highlighted = find.byWidgetPredicate((widget) => widget is ItemCard && widget.isFocused);
+      String? title() => tester.widget<ItemCard>(highlighted).item.name;
+      final before = title();
+      void expectInPlace() {
+        expect(title(), before);
+        final card = tester.getRect(highlighted);
+        final screen = const Rect.fromLTWH(0, 0, 1920, 1080).inflate(1);
+        expect(screen.expandToInclude(card), screen, reason: '$card is off the screen');
+      }
+
+      for (final zoom in [175, 60, 100]) {
+        ctx.services.preferences.zoom.value = zoom;
+        await ctx.settle();
+        expectInPlace();
+
+        await ctx.press([select]);
+        ctx.services.preferences.zoom.value = 125;
+        await ctx.settle();
+        await ctx.back();
+        expectInPlace();
+      }
+      await ctx.finish();
+    });
+  }
+
   for (final zoom in _zooms) {
     testWidgets('the first row of the home fits under its heading at $zoom %', (tester) async {
       final ctx = await _start(tester, zoom, {
