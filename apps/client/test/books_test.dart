@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:client/components/line_mouse.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/components/zoom_box.dart';
 import 'package:client/constants.dart';
@@ -22,6 +23,7 @@ import '../../../packages/core/test/archives.dart';
 import 'harness.dart';
 import 'music_server.dart' show MusicSteps, songAnswers;
 import 'photos_test.dart' show keepDown;
+import 'test_mouse.dart';
 
 Map<String, Object?> newBook(
   String id, {
@@ -306,6 +308,54 @@ void main() {
       final page = tester.widget<TextPageView>(find.byType(TextPageView)).page;
       expect(page.look.screen, tester.element(find.byType(TextPageView)).size);
       expect(firstLine(tester), '1.1');
+      await ctx.finish();
+    });
+
+    testWidgets('goes anywhere with a mouse on that line, once it is let go', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory(), window: const Size(1280, 800));
+      await ctx.press([down]);
+      final line = tester.getRect(find.byType(PlaceBar));
+      final mouse = TestMouse(ctx);
+      final words = find.byType(LineLabel);
+
+      final hand = await mouse.hold(line.centerLeft + const Offset(100, 0));
+      expect(words, findsOneWidget);
+      final first = tester.widget<LineLabel>(words).text;
+      await hand.moveTo(line.centerLeft + Offset(line.width * 0.8, 0));
+      expect(tester.widget<LineLabel>(words).text, isNot(first));
+      expect(firstLine(tester), '1.1');
+      await hand.release();
+
+      expect(find.byType(PlaceBar), findsNothing);
+      expect(firstLine(tester), isNot(startsWith('1.')));
+      await ctx.finish();
+    });
+
+    testWidgets('stays on its page when the hand on that line presses Escape', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory(), window: const Size(1280, 800));
+      // With the highlight on the line, which then has words of its own.
+      await ctx.press([down, up]);
+      final hand = await TestMouse(ctx).hold(tester.getCenter(find.byType(PlaceBar)));
+      expect(find.byType(LineLabel), findsOneWidget);
+
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await hand.release();
+
+      expect(find.byType(PlaceBar), findsOneWidget);
+      expect(firstLine(tester), '1.1');
+      await ctx.finish();
+    });
+
+    testWidgets('can go away while a hand holds that line', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory(), window: const Size(1280, 800));
+      await ctx.press([down]);
+      final hand = await TestMouse(ctx).hold(tester.getCenter(find.byType(PlaceBar)));
+
+      Navigator.of(tester.element(find.byType(PlaceBar))).popUntil((route) => route.isFirst);
+      await ctx.settle();
+      await hand.release();
+
+      expect(tester.takeException(), isNull);
       await ctx.finish();
     });
 

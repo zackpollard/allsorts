@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
 import '../input/mouse.dart';
+import '../theme.dart';
 
 /// Where on a line a mouse is, from 0 to 1. A hand cannot tell apart what is nearer than [reach].
 typedef LineSpot = ({double share, double reach});
@@ -209,6 +210,21 @@ class _LineMouseState extends State<LineMouse> {
       ),
     );
   }
+}
+
+/// What there is at a place on a line, in words.
+class LineLabel extends StatelessWidget {
+  const LineLabel(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(maxWidth: 520),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+    decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(Sizes.radius)),
+    child: Text(text, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+  );
 }
 
 /// Puts something above a place on a line, but never past its ends.

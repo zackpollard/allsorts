@@ -982,10 +982,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does, and one that is left with it shows what was opened there, also right after the wheel.
 - A double click on a title opens one page.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
+- The lines of music and audiobooks, of a book, and of another device that is being controlled take the mouse as the one over a video does (DSK-10): pointing says what is there, a click goes there, a drag goes there once it ends, and Escape in between leaves everything as it was.
 - In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
 - A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote.
 
-**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone. Turn the wheel over the page about a title, and over the words of a song, and press Down.
+**Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone, and drag along its line to another chapter. Do the same with a song, an audiobook and a film on another device. Turn the wheel over the page about a title, and over the words of a song, and press Down.
 
 ### DSK-5: typing
 

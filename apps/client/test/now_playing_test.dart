@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/line_mouse.dart';
 import 'package:client/components/load_view.dart';
 import 'package:client/components/reading_page.dart';
 import 'package:client/constants.dart';
+import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
@@ -29,6 +31,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 import 'music_server.dart';
 import 'test_mouse.dart';
+
+const _window = Size(1280, 800);
 
 /// Plays some songs, with the screen for that open.
 Future<TestContext> _listen(
@@ -248,6 +252,50 @@ void main() {
     await ctx.finish();
   });
 
+  group('a mouse on the line', () {
+    final line = find.byType(LineMouse);
+    Iterable<String> jumps(TestContext ctx) => ctx.playing.log.where((entry) => entry.startsWith('seek'));
+
+    Offset placeAt(WidgetTester tester, double share) {
+      final box = tester.getRect(line);
+      return Offset(box.left + box.width * share, box.center.dy);
+    }
+
+    testWidgets('says where it is, takes the song along, and goes there once', (tester) async {
+      final ctx = await _listen(tester, window: _window);
+      final mouse = TestMouse(ctx);
+      await mouse.moveTo(placeAt(tester, 0.5));
+      final half = formatClock(songLength ~/ 2);
+      expect(find.widgetWithText(LineLabel, half), findsOneWidget);
+
+      final hand = await mouse.hold(placeAt(tester, 0.2));
+      await hand.moveTo(placeAt(tester, 0.4));
+      await hand.moveTo(placeAt(tester, 0.5));
+      expect(jumps(ctx), isEmpty);
+      // Beside the line as well.
+      expect(find.text(half), findsNWidgets(2));
+      await hand.release();
+
+      expect(jumps(ctx), ['seek ${songLength.inSeconds ~/ 2}']);
+      await ctx.press([right]);
+      expect(jumps(ctx), hasLength(2), reason: 'the arrows go on from there');
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the song where it is with Escape', (tester) async {
+      final ctx = await _listen(tester, window: _window);
+      final mouse = TestMouse(ctx);
+
+      final hand = await mouse.hold(placeAt(tester, 0.5));
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await hand.release();
+
+      expect(jumps(ctx), isEmpty);
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
   group('an audiobook', () {
     Map<String, Object?> newBook({int chapters = 3}) => {
       ..._newPart(1),
@@ -267,6 +315,20 @@ void main() {
       await ctx.press([down, select]);
 
       expect(ctx.playing.log.last, 'seek 120');
+      await ctx.finish();
+    });
+
+    testWidgets('names them above its line, and a click finds where they begin', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': newBook()}, window: _window);
+      final line = tester.getRect(find.byType(LineMouse));
+      final mouse = TestMouse(ctx);
+
+      await mouse.moveTo(line.center);
+      expect(find.widgetWithText(LineLabel, '1:30   Part 2'), findsOneWidget);
+      await mouse.moveTo(line.centerLeft + Offset(line.width / 3 - 3, 0));
+      await mouse.press();
+
+      expect(ctx.playing.log.last, 'seek 60');
       await ctx.finish();
     });
 

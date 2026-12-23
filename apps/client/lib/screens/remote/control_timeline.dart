@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/line_mouse.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../input/remote.dart';
@@ -69,6 +70,14 @@ class _ControlTimelineState extends State<ControlTimeline> {
     _rest = Timer(scrubDelay, _go);
   }
 
+  void _hold(Duration place) {
+    _rest?.cancel();
+    setState(() => _target = place);
+  }
+
+  /// The page can be gone before the hand that holds the mark is.
+  void _letGo() => mounted ? setState(() => _target = null) : null;
+
   void _go() {
     _rest?.cancel();
     final target = _target;
@@ -83,6 +92,8 @@ class _ControlTimelineState extends State<ControlTimeline> {
     final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final position = _remote.position;
     final left = _remote.duration - (_target ?? position);
+    final span = TimelineSpan(end: _remote.duration);
+    final track = TimelineTrack(span: span, position: position, target: _target, hasFocus: _hasFocus);
     return RemoteArea(
       focusNode: widget.focusNode,
       onPress: _onPress,
@@ -92,12 +103,17 @@ class _ControlTimelineState extends State<ControlTimeline> {
         children: [
           SizedBox(width: 74, child: Text(formatClock(_target ?? position), style: style)),
           Expanded(
-            child: TimelineTrack(
-              span: TimelineSpan(end: _remote.duration),
-              position: position,
-              target: _target,
-              hasFocus: _hasFocus,
-            ),
+            child: _remote.playState.canSeek ?? false
+                ? LineMouse(
+                    // What someone takes hold of in one title is no place in the next.
+                    key: ValueKey(_remote.item?.id),
+                    describe: (_, spot) => (share: spot.share, child: LineLabel(formatClock(span.placeAt(spot.share)))),
+                    onHold: (spot) => _hold(span.placeAt(spot.share)),
+                    onDrop: _go,
+                    onCancel: _letGo,
+                    child: track,
+                  )
+                : track,
           ),
           SizedBox(
             width: 82,

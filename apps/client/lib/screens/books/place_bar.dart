@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../components/line_mouse.dart';
 import '../../constants.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
@@ -31,6 +32,7 @@ class _PlaceBarState extends State<PlaceBar> {
   static const _height = 26.0;
 
   bool _hasFocus = false;
+  bool _isPointed = false;
   int _held = 0;
 
   /// Null until the mark is moved.
@@ -62,6 +64,17 @@ class _PlaceBarState extends State<PlaceBar> {
 
   double _share(int place) => _last <= 0 ? 0 : place / _last;
 
+  int _placeAt(LineSpot spot) => (spot.share * _last).round();
+
+  void _choose() {
+    if (_target case final int target) {
+      _places.onChoose(target);
+    }
+  }
+
+  /// The page can be gone before the hand that holds the mark is.
+  void _letGo() => mounted ? setState(() => _target = null) : null;
+
   @override
   Widget build(BuildContext context) {
     final target = _target ?? _places.current;
@@ -73,58 +86,49 @@ class _PlaceBarState extends State<PlaceBar> {
         _hasFocus = hasFocus;
         _target = null;
       }),
-      child: SizedBox(
-        height: _height,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Container(
-              height: _hasFocus ? 9 : 7,
-              clipBehavior: Clip.hardEdge,
-              decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(5)),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FractionallySizedBox(
-                  widthFactor: _share(_places.current),
-                  heightFactor: 1,
-                  child: const ColoredBox(color: Palette.accent),
-                ),
-              ),
-            ),
-            if (_hasFocus) ...[
-              Align(
-                alignment: mark,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: const BoxDecoration(color: Palette.focus, shape: BoxShape.circle),
-                ),
-              ),
-              Positioned(
-                bottom: _height + 10,
-                left: 0,
-                right: 0,
+      child: LineMouse(
+        describe: (_, spot) => (share: _share(_placeAt(spot)), child: LineLabel(_places.describe(_placeAt(spot)))),
+        onHold: (spot) => setState(() => _target = _placeAt(spot)),
+        onDrop: _choose,
+        onCancel: _letGo,
+        onPoint: (isPointed) => setState(() => _isPointed = isPointed),
+        child: SizedBox(
+          height: _height,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Container(
+                height: _hasFocus ? 9 : 7,
+                clipBehavior: Clip.hardEdge,
+                decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(5)),
                 child: Align(
-                  alignment: mark,
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Palette.surfaceRaised,
-                      borderRadius: BorderRadius.circular(Sizes.radius),
-                    ),
-                    child: Text(
-                      _places.describe(target),
-                      style: TextStyles.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: _share(_places.current),
+                    heightFactor: 1,
+                    child: const ColoredBox(color: Palette.accent),
                   ),
                 ),
               ),
+              if (_hasFocus || _target != null)
+                Align(
+                  alignment: mark,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: const BoxDecoration(color: Palette.focus, shape: BoxShape.circle),
+                  ),
+                ),
+              if (_hasFocus && !_isPointed)
+                Positioned(
+                  bottom: _height + 10,
+                  left: 0,
+                  right: 0,
+                  child: Align(alignment: mark, child: LineLabel(_places.describe(target))),
+                ),
             ],
-          ],
+          ),
         ),
       ),
     );

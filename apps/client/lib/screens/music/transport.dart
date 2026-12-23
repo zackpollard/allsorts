@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/item_card.dart';
+import '../../components/line_mouse.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../input/remote.dart';
+import '../../scope.dart';
 import '../../theme.dart';
 
 /// Where the song is. Left and right move through it.
@@ -25,6 +28,7 @@ class SongTimeline extends StatefulWidget {
 }
 
 class _SongTimelineState extends State<SongTimeline> {
+  late final Scrubber _scrubber = Scrubber(player: widget.player, profile: SessionScope.of(context).profile);
   bool _hasFocus = false;
   int _heldSeeks = 0;
 
@@ -51,6 +55,11 @@ class _SongTimelineState extends State<SongTimeline> {
     unawaited(widget.player.seekBy(step * direction));
   }
 
+  void _drop() {
+    _scrubber.confirm();
+    widget.focusNode.requestFocus();
+  }
+
   @override
   Widget build(BuildContext context) {
     final playback = widget.player.playback;
@@ -60,64 +69,68 @@ class _SongTimelineState extends State<SongTimeline> {
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       // Moves twice a second, and nothing else on the screen has to be drawn again for it.
       child: RepaintBoundary(
-        child: Observe(
-          playback.position,
-          builder: (context, position) => Observe(
-            playback.state,
-            builder: (context, state) => _Line(position: position, duration: state.duration, isFocused: _hasFocus),
-          ),
-        ),
+        child: ObserveAll([playback.position, playback.state, _scrubber.target], builder: (_) => _buildLine()),
       ),
     );
   }
+
+  Widget _buildLine() {
+    final playback = widget.player.playback;
+    final PlaybackState(:item, :duration) = playback.state.value;
+    final position = _scrubber.target.value ?? playback.position.value;
+    final isLit = _hasFocus || _scrubber.isHeld;
+    final span = TimelineSpan(end: duration);
+    final track = _Track(share: span.shareOf(position), isLit: isLit);
+    Aim aim(LineSpot spot) => _scrubber.aim(span.placeAt(spot.share), reach: span.length * spot.reach);
+    return _Line(
+      position: position,
+      duration: duration,
+      isLit: isLit,
+      track: widget.player.canSeek && duration > Duration.zero
+          ? LineMouse(
+              // What someone takes hold of in one song is no place in the next.
+              key: ValueKey(item?.id),
+              describe: (_, spot) {
+                final place = aim(spot).place;
+                return (share: span.shareOf(place), child: LineLabel(_describe(place)));
+              },
+              onHold: (spot) => _scrubber.hold(aim(spot)),
+              onDrop: _drop,
+              onCancel: _scrubber.cancel,
+              child: track,
+            )
+          : track,
+    );
+  }
+
+  /// An audiobook has chapters.
+  String _describe(Duration place) {
+    final chapters = widget.player.chapters.value;
+    return [formatClock(place), ?chapters.elementAtOrNull(max(0, chapters.indexAt(place)))?.name].join('   ');
+  }
 }
 
+/// How far the song is, how much of it is left, and the line between.
 class _Line extends StatelessWidget {
-  const _Line({required this.position, required this.duration, required this.isFocused});
-
-  static const _knob = 18.0;
+  const _Line({required this.position, required this.duration, required this.isLit, required this.track});
 
   final Duration position;
   final Duration duration;
-  final bool isFocused;
+  final bool isLit;
+  final Widget track;
 
   @override
   Widget build(BuildContext context) {
     final left = duration - position;
-    final progress = duration == Duration.zero
-        ? 0.0
-        : (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
     final style = TextStyles.label.copyWith(
-      color: isFocused ? Palette.text : Palette.textMuted,
+      color: isLit ? Palette.text : Palette.textMuted,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Row(
       spacing: 18,
       children: [
         SizedBox(width: 74, child: Text(formatClock(position), style: style)),
-        Expanded(
-          child: SizedBox(
-            height: _knob,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: ProgressLine(progress: progress, height: isFocused ? 9 : 5),
-                ),
-                if (isFocused)
-                  Align(
-                    alignment: Alignment(progress * 2 - 1, 0),
-                    child: Container(
-                      width: _knob,
-                      height: _knob,
-                      decoration: const BoxDecoration(color: Palette.focus, shape: BoxShape.circle),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+        Expanded(child: track),
         SizedBox(
           width: 82,
           child: Text(
@@ -129,6 +142,39 @@ class _Line extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Track extends StatelessWidget {
+  const _Track({required this.share, required this.isLit});
+
+  static const _knob = 18.0;
+
+  /// How much of it is over, from 0 to 1.
+  final double share;
+  final bool isLit;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: _knob,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: ProgressLine(progress: share, height: isLit ? 9 : 5),
+        ),
+        if (isLit)
+          Align(
+            alignment: Alignment(share * 2 - 1, 0),
+            child: Container(
+              width: _knob,
+              height: _knob,
+              decoration: const BoxDecoration(color: Palette.focus, shape: BoxShape.circle),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class TransportButton {

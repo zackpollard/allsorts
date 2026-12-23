@@ -1,3 +1,4 @@
+import 'package:client/components/line_mouse.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
@@ -301,6 +302,37 @@ void main() {
         },
         {'Name': 'Mute', 'Arguments': <String, Object?>{}},
       ]);
+      await ctx.finish();
+    });
+
+    testWidgets('go where a mouse lets go of the line', (tester) async {
+      final ctx = await newContext(tester, window: const Size(1280, 800));
+      await control(ctx);
+      final line = tester.getRect(find.byType(LineMouse));
+      final mouse = TestMouse(ctx);
+
+      final hand = await mouse.hold(line.center);
+      expect(find.byType(LineLabel), findsOneWidget);
+      await hand.moveTo(line.centerRight + const Offset(200, 0));
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await hand.release();
+      expect(ordersTo(ctx), isEmpty);
+      await mouse.moveTo(line.center);
+      await mouse.press();
+
+      expect(ordersTo(ctx), ['Seek']);
+      final ticks = ctx.server.to('/Sessions/s2/Playing/Seek').single.uri.queryParameters['seekPositionTicks'];
+      expect(int.parse(ticks!), (_newPlaying(3)['RunTimeTicks']! as int) ~/ 2);
+      await ctx.finish();
+    });
+
+    testWidgets('leave the line alone where the device cannot jump', (tester) async {
+      final ctx = await newContext(tester, window: const Size(1280, 800));
+      await control(ctx);
+      await say(ctx, _newDevice(item: _newPlaying(3), play: {'CanSeek': false}));
+
+      expect(find.byType(ControlScreen), findsOneWidget);
+      expect(find.byType(LineMouse), findsNothing);
       await ctx.finish();
     });
 
