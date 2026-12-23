@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -68,6 +69,7 @@ class _SessionHostState extends State<SessionHost> {
       _music.notices.listen(_onNotice).cancel,
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
+      ServicesScope.of(context).accounts.active.listen((_) => _onPerson()),
     ];
     _session.events.open();
     _session.controls?.start();
@@ -83,10 +85,21 @@ class _SessionHostState extends State<SessionHost> {
     _rest();
     _ticker?.cancel();
     _refresh?.cancel();
+    _end();
+    super.dispose();
+  }
+
+  /// This goes away with the next picture. Out of sight none is drawn, and what plays must not outstay its owner.
+  void _onPerson() {
+    if (_session.isOver && !SchedulerBinding.instance.framesEnabled) {
+      _end();
+    }
+  }
+
+  void _end() {
     _session.controls?.stop();
     unawaited(_hangUp(_player.close()));
     unawaited(_session.theme.stop());
-    super.dispose();
   }
 
   /// A new navigator starts without the screens for what plays.

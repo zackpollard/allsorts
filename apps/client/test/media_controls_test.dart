@@ -85,6 +85,27 @@ void main() {
     });
   }
 
+  testWidgets('someone who is signed out while the window is hidden leaves nothing on them, and no sound', (
+    tester,
+  ) async {
+    final (ctx, controls) = await given(tester, whileHidden: WhileHidden.everything);
+    hideApp(tester);
+    await _move(ctx);
+    expect(controls.shown!.status, PlayingStatus.playing);
+
+    await tester.runAsync(() => ctx.services.accounts.expire('t1'));
+    // Nothing is drawn, so nothing of the screen goes away either.
+    await tester.runAsync(pumpEventQueue);
+
+    expect(controls.shown, isNull);
+    expect(controls.isListenedTo, isFalse);
+    expect(ctx.platform.player.sessions.single.log.last, 'close');
+    showApp(tester);
+    await ctx.settle();
+    expect(find.byType(PeopleScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('someone who is locked behind their PIN leaves nothing on them', (tester) async {
     final (ctx, controls) = await given(
       tester,
