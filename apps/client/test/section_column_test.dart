@@ -142,6 +142,45 @@ void main() {
 
         expect(highlighted(tester), 'R0 C4');
       });
+
+      testWidgets('a row left at its end comes back as it was, without moving there', (tester) async {
+        rows = {for (var i = 0; i < 30; i++) 'r$i': cards(20)};
+        await show(tester, isLazy: isLazy);
+        await press(tester, [for (var i = 0; i < 19; i++) right]);
+        final place = tester.getTopLeft(find.text('R0 C20')).dx;
+        await press(tester, [for (var i = 0; i < 20; i++) down]);
+
+        await press(tester, [for (var i = 0; i < 17; i++) up]);
+        final row = find.text('r0 c20', skipOffstage: false);
+        expect(row, isLazy ? findsNothing : findsOneWidget);
+        await tester.sendKeyEvent(up);
+        final places = <double>{};
+        for (var frame = 0; frame < 30; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          places.addAll([
+            for (final card in row.evaluate())
+              tester.getTopLeft(find.byElementPredicate((element) => element == card, skipOffstage: false)).dx,
+          ]);
+        }
+        expect(places, {place});
+        await press(tester, [up, up]);
+
+        expect(highlighted(tester), 'R0 C20');
+      });
+
+      testWidgets('a row that changed out of sight still has the remote on the same card', (tester) async {
+        rows = {for (var i = 0; i < 30; i++) 'r$i': cards(20)};
+        await show(tester, isLazy: isLazy);
+        await press(tester, [right, right, right]);
+        await press(tester, [for (var i = 0; i < 20; i++) down]);
+
+        rows['r0'] = ['c9', ...cards(8)];
+        await show(tester, isLazy: isLazy);
+        expect(highlighted(tester), 'R20 C1');
+        await press(tester, [for (var i = 0; i < 20; i++) up]);
+
+        expect(highlighted(tester), 'R0 C4');
+      });
     });
   }
 

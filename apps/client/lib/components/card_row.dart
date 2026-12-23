@@ -63,26 +63,33 @@ class CardRow extends StatefulWidget {
   State<CardRow> createState() => _CardRowState();
 }
 
+/// Where the remote was, and on which card.
+typedef _Place = ({int index, Object? id, Object? restartOn});
+
 class _CardRowState extends State<CardRow> {
-  /// Where the remote was before the row scrolled out of sight, among rows that are built only when needed.
+  /// Of rows that are built only when needed, for those that have scrolled out of sight.
   late final PageStorageBucket? _places = PageStorage.maybeOf(context);
-  late int _index = _clamp(switch (_places?.readState(context)) {
-    (final int place, final Object? since) when since == widget.restartOn => place,
-    _ => widget.initialIndex,
-  });
-  late final _scroll = ScrollController(initialScrollOffset: _index * widget.extent, keepScrollOffset: false);
+  late int _index;
+  late final _RowController _scroll;
   Object? _id;
   bool _hasFocus = false;
 
   /// Whether the remote was ever here. Until then the row stays at its start.
-  late bool _isUsed = _index != widget.initialIndex;
+  bool _isUsed = false;
 
   int _clamp(int index) => index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
 
   @override
   void initState() {
     super.initState();
+    if (_places?.readState(context) case final _Place place when place.restartOn == widget.restartOn) {
+      _index = _find(place.id, before: place.index);
+      _isUsed = true;
+    } else {
+      _index = _clamp(widget.initialIndex);
+    }
     _id = widget.count == 0 ? null : widget.idOf?.call(_index);
+    _scroll = _RowController(initialScrollOffset: _index * widget.extent);
   }
 
   @override
@@ -107,18 +114,30 @@ class _CardRowState extends State<CardRow> {
   /// Things leave the row, such as a film once watched, and others come before the highlighted one.
   void _follow() {
     final before = _index;
-    _index = _clamp(_index);
-    final idOf = widget.idOf;
-    if (idOf != null && _isUsed && _id != null && (widget.count == 0 || idOf(_index) != _id)) {
-      int? find(Object? id) =>
-          id == null ? null : Iterable<int>.generate(widget.count).where((index) => idOf(index) == id).firstOrNull;
-      _index = find(_id) ?? find(widget.heirOf?.call(_id!)) ?? _index;
+    _index = _isUsed ? _find(_id, before: before) : _clamp(before);
+    _id = widget.count == 0 ? _id : widget.idOf?.call(_index);
+    if (_isUsed) {
+      _keepPlace();
     }
-    _id = widget.count == 0 ? _id : idOf?.call(_index);
     if (_index != before) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
     }
   }
+
+  /// Where the card is that was the one at [before], or the one that takes its place.
+  int _find(Object? id, {required int before}) {
+    final index = _clamp(before);
+    final idOf = widget.idOf;
+    if (idOf == null || id == null || (widget.count > 0 && idOf(index) == id)) {
+      return index;
+    }
+
+    int? find(Object? id) =>
+        id == null ? null : Iterable<int>.generate(widget.count).where((index) => idOf(index) == id).firstOrNull;
+    return find(id) ?? find(widget.heirOf?.call(id)) ?? index;
+  }
+
+  void _keepPlace() => _places?.writeState(context, (index: _index, id: _id, restartOn: widget.restartOn));
 
   void _jump() {
     if (mounted && _scroll.hasClients) {
@@ -159,7 +178,7 @@ class _CardRowState extends State<CardRow> {
     setState(() => _index = index);
     _id = widget.idOf?.call(index);
     _isUsed = true;
-    _places?.writeState(context, (index, widget.restartOn));
+    _keepPlace();
     _scroll.animateTo(
       (index * widget.extent).clamp(0, _scroll.position.maxScrollExtent),
       duration: scrollDuration,
@@ -217,4 +236,39 @@ class _CardRowState extends State<CardRow> {
       ),
     ),
   );
+}
+
+/// A row told to start beyond its end starts at its end. Otherwise it would be seen gliding back there.
+class _RowController extends ScrollController {
+  _RowController({required super.initialScrollOffset}) : super(keepScrollOffset: false);
+
+  @override
+  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
+      _RowPosition(
+        physics: physics,
+        context: context,
+        oldPosition: oldPosition,
+        initialPixels: initialScrollOffset,
+        keepScrollOffset: keepScrollOffset,
+      );
+}
+
+class _RowPosition extends ScrollPositionWithSingleContext {
+  _RowPosition({
+    required super.physics,
+    required super.context,
+    super.oldPosition,
+    super.initialPixels,
+    super.keepScrollOffset,
+  });
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    if (!haveDimensions && pixels > maxScrollExtent) {
+      correctPixels(maxScrollExtent);
+      return false;
+    }
+
+    return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+  }
 }
