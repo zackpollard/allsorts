@@ -146,8 +146,12 @@ String describeConnectFailure(ConnectFailure failure) => switch (failure) {
 Future<ServerInfo?> _look(BuildContext context, Account account) async {
   final Services(:connector, :platform) = ServicesScope.of(context);
   final addresses = addressesOf(context, account);
+  final last = addresses.address;
+  // Another server may be there by now, which looking for this one does not tell. Silence is only waited for once.
+  final atLast = connector.connect('$last')..ignore();
+  final found = await addresses.find() ?? last;
   try {
-    return await connector.connect('${await addresses.find() ?? addresses.address}');
+    return await (found == last ? atLast : connector.connect('$found'));
   } on ConnectException {
     return findMovedServer(
       account.serverId,

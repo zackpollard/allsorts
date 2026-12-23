@@ -80,7 +80,10 @@ void main() {
     });
 
     testWidgets('can go on where another server took over the address', (tester) async {
-      final ctx = await _startSignedOut(tester, {'GET /System/Info/Public': _newInfo(id: 's2', name: 'Cabin')});
+      final ctx = await _startSignedOut(tester, {
+        'GET /System/Info/Public': _onlyAt('server', _newInfo(id: 's2', name: 'Cabin')),
+      });
+      ctx.services.accounts.addressesOf('s1')!.add(Uri.parse('https://films.example.org'));
 
       await ctx.press([select]);
       expect(find.text('http://server belongs to Cabin now, not to Home.'), findsOneWidget);
@@ -108,6 +111,31 @@ void main() {
       expect(ctx.serverAddress, 'http://10.0.0.9:8096');
       expect(find.byType(SignInScreen), findsOneWidget);
       await ctx.finish();
+    });
+
+    testWidgets('is looked for on the network as soon with two addresses as with one', (tester) async {
+      for (final others in <List<String>>[
+        [],
+        ['https://films.example.org'],
+      ]) {
+        final silence = Completer<Object?>();
+        final ctx = await _startSignedOut(
+          tester,
+          {
+            'GET /System/Info/Public': (ApiRequest request) =>
+                request.uri.host == '10.0.0.9' ? _newInfo() : silence.future,
+          },
+          nearby: const [_moved],
+        );
+        others.map(Uri.parse).forEach(ctx.services.accounts.addressesOf('s1')!.add);
+
+        await ctx.press([select]);
+        expect(find.textContaining('Looking for'), findsOneWidget);
+        await ctx.settle(connectAttemptTimeout);
+
+        expect(find.text('It answers at http://10.0.0.9:8096 now.'), findsOneWidget, reason: 'with $others');
+        await ctx.finish();
+      }
     });
 
     testWidgets('can be given its address by hand', (tester) async {

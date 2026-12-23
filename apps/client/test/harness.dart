@@ -46,6 +46,7 @@ class FakeServer implements ApiTransport, FileReader {
       final ApiResponse response => response,
       final Object? Function(ApiRequest) answer => switch (answer(request)) {
         final ApiResponse response => response,
+        final Future<Object?> body => ApiResponse(200, await body),
         final Object? body => ApiResponse(200, body),
       },
       final Completer<Object?> held => ApiResponse(200, await held.future),
