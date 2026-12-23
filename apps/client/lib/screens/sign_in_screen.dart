@@ -30,6 +30,8 @@ class SignInScreen extends StatefulWidget {
 }
 
 class _SignInScreenState extends State<SignInScreen> {
+  static const _helpWidth = 540.0;
+
   late final Services _services = ServicesScope.of(context);
   late final SignIn _signIn = SignIn(
     server: widget.server,
@@ -242,15 +244,25 @@ class _SignInScreenState extends State<SignInScreen> {
       if (_code case final String code) ...[
         Text(_group(code), style: TextStyles.code.copyWith(color: Palette.accent)),
         const SizedBox(height: 26),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 28,
-          children: [
-            QrView('${widget.server.baseUrl}/web/#/quickconnect?code=$code', size: 230),
-            Expanded(
-              child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+        // The number is what everybody needs. In the largest size this makes way for it.
+        Flexible(
+          child: FittedBox(
+            alignment: AlignmentDirectional.topStart,
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: _helpWidth,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 28,
+                children: [
+                  QrView('${widget.server.baseUrl}/web/#/quickconnect?code=$code', size: 230),
+                  Expanded(
+                    child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ] else
         const Spinner(),

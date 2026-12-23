@@ -1,5 +1,6 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
+import 'package:client/components/qr_view.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tv_keyboard.dart';
 import 'package:client/screens/player/subtitle_view.dart';
@@ -69,6 +70,31 @@ void main() {
       await ctx.press([up, left]);
 
       expect(tester.getRect(find.byType(TvKeyboard)).bottom, lessThanOrEqualTo(_screen.bottom));
+      await ctx.finish();
+    });
+
+    testWidgets('the code for signing in and what to do with it fit in the size ${size.name}', (tester) async {
+      final ctx = await _start(tester, size, {
+        'GET /System/Info/Public': {
+          'Id': 's1',
+          'ServerName': 'Home',
+          'Version': '12.4.0',
+          'StartupWizardCompleted': true,
+        },
+        'GET /QuickConnect/Enabled': true,
+        'POST /QuickConnect/Initiate': {'Code': '482913', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': {'Authenticated': false},
+      });
+
+      await ctx.press([up, left, left, select]);
+      await ctx.choose('Add someone');
+      await ctx.press([select]);
+
+      expect(find.text('482 913'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      for (final part in [find.byType(QrView), find.textContaining('Scan this with your phone')]) {
+        expect(tester.getRect(part).bottom, lessThanOrEqualTo(_screen.bottom));
+      }
       await ctx.finish();
     });
 
