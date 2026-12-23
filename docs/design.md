@@ -588,7 +588,7 @@ In twenty steps the Mac left out no picture. Linux left out none in most, and si
 
 Not yet checked on the Mac: everything that plays, and with it the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; several screens; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
 
-The first version for Windows was tried on the same day, on a gaming PC with Windows 11 and one screen of 1920 × 1080 at 100 %. It plays nothing yet.
+The first version for Windows was tried on the same day, on a gaming PC with Windows 10 22H2 and one screen of 1920 × 1080 at 100 %. It plays nothing yet.
 
 | Check | Result |
 | --- | --- |
@@ -623,6 +623,10 @@ The first version for Windows was tried on the same day, on a gaming PC with Win
 In twenty steps along the rows no picture was left out. All of this took longer on Linux, as the table above shows, but on a PC that was busy with other work. So it does not say which is quicker.
 
 Not yet checked on Windows: everything that plays, and with it the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; a real screen at 150 % and several screens; a precise touchpad; a browser that opens; an input method; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
+
+Nothing at all was tried on Windows 11. What is different there: the title bar in the colour of the page, more ways to arrange windows, and Smart App Control, which the installer meets too.
+
+**The search for servers at home** never ran on Windows either, because development versions leave it out. A real one starts it on the first page that a new person sees. Two things are open. Windows may ask about its firewall then, which someone without the rights of an administrator cannot allow. And as far as we know, it sends a question to everybody only through one of its network adapters, so a PC with a VPN or virtual machines may miss the servers at home. If it does, the question has to go to the broadcast address of each adapter.
 
 ## Getting it on the TV
 
