@@ -7,7 +7,14 @@ import 'desk_text.dart';
 /// One of the things in an area that a mouse or a finger can press. The remote moves the highlight of the area instead,
 /// so this has no focus of its own.
 class Pressable extends StatelessWidget {
-  const Pressable({super.key, required this.onPress, this.onHighlight, this.onHold, required this.child});
+  const Pressable({
+    super.key,
+    required this.onPress,
+    this.onHighlight,
+    this.onHold,
+    this.isTyping = false,
+    required this.child,
+  });
 
   /// The same as select there. Null while there is nothing to press.
   final VoidCallback? onPress;
@@ -18,6 +25,9 @@ class Pressable extends StatelessWidget {
 
   /// The same as holding select there. For the mouse that is its other button.
   final VoidCallback? onHold;
+
+  /// Whether it types something, which goes on from one page to the next.
+  final bool isTyping;
   final Widget child;
 
   /// Going over it leaves someone's typing alone. A click does not.
@@ -35,7 +45,7 @@ class Pressable extends StatelessWidget {
 
   /// A double click opens a page once, see [FrontScreen.notePress].
   void _press(BuildContext context) {
-    if (!FrontScreen.notePress(context, isTyping: false)) {
+    if (!FrontScreen.notePress(context, isTyping: isTyping)) {
       _point(context, isClick: true);
       onPress!();
     }

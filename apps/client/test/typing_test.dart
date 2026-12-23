@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:client/app.dart';
 import 'package:client/components/desk_text.dart';
-import 'package:client/components/digit_input.dart';
 import 'package:client/components/tv_keyboard.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/home_shell.dart';
@@ -343,7 +342,7 @@ void main() {
   });
 
   group('digits at a desk', () {
-    testWidgets('are typed without keys on the screen, as a PIN', variant: _desks, (tester) async {
+    testWidgets('are typed without the keys of a TV, as a PIN', variant: _desks, (tester) async {
       String? entered;
       final ctx = await _startWith(
         tester,
@@ -386,7 +385,7 @@ void main() {
       );
       await ctx.press([down]);
       expect(ctx.isHighlighted('For Zed'), isTrue);
-      await tester.tap(find.byType(DigitInput));
+      await tester.tap(find.byType(EditableText), warnIfMissed: false);
       await ctx.settle();
 
       await ctx.chord(_command, LogicalKeyboardKey.keyV);

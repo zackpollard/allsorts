@@ -4,13 +4,14 @@ import 'package:flutter/widgets.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'desk_text.dart';
+import 'digit_pad.dart';
 import 'tv_keyboard.dart';
 
 /// Shows one of the digits, or room for it while there is none yet. At a desk one [isNext].
 typedef DigitCell = Widget Function(String? digit, {required bool isNext});
 
 /// A number of a certain [length], such as a PIN, and what it is typed with. [controller] holds the digits. At a desk
-/// they are typed on the keyboard, and there are no keys on the screen.
+/// they are typed on the keyboard, or clicked.
 class DigitInput extends StatelessWidget {
   const DigitInput({
     super.key,
@@ -51,7 +52,11 @@ class DigitInput extends StatelessWidget {
   final double messageHeight;
 
   void _change(String digits) {
-    controller.text = digits;
+    controller.value = TextEditingValue(
+      text: digits,
+      // Where the keyboard goes on.
+      selection: TextSelection.collapsed(offset: digits.length),
+    );
     onChanged(digits);
   }
 
@@ -80,7 +85,9 @@ class DigitInput extends StatelessWidget {
             child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
           ),
         ),
-        if (!isAtDesk)
+        if (isAtDesk)
+          DigitPad(onType: _type, onErase: _erase)
+        else
           SizedBox(
             width: _keyboardWidth,
             child: TvKeyboard(layout: KeyboardLayout.digits, focusNode: focusNode, onType: _type, onErase: _erase),

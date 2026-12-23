@@ -27,6 +27,7 @@ abstract final class AppIcons {
   static const switchPerson = IconData(0xe62a, fontFamily: _family);
   static const more = IconData(0xe402, fontFamily: _family);
   static const delete = IconData(0xe1b9, fontFamily: _family);
+  static const erase = IconData(0xe0c5, fontFamily: _family, matchTextDirection: true);
   static const info = IconData(0xe33c, fontFamily: _family);
   static const shuffle = IconData(0xe5a1, fontFamily: _family);
   static const surprise = IconData(0xe143, fontFamily: _family);
