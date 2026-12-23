@@ -114,6 +114,7 @@ class GuidePainter extends CustomPainter {
 
   /// Narrower than this, a text says nothing.
   static const _leastText = 26.0;
+  static const _roomForBadges = 150.0;
   static final _span = guideSpan.inMilliseconds;
 
   final GuideScene scene;
@@ -175,62 +176,79 @@ class GuidePainter extends CustomPainter {
   }
 
   void _paintTexts(Canvas canvas, Size size, GuideCell cell, Rect box, {required bool isFocused}) {
-    final programme = cell.programme;
-
     // Laid out for where the grid comes to rest, so that nothing has to be laid out on the way there.
     final perMillisecond = size.width / _span;
     double restingX(DateTime time) => (time.millisecondsSinceEpoch - scene.to.time) * perMillisecond;
     final right = restingX(cell.end) - GuideMetrics.gap;
-    var width = right - max(0, restingX(cell.start)) - 2 * _inset;
+    final width = right - max(0, restingX(cell.start)) - 2 * _inset;
     final isCut = right < 0 || width < 0;
     final left = max(box.left, 0) + _inset;
     if (isCut || width < _leastText) {
       return;
     }
 
-    canvas
-      ..save()
-      ..clipRect(box);
+    // On the way to another time a box is narrower than it will be, and badges can be too much for a small one.
+    // All others fit, and a cut for each of them would cost a TV time.
+    final sticksOut = left + max(_roomForBadges, width) > box.right;
+    if (sticksOut) {
+      canvas
+        ..save()
+        ..clipRect(box);
+    }
+    _paintWords(canvas, size, cell, box, left: left, width: width, isFocused: isFocused);
+    if (sticksOut) {
+      canvas.restore();
+    }
+  }
+
+  void _paintWords(
+    Canvas canvas,
+    Size size,
+    GuideCell cell,
+    Rect box, {
+    required double left,
+    required double width,
+    required bool isFocused,
+  }) {
+    final programme = cell.programme;
     if (programme == null) {
       if (cell.isLoaded) {
         final text = texts._get(t('no_guide'), isFocused ? _Ink.focusedDetail : _Ink.empty, width);
         text.paint(canvas, Offset(left, box.center.dy - text.height / 2));
       }
-      canvas.restore();
       return;
     }
 
+    var room = width;
     if (programme.plan != RecordingPlan.none) {
-      width -= _paintMark(canvas, programme.plan, Offset(min(box.right, size.width) - _inset, box.top + 17));
+      room -= _paintMark(canvas, programme.plan, Offset(min(box.right, size.width) - _inset, box.top + 17));
     }
     final isOver = !cell.end.isAfter(scene.now);
     final name = texts._get(
       programme.name,
       isFocused ? _Ink.focused : (isOver ? _Ink.over : _Ink.name),
-      max(_leastText, width),
+      max(_leastText, room),
     );
     final badge = badgeOf(programme, scene.settings);
     final hd = programme.isHd && scene.settings.isHdShown.value ? 'HD' : null;
     final episode = episodeOf(programme);
     if (badge == null && hd == null && episode == null) {
       name.paint(canvas, Offset(left, box.center.dy - name.height / 2));
-      canvas.restore();
       return;
     }
 
     name.paint(canvas, Offset(left, box.top + 7));
     var at = left;
     for (final mark in [?badge, ?hd]) {
-      final text = texts._get(mark, isFocused ? _Ink.focusedBadge : _Ink.badge, width);
+      final text = texts._get(mark, isFocused ? _Ink.focusedBadge : _Ink.badge, room);
       text.paint(canvas, Offset(at, box.top + 29));
       at += text.width + 8;
     }
-    if (episode != null && width - (at - left) > _leastText) {
+    if (episode != null && room - (at - left) > _leastText) {
       texts
-          ._get(episode, isFocused ? _Ink.focusedDetail : _Ink.detail, width - (at - left))
+          ._get(episode, isFocused ? _Ink.focusedDetail : _Ink.detail, room - (at - left))
           .paint(canvas, Offset(at, box.top + 29));
     }
-    canvas.restore();
   }
 
   Color? _fill(GuideCell cell) {
