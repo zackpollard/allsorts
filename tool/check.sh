@@ -26,6 +26,7 @@ done
 run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 run test-client bash -c "cd '$root/apps/client' && '$flutter' test"
+run test-tour python3 "$root/tool/device/tour_test.py"
 
 failed=0
 for name in $(printf '%s\n' "${!jobs[@]}" | sort); do

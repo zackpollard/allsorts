@@ -21,3 +21,4 @@ You need Linux, Docker, Python 3 and ffmpeg.
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
 | Drive the app on the TV from the PC | `tool/device/bridge.py`, which explains itself |
+| Time the app, and compare with before a change | `tool/device/tour.py`, which explains itself |

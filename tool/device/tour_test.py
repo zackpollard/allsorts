@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Checks how the tour sums up and compares, and when it refuses to press anything. Needs no app and no server."""
+import pathlib, sys, tempfile, types, unittest
+
+sys.dont_write_bytecode = True  # Keeps the source folder clean.
+import bridge, tour
+
+
+def new_row(moment="first", middle=100.0, worst=150.0, what="film", way=""):
+    return {"what": what, "moment": moment, "middle": middle, "worst": worst, "times": 5, "way": way}
+
+
+class FakeApp:
+    """Says it is on `server`, and remembers what it was told."""
+
+    def __init__(self, server):
+        self.server, self.told = server, []
+
+    def do(self, name, value=""):
+        self.told.append(name)
+        return {"server": self.server, "person": "someone"}
+
+
+class Summary(unittest.TestCase):
+    def test_gives_the_middle_and_the_worst(self):
+        notes = tour.Notes()
+        for first in (30.0, 10.0, 200.0):
+            notes.add("film", {"first": first, "slowest": 5.0}, ("first", "page"))
+
+        self.assertEqual(notes.rows(), [{"what": "film", "moment": "first", "middle": 30.0, "worst": 200.0, "times": 3, "way": ""}])
+
+    def test_says_how_it_was_played(self):
+        notes = tour.Notes()
+        notes.add("play a film", {"moving": 1.0, "method": "DirectPlay"}, tour.START)
+        notes.add("channel", {"moving": 1.0, "method": None}, tour.START)
+
+        self.assertEqual([row["way"] for row in notes.rows()], ["DirectPlay", "not played"])
+
+    def test_table_reads_as_it_was_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder, "table.tsv")
+            tour.write_table(path, [new_row(way="DirectPlay")], "today")
+
+            self.assertEqual(tour.read_table(path), [{**new_row(way="DirectPlay"), "times": "5"}])
+            self.assertEqual(tour.read_about(path), "today")
+
+
+class Comparison(unittest.TestCase):
+    def test_leaves_out_what_two_runs_of_the_same_app_differ_by(self):
+        for moment, before, now, verdict in (
+            ("first", (20.0, 21.0), (36.0, 37.0), ""),
+            ("first", (20.0, 21.0), (40.0, 41.0), "slower"),
+            ("first", (20.0, 50.0), (40.0, 41.0), ""),
+            ("first", (1000.0, 1010.0), (1090.0, 1095.0), ""),
+            ("first", (1000.0, 1010.0), (1200.0, 1210.0), "slower"),
+            ("first", (1000.0, 1010.0), (800.0, 810.0), "quicker"),
+            ("first", (1000.0, 1010.0), (800.0, 1005.0), ""),
+            ("questions", (5.0, 5.0), (5.0, 5.0), ""),
+            ("questions", (5.0, 5.0), (6.0, 6.0), "more"),
+            ("missed", (5.0, 6.0), (4.0, 4.0), "fewer"),
+            ("missed", (5.0, 6.0), (4.0, 7.0), ""),
+        ):
+            with self.subTest(moment=moment, before=before, now=now):
+                self.assertEqual(tour.judge(new_row(moment, *before), new_row(moment, *now)), verdict)
+
+    def test_tells_of_what_only_one_table_has(self):
+        lines = list(tour.compare([new_row(what="gone page")], [new_row(what="new page")]))
+
+        self.assertEqual(lines, [("new page", "first", "", "", 100.0, 150.0, "new"), ("gone page", "first", 100.0, 150.0, "", "", "gone")])
+
+    def test_tells_when_it_was_played_in_another_way(self):
+        [line] = tour.compare([new_row(way="DirectPlay")], [new_row(middle=900.0, way="Transcode")])
+
+        self.assertEqual(line[-1], "slower, DirectPlay before")
+
+
+class Refusal(unittest.TestCase):
+    def setUp(self):
+        self.ask = bridge.ask
+        self.addCleanup(setattr, bridge, "ask", self.ask)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.note = pathlib.Path(folder.name, "stays-off")
+        self.note.write_text("Someone sleeps")
+
+    def serve(self, answer):
+        bridge.ask = lambda path, question: answer
+
+    def test_leaves_the_tv_off(self):
+        # A bridge from before it could tell says nothing.
+        for answer in ('{"address": "192.0.2.7"}', ""):
+            with self.subTest(answer=answer), self.assertRaisesRegex(SystemExit, "Someone sleeps"):
+                self.serve(answer)
+                tour.check_target(self.note)
+
+    def test_goes_to_this_pc_at_any_time(self):
+        self.serve('{"address": "127.0.0.1"}')
+
+        self.assertEqual(tour.check_target(self.note), "127.0.0.1")
+
+    def test_goes_to_the_tv_when_nobody_sleeps(self):
+        self.serve('{"address": "192.0.2.7"}')
+        self.note.unlink()
+
+        self.assertEqual(tour.check_target(self.note), "192.0.2.7")
+
+    def test_presses_nothing_on_another_server(self):
+        server = types.SimpleNamespace(id="test", state={"url": "http://test.invalid"})
+        for id in ("home", None):
+            app = FakeApp(id)
+            with self.subTest(id=id), self.assertRaisesRegex(SystemExit, "left alone"):
+                tour.Tour(server, app, times=1, launch=None).check()
+            self.assertEqual(app.told, ["info"])
+
+
+class Restoring(unittest.TestCase):
+    def test_takes_away_the_date_of_a_film_that_was_never_played(self):
+        for data, methods in (({"PlayCount": 0}, ["DELETE", None]), ({"PlayCount": 1, "LastPlayedDate": "2026"}, [None])):
+            asked = []
+            server = types.SimpleNamespace(ask=lambda path, body=None, method=None, userId=None: asked.append((method, body)))
+            place = tour.Tour(server, FakeApp("test"), times=1, launch=None)
+            place.person = "someone"
+            with self.subTest(data=data):
+                place.forget({"Id": "film", "UserData": data})
+                self.assertEqual([method for method, _ in asked], methods)
+                self.assertEqual(asked[-1][1], data)
+
+
+class Waiting(unittest.TestCase):
+    def test_leaves_out_commands_that_nobody_waits_for(self):
+        handler = types.SimpleNamespace(commands=bridge.queue.Queue(), answers={2: None})
+        for id in (1, 2):
+            handler.commands.put({"id": id})
+
+        self.assertEqual(bridge.Bridge.next_command(handler), {"id": 2})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -270,6 +270,8 @@ Server administration stays in Jellyfin's web dashboard until there is a phone o
 - **Real servers**, 10.11 and 12.x, run in containers with generated media for integration tests.
 - **The real TV** runs the probe as a regression suite before each release. Development builds, which say so under Settings, send results, errors and screenshots to the PC by themselves, and take new test plans from it without a reinstall.
 - **Targets on the Frame**: 60 frames per second while scrolling, including the first time posters load; no missed key presses; stable memory across repeated playback.
+- **Speed** is measured before and after a change that is meant to help. With `tool/device/bridge.py serve` running and a development build signed in on a test server, `tool/device/tour.py run <server folder> <table> --against <earlier table>` opens the app, moves around, searches, plays and changes channels, five times each, and says what became quicker or slower. For a single press, `bridge.py key right` and then `bridge.py times` say when each thing was on the screen.
+  Without a TV, `tool/device/run_here.sh <server folder>` runs the same app on this PC. Its times leave out painting and the player, so they only compare two ways of doing the same thing.
 
 ## What has been proven so far
 
