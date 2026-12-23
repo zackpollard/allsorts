@@ -100,6 +100,8 @@ List<String> describeCapabilities(PlaybackCapabilities capabilities) => [
   capabilities.isReported ? 'Plays, as the device says itself:' : 'Plays, as its maker says:',
   for (final video in capabilities.video) '  ${_describeVideo(video)}',
   '  sound: ${capabilities.audioCodecs.join(' ')}, up to ${capabilities.maxAudioChannels} channels',
+  if (capabilities.passedOn.isNotEmpty)
+    '  passed on to a receiver: ${[for (final MapEntry(:key, :value) in capabilities.passedOn.entries) '$key up to $value channels'].join(', ')}',
   '  files: ${capabilities.containers.join(' ')}',
 ];
 

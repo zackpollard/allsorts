@@ -28,7 +28,7 @@ void openDeviceFormats(BuildContext context) {
         ),
       Text(t('audio'), style: TextStyles.heading),
       Text(
-        capabilities.audioCodecs.map(formatCodec).join('  ·  '),
+        capabilities.soundCodecs.map(formatCodec).join('  ·  '),
         style: TextStyles.body.copyWith(color: Palette.textMuted),
       ),
     ],

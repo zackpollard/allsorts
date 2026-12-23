@@ -178,7 +178,7 @@ class ThemePlayer {
         source.mediaStreams.every(
           (stream) => switch (stream.type) {
             MediaStreamType.video => video.contains(stream.codec),
-            MediaStreamType.audio => capabilities.audioCodecs.contains(stream.codec),
+            MediaStreamType.audio => capabilities.soundCodecs.contains(stream.codec),
             _ => true,
           },
         );

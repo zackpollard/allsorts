@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'player.dart';
@@ -65,6 +67,7 @@ class PlaybackCapabilities {
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
     this.surroundCodec,
+    this.passedOn = const {},
     this.codecsIn = const {},
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
@@ -82,6 +85,8 @@ class PlaybackCapabilities {
   /// Kinds of file that only play with some of the codecs.
   final Map<String, List<String>> codecsIn;
   final List<VideoSupport> video;
+
+  /// What the device decodes by itself.
   final List<String> audioCodecs;
   final SegmentFormat segmentFormat;
 
@@ -92,6 +97,11 @@ class PlaybackCapabilities {
   /// What sound with more than two channels is converted to instead. From other codecs, soundbars and receivers often
   /// get no more than two of them.
   final String? surroundCodec;
+
+  /// Sound that goes on to a receiver as it is, which decodes it: the most channels it takes of each codec.
+  final Map<String, int> passedOn;
+
+  /// Of what the device decodes by itself.
   final int maxAudioChannels;
 
   /// For music, which has files of its own. Audiobooks come as M4B, which is M4A by another name.
@@ -118,6 +128,16 @@ class PlaybackCapabilities {
 
   /// Whether the device said so itself. If not, this is what its maker publishes.
   final bool isReported;
+
+  /// All kinds of sound that can be heard, whoever decodes them.
+  List<String> get soundCodecs => [...audioCodecs, ...passedOn.keys.where((codec) => !audioCodecs.contains(codec))];
+
+  /// The most channels of a kind of sound.
+  int findMaxChannels(String? codec) => switch (passedOn[codec]) {
+    null => maxAudioChannels,
+    final passed when audioCodecs.contains(codec) => max(passed, maxAudioChannels),
+    final passed => passed,
+  };
 
   bool get canShowHdr => video.any((support) => support.ranges.any((range) => range != VideoRangeType.sdr));
 }

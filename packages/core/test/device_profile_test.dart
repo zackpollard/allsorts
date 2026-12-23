@@ -56,4 +56,64 @@ void main() {
       expect(canPlaySound(_sound(codec: 'ac3', channels: 6), _capabilities, choices: choices), isPlayed);
     });
   }
+
+  group('a receiver that decodes', () {
+    const passing = PlaybackCapabilities(
+      containers: ['mkv'],
+      video: [VideoSupport(codec: 'h264')],
+      audioCodecs: ['aac', 'eac3'],
+      passedOn: {'ac3': 6, 'eac3': 8, 'truehd': 8},
+      maxAudioChannels: 2,
+      segmentFormat: SegmentFormat.ts,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac', 'ac3'],
+      surroundCodec: 'ac3',
+    );
+
+    test('takes more channels than the device does by itself', () {
+      final profile = mapDeviceProfile(passing, maxBitrate: 8000000, audio: _sound(channels: 8));
+
+      expect(profile.directPlayProfiles.first.audioCodec, 'aac,eac3,ac3,truehd');
+      expect(
+        [
+          for (final rule in profile.codecProfiles.where((rule) => rule.type == CodecType.videoAudio))
+            (rule.codec, rule.conditions.single.value),
+        ],
+        [('aac', '2'), ('ac3', '6'), ('eac3', '8'), ('truehd', '8')],
+      );
+      expect(profile.transcodingProfiles.first.audioCodec, 'ac3,aac');
+      expect(profile.transcodingProfiles.first.maxAudioChannels, '6');
+    });
+
+    for (final (codec, channels, choices, isPlayed) in [
+      ('truehd', 8, const ConversionChoices(), true),
+      ('ac3', 8, const ConversionChoices(), false),
+      ('aac', 6, const ConversionChoices(), false),
+      ('dts', 2, const ConversionChoices(), false),
+      ('truehd', 8, const ConversionChoices(maxAudioChannels: 2, areChannelsForAll: true), false),
+    ]) {
+      test('${isPlayed ? 'gets' : 'does not get'} $codec with $channels channels', () {
+        expect(
+          canPlaySound(
+            _sound(codec: codec, channels: channels),
+            passing,
+            choices: choices,
+          ),
+          isPlayed,
+        );
+      });
+    }
+
+    test('does not decode what someone wants converted to a codec of the device', () {
+      const choices = ConversionChoices(audioCodec: 'aac');
+      final [video, _] = mapDeviceProfile(
+        passing,
+        maxBitrate: 8000000,
+        audio: _sound(channels: 6),
+        choices: choices,
+      ).transcodingProfiles;
+
+      expect((video.audioCodec, video.maxAudioChannels), ('aac,ac3', '2'));
+    });
+  });
 }

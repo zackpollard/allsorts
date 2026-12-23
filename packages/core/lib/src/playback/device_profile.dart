@@ -71,17 +71,31 @@ bool canPlaySound(
   MediaStream audio,
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
-}) => isKnownSound(audio, capabilities) && (audio.channels ?? 0) <= _findMaxChannelsAsIs(capabilities, choices);
+}) =>
+    isKnownSound(audio, capabilities) &&
+    (audio.channels ?? 0) <= _findMaxChannelsAsIs(audio.codec?.toLowerCase(), capabilities, choices);
 
 /// How many channels the sound has at most that the server converts.
-int findMaxChannels(PlaybackCapabilities capabilities, ConversionChoices choices) =>
-    _least(capabilities.maxAudioChannels, choices.maxAudioChannels);
+int findMaxChannels(PlaybackCapabilities capabilities, ConversionChoices choices) => _least(
+  capabilities.findMaxChannels(_findSoundToConvertTo(capabilities, choices, isSurround: true)),
+  choices.maxAudioChannels,
+);
 
-int _findMaxChannelsAsIs(PlaybackCapabilities capabilities, ConversionChoices choices) =>
-    choices.areChannelsForAll ? findMaxChannels(capabilities, choices) : capabilities.maxAudioChannels;
+int _findMaxChannelsAsIs(String? codec, PlaybackCapabilities capabilities, ConversionChoices choices) =>
+    _least(capabilities.findMaxChannels(codec), choices.areChannelsForAll ? choices.maxAudioChannels : null);
+
+/// Null leaves it to the server, which takes the first it may use.
+String? _findSoundToConvertTo(
+  PlaybackCapabilities capabilities,
+  ConversionChoices choices, {
+  required bool isSurround,
+}) => [
+  choices.audioCodec,
+  if (isSurround) capabilities.surroundCodec,
+].where(capabilities.segmentAudioCodecs.contains).firstOrNull;
 
 bool isKnownSound(MediaStream audio, PlaybackCapabilities capabilities) =>
-    capabilities.audioCodecs.contains(audio.codec?.toLowerCase());
+    capabilities.soundCodecs.contains(audio.codec?.toLowerCase());
 
 /// Whether the picture of a version is shown without converting it. Packaging it anew leaves it as it is.
 bool canPlayPicture(
@@ -143,10 +157,7 @@ DeviceProfile mapDeviceProfile(
   final drawnIn = areSubtitlesDrawnIn ? DrawnInSubtitles.all : choices.drawnIn;
   final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
   final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > stereoChannels;
-  final soundToConvertTo = [
-    choices.audioCodec,
-    if (isSurround) capabilities.surroundCodec,
-  ].where(capabilities.segmentAudioCodecs.contains).firstOrNull;
+  final soundToConvertTo = _findSoundToConvertTo(capabilities, choices, isSurround: isSurround);
   // Of all codecs the server may send it takes the lowest limit, whichever it then sends. So it hears only of
   // those that matter for this video.
   final codecsToLimit = {
@@ -161,19 +172,19 @@ DeviceProfile mapDeviceProfile(
         type: DlnaProfileType.video,
         container: capabilities.containers.join(','),
         videoCodec: capabilities.video.map((video) => video.codec).join(','),
-        audioCodec: capabilities.audioCodecs.join(','),
+        audioCodec: capabilities.soundCodecs.join(','),
       ),
       for (final MapEntry(key: container, value: codecs) in capabilities.codecsIn.entries)
         DirectPlayProfile.of(
           type: DlnaProfileType.video,
           container: container,
           videoCodec: codecs.join(','),
-          audioCodec: capabilities.audioCodecs.join(','),
+          audioCodec: capabilities.soundCodecs.join(','),
         ),
       DirectPlayProfile.of(
         type: DlnaProfileType.audio,
         container: capabilities.audioContainers.join(','),
-        audioCodec: capabilities.audioCodecs.join(','),
+        audioCodec: capabilities.soundCodecs.join(','),
       ),
     ],
     transcodingProfiles: [
@@ -252,10 +263,14 @@ DeviceProfile mapDeviceProfile(
             conditions: [atMost(ProfileConditionValue.videoFramerate, rate.perSecond + _rateMargin)],
           ),
       ],
-      CodecProfile.of(
-        type: CodecType.videoAudio,
-        conditions: [atMost(ProfileConditionValue.audioChannels, _findMaxChannelsAsIs(capabilities, choices))],
-      ),
+      for (final codecs in _splitByDecoder(capabilities))
+        CodecProfile.of(
+          type: CodecType.videoAudio,
+          codec: codecs?.join(','),
+          conditions: [
+            atMost(ProfileConditionValue.audioChannels, _findMaxChannelsAsIs(codecs?.first, capabilities, choices)),
+          ],
+        ),
     ],
     subtitleProfiles: [
       if (drawnIn != DrawnInSubtitles.all)
@@ -285,6 +300,19 @@ List<({List<String>? containers, List<VideoRangeType> ranges})> _splitByContaine
     ),
     (containers: streamed, ranges: video.ranges),
   ];
+}
+
+/// The codecs that each rule for sound is about, because a receiver may take more channels than the device itself. Null for
+/// all of them, where there is no receiver.
+List<List<String>?> _splitByDecoder(PlaybackCapabilities capabilities) {
+  final passedOn = capabilities.passedOn;
+  final others = [...capabilities.audioCodecs.where((codec) => !passedOn.containsKey(codec))];
+  return passedOn.isEmpty
+      ? const [null]
+      : [
+          if (others.isNotEmpty) others,
+          for (final codec in passedOn.keys) [codec],
+        ];
 }
 
 int _least(int limit, int? wish) => wish == null ? limit : min(limit, wish);
