@@ -1103,6 +1103,38 @@ void main() {
       expect(ctx.player.sessions, hasLength(1));
     });
 
+    test('notices a player that does not even say where it is any more', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = TestContext();
+        await ctx.sut.start(ctx.item);
+        await ctx.advance(_minute);
+        final hold = ctx.player.current.holdPosition = Completer();
+        Future<void> ask() async {
+          ctx.now = ctx.now.add(positionLimit);
+          final tick = ctx.sut.tick();
+          await timers.elapse(positionLimit);
+          await tick;
+        }
+
+        await ask();
+        expect(ctx.sut.state.value.isStalled, isTrue);
+        ctx.player.current.holdPosition = null;
+        hold.complete(_minute);
+        await ctx.advance(const Duration(seconds: 1));
+        expect(ctx.sut.state.value.isStalled, isFalse);
+        expect(ctx.player.sessions, hasLength(1));
+
+        ctx.player.current.holdPosition = Completer();
+        for (var second = 0; second < stallLimit.inSeconds; second++) {
+          await ask();
+        }
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.sut.position.value, _minute + const Duration(seconds: 1));
+      });
+    });
+
     test('lowers the quality after a long stall and keeps the position', () async {
       final ctx = TestContext();
       await ctx.sut.start(ctx.item);

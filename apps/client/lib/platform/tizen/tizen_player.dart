@@ -291,9 +291,11 @@ class TizenPlayerSession implements PlayerSession {
 
     final screen = PlatformDispatcher.instance.views.first.physicalSize;
     final area = pictureArea(picture: picture, screen: screen, shape: _shape.value);
-    unawaited(
-      _player.setDisplayGeometry(_id, area.left.round(), area.top.round(), area.width.round(), area.height.round()),
-    );
+    // It is told again with the next shape. One that is going away has no use for it.
+    _run(
+      () =>
+          _player.setDisplayGeometry(_id, area.left.round(), area.top.round(), area.width.round(), area.height.round()),
+    ).ignore();
   }
 }
 

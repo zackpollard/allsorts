@@ -11,6 +11,8 @@ import 'src/drm_configs.dart';
 import 'src/tracks.dart';
 import 'src/video_player_tizen.dart';
 
+export 'src/player_line.dart' show PlayerLine;
+
 /// The interface that implementations of video_player must implement.
 ///
 /// Platform implementations should extend this class rather than implement it as `video_player`

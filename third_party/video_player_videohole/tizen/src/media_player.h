@@ -8,6 +8,7 @@
 #include <flutter/plugin_registrar.h>
 #include <player.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <utility>
@@ -75,9 +76,9 @@ class MediaPlayer : public VideoPlayer {
 
   player_h player_ = nullptr;
   std::unique_ptr<DrmManager> drm_manager_;
-  bool is_buffering_ = false;
+  std::atomic<bool> is_buffering_{false};
   SeekCompletedCallback on_seek_completed_;
-  bool is_seeking_ = false;
+  std::atomic<bool> is_seeking_{false};
   std::string url_;
   CreateMessage create_message_;
   player_state_e pre_state_;

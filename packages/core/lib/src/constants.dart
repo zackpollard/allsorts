@@ -103,6 +103,10 @@ const progressReportInterval = Duration(seconds: 10);
 /// How long the picture may stand still before the quality is lowered.
 const stallLimit = Duration(seconds: 15);
 
+/// How long a player may take to say where it is. One that is still reading its way to a place answers only once it is
+/// there, and until then the picture stands still.
+const positionLimit = Duration(seconds: 1);
+
 /// A line that is a little too slow stops the picture for a few seconds, again and again. After [mostDroughts] of these
 /// within [droughtMemory], the next one lowers the quality as soon as it has lasted for [droughtLimit]. When nothing
 /// came in for a [droughtStep], it was a gap in the line instead.

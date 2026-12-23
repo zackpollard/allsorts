@@ -19,7 +19,7 @@ It has to feel excellent: as quick as it can be made without anything that could
 
 ### SPD-2: moving around
 
-- A press shows its effect in the next picture the screen draws. It never waits for the server, for a file or for a picture.
+- A press shows its effect in the next picture the screen draws. It never waits for the server, for a file, for a picture or for the player.
 - A page opens at once with what is known about it already, such as the title and picture of the card that was pressed, and fills up. Going back shows the page as it was left.
 - Until the server has told the rest, the name and the facts stand where they stay, and the picture behind them stays too. Nothing is said that a card may have wrong, such as the number of seasons or when a film ends. When it takes long, something turns where the buttons will be, and Back leads away. A press on OK does nothing before there is a button. An episode hands on the logo and the picture of its series. It does not know whether that has a tagline, so there the line for it keeps its room.
 - A mark, such as watched or favourite, shows as soon as the server has taken it, without loading the page again first. A refusal leaves the button as it was and says so.
@@ -160,8 +160,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 - The picture comes from the preview images of the server, or from the chapter when it has none. The next ones are fetched ahead, and until they are here the last one stays, rather than an empty box.
 - The keys for play, pause, stop, next and previous work whatever is in front of the video, such as a menu. Holding one down counts once.
 - Someone who comes back to the app sees that the video is paused, and where.
+- However long the player takes over something, every key works meanwhile and what turns goes on turning. Back leaves the video at once, and the next one does not wait more than three seconds for it.
 
-**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts. Press channel up three times quickly in a film with chapters. Open a menu and press pause. Leave the app and come back. In a film whose sound is converted, press back five times, waiting for the picture each time, and see that each press gets further back.
+**Check:** in a film of two hours, go to the middle by holding the key, and then two presses back. Move the mark and press back. Hold the key until the end, and see that nothing else starts. Press channel up three times quickly in a film with chapters. Open a menu and press pause. Leave the app and come back. In a film whose sound is converted, press back five times, waiting for the picture each time, and see that each press gets further back. On a line hardly faster than the video, jump far ahead in a transport stream, and pause, open a menu and leave while the picture is not there yet: nothing stands still. Open another video straight away.
 
 ### PLY-2: passing over intros, recaps, credits, previews and commercials
 

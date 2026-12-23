@@ -220,25 +220,20 @@ int MediaPlayer::Prepare() {
   return 0;
 }
 
-void MediaPlayer::Retire() {
-  MarkDisposed();
-
-  if (!player_) {
-    return;
-  }
-
-  player_unset_buffering_cb(player_);
-  player_unset_completed_cb(player_);
-  player_unset_interrupted_cb(player_);
-  player_unset_error_cb(player_);
-  player_unset_subtitle_updated_cb(player_);
-}
+// Asks nothing of the player, which may be busy for long. From here on, its
+// callbacks do nothing.
+void MediaPlayer::Retire() { MarkDisposed(); }
 
 void MediaPlayer::Dispose() {
   Retire();
 
   if (player_) {
     LOG_INFO("[MediaPlayer] Player disposing.");
+    player_unset_buffering_cb(player_);
+    player_unset_completed_cb(player_);
+    player_unset_interrupted_cb(player_);
+    player_unset_error_cb(player_);
+    player_unset_subtitle_updated_cb(player_);
     StopAndDestroy();
   }
 }

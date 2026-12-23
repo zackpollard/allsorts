@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:video_player_videohole/video_player_platform_interface.dart' show PlayerLine;
 
 import '../platform.dart';
 import '../shared/disk_pictures.dart';
@@ -31,6 +32,7 @@ class TizenPlatform implements ClientPlatform {
 
   /// [http] fetches the pictures.
   static Future<TizenPlatform> load(Logger logger, {required HttpClient http}) async {
+    PlayerLine.onSlowCall = (name, time) => logger.debug('The player took ${time.inMilliseconds} ms over $name');
     final facts = await _device.describe();
     final directory = facts['dataDirectory'] as String?;
     if (directory == null) {

@@ -1087,9 +1087,11 @@ class Playback {
     final seeks = _seeks;
     Duration? current;
     try {
-      current = isSeeking.value ? null : await session.getPosition();
+      current = isSeeking.value ? null : await session.getPosition().timeout(positionLimit);
     } on PlayerException catch (error) {
       _logger.debug('Position unavailable: $error');
+    } on TimeoutException {
+      _logger.debug('Position unavailable: no answer');
     } finally {
       _isTicking = false;
     }

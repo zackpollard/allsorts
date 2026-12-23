@@ -34,21 +34,40 @@ using nlohmann::json;
 namespace video_player_videohole_tizen {
 
 static std::map<int64_t, std::shared_ptr<VideoPlayer>> g_players;
-// Retired ones, until everything the player may still call is over.
-static std::map<int64_t, std::shared_ptr<VideoPlayer>> g_retired_players;
+// Retired ones, until everything the player may still call is over. An app that
+// ends does not wait for them, so this is never destroyed.
+static auto& g_retired_players =
+    *new std::map<int64_t, std::shared_ptr<VideoPlayer>>();
 static std::shared_mutex g_players_mutex;
 static FlutterDesktopPluginRegistrarRef g_registrar_ref = nullptr;
 static flutter::PluginRegistrar* g_plugin_registrar = nullptr;
 static VideoPlayerOptions g_options;
 static bool g_dart_api_dl_initialized = false;
 
-static std::shared_ptr<VideoPlayer> GetPlayer(int64_t player_id) {
-  std::shared_lock<std::shared_mutex> lock(g_players_mutex);
-  auto iter = g_players.find(player_id);
-  if (iter != g_players.end()) {
-    return iter->second;
+// How long an app that ends waits for a player that is still busy.
+static constexpr std::chrono::seconds kLastCallLimit(1);
+
+// A player, and nobody else calls it meanwhile.
+struct PlayerCall {
+  explicit operator bool() const { return player != nullptr; }
+  VideoPlayer* operator->() const { return player.get(); }
+
+  std::shared_ptr<VideoPlayer> player;
+  std::unique_lock<std::timed_mutex> lock;
+};
+
+static PlayerCall GetPlayer(int64_t player_id) {
+  std::shared_ptr<VideoPlayer> player;
+  {
+    std::shared_lock<std::shared_mutex> lock(g_players_mutex);
+    auto iter = g_players.find(player_id);
+    if (iter == g_players.end()) {
+      return {};
+    }
+    player = iter->second;
   }
-  return nullptr;
+  std::unique_lock<std::timed_mutex> lock(player->call_mutex);
+  return {std::move(player), std::move(lock)};
 }
 
 static flutter::EncodableValue EncodableValueFromJson(const json& j) {
@@ -166,7 +185,10 @@ void ffi_dispose_all_players() {
   }
 
   for (auto& player : players_to_dispose) {
-    player->Dispose();
+    std::unique_lock<std::timed_mutex> lock(player->call_mutex, kLastCallLimit);
+    if (lock.owns_lock()) {
+      player->Dispose();
+    }
   }
 
   UnregisterDartPort();

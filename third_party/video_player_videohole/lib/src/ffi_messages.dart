@@ -464,8 +464,8 @@ class VideoPlayerVideoholeFFIApi {
     return bindings._ffiRetire(playerId);
   }
 
-  /// Stops and disposes the retired player identified by [playerId]. This takes a third of a second, and may run in any
-  /// isolate.
+  /// Stops and disposes the retired player identified by [playerId]. This takes a third of a second, or much longer when
+  /// the player is still busy.
   int dispose(int playerId) {
     final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
     if (!bindings.isLoaded) {

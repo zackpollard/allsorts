@@ -10,6 +10,7 @@
 #include <flutter_tizen.h>
 #include <glib.h>
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -30,6 +31,10 @@ void PostEventToDart(int64_t player_id, const std::string &event_json);
 class VideoPlayer {
  public:
   using SeekCompletedCallback = std::function<void()>;
+
+  // Held during every call to the player, which Dart makes in a thread of its
+  // own.
+  std::timed_mutex call_mutex;
 
   explicit VideoPlayer(flutter::BinaryMessenger *messenger,
                        FlutterDesktopViewRef flutter_view);
