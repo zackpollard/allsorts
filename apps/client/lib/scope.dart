@@ -215,11 +215,10 @@ class Session {
   /// Completes when the server knows that the player has stopped, or takes too long to hear it. A player that does not
   /// let go keeps nobody from leaving.
   Future<void> untilReported(Future<void> stop) async {
-    try {
-      await stop.then((_) => player.playback.reported).timeout(lastReportLimit, onTimeout: () {});
-    } on Exception catch (error, stack) {
-      _services.logger.error('Could not stop playing', error, stack);
-    }
+    await stop
+        .onError<Exception>((error, stack) => _services.logger.error('Could not stop playing', error, stack))
+        .then((_) => player.playback.reported)
+        .timeout(lastReportLimit, onTimeout: () {});
   }
 
   /// What this person may do, and their settings on the server.

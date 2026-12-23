@@ -59,13 +59,15 @@ void main() {
   });
 
   group('the server hears that nobody watches before the line to it goes away', () {
-    final leavings = <String, Future<void> Function(WidgetTester)>{
-      'when the app goes out of sight': (tester) async => hideApp(tester),
-      'when somebody else is next': (tester) => tester.pumpWidget(const SizedBox()),
-    };
-    for (final MapEntry(key: name, value: leave) in leavings.entries) {
+    Future<void> hide(WidgetTester tester) async => hideApp(tester);
+    for (final (name, leave, canClose) in [
+      ('when the app goes out of sight', hide, true),
+      ('when the app goes out of sight and the player does not let go', hide, false),
+      ('when somebody else is next', (WidgetTester tester) => tester.pumpWidget(const SizedBox()), true),
+    ]) {
       testWidgets(name, (tester) async {
         final ctx = await watch(LiveTvServer(tester));
+        ctx.platform.player.sessions.last.canClose = canClose;
         final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
 
         await leave(tester);
