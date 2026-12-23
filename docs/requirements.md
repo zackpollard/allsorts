@@ -458,11 +458,12 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### NAV-3: the highlight is always somewhere
 
 - There is always something highlighted, also while a page loads, when it is empty, and when loading failed. Coming back to a page puts it on what was opened from there. After an episode that was played, that is the one to go on with (PLY-3).
+- A row starts at the title it is about, such as the episode to watch, with the highlight in sight, however far along that is. It comes back at the title the remote was on last, also when it had scrolled away and has to load again. The episodes of each season have a place of their own.
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - Back never closes the client by itself. Where there is nothing left to go back to, it asks first.
 
-**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. Press back on every screen until it asks, also on "Who's watching?".
+**Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. Press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back.
 
 ### NAV-4: the search
 

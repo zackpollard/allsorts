@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/details/season_episodes.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
@@ -150,6 +151,48 @@ void main() {
 
     expect(_highlighted(tester), 'e211');
     await ctx.finish();
+  });
+
+  group('the row of episodes keeps its place', () {
+    Future<TestContext> goTo14(WidgetTester tester, Map<String, Object?> series) async {
+      final ctx = await _open(tester, series, {
+        'GET /Items/series': series,
+        'GET /Shows/series/Episodes': _manyEpisodes,
+        'GET /Items/series/SpecialFeatures': [newFilm(1)],
+      });
+      await ctx.press([down, down, for (var i = 0; i < 12; i++) right]);
+      expect(_highlighted(tester), 'e214');
+      return ctx;
+    }
+
+    testWidgets('once it has scrolled away', (tester) async {
+      final ctx = await goTo14(tester, {
+        ..._series,
+        'SpecialFeatureCount': 1,
+        'People': [
+          for (final kind in ['Actor', 'GuestStar']) {'Id': kind, 'Name': kind, 'Type': kind},
+        ],
+      });
+
+      await ctx.press([down, down, down]);
+      expect(find.byType(SeasonEpisodes, skipOffstage: false), findsNothing);
+      await ctx.press([up, up, up]);
+
+      expect(_highlighted(tester), 'e214');
+      await ctx.finish();
+    });
+
+    testWidgets('while another season was open', (tester) async {
+      final ctx = await goTo14(tester, _series);
+
+      await ctx.press([up, right]);
+      await ctx.settle(backdropDelay);
+      expect(_cards(tester), contains('e31'));
+      await ctx.press([left, down]);
+
+      expect(_highlighted(tester), 'e214');
+      await ctx.finish();
+    });
   });
 
   testWidgets('of an episode shows the others of its season before the seasons', (tester) async {

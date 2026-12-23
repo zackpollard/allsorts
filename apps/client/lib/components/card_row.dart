@@ -73,6 +73,8 @@ class _CardRowState extends State<CardRow> {
   late final PageStorageBucket? _places = PageStorage.maybeOf(context);
   late int _index;
   late final _RowController _scroll;
+
+  /// The card the remote was on last. While cards are loading, this is still the one from before.
   Object? _id;
   bool _hasFocus = false;
 
@@ -85,12 +87,13 @@ class _CardRowState extends State<CardRow> {
   void initState() {
     super.initState();
     if (_places?.readState(context) case final _Place place when place.restartOn == widget.restartOn) {
-      _index = _find(place.id, before: place.index);
+      _id = place.id;
+      _index = _find(_id, before: place.index);
       _isUsed = true;
     } else {
       _index = _clamp(widget.initialIndex);
     }
-    _id = widget.count == 0 ? null : widget.idOf?.call(_index);
+    _noteCard();
     _scroll = _RowController(initialScrollOffset: _index * widget.extent);
   }
 
@@ -109,7 +112,8 @@ class _CardRowState extends State<CardRow> {
 
   void _start() {
     _index = _clamp(widget.initialIndex);
-    _id = widget.count == 0 ? null : widget.idOf?.call(_index);
+    _id = null;
+    _noteCard();
     WidgetsBinding.instance.addPostFrameCallback((_) => _jump());
   }
 
@@ -117,7 +121,7 @@ class _CardRowState extends State<CardRow> {
   void _follow() {
     final before = _index;
     _index = _isUsed ? _find(_id, before: before) : _clamp(before);
-    _id = widget.count == 0 ? _id : widget.idOf?.call(_index);
+    _noteCard();
     if (_isUsed) {
       _keepPlace();
     }
@@ -138,6 +142,8 @@ class _CardRowState extends State<CardRow> {
         id == null ? null : Iterable<int>.generate(widget.count).where((index) => idOf(index) == id).firstOrNull;
     return find(id) ?? find(widget.heirOf?.call(id)) ?? index;
   }
+
+  void _noteCard() => _id = (widget.count == 0 ? null : widget.idOf?.call(_index)) ?? _id;
 
   void _keepPlace() => _places?.writeState(context, (index: _index, id: _id, restartOn: widget.restartOn));
 
@@ -185,7 +191,7 @@ class _CardRowState extends State<CardRow> {
 
   void _highlight(int index) {
     setState(() => _index = index);
-    _id = widget.idOf?.call(index);
+    _noteCard();
     _isUsed = true;
     _keepPlace();
     _scroll.animateTo(_offsetOf(index), duration: scrollDuration, curve: Curves.easeOutCubic);

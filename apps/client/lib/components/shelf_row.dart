@@ -42,6 +42,9 @@ class ShelfRow extends StatelessWidget {
   /// Places held open while the items are still loading.
   static const _placeholders = 8;
 
+  /// Stands for the card that shows all, see [CardRow.idOf].
+  static const _allId = 'all';
+
   static double heightFor(CardShape shape) => CardShelf.heightFor(shape.size);
 
   final String title;
@@ -129,7 +132,7 @@ class ShelfRow extends StatelessWidget {
     isAutofocused: isAutofocused,
     initialIndex: initialIndex,
     restartOn: restartOn,
-    idOf: (index) => _itemAt(index)?.id,
+    idOf: (index) => items == null ? null : _itemAt(index)?.id ?? _allId,
     heirOf: heirOf,
     onSelect: _onSelect,
     onHold: _onItem(onHold, onAll: onHoldAll),
