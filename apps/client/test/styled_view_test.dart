@@ -118,6 +118,24 @@ void main() {
       }
     });
 
+    test('shows bold and leaning words also when their font is missing', () async {
+      Future<Rect> write(String code) async => (await _Drawing(['{\\an7\\pos(300,200)$code}Hill']).draw(5000))!.place;
+
+      final plain = await write('');
+
+      expect((await write(r'\b1')).width, greaterThan(plain.width + 2));
+      expect((await write(r'\i1')).width, greaterThan(plain.width + 5));
+    });
+
+    test('shows letters that the font does not have as bold as the others', () async {
+      Future<Rect> write(int weight) async {
+        final face = FontFace.readAll(newFont(family: 'Arial', weight: weight, isBold: weight > 400)).single;
+        return (await _Drawing([r'{\an7\pos(300,200)}Hill'], fonts: FontBook()..add([face])).draw(5000))!.place;
+      }
+
+      expect((await write(700)).width, greaterThan((await write(400)).width + 2));
+    });
+
     test('shows words that are read from the right, with their spaces', () async {
       _Drawing write(String text) => _Drawing(['{\\fe-1\\an7\\pos(300,200)}$text']);
 

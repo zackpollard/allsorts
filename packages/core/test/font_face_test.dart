@@ -82,6 +82,8 @@ void main() {
     expect(isFaceThickened(_face(newFont(isBold: true)), weight: 700), isFalse);
   });
 
+  test('No font is heavier than anything', () => expect(_face(newFont(weight: 65000)).weight, 1000));
+
   test('Whatever is broken is passed over', () {
     expect(FontFace.readAll(Uint8List(0)), isEmpty);
     expect(FontFace.readAll(Uint8List.fromList('<html>not found</html>'.codeUnits)), isEmpty);

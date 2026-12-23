@@ -125,7 +125,7 @@ class _Describer {
     4 => 350,
     5 => 400,
     final int old when old < 10 => old * 100,
-    final int known => known,
+    final int known => min(known, 1000),
   };
 
   bool _hasStyle({required int inSelection, required int inHead}) => switch (_tables.readUint16('OS/2', 62)) {

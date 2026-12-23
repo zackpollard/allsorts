@@ -36,8 +36,16 @@ class StyledCanvas {
   double get distance => 312.5 * videoDot;
 }
 
-/// A piece of text to be measured and drawn. Lengths count in heights of the letters.
-typedef StyledLetters = ({String text, FontFace? face, double spacing, bool hasKerning, bool isRightToLeft});
+/// A piece of text to be measured and drawn. Lengths count in heights of the letters. [weight] is for those that the font
+/// does not have.
+typedef StyledLetters = ({
+  String text,
+  FontFace? face,
+  int weight,
+  double spacing,
+  bool hasKerning,
+  bool isRightToLeft,
+});
 
 /// How wide letters are, which only what draws them knows.
 typedef MeasureLetters = double Function(StyledLetters letters);
@@ -84,10 +92,7 @@ class StyledSegment {
     null => false,
   };
 
-  bool get isLeaning => switch (letters?.face) {
-    final FontFace face => pen.isItalic && !face.isItalic,
-    null => false,
-  };
+  bool get isLeaning => pen.isItalic && !(letters?.face?.isItalic ?? letters == null);
 }
 
 /// The words of a line as they stand together. Where they are on screen comes later, since that may change all the
@@ -185,6 +190,7 @@ class StyledSetter {
     final letters = (
       text: face != null && face.isSymbol ? _toSymbols(text) : text,
       face: face,
+      weight: face?.weight ?? pen.weight,
       spacing: em == 0 ? 0.0 : pen.spacing * _canvas.across / em,
       hasKerning: _canvas.file.hasKerning,
       isRightToLeft: isRightToLeft,
@@ -386,6 +392,7 @@ class StyledSetter {
             letters: (
               text: letters.text + segment.letters!.text,
               face: letters.face,
+              weight: letters.weight,
               spacing: letters.spacing,
               hasKerning: letters.hasKerning,
               isRightToLeft: letters.isRightToLeft,

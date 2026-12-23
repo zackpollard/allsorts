@@ -74,7 +74,7 @@ class StyledScribe {
               fontFamily: StyledFonts.shared._nameOf(letters.face) ?? usual.firstOrNull,
               fontFamilyFallback: usual,
               fontSize: em,
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight(letters.weight),
               letterSpacing: letters.spacing * em,
               fontFeatures: [
                 if (!letters.hasKerning) const FontFeature.disable('kern'),

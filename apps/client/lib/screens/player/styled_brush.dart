@@ -283,7 +283,7 @@ class StyledBrush {
       drawStroke(letters.face?.strikeThrough ?? _usualStrike);
     }
     if (segment.isLeaning) {
-      _canvas.skew(-(letters.face!.isPostScript ? _postScriptLean : _lean), 0);
+      _canvas.skew(-(letters.face?.isPostScript ?? false ? _postScriptLean : _lean), 0);
     }
     if (segment.isThickened) {
       _canvas.translate(_thickening / 2, -_thickening / 2);
