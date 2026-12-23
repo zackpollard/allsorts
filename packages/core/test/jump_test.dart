@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
-import 'playback_test.dart' show TestContext;
+import 'playback_test.dart' show FakeSession, TestContext;
 
 const _minute = Duration(minutes: 1);
 const _moment = Duration(milliseconds: 500);
@@ -96,6 +96,31 @@ void main() {
 
       expectRepackaged(ctx, at: _minute * 10);
     });
+
+    for (final (name, first, then) in [
+      ('back again', const Duration(seconds: 50), const Duration(seconds: 40)),
+      ('to the start', const Duration(seconds: 50), Duration.zero),
+      ('back from further ahead', _minute * 10, _minute * 9),
+      ('ahead', const Duration(seconds: 50), _minute * 10),
+    ]) {
+      test('that hangs is made to where someone went meanwhile: $name', () async {
+        final ctx = await play();
+        ctx.player.current.holdSeek = Completer();
+        unawaited(ctx.sut.seekTo(first));
+        await ctx.settle();
+        unawaited(ctx.sut.seekTo(then));
+        await ctx.settle();
+
+        await ctx.advance(seekLimit, isMoving: false);
+
+        expect(ctx.player.sessions, hasLength(2));
+        expect(ctx.sut.position.value, then);
+        expect(
+          ctx.player.current.log,
+          then > Duration.zero ? contains('seek ${then.inSeconds}') : isNot(contains('seek')),
+        );
+      });
+    }
 
     test('that hangs twice is made in a repackaged one', () async {
       final timers = HeldTimers();
@@ -288,6 +313,19 @@ void main() {
       expect(relay.reads, isEmpty);
     });
 
+    test('that hangs begins with a piece again, also when it went ahead', () async {
+      final (ctx, _) = await play();
+      await ctx.advance(_minute);
+      ctx.player.current.holdSeek = Completer();
+      unawaited(ctx.sut.seekTo(const Duration(seconds: 100)));
+      await ctx.settle();
+
+      await ctx.advance(convertedSeekLimit, isMoving: false);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.log, contains('seek 96'));
+    });
+
     test('goes where it was asked to when nobody knows the pieces', () async {
       final (ctx, _) = await play(isDown: true);
       await ctx.advance(_minute);
@@ -424,6 +462,48 @@ void main() {
 
       expect(ctx.player.current.landings.map((landing) => landing.inSeconds), [110, 100]);
       expect(ctx.sut.position.value, greaterThan(const Duration(seconds: 100)));
+    });
+
+    /// Its second jump never ends.
+    void hangNextTime(FakeSession session) => session.onSeek = () {
+      if (session.landings.isNotEmpty) {
+        session.holdSeek = Completer();
+      }
+    };
+
+    test('gets there when going further back takes the player too long', () async {
+      final ctx = await play();
+      await ctx.advance(const Duration(seconds: 42));
+      hangNextTime(ctx.player.current);
+      ctx.player.onOpen = hangNextTime;
+
+      await ctx.sut.seekTo(const Duration(seconds: 32));
+      await settle(ctx);
+      await ctx.advance(seekLimit, isMoving: false);
+      await settle(ctx);
+
+      expect(ctx.player.sessions, hasLength(2));
+      expect(ctx.player.current.landings.map((landing) => landing.inSeconds), [30]);
+      expect(ctx.sut.position.value, greaterThan(const Duration(seconds: 30)));
+    });
+
+    test('is made anew from where it is opened when someone wants to be elsewhere by then', () async {
+      final ctx = await play();
+      await ctx.advance(const Duration(seconds: 602));
+      hangNextTime(ctx.player.current);
+      await ctx.sut.seekTo(const Duration(seconds: 592));
+      await settle(ctx);
+      final hold = ctx.player.holdPrepare = Completer();
+      unawaited(ctx.advance(seekLimit, isMoving: false));
+      await ctx.settle();
+      expect(ctx.player.sessions, hasLength(2));
+
+      await ctx.sut.seekTo(_minute * 5);
+      hold.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.log, contains('seek 300'));
+      expect(ctx.sut.position.value, _minute * 5);
     });
 
     test('is let be when it goes ahead', () async {

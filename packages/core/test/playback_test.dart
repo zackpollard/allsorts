@@ -149,6 +149,7 @@ class FakePlayer implements VideoPlayer {
 
   /// How far apart the places are where the picture can start. A jump ends at the next one.
   Duration? startsEvery;
+  void Function(FakeSession session)? onOpen;
 
   /// How many times opening fails before it works.
   int openFailures = 0;
@@ -185,6 +186,7 @@ class FakePlayer implements VideoPlayer {
       stuckSeeks--;
       session.holdSeek = Completer();
     }
+    onOpen?.call(session);
     sessions.add(session);
     return session;
   }

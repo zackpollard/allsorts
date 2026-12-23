@@ -686,6 +686,9 @@ class Playback {
     return _jumpTo(next > Duration.zero ? next : Duration.zero);
   }
 
+  /// Where [_goFurtherBack] sent the player last, unless someone wants to be elsewhere by now.
+  Duration? get _furtherBack => _backTo != null && _seekTarget == null ? _jump?.to : null;
+
   /// Where to send a player that has to show [target]. A stream comes in pieces, and players begin with the next piece
   /// instead of the one that [target] is in. Sound can begin anywhere.
   Future<Duration> _findStart(Duration target) async {
@@ -1030,7 +1033,7 @@ class Playback {
     }
     if (isSeeking.value && _now().difference(_movedAt!) >= _seekLimit) {
       _logger.debug('Seek got stuck');
-      return _isBetterRepackaged ? _repackage(_isLost) : _open(isSecondTry: true);
+      return _isBetterRepackaged ? _repackage(_isLost) : _open(isSecondTry: true, from: _furtherBack);
     }
 
     if (phase == PlaybackPhase.paused) {
@@ -1175,12 +1178,14 @@ class Playback {
     return true;
   }
 
-  /// [notice] is for when the server has handed out a stream.
-  Future<void> _open({bool isSecondTry = false, PlaybackNotice? notice}) async {
+  /// [notice] is for when the server has handed out a stream. [from] is where the player begins when that is not where
+  /// the video goes on.
+  Future<void> _open({bool isSecondTry = false, PlaybackNotice? notice, Duration? from}) async {
     if (state.value.source == null) {
       return;
     }
 
+    final wanted = position.value;
     final attempt = ++_attempt;
     bool isStale() => attempt != _attempt;
     _set(phase: PlaybackPhase.loading, isStalled: false);
@@ -1252,7 +1257,8 @@ class Playback {
         return await _open();
       }
 
-      final beginning = _begin(session, isStale).then((_) => true);
+      final isStillWanted = position.value == wanted;
+      final beginning = _begin(session, isStale, from: isStillWanted ? from : null).then((_) => true);
       // A video that is still being made plays on from somewhere else in the end.
       final isPatient = isSecondTry && current.isGrowing;
       final hasBegun = await (isPatient ? beginning : beginning.timeout(_seekLimit, onTimeout: () => false));
@@ -1340,10 +1346,10 @@ class Playback {
     return isMadeOnTheWay ? convertedSeekLimit : seekLimit;
   }
 
-  Future<void> _begin(PlayerSession session, bool Function() isStale) async {
+  Future<void> _begin(PlayerSession session, bool Function() isStale, {Duration? from}) async {
     if (session is! GrowingSession) {
       final wanted = _backTo = position.value;
-      _openedAt = await _findStart(wanted);
+      _openedAt = from ?? await _findStart(wanted);
       if (isStale()) {
         return;
       }
