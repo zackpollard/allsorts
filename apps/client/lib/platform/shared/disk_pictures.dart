@@ -14,11 +14,13 @@ import '../platform.dart';
 class DiskPictures implements PictureStore {
   DiskPictures(
     this._folder, {
+    required HttpClient http,
     required DateTime Function() now,
     required KnownAddresses? Function(String serverId) addressesOf,
     this.limit = 200 << 20,
     this.tidyDelay = _tidyDelay,
-  }) : _now = now,
+  }) : _http = http,
+       _now = now,
        _addressesOf = addressesOf;
 
   /// After starting there are more important things to do.
@@ -28,13 +30,13 @@ class DiskPictures implements PictureStore {
   static const _markInterval = Duration(days: 1);
 
   final Directory _folder;
+  final HttpClient _http;
   final DateTime Function() _now;
   final KnownAddresses? Function(String serverId) _addressesOf;
 
   /// How many bytes there may be.
   final int limit;
   final Duration tidyDelay;
-  final _client = HttpClient();
 
   /// Bytes that came since the folder was last looked over. Null before the first picture, because nobody knows how
   /// much is there from before.
@@ -123,7 +125,7 @@ class DiskPictures implements PictureStore {
 
   Future<Uint8List> _fetch(Uri uri) async {
     try {
-      final response = await (await _client.getUrl(uri)).close();
+      final response = await (await _http.getUrl(uri)).close();
       if (response.statusCode == HttpStatus.ok) {
         return await consolidateHttpClientResponseBytes(response);
       }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -43,14 +44,16 @@ void main() {
 }
 
 Future<Services> _load(ClientLogger logger) async {
-  final platform = await TizenPlatform.load(logger);
+  // One for answers and pictures, so that pictures come over the lines that answers have opened.
+  final http = HttpClient();
+  final platform = await TizenPlatform.load(logger, http: http);
   mark(Moment.platform);
-  final services = _newServices(platform, logger);
+  final services = _newServices(platform, logger, http);
   await loadStrings(services.readingOf(services.accounts.active.value));
   return services;
 }
 
-Services _newServices(ClientPlatform platform, ClientLogger logger) {
+Services _newServices(ClientPlatform platform, ClientLogger logger, HttpClient http) {
   final identity = ClientIdentity(
     client: appName,
     version: appVersion,
@@ -58,7 +61,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger) {
     deviceId: _readDeviceId(platform),
   );
   late final Services services;
-  final server = IoTransport(onDate: (date) => services.clock.learn(date));
+  final server = IoTransport(client: http, onDate: (date) => services.clock.learn(date));
   final transport = devBridgeUrl.isEmpty ? server : TimedTransport(server);
   return services = Services(
     platform: platform,

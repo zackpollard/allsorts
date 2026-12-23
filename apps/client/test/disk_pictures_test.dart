@@ -5,6 +5,7 @@ import 'package:client/platform/shared/disk_pictures.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 void main() {
@@ -18,11 +19,17 @@ void main() {
   late DateTime now;
   late List<DiskPictures> suts;
 
+  /// The one that answers come over too.
+  late HttpClient http;
+  late IoTransport answers;
+
   /// Writing goes on after the picture is there.
   Future<void> settle() => Future.wait([for (final sut in suts) sut.rest]);
 
   setUp(() async {
     suts = [];
+    http = HttpClient();
+    answers = IoTransport(client: http);
     folder = Directory.systemTemp.createTempSync('pictures');
     now = DateTime(2026, 12, 22);
     requests = [];
@@ -30,6 +37,10 @@ void main() {
     isReady = Completer()..complete();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
+      if (request.uri.path == '/answer') {
+        return request.response.close();
+      }
+
       requests.add(request.uri);
       hosts.add(request.headers.host);
       await isReady.future;
@@ -40,6 +51,7 @@ void main() {
   });
   tearDown(() async {
     await settle();
+    answers.close();
     await server.close(force: true);
     folder.deleteSync(recursive: true);
   });
@@ -47,6 +59,7 @@ void main() {
   DiskPictures newSut({int limit = 10000, DateTime Function()? at, KnownAddresses? addresses}) {
     final sut = DiskPictures(
       folder,
+      http: http,
       now: at ?? () => now,
       addressesOf: (_) => addresses,
       limit: limit,
@@ -216,5 +229,93 @@ void main() {
     await removed;
 
     expect(folder.listSync(), isEmpty);
+  });
+
+  group('beside answers', () {
+    Future<ApiResponse> ask(Uri uri) =>
+        answers.send(ApiRequest(method: 'GET', uri: uri, headers: const {'Authorization': 'Token="secret"'}));
+
+    test('hold none of them up, however many are on their way', () async {
+      isReady = Completer();
+      final sut = newSut();
+      final pictures = [for (var i = 0; i < 50; i++) sut.load(at('$i'), serverId: 's')];
+
+      expect((await ask(at('answer')).timeout(const Duration(seconds: 5))).statusCode, 200);
+
+      isReady.complete();
+      expect(await Future.wait(pictures), hasLength(50));
+    });
+
+    test('come over the same line, which stays good after one that went wrong', () async {
+      final lines = <int>{};
+      final others = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => others.close(force: true));
+      final asked = <String, String?>{};
+      others.listen((request) async {
+        lines.add(request.connectionInfo!.remotePort);
+        asked[request.uri.path] = request.headers.value('Authorization');
+        request.response.statusCode = request.uri.path == '/gone' ? HttpStatus.notFound : HttpStatus.ok;
+        request.response.add(List.filled(100, 1));
+        await request.response.close();
+      });
+      final there = Uri.parse('http://127.0.0.1:${others.port}');
+      final sut = newSut();
+
+      await ask(there.replace(path: 'answer'));
+      await sut.load(there.replace(path: 'a'), serverId: 's');
+      await expectLater(
+        sut.load(there.replace(path: 'gone'), serverId: 's'),
+        throwsA(isA<NetworkImageLoadException>()),
+      );
+      await ask(there.replace(path: 'answer'));
+
+      expect(lines, hasLength(1));
+      expect(asked, {'/answer': 'Token="secret"', '/a': null, '/gone': null}, reason: 'who asks is for answers only');
+    });
+
+    test('leave the way open for the next answer when one breaks off', () async {
+      final others = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(others.close);
+      var lines = 0;
+      others.listen((socket) {
+        final isFirst = ++lines == 1;
+        socket.listen((_) {
+          socket.write('HTTP/1.1 200 OK\r\nContent-Length: ${isFirst ? 100 : 5}\r\n\r\nshort');
+          if (isFirst) {
+            socket.destroy();
+          }
+        });
+      });
+      final there = Uri.parse('http://127.0.0.1:${others.port}');
+
+      await expectLater(newSut().load(there.replace(path: 'a'), serverId: 's'), throwsA(isA<ServerUnreachable>()));
+
+      expect((await ask(there.replace(path: 'b'))).statusCode, 200);
+    });
+
+    test('try the other address when nobody takes the line at the first', () async {
+      http
+        ..connectionTimeout = const Duration(milliseconds: 50)
+        ..connectionFactory = (uri, _, _) async => uri.host == 'localhost'
+            ? ConnectionTask.fromSocket(Completer<Socket>().future, () {})
+            : Socket.startConnect(uri.host, uri.port);
+      final silent = at('', host: 'localhost').replace(path: '');
+      final here = at('').replace(path: '');
+      var isSilent = false;
+      final sut = newSut(
+        addresses: KnownAddresses([
+          silent,
+          here,
+        ], check: (address) async => address == silent && isSilent ? const ServerUnreachable('') : null),
+      );
+      final alone = newSut();
+
+      await expectLater(alone.load(silent.replace(path: 'a'), serverId: 's'), throwsA(isA<ServerUnreachable>()));
+      final picture = sut.load(silent.replace(path: 'b'), serverId: 's');
+      isSilent = true;
+
+      expect(await picture, hasLength(100));
+      expect(hosts, ['127.0.0.1']);
+    });
   });
 }

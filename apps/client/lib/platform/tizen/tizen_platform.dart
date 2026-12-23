@@ -23,11 +23,14 @@ class TizenPlatform implements ClientPlatform {
     required this.capabilities,
     required this.otherApps,
     required String directory,
-  }) : _directory = directory;
+    required HttpClient http,
+  }) : _directory = directory,
+       _http = http;
 
   static const _device = TvDevice();
 
-  static Future<TizenPlatform> load(Logger logger) async {
+  /// [http] fetches the pictures.
+  static Future<TizenPlatform> load(Logger logger, {required HttpClient http}) async {
     final facts = await _device.describe();
     final directory = facts['dataDirectory'] as String?;
     if (directory == null) {
@@ -55,10 +58,12 @@ class TizenPlatform implements ClientPlatform {
       capabilities: tizenCapabilities(TvFacts.of(facts, decoders: decoders)),
       otherApps: TvApps(logger),
       directory: directory,
+      http: http,
     );
   }
 
   final String _directory;
+  final HttpClient _http;
 
   @override
   final String deviceName;
@@ -85,7 +90,7 @@ class TizenPlatform implements ClientPlatform {
   PictureStore openPictures(
     DateTime Function() now, {
     required KnownAddresses? Function(String serverId) addressesOf,
-  }) => DiskPictures(Directory('$_directory/pictures'), now: now, addressesOf: addressesOf);
+  }) => DiskPictures(Directory('$_directory/pictures'), http: _http, now: now, addressesOf: addressesOf);
 
   @override
   ServerDiscovery get discovery => const LanDiscovery();
