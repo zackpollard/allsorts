@@ -346,7 +346,7 @@ class MpvSession implements PlayerSession {
       : (range: VideoRangeType.sdr, isConverted: const {'pq', 'hlg'}.contains(_picture?['gamma']));
 
   @override
-  Future<PictureDecoder?> getDecoder() async => switch (await _run(() => _mpv.get('hwdec-current'))) {
+  Future<PictureDecoder?> getDecoder() async => switch (await _ask('hwdec-current')) {
     null || '' => null,
     'no' => PictureDecoder.processor,
     _ => PictureDecoder.graphicsChip,
@@ -354,7 +354,7 @@ class MpvSession implements PlayerSession {
 
   @override
   Future<Arrival> getArrival() async {
-    final buffered = _readDuration(await _run(() => _mpv.get('demuxer-cache-duration')));
+    final buffered = _readDuration(await _ask('demuxer-cache-duration'));
     return (received: _received.round(), buffered: buffered);
   }
 
@@ -490,6 +490,15 @@ class MpvSession implements PlayerSession {
       ),
       _ => null,
     };
+  }
+
+  /// Null as well once this is closed.
+  Future<String?> _ask(String name) async {
+    try {
+      return await _run(() => _mpv.get(name));
+    } on PlayerException {
+      return null;
+    }
   }
 
   /// Ends as soon as this is closed, whatever the player is busy with.

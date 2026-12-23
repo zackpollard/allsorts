@@ -86,7 +86,8 @@ typedef Arrival = ({int? received, Duration? buffered});
 
 const Arrival unknownArrival = (received: null, buffered: null);
 
-/// Plays one stream. Closing it at any time makes calls still waiting on it fail.
+/// Plays one stream. Closing it at any time makes calls still waiting on it fail, but for [getShownRange], [getDecoder]
+/// and [getArrival]: those never fail, and may have nothing to tell.
 abstract interface class PlayerSession {
   Stream<PlayerEvent> get events;
 
