@@ -9,6 +9,7 @@
   bridge.py shot home                take a screenshot (video itself cannot be captured)
   bridge.py frames                   frame timing since the last command that did something on the screen
   bridge.py texts                    every text in sight
+  bridge.py read /proc/loadavg       a file of the TV that the app may read
   bridge.py info                     memory, focus, whether the app is on screen, where it is and what plays
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
   bridge.py go home                  go to home, search, discover or settings
@@ -140,7 +141,7 @@ def main():
         print(answer)
     elif command == "signin":
         print(signin(*values))
-    elif command in ("hold", "type", "shot", "frames", "texts", "info", "open", "go", "times", "opening", "leave"):
+    elif command in ("hold", "type", "shot", "frames", "texts", "read", "info", "open", "go", "times", "opening", "leave"):
         print(send(command, " ".join(values)))
     else:
         sys.exit(__doc__)

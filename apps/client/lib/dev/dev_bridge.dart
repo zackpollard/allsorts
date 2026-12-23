@@ -129,6 +129,8 @@ class DevBridge {
         return _summarizeFrames();
       case 'texts':
         return {'texts': readTexts(rootBoundary.currentContext!)};
+      case 'read':
+        return {'text': File(value).readAsStringSync()};
       case 'signin':
         await _signIn(jsonDecode(value) as Map<String, Object?>);
       case 'info':
