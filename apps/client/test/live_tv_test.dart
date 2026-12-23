@@ -1,4 +1,5 @@
 import 'package:client/components/item_card.dart';
+import 'package:client/components/picture_card.dart';
 import 'package:client/components/row_list.dart';
 import 'package:client/components/setting_list.dart';
 import 'package:client/i18n.dart';
@@ -120,6 +121,22 @@ void main() {
   });
 
   group('programmes', () {
+    LiveTvServer newFullServer(WidgetTester tester) {
+      final server = LiveTvServer(tester);
+      final programmes = [
+        for (var i = 0; i < 40; i++)
+          {
+            ...server.newShow(1, 1),
+            'Id': 'x$i',
+            'Name': 'Film $i',
+            'Genres': ['Western'],
+          },
+      ];
+      server.context.server.answers['GET $guidePath'] = (ApiRequest request) =>
+          newPage(programmes.take(int.parse(request.uri.queryParameters['limit']!)).toList(), total: 40);
+      return server;
+    }
+
     testWidgets('come in rows, without the empty ones', (tester) async {
       final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.programmes);
 
@@ -141,18 +158,7 @@ void main() {
     });
 
     testWidgets('a full row leads to the whole list, in any order and of any genre', (tester) async {
-      final server = LiveTvServer(tester);
-      final programmes = [
-        for (var i = 0; i < 40; i++)
-          {
-            ...server.newShow(1, 1),
-            'Id': 'x$i',
-            'Name': 'Film $i',
-            'Genres': ['Western'],
-          },
-      ];
-      server.context.server.answers['GET $guidePath'] = (ApiRequest request) =>
-          newPage(programmes.take(int.parse(request.uri.queryParameters['limit']!)).toList(), total: 40);
+      final server = newFullServer(tester);
       final ctx = await server.open(tab: LiveTvTab.programmes);
 
       await ctx.press([for (var i = 0; i < 20; i++) right, select]);
@@ -166,6 +172,29 @@ void main() {
       await ctx.press([down, select]);
       expect(ctx.server.to(guidePath).last.uri.queryParameters['genres'], 'Western');
       expect(find.text('Western'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('a step in the whole list builds the two cards it is between', (tester) async {
+      final ctx = await newFullServer(tester).open(tab: LiveTvTab.programmes);
+      await ctx.press([for (var i = 0; i < 20; i++) right, select]);
+
+      expect(await countBuilt<PictureCard>(() => ctx.press([right])), 2);
+      await ctx.finish();
+    });
+
+    testWidgets('one that begins shows it, while nobody touches anything', (tester) async {
+      final server = LiveTvServer(tester);
+      final begins = server.start.add(const Duration(minutes: 3));
+      server.context.server.answers['GET $guidePath'] = newPage([
+        newProgramme('soon', start: begins, end: begins.add(const Duration(hours: 1))),
+      ]);
+      final ctx = await server.open(tab: LiveTvTab.programmes);
+      expect(find.byType(ProgressLine), findsNothing);
+
+      await ctx.settle(begins.difference(ctx.services.now()) + const Duration(seconds: 1));
+
+      expect(find.byType(ProgressLine), findsWidgets);
       await ctx.finish();
     });
   });

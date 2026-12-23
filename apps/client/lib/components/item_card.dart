@@ -71,8 +71,10 @@ class ItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = item.isProgramme || item.isRecordingNow ? SessionScope.of(context).liveTv.now() : null;
     final caption = _caption(now);
+    // The time itself is another one with every press, and rows of what is on are only renewed every minute.
+    final minute = now == null ? null : now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
     return Kept(
-      looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, now),
+      looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, minute),
       builder: () => _card(caption),
     );
   }
