@@ -448,6 +448,24 @@ void main() {
       expect(kindsOf(sut), [ShelfKind.trending, ShelfKind.popularFilms]);
     });
 
+    test('tells when only the standing of a request changed, which is not in its card', () async {
+      final (:server, :sut, requests: _, connection: _) = newDiscover({
+        _own: newEntries([newRequest(4)]),
+      });
+      await sut.load();
+      final row = rowOf(sut, ShelfKind.ownRequests);
+      await row.ensure();
+      await pumpEventQueue();
+      final card = row.items.value!.single;
+      final standings = [sut.ownFor(card)!.standing];
+      row.items.listen((_) => standings.add(sut.ownFor(card)!.standing));
+      server.answers[_own] = newEntries([newRequest(4, status: 2)]);
+
+      await sut.reloadRequests();
+
+      expect(standings, [Standing.waiting, Standing.approved]);
+    });
+
     test('stays as it was when nobody answers', () async {
       final (:server, :sut, requests: _, connection: _) = newDiscover({
         _own: newEntries([newRequest(4)]),

@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../live_tv/programme_query.dart';
 import '../observable.dart';
 import '../ports.dart';
+import '../same_json.dart';
 import 'item_query.dart';
 import 'library_change.dart';
 import 'paged_list.dart';
@@ -161,7 +162,9 @@ class Shelf {
       final loaded = await _load();
       if (attempt == _attempt) {
         failure.value = null;
-        items.value = loaded;
+        if (!_isKnown(loaded)) {
+          items.value = loaded;
+        }
       }
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {
@@ -178,6 +181,19 @@ class Shelf {
         _isLoading = false;
       }
     }
+  }
+
+  /// Whether this is what the row shows already. Then its cards need not be built again.
+  bool _isKnown(List<BaseItemDto> loaded) {
+    // How far a request is stands beside its card, not in it.
+    if (kind == ShelfKind.waitingRequests || kind == ShelfKind.ownRequests) {
+      return false;
+    }
+
+    final shown = items.value;
+    return shown != null &&
+        shown.length == loaded.length &&
+        shown.indexed.every((entry) => isSameJson(entry.$2.json, loaded[entry.$1].json));
   }
 
   /// Loads again. A row nobody has got to yet has nothing to renew.

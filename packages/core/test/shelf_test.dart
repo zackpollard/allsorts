@@ -87,6 +87,110 @@ void main() {
       expect(loads, 1);
     });
 
+    for (final (name, next, isTold) in [
+      (
+        'says the same',
+        {
+          'Id': '1',
+          'Name': null,
+          'UserData': {'PlayCount': 1},
+          'Genres': ['a', 'b'],
+        },
+        false,
+      ),
+      (
+        'has another title',
+        {
+          'Id': '1',
+          'Name': 'x',
+          'UserData': {'PlayCount': 1},
+          'Genres': ['a', 'b'],
+        },
+        true,
+      ),
+      (
+        'has other marks',
+        {
+          'Id': '1',
+          'Name': null,
+          'UserData': {'PlayCount': 2},
+          'Genres': ['a', 'b'],
+        },
+        true,
+      ),
+      (
+        'has fewer of something',
+        {
+          'Id': '1',
+          'Name': null,
+          'UserData': {'PlayCount': 1},
+          'Genres': ['a'],
+        },
+        true,
+      ),
+      (
+        'has something new in the place of nothing',
+        {
+          'Id': '1',
+          'Year': 2,
+          'UserData': {'PlayCount': 1},
+          'Genres': ['a', 'b'],
+        },
+        true,
+      ),
+    ]) {
+      test('${isTold ? 'shows' : 'does not build its cards again for'} an answer that $name', () async {
+        final answers = [
+          {
+            'Id': '1',
+            'Name': null,
+            'UserData': {'PlayCount': 1},
+            'Genres': ['a', 'b'],
+          },
+          next,
+        ];
+        var asked = 0;
+        final sut = newShelf('a', () async => [BaseItemDto(answers[asked++])]);
+        await sut.ensure();
+        var told = 0;
+        sut.items.listen((_) => told++);
+
+        await sut.load();
+
+        expect(told, isTold ? 1 : 0);
+        expect(sut.items.value!.single.json, next);
+      });
+    }
+
+    test('shows titles in another order, more of them and fewer of them', () async {
+      final answers = [
+        [newItem('1'), newItem('2')],
+        [newItem('2'), newItem('1')],
+        [newItem('2'), newItem('1'), newItem('3')],
+        [newItem('2')],
+      ];
+      var asked = 0;
+      final sut = newShelf('a', () async => answers[asked++]);
+
+      for (final answer in answers) {
+        await sut.load();
+        expect(sut.items.value, answer);
+      }
+    });
+
+    test('takes its message away when the same comes again after a failure', () async {
+      var isDown = false;
+      final sut = newShelf('a', () async => isDown ? throw const ServerUnreachable('') : [newItem('1')]);
+      await sut.ensure();
+      isDown = true;
+      await sut.load();
+      isDown = false;
+
+      await sut.load();
+
+      expect(sut.failure.value, isNull);
+    });
+
     const films = BaseItemDto({'Id': 'films'});
     for (final (kind, change, isConcerned, reason) in [
       (ShelfKind.nextUp, const LibraryChange.marked({'other'}), true, 'anything watched can bring a next episode'),
@@ -154,6 +258,17 @@ void main() {
 
       expect(shown(sut), ['a', 'b']);
       expect(sut.failure, isNull);
+    });
+
+    test('says that there is nothing also while it looks again', () async {
+      final sut = Shelves()..show([newShelf('a', () async => [])]);
+      await pumpEventQueue();
+      final seen = [shown(sut)];
+      sut.visible.listen((_) => seen.add(shown(sut)));
+
+      await sut.load();
+
+      expect(seen, everyElement(isEmpty));
     });
 
     test('shows a row only once those above it are there', () async {
