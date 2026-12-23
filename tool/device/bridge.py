@@ -8,9 +8,11 @@
   bridge.py type "some text"         type on the on-screen keyboard
   bridge.py shot home                take a screenshot (video itself cannot be captured)
   bridge.py frames                   frame timing since the last command that did something on the screen
+  bridge.py texts                    every text in sight
   bridge.py info                     memory, focus, whether the app is on screen, where it is and what plays
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
   bridge.py go home                  go to home, search, discover or settings
+  bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it
   bridge.py times                    how long the last key, hold, text, open or go took to show its effect, and
                                      everything that came with it. Waits until that is there
   bridge.py opening                  the same for the start of the app
@@ -114,6 +116,17 @@ def send(name, value=""):
     return ask("command", {"name": name, "value": value})
 
 
+def signin(folder, name=None):
+    """Everyone on a test server has the same password. The TV does not reach it at the address this PC uses."""
+    state = json.loads(pathlib.Path(folder, "server.json").read_text())
+    tv = json.loads(ask("target", ""))["address"]
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as way:
+        way.connect((tv, PORT))
+        this_pc = way.getsockname()[0]
+    person = {"username": name or state["username"], "password": state["password"]}
+    return send("signin", json.dumps({"url": state["url"].replace(THIS_PC, this_pc), **person}))
+
+
 def main():
     command, *values = sys.argv[1:] or ["help"]
     if command == "serve":
@@ -125,7 +138,9 @@ def main():
             answer = send("key", key)
             time.sleep(KEY_PAUSE)
         print(answer)
-    elif command in ("hold", "type", "shot", "frames", "info", "open", "go", "times", "opening", "leave"):
+    elif command == "signin":
+        print(signin(*values))
+    elif command in ("hold", "type", "shot", "frames", "texts", "info", "open", "go", "times", "opening", "leave"):
         print(send(command, " ".join(values)))
     else:
         sys.exit(__doc__)

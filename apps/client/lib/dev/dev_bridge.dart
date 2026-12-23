@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/card_row.dart';
@@ -16,6 +17,7 @@ import '../logger.dart';
 import '../scope.dart';
 import '../screens/open_item.dart';
 import 'app_launch.dart';
+import 'screen_reader.dart';
 import 'timing.dart';
 
 /// Lets a developer's PC press keys, take screenshots, read the log and take times.
@@ -125,6 +127,10 @@ class DevBridge {
         await _screenshot(value);
       case 'frames':
         return _summarizeFrames();
+      case 'texts':
+        return {'texts': readTexts(rootBoundary.currentContext!)};
+      case 'signin':
+        await _signIn(jsonDecode(value) as Map<String, Object?>);
       case 'info':
         break;
     }
@@ -150,6 +156,7 @@ class DevBridge {
     });
     return {
       'screen': screen,
+      'highlight': readHighlight(_front),
       'rowLength': _front.findAncestorWidgetOfExactType<CardRow>()?.count,
       'server': session?.account.serverId,
       'person': session?.account.userId,
@@ -157,6 +164,10 @@ class DevBridge {
         'playing': playback?.item?.id,
         'phase': playback?.phase.name,
         'method': playback?.method?.value,
+        'position': session.player.playback.position.value.inMilliseconds,
+        'isStalled': playback?.isStalled,
+        'audio': playback?.audioIndex,
+        'subtitle': playback?.subtitleIndex,
       },
     };
   }
@@ -188,6 +199,17 @@ class DevBridge {
       'Opened, in ms since the ${origin?.name ?? 'first line'}: ${times.entries.map((entry) => '${entry.key} ${entry.value}').join(', ')}',
     );
     return {...times, 'isWhole': isWhole, 'from': ?origin?.name, 'process id': pid};
+  }
+
+  /// Someone on a test server, who is watching from then on.
+  Future<void> _signIn(Map<String, Object?> person) async {
+    final services = ServicesScope.of(_front);
+    final server = await services.connector.connect(person['url']! as String);
+    await SignIn(
+      server: server,
+      client: services.createClient(OneAddress(server.baseUrl)),
+      accounts: services.accounts,
+    ).withPassword(username: person['username']! as String, password: person['password']! as String);
   }
 
   /// As if its card was pressed.
