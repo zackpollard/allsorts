@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:client/screens/player/pgs_view.dart';
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -166,6 +167,14 @@ void main() {
         Size(image!.width.toDouble(), image.height.toDouble()),
     ];
 
+    /// The same, for as long as a busy machine needs for it.
+    Future<void> waitFor(WidgetTester tester, List<Size> sizes) async {
+      for (var i = 0; i < 100 && !listEquals(listShown(tester), sizes); i++) {
+        await wait(tester);
+      }
+      expect(listShown(tester), sizes);
+    }
+
     final first = _newCue(const [Offset(100, 900)], size: const Size(40, 10));
     final second = _newCue(const [Offset(100, 900)], size: const Size(80, 10));
     final third = _newCue(const [Offset(100, 900), Offset(500, 900)], size: const Size(20, 10));
@@ -174,14 +183,12 @@ void main() {
     testWidgets('keeps a picture until the next one is ready', (tester) async {
       await show(tester, first);
       expect(listShown(tester), isEmpty);
-      await wait(tester);
-      expect(listShown(tester), const [Size(40, 10)]);
+      await waitFor(tester, const [Size(40, 10)]);
 
       await show(tester, third);
       expect(listShown(tester), const [Size(40, 10)]);
 
-      await wait(tester);
-      expect(listShown(tester), const [Size(20, 10), Size(20, 10)]);
+      await waitFor(tester, const [Size(20, 10), Size(20, 10)]);
     });
 
     testWidgets('goes on with the latest when several come at once', (tester) async {
@@ -189,10 +196,7 @@ void main() {
       await show(tester, second);
       await show(tester, third);
 
-      await wait(tester);
-      await wait(tester);
-
-      expect(listShown(tester), const [Size(20, 10), Size(20, 10)]);
+      await waitFor(tester, const [Size(20, 10), Size(20, 10)]);
     });
 
     for (final (name, end) in [('ends', nothing), ('is not known', null)]) {

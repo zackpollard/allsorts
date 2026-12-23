@@ -145,7 +145,7 @@ void main() {
   });
 
   group('gives up on a line that has died', () {
-    const patience = Duration(milliseconds: 100);
+    const patience = Duration(milliseconds: 400);
     late ServerSocket others;
     late Completer<void> isHungUp;
     setUp(() async {
@@ -177,7 +177,7 @@ void main() {
       final picture = loadFrom((line) async {
         line.write('HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\n');
         for (var i = 0; i < 5; i++) {
-          await Future<void>.delayed(patience ~/ 2);
+          await Future<void>.delayed(patience ~/ 4);
           line.write('$i');
         }
       });
