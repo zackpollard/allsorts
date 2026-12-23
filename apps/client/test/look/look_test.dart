@@ -42,7 +42,7 @@ const _keys = {
 /// OTHER=<address> is one more where the server can be reached.
 /// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
 /// DESK=yes is a computer, with a window of SCREEN=1280x800. `screen:3440x1440` gives it another size, and `zoom:150`
-/// draws everything at 150 %.
+/// draws everything at 150 %. `zoom:+` and `zoom:-` press Ctrl with plus and minus.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
@@ -101,6 +101,10 @@ void main() {
           await wait(2);
         case 'screen':
           await setScreen(rest.first);
+        case 'zoom' when rest.first == '+' || rest.first == '-':
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+          await tester.sendKeyEvent(rest.first == '+' ? LogicalKeyboardKey.equal : LogicalKeyboardKey.minus);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
         case 'zoom':
           final session = tester.widget<SessionScope>(find.byType(SessionScope)).session;
           look.services.zoomOf(session).value = int.parse(rest.first);
