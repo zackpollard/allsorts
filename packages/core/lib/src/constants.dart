@@ -731,6 +731,9 @@ const pieceSearchLimit = 12;
 /// converted for having too many.
 const copyBitrate = 1000 * 1000 * 1000;
 
+/// The same for the sound of a song, which nobody tells from the original. Without a word a server takes 128,000.
+const copiedSongBitrate = 320 * 1000;
+
 /// How many bits a server spends on each point of a picture that it converts, as a guess.
 const convertedBitsPerPixel = 0.1;
 

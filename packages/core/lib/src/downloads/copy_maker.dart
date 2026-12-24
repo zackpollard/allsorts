@@ -141,13 +141,16 @@ class CopyMaker {
       answer = await _client.mediaInfo.getPostedPlaybackInfo(
         itemId: item.id!,
         body: PlaybackInfoDto.of(
-          deviceProfile: mapDeviceProfile(
-            capabilities,
-            maxBitrate: copyBitrate,
-            video: file.videoStream,
-            audio: sound,
-            choices: _choices,
-          ),
+          deviceProfile: DeviceProfile({
+            ...mapDeviceProfile(
+              capabilities,
+              maxBitrate: copyBitrate,
+              video: file.videoStream,
+              audio: sound,
+              choices: _choices,
+            ).json,
+            'MusicStreamingTranscodingBitrate': copiedSongBitrate,
+          }),
           maxStreamingBitrate: copyBitrate,
           mediaSourceId: file.id,
           audioStreamIndex: sound?.index,

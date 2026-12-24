@@ -117,6 +117,11 @@ void main() {
       expect(profiles.first, containsPair('Protocol', 'hls'));
     });
 
+    test('for songs that sound like the original', () async {
+      await ask(_file([_sound(1, 'wmav2')], container: 'wma'));
+      expect(body()['DeviceProfile'], containsPair('MusicStreamingTranscodingBitrate', copiedSongBitrate));
+    });
+
     test('in a way that is of nobody and no time', () async {
       final CopyAnswer(:copy) = await ask(_file([_video('hevc'), _sound(1, 'dts')]));
       expect(
