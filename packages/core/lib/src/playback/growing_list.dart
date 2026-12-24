@@ -26,23 +26,26 @@ Uri findPieceList(String text, {required Uri of}) {
   return entry.isEmpty ? throw const PlayerException('No video in the list') : of.resolve(entry.first);
 }
 
-/// What the server calls its lists: of the versions of a video, of all its pieces, and of the pieces so far of one that is
-/// still being made.
+/// What the server calls its lists: of the versions of a video, of all its pieces, and of the pieces so far. The last one
+/// is for what is still being made, and for everything else whose length the server does not know.
 const _versionList = 'master.m3u8';
 const _pieceList = 'main.m3u8';
 const _growingPieceList = 'live.m3u8';
 
+/// Whether the server adds to this list for as long as it is at work on the video.
+bool isGrowingList(Uri uri) => uri.pathSegments.lastOrNull == _growingPieceList;
+
 /// Where the pieces of the video at [uri] are listed. The server is only asked when it is not that list itself. Throws
 /// [PlayerException].
 Future<Uri> askForPieceList(Uri uri, {required PlaylistRelay relay}) async {
-  final isPieceList = const [_pieceList, _growingPieceList].contains(uri.pathSegments.lastOrNull);
+  final isPieceList = isGrowingList(uri) || uri.pathSegments.lastOrNull == _pieceList;
   return isPieceList ? uri : findPieceList(await relay.read(uri), of: uri);
 }
 
 /// The same without ever asking. What is not a list of versions stays as it is.
-Uri skipVersions(Uri uri, {required bool isGrowing}) {
+Uri skipVersions(Uri uri, {required bool hasLength}) {
   final segments = uri.pathSegments;
-  final list = isGrowing ? _growingPieceList : _pieceList;
+  final list = hasLength ? _pieceList : _growingPieceList;
   return segments.lastOrNull == _versionList
       ? uri.replace(pathSegments: [...segments.take(segments.length - 1), list])
       : uri;

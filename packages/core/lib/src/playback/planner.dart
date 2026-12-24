@@ -356,7 +356,7 @@ class PlaybackPlanner {
       if ((source.isInfiniteStream ?? false) && _mustBeFmp4(source)) 'SegmentContainer': SegmentFormat.fmp4.container,
     });
     return PlaybackPlan(
-      uri: _capabilities.opensPieceLists ? skipVersions(uri, isGrowing: source.isInfiniteStream ?? false) : uri,
+      uri: _capabilities.opensPieceLists ? skipVersions(uri, hasLength: source.runTimeTicks != null) : uri,
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
       source: source,

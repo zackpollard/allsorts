@@ -417,6 +417,7 @@ void main() {
     for (final (what, version, list) in [
       ('all pieces of a film', {'RunTimeTicks': _length.inTicks}, 'main.m3u8'),
       ('the pieces so far of a channel', {'IsInfiniteStream': true}, 'live.m3u8'),
+      ('the pieces so far of a film whose length nobody knows', <String, Object?>{}, 'live.m3u8'),
     ]) {
       test('gives a player that takes no other list that of $what', () async {
         final ctx = TestContext(
@@ -439,6 +440,7 @@ void main() {
         await ctx.sut.start(ctx.item);
 
         expect('${ctx.player.current.uri}', 'http://server/videos/item1/$list?Tag=a&ApiKey=token');
+        expect(ctx.player.isGrowing, list == 'live.m3u8');
       });
     }
 

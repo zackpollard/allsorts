@@ -18,13 +18,13 @@ void main() {
       GrowingList(Uri.parse('http://server/videos/c1/live.m3u8?ApiKey=token'))
         ..read(newList(seconds, isComplete: isComplete));
 
-  for (final (name, path, isGrowing, list) in [
-    ('of a film', '/videos/a/master.m3u8', false, '/videos/a/main.m3u8'),
-    ('of what is still being made', '/videos/a/master.m3u8', true, '/videos/a/live.m3u8'),
+  for (final (name, path, hasLength, list) in [
+    ('of a film', '/videos/a/master.m3u8', true, '/videos/a/main.m3u8'),
+    ('of what is still being made', '/videos/a/master.m3u8', false, '/videos/a/live.m3u8'),
     ('nowhere but in the file of a whole one', '/Videos/a/stream.mp4', false, '/Videos/a/stream.mp4'),
   ]) {
     test('knows where the pieces are $name without asking', () {
-      final sut = skipVersions(Uri.parse('http://server$path?Tag=a%2Fb&ApiKey=secret'), isGrowing: isGrowing);
+      final sut = skipVersions(Uri.parse('http://server$path?Tag=a%2Fb&ApiKey=secret'), hasLength: hasLength);
 
       expect('$sut', 'http://server$list?Tag=a%2Fb&ApiKey=secret');
     });

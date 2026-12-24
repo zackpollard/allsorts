@@ -1677,7 +1677,7 @@ class Playback {
     final relay = _relay;
     final picture = _expectPicture(plan.source);
     if (relay == null || !state.value.isGrowing) {
-      return _player.open(plan.uri, picture: picture, hasSound: _hasSound(plan));
+      return _player.open(plan.uri, isGrowing: isGrowingList(plan.uri), picture: picture, hasSound: _hasSound(plan));
     }
 
     return GrowingSession(
