@@ -7,6 +7,7 @@
                           With another port there, this needs BRIDGE_PORT=<port>
       --only look,films   only these parts: look drawing films away
       --times 2           how often it goes through the ways of drawing, there and back
+      --aloud             leaves the volume alone. Otherwise nothing is heard
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
 
   look      what the device says about itself: its screen, HDR, decoders and where the sound goes
@@ -17,12 +18,13 @@
   away      Home during a film, and coming back, also after Android has ended the app
 
 Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film.
-It only starts when nothing but the start page of the device is on its screen, and stops as soon as something else is. In the
-end the app is closed, and a device that slept goes back to sleep. android.sh <address> remove takes the app off again.
+It only starts when nothing but the start page of the device is on its screen, and stops at once when somebody presses a key
+of its remote. In the end the app is closed, the volume is what it was, and a device that slept goes back to sleep, also when
+this PC is gone by then. android.sh <address> remove takes the app off again.
 The first server is the one that everything but the films is done with. All of them are test servers, as for tour.py, and a
 device in the network has to reach them at the address of this PC.
 """
-import argparse, contextlib, ipaddress, json, os, pathlib, re, statistics, subprocess, sys, time, traceback, urllib.error
+import argparse, contextlib, ipaddress, json, os, pathlib, re, signal, statistics, subprocess, sys, threading, time, traceback, urllib.error
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import bridge, tour
@@ -48,10 +50,12 @@ AWAY_SECONDS = 10
 MOST_WAITED = 30
 # Between two of them a picture was left out.
 LATE = 1.5
+LISTEN_SECONDS = 10
+LEAVE_SECONDS = 30
 
 
 class InUse(Exception):
-    """The app is no longer on the screen, so somebody may be using the device."""
+    """Somebody is using the device, or may be."""
 
 
 class Device:
@@ -67,6 +71,11 @@ class Device:
 
     def ask(self, line):
         return self.do("shell", f"{line}; true")
+
+    def open(self, line, *how):
+        """Goes on beside everything else, and reads there what is written to it here."""
+        serial = self.address if self.host == bridge.THIS_PC or ":" in self.address else f"{self.address}:5555"
+        return subprocess.Popen(["adb", "-s", serial, "shell", *how, line], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
 
     @property
     def host(self):
@@ -190,6 +199,22 @@ def read_sound(text):
     return "nothing"
 
 
+def read_volume(text):
+    """How loud films and music are. Nothing while they are muted, or when the device does not say.
+
+    An output that nobody ever made louder or quieter is as loud as the default one, and not in the list."""
+    music = re.search(r"^- STREAM_MUSIC:\n((?: .*\n)*)", text, re.M)
+    output = music and "Muted: true" not in music[1] and re.search(r"Devices: (\w+)", music[1])
+    now = output and (re.search(rf"\({output[1]}\): (\d+)", music[1]) or re.search(r"\(default\): (\d+)", music[1]))
+    return int(now[1]) if now else 0
+
+
+def read_key(line):
+    """The name of a key that went down, as `getevent -l` has it. Those that this PC sends are not among them."""
+    found = re.search(r"EV_KEY\s+(\w+)\s+DOWN", line)
+    return found and found[1]
+
+
 def is_easy(video, sound):
     return video["Codec"] == "h264" and (sound is None or sound["Codec"] == "aac")
 
@@ -267,7 +292,7 @@ class Evening:
 
     def check_here(self):
         if self.device.find_front() != APP:
-            raise InUse
+            raise InUse("The app is no longer on the screen, and if nobody left it, android.sh log says more")
 
     def enter(self, index):
         """Signs in on one of the servers, for everything that comes next."""
@@ -289,8 +314,10 @@ class Evening:
         try:
             yield self.play(film)
         finally:
-            self.app.do("key", "stop")
-            self.app.rest()
+            # For somebody who wants the device it is closed already.
+            if not isinstance(sys.exc_info()[1], InUse):
+                self.app.do("key", "stop")
+                self.app.rest()
             self.tour.forget(film)
             time.sleep(TELL_SECONDS)
 
@@ -534,14 +561,103 @@ def serve(device, folder):
     return subprocess.Popen([sys.executable, pathlib.Path(bridge.__file__), "serve", device.host, folder / "bridge"], stdout=log, stderr=log, stdin=subprocess.DEVNULL)
 
 
-def leave(device, was_asleep):
-    """As it was before, as far as it still answers."""
-    steps = [("stop",), ("shell", "dumpsys SurfaceFlinger --timestats -disable -clear; true"), ("key", "sleep")]
-    for step in steps if was_asleep else steps[:-1]:
+def turn_volume(volume):
+    """The first is for the oldest ones. Android 16 takes the second and may do nothing, and only the third is sure to do it there."""
+    return "\n".join(f"{tool} {volume}" for tool in ("media volume --stream 3 --set", "cmd media_session volume --stream 3 --set", "cmd audio set-volume 3"))
+
+
+def write_return(volume, was_asleep):
+    """Waits on the device for a word from this PC, or for the way to this PC to end. So it also happens without this PC."""
+    steps = [f"am force-stop {APP}", "dumpsys SurfaceFlinger --timestats -disable -clear"]
+    if volume:
+        steps.append(turn_volume(volume))
+    if was_asleep:
+        steps.append('[ "$word" = used ] || input keyevent KEYCODE_SLEEP')
+    return "\n".join(("trap '' HUP", "read word", "{", *steps, "} >/dev/null 2>&1", "true"))
+
+
+class Loan:
+    """The device, which in the end is as it was before, whatever ended it."""
+
+    def __init__(self, device, is_aloud):
+        self.device, self.is_aloud = device, is_aloud
+
+    def __enter__(self):
+        self.volume = 0 if self.is_aloud else read_volume(self.device.ask("dumpsys audio"))
+        self.back = self.device.open(write_return(self.volume, self.device.is_asleep))
+        if self.volume:
+            self.device.ask(turn_volume(0))
+            if read_volume(self.device.ask("dumpsys audio")):
+                print("The volume cannot be turned down from here, so films and music will be heard.")
+        return self
+
+    def give_back(self, word):
+        """Only the first word counts."""
+        with contextlib.suppress(OSError, ValueError):
+            self.back.stdin.write(f"{word}\n")
+            self.back.stdin.close()
+
+    def __exit__(self, *_):
+        self.give_back("done")
+        with self.back:
+            try:
+                is_back = self.back.wait(LEAVE_SECONDS) == 0
+                volume = self.volume and read_volume(self.device.ask("dumpsys audio"))
+            except (RuntimeError, subprocess.TimeoutExpired):
+                is_back = False
+                self.back.kill()
+        if not is_back:
+            print("The way to the device is gone. It puts itself back as it was before, but that cannot be seen from here.")
+            if self.volume:
+                print(f"Its volume was at {self.volume}. If it started again meanwhile, that has to be turned up by hand.")
+        elif volume != self.volume:
+            print(f"The volume was at {self.volume} before and is at {volume} now.")
+
+
+@contextlib.contextmanager
+def hearing(device, on_key):
+    """Tells of every key that somebody presses."""
+    has_begun = threading.Event()
+
+    def listen():
+        for line in events.stdout:
+            has_begun.set()
+            if key := read_key(line):
+                on_key(key)
+
+    # With a terminal of its own it ends there together with this one.
+    with device.open("getevent -l", "-tt") as events:
+        listener = threading.Thread(target=listen)
+        listener.start()
         try:
-            device.do(*step)
-        except (RuntimeError, subprocess.TimeoutExpired) as error:
-            print(f"The device may not be as it was before: {error}")
+            if not has_begun.wait(LISTEN_SECONDS):
+                print("The device does not say when a key of its remote is pressed. So this only stops when something else is on its screen.")
+            yield
+        finally:
+            events.kill()
+            listener.join()
+
+
+@contextlib.contextmanager
+def watching(device, loan):
+    """Gives the device back as soon as somebody presses a key, whatever goes on here."""
+    pressed = []
+
+    def on_key(key):
+        if not pressed:
+            pressed.append(key)
+            loan.give_back("used")
+            signal.pthread_kill(threading.main_thread().ident, signal.SIGUSR1)
+
+    def interrupt(*_):
+        raise InUse(f"Somebody pressed {pressed[0]}")
+
+    before = signal.signal(signal.SIGUSR1, interrupt)
+    try:
+        with hearing(device, on_key):
+            yield
+    finally:
+        signal.signal(signal.SIGUSR1, before)
 
 
 def run(options):
@@ -549,29 +665,29 @@ def run(options):
     options.folder.mkdir(parents=True, exist_ok=True)
     if device.host != bridge.THIS_PC:
         print(device.do("connect").strip())
-    was_asleep = device.is_asleep
     device.check_free()
     evening = Evening(device, options.folder, options.servers, options.times)
-    listening = serve(device, options.folder)
-    try:
-        device.do("key", "wake")
-        if options.package:
-            device.do("install", str(options.package))
-        device.do("start")
-        time.sleep(START_SECONDS)
-        for part in PARTS:
-            if not options.only or part in options.only:
-                evening.attempt(part, getattr(evening, part))
-    except InUse:
-        was_asleep = False
-        print("The app is no longer on the screen, so this ends here. Somebody may be using the device. If not, android.sh log says more.")
-    finally:
-        # First what needs no device, because that may be gone by now.
-        listening.terminate()
-        table = evening.sum_up()
-        (options.folder / "table.md").write_text(table)
-        print("", table, sep="\n")
-        leave(device, was_asleep)
+    with Loan(device, options.aloud) as loan:
+        listening = serve(device, options.folder)
+        try:
+            with watching(device, loan):
+                device.do("key", "wake")
+                if options.package:
+                    device.do("install", str(options.package))
+                device.do("start")
+                time.sleep(START_SECONDS)
+                for part in PARTS:
+                    if not options.only or part in options.only:
+                        evening.attempt(part, getattr(evening, part))
+        except InUse as error:
+            loan.give_back("used")
+            print(f"{error}. So this ends here.")
+        finally:
+            # First what needs no device, because that may be gone by now.
+            listening.terminate()
+            table = evening.sum_up()
+            (options.folder / "table.md").write_text(table)
+            print("", table, sep="\n")
 
 
 def write_numbers(options):
@@ -589,6 +705,7 @@ def main():
     runs.add_argument("--package", type=pathlib.Path)
     runs.add_argument("--only", type=lambda text: set(text.split(",")))
     runs.add_argument("--times", type=int, default=2)
+    runs.add_argument("--aloud", action="store_true")
     runs.set_defaults(do=run)
     numbers = commands.add_parser("numbers")
     numbers.add_argument("address")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks how measure_android.py reads what a device says and which films it picks, and that android.sh keeps to the device
 it was given. Needs no device."""
-import argparse, contextlib, os, pathlib, subprocess, sys, tempfile, unittest
+import argparse, contextlib, io, os, pathlib, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
@@ -112,6 +112,37 @@ Output thread 0x2, name AudioOut_1D:
         self.assertEqual(measure.read_sound(said), "E AC3 to HDMI")
         self.assertEqual(measure.read_sound(said.replace("no", "yes")), "nothing")
 
+    def test_reads_how_loud_the_output_in_use_is(self):
+        said = """- STREAM_RING:
+   Muted: true
+   Current: 2 (speaker): 3
+- STREAM_MUSIC:
+   Muted: false
+   Max: 60
+   Current: 2 (speaker): 20, 400 (hdmi): 15, 40000000 (default): 4
+   Devices: hdmi(1024)
+- STREAM_ALARM:
+   Current: 2 (speaker): 7
+   Devices: speaker
+"""
+
+        self.assertEqual(measure.read_volume(said), 15)
+        self.assertEqual(measure.read_volume(said.replace("400 (hdmi): 15, ", "")), 4)
+        self.assertEqual(measure.read_volume(said.replace("Muted: false", "Muted: true")), 0)
+        self.assertEqual(measure.read_volume("- STREAM_MUSIC:\n   Devices: hdmi\n"), 0)
+        self.assertEqual(measure.read_volume("nothing of the kind"), 0)
+
+    def test_reads_which_key_went_down(self):
+        for said, key in (
+            ("/dev/input/event3: EV_KEY       KEY_VOLUMEUP         DOWN", "KEY_VOLUMEUP"),
+            ("/dev/input/event3: EV_KEY       0246                 DOWN", "0246"),
+            ("/dev/input/event3: EV_KEY       KEY_VOLUMEUP         UP", None),
+            ("/dev/input/event3: EV_SYN       SYN_REPORT           00000000", None),
+            ('  name:     "KEYDOWN remote"', None),
+        ):
+            with self.subTest(said):
+                self.assertEqual(measure.read_key(said), key)
+
 
 class Films(unittest.TestCase):
     def test_takes_as_few_as_show_every_kind(self):
@@ -192,6 +223,13 @@ class Playing(unittest.TestCase):
         with evening.playing({"Id": "film"}) as answer:
             self.assertEqual(answer, {"moving": 400})
         self.assertEqual(evening.app.done, ["home", "film", "select", "next", "stop", "forget film"])
+
+    def test_asks_nothing_of_an_app_that_somebody_closed(self):
+        evening = self.play("film")
+
+        with self.assertRaises(measure.InUse), evening.playing({"Id": "film"}):
+            raise measure.InUse
+        self.assertEqual(evening.app.done, ["home", "film", "select", "forget film"])
 
     def test_goes_on_with_the_next_when_one_does_not_start(self):
         evening = self.play("intro", "another")
@@ -283,42 +321,129 @@ class Playing(unittest.TestCase):
         self.assertTrue(sound.endswith("with: own?"), sound)
 
 
+PROGRAM = """#!/bin/sh
+echo "$(basename "$0") $*" >> "$FOLDER/asked"
+case "$(basename "$0") $*" in
+  "dumpsys audio") cat "$FOLDER/loud" ;;
+  "cmd audio set-volume 3 "*) printf -- '- STREAM_MUSIC:\\n   Current: 2 (speaker): %s\\n   Devices: speaker\\n' "$4" > "$FOLDER/loud" ;;
+  getevent*) cat "$FOLDER/keys"; exec sleep 5 ;;
+esac
+"""
+
+
+class Pretended:
+    """A device with the shell of this PC, and with programs that only write down what they were asked for."""
+
+    address, host, is_asleep = "192.168.1.20", "192.168.1.20", True
+
+    def __init__(self, folder, keys="add device 1: /dev/input/event0\n"):
+        self.folder, self.opened = folder, []
+        self.env = {"FOLDER": str(folder), "PATH": f"{folder}:{os.environ['PATH']}"}
+        for name in ("am", "cmd", "dumpsys", "getevent", "input", "media"):
+            (folder / name).write_text(PROGRAM)
+            (folder / name).chmod(0o755)
+        (folder / "keys").write_text(keys)
+        self.ask("cmd audio set-volume 3 20")
+        (folder / "asked").unlink()
+
+    def open(self, line, *_):
+        self.opened.append(subprocess.Popen(["sh", "-c", line], env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True))
+        return self.opened[-1]
+
+    def ask(self, line):
+        return subprocess.run(["sh", "-c", line], env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+
+    def do(self, *words):
+        return ""
+
+    def check_free(self):
+        pass
+
+    @property
+    def asked(self):
+        return (self.folder / "asked").read_text().splitlines()
+
+
 class Leaving(unittest.TestCase):
     """Whatever became of the device, what the evening found is kept."""
 
-    def leave(self, *failures):
-        """Returns the table, what was asked of the device, and whether the bridge was ended."""
-        asked, failures = [], list(failures)
+    def setUp(self):
+        self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(contextlib.redirect_stdout(None))
 
-        def fail(*words):
-            asked.append(words[0])
-            if failures:
-                raise failures.pop(0)
+    def run_evening(self, device, part, **options):
+        """Returns the table, and whether the bridge was ended."""
+        bridge, evening = mock.Mock(), mock.Mock(**{"sum_up.return_value": "# what it found"})
+        evening.attempt.side_effect = lambda *_: part()
+        with mock.patch.multiple(measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0, PARTS=("look",)):
+            measure.run(argparse.Namespace(**{"address": device.address, "folder": self.folder, "servers": [], "times": 1, "package": None, "only": None, "aloud": False} | options))
+        return (self.folder / "table.md").read_text(), bridge.terminate.called
 
-        device, bridge = mock.Mock(host="192.168.1.20", is_asleep=True), mock.Mock()
-        evening = mock.Mock(**{"sum_up.return_value": "# what it found"})
+    def test_is_quiet_and_puts_everything_back(self):
+        device, heard = Pretended(self.folder), []
 
-        def end(*_):
-            device.do.side_effect = fail
+        self.assertEqual(self.run_evening(device, lambda: heard.append(measure.read_volume(device.ask("dumpsys audio")))), ("# what it found", True))
+        self.assertEqual((heard, measure.read_volume(device.ask("dumpsys audio"))), ([0], 20))
+        self.assertIn(f"am force-stop {APP}", device.asked)
+        self.assertIn("input keyevent KEYCODE_SLEEP", device.asked)
 
-        evening.attempt.side_effect = end
-        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(None), mock.patch.multiple(
-            measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0, PARTS=("look",),
-        ):
-            table = pathlib.Path(folder, "table.md")
-            measure.run(argparse.Namespace(address="192.168.1.20", folder=pathlib.Path(folder), servers=[], times=1, package=None, only=None))
-            return table.exists() and table.read_text(), asked, bridge.terminate.called
+    def test_leaves_the_volume_alone_when_asked(self):
+        device = Pretended(self.folder)
 
-    def test_closes_the_app_and_lets_the_device_sleep_again(self):
-        self.assertEqual(self.leave(), ("# what it found", ["stop", "shell", "key"], True))
+        self.run_evening(device, lambda: None, aloud=True)
+
+        self.assertFalse([line for line in device.asked if "volume" in line])
+
+    def test_lets_a_device_stay_on_that_was_on(self):
+        device = Pretended(self.folder)
+        device.is_asleep = False
+
+        self.run_evening(device, lambda: None)
+
+        self.assertNotIn("input keyevent KEYCODE_SLEEP", device.asked)
+
+    def test_stops_at_once_when_somebody_presses_a_key(self):
+        device = Pretended(self.folder, "add device 1: /dev/input/event0\n/dev/input/event0: EV_KEY KEY_LEFT DOWN\n/dev/input/event0: EV_KEY KEY_LEFT DOWN\n")
+        began = time.monotonic()
+
+        self.assertEqual(self.run_evening(device, lambda: time.sleep(20)), ("# what it found", True))
+        self.assertLess(time.monotonic() - began, 10)
+        self.assertIn(f"am force-stop {APP}", device.asked)
+        self.assertEqual(measure.read_volume(device.ask("dumpsys audio")), 20)
+        self.assertNotIn("input keyevent KEYCODE_SLEEP", device.asked)
+
+    def test_goes_back_without_this_pc(self):
+        device = Pretended(self.folder)
+
+        def lose_the_way():
+            device.opened[0].stdin.close()
+            device.opened[0].wait()
+            raise measure.InUse("The app is gone")
+
+        self.assertEqual(self.run_evening(device, lose_the_way), ("# what it found", True))
+        self.assertEqual(measure.read_volume(device.ask("dumpsys audio")), 20)
+        self.assertIn("input keyevent KEYCODE_SLEEP", device.asked)
 
     def test_keeps_the_table_when_the_device_is_gone(self):
-        gone = RuntimeError("stop: device offline")
-        for failures in ([gone] * 3, [subprocess.TimeoutExpired("adb", 180)], [gone]):
-            with self.subTest(failures):
-                table, asked, is_bridge_ended = self.leave(*failures)
+        for failure in (RuntimeError("shell: device offline"), subprocess.TimeoutExpired("adb", 180)):
+            with self.subTest(failure):
+                device, said = Pretended(self.folder), io.StringIO()
 
-                self.assertEqual((table, len(asked), is_bridge_ended), ("# what it found", 3, True))
+                def go():
+                    device.ask = mock.Mock(side_effect=failure)
+
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(self.run_evening(device, go), ("# what it found", True))
+
+                self.assertIn("Its volume was at 20.", said.getvalue())
+
+    def test_says_when_a_device_tells_nothing_of_its_remote(self):
+        said = io.StringIO()
+
+        with contextlib.redirect_stdout(said), mock.patch.object(measure, "LISTEN_SECONDS", 0.1):
+            self.run_evening(Pretended(self.folder, ""), lambda: None)
+
+        self.assertIn("does not say when a key", said.getvalue())
 
 
 class Tool(unittest.TestCase):
