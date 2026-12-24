@@ -153,6 +153,12 @@ void main() {
       expectFilm();
     });
 
+    test('no sound is lost when the server divides it in another place', () async {
+      film = FakeFilm(findSoundLag: (from) => from == 0 ? 0 : 20);
+      await goOn(await make(3), from: 2);
+      expectFilm();
+    });
+
     test('sound alone goes on by the list of the server, down to its last bit', () async {
       film = FakeFilm(isSong: true, lacking: 2900);
       for (final from in [0, 1, 2]) {

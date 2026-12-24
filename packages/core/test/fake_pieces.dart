@@ -26,6 +26,7 @@ class FakeFilm {
     this.codec = 'hvc1',
     this.lead = 0,
     this.lostShift,
+    this.findSoundLag,
     this.findEarly,
     this.isRandom = false,
     int seed = 1,
@@ -49,6 +50,9 @@ class FakeFilm {
 
   /// What the server says of when the first picture of each piece is shown, when it has lost that.
   final int? lostShift;
+
+  /// How much later than its pictures the sound of a piece ends, by the piece the server began at.
+  final int Function(int from)? findSoundLag;
 
   /// Of a picture that is converted: how much earlier than it was asked for the server begins, by the piece. Its pictures
   /// are others wherever it begins, and so are the places where its pieces begin.
@@ -186,6 +190,7 @@ class FakeFilm {
     final isLate = isFirst && index > 0;
     final start = _beginOf(from) + (index - from) * pieceLength;
     final end = min(length, start + pieceLength);
+    final soundLag = findSoundLag?.call(from) ?? 0;
     final runs = [
       if (isSong)
         _runOf(_audio, start, end, countedFrom: _beginOf(from))
@@ -194,7 +199,12 @@ class FakeFilm {
           _remadeRun(start, from)
         else
           _runOf(_video, start, end, squashed: isLate ? 4 : 0),
-        _runOf(_audio, start, end, lateBy: isLate ? 660 : 0),
+        _runOf(
+          _audio,
+          start == 0 ? 0 : start + soundLag,
+          end == length ? end : end + soundLag,
+          lateBy: isLate ? 660 : 0,
+        ),
       ],
     ];
     final data = runs.expand((run) => run.bytes).toList();

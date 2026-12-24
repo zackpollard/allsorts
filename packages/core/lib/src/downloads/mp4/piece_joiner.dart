@@ -116,11 +116,12 @@ class PieceJoiner {
 
     // Also with pictures that came in the place of others.
     _isAtEnd = placed.any((run) => run.trackId == lead.track.id && _isAbout(run.end, _endBefore, lead));
-    if (!placed.any(_isNews)) {
+    // This may be a single bit of sound, which was in the piece behind it before the break.
+    final fresh = [...placed.where((run) => !run.isEmpty)];
+    if (fresh.isEmpty) {
       return _known;
     }
 
-    final fresh = [...placed.where((run) => !run.isEmpty)];
     return fresh.any(_isTorn) ? _apart : (use: PieceUse.next, runs: [...fresh.map(_join)]);
   }
 
@@ -224,13 +225,6 @@ class PieceJoiner {
   static bool _isAbout(int time, int other, TrackSamples samples) =>
       (time - other).abs() <= samples.runs.last.durations.last ~/ 2;
 
-  /// The last bits of sound are now in one piece and now in the next.
-  bool _isNews(SampleRun run) {
-    final samples = _samplesOf(run);
-    final isStray = samples != _lead && run.end - run.start < samples.unitsOf(soundOverlap);
-    return !run.isEmpty && !isStray;
-  }
-
   /// Whether pictures would be missing that others are made from.
   bool _isTorn(SampleRun run) => _samplesOf(run).track.isVideo && !_joined.contains(run.trackId) && run.keys.first == 0;
 
@@ -239,7 +233,7 @@ class PieceJoiner {
     final samples = _samplesOf(run);
     final gap = samples.end - run.start;
     final isFirst = _joined.add(run.trackId);
-    if (!isFirst || samples.isEmpty || gap.abs() > run.durations.first * 3 ~/ 2) {
+    if (!isFirst || samples.isEmpty || gap.abs() > (run.durations.first + 1) ~/ 2) {
       return run;
     }
 
