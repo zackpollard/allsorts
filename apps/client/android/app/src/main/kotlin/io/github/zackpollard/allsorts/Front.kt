@@ -26,7 +26,12 @@ class Front(private val app: Context) {
 
     fun take(page: Activity) {
         this.page = page
-        wishes.values.forEach { it(page) }
+        renew()
+    }
+
+    /** Wishes what has been wished for once more. */
+    fun renew() {
+        page?.let { page -> wishes.values.forEach { it(page) } }
     }
 
     fun drop() {

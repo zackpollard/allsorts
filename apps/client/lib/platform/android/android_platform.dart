@@ -121,7 +121,7 @@ class AndroidPlatform implements ClientPlatform {
   FullScreen? get fullScreen => null;
 
   @override
-  ScreenCare? get screenCare => null;
+  ScreenCare? get screenCare => _hand?.screenCare;
 
   @override
   SmallWindow? get smallWindow => null;

@@ -1,6 +1,7 @@
 package io.github.zackpollard.allsorts
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
@@ -47,6 +48,16 @@ class MainActivity : FlutterActivity() {
     override fun provideFlutterEngine(context: Context) = program.engine
 
     override fun shouldDestroyEngineWithHost() = false
+
+    override fun onPostResume() {
+        super.onPostResume()
+        program.hand?.onResume()
+    }
+
+    override fun onConfigurationChanged(now: Configuration) {
+        super.onConfigurationChanged(now)
+        program.hand?.onChange()
+    }
 
     override fun onStop() {
         super.onStop()

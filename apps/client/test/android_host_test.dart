@@ -68,6 +68,14 @@ void main() {
     }
   });
 
+  test('fills the screen of a TV, and leaves a phone the bars it has', () {
+    final fills = '<item name="android:windowFullscreen">@bool/fills_screen</item>';
+
+    expect(read('res/values/styles.xml'), contains(fills));
+    expect(findAll('<bool name="fills_screen">(.+)</bool>', read('res/values/styles.xml')), ['false']);
+    expect(findAll('<bool name="fills_screen">(.+)</bool>', read('res/values-television/styles.xml')), ['true']);
+  });
+
   test('begins in the colour that every page has', () {
     final colour = findAll('<color name="background">#([^<]+)</color>', read('res/values/styles.xml')).single;
 

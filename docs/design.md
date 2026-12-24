@@ -327,6 +327,9 @@ It is the same file as for TVs. The host finds out once, before Dart begins, wha
 
 - **There are two halves.** Whatever needs no page belongs to the process (`Program.kt`): the engine with the app in it, the players, the sound, the media session. A page (`MainActivity.kt`) borrows the engine and brings the window. So the app can go on without a page, and does not start anew with the next one. What something wants of the window is asked for in one place (`Front.kt`): the screen that stays on, a rate, a brightness. A page that comes later gets all of it as well.
 - **Leaving.** On a TV the program ends together with its page, as it always did. On a phone it does so only when somebody has put the app away. When Android takes the page for want of room, the next one shows what the last one did.
+- **What Android draws along the edges is above the app**, with light signs whatever the phone is set to, since the app is always dark. Until Android 9 the buttons of the system get a shade of ours, and later ones have their own. The start screen of Android 12 and newer takes its colour from the theme and shows the icon, so it needs nothing.
+- **Brightness** is in steps that look alike: half as bright for the eye is a quarter of the light. It goes with the window, so no other app ever has it. Where the device has sound that no app may change, the volume is not offered.
+- **From Android 16 on nothing turns an app on a large screen**, and in a window no version does. `ScreenCare.canTurn` says so before a page offers it.
 
 ### Mac specifics
 

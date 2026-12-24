@@ -17,6 +17,7 @@ class _Phone {
     _answer('device', {'describe': () => description, 'keepScreenOn': () => null});
     _answer('abilities', {'describe': () => throw PlatformException(code: 'failed')});
     _answer('surroundings', {'describe': () => around});
+    _answer('screen', {'describe': () => screen, 'getBrightness': () => 0.5, 'getVolume': () => 0.25});
   }
 
   final TestDefaultBinaryMessenger _messenger;
@@ -36,6 +37,7 @@ class _Phone {
     'isComingBack': false,
   };
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};
+  Map<String, Object?> screen = {'canTurn': true, 'hasVolume': true};
 
   void _answer(String name, Map<String, Object? Function()> answers) {
     _channels.add(name);
@@ -70,6 +72,31 @@ void main() {
   setUp(() => phone = _Phone(messenger));
   tearDown(() => phone.end());
 
+  Set<String?> find(String pattern, String file) => {
+    for (final match in RegExp(pattern).allMatches(File(file).readAsStringSync())) match[1],
+  };
+
+  for (final (dart, kotlin) in [
+    ('android_screen_care', 'ScreenCare'),
+  ]) {
+    test('$kotlin.kt answers all that $dart.dart asks', () {
+      final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/android/$dart.dart');
+
+      expect(asked, isNotEmpty);
+      expect(
+        find(r'"(\w+)" ->|call\.method == "(?:\w+)"', '$_host/$kotlin.kt'),
+        containsAll(asked.difference({'describe'})),
+      );
+    });
+  }
+
+  test('ScreenCare.kt knows every way to turn', () {
+    expect(
+      {...find(r'"(\w+)" -> ActivityInfo', '$_host/ScreenCare.kt'), ScreenTurn.free.name},
+      {for (final turn in ScreenTurn.values) turn.name},
+    );
+  });
+
   test('Kind.kt has names that DeviceKind has as well', () {
     final kinds = RegExp(r'enum class Kind \{([^;]+);').firstMatch(File('$_host/Kind.kt').readAsStringSync())![1]!;
 
@@ -94,6 +121,47 @@ void main() {
 
     expect(sut.atHand.value.keyboard, isTrue);
     expect(sut.hasWindow!.value, isFalse);
+  });
+
+  test('turns, shows and hides the bars', () async {
+    final sut = (await phone.load()).screenCare!;
+    await sut.turn(ScreenTurn.lying);
+    await sut.showBars(isOn: false);
+    await sut.turn(ScreenTurn.free);
+
+    expect(phone.asked, [('turn', 'lying'), ('showBars', false), ('turn', 'free')]);
+  });
+
+  test('knows that it no longer turns once it is in a window', () async {
+    final sut = (await phone.load()).screenCare!;
+    expect(sut.canTurn.value, isTrue);
+
+    await phone.say('screen', 'change', {...phone.screen, 'canTurn': false});
+
+    expect(sut.canTurn.value, isFalse);
+  });
+
+  test('changes the brightness and gives it back', () async {
+    final sut = (await phone.load()).screenCare!;
+
+    expect(await sut.getBrightness(), 0.5);
+    await sut.setBrightness(0.8);
+    await sut.setBrightness(null);
+    expect(phone.asked.skip(1), [('setBrightness', 0.8), ('setBrightness', null)]);
+  });
+
+  test('changes how loud the device is', () async {
+    final sut = (await phone.load()).screenCare!.volume!;
+
+    expect(await sut.get(), 0.25);
+    await sut.set(0.5);
+    expect(phone.asked.last, ('setVolume', 0.5));
+  });
+
+  test('has no say in the volume where the device lets nobody have one', () async {
+    phone.screen['hasVolume'] = false;
+
+    expect((await phone.load()).screenCare!.volume, isNull);
   });
 
 }

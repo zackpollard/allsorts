@@ -2,6 +2,7 @@ package io.github.zackpollard.allsorts
 
 import android.app.Activity
 import android.content.Context
+import android.view.WindowManager
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineGroup
 
@@ -35,6 +36,10 @@ class Program private constructor(private val app: Context, flags: List<String>,
 
     init {
         Device(app, front, isComingBack).answerOn(messenger)
+        if (!isInHand) {
+            // Not every box at a TV says that it is one, and those that do not have their theme from a tablet.
+            front.want("room") { it.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
+        }
     }
 
     /** From now on [page] is the one that people see. */

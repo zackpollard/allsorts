@@ -3,9 +3,11 @@
     <!-- Palette.background, for as long as there is no picture yet. -->
     <color name="background">#0A0D13</color>
 
+    <!-- A phone has bars along its edges, with the time in one and the way out in another. -->
+    <bool name="fills_screen">false</bool>
+
     <style name="App" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
-        <!-- A TV has no bars along its edges, but the app also goes on a tablet. -->
-        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowFullscreen">@bool/fills_screen</item>
     </style>
 </resources>
