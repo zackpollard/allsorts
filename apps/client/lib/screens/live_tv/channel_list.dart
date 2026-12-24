@@ -308,7 +308,9 @@ class _ChannelRow extends StatelessWidget {
           Row(
             spacing: 10,
             children: [
-              SizedBox(width: 120, child: ProgressLine(progress: on.progressAt(now), height: 4)),
+              Flexible(
+                child: SizedBox(width: 120, child: ProgressLine(progress: on.progressAt(now), height: 4)),
+              ),
               if (!isNarrow)
                 Text(
                   t('until_time', {'time': formatTime(on.end.toLocal())}),

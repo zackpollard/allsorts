@@ -248,6 +248,16 @@ void main() {
     });
   }
 
+  testWidgets('the list of channels says until when a programme goes, before the next one begins', (tester) async {
+    final server = LiveTvServer(tester);
+    final ctx = await server.open(tab: LiveTvTab.channels, window: _windows.first);
+
+    final until = tester.getRect(find.textContaining('until ').first);
+    final row = find.ancestor(of: find.textContaining('until ').first, matching: find.byType(Row));
+    expect(until.right, lessThanOrEqualTo(tester.getRect(row.first).right));
+    await ctx.finish();
+  });
+
   for (final (window, isClear) in [(_windows[1], true), (const Size(1280, 720), false)]) {
     testWidgets('a long subtitle ${isClear ? 'makes way for' : 'stays beside'} the button to skip at $window', (
       tester,
