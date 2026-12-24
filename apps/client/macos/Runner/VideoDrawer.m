@@ -25,6 +25,7 @@ static const double kPull = 0.05;
 static struct {
   __typeof__(&mpv_get_time_ns) now;
   __typeof__(&mpv_error_string) describe;
+  __typeof__(&mpv_set_wakeup_callback) onNews;
   __typeof__(&mpv_render_context_create) create;
   __typeof__(&mpv_render_context_set_update_callback) onUpdate;
   __typeof__(&mpv_render_context_update) update;
@@ -41,6 +42,7 @@ static BOOL findMpv(void) {
   }
 
   return (mpv.now = dlsym(library, "mpv_get_time_ns")) && (mpv.describe = dlsym(library, "mpv_error_string")) &&
+         (mpv.onNews = dlsym(library, "mpv_set_wakeup_callback")) &&
          (mpv.create = dlsym(library, "mpv_render_context_create")) &&
          (mpv.onUpdate = dlsym(library, "mpv_render_context_set_update_callback")) &&
          (mpv.update = dlsym(library, "mpv_render_context_update")) &&
@@ -58,6 +60,7 @@ static void *findFunction(void *_, const char *name) { return dlsym(RTLD_DEFAULT
 static void onUpdate(void *self) { [(__bridge VideoDrawer *)self wake]; }
 
 @implementation VideoDrawer {
+  mpv_handle *_player;
   CAMetalLayer *_layer;
   id<MTLCommandQueue> _queue;
 
@@ -73,7 +76,6 @@ static void onUpdate(void *self) { [(__bridge VideoDrawer *)self wake]; }
   NSTimeInterval _shownAt;
 
   /// The rest belongs to the thread that draws.
-  mpv_handle *_player;
   mpv_render_context *_pictures;
   CGLContextObj _context;
   GLuint _texture, _frame;
@@ -107,8 +109,9 @@ static void onUpdate(void *self) { [(__bridge VideoDrawer *)self wake]; }
     return done(@"mpv is not loaded");
   }
 
+  _player = (mpv_handle *)player;
   NSThread *thread = [[NSThread alloc] initWithBlock:^{
-    NSString *problem = [self startDrawing:(mpv_handle *)player];
+    NSString *problem = [self startDrawing];
     dispatch_async(dispatch_get_main_queue(), ^{ done(problem); });
     while (problem == nil) {
       @autoreleasepool {
@@ -173,9 +176,15 @@ static void onUpdate(void *self) { [(__bridge VideoDrawer *)self wake]; }
   _layer.hidden = YES;
 }
 
+- (void)letGo {
+  if (_player != NULL) {
+    mpv.onNews(_player, NULL, NULL);
+  }
+}
+
 #pragma mark The thread that draws
 
-- (nullable NSString *)startDrawing:(mpv_handle *)player {
+- (nullable NSString *)startDrawing {
   // There is no other way to hand pictures from the graphics chip over to OpenGL, which is all that mpv draws with for
   // others. macOS makes Metal of it.
   const CGLPixelFormatAttribute wishes[] = {kCGLPFAOpenGLProfile, (CGLPixelFormatAttribute)kCGLOGLPVersion_3_2_Core,
@@ -200,14 +209,13 @@ static void onUpdate(void *self) { [(__bridge VideoDrawer *)self wake]; }
   mpv_render_param wanted[] = {{MPV_RENDER_PARAM_API_TYPE, MPV_RENDER_API_TYPE_OPENGL},
                                {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &functions},
                                {MPV_RENDER_PARAM_INVALID, NULL}};
-  int result = mpv.create(&_pictures, player, wanted);
+  int result = mpv.create(&_pictures, _player, wanted);
   if (result < 0) {
     CGLSetCurrentContext(NULL);
     CGLReleaseContext(_context);
     return @(mpv.describe(result));
   }
 
-  _player = player;
   mpv.onUpdate(_pictures, onUpdate, (__bridge void *)self);
   return nil;
 }

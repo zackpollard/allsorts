@@ -8,6 +8,7 @@ private let smallestSize = NSSize(width: 640, height: 360)
 
 final class MainWindow: NSWindow {
   private let flutter = FlutterViewController()
+  private let video: VideoView
   private var device: Device!
   private var parts: [AnyObject] = []
   /// Those for other scripts would show a password in a window of their own, and make other letters of it.
@@ -16,6 +17,7 @@ final class MainWindow: NSWindow {
   }
 
   init() {
+    video = VideoView(flutter.engine.binaryMessenger)
     super.init(
       contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
     )
@@ -34,7 +36,7 @@ final class MainWindow: NSWindow {
     tabbingMode = .disallowed
 
     let messenger = flutter.engine.binaryMessenger
-    contentViewController = stack(VideoView(messenger), below: flutter)
+    contentViewController = stack(video, below: flutter)
     initialFirstResponder = flutter.view
     contentMinSize = smallestSize
     place()
@@ -100,6 +102,9 @@ final class MainWindow: NSWindow {
     FlutterMethodChannel(
       name: "flutter/platform", binaryMessenger: flutter.engine.binaryMessenger,
       codec: FlutterJSONMethodCodec.sharedInstance()
-    ).invokeMethod("System.requestAppExit", arguments: nil) { _ in finish() }
+    ).invokeMethod("System.requestAppExit", arguments: nil) { [video] _ in
+      video.letGo()
+      finish()
+    }
   }
 }

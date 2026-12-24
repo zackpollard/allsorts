@@ -64,6 +64,8 @@ final class VideoView: NSView {
     }
   }
 
+  func letGo() { drawer.letGo() }
+
   /// For a video in HDR whose light is as bright as this, or for one in ordinary colours. The system makes less of the
   /// light where the screen does not get as bright.
   private func adapt(brightest: Double?) {

@@ -26,6 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Takes away what is there. The next picture is shown again.
 - (void)clear;
 
+/// The app ends, and Dart does before mpv. Nothing it says from now on is passed on, which would be a crash.
+- (void)letGo;
+
 @end
 
 NS_ASSUME_NONNULL_END
