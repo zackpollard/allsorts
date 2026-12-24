@@ -10,18 +10,18 @@ import 'playback_test.dart' show FakePlayer, testCapabilities;
 
 const _length = Duration(minutes: 3);
 
-Map<String, Object?> newSong(int number, {Map<String, Object?> extra = const {}}) => {
+Map<String, Object?> newSong(int number, {Duration? length = _length, Map<String, Object?> extra = const {}}) => {
   'Id': 's$number',
   'Name': 'Song $number',
   'Type': 'Audio',
   'MediaType': 'Audio',
-  'RunTimeTicks': _length.inTicks,
+  'RunTimeTicks': ?length?.inTicks,
   'MediaSources': [
     {
       'Id': 's$number',
       'Protocol': 'File',
       'Container': 'flac',
-      'RunTimeTicks': _length.inTicks,
+      'RunTimeTicks': ?length?.inTicks,
       'SupportsDirectPlay': true,
       'MediaStreams': <Object>[],
     },
@@ -183,7 +183,17 @@ void main() {
       ctx.queue.remove(ctx.queue.state.value.next!.id);
       await ctx.goTo(_length - const Duration(seconds: 9));
 
-      expect(expected(), ['s2', 's3']);
+      expect(expected(), ['s2', null, 's3']);
+    });
+
+    test('forgets a song that is taken out, also when nobody knows about the one after it', () async {
+      ctx.server.answers['GET /Items/s3'] = const ServerUnreachable('gone');
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      ctx.queue.remove(ctx.queue.state.value.next!.id);
+      await ctx.goTo(_length - const Duration(seconds: 9));
+
+      expect(expected(), ['s2', null]);
     });
 
     test('hears of the same song again when it will be louder', () async {
@@ -259,6 +269,14 @@ void main() {
       expect(ctx.device.expected.whereType<NextSong>(), isEmpty);
     });
 
+    test('hears that nothing follows once a song is longer than the server said', () async {
+      await ctx.goTo(_length);
+
+      await ctx.goTo(_length + const Duration(seconds: 16));
+
+      expect(expected(), ['s2', null]);
+    });
+
     test('hears nothing while a group decides what comes next', () async {
       ctx.player.director = _Director();
 
@@ -266,6 +284,17 @@ void main() {
 
       expect(expected(), isEmpty);
     });
+  });
+
+  test('a player that goes on without a gap hears nothing during a song of unknown length', () async {
+    final ctx = MusicContext(songs: 0, isGapless: true)
+      ..addSong(newSong(1, length: null))
+      ..addSong(newSong(2));
+    await ctx.player.playAll(ctx.songs);
+
+    await ctx.goTo(const Duration(seconds: 1));
+
+    expect(ctx.device.expected, isEmpty);
   });
 
   test('a player that cannot go on without a gap is told nothing, and the server not asked', () async {

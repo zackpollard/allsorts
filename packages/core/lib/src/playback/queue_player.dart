@@ -955,6 +955,8 @@ class QueuePlayer {
   void _followSong() {
     final QueueState(:next) = queue.state.value;
     final PlaybackState(:phase, :duration) = playback.state.value;
+    // Nobody knows when a song ends whose length is missing or turns out to be wrong.
+    final isNearEnd = duration > Duration.zero && (duration - playback.position.value).abs() <= songLookahead;
     final isDue =
         playback.isGapless &&
         _isHeard &&
@@ -963,21 +965,25 @@ class QueuePlayer {
         director == null &&
         !_isStoppingAfterThis &&
         phase == PlaybackPhase.playing &&
-        duration - playback.position.value <= songLookahead;
+        isNearEnd;
     final expected = isDue
         ? (entry: next, volume: playback.volume.value.factor, loudness: _person.loudness.value)
         : null;
-    if (expected != _expected) {
-      _expected = expected;
-      unawaited(_expect(expected?.entry.item));
+    if (expected == _expected) {
+      return;
+    }
+
+    // At once, because it may take long to find out about another one, or fail.
+    if (_expected != null && expected?.entry != _expected?.entry) {
+      unawaited(playback.expect(null));
+    }
+    _expected = expected;
+    if (expected != null) {
+      unawaited(_expect(expected.entry.item));
     }
   }
 
-  Future<void> _expect(BaseItemDto? song) async {
-    if (song == null) {
-      return playback.expect(null);
-    }
-
+  Future<void> _expect(BaseItemDto song) async {
     try {
       final found = await _titles.ask(_describe(song.id!), () => _library.getItem(song.id!));
       final limit = await _getLimit(found);
