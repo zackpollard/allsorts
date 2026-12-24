@@ -1,4 +1,5 @@
 import '../shared/surroundings.dart';
+import 'android_cast_search.dart';
 import 'android_network.dart';
 import 'android_screen_care.dart';
 
@@ -18,4 +19,5 @@ class AndroidHand {
   final Surroundings surroundings;
   final AndroidScreenCare screenCare;
   final AndroidNetwork network;
+  final castSearch = AndroidCastSearch();
 }

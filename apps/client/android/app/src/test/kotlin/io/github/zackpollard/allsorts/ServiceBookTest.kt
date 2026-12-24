@@ -1,0 +1,188 @@
+package io.github.zackpollard.allsorts
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ServiceBookTest {
+    private val asked = mutableListOf<String>()
+    private val told = mutableListOf<List<ServiceNotice>>()
+
+    /** What is to happen, and when. */
+    private val plans = mutableListOf<Pair<Long, () -> Unit>>()
+    private var now = 0L
+    private val sut = ServiceBook(asked::add, { delay, work -> plans += now + delay to work }, { told += it.toList() })
+
+    private fun newNotice(port: Int, address: String = "192.168.1.20") = ServiceNotice(listOf(address), port, mapOf("id" to "$port"))
+
+    private fun pass(seconds: Int) {
+        val end = now + seconds * 1_000
+        while (true) {
+            val next = plans.filter { it.first <= end }.minByOrNull { it.first } ?: break
+            plans -= next
+            now = next.first
+            next.second()
+        }
+        now = end
+    }
+
+    @Test
+    fun `asks about one after the other, and tells what it knows so far`() {
+        sut.find("one")
+        sut.find("two")
+        assertEquals(listOf("one"), asked)
+
+        sut.answer("one", newNotice(1))
+        sut.answer("two", newNotice(2))
+
+        assertEquals(listOf("one", "two"), asked)
+        assertEquals(listOf(listOf(newNotice(1)), listOf(newNotice(1), newNotice(2))), told)
+    }
+
+    @Test
+    fun `says what it knows also when nothing is new, for whoever has just begun to look`() {
+        sut.report()
+        sut.find("one")
+        sut.answer("one", newNotice(1))
+        sut.report()
+
+        assertEquals(listOf(emptyList(), listOf(newNotice(1)), listOf(newNotice(1))), told)
+    }
+
+    @Test
+    fun `notices another address by itself, and is quiet when nothing is new`() {
+        sut.find("one")
+        sut.answer("one", newNotice(1))
+
+        pass(10)
+        sut.answer("one", newNotice(1))
+        pass(10)
+        sut.answer("one", newNotice(1, address = "192.168.1.99"))
+
+        assertEquals(listOf("one", "one", "one"), asked)
+        assertEquals(listOf(listOf(newNotice(1)), listOf(newNotice(1, address = "192.168.1.99"))), told)
+    }
+
+    @Test
+    fun `forgets who is gone, and whatever is said about it afterwards`() {
+        sut.find("one")
+        sut.answer("one", newNotice(1))
+        pass(10)
+
+        sut.lose("one")
+        sut.answer("one", newNotice(1))
+        pass(30)
+
+        assertEquals(emptyList<ServiceNotice>(), told.last())
+        assertEquals(listOf("one", "one"), asked)
+    }
+
+    @Test
+    fun `says nothing when somebody goes of whom it knew nothing`() {
+        sut.find("one")
+        sut.lose("one")
+        sut.lose("two")
+
+        assertEquals(emptyList<List<ServiceNotice>>(), told)
+    }
+
+    @Test
+    fun `goes on with the next one when nobody answers`() {
+        sut.find("silent")
+        sut.find("two")
+        pass(1)
+        assertEquals(listOf("silent"), asked)
+
+        pass(1)
+
+        assertEquals(listOf("silent", "two"), asked)
+    }
+
+    @Test
+    fun `forgets who does not answer any more, but not at once, and does not ask again`() {
+        sut.find("one")
+        sut.answer("one", newNotice(1))
+        pass(19)
+        assertEquals(listOf(listOf(newNotice(1))), told)
+
+        pass(1)
+        assertEquals(listOf(listOf(newNotice(1)), emptyList()), told)
+
+        pass(60)
+        assertEquals(listOf("one", "one"), asked)
+    }
+
+    @Test
+    fun `an answer that comes late still counts, and the service is asked about again`() {
+        sut.find("one")
+        pass(5)
+
+        sut.answer("one", newNotice(1))
+        pass(5)
+
+        assertEquals(listOf(listOf(newNotice(1))), told)
+        assertEquals(listOf("one", "one"), asked)
+    }
+
+    @Test
+    fun `a late answer does not close the question about another one`() {
+        sut.find("silent")
+        sut.find("two")
+        sut.find("three")
+        pass(2)
+
+        sut.answer("silent", newNotice(1))
+
+        assertEquals(listOf("silent", "two"), asked)
+    }
+
+    @Test
+    fun `has the whole time for each question`() {
+        sut.find("one")
+        sut.find("two")
+        pass(1)
+        sut.answer("one", newNotice(1))
+        sut.find("three")
+
+        pass(1)
+        assertEquals(listOf("one", "two"), asked)
+
+        pass(1)
+        assertEquals(listOf("one", "two", "three"), asked)
+    }
+
+    @Test
+    fun `listens to no more than a home can have`() {
+        repeat(300) { sut.find("made up $it") }
+        pass(3_600)
+
+        assertEquals(200, asked.size)
+    }
+
+    @Test
+    fun `asks again when Android does not know, and forgets who stays unknown`() {
+        sut.find("one")
+        sut.answer("one", null)
+        pass(10)
+        sut.answer("one", newNotice(1))
+        pass(10)
+        sut.answer("one", null)
+        assertEquals(listOf(listOf(newNotice(1))), told)
+
+        pass(10)
+
+        assertEquals(listOf(listOf(newNotice(1)), emptyList()), told)
+        assertEquals(listOf("one", "one", "one", "one"), asked)
+    }
+
+    @Test
+    fun `asks anew about one that has come back, though the old question is still open`() {
+        sut.find("one")
+        pass(2)
+        sut.lose("one")
+        sut.find("one")
+        sut.answer("one", newNotice(1))
+
+        assertEquals(listOf("one", "one"), asked)
+        assertEquals(listOf(listOf(newNotice(1))), told)
+    }
+}

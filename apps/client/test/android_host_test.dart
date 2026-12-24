@@ -17,11 +17,12 @@ void main() {
       'android.permission.REQUEST_INSTALL_PACKAGES',
       'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
       'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.CHANGE_WIFI_MULTICAST_STATE',
     ]);
     expect(findAll('<uses-permission android:name="([^"]+)" tools:node="remove"/>', manifest), [
       'android.permission.WAKE_LOCK',
     ]);
-    expect(findAll('(<uses-permission)', manifest), hasLength(6));
+    expect(findAll('(<uses-permission)', manifest), hasLength(7));
   });
 
   test('has its name in the icon on a TV of any version, and not on a phone', () {

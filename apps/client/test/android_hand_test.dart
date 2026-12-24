@@ -121,6 +121,10 @@ void main() {
     expect(sut.windowButtons.value, isNull);
   });
 
+  test('can look for Chromecasts', () async {
+    expect((await phone.load()).castSearch, isNotNull);
+  });
+
   test('notices a keyboard, and that its page is gone', () async {
     final sut = await phone.load();
     await phone.say('surroundings', 'change', {...phone.around, 'hasPage': false, 'hasKeyboard': true});

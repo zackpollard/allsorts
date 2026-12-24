@@ -5,11 +5,20 @@ import 'dart:typed_data';
 import 'package:client/platform/shared/cast_notices.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// One record of multicast DNS. A [life] of zero takes it back.
+/// One record of multicast DNS. A [life] of zero takes it back. Of pointers there are several under one name. Everything else
+/// replaces what was said before.
 Uint8List writeRecord(String owner, int kind, List<int> data, {int life = 120}) =>
     (BytesBuilder()
           ..add(writeName(owner))
-          ..add([0, kind, 0x80, 1, ..._short(life >> 16), ..._short(life), ..._short(data.length)])
+          ..add([
+            0,
+            kind,
+            if (kind == 12) 0 else 0x80,
+            1,
+            ..._short(life >> 16),
+            ..._short(life),
+            ..._short(data.length),
+          ])
           ..add(data))
         .takeBytes();
 

@@ -36,6 +36,13 @@ CastNeighbour? readCastTexts(Map<String, String> texts, {required String address
   );
 }
 
+/// Whether another device can be there.
+bool isPlace(InternetAddress address) =>
+    !address.isMulticast &&
+    !address.isLoopback &&
+    address.rawAddress.any((byte) => byte != 0) &&
+    address.rawAddress.any((byte) => byte != 0xff);
+
 /// Has everybody keep the place where they were found, as [CastSearch.search] promises.
 class CastRoll {
   final _there = <String, CastNeighbour>{};
@@ -87,7 +94,7 @@ class CastNotices {
     }
     final addresses = <String, List<InternetAddress>>{};
     for (final MdnsAddress(:owner, :address, isOver: _) in records.whereType<MdnsAddress>().where((r) => !r.isOver)) {
-      if (_isPlace(address, from: from)) {
+      if (isPlace(address) || address.isLoopback && from.isLoopback) {
         (addresses[owner] ??= []).add(address);
       }
     }
@@ -114,13 +121,6 @@ class CastNotices {
       device.unanswered.updateAll((_, _) => _patience - 1);
     }
   }
-
-  /// Whether somebody can be there. Only this computer itself is at the address that leads back.
-  static bool _isPlace(InternetAddress address, {required InternetAddress from}) =>
-      !address.isMulticast &&
-      (!address.isLoopback || from.isLoopback) &&
-      address.rawAddress.any((byte) => byte != 0) &&
-      address.rawAddress.any((byte) => byte != 0xff);
 
   /// The one that is known to work, or else one of the same kind. A router that passes on what is said elsewhere is not
   /// the device itself.
