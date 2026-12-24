@@ -53,7 +53,6 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   late final Timer _refresh;
   late final Timer _looks;
   TranscodingInfo? _conversion;
-  final _sinceConversion = Stopwatch();
   ShownRange? _shown;
   PictureWork? _work;
   int? _measuredBitrate;
@@ -81,6 +80,8 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     }
 
     _isAsking = true;
+    final stats = widget.playback.liveStats;
+    final asked = stats.view;
     final isAsMade = widget.playback.state.value.method == PlayMethod.directPlay;
     final (conversion, shown, work) = await (
       isAsMade ? Future<TranscodingInfo?>.value() : _extras.getConversion(),
@@ -89,11 +90,9 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     ).wait;
     _isAsking = false;
     if (mounted) {
+      stats.hear(conversion, asked: asked);
       setState(() {
         _conversion = conversion;
-        _sinceConversion
-          ..reset()
-          ..start();
         _shown = shown;
         _work = work;
       });
@@ -103,18 +102,12 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   /// The graphs follow by themselves. What the video really needs also stands in one of the rows above them.
   Future<void> _look() async {
     final stats = widget.playback.liveStats;
-    await stats.measure(made: _findMade());
+    await stats.measure(made: stats.conversion.made);
     final bitrate = stats.samples.value.lastOrNull?.bitrate;
     if (mounted && bitrate != _measuredBitrate) {
       setState(() => _measuredBitrate = bitrate);
     }
   }
-
-  /// Up to where the server has converted the video. A slow one goes on about as fast as the video plays.
-  Duration? _findMade() => switch (_conversion?.completionPercentage) {
-    final done? => widget.playback.state.value.duration * (done / 100) + _sinceConversion.elapsed,
-    null => null,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +122,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
         hasSoundOutput: platform.hasSoundOutput?.value ?? true,
         work: _work,
         measuredBitrate: _measuredBitrate,
+        percentConverted: widget.playback.liveStats.conversion.percent,
       ),
     );
     LiveGraphs graphs(double labelWidth) => LiveGraphs(stats: widget.playback.liveStats, labelWidth: labelWidth);
@@ -208,6 +202,7 @@ List<(String label, String value)> describePlayback(
   bool hasSoundOutput = true,
   PictureWork? work,
   int? measuredBitrate,
+  double? percentConverted,
 }) {
   final source = state.source;
   final video = source?.videoStream;
@@ -275,7 +270,7 @@ List<(String label, String value)> describePlayback(
         ],
       ),
       (t('info_reason'), [...conversion.transcodeReasons.map(_describeReason)]),
-      (t('info_done'), [if (conversion.completionPercentage case final double done) '${done.round()} %']),
+      (t('info_done'), [if (percentConverted != null) '${percentConverted.round()} %']),
     ],
   ];
   return [

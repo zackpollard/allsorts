@@ -298,6 +298,14 @@ void main() {
     expect(rows, contains(('Because', 'Container not supported  ·  This app asked for it')));
   });
 
+  test('the facts say how much is converted, also when the server no longer does', () {
+    final rows = describePlayback(const PlaybackState(), const TranscodingInfo({}), null, percentConverted: 99.6);
+    final unknown = describePlayback(const PlaybackState(), const TranscodingInfo({}), null);
+
+    expect(rows, contains(('Converted', '100\u00a0%')));
+    expect(unknown.map((row) => row.$1), isNot(contains('Converted')));
+  });
+
   testWidgets('leaves the guess about a picture that the server converts, whose bitrate nobody measured', (
     tester,
   ) async {

@@ -329,6 +329,62 @@ void main() {
       expect(ctx.all((look) => look.buffered), everyElement(isNull));
     });
 
+    test('goes on when the server has all of it ready and says no more', () async {
+      final ctx = newFilm();
+      Future<void> ask(double? percent) async {
+        ctx.sut.hear(TranscodingInfo.of(completionPercentage: percent), asked: ctx.view);
+        for (var i = 0; i < 3; i++) {
+          ctx.made = ctx.sut.conversion.made;
+          await watch(ctx, 1, isOpen: true);
+        }
+      }
+
+      await ask(97);
+      for (var i = 0; i < 30; i++) {
+        await ask(null);
+      }
+
+      expect(ctx.all((look) => look.buffered), everyElement(isNotNull));
+    });
+
+    group('hear', () {
+      const silence = TranscodingInfo({});
+
+      test('leaves out an answer about what was on before', () {
+        final ctx = newFilm();
+        final before = ctx.view;
+        ctx.view = (videoId: before.videoId, session: before.session, jumps: 1, finished: before.finished);
+
+        ctx.sut.hear(TranscodingInfo.of(completionPercentage: 20), asked: before);
+
+        expect(ctx.sut.conversion.percent, isNull);
+      });
+
+      for (final (name, change) in <(String, LiveView Function(LiveView))>[
+        ('before the first picture', (on) => (videoId: on.videoId, session: null, jumps: 0, finished: on.finished)),
+        (
+          'on the way to another place',
+          (on) => (videoId: on.videoId, session: on.session, jumps: null, finished: on.finished),
+        ),
+        (
+          'of a video that has no end yet',
+          (on) => (videoId: on.videoId, session: on.session, jumps: 0, finished: null),
+        ),
+      ]) {
+        test('takes silence for nothing $name', () {
+          final ctx = newFilm();
+          ctx.view = change(ctx.view);
+
+          for (var i = 0; i < 5; i++) {
+            ctx.sut.hear(silence, asked: ctx.view);
+            ctx.now = ctx.now.add(conversionSilence);
+          }
+
+          expect(ctx.sut.conversion.percent, isNull);
+        });
+      }
+    });
+
     test('takes the pieces once, however often they were asked for', () async {
       final ctx = newFilm()..holdStarts = Completer();
       await watch(ctx, 60);

@@ -99,6 +99,7 @@ export 'src/playback/capabilities.dart';
 export 'src/playback/chapters.dart';
 export 'src/playback/comeback.dart';
 export 'src/playback/connection.dart';
+export 'src/playback/conversion_progress.dart';
 export 'src/playback/device_profile.dart';
 export 'src/playback/growing_list.dart';
 export 'src/playback/growing_session.dart';

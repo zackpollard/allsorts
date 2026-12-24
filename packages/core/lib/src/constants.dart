@@ -291,6 +291,11 @@ const fillingRate = 2;
 /// picture moves on. After that, nobody knows.
 const countDoubt = Duration(seconds: 5);
 
+/// A server that converts says how far it is, from its first pieces on. After this long without a word it is done. What
+/// it said counts for [conversionMemory], which has to be longer, or it would be forgotten before.
+const conversionSilence = Duration(seconds: 5);
+const conversionMemory = Duration(seconds: 7);
+
 /// When the server has this much more ready than a player wants next, no piece had to wait for the server lately.
 const serverLead = Duration(seconds: 10);
 

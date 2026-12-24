@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import '../constants.dart';
 import '../observable.dart';
 import 'buffer_gauge.dart';
 import 'capabilities.dart';
+import 'conversion_progress.dart';
 import 'file_gauge.dart';
 import 'piece_gauge.dart';
 import 'growing_list.dart';
@@ -86,6 +89,9 @@ class LiveStats {
   final Future<List<Duration>> Function()? _findStarts;
   final PlayerRoom? _room;
 
+  /// Kept here and not by whoever looks, so that it is known at once when they look again.
+  late final conversion = ConversionProgress(now: _now);
+
   /// The last [liveStatsWindow] of looks, oldest first. Empty when nothing is on.
   final samples = Observable<List<LiveSample>>(const []);
 
@@ -104,6 +110,19 @@ class LiveStats {
 
   /// The bytes in the newest pieces. Null where the server did not say.
   final _sizes = <Uri, int?>{};
+
+  LiveView get view => _find();
+
+  /// Takes what the server says about its work on what was on when it was asked. Before the first picture it may not have
+  /// begun, and of a video that has no end yet it cannot tell how far it is.
+  void hear(TranscodingInfo? answer, {required LiveView asked}) {
+    if (asked != _find()) {
+      return;
+    }
+    if (asked case (session: final session?, jumps: final jumps?, finished: final video?, videoId: _)) {
+      conversion.hear(answer, place: (session, jumps), length: video.length);
+    }
+  }
 
   /// Takes a look at a video that has an end, unless there just was one. Asks the server for nothing, and never throws.
   Future<void> keepUp() async {
