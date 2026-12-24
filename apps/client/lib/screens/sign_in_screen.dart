@@ -8,6 +8,7 @@ import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/dialog.dart';
 import '../components/load_view.dart';
+import '../components/markable.dart';
 import '../components/option_menu.dart';
 import '../components/qr_view.dart';
 import '../components/spinner.dart';
@@ -310,7 +311,9 @@ class _SignInScreenState extends State<SignInScreen> {
           if (_notice.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 16),
-              child: Text(_notice, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+              child: Markable(
+                child: Text(_notice, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+              ),
             ),
         ],
       ),
@@ -383,7 +386,9 @@ class _SignInScreenState extends State<SignInScreen> {
       if (_message case final String message)
         Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
+          child: Markable(
+            child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
+          ),
         ),
       Expanded(
         child: OptionList<Future<void> Function()>(

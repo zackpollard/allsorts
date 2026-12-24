@@ -18,6 +18,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
+import 'test_clipboard.dart';
 import 'test_mouse.dart';
 
 const _shift = LogicalKeyboardKey.shiftLeft;
@@ -44,26 +45,6 @@ String _read() {
   return selection.isCollapsed
       ? text.replaceRange(selection.start, selection.start, '|')
       : '${selection.textBefore(text)}[${selection.textInside(text)}]${selection.textAfter(text)}';
-}
-
-/// What other programs have copied. Comes before the app, because a field asks for it as soon as it is there. Returns
-/// what is on the clipboard now.
-String? Function() _putOnClipboard(WidgetTester tester, String text) {
-  String? copied = text;
-  final messenger = tester.binding.defaultBinaryMessenger
-    ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      switch (call.method) {
-        case 'Clipboard.setData':
-          copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
-        case 'Clipboard.getData':
-          return {'text': copied};
-        case 'Clipboard.hasStrings':
-          return {'value': copied != null};
-      }
-      return null;
-    });
-  addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-  return () => copied;
 }
 
 /// Someone is signed in at a desk, and [open] asks them for something.
@@ -125,7 +106,7 @@ void main() {
     });
 
     testWidgets('can be copied, pasted and taken back', variant: _desks, (tester) async {
-      final readClipboard = _putOnClipboard(tester, 'films.example.org\n');
+      final readClipboard = putOnClipboard(tester, 'films.example.org\n');
       final ctx = await _startAtAddress(tester);
 
       await ctx.chord(_command, LogicalKeyboardKey.keyV);
@@ -198,7 +179,7 @@ void main() {
     });
 
     testWidgets('follows the mouse', variant: _desks, (tester) async {
-      _putOnClipboard(tester, 'home');
+      putOnClipboard(tester, 'home');
       final ctx = await _startAtAddress(tester);
       final mouse = TestMouse(ctx);
       await ctx.type('my films');
@@ -372,7 +353,7 @@ void main() {
     });
 
     testWidgets('can be pasted, as the code of another device', variant: _desks, (tester) async {
-      _putOnClipboard(tester, '123 456');
+      putOnClipboard(tester, '123 456');
       final ctx = await _startWith(
         tester,
         (context) => unawaited(Navigator.of(context).push(screenRoute<void>(const ApproveDeviceScreen()))),

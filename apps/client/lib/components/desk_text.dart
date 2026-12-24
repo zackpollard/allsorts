@@ -91,9 +91,6 @@ class _DeskTextState extends State<DeskText> {
   static final _upAndDown = {LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown};
   static final _sideways = {LogicalKeyboardKey.arrowLeft: false, LogicalKeyboardKey.arrowRight: true};
 
-  /// Nothing to drag at the ends of what is marked: that is for fingers.
-  static final _noHandles = _NoHandles();
-
   final _ownNode = FocusNode();
   late final _actions = {
     ExtendSelectionByCharacterIntent: _Within<ExtendSelectionByCharacterIntent>(
@@ -244,7 +241,7 @@ class _DeskTextState extends State<DeskText> {
     backgroundCursorColor: Palette.textMuted,
     showCursor: !widget.isUnseen,
     selectionColor: widget.isUnseen ? Palette.clear : Palette.marked,
-    selectionControls: _noHandles,
+    selectionControls: EditMenu.noHandles,
     contextMenuBuilder: widget.isUnseen ? null : EditMenu.of,
     rendererIgnoresPointer: true,
     obscureText: widget.isHidden,
@@ -263,8 +260,6 @@ class _DeskTextState extends State<DeskText> {
     onTapOutside: (_) => widget.textKey?.currentState?.hideToolbar(),
   );
 }
-
-class _NoHandles extends EmptyTextSelectionControls with TextSelectionHandleControls {}
 
 /// Moves the cursor only where [canMove] says so. There are other keys for it than the arrows, and an arrow that nothing
 /// around the text had a use for ends at Flutter's shortcuts for the whole app.

@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/facts_line.dart';
+import '../../components/markable.dart';
 import '../../components/server_picture.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -73,6 +74,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   @override
   Widget build(BuildContext context) {
     final lines = [
+      _title(),
       if (_item.type == BaseItemKind.episode) Text(_item.name ?? '', style: TextStyles.heading, maxLines: 1),
       if (_item.type == BaseItemKind.musicVideo && _item.artists.isNotEmpty)
         Text(_item.artists.join(', '), style: TextStyles.heading, maxLines: 1),
@@ -90,7 +92,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
         child: Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 1),
       ),
     ];
-    final lineCount = lines.length > 3 ? 2 : 3;
+    final lineCount = lines.length > 4 ? 2 : 3;
     return SizedBox(
       height: DetailsHeading.height,
       child: Padding(
@@ -103,8 +105,15 @@ class _DetailsHeadingState extends State<DetailsHeading> {
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _inInset(_title()),
-                for (final line in lines) _inInset(Padding(padding: const EdgeInsets.only(top: 8), child: line)),
+                _inInset(
+                  Markable(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [for (final line in lines) MarkableLine(child: line)],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 6),
                 SizedBox(
                   height: Story.heightFor(lineCount),

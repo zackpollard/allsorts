@@ -12,6 +12,7 @@ import '../screens/requests/request_texts.dart';
 import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'markable.dart';
 import 'quiet_panel.dart';
 
 /// Loads something, shows it, and loads it again whenever [reloadOn] changes.
@@ -186,7 +187,9 @@ class ErrorPanel extends StatelessWidget {
       spacing: 20,
       children: [
         const Icon(AppIcons.error, size: 52, color: Palette.textMuted),
-        Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+        Markable(
+          child: Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+        ),
         ButtonRow(
           focusNode: focusNode,
           isAutofocused: true,

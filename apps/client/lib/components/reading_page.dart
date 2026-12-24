@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight_scroll.dart';
+import 'markable.dart';
 import 'stay_awake.dart';
 
 void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) {
@@ -68,13 +69,16 @@ class _ReadingPageState extends State<ReadingPage> {
         child: Center(
           child: SizedBox(
             width: _width,
-            child: ListView.separated(
-              controller: _scroll,
-              padding: const EdgeInsets.symmetric(vertical: 60),
-              itemCount: widget.children.length + 1,
-              separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
-              itemBuilder: (_, index) =>
-                  index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
+            child: Markable(
+              child: ListView.separated(
+                controller: _scroll,
+                padding: const EdgeInsets.symmetric(vertical: 60),
+                itemCount: widget.children.length + 1,
+                separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+                itemBuilder: (_, index) => MarkableLine(
+                  child: index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
+                ),
+              ),
             ),
           ),
         ),
@@ -98,16 +102,21 @@ class FactList extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 8,
     children: [
-      if (title case final String title) Text(title, style: TextStyles.heading),
+      if (title case final String title) MarkableLine(child: Text(title, style: TextStyles.heading)),
       for (final fact in facts)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
               width: labelWidth,
-              child: Text(fact.label, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+              child: MarkableLine(
+                end: ': ',
+                child: Text(fact.label, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+              ),
             ),
-            Expanded(child: Text(fact.value, style: TextStyles.body)),
+            Expanded(
+              child: MarkableLine(child: Text(fact.value, style: TextStyles.body)),
+            ),
           ],
         ),
     ],

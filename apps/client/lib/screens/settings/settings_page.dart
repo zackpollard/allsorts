@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
+import '../../components/markable.dart';
 import '../../components/setting_list.dart';
 import '../../theme.dart';
 
@@ -57,13 +58,17 @@ class SettingsPage extends StatelessWidget {
               children: [
                 ?picture,
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.title),
-                      if (detail case final String detail)
-                        Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyles.small),
-                    ],
+                  child: Markable(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        MarkableLine(
+                          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.title),
+                        ),
+                        if (detail case final String detail)
+                          Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -77,7 +82,9 @@ class SettingsPage extends StatelessWidget {
                   spacing: 40,
                   children: [
                     Expanded(
-                      child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                      child: Markable(
+                        child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                      ),
                     ),
                     ?aside,
                   ],

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
+import '../components/markable.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
@@ -146,7 +147,9 @@ class _FormScreenState extends State<_FormScreen> {
                 if (widget.detail.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                    child: Markable(
+                      child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                    ),
                   ),
                 for (final (index, line) in widget.lines.indexed) ..._line(index, line),
                 const SizedBox(height: 26),
@@ -205,10 +208,12 @@ class _ProblemText extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
-    child: Text(
-      text,
-      textAlign: align,
-      style: TextStyles.small.copyWith(color: Palette.accent),
+    child: Markable(
+      child: Text(
+        text,
+        textAlign: align,
+        style: TextStyles.small.copyWith(color: Palette.accent),
+      ),
     ),
   );
 }

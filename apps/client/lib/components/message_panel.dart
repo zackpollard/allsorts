@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'markable.dart';
 import 'pressable.dart';
 
 /// Says why there is nothing to see, with at most one thing to do about it. The area around it takes the presses.
@@ -30,12 +31,14 @@ class MessagePanel extends StatelessWidget {
         children: [
           if (icon != null) Icon(icon, size: 52, color: Palette.textMuted),
           // With nothing to do here, the message itself shows whether the remote is on it.
-          Text(
-            message,
-            style: isFocused || action != null
-                ? TextStyles.heading
-                : TextStyles.heading.copyWith(color: Palette.textMuted),
-            textAlign: TextAlign.center,
+          Markable(
+            child: Text(
+              message,
+              style: isFocused || action != null
+                  ? TextStyles.heading
+                  : TextStyles.heading.copyWith(color: Palette.textMuted),
+              textAlign: TextAlign.center,
+            ),
           ),
           if (action case final String action) _button(context, action),
         ],

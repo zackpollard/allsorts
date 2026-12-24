@@ -24,6 +24,9 @@ class Mouse {
   bool get isScrolling => _isScrolling;
   bool _isScrolling = false;
 
+  /// What someone marked on the page. There is one place at most.
+  final marked = Observable<Marked?>(null);
+
   /// Null where the app does not go along with it, see [ClientPlatform.followsMouse].
   static Mouse? of(BuildContext context) => ServicesScope.maybeOf(context)?.mouse;
 
@@ -45,14 +48,27 @@ class Mouse {
   void endScroll() => _isScrolling = false;
 }
 
-/// Sees every page come and go. What was scrolled is then not in front any more.
+/// Text that is marked, and can be copied.
+class Marked {
+  const Marked(this.text, {required this.clear});
+
+  final String text;
+  final VoidCallback clear;
+
+  void copy() => unawaited(Clipboard.setData(ClipboardData(text: text)));
+}
+
+/// Sees every page come and go. What was scrolled or marked is then not in front any more.
 class MousePages extends NavigatorObserver {
   MousePages(this._mouse);
 
   final Mouse _mouse;
 
   @override
-  void didChangeTop(Route<Object?> top, Route<Object?>? previous) => _mouse.endScroll();
+  void didChangeTop(Route<Object?> top, Route<Object?>? previous) {
+    _mouse.endScroll();
+    _mouse.marked.value?.clear();
+  }
 }
 
 /// Notes what the mouse does anywhere on the screen, and hides its pointer. Its button for going back works everywhere.

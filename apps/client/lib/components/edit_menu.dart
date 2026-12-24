@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
+import '../input/mouse.dart';
 import '../theme.dart';
 import 'pressable.dart';
 
@@ -9,22 +10,53 @@ typedef _Item = ({String name, VoidCallback? onPress});
 
 /// What the right button of the mouse offers on a text. The keyboard has keys for all of it.
 class EditMenu extends StatefulWidget {
-  const EditMenu._({required this.items, required this.anchor});
+  const EditMenu._({required this.items, required this.anchor, required this.group});
 
   /// See [EditableText.contextMenuBuilder].
-  static Widget of(BuildContext context, EditableTextState text) {
-    final items = [
-      for (final item in text.contextMenuButtonItems)
-        if (_name(item.type) case final String name) (name: name, onPress: item.onPressed),
+  static Widget of(BuildContext _, EditableTextState text) => _on(
+    text.context,
+    items: text.contextMenuButtonItems,
+    place: text.contextMenuAnchors.primaryAnchor,
+    group: EditableText,
+  );
+
+  /// For what is [marked] in text that nobody can change. See [TapRegion.groupId] for the [group].
+  static Widget ofMarked(SelectableRegionState text, {required Marked? marked, required Object group}) => _on(
+    text.context,
+    items: text.contextMenuButtonItems,
+    place: text.contextMenuAnchors.primaryAnchor,
+    group: group,
+    onCopy: marked == null
+        ? null
+        : () {
+            marked.copy();
+            text.hideToolbar();
+          },
+  );
+
+  static Widget _on(
+    BuildContext text, {
+    required List<ContextMenuButtonItem> items,
+    required Offset place,
+    required Object group,
+    VoidCallback? onCopy,
+  }) {
+    final named = [
+      for (final item in items)
+        if (_name(item.type) case final String name)
+          (name: name, onPress: item.type == ContextMenuButtonType.copy ? onCopy ?? item.onPressed : item.onPressed),
     ];
-    if (items.isEmpty) {
+    if (named.isEmpty) {
       return const SizedBox.shrink();
     }
 
     // Everything is drawn on a canvas that is scaled to the window, and the click is where it is in the window.
-    final canvas = Overlay.of(text.context, rootOverlay: true).context.findRenderObject()! as RenderBox;
-    return EditMenu._(items: items, anchor: canvas.globalToLocal(text.contextMenuAnchors.primaryAnchor));
+    final canvas = Overlay.of(text, rootOverlay: true).context.findRenderObject()! as RenderBox;
+    return EditMenu._(items: named, anchor: canvas.globalToLocal(place), group: group);
   }
+
+  /// Nothing to drag at the ends of what is marked: that is for fingers.
+  static final TextSelectionControls noHandles = _NoHandles();
 
   /// Null for what the system offers beside these, such as sharing.
   static String? _name(ContextMenuButtonType type) => switch (type) {
@@ -37,6 +69,9 @@ class EditMenu extends StatefulWidget {
 
   final List<_Item> items;
   final Offset anchor;
+
+  /// Whatever a click on it belongs to.
+  final Object group;
 
   @override
   State<EditMenu> createState() => _EditMenuState();
@@ -70,7 +105,8 @@ class _EditMenuState extends State<EditMenu> {
   @override
   Widget build(BuildContext context) => CustomSingleChildLayout(
     delegate: DesktopTextSelectionToolbarLayoutDelegate(anchor: widget.anchor),
-    child: TextFieldTapRegion(
+    child: TapRegion(
+      groupId: widget.group,
       child: Container(
         width: _width,
         padding: const EdgeInsets.all(6),
@@ -103,3 +139,5 @@ class _EditMenuState extends State<EditMenu> {
     );
   }
 }
+
+class _NoHandles extends EmptyTextSelectionControls with TextSelectionHandleControls {}

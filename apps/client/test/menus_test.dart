@@ -1,10 +1,14 @@
 import 'package:client/components/desk_text.dart';
+import 'package:client/components/reading_page.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/search_view.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'test_clipboard.dart';
+import 'test_mouse.dart';
 
 const _zooms = {MenuChoice.zoomReset, MenuChoice.zoomIn, MenuChoice.zoomOut};
 const _places = {MenuChoice.settings, MenuChoice.search};
@@ -75,20 +79,8 @@ void main() {
   });
 
   group('over a text field', () {
-    late String? copied;
-    setUp(() {
-      copied = 'pasted';
-      final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
-        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.setData') {
-            copied = (call.arguments as Map)['text'] as String;
-          }
-          return call.method == 'Clipboard.getData' ? {'text': copied} : null;
-        });
-      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    });
-
     testWidgets('offer only what does something there', (tester) async {
+      putOnClipboard(tester);
       final (ctx, menus) = await start(tester, isSignedIn: false);
 
       await ctx.press([enterKey]);
@@ -103,6 +95,7 @@ void main() {
     });
 
     testWidgets('edit the text', (tester) async {
+      final readClipboard = putOnClipboard(tester);
       final (ctx, menus) = await start(tester, isSignedIn: false);
       Future<String> choose(MenuChoice choice) async {
         menus.sink.add(choice);
@@ -114,7 +107,7 @@ void main() {
       await ctx.type('house');
       await choose(MenuChoice.selectAll);
       expect(await choose(MenuChoice.copy), 'house');
-      expect(copied, 'house');
+      expect(readClipboard(), 'house');
       expect(await choose(MenuChoice.cut), isEmpty);
       expect(await choose(MenuChoice.paste), 'house');
       expect(await choose(MenuChoice.undo), isEmpty);
@@ -132,5 +125,24 @@ void main() {
       expect(tester.takeException(), isNull);
       await ctx.finish();
     });
+  });
+
+  testWidgets('copy what is marked on a page', (tester) async {
+    final readClipboard = putOnClipboard(tester);
+    final (ctx, menus) = await start(tester);
+    openReadingPage(tester.element(find.byType(HomeShell)), title: 'Story', children: const [Text('Once upon a time')]);
+    await ctx.settle();
+
+    final mouse = TestMouse(ctx);
+    await mouse.pointAt(find.text('Story'));
+    await mouse.press(times: 2);
+    expect(menus.offered, {..._zooms, ..._places, MenuChoice.copy});
+    menus.sink.add(MenuChoice.copy);
+    await ctx.settle();
+    expect(readClipboard(), 'Story');
+
+    await ctx.back();
+    expect(menus.offered, {..._zooms, ..._places});
+    await ctx.finish();
   });
 }

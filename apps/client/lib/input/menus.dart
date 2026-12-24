@@ -6,6 +6,7 @@ import '../components/desk_text.dart';
 import '../components/zoom_host.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
+import 'mouse.dart';
 
 /// Does what someone chooses in the menus outside of the window, and says what can be chosen.
 class MenuHost extends StatefulWidget {
@@ -38,7 +39,9 @@ class _MenuHostState extends State<MenuHost> {
     MenuChoice.selectAll: SelectAllTextIntent(SelectionChangedCause.toolbar),
   };
 
+  late final Observable<Marked?>? _marked = Mouse.of(context)?.marked;
   late void Function() _stopChoosing;
+  void Function()? _stopMarking;
   void Function()? _stopFollowing;
   TextEditingController? _typed;
   Set<MenuChoice> _offered = const {};
@@ -47,6 +50,7 @@ class _MenuHostState extends State<MenuHost> {
   void initState() {
     super.initState();
     _stopChoosing = widget.menus.chosen.listen(_onChosen).cancel;
+    _stopMarking = _marked?.listen((_) => _offer());
     FocusManager.instance.addListener(_onFocus);
     _follow();
     _onFocus();
@@ -66,6 +70,7 @@ class _MenuHostState extends State<MenuHost> {
     FocusManager.instance.removeListener(_onFocus);
     _typed?.removeListener(_offer);
     _stopFollowing?.call();
+    _stopMarking?.call();
     _stopChoosing();
     super.dispose();
   }
@@ -94,6 +99,7 @@ class _MenuHostState extends State<MenuHost> {
         if (field.copyEnabled) MenuChoice.copy,
         if (field.textEditingValue.text.isNotEmpty) MenuChoice.selectAll,
       ],
+      if (_marked?.value != null) MenuChoice.copy,
     };
     if (!setEquals(now, _offered)) {
       widget.menus.offer(_offered = now);
@@ -110,7 +116,10 @@ class _MenuHostState extends State<MenuHost> {
       widget.session!.goTo(place, widget.navigator.currentState!);
     } else if (_zooms[choice] case final ZoomChange change) {
       ZoomHost.change(context, change);
+    } else if (_marked?.value case final Marked marked when choice == MenuChoice.copy) {
+      marked.copy();
     } else {
+      _marked?.value?.clear();
       Actions.invoke(FocusManager.instance.primaryFocus!.context!, _edits[choice]!);
     }
   }

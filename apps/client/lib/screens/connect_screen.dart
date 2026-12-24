@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../components/markable.dart';
 import '../components/option_menu.dart';
 import '../components/spinner.dart';
 import '../i18n.dart';
@@ -170,7 +171,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Widget _status() {
     if (_message case final String message) {
-      return Text(message, style: TextStyles.body.copyWith(color: Palette.accent));
+      return Markable(
+        child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
+      );
     }
 
     return Row(

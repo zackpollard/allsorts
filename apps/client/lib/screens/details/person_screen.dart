@@ -8,6 +8,7 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/markable.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/reading_page.dart';
 import '../../components/section_column.dart';
@@ -185,7 +186,14 @@ class _Heading extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _inInset(
-                  Text(person.name ?? '', style: TextStyles.display, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Markable(
+                    child: Text(
+                      person.name ?? '',
+                      style: TextStyles.display,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   height: _roomForLife,

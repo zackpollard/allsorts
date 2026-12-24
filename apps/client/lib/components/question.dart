@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'markable.dart';
 import 'way_back.dart';
 
 /// Asks something over whatever is on screen. Returns null when dismissed. With [onBack], Back is an answer too,
@@ -32,24 +33,31 @@ Future<T?> askQuestion<T>(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    title,
-                    style: TextStyles.title,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (detail != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: Text(
-                        detail,
-                        style: TextStyles.body,
-                        textAlign: TextAlign.center,
-                        maxLines: 14,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  Markable(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 14,
+                      children: [
+                        MarkableLine(
+                          child: Text(
+                            title,
+                            style: TextStyles.title,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (detail != null)
+                          Text(
+                            detail,
+                            style: TextStyles.body,
+                            textAlign: TextAlign.center,
+                            maxLines: 14,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
                     ),
+                  ),
                   const SizedBox(height: 30),
                   ButtonRow(
                     isAutofocused: true,

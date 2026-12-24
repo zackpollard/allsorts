@@ -8,6 +8,7 @@ import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
 import '../../components/load_view.dart';
+import '../../components/markable.dart';
 import '../../components/reading_page.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -168,9 +169,18 @@ class _ProgrammePageState extends State<_ProgrammePage> {
                         ),
                       ],
                     ),
-                    Text(_item.name ?? '', style: TextStyles.display, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    Markable(
+                      child: Text(
+                        _item.name ?? '',
+                        style: TextStyles.display,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (episode != null)
-                      Text(episode, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Markable(
+                        child: Text(episode, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
                     Text.rich(
                       TextSpan(
                         children: [
