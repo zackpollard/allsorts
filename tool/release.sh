@@ -31,10 +31,11 @@ open_package() {
   else
     mkdir "$opened" && unzip -q "$package" -d "$opened"
   fi
-  local person wide
-  person=$(id -un)
-  wide=$(sed "s/./&\\\\x00/g" <<<"/$person/")
-  if grep -rlaE "/$person/|$root|$FLUTTER_TIZEN_ROOT|$OFFICIAL_FLUTTER_ROOT|192\.168\.[0-9]+\.[0-9]+" "$opened" >&2 || grep -rlaP "$wide" "$opened" >&2; then
+  local home wide
+  # Their folder and not their name, because at GitHub that is "runner", as are parts of other people's code.
+  home=$(getent passwd "$(id -u)" | cut -d: -f6)
+  wide=$(sed "s/./&\\\\x00/g" <<<"$home/")
+  if grep -rlaE "$home/|$root|$FLUTTER_TIZEN_ROOT|$OFFICIAL_FLUTTER_ROOT|192\.168\.[0-9]+\.[0-9]+" "$opened" >&2 || grep -rlaP "$wide" "$opened" >&2; then
     echo "The files above name this PC or its network" >&2
     return 1
   fi
