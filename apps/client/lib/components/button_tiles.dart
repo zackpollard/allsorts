@@ -60,6 +60,7 @@ class BroadButton extends StatelessWidget {
     super.key,
     this.icon,
     required this.label,
+    this.detail,
     required this.isFocused,
     this.isOn = false,
     this.isCentered = true,
@@ -73,6 +74,9 @@ class BroadButton extends StatelessWidget {
 
   final Widget? icon;
   final String label;
+
+  /// See [ButtonName.detail].
+  final String? detail;
   final bool isFocused;
   final bool isOn;
 
@@ -87,7 +91,7 @@ class BroadButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = isFocused ? Palette.onFocus : (isOn ? Palette.accent : Palette.text);
     return _Ground(
-      label: label,
+      label: [label, ?detail].join(', '),
       isFocused: isFocused,
       isOn: isOn,
       height: _height,
@@ -98,14 +102,66 @@ class BroadButton extends StatelessWidget {
         children: [
           if (icon case final Widget icon) _Icon(color: color, child: icon),
           Flexible(
-            child: Text(
+            child: ButtonName(
               label,
-              style: TextStyles.label.copyWith(color: color),
+              detail: detail,
+              color: color,
+              isFocused: isFocused,
               textAlign: isCentered ? TextAlign.center : TextAlign.start,
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// What a button says, and in a quieter tone more about it. Where both do not fit into one line, that has the next one
+/// for itself.
+class ButtonName extends StatelessWidget {
+  const ButtonName(
+    this.label, {
+    super.key,
+    this.detail,
+    required this.color,
+    required this.isFocused,
+    this.textAlign = TextAlign.start,
+  });
+
+  static const _gap = '  ';
+  static const _solidSpace = '\u00a0';
+
+  final String label;
+
+  /// Such as how much is left of a film.
+  final String? detail;
+  final Color color;
+  final bool isFocused;
+  final TextAlign textAlign;
+
+  /// All that it says in one line.
+  static String inOneLine(String label, String? detail) => [label, ?detail].join(_gap);
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyles.label.copyWith(color: color);
+    final detail = this.detail;
+    if (detail == null) {
+      return Text(label, style: style, textAlign: textAlign);
+    }
+
+    return Text.rich(
+      TextSpan(
+        text: '$label$_gap',
+        children: [
+          TextSpan(
+            text: detail.replaceAll(' ', _solidSpace),
+            style: TextStyle(color: isFocused ? Palette.surfaceRaised : Palette.textMuted),
+          ),
+        ],
+      ),
+      style: style,
+      textAlign: textAlign,
     );
   }
 }

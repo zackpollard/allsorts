@@ -9,6 +9,7 @@ import 'package:client/icons.dart';
 import 'package:client/input/hands.dart';
 import 'package:client/scope.dart';
 import 'package:client/theme.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -360,6 +361,53 @@ void main() {
       expect(done, ['Favourite']);
     });
 
+    testWidgets('a tile says it shorter, and the menu in full', (tester) async {
+      RowAction newLong(String label, String word) => RowAction(label: label, word: word, onSelect: () {});
+      await showNarrow(tester, [
+        newLong('Play from the start', 'From the start'),
+        newWork('b'),
+        newWork('c'),
+        newWork('d'),
+        newLong('Play the trailer', 'Trailer'),
+      ]);
+      expect(find.text('From the start'), findsOneWidget);
+      expect(find.text('Play from the start'), findsNothing);
+
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Play the trailer'), findsOneWidget);
+    });
+
+    testWidgets('the main action says more in a quieter tone, and in a line of its own where it does not fit', (
+      tester,
+    ) async {
+      for (final (growth, isBeside) in [(1.0, true), (2.0, false)]) {
+        await showNarrow(tester, [
+          RowAction(
+            label: 'Resume S2 E3 from 14:20',
+            word: 'Resume S2 E3',
+            detail: '24 min left',
+            isMain: true,
+            onSelect: () {},
+          ),
+        ], growth: growth);
+
+        final name = find.textContaining('Resume S2 E3', findRichText: true);
+        final text = tester.renderObject<RenderParagraph>(name);
+        List<Rect> boxesOf(String part) {
+          final start = text.text.toPlainText().replaceAll('\u00a0', ' ').indexOf(part);
+          expect(start, greaterThanOrEqualTo(0));
+          final boxes = text.getBoxesForSelection(TextSelection(baseOffset: start, extentOffset: start + part.length));
+          return [for (final box in boxes) box.toRect()];
+        }
+
+        final (words, more) = (boxesOf('Resume S2 E3'), boxesOf('24 min left'));
+        expect((words.length, more.length), (1, 1));
+        expect(more.single.top < words.single.bottom, isBeside);
+        expect(tester.getSemantics(find.byType(BroadButton)).label, 'Resume S2 E3, 24 min left');
+      }
+    });
+
     testWidgets('a word that does not fit on a tile is never taken apart', (tester) async {
       await showNarrow(tester, [newWork('Rekommendationen'), newWork('b'), newWork('c'), newWork('d')]);
 
@@ -458,6 +506,88 @@ void main() {
       expect(find.text('More'), findsNothing);
       expect(tester.getCenter(find.text('About')).dy, tester.getCenter(find.text('Play')).dy);
       expect(tester.getRect(find.text('About')).left, greaterThan(390));
+    });
+  });
+
+  group('in one line an arm away', () {
+    Future<TestContext> show(WidgetTester tester, List<RowAction> actions, {Size? phone, Size? window}) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.begin(isSignedIn: false, phone: phone, window: window);
+      final size = phone ?? window!;
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery.fromView(
+            view: tester.view,
+            child: ServicesScope(
+              services: ctx.services,
+              child: RoomScope(
+                room: Room.on(size),
+                child: HandsHost(
+                  hands: ctx.services.hands,
+                  child: TypefaceScope(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: ButtonRow(kind: RowKind.actions, actions: actions),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return ctx;
+    }
+
+    List<RowAction> newActions() => [
+      RowAction(
+        label: 'Resume from 1:12:00',
+        word: 'Resume',
+        detail: '42 min left',
+        icon: AppIcons.play,
+        isMain: true,
+        onSelect: () {},
+      ),
+      RowAction(label: 'Play from the start', word: 'From the start', icon: AppIcons.replay, onSelect: () {}),
+      RowAction(label: 'Watched', icon: AppIcons.check, onSelect: () {}),
+      RowAction(label: 'Favourite', icon: AppIcons.favorite, onSelect: () {}),
+    ];
+
+    /// What the buttons say, up to their icons.
+    List<String> names(WidgetTester tester) => [
+      for (final text in tester.widgetList<Text>(find.byType(Text)))
+        (text.data ?? text.textSpan!.toPlainText()).replaceAll('\u00a0', ' '),
+    ];
+
+    testWidgets('names get shorter before the last ones go', (tester) async {
+      await show(tester, newActions(), phone: const Size(900, 1180));
+      expect(names(tester), ['Resume  42 min left', 'Play from the start', 'Watched', 'Favourite']);
+
+      await show(tester, newActions(), phone: const Size(760, 1180));
+      expect(names(tester), ['Resume  42 min left', 'From the start', 'Watched', 'Favourite']);
+
+      await show(tester, newActions(), phone: const Size(700, 1180));
+      expect(names(tester), ['Resume  42 min left', 'From the start', 'Watched']);
+    });
+
+    testWidgets('as on a TV where there is as much room', (tester) async {
+      await show(tester, newActions(), phone: const Size(1180, 820));
+
+      expect(names(tester), ['Resume from 1:12:00', 'Play from the start', 'Watched', 'Favourite']);
+    });
+
+    testWidgets('the main action is white for fingers alone', (tester) async {
+      List<bool> white() => [
+        for (final text in tester.widgetList<Text>(find.byType(Text))) text.style!.color == Palette.onFocus,
+      ];
+      final ctx = await show(tester, newActions(), phone: const Size(1180, 820));
+      expect(white(), [true, false, false, false]);
+
+      ctx.services.hands!.useMouse();
+      await tester.pumpAndSettle();
+      expect(white(), [false, false, false, false]);
     });
   });
 

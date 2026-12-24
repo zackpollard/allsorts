@@ -23,6 +23,8 @@ class RowAction {
     required this.label,
     required this.onSelect,
     this.id,
+    this.word,
+    this.detail,
     this.icon,
     this.picture,
     this.count = 0,
@@ -34,6 +36,12 @@ class RowAction {
   });
 
   final String label;
+
+  /// Says it shorter, where there is no room for the whole [label].
+  final String? word;
+
+  /// More about it, such as how much is left. It stands after the [word] where a page is no wider than half a TV.
+  final String? detail;
 
   /// Lets the highlight stay on it when its label changes. Without one it goes by the label.
   final String? id;
@@ -64,7 +72,12 @@ class RowAction {
   String get _key => id ?? label;
 
   /// Its name, and how much waits behind it.
-  String get _words => [label, if (count > 0) formatNumber(count)].join(' ');
+  String get _words => _withCount(label);
+
+  /// The same as short as it can be.
+  String get _fewWords => _withCount(word ?? label);
+
+  String _withCount(String name) => [name, if (count > 0) formatNumber(count)].join(' ');
 
   Widget? get _sign => picture ?? (icon == null ? null : Icon(icon));
 }
@@ -86,7 +99,7 @@ enum RowKind {
 /// Buttons side by side, as one stop for the remote.
 ///
 /// The remote brings along what does not fit. For a mouse everything has to be in sight, so where it is used the names
-/// give way, the last ones first, and leave their icons. On a narrow page it goes by their [kind].
+/// get shorter, and then give way, the last ones first, and leave their icons. On a narrow page it goes by their [kind].
 class ButtonRow extends StatefulWidget {
   const ButtonRow({
     super.key,
@@ -380,9 +393,7 @@ class _ButtonRowState extends State<ButtonRow> {
         fit: widget.trailing > 0 ? FlexFit.tight : FlexFit.loose,
         child: Hands.of(context) == null
             ? _buildMiddle(pinned)
-            : LayoutBuilder(
-                builder: (context, room) => _buildMiddle(pinned, named: _countNames(pinned, room.maxWidth)),
-              ),
+            : LayoutBuilder(builder: (context, room) => _buildMiddle(pinned, names: _fitNames(pinned, room.maxWidth))),
       ),
       for (var index = _trailingStart; index < widget.actions.length; index++) ...[
         _button(index),
@@ -432,7 +443,7 @@ class _ButtonRowState extends State<ButtonRow> {
     final underMore = others.skip(shown.length).toList();
     final tiles = [...shown, ...underMore.take(1)];
     final hasTiles = ButtonTile.canHold(
-      [for (final index in shown) widget.actions[index]._words, if (hasMore) t('more')],
+      [for (final index in shown) widget.actions[index]._fewWords, if (hasMore) t('more')],
       wide: (width - ButtonTile.gap * (tiles.length - 1)) / max(1, tiles.length),
       around: context,
     );
@@ -476,7 +487,7 @@ class _ButtonRowState extends State<ButtonRow> {
     final isMain = widget.kind == RowKind.choices ? index == 0 : action.isMain;
     // Whoever goes over the others with the keys sees one white button and not two.
     final isFocused = _hasFocus ? places.standIn(_index) == index : isMain;
-    final label = isMore ? t('more') : action._words;
+    final label = isMore ? t('more') : (widget.kind == RowKind.actions ? action._fewWords : action._words);
     final icon = isMore ? const Icon(AppIcons.more) : action._sign;
     return Pressable(
       key: _keys[index],
@@ -487,6 +498,7 @@ class _ButtonRowState extends State<ButtonRow> {
           : BroadButton(
               icon: icon,
               label: label,
+              detail: isMore ? null : action.detail,
               isFocused: isFocused,
               isOn: !isMore && action.isOn,
               isCentered: isMain || widget.kind == RowKind.choices,
@@ -494,42 +506,47 @@ class _ButtonRowState extends State<ButtonRow> {
     );
   }
 
-  /// The buttons that move along when there is no room for all. With a mouse, of those with an icon only the ones before
-  /// [named] keep their name.
-  Widget _buildMiddle(int pinned, {int? named}) => RowEnds(
+  /// The buttons that move along when there is no room for all. With a mouse every one is there, with as much of its name
+  /// as [names] says.
+  Widget _buildMiddle(int pinned, {List<_Name>? names}) => RowEnds(
     size: 32,
     margin: EdgeInsets.zero,
-    isLasting: named != null,
+    isLasting: names != null,
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      clipBehavior: named != null || pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
+      clipBehavior: names != null || pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
       child: _line([
         for (var index = pinned; index < _trailingStart; index++)
-          _button(index, isNameless: named != null && index >= named),
+          _button(index, name: names?[index - pinned] ?? _Name.whole),
       ]),
     ),
   );
 
   /// How much longer than the [room] the line is from the button [first] on.
-  double _findExcess(double room, {int first = 0}) {
+  double _findExcess(double room, {int first = 0, _Name name = _Name.whole}) {
     var excess = _gap * (_trailingStart - first - 1) - room;
     for (var index = first; index < _trailingStart; index++) {
-      excess += _Button.measure(widget.actions[index], context, inset: _inset);
+      excess += _measure(index, name);
     }
     return excess;
   }
 
-  /// Up to which button there is room for the names.
-  int _countNames(int pinned, double room) {
-    var excess = _findExcess(room, first: pinned);
-    var named = _trailingStart;
-    while (excess > 0 && named > pinned) {
-      named--;
-      excess -=
-          _Button.measure(widget.actions[named], context, inset: _inset) -
-          _Button.measure(widget.actions[named], context, inset: _inset, isNameless: true);
+  double _measure(int index, _Name name) => _Button.measure(widget.actions[index], context, inset: _inset, name: name);
+
+  /// How much of the names there is room for.
+  List<_Name> _fitNames(int pinned, double room) {
+    final count = max(0, _trailingStart - pinned);
+    if (_findExcess(room, first: pinned) <= 0) {
+      return List.filled(count, _Name.whole);
     }
-    return named;
+
+    final names = List.filled(count, _Name.word);
+    var excess = _findExcess(room, first: pinned, name: _Name.word);
+    for (var last = count - 1; last >= 0 && excess > 0; last--) {
+      names[last] = _Name.none;
+      excess -= _measure(pinned + last, _Name.word) - _measure(pinned + last, _Name.none);
+    }
+    return names;
   }
 
   double get _gap => widget.isQuiet ? 4 : 14;
@@ -542,19 +559,15 @@ class _ButtonRowState extends State<ButtonRow> {
 
   Widget _line(List<Widget> children) => Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: children);
 
-  Widget _button(int index, {bool isNameless = false}) {
+  Widget _button(int index, {_Name name = _Name.whole}) {
     final action = widget.actions[index];
+    // A finger has no highlight, and so the one thing that most people want stands out by itself.
+    final isFocused = _hasFocus ? index == _index : action.isMain && Hands.areFingers(context);
     return Pressable(
       key: _keys[index],
       onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
       onPress: action.onSelect,
-      child: _Button(
-        action: action,
-        isFocused: _hasFocus && index == _index,
-        isQuiet: widget.isQuiet,
-        isNameless: isNameless,
-        inset: _inset,
-      ),
+      child: _Button(action: action, isFocused: isFocused, isQuiet: widget.isQuiet, name: name, inset: _inset),
     );
   }
 }
@@ -595,12 +608,15 @@ class _Places {
   static int _across(List<int> line, int column) => line[min(column, line.length - 1)];
 }
 
+/// How much of its name a button has room for.
+enum _Name { whole, word, none }
+
 class _Button extends StatelessWidget {
   const _Button({
     required this.action,
     required this.isFocused,
     required this.isQuiet,
-    required this.isNameless,
+    required this.name,
     required this.inset,
   });
 
@@ -610,29 +626,35 @@ class _Button extends StatelessWidget {
   final RowAction action;
   final bool isFocused;
   final bool isQuiet;
-
-  /// Whether there is no room for its name. Without an icon it keeps it all the same.
-  final bool isNameless;
+  final _Name name;
 
   /// Beside its name.
   final double inset;
 
-  static bool _isShort(RowAction action, {required bool isNameless}) =>
-      action.isIconOnly || isNameless && action.icon != null;
+  /// What it says. Null for only an icon: without one it keeps its name all the same.
+  static ({String label, String? detail})? _nameOf(RowAction action, _Name name, {required Room room}) {
+    if (action.isIconOnly || name == _Name.none && action.icon != null) {
+      return null;
+    }
 
-  static double _paddingOf(RowAction action, {required bool isNameless, required double inset}) =>
-      _isShort(action, isNameless: isNameless) ? 13 : inset;
+    final detail = room.isAmple ? null : action.detail;
+    return (label: name == _Name.whole && detail == null ? action.label : action.word ?? action.label, detail: detail);
+  }
+
+  static double _paddingOf(({String label, String? detail})? name, {required double inset}) =>
+      name == null ? 13 : inset;
 
   /// How wide it is, with the typeface and the size of texts of what is [around].
-  static double measure(RowAction action, BuildContext around, {required double inset, bool isNameless = false}) {
+  static double measure(RowAction action, BuildContext around, {required double inset, _Name name = _Name.whole}) {
+    final said = _nameOf(action, name, room: Room.of(around));
     final widths = [
       if (action.icon != null) _iconSize,
-      if (!_isShort(action, isNameless: isNameless)) _measureText(action.label, around),
+      if (said case (:final label, :final detail)) _measureText(ButtonName.inOneLine(label, detail), around),
       if (action.count > 0) _measureText(formatNumber(action.count), around),
     ];
     return widths.fold(0.0, (sum, width) => sum + width) +
         _gap * (widths.length - 1) +
-        2 * _paddingOf(action, isNameless: isNameless, inset: inset);
+        2 * _paddingOf(said, inset: inset);
   }
 
   static double _measureText(String text, BuildContext around) =>
@@ -641,16 +663,17 @@ class _Button extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = isFocused ? Palette.onFocus : (isQuiet && !action.isOn ? Palette.textMuted : Palette.text);
+    final said = _nameOf(action, name, room: Room.of(context));
     return Semantics(
       button: true,
       selected: action.isOn,
-      label: action._words,
+      label: switch (said) {
+        (:final label, detail: final String detail) => '$label, $detail',
+        _ => action._words,
+      },
       excludeSemantics: true,
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: _paddingOf(action, isNameless: isNameless, inset: inset),
-          vertical: 11,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: _paddingOf(said, inset: inset), vertical: 11),
         decoration: BoxDecoration(
           color: isFocused ? Palette.focus : (isQuiet ? Palette.clear : Palette.surfaceRaised),
           borderRadius: BorderRadius.circular(Sizes.radius),
@@ -663,8 +686,8 @@ class _Button extends StatelessWidget {
               picture
             else if (action.icon case final IconData icon)
               Icon(icon, size: _iconSize, color: color),
-            if (!_isShort(action, isNameless: isNameless))
-              Text(action.label, style: TextStyles.label.copyWith(color: color)),
+            if (said case (:final label, :final detail))
+              ButtonName(label, detail: detail, color: color, isFocused: isFocused),
             if (action.count > 0) Text(formatNumber(action.count), style: TextStyles.label.copyWith(color: color)),
           ],
         ),
