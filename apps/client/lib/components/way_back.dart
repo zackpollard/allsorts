@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
@@ -10,10 +11,12 @@ import '../input/mouse.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'edges.dart';
+import 'finger_hold.dart';
 import 'observe.dart';
 import 'room.dart';
+import 'under_top.dart';
 
-/// Lies around a menu or a question. A click there closes it, as Back does.
+/// Lies around a menu or a question. A click or a tap there closes it, as Back does.
 class Beside extends StatelessWidget {
   const Beside({super.key, required this.child});
 
@@ -21,7 +24,8 @@ class Beside extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Mouse.of(context) == null ? child : _Beside(child: child);
+  Widget build(BuildContext context) =>
+      ServicesScope.maybeOf(context)?.platform.isNear ?? false ? _Beside(child: child) : child;
 }
 
 class _Beside extends StatefulWidget {
@@ -85,10 +89,10 @@ class BackForKeys extends StatelessWidget {
       PopScope(canPop: !isKept, onPopInvokedWithResult: (didPop, _) => didPop ? null : onBack(), child: child);
 }
 
-/// A page with the way back at its top, for whoever has only a mouse in their hand. It is in the margin, so the page
-/// needs no room for it, or above the title where the margin is too small. Only at a desk: across the room, the remote
-/// has a key for it.
-class WithWayBack extends StatelessWidget {
+/// A page with the way back at its top, which stays there while the page scrolls. It is in the margin where that has room
+/// for it. Else it has a line above the title, or a column beside a page that is low, see [Room.hasColumn]. Across the room
+/// there is none, because the remote has a key for it.
+class WithWayBack extends StatefulWidget {
   const WithWayBack({super.key, this.isPassing = false, required this.child});
 
   /// Whether it is there only as long as the pointer is, for what fills the screen.
@@ -96,47 +100,108 @@ class WithWayBack extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final services = ServicesScope.of(context);
-    if (!services.platform.isNear || !ModalRoute.canPopOf(context)!) {
-      return child;
-    }
-
-    const arrow = BackArrow();
-    final edges = WithinEdges.of(context);
-    final (:start, :top) = BackArrow.placeIn(Room.of(context));
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        child,
-        PositionedDirectional(
-          top: top + edges.top,
-          start: start + edges.start,
-          child: switch (services.mouse) {
-            final Mouse mouse when isPassing => Observe(
-              mouse.isShown,
-              builder: (context, isShown) => isShown ? arrow : const SizedBox.shrink(),
-            ),
-            _ => arrow,
-          },
-        ),
-      ],
-    );
-  }
+  State<WithWayBack> createState() => _WithWayBackState();
 }
 
-/// Goes back once for each click.
+class _WithWayBackState extends State<WithWayBack> {
+  static const _lineHeight = Room.lineTop + Sizes.corner;
+
+  /// Below the line, where a page begins to go out.
+  static const _fade = 28.0;
+
+  /// Whether the page has scrolled under it.
+  bool _isOver = false;
+  final _scrolled = ValueNotifier(0.0);
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Services(:platform, :mouse) = ServicesScope.of(context);
+    if (!platform.isNear || !ModalRoute.canPopOf(context)!) {
+      return widget.child;
+    }
+
+    final room = Room.of(context);
+    final edges = WithinEdges.of(context);
+    return Observe(
+      platform.atHand,
+      builder: (context, _) {
+        const arrow = BackArrow();
+        final (:start, :top) = BackArrow.placeIn(context, hasColumn: _hasColumn(room));
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.isPassing ? widget.child : _buildPage(room),
+            if (room.hasLine && !widget.isPassing)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _lineHeight + _fade,
+                child: AnimatedOpacity(
+                  opacity: _isOver ? 1 : 0,
+                  duration: scrollDuration,
+                  child: const BehindEdges(child: EdgeFade.above(length: _fade)),
+                ),
+              ),
+            PositionedDirectional(
+              top: top + edges.top,
+              start: start + edges.start,
+              child: switch (mouse) {
+                final Mouse mouse when widget.isPassing => Observe(
+                  mouse.isShown,
+                  builder: (context, isShown) => isShown ? arrow : const SizedBox.shrink(),
+                ),
+                _ => arrow,
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  bool _hasColumn(Room room) => room.hasColumn && !widget.isPassing;
+
+  Widget _buildPage(Room room) => MoreEdges(
+    more: EdgeInsetsDirectional.only(start: _hasColumn(room) ? Room.column : 0),
+    child: UnderTop(
+      top: Room.lineTop,
+      height: Sizes.corner,
+      onChange: (isUnder) => setState(() => _isOver = isUnder),
+      onScroll: (length) => _scrolled.value = length,
+      child: PageScroll(length: room.hasLine ? _scrolled : null, child: widget.child),
+    ),
+  );
+}
+
+/// Goes back once for each click. A finger that stays on it goes all the way home.
 class BackArrow extends StatefulWidget {
   const BackArrow({super.key});
 
-  static const size = 40.0;
-
-  /// Around the arrow, inside of its circle.
-  static const _inset = (size - _iconSize) / 2;
   static const _iconSize = 22.0;
 
-  static ({double start, double top}) placeIn(Room room) =>
-      room.isAmple ? (start: (room.margin - size) / 2, top: 27) : (start: room.margin - _inset, top: Room.lineTop);
+  static double sizeIn(BuildContext context) => ServicesScope.of(context).platform.atHand.value.touch ? 48 : 40;
+
+  /// Beside what the system has there. A low page [hasColumn] unless it fills the screen.
+  static ({double start, double top}) placeIn(BuildContext context, {bool hasColumn = false}) {
+    final size = sizeIn(context);
+    final room = Room.of(context);
+    return switch (room) {
+      _ when hasColumn => (start: (Room.column - size) / 2, top: 10),
+      Room(isAmple: true) => (start: (room.margin - size) / 2, top: _middle - size / 2),
+      // What it draws is in line with the words below it, as far as the edge of the screen has room for the rest.
+      _ => (start: max(8, room.margin - (size - _iconSize) / 2), top: Room.lineTop),
+    };
+  }
+
+  /// In line with what is in the corner of the screen.
+  static const _middle = 47.0;
 
   @override
   State<BackArrow> createState() => _BackArrowState();
@@ -153,14 +218,17 @@ class _BackArrowState extends State<BackArrow> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isPointed = true),
       onExit: (_) => setState(() => _isPointed = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: goBack,
-        child: Container(
-          width: BackArrow.size,
-          height: BackArrow.size,
-          decoration: BoxDecoration(color: _isPointed ? Palette.focus : Palette.scrim, shape: BoxShape.circle),
-          child: Icon(AppIcons.back, size: BackArrow._iconSize, color: _isPointed ? Palette.onFocus : Palette.text),
+      child: FingerHold(
+        onHold: () => goHome(context),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: goBack,
+          child: Container(
+            width: BackArrow.sizeIn(context),
+            height: BackArrow.sizeIn(context),
+            decoration: BoxDecoration(color: _isPointed ? Palette.focus : Palette.scrim, shape: BoxShape.circle),
+            child: Icon(AppIcons.back, size: BackArrow._iconSize, color: _isPointed ? Palette.onFocus : Palette.text),
+          ),
         ),
       ),
     ),

@@ -162,11 +162,10 @@ class TitleAbove extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final margins = Room.marginsOf(context);
-    final isAmple = Room.of(context).isAmple;
+    final room = Room.of(context);
     return PositionedDirectional(
-      top: isAmple ? 32 : 14,
-      // In a small room the way back is in the same line.
-      start: margins.start + (isAmple ? 0 : BackArrow.size),
+      top: room.isAmple ? 32 : 14,
+      start: margins.start + (room.hasLine ? BackArrow.sizeIn(context) : 0),
       end: margins.end,
       child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
     );

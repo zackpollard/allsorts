@@ -47,27 +47,32 @@ void main() {
     return answer;
   }
 
-  for (final (screen, zoom, step, isLow) in const [
-    (Size(599, 900), 100, RoomStep.narrow, false),
-    (Size(600, 900), 100, RoomStep.middle, false),
-    (Size(999, 700), 100, RoomStep.middle, false),
-    (Size(1000, 700), 100, RoomStep.wide, false),
-    (Size(1280, 479), 100, RoomStep.wide, true),
-    (Size(1280, 480), 100, RoomStep.wide, false),
+  for (final (screen, zoom, step, isLow, hasColumn) in const [
+    (Size(599, 900), 100, RoomStep.narrow, false, false),
+    (Size(600, 900), 100, RoomStep.middle, false, false),
+    (Size(999, 700), 100, RoomStep.middle, false, false),
+    (Size(1000, 700), 100, RoomStep.wide, false, false),
+    (Size(1280, 479), 100, RoomStep.wide, true, true),
+    (Size(1280, 480), 100, RoomStep.wide, false, false),
     // A phone, and the same one on its side.
-    (Size(390, 844), 100, RoomStep.narrow, false),
-    (Size(844, 390), 100, RoomStep.middle, true),
+    (Size(390, 844), 100, RoomStep.narrow, false, false),
+    (Size(844, 390), 100, RoomStep.middle, true, true),
+    // Only beside a column that leaves a page as much as one of middle width needs.
+    (Size(675, 390), 100, RoomStep.middle, true, false),
+    (Size(676, 390), 100, RoomStep.middle, true, true),
     // The level counts as well.
-    (Size(659, 900), 110, RoomStep.narrow, false),
-    (Size(660, 900), 110, RoomStep.middle, false),
-    (Size(1249, 900), 125, RoomStep.middle, false),
-    (Size(1250, 900), 125, RoomStep.wide, false),
-    (Size(800, 560), 80, RoomStep.wide, false),
-    (Size(1280, 527), 110, RoomStep.wide, true),
-    (Size(1280, 528), 110, RoomStep.wide, false),
+    (Size(659, 900), 110, RoomStep.narrow, false, false),
+    (Size(660, 900), 110, RoomStep.middle, false, false),
+    (Size(1249, 900), 125, RoomStep.middle, false, false),
+    (Size(1250, 900), 125, RoomStep.wide, false, false),
+    (Size(800, 560), 80, RoomStep.wide, false, false),
+    (Size(1280, 527), 110, RoomStep.wide, true, true),
+    (Size(1280, 528), 110, RoomStep.wide, false, false),
   ]) {
-    testWidgets('$screen at $zoom % is ${step.name}${isLow ? ' and low' : ''}', (tester) async {
-      expect(await readOn(tester, screen, Room.of, zoom: zoom), Room(step: step, isLow: isLow));
+    final form = [step.name, if (isLow) 'low', if (hasColumn) 'has a column'].join(', ');
+    testWidgets('$screen at $zoom % is $form', (tester) async {
+      final room = Room(step: step, isLow: isLow, hasColumn: hasColumn);
+      expect(await readOn(tester, screen, Room.of, zoom: zoom), room);
     });
   }
 

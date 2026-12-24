@@ -130,3 +130,48 @@ class _UpToTop extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_UpToTop old) => above != old.above;
 }
+
+/// Has a page keep that much more free at its edges than the system wants, for something of the app that stands there.
+class MoreEdges extends StatelessWidget {
+  const MoreEdges({super.key, required this.more, required this.child});
+
+  final EdgeInsetsDirectional more;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final more = this.more.resolve(Directionality.of(context));
+    return MediaQuery(
+      data: media.copyWith(padding: media.padding + more, viewPadding: media.viewPadding + more),
+      child: child,
+    );
+  }
+}
+
+/// Lets a page go out where it scrolls under something at an edge, instead of cutting it off there.
+class EdgeFade extends StatelessWidget {
+  const EdgeFade.above({super.key, required this.length}) : _isAbove = true;
+
+  const EdgeFade.below({super.key, required this.length}) : _isAbove = false;
+
+  /// Up to where the page is all gone.
+  final double length;
+  final bool _isAbove;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: LayoutBuilder(
+      builder: (context, room) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: _isAbove ? Alignment.bottomCenter : Alignment.topCenter,
+            end: _isAbove ? Alignment.topCenter : Alignment.bottomCenter,
+            colors: const [Palette.clear, Palette.background],
+            stops: [0, min(1, length / room.maxHeight)],
+          ),
+        ),
+      ),
+    ),
+  );
+}

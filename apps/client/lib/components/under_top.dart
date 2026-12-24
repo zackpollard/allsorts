@@ -1,14 +1,25 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Notices when a list on a page has scrolled under what stands at the top of it. Below a row that stays in place, no list
 /// ever does.
 class UnderTop extends StatefulWidget {
-  const UnderTop({super.key, required this.top, required this.height, required this.onChange, required this.child});
+  const UnderTop({
+    super.key,
+    required this.top,
+    required this.height,
+    required this.onChange,
+    this.onScroll,
+    required this.child,
+  });
 
   /// Where that begins, from the top of [child], and how high it is.
   final double top;
   final double height;
   final ValueChanged<bool> onChange;
+
+  /// Told how far such a list has scrolled, each time that it does.
+  final ValueChanged<double>? onScroll;
   final Widget child;
 
   @override
@@ -36,7 +47,11 @@ class _UnderTopState extends State<UnderTop> {
 
     final view = list.findRenderObject()! as RenderBox;
     final start = view.localToGlobal(Offset.zero, ancestor: context.findRenderObject()).dy;
-    final isUnder = start < widget.top + widget.height && metrics.extentBefore > widget.top;
+    final canGetUnder = start < widget.top + widget.height;
+    if (canGetUnder) {
+      widget.onScroll?.call(metrics.extentBefore);
+    }
+    final isUnder = canGetUnder && metrics.extentBefore > widget.top;
     // One beside it says nothing about the one that is under it.
     if (isUnder ? _under == list : _under != list) {
       return;
@@ -60,9 +75,27 @@ class _UnderTopState extends State<UnderTop> {
       return;
     }
 
-    _under!.mounted ? _watch() : _setUnder(null);
+    if (_under!.mounted) {
+      return _watch();
+    }
+
+    widget.onScroll?.call(0);
+    _setUnder(null);
   });
 
   @override
   Widget build(BuildContext context) => NotificationListener(onNotification: _onNotification, child: widget.child);
+}
+
+/// How far a page has scrolled, for the picture behind it. Null where that stays in its place.
+class PageScroll extends InheritedWidget {
+  const PageScroll({super.key, required this.length, required super.child});
+
+  final ValueListenable<double>? length;
+
+  static ValueListenable<double>? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PageScroll>()?.length;
+
+  @override
+  bool updateShouldNotify(PageScroll old) => length != old.length;
 }

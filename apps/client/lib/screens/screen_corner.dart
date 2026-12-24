@@ -26,7 +26,7 @@ class CornerSpace extends StatelessWidget {
   /// Beside a row at the top of the screen.
   const CornerSpace.beside({super.key}) : _isBeside = true, _isBelow = false;
 
-  /// Beside the title of a page. In a small room that is below the corner.
+  /// Beside the title of a page. That is below the corner where it has a line of its own, see [Room.hasLine].
   const CornerSpace.besideTitle({super.key}) : _isBeside = true, _isBelow = true;
 
   /// Above a list that starts where the title of its page does, which leaves some room of its own.
@@ -34,13 +34,14 @@ class CornerSpace extends StatelessWidget {
 
   final bool _isBeside;
 
-  /// Whether the corner is out of the way in a small room.
+  /// Whether it is below that line.
   final bool _isBelow;
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.maybeOf(context);
-    if (session == null || _isBelow && !Room.of(context).isAmple) {
+    final room = Room.of(context);
+    if (session == null || _isBelow && room.hasLine) {
       return const SizedBox.shrink();
     }
 

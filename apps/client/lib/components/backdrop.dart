@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
@@ -11,6 +12,7 @@ import 'edges.dart';
 import 'observe.dart';
 import 'room.dart';
 import 'tv_canvas.dart';
+import 'under_top.dart';
 
 /// As a part of a TV.
 const _size = Size(960, 540);
@@ -87,34 +89,55 @@ class _PictureState extends State<_Picture> {
     final narrowHeight = _narrowHeight;
     final size = narrowHeight == null ? _size * TvCanvas.growth(context) : Size(double.infinity, narrowHeight);
     return BehindEdges(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: Palette.background),
-          Align(
-            alignment: AlignmentDirectional.topEnd,
-            child: SizedBox.fromSize(
-              size: size,
-              child: AnimatedSwitcher(
-                duration: backdropFade,
-                child: SizedBox.expand(
-                  key: ValueKey(_shown),
-                  child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _width),
+      child: ColoredBox(
+        color: Palette.background,
+        child: _WithPage(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: SizedBox.fromSize(
+                  size: size,
+                  child: AnimatedSwitcher(
+                    duration: backdropFade,
+                    child: SizedBox.expand(
+                      key: ValueKey(_shown),
+                      child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _width),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: SizedBox.fromSize(
+                  size: size + const Offset(2, 2),
+                  child: narrowHeight == null ? const _FadeBesideWords() : const _FadeBelowWords(),
+                ),
+              ),
+            ],
           ),
-          Align(
-            alignment: AlignmentDirectional.topEnd,
-            child: SizedBox.fromSize(
-              size: size + const Offset(2, 2),
-              child: narrowHeight == null ? const _FadeBesideWords() : const _FadeBelowWords(),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Goes up with the page where that scrolls under a line at its top. The rest of a picture would be a bright stripe there.
+class _WithPage extends StatelessWidget {
+  const _WithPage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (PageScroll.of(context)) {
+    final ValueListenable<double> length => ValueListenableBuilder(
+      valueListenable: length,
+      builder: (_, length, child) => Transform.translate(offset: Offset(0, -length), child: child),
+      child: RepaintBoundary(child: child),
+    ),
+    null => child,
+  };
 }
 
 /// For words at the start of the picture, which is wide enough to be seen beside them.

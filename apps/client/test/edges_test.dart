@@ -1,7 +1,6 @@
 import 'package:client/app.dart';
 import 'package:client/components/edges.dart';
 import 'package:client/components/option_menu.dart';
-import 'package:client/components/room.dart';
 import 'package:client/components/tv_canvas.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/icons.dart';
@@ -91,7 +90,7 @@ void main() {
     await ctx.settle();
 
     expect(tester.getRect(find.byType(Placeholder)), rectMoreOrLessEquals(Offset.zero & _phone.flipped));
-    final arrow = BackArrow.placeIn(Room.on(_phone.flipped));
+    final arrow = BackArrow.placeIn(tester.element(find.byType(BackArrow)));
     expect(tester.getTopLeft(find.byType(BackArrow)), Offset(62 + arrow.start, arrow.top));
     await ctx.finish();
   });

@@ -13,7 +13,7 @@ enum RoomStep { narrow, middle, wide }
 /// zoom level are all the same to a page. A TV always has all the room there is, and the sizes in [Sizes].
 @immutable
 class Room {
-  const Room({this.step = RoomStep.wide, this.isLow = false});
+  const Room({this.step = RoomStep.wide, this.isLow = false, this.hasColumn = false});
 
   /// Of a [canvas], in its units. Part of a unit is nothing but the arithmetic of a zoom level.
   factory Room.on(Size canvas) => Room(
@@ -23,6 +23,7 @@ class Room {
       _ => RoomStep.wide,
     },
     isLow: canvas.height.round() < _lowBelow,
+    hasColumn: canvas.height.round() < _lowBelow && canvas.width.round() >= _middleFrom + column,
   );
 
   static const _middleFrom = 600;
@@ -34,6 +35,9 @@ class Room {
   /// Whether there is so little from top to bottom that rows matter more than what stands above them, as on a phone that
   /// lies on its side.
   final bool isLow;
+
+  /// Whether the way back stands in a [column] beside a page that is low, which still leaves that enough.
+  final bool hasColumn;
 
   bool get isNarrow => step == RoomStep.narrow;
 
@@ -50,21 +54,31 @@ class Room {
     RoomStep.wide => Sizes.gutter,
   };
 
-  /// Whether there is as much as a TV has. Where there is less, the margin has no room for the way back beside a page, so
-  /// that has a line of its own above it, with what is in the corner of the screen.
+  /// Whether there is as much as a TV has.
   bool get isAmple => isWide && !isLow;
+
+  /// Whether the way back has a line of its own above a page, with what is in the corner of the screen. Else it stands
+  /// beside the page: in the margin where that has room for it, or in a [column].
+  bool get hasLine => !isWide && !hasColumn;
 
   /// Above that line.
   static const lineTop = 6.0;
 
+  /// Beside a low page, for the places of the first one and for the way back from the others.
+  static const column = 76.0;
+
   /// Above the title of a page of its own.
-  double get titleTop => isAmple ? Sizes.titleTop : lineTop + Sizes.corner;
+  double get titleTop => switch (this) {
+    _ when hasLine => lineTop + Sizes.corner,
+    _ when hasColumn => 16,
+    _ => Sizes.titleTop,
+  };
 
   /// Above the places of the first screen.
   double get barTop => isAmple ? 24 : lineTop + 3;
 
   /// See [Sizes.topBar].
-  double get topBar => isAmple ? Sizes.topBar : titleTop + 8;
+  double get topBar => isAmple ? Sizes.topBar : lineTop + Sizes.corner + 8;
 
   double get cardGap => isTight ? 12 : Sizes.cardGap;
 
@@ -119,10 +133,11 @@ class Room {
       feature.type == DisplayFeatureType.fold && feature.state == DisplayFeatureState.postureHalfOpened;
 
   @override
-  bool operator ==(Object other) => other is Room && other.step == step && other.isLow == isLow;
+  bool operator ==(Object other) =>
+      other is Room && other.step == step && other.isLow == isLow && other.hasColumn == hasColumn;
 
   @override
-  int get hashCode => Object.hash(step, isLow);
+  int get hashCode => Object.hash(step, isLow, hasColumn);
 }
 
 /// One column in the middle of a page. It is no wider than reads well, and keeps clear of the sides where there is less.

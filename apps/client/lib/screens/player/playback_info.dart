@@ -131,10 +131,9 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     // A window can be lower than a TV, and has the way back in this corner.
     final isLow = platform.isNear && TvCanvas.missingHeight(context) > 0;
     final screen = MediaQuery.sizeOf(context);
-    final room = Room.of(context);
     final edges = WithinEdges.of(context);
-    final arrow = BackArrow.placeIn(room);
-    final (left, top) = (edges.start + arrow.start + BackArrow.size + _space, edges.top + arrow.top);
+    final arrow = BackArrow.placeIn(context);
+    final (left, top) = (edges.start + arrow.start + BackArrow.sizeIn(context) + _space, edges.top + arrow.top);
     final available = screen.width - left - Room.marginsOf(context).end;
     final height = screen.height - top - max(_space, edges.bottom);
     final aboveControls = screen.height - top - _space - LiveControls.height;
