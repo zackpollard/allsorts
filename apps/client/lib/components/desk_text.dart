@@ -248,6 +248,9 @@ class _DeskTextState extends State<DeskText> {
     // Otherwise the window of an input method shows in clear what is hidden here, and makes other letters of it.
     keyboardType: widget.isPrivate ? TextInputType.visiblePassword : TextInputType.text,
     autocorrect: false,
+    // iOS would put other signs in their place, and then no name or address is right.
+    smartQuotesType: SmartQuotesType.disabled,
+    smartDashesType: SmartDashesType.disabled,
     enableSuggestions: !widget.isPrivate,
     enableIMEPersonalizedLearning: !widget.isPrivate,
     keyboardAppearance: Brightness.dark,

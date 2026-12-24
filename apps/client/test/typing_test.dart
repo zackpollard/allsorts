@@ -256,6 +256,15 @@ void main() {
     },
   );
 
+  testWidgets('a line of text stays as it was typed, quotes and dashes too', variant: _desks, (tester) async {
+    final ctx = await _startAtAddress(tester);
+
+    expect(tester.testTextInput.setClientArgs, containsPair('autocorrect', false));
+    expect(tester.testTextInput.setClientArgs, containsPair('smartQuotesType', '0'));
+    expect(tester.testTextInput.setClientArgs, containsPair('smartDashesType', '0'));
+    await ctx.finish();
+  });
+
   testWidgets('a phone fills in the field that is typed into', variant: _desks, (tester) async {
     String? entered;
     final ctx = await _startWith(
