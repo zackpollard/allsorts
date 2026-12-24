@@ -63,17 +63,20 @@ private const val WATCH_MS = 1_000L
 /** What waits to be decoded is enough for a picture. */
 private const val ENOUGH_FOR_PICTURE_MS = 2_000L
 
-/** Longer than any decoder takes to get from one place that it can start at to the next. */
-private const val NO_PICTURE_MS = 6_000L
-
 /** After so many pieces of a video, every decoder has a picture to show. */
 private const val FED = 24
 
 /** The sound is gone for a moment whenever the device changes where it goes. */
 private const val NO_SOUND_MS = 3_000L
 
-/** What the app wants to be played. [isGrowing] and [hasPicture] are as in `VideoPlayer.open` in Dart. */
-class Wish(val uri: Uri, val agent: String, val isGrowing: Boolean, val hasPicture: Boolean)
+/** What the app wants to be played, as in `VideoPlayer.open` in Dart. */
+class Wish(
+    val uri: Uri,
+    val agent: String,
+    val isGrowing: Boolean,
+    val hasPicture: Boolean,
+    val frameRate: Double?,
+)
 
 /** What came of something that was asked for. */
 interface Answer {
@@ -92,12 +95,13 @@ class Video(
     looper: Looper,
     private val wish: Wish,
     private val choice: DecoderChoice,
+    private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
 ) : Player.Listener, AnalyticsListener {
     private val clock = Handler(looper)
     private val renderers = Renderers(context, choice)
     private val player = newPlayer(looper)
-    private val watch = PictureWatch(NO_PICTURE_MS)
+    private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
@@ -339,7 +343,7 @@ class Video(
 
         if (preparing != null) {
             findLoss(player.currentTracks)?.let { return fail(it, isRefusal = true) }
-            if (isScreenBusy || (!isOver && !hasShown && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO))) {
+            if (!isOver && (isScreenBusy || (!hasShown && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)))) {
                 return
             }
         }
@@ -392,6 +396,7 @@ class Video(
 
     override fun onRenderedFirstFrame() {
         hasShown = true
+        onFirstPicture()
         settle()
     }
 

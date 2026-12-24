@@ -31,6 +31,7 @@ class Videos(
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("player", Process.THREAD_PRIORITY_DISPLAY).also(HandlerThread::start)
     private val player = Handler(thread.looper)
+    private val rate = ScreenRate(activity, ::onScreenSettled)
 
     /** The one that the picture belongs to. */
     private var shown: Int? = null
@@ -50,28 +51,31 @@ class Videos(
         }
 
         val id = call.int("id")
+        var isScreenBusy = false
         when (call.method) {
             "open" -> {
                 shown = id
                 picture.show()
+                isScreenBusy = call.argument<Double>("frameRate")?.let { rate.follow(it.toFloat()) } ?: false
             }
             "close" -> if (shown == id) {
                 shown = null
                 picture.leave()
+                rate.leave()
             }
         }
         player.post {
             try {
-                answer(id, call, result)
+                answer(id, call, result, isScreenBusy)
             } catch (error: RuntimeException) {
                 result.error("failed", "$error", null)
             }
         }
     }
 
-    private fun answer(id: Int, call: MethodCall, result: MethodChannel.Result) {
+    private fun answer(id: Int, call: MethodCall, result: MethodChannel.Result, isScreenBusy: Boolean) {
         if (call.method == "open") {
-            open(id, call)
+            open(id, call, isScreenBusy)
             return result.success(null)
         }
 
@@ -97,21 +101,35 @@ class Videos(
         }
     }
 
-    private fun open(id: Int, call: MethodCall) {
+    private fun open(id: Int, call: MethodCall, isScreenBusy: Boolean) {
         val wish = Wish(
             Uri.parse(call.argument("uri")),
             agent = call.argument("agent")!!,
             isGrowing = call.argument("isGrowing")!!,
             hasPicture = call.argument("hasPicture")!!,
+            frameRate = call.argument("frameRate"),
         )
         videos.values.forEach { it.setSurface(null) }
-        videos[id] = Video(activity.applicationContext, thread.looper, wish, DecoderChoice(blind)) { what, about ->
-            main.post { channel.invokeMethod(what, about + ("id" to id)) }
-        }.also { it.setSurface(surface) }
+        videos[id] = Video(
+            activity.applicationContext,
+            thread.looper,
+            wish,
+            DecoderChoice(blind),
+            onFirstPicture = { main.post(rate::onFirstPicture) },
+            tell = { what, about -> main.post { channel.invokeMethod(what, about + ("id" to id)) } },
+        ).also {
+            it.setSurface(surface)
+            it.isScreenBusy = isScreenBusy
+        }
+    }
+
+    private fun onScreenSettled() {
+        player.post { videos.values.forEach { it.isScreenBusy = false } }
     }
 
     /** Once this returns, Android takes the last surface away, and whatever still draws on it fails. */
     private fun changeSurface(next: Surface?) {
+        rate.setSurface(next)
         val isDone = CountDownLatch(1)
         player.post {
             surface = next

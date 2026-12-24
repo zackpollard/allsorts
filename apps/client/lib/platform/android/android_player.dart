@@ -51,6 +51,7 @@ class AndroidPlayer with WidgetsBindingObserver implements VideoPlayer {
       'agent': videoAgent,
       'isGrowing': isGrowing,
       'hasPicture': picture != null,
+      'frameRate': picture?.frameRate,
     });
     return session;
   }

@@ -26,4 +26,11 @@ class PictureWatchTest {
         sut.reset()
         assertEquals(10, watch(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) { it > 3 })
     }
+
+    @Test
+    fun `waits longer for slides than for films`() {
+        assertEquals(6_000, choosePatienceMs(23.976))
+        assertEquals(6_000, choosePatienceMs(null))
+        assertEquals(30_000, choosePatienceMs(0.1))
+    }
 }

@@ -1,5 +1,14 @@
 package io.github.zackpollard.allsorts
 
+/** Longer than any decoder takes to get from one place that it can start at to the next. */
+private const val NO_PICTURE_MS = 6_000L
+
+/** Slides that somebody made a video of stay for long. */
+private const val SLIDES = 3
+
+/** How long to wait for the next picture of a video with so many a second. */
+fun choosePatienceMs(rate: Double?) = maxOf(NO_PICTURE_MS, if (rate == null || rate <= 0) 0 else (SLIDES * 1_000 / rate).toLong())
+
 /** Notices when no picture comes although it should. Some decoders stay silent about what they cannot decode. */
 class PictureWatch(private val patienceMs: Long) {
     private var last = 0

@@ -42,6 +42,10 @@ Future<void> main() async {
       await expectLater(open('unheard.mkv'), isRefused());
     });
 
+    test('refuses the files of discs, so that the server repackages them', () async {
+      await expectLater(open('disc.m2ts'), isRefused());
+    });
+
     test('goes no further than there is of a video that is still being made', () async {
       final session = await open('live.m3u8', isGrowing: true);
       await session.play();

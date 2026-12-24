@@ -69,18 +69,19 @@ void main() {
   group('opens', () {
     const place = Duration(minutes: 3);
 
-    test('a film, and says that it has to have a picture', () async {
-      await sut.open(uri, picture: (aspectRatio: null, frameRate: null));
+    test('a film, and says that it has to have a picture, and how many a second', () async {
+      await sut.open(uri, picture: (aspectRatio: null, frameRate: 23.976));
       expect(media3.about('open'), {
         'id': 1,
         'uri': '$uri',
         'agent': 'Allsorts',
         'isGrowing': false,
         'hasPicture': true,
+        'frameRate': 23.976,
       });
 
       await sut.open(uri);
-      expect(media3.about('open'), containsPair('hasPicture', false));
+      expect(media3.about('open'), allOf(containsPair('hasPicture', false), containsPair('frameRate', null)));
     });
 
     test('at a place, and has nothing left to jump', () async {
