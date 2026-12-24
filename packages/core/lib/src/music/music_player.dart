@@ -89,23 +89,11 @@ class MusicPlayer {
 
   /// Plays an album, artist, genre, playlist or song as a whole.
   Future<void> play(BaseItemDto item, {bool isShuffled = false}) async {
-    final songs = await _fetch(() => isShuffled ? _getShuffled(item) : _music.getSongs(item));
+    final songs = await _fetch(() => isShuffled ? _music.getSongsToMix(item) : _music.getSongs(item));
     if (songs != null) {
       final start = isShuffled ? _random.nextInt(songs.length) : 0;
       await _player.playAll(songs, start: start, isShuffled: isShuffled);
     }
-  }
-
-  /// What fits in the queue is mixed there, so that shuffling can be undone. From anything longer the server picks.
-  Future<List<BaseItemDto>> _getShuffled(BaseItemDto item) async {
-    if (item.type == BaseItemKind.musicAlbum || item.type == BaseItemKind.playlist) {
-      final songs = await _music.getSongs(item);
-      if (songs.length < queueLimit) {
-        return songs;
-      }
-    }
-
-    return _music.getSongs(item, isShuffled: true);
   }
 
   /// Plays songs that go with this one, or with this album, artist or genre.
@@ -179,8 +167,7 @@ class MusicPlayer {
 
   /// The songs of a list in a random order, narrowed down as the list is.
   Future<void> playShuffled(MusicQuery query) async {
-    final list = _music.list(query.copyWith(sort: MusicSort.random));
-    final songs = await _fetch(() => _load(list, from: 0));
+    final songs = await _fetch(() => _music.pick(query));
     if (songs != null) {
       await _player.playAll(songs, isShuffled: true);
     }

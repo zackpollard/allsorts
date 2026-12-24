@@ -331,6 +331,23 @@ class Music {
     );
   }
 
+  /// The same songs for playing them mixed. What fits in the queue comes in its own order and is mixed there, so that it
+  /// can be undone. From anything longer the server picks.
+  Future<List<BaseItemDto>> getSongsToMix(BaseItemDto item) async {
+    if (item.type == BaseItemKind.musicAlbum || item.type == BaseItemKind.playlist) {
+      final songs = await getSongs(item);
+      if (songs.length < queueLimit) {
+        return songs;
+      }
+    }
+
+    return getSongs(item, isShuffled: true);
+  }
+
+  /// As many of a list as fit in the queue, picked by the server.
+  Future<List<BaseItemDto>> pick(MusicQuery query) async =>
+      (await _getPage(query.copyWith(sort: MusicSort.random), start: 0, limit: queueLimit)).items;
+
   /// Songs that go with this one, or with this album, artist or genre. A song comes first in its own.
   Future<List<BaseItemDto>> getMix(BaseItemDto item) async => (await _client.instantMix.getInstantMixFromItem(
     itemId: item.id!,
