@@ -46,13 +46,17 @@ class PretendedServer {
     _server.listen(_answer);
   }
 
-  static Future<PretendedServer> start(List<_Json> titles) async =>
-      PretendedServer._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0))
+  /// Is only found at [address].
+  static Future<PretendedServer> start(List<_Json> titles, {String address = '127.0.0.1'}) async =>
+      PretendedServer._(await HttpServer.bind(address, 0))
         .._titles.addAll({for (final title in titles) title['Id']! as String: title});
 
   final HttpServer _server;
   final _titles = <String, _Json>{};
   bool hasQuickConnect = true;
+
+  /// Told what it was asked for, once that is done and before anybody has the answer.
+  void Function(String what) onAsked = (_) {};
 
   /// Hears everything and answers nothing.
   bool isStuck = false;
@@ -65,7 +69,7 @@ class PretendedServer {
   _Json? _playing;
   int _signedIn = 0;
 
-  String get address => 'http://127.0.0.1:${_server.port}';
+  String get address => 'http://${_server.address.address}:${_server.port}';
 
   Future<void> stop() => _server.close(force: true);
 
@@ -84,6 +88,7 @@ class PretendedServer {
     final answer = isOpen || tokens.contains(token)
         ? _do(request, text.isEmpty ? const {} : jsonDecode(text) as _Json, token)
         : null;
+    onAsked(request.uri.pathSegments.last);
     request.response
       ..statusCode = answer == null ? HttpStatus.unauthorized : HttpStatus.ok
       ..headers.contentType = ContentType.json

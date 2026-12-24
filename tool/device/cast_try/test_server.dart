@@ -27,38 +27,33 @@ typedef Found = ({TestServer server, BaseItemDto item});
 
 /// A server that tool/test_server made, asked in the name of whoever made it.
 class TestServer {
-  TestServer._(this.client, this.user, this.outside, this._transport);
+  TestServer._(this._state, this.client, this.outside, this._transport);
 
-  static Future<TestServer> enter(String folder, {required InternetAddress here, required Notes notes}) async {
+  factory TestServer(String folder, {required InternetAddress here}) {
     final state = jsonDecode(File('$folder/server.json').readAsStringSync()) as Json;
     final url = Uri.parse(state['url']! as String);
+    final isHere = InternetAddress.tryParse(url.host)?.isLoopback ?? url.host == 'localhost';
     final transport = IoTransport();
-    final anonymous = JellyfinClient(
+    final client = JellyfinClient(
       route: OneAddress(url),
       identity: const ClientIdentity(client: 'cast_try', version: '1', device: 'cast_try', deviceId: 'cast-try'),
       transport: transport,
     );
-    final result = await anonymous.authentication.authenticateUserByName(
-      body: AuthenticateUserByName.of(username: state['username']! as String, pw: state['password']! as String),
-    );
-    notes.hide(result.accessToken!);
-    final isHere = InternetAddress.tryParse(url.host)?.isLoopback ?? url.host == 'localhost';
-    final server = TestServer._(
-      anonymous.withToken(result.accessToken),
-      result.user!,
-      isHere ? url.replace(host: here.address) : url,
-      transport,
-    );
-    await server._signInTheTv(notes);
-    return server;
+    return TestServer._(state, client, isHere ? url.replace(host: here.address) : url, transport);
   }
 
-  final JellyfinClient client;
-  final UserDto user;
+  final Json _state;
+
+  /// Has a token as soon as somebody is signed in.
+  JellyfinClient client;
+  late final UserDto user;
 
   /// Where the device finds it.
   final Uri outside;
   final IoTransport _transport;
+
+  /// The sign-ins. They may still be on their way when the walk is told to end.
+  Future<void>? _entering;
 
   /// With a token that only the device has, and at the address that it uses.
   late final JellyfinClient tv;
@@ -69,6 +64,18 @@ class TestServer {
 
   String get about =>
       '${outside.host}:${outside.port}, ${_hasOwnToken ? 'the device has a token of its own' : 'no Quick Connect, so the device has our token'}';
+
+  Future<void> enter(Notes notes) => _entering = _enter(notes);
+
+  Future<void> _enter(Notes notes) async {
+    final result = await client.authentication.authenticateUserByName(
+      body: AuthenticateUserByName.of(username: _state['username']! as String, pw: _state['password']! as String),
+    );
+    notes.hide(result.accessToken!);
+    client = client.withToken(result.accessToken);
+    user = result.user!;
+    await _signInTheTv(notes);
+  }
 
   Future<void> _signInTheTv(Notes notes) async {
     final anonymous = JellyfinClient(
@@ -156,6 +163,11 @@ class TestServer {
 
   /// Nobody has a token of ours any more, and the server knows what it knew before.
   Future<void> leave() async {
+    try {
+      await _entering;
+    } on ApiException {
+      // Whoever wanted to enter knows that already.
+    }
     if (_hasOwnToken) {
       // First, so that the page changes nothing after this.
       await tv.session.reportSessionEnded();
@@ -167,7 +179,9 @@ class TestServer {
       }
       await client.userData.updateItemUserData(userId: user.id, itemId: item, body: UpdateUserItemDataDto(known.json));
     }
-    await client.session.reportSessionEnded();
+    if (client.token != null) {
+      await client.session.reportSessionEnded();
+    }
     _transport.close();
   }
 }

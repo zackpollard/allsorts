@@ -96,14 +96,18 @@ void main() {
   late PretendedJellyfinPage Function() newPage;
   final told = <String>[];
 
+  Future<void> startServer(List<Json> titles, {String address = '127.0.0.1'}) async {
+    server = await PretendedServer.start(titles, address: address);
+    addTearDown(server.stop);
+    File('${scratch.path}/server.json')
+        .writeAsStringSync(jsonEncode({'url': server.address, 'username': 'someone', 'password': 'something'}));
+  }
+
   setUp(() async {
     told.clear();
     scratch = Directory.systemTemp.createTempSync('cast-try');
     addTearDown(() => scratch.deleteSync(recursive: true));
-    server = await PretendedServer.start(_titles);
-    addTearDown(server.stop);
-    File('${scratch.path}/server.json')
-        .writeAsStringSync(jsonEncode({'url': server.address, 'username': 'someone', 'password': 'something'}));
+    await startServer(_titles);
     newPage = () => PretendedJellyfinPage(speed: _speed);
     device = await PretendedDevice.start(
       address: _address,
@@ -116,16 +120,17 @@ void main() {
     addTearDown(device.stop);
   });
 
-  Walk newWalk({List<String> only = const ['films'], AndroidTv? android, Pace pace = _pace}) => Walk(
-    address: _address,
-    port: device.port,
-    folder: Directory('${scratch.path}/found'),
-    servers: [scratch.path],
-    only: only,
-    pace: pace,
-    android: android,
-    tell: told.add,
-  );
+  Walk newWalk({List<String> only = const ['films'], List<String>? servers, AndroidTv? android, Pace pace = _pace}) =>
+      Walk(
+        address: _address,
+        port: device.port,
+        folder: Directory('${scratch.path}/found'),
+        servers: servers ?? [scratch.path],
+        only: only,
+        pace: pace,
+        android: android,
+        tell: told.add,
+      );
 
   String readTable() => File('${scratch.path}/found/table.md').readAsStringSync();
 
@@ -363,15 +368,45 @@ void main() {
   });
 
   test('says what there is nothing for', () async {
-    await server.stop();
-    server = await PretendedServer.start([]);
-    File('${scratch.path}/server.json')
-        .writeAsStringSync(jsonEncode({'url': server.address, 'username': 'someone', 'password': 'something'}));
+    await startServer([]);
 
     expect(await newWalk(only: ['google', 'films', 'tracks', 'away', 'channel']).run(), isTrue);
 
     expect([for (final row in readRows()) row[1]], everyElement(startsWith('not tried: ')));
     expect(readOrders(), isEmpty);
+  });
+
+  group('leaves nobody signed in', () {
+    test('when the device cannot reach the server', () async {
+      await startServer(_titles, address: '127.0.0.3');
+
+      expect(await newWalk().run(), isFalse);
+
+      expect(readTable(), contains('**Stopped before its end.** Server unreachable'));
+      expect(readTable(), contains('knows what it knew'));
+      expect(server.tokens, isEmpty);
+    });
+
+    test('when there is no server', () async {
+      await server.stop();
+
+      expect(await newWalk().run(), isFalse);
+
+      expect(readTable(), contains('knows what it knew'));
+    });
+
+    for (final what in ['AuthenticateByName', 'Initiate', 'AuthenticateWithQuickConnect']) {
+      test('when it is told to end at $what', () async {
+        final walk = newWalk(servers: [scratch.path, scratch.path]);
+        server.onAsked = (asked) => asked == what ? walk.stop('Told to') : null;
+
+        expect(await walk.run(), isFalse);
+
+        expect(readTable(), contains('**Stopped before its end.** Told to'));
+        expect(readTable(), isNot(contains('See for yourself')));
+        expect(server.tokens, isEmpty);
+      });
+    }
   });
 
   test('gives the device our token where there is no Quick Connect', () async {

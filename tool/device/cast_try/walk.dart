@@ -88,8 +88,16 @@ class Walk {
     final here = await _findUs();
     await android?.begin();
     for (final folder in servers) {
-      _servers.add(await TestServer.enter(folder, here: here, notes: _notes));
-      _note('Server at ${_servers.last.about}');
+      // Told to end, it is being left already.
+      if (_stopped.isCompleted) {
+        return;
+      }
+
+      final server = TestServer(folder, here: here);
+      // Before anybody is signed in, so that nobody stays so whatever comes of it.
+      _servers.add(server);
+      await server.enter(_notes);
+      _note('Server at ${server.about}');
     }
     _stage.jellyfinPage = page ?? _servers.first.user.configuration?.castReceiverId ?? _jellyfinPage;
     await _stage.checkFree();
