@@ -128,7 +128,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   double get _controlsHeight => _live.isOn ? LiveControls.height : PlayerControls.height;
 
-  double get _offerInset => _hasControls ? _controlsHeight : Room.of(context).margin;
+  double get _offerInset =>
+      _hasControls ? _controlsHeight : Room.sidesOf(context, bottom: Room.of(context).margin).bottom;
 
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles, except in a
   /// window that is narrower than a TV.

@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/pressable.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/player/offer_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -12,6 +15,63 @@ import 'music_server.dart';
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
 
 void main() {
+  /// A film that begins with an intro, which ends after a minute.
+  Map<String, Object?> newFilmWithIntro() {
+    final source = (newFilm(1)['MediaSources']! as List).cast<Map<String, Object?>>().single;
+    return newFilm(
+      1,
+      extra: {
+        'MediaSources': [
+          {...source, 'HasSegments': true},
+        ],
+      },
+    );
+  }
+
+  /// Plays it with nothing on the screen but the offer to skip the intro.
+  Future<TestContext> playIntro(WidgetTester tester, {Size? phone, EdgeInsets edges = EdgeInsets.zero}) async {
+    final film = newFilmWithIntro();
+    final ctx = TestContext(tester, {
+      'GET /Items/m1': film,
+      'POST /Items/m1/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': film['MediaSources']},
+      'GET /MediaSegments/source1': newPage([
+        {'Id': 'intro', 'Type': 'Intro', 'StartTicks': 0, 'EndTicks': const Duration(minutes: 1).inTicks},
+      ]),
+    });
+    await ctx.start(phone: phone, edges: edges);
+    await ctx.play(film);
+    await ctx.settle(const Duration(seconds: 6));
+    ctx.platform.player.sessions.last.position = const Duration(seconds: 10);
+    await ctx.settle();
+    expect(find.byIcon(AppIcons.more), findsNothing, reason: 'the controls are gone');
+    return ctx;
+  }
+
+  Rect skipButton(TestContext ctx) =>
+      ctx.placeOf(find.ancestor(of: find.text('Skip intro'), matching: find.byType(Pressable)));
+
+  for (final (phone, edges, margin) in const [
+    (Size(390, 844), _edges, 16.0),
+    (Size(844, 390), EdgeInsets.only(left: 59, right: 59, bottom: 21), 20.0),
+    (Size(390, 844), EdgeInsets.zero, 16.0),
+  ]) {
+    testWidgets('the button to skip is clear of the lower edge of $phone with $edges', (tester) async {
+      final ctx = await playIntro(tester, phone: phone, edges: edges);
+
+      final button = skipButton(ctx);
+      expect(button.bottom, phone.height - max(margin, edges.bottom));
+      expect(button.right, phone.width - edges.right - margin);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('the button to skip stands where it did on a TV', (tester) async {
+    final ctx = await playIntro(tester);
+
+    expect(skipButton(ctx).bottomRight, const Offset(1280 - 56, 720 - 56));
+    await ctx.finish();
+  });
+
   Map<String, Object?> newEpisode(int number) => newFilm(
     number,
     extra: {'Type': 'Episode', 'Name': 'The one with a name that goes on for longer than a phone is wide'},
