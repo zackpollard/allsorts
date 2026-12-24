@@ -10,6 +10,7 @@ import '../../scope.dart';
 import 'channels_view.dart';
 import 'guide_view.dart';
 import 'live_shelves.dart';
+import 'recordings_view.dart';
 import 'schedule_view.dart';
 import 'series_rules_view.dart';
 
@@ -75,11 +76,7 @@ class LiveTvView extends StatelessWidget {
       focusNode: node,
     ),
     LiveTvTab.channels => ChannelsView(focusNode: node),
-    LiveTvTab.recordings => LiveShelves(
-      list: (liveTv) => liveTv.getRecordingShelves(),
-      emptyMessage: t('recordings_empty'),
-      focusNode: node,
-    ),
+    LiveTvTab.recordings => RecordingsView(focusNode: node),
     LiveTvTab.schedule => ScheduleView(focusNode: node),
     LiveTvTab.series => SeriesRulesView(focusNode: node),
   };

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/section_column.dart';
 import '../../constants.dart';
 import '../../scope.dart';
 import '../shelves_view.dart';
@@ -10,11 +11,20 @@ import '../shelves_view.dart';
 /// Rows of programmes or recordings. They load again when what is recorded changes, and when something in them
 /// is over.
 class LiveShelves extends StatefulWidget {
-  const LiveShelves({super.key, required this.list, required this.emptyMessage, required this.focusNode});
+  const LiveShelves({
+    super.key,
+    required this.list,
+    required this.emptyMessage,
+    required this.focusNode,
+    this.above = const [],
+  });
 
   final List<Shelf> Function(LiveTv liveTv) list;
   final String emptyMessage;
   final FocusNode focusNode;
+
+  /// See [ShelvesView.above].
+  final List<Section> above;
 
   @override
   State<LiveShelves> createState() => _LiveShelvesState();
@@ -49,6 +59,10 @@ class _LiveShelvesState extends State<LiveShelves> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      ShelvesView(shelves: _shelves, emptyMessage: widget.emptyMessage, focusNode: widget.focusNode);
+  Widget build(BuildContext context) => ShelvesView(
+    shelves: _shelves,
+    emptyMessage: widget.emptyMessage,
+    focusNode: widget.focusNode,
+    above: widget.above,
+  );
 }

@@ -1,0 +1,165 @@
+import 'package:client/components/item_card.dart';
+import 'package:client/components/line_mouse.dart';
+import 'package:client/i18n.dart';
+import 'package:client/screens/live_tv/programme_sheet.dart';
+import 'package:client/screens/player/timeline.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'fingers.dart';
+import 'harness.dart';
+import 'live_tv_server.dart';
+
+const _phone = Size(390, 844);
+const _edges = EdgeInsets.only(top: 47, bottom: 34);
+
+void main() {
+  /// Channel 2 records what is on, and says so.
+  LiveTvServer newServer(WidgetTester tester, {int running = 1}) {
+    final server = LiveTvServer(tester)..record();
+    server.context.server.answers['GET $timersPath'] = (ApiRequest request) => newPage([
+      if (request.uri.queryParameters['isActive'] == 'true')
+        for (var channel = 2; channel < 2 + running; channel++)
+          newTimer(server, '$channel-0', extra: {'Status': 'InProgress'}),
+    ]);
+    return server;
+  }
+
+  Future<TestContext> open(
+    LiveTvServer server, {
+    Size phone = _phone,
+    EdgeInsets edges = _edges,
+    double textScale = 1,
+  }) async {
+    final ctx = await server.open(tab: LiveTvTab.recordings, phone: phone, edges: edges);
+    setDevice(ctx.tester, edges: edges, textScale: textScale);
+    ctx.services.hands!.useFinger();
+    await ctx.settle();
+    return ctx;
+  }
+
+  Future<void> tap(TestContext ctx, Finder what) async {
+    await ctx.fingers.tap(ctx.tester.getCenter(what));
+    await ctx.settle();
+  }
+
+  List<String> opened(TestContext ctx) => [
+    for (final request in ctx.server.requests)
+      if (request.uri.path.endsWith('/PlaybackInfo')) request.uri.pathSegments[1],
+  ];
+
+  group('what is being recorded', () {
+    testWidgets('stands first, with its beginning and with what is on now one tap away', (tester) async {
+      final ctx = await open(newServer(tester));
+      expect(find.text(t('recording_now')), findsOneWidget);
+      expect(find.text('Channel 2 · ${t('time_left', {'time': '49m'})}'), findsOneWidget);
+      expect(tester.getCenter(find.text('Show 2-0')).dy, lessThan(tester.getTopLeft(find.byType(ItemCard).first).dy));
+      expectTargets(tester);
+
+      await tap(ctx, find.text(t('watch_from_start')));
+      expect(opened(ctx), ['r1']);
+      await ctx.finish();
+    });
+
+    testWidgets('leads to its channel', (tester) async {
+      final ctx = await open(newServer(tester));
+
+      await tap(ctx, find.text(t('watch_live')));
+      expect(opened(ctx), ['c2']);
+      await ctx.finish();
+    });
+
+    testWidgets('tells the rest on its sheet, and can be stopped there', (tester) async {
+      final server = newServer(tester);
+      final ctx = await open(server);
+
+      await tap(ctx, find.text('Show 2-0'));
+      expect(find.byType(ProgrammeSheet), findsOneWidget);
+      expect(opened(ctx), isEmpty);
+      await tap(ctx, find.text(t('recording_stop')));
+      expect(find.text(t('recording_stop_question')), findsOneWidget);
+      expect(server.bodies('DELETE', '$timersPath/t2-0'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('can be pulled along, and is live again with one tap', (tester) async {
+      final server = newServer(tester);
+      // Twenty minutes have come in so far.
+      server.context.platform.relay = FakeRelay()..pieces = 400;
+      const lying = Size(844, 390);
+      final ctx = await open(server, phone: lying, edges: const EdgeInsets.only(left: 59, right: 59, bottom: 21));
+      final playback = ctx.session.player.playback;
+      Offset at(Duration time) {
+        final line = tester.getRect(find.byType(LineMouse));
+        final span = tester.widget<TimelineTrack>(find.byType(TimelineTrack)).span;
+        return Offset(line.left + line.width * span.shareOf(time), line.center.dy);
+      }
+
+      await tap(ctx, find.text(t('watch_from_start')));
+      await ctx.settle(const Duration(seconds: 2));
+      expect(playback.isAtLive, isFalse, reason: 'It begins at its beginning');
+
+      await ctx.fingers.tap(lying.center(Offset.zero));
+      await ctx.settle();
+      await ctx.fingers.pull(at(const Duration(minutes: 1)), at(const Duration(minutes: 10)));
+      await ctx.settle();
+      expect(playback.position.value.inMinutes, closeTo(10, 1));
+      expect(playback.isAtLive, isFalse);
+      await tap(ctx, find.text(t('go_to_live')));
+      expect(playback.isAtLive, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('comes and goes by itself', (tester) async {
+      final server = LiveTvServer(tester);
+      final ctx = await open(server);
+      expect(find.text(t('recording_now')), findsNothing);
+
+      server.record();
+      ctx.server.answers['GET $timersPath'] = newPage([
+        newTimer(server, '2-0', extra: {'Status': 'InProgress'}),
+      ]);
+      await server.say(SessionMessageType.timerCreated);
+      expect(find.text('Show 2-0'), findsOneWidget);
+
+      ctx.server.answers['GET $timersPath'] = newPage(const []);
+      await server.say(SessionMessageType.timerCancelled);
+      expect(find.text(t('recording_now')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('hides nothing else when the server does not say', (tester) async {
+      final server = newServer(tester);
+      server.context.server.answers['GET $timersPath'] = 500;
+      final ctx = await open(server);
+
+      expect(find.text('Film 1'), findsWidgets);
+      expect(find.text(t('recording_now')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('says what it is once for several', (tester) async {
+      final ctx = await open(newServer(tester, running: 3));
+
+      expect(find.text(t('recording_now')), findsOneWidget);
+      expect(find.text(t('watch_from_start')), findsNWidgets(3));
+      await ctx.finish();
+    });
+  });
+
+  for (final (name, phone, edges, textScale) in [
+    ('lying', const Size(844, 390), const EdgeInsets.only(left: 59, right: 59, bottom: 21), 1.0),
+    ('small', const Size(360, 640), const EdgeInsets.only(top: 24, bottom: 24), 1.0),
+    ('with the largest texts', _phone, _edges, 2.0),
+  ]) {
+    testWidgets('everything about it has room on a screen $name', (tester) async {
+      final ctx = await open(newServer(tester), phone: phone, edges: edges, textScale: textScale);
+
+      expectTargets(tester);
+      await ctx.shoot('recordings $name');
+      await ctx.finish();
+    });
+  }
+}

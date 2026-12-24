@@ -6,6 +6,7 @@ import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'guide_place.dart';
@@ -177,6 +178,25 @@ void main() {
     await ctx.press([down, select]);
     expect(find.byType(ProgrammeSheet), findsNothing);
     expect(opened(ctx), ['c2']);
+    await ctx.finish();
+  });
+
+  testWidgets('what is planned has the same sheet for a finger, and its page for the keys', (tester) async {
+    server = LiveTvServer(tester);
+    server.changed['2-2'] = {'TimerId': 't2-2'};
+    server.context.server.answers['GET $timersPath'] = (ApiRequest request) =>
+        newPage([if (request.uri.queryParameters['isActive'] != 'true') newTimer(server, '2-2')]);
+    final ctx = await server.open(tab: LiveTvTab.schedule, phone: _phone, edges: _edges);
+
+    await tap(ctx, find.text('Show 2-2'));
+    expect(inSheet(t('recording_cancel')), findsOneWidget);
+    expect(inSheet(t('watch_it_live')), findsNothing);
+    await ctx.back();
+    await ctx.settle();
+
+    await ctx.press([select]);
+    expect(find.byType(ProgrammeSheet), findsNothing);
+    expect(find.byType(ProgrammeScreen), findsOneWidget);
     await ctx.finish();
   });
 

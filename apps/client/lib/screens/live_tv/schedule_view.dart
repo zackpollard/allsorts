@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -8,11 +6,9 @@ import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
-import '../../scope.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
 import 'programme_rows.dart';
-import 'recording_options.dart';
 
 /// What is being recorded and what will be, day by day.
 class ScheduleView extends StatelessWidget {
@@ -47,17 +43,6 @@ class TimerRows extends StatelessWidget {
   final FocusNode focusNode;
   final bool isAutofocused;
 
-  /// A timer that was set by hand has no programme.
-  bool _hasProgramme(Programme programme) => programme.id != programme.timerId;
-
-  void _open(BuildContext context, Programme programme) {
-    if (_hasProgramme(programme)) {
-      openProgramme(context, programme.id);
-    } else if (SessionScope.of(context).liveTv.canRecord) {
-      unawaited(showRecordingOptions(context, programme.timerId!));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final programmes = [for (final timer in timers) ?Programme.ofTimer(timer)];
@@ -66,9 +51,8 @@ class TimerRows extends StatelessWidget {
       at: programmes.elementAtOrNull,
       focusNode: focusNode,
       isAutofocused: isAutofocused,
-      onSelect: (programme) => _open(context, programme),
-      onHold: (programme) =>
-          _hasProgramme(programme) ? unawaited(showProgrammeMenu(context, programme)) : _open(context, programme),
+      onSelect: (programme) => openPlanned(context, programme),
+      onHold: (programme) => showPlannedMenu(context, programme),
     );
   }
 }

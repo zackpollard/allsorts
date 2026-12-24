@@ -48,6 +48,23 @@ void selectProgramme(BuildContext context, Programme programme) {
   }
 }
 
+/// Tells about something that is or will be recorded. What was set by hand is no programme, and has nothing but options.
+void openPlanned(BuildContext context, Programme programme) {
+  if (programme.id == programme.timerId) {
+    if (SessionScope.of(context).liveTv.canRecord) {
+      unawaited(showRecordingOptions(context, programme.timerId!));
+    }
+  } else if (_isByFinger(context)) {
+    unawaited(showProgrammeSheet(context, programme));
+  } else {
+    openProgramme(context, programme.id);
+  }
+}
+
+void showPlannedMenu(BuildContext context, Programme programme) => programme.id == programme.timerId
+    ? openPlanned(context, programme)
+    : unawaited(showProgrammeMenu(context, programme));
+
 bool _isByFinger(BuildContext context) => Hands.of(context)?.hasFinger ?? false;
 
 /// Opens a channel, a programme or a recording in the making. Returns whether [item] is one of those.
@@ -141,19 +158,8 @@ List<ItemAction> programmeActions(
   final isOn = _isOnFor(context, programme);
   final isRecording = programme.isRecordingAt(SessionScope.of(context).liveTv.now());
   return [
-    if (isOn)
-      ItemAction(
-        label: isRecording ? t('watch_live') : t('watch'),
-        icon: AppIcons.play,
-        onSelect: () => _watchChannelOf(context, programme),
-      ),
-    if (isOn && isRecording)
-      ItemAction(
-        label: t('watch_from_start'),
-        icon: AppIcons.replay,
-        detail: recordedSince == null ? null : t('recorded_since', {'time': formatTime(recordedSince.toLocal())}),
-        onSelect: () => watchFromStart(context, programme),
-      ),
+    if (isOn) _watchAction(context, programme, label: isRecording ? t('watch_live') : t('watch')),
+    if (isOn && isRecording) _fromStartAction(context, programme, since: recordedSince),
     ...recordingItemActions(context, programme),
     if (!isOwnPage)
       ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openProgramme(context, programme.id)),
@@ -165,6 +171,22 @@ List<ItemAction> programmeActions(
       ),
   ];
 }
+
+/// The two ways to watch something that is being recorded. The recording can go on after the end of it.
+List<ItemAction> runningActions(BuildContext context, Programme programme) => [
+  if (_canWatch(context)) _fromStartAction(context, programme),
+  if (_isOnFor(context, programme)) _watchAction(context, programme, label: t('watch_live')),
+];
+
+ItemAction _watchAction(BuildContext context, Programme programme, {required String label}) =>
+    ItemAction(label: label, icon: AppIcons.play, onSelect: () => _watchChannelOf(context, programme));
+
+ItemAction _fromStartAction(BuildContext context, Programme programme, {DateTime? since}) => ItemAction(
+  label: t('watch_from_start'),
+  icon: AppIcons.replay,
+  detail: since == null ? null : t('recorded_since', {'time': formatTime(since.toLocal())}),
+  onSelect: () => watchFromStart(context, programme),
+);
 
 /// Whether it can be watched, or else recorded and is not yet.
 bool hasMainAction(BuildContext context, Programme programme) {
