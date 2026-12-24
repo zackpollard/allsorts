@@ -1153,11 +1153,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DSK-16: copying text
 
 - What someone may want elsewhere can be marked with the mouse: a description and the facts below it, the name of a title and the lines under it, a biography, what is in a file, what went wrong, what a question says, and the version of the app. So can the addresses in all of that. A double click marks a word, and a third click the whole paragraph.
-- Ctrl+C (Cmd+C on a Mac) copies what is marked, also while a field has the cursor. The menu under the other button of the mouse does too, and can mark all of a text first. Lines stay lines.
+- Ctrl+C (Cmd+C on a Mac) copies what is marked, also while a field has the cursor. The menu under the other button of the mouse does too, and can mark all of a text first, also what is out of sight. Lines stay lines.
 - The pointer shows where text can be marked. What opens or does something cannot: a click there stays a click. The first lines of a description open all of it, and it is marked there. An address in a list opens in a field, or in a question.
 - The highlight stays where it is meanwhile, and the keys stay with the page. A click elsewhere lets go of what is marked, and so does going to another page.
 
-**Check:** open the description of a film with a click, mark two paragraphs from the middle of one to the middle of the next, press Ctrl+C and paste them into another program. Press Down: the page moves. Copy the version from "About" with only the mouse. Mark something, click on a button, and see that it did what it does. Ask for the wrong address of a server, and copy what the app says about it while the cursor is still in the field.
+**Check:** open the description of a film with a click, mark two paragraphs from the middle of one to the middle of the next, press Ctrl+C and paste them into another program. Press Down: the page moves. Copy the version from "About" with only the mouse. Copy all of a long licence from there too, and look at its end in the other program. Mark something, click on a button, and see that it did what it does. Ask for the wrong address of a server, and copy what the app says about it while the cursor is still in the field.
 
 ### DSK-17: one file for Linux
 

@@ -86,6 +86,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('is marked to its end, however long it is', (tester) async {
+    final readClipboard = putOnClipboard(tester);
+    final lines = [for (var i = 1; i <= 100; i++) 'Line $i'];
+    final ctx = await _open(
+      tester,
+      open: (context) => openReadingPage(context, title: 'Story', children: [for (final line in lines) Text(line)]),
+    );
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).last).position;
+    final mouse = TestMouse(ctx);
+    await mouse.pointAt(find.text('Line 3'));
+    await mouse.scroll(2000);
+
+    await mouse.press(button: kSecondaryButton);
+    await mouse.click(find.text('Select all'));
+    await _copy(ctx);
+
+    expect(readClipboard(), ['Story', ...lines].join('\n'));
+    expect(page.pixels, 2000);
+    await ctx.finish();
+  });
+
   testWidgets('leaves the keys to the page', (tester) async {
     final ctx = await _open(
       tester,

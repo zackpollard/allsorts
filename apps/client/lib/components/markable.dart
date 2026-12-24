@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -12,8 +14,10 @@ import 'edit_menu.dart';
 /// The highlight and the keys stay where they are meanwhile. What can be clicked belongs outside of it. With several
 /// texts in it, each goes into a [MarkableLine].
 class Markable extends StatefulWidget {
-  const Markable({super.key, required this.child});
+  const Markable({super.key, this.buildAll, required this.child});
 
+  /// Has everything in it built, also what is far out of sight. Only what is there can be marked.
+  final VoidCallback? buildAll;
   final Widget child;
 
   @override
@@ -46,6 +50,16 @@ class _MarkableState extends State<Markable> {
   }
 
   void _clear() => _region.currentState?.clearSelection();
+
+  Future<void> _selectAll() async {
+    if (widget.buildAll case final buildAll?) {
+      buildAll();
+      await WidgetsBinding.instance.endOfFrame;
+      // The texts say that they are there only after the frame that they were built in.
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    _region.currentState?.selectAll();
+  }
 
   void _onChanged(SelectedContent? content) {
     final text = content?.plainText.trim() ?? '';
@@ -96,7 +110,8 @@ class _MarkableState extends State<Markable> {
               key: _region,
               focusNode: _noFocus,
               selectionControls: EditMenu.noHandles,
-              contextMenuBuilder: (_, region) => EditMenu.ofMarked(region, marked: _marked, group: this),
+              contextMenuBuilder: (_, region) =>
+                  EditMenu.ofMarked(region, marked: _marked, onSelectAll: () => unawaited(_selectAll()), group: this),
               onSelectionChanged: _onChanged,
               child: widget.child,
             ),

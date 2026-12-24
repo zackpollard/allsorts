@@ -21,17 +21,27 @@ class EditMenu extends StatefulWidget {
   );
 
   /// For what is [marked] in text that nobody can change. See [TapRegion.groupId] for the [group].
-  static Widget ofMarked(SelectableRegionState text, {required Marked? marked, required Object group}) => _on(
+  static Widget ofMarked(
+    SelectableRegionState text, {
+    required Marked? marked,
+    required VoidCallback onSelectAll,
+    required Object group,
+  }) => _on(
     text.context,
     items: text.contextMenuButtonItems,
     place: text.contextMenuAnchors.primaryAnchor,
     group: group,
-    onCopy: marked == null
-        ? null
-        : () {
-            marked.copy();
-            text.hideToolbar();
-          },
+    own: {
+      if (marked != null)
+        ContextMenuButtonType.copy: () {
+          marked.copy();
+          text.hideToolbar();
+        },
+      ContextMenuButtonType.selectAll: () {
+        text.hideToolbar();
+        onSelectAll();
+      },
+    },
   );
 
   static Widget _on(
@@ -39,12 +49,11 @@ class EditMenu extends StatefulWidget {
     required List<ContextMenuButtonItem> items,
     required Offset place,
     required Object group,
-    VoidCallback? onCopy,
+    Map<ContextMenuButtonType, VoidCallback> own = const {},
   }) {
     final named = [
       for (final item in items)
-        if (_name(item.type) case final String name)
-          (name: name, onPress: item.type == ContextMenuButtonType.copy ? onCopy ?? item.onPressed : item.onPressed),
+        if (_name(item.type) case final String name) (name: name, onPress: own[item.type] ?? item.onPressed),
     ];
     if (named.isEmpty) {
       return const SizedBox.shrink();

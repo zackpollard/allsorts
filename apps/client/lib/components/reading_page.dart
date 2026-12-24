@@ -17,7 +17,7 @@ void openReadingPage(BuildContext context, {required String title, required List
 }
 
 /// More text than fits on the screen, moved with up and down. It can be as long as a book, because
-/// only the [children] in view are laid out.
+/// only the [children] in view are laid out until someone marks all of them.
 class ReadingPage extends StatefulWidget {
   const ReadingPage({super.key, required this.title, required this.children, this.spacing = 24});
 
@@ -35,7 +35,13 @@ class _ReadingPageState extends State<ReadingPage> {
   static const _width = 860.0;
   static const _step = 260.0;
 
+  /// Further than any text goes. A list cannot count with infinity here.
+  static const _farAway = ScrollCacheExtent.pixels(1e9);
+
   final _scroll = ListScroll();
+
+  /// Whether all of it is laid out, because someone marked all of it.
+  bool _isWhole = false;
 
   @override
   void dispose() {
@@ -70,8 +76,10 @@ class _ReadingPageState extends State<ReadingPage> {
           child: SizedBox(
             width: _width,
             child: Markable(
+              buildAll: () => setState(() => _isWhole = true),
               child: ListView.separated(
                 controller: _scroll,
+                scrollCacheExtent: _isWhole ? _farAway : null,
                 padding: const EdgeInsets.symmetric(vertical: 60),
                 itemCount: widget.children.length + 1,
                 separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
