@@ -11,6 +11,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'observe.dart';
+import 'room.dart';
 
 /// Lies around a menu or a question. A click there closes it, as Back does.
 class Beside extends StatelessWidget {
@@ -85,7 +86,8 @@ class BackForKeys extends StatelessWidget {
 }
 
 /// A page with the way back at its top, for whoever has only a mouse in their hand. It is in the margin, so the page
-/// needs no room for it. Only at a desk: across the room, the remote has a key for it.
+/// needs no room for it, or above the title where the margin is too small. Only at a desk: across the room, the remote
+/// has a key for it.
 class WithWayBack extends StatelessWidget {
   const WithWayBack({super.key, this.isPassing = false, required this.child});
 
@@ -102,13 +104,14 @@ class WithWayBack extends StatelessWidget {
 
     const arrow = BackArrow();
     final edges = WithinEdges.of(context);
+    final (:start, :top) = BackArrow.placeIn(Room.of(context));
     return Stack(
       fit: StackFit.expand,
       children: [
         child,
         PositionedDirectional(
-          top: BackArrow.top + edges.top,
-          start: BackArrow.start + edges.start,
+          top: top + edges.top,
+          start: start + edges.start,
           child: switch (services.mouse) {
             final Mouse mouse when isPassing => Observe(
               mouse.isShown,
@@ -127,8 +130,14 @@ class BackArrow extends StatefulWidget {
   const BackArrow({super.key});
 
   static const size = 40.0;
-  static const start = (Sizes.gutter - size) / 2;
-  static const top = 27.0;
+
+  /// Around the arrow, inside of its circle.
+  static const _inset = (size - _iconSize) / 2;
+  static const _iconSize = 22.0;
+
+  static ({double start, double top}) placeIn(Room room) => room.hasWideMargins
+      ? (start: (room.margin - size) / 2, top: 27)
+      : (start: room.margin - _inset, top: Room.lineTop);
 
   @override
   State<BackArrow> createState() => _BackArrowState();
@@ -152,7 +161,7 @@ class _BackArrowState extends State<BackArrow> {
           width: BackArrow.size,
           height: BackArrow.size,
           decoration: BoxDecoration(color: _isPointed ? Palette.focus : Palette.scrim, shape: BoxShape.circle),
-          child: Icon(AppIcons.back, size: 22, color: _isPointed ? Palette.onFocus : Palette.text),
+          child: Icon(AppIcons.back, size: BackArrow._iconSize, color: _isPointed ? Palette.onFocus : Palette.text),
         ),
       ),
     ),

@@ -198,7 +198,7 @@ Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = 
   reverseTransitionDuration: routeDuration,
   transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
   pageBuilder: (_, _, _) => hasCorner
-      ? WithinEdges(
+      ? WithinEdges.below(
           child: WithWayBack(
             child: ScreenCorner(hasPerson: hasPerson, child: screen),
           ),

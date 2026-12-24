@@ -8,6 +8,7 @@ import '../constants.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'observe.dart';
+import 'room.dart';
 
 class Toast {
   const Toast(this.text, {this.title, this.icon, this.subject, this.duration = noticeDuration});
@@ -59,7 +60,7 @@ class ToastHost extends StatelessWidget {
         child,
         PositionedDirectional(
           top: 32 + edges.top,
-          end: Sizes.gutter + edges.end,
+          end: Room.marginsOf(context).end,
           child: IgnorePointer(
             child: Observe(
               toasts.shown,

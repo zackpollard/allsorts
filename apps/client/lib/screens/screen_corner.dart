@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/avatar.dart';
 import '../components/observe.dart';
 import '../components/pressable.dart';
+import '../components/room.dart';
 import '../components/session_host.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
@@ -64,7 +65,8 @@ class ScreenCorner extends StatefulWidget {
   const ScreenCorner({super.key, required this.child, required this.hasPerson});
 
   static const _gap = 12.0;
-  static const _top = 22.0;
+
+  static double _topIn(Room room) => room.hasWideMargins ? 22 : Room.lineTop;
 
   final Widget child;
   final bool hasPerson;
@@ -83,6 +85,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
   late final List<void Function()> _stops;
   final _node = FocusNode();
   final _screenNode = FocusNode();
+  late Room _room;
   bool _hasFocus = false;
   bool _isOnPerson = false;
 
@@ -99,6 +102,12 @@ class _ScreenCornerState extends State<ScreenCorner> {
       ?_music?.isFetching.listen((_) => setState(() {})),
       ?_session?.player.isUnnoted.listen((_) => setState(() {})),
     ];
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _room = Room.of(context);
   }
 
   @override
@@ -166,7 +175,8 @@ class _ScreenCornerState extends State<ScreenCorner> {
 
     final view = list.findRenderObject()! as RenderBox;
     final top = view.localToGlobal(Offset.zero, ancestor: context.findRenderObject()).dy;
-    final isUnder = top < ScreenCorner._top + Sizes.corner && metrics.extentBefore > ScreenCorner._top;
+    final cornerTop = ScreenCorner._topIn(_room);
+    final isUnder = top < cornerTop + Sizes.corner && metrics.extentBefore > cornerTop;
     // One beside it says nothing about the one that is under the corner.
     if (isUnder ? _over == list : _over != list) {
       return;
@@ -240,8 +250,8 @@ class _ScreenCornerState extends State<ScreenCorner> {
             child: RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
           ),
           PositionedDirectional(
-            top: ScreenCorner._top,
-            end: Sizes.gutter - 16,
+            top: ScreenCorner._topIn(_room),
+            end: Room.marginsOf(context, inset: 16).end,
             child: AnimatedOpacity(
               key: const ValueKey('corner'),
               opacity: _over != null && !_hasFocus ? 0 : 1,

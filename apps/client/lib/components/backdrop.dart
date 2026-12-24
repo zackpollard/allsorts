@@ -7,11 +7,16 @@ import '../constants.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
+import 'edges.dart';
 import 'observe.dart';
+import 'room.dart';
 import 'tv_canvas.dart';
 
 /// As a part of a TV.
 const _size = Size(960, 540);
+
+/// Of the height of a narrow page.
+const _narrowShare = 0.5;
 
 /// Wide enough behind the fade that a sharper picture would not show.
 const _pictureWidth = 1000.0;
@@ -53,7 +58,13 @@ class _PictureState extends State<_Picture> {
     _change = Timer(backdropDelay, () => unawaited(_show(widget.artwork)));
   }
 
-  double get _width => _pictureWidth * TvCanvas.growth(context);
+  double get _width => switch (_narrowHeight) {
+    final double height => height * _size.aspectRatio,
+    null => _pictureWidth * TvCanvas.growth(context),
+  };
+
+  /// Null in a room of any other form.
+  double? get _narrowHeight => Room.of(context).isNarrow ? MediaQuery.sizeOf(context).height * _narrowShare : null;
 
   /// Loads the picture first, so it never fades in half finished.
   Future<void> _show(Artwork? artwork) async {
@@ -72,49 +83,80 @@ class _PictureState extends State<_Picture> {
   }
 
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      const ColoredBox(color: Palette.background),
-      Align(
-        alignment: AlignmentDirectional.topEnd,
-        child: SizedBox.fromSize(
-          size: _size * TvCanvas.growth(context),
-          child: AnimatedSwitcher(
-            duration: backdropFade,
-            child: SizedBox.expand(
-              key: ValueKey(_shown),
-              child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _width),
-            ),
-          ),
-        ),
-      ),
-      Align(
-        alignment: AlignmentDirectional.topEnd,
-        child: SizedBox.fromSize(
-          size: _size * TvCanvas.growth(context) + const Offset(2, 2),
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.centerStart,
-                end: AlignmentDirectional.centerEnd,
-                colors: [Palette.background, Color(0xB30A0D13), Color(0x260A0D13)],
-                stops: [0, 0.4, 1],
-              ),
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x990A0D13), Palette.clear, Palette.background],
-                  stops: [0, 0.3, 1],
+  Widget build(BuildContext context) {
+    final narrowHeight = _narrowHeight;
+    final size = narrowHeight == null ? _size * TvCanvas.growth(context) : Size(double.infinity, narrowHeight);
+    return BehindEdges(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Palette.background),
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: SizedBox.fromSize(
+              size: size,
+              child: AnimatedSwitcher(
+                duration: backdropFade,
+                child: SizedBox.expand(
+                  key: ValueKey(_shown),
+                  child: _shown == null ? null : ArtworkImage(artwork: _shown, width: _width),
                 ),
               ),
             ),
           ),
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: SizedBox.fromSize(
+              size: size + const Offset(2, 2),
+              child: narrowHeight == null ? const _FadeBesideWords() : const _FadeBelowWords(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// For words at the start of the picture, which is wide enough to be seen beside them.
+class _FadeBesideWords extends StatelessWidget {
+  const _FadeBesideWords();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: AlignmentDirectional.centerStart,
+        end: AlignmentDirectional.centerEnd,
+        colors: [Palette.background, Color(0xB30A0D13), Color(0x260A0D13)],
+        stops: [0, 0.4, 1],
+      ),
+    ),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x990A0D13), Palette.clear, Palette.background],
+          stops: [0, 0.3, 1],
         ),
       ),
-    ],
+    ),
+  );
+}
+
+/// For words across the lower half of the picture.
+class _FadeBelowWords extends StatelessWidget {
+  const _FadeBelowWords();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x660A0D13), Palette.clear, Color(0x990A0D13), Palette.background],
+        stops: [0, 0.32, 0.62, 0.96],
+      ),
+    ),
   );
 }

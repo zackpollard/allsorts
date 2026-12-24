@@ -74,6 +74,33 @@ void main() {
     expect([_wide.initial, _tv.initial], [_auto, 100]);
   });
 
+  for (final (largest, textScale, chosen, growth) in const [
+    // Everything grows with the texts.
+    (200.0, 1.5, _auto, 1.0),
+    // Up to here, and the texts alone from there on.
+    (125.0, 2.0, _auto, 1.6),
+    // Not even the usual size fits, and texts get what was asked for on top of what does.
+    (80.0, 2.0, _auto, 2.0),
+    (80.0, 1.0, _auto, 1.0),
+    // Whoever chose a level gets just that.
+    (125.0, 2.0, 100, 1.0),
+    (125.0, 2.0, 200, 1.0),
+  ]) {
+    test('texts grow $growth by themselves at $chosen where $largest % fit and the device has them $textScale', () {
+      final screen = DisplayZoom(
+        smallest: 60,
+        largest: largest,
+        fitting: DisplayZoom.nearest(100 * textScale),
+        textScale: textScale,
+      );
+      expect(screen.textGrowth(chosen), growth);
+    });
+  }
+
+  test('texts of a TV never grow by themselves', () {
+    expect([for (final level in _tv.choices(150)) _tv.textGrowth(level)], everyElement(1));
+  });
+
   for (final (level, stored) in const [(90, '90'), (110, 'larger'), (125, 'largest'), (100, null)]) {
     test('$level % is kept as ${stored ?? 'nothing'}, which is as near as an older app can come to it', () {
       final store = MemoryStore({'zoom': '70'});

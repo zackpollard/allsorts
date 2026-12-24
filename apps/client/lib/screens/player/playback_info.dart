@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/room.dart';
 import '../../components/tv_canvas.dart';
 import '../../components/way_back.dart';
 import '../../constants.dart';
@@ -121,12 +122,18 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 
     // A window can be lower than a TV, and has the way back in this corner.
     final isLow = platform.isAtDesk && TvCanvas.missingHeight(context) > 0;
+    final room = Room.of(context);
     return Align(
       alignment: Alignment.topLeft,
       child: Container(
         width: isLow ? _width + _graphsWidth : _width,
         margin: platform.isAtDesk
-            ? const EdgeInsets.fromLTRB(Sizes.gutter, BackArrow.top, Sizes.gutter, 0)
+            ? EdgeInsets.fromLTRB(
+                room.margin,
+                room.hasWideMargins ? BackArrow.placeIn(room).top : room.titleTop,
+                room.margin,
+                0,
+              )
             : const EdgeInsets.all(40),
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
         decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),

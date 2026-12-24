@@ -1,10 +1,13 @@
 import 'dart:math';
+import 'dart:ui' show DisplayFeature;
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
 import 'edges.dart';
+import 'room.dart';
+import 'room_text.dart';
 
 /// Lays everything out on a canvas and scales it to the screen. On a TV the canvas is usually 1280 units wide. Where the
 /// screen is wider than a TV the canvas is too, because pages need the height. Where people are near it has as many units
@@ -42,7 +45,7 @@ class TvCanvas extends StatelessWidget {
   final Rect? windowButtons;
   final Widget child;
 
-  /// With [textScale] for how much larger than usual this computer draws texts everywhere.
+  /// See [DisplayZoom.textScale].
   static DisplayZoom roomOn(Size screen, {required bool isNear, double textScale = 1}) => DisplayZoom(
     smallest: isNear ? _smallestNearZoom : _smallestZoom,
     largest:
@@ -52,6 +55,7 @@ class TvCanvas extends StatelessWidget {
     fitting: isNear
         ? DisplayZoom.nearest(100 * textScale * pow(max(1, _fit(_usualWindow, screen)), _shareOfGrowth))
         : null,
+    textScale: textScale,
   );
 
   /// How many points of the screen a unit usually takes.
@@ -67,15 +71,18 @@ class TvCanvas extends StatelessWidget {
   /// a number of units, grows by this.
   static double growth(BuildContext context) => max(1, _fit(Sizes.canvas, MediaQuery.sizeOf(context)));
 
+  static Rect _shrink(Rect place, double scale) => place.topLeft / scale & place.size / scale;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       // A window that is put away can have no size at all.
       final screen = constraints.biggest.isEmpty ? Sizes.canvas : constraints.biggest;
       final media = MediaQuery.of(context);
-      final room = roomOn(screen, isNear: isNear, textScale: media.textScaler.scale(1));
-      final scale = _usualScale(screen, isNear: isNear) * room.shown(zoom) / 100;
+      final zooms = roomOn(screen, isNear: isNear, textScale: media.textScaler.scale(1));
+      final scale = _usualScale(screen, isNear: isNear) * zooms.shown(zoom) / 100;
       final size = screen / scale;
+      final room = Room.on(size);
       return FittedBox(
         fit: BoxFit.fill,
         child: SizedBox.fromSize(
@@ -84,17 +91,22 @@ class TvCanvas extends StatelessWidget {
             data: media.copyWith(
               size: size,
               devicePixelRatio: media.devicePixelRatio * scale,
-              textScaler: TextScaler.noScaling,
+              textScaler: RoomText.scaler(room, growth: zooms.textGrowth(zoom)),
               padding: media.padding / scale,
               viewPadding: media.viewPadding / scale,
               viewInsets: media.viewInsets / scale,
+              systemGestureInsets: media.systemGestureInsets / scale,
+              displayFeatures: [
+                for (final DisplayFeature(:bounds, :type, :state) in media.displayFeatures)
+                  DisplayFeature(bounds: _shrink(bounds, scale), type: type, state: state),
+              ],
             ),
             child: WindowButtons(
               place: switch (windowButtons) {
-                final Rect place => place.topLeft / scale & place.size / scale,
+                final Rect place => _shrink(place, scale),
                 null => null,
               },
-              child: child,
+              child: RoomScope(room: room, child: child),
             ),
           ),
         ),

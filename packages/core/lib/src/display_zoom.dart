@@ -3,7 +3,7 @@ import 'dart:math';
 /// How much room one screen leaves for drawing everything smaller or larger. Levels are in percent of what is usual
 /// there.
 class DisplayZoom {
-  const DisplayZoom({required this.smallest, required this.largest, this.fitting});
+  const DisplayZoom({required this.smallest, required this.largest, this.fitting, this.textScale = 1});
 
   static const usual = 100;
 
@@ -24,6 +24,9 @@ class DisplayZoom {
   /// The level that suits the window. Null on a TV.
   final int? fitting;
 
+  /// How much larger than usual the device draws texts everywhere. Already part of [fitting].
+  final double textScale;
+
   /// What it is until someone chooses.
   int get initial => fitting == null ? usual : automatic;
 
@@ -40,6 +43,11 @@ class DisplayZoom {
 
   /// What comes of [chosen] here. It stays chosen for when there is more room, as in a window that is made larger.
   double shown(int chosen) => min((chosen == automatic ? fitting! : chosen).toDouble(), largest);
+
+  /// How much larger texts are at [chosen] than what is around them. Where the device wants them larger than there is room
+  /// for, everything grows as far as it can, and from there on they grow alone.
+  double textGrowth(int chosen) =>
+      chosen == automatic && fitting! > largest ? max(1, usual * textScale / max(usual, largest)) : 1;
 
   /// The levels that make a difference here, the usual one and the one that is [chosen].
   List<int> choices(int chosen) => [if (initial == automatic) automatic, ..._levelsFor(chosen)];

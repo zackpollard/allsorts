@@ -1,6 +1,7 @@
 import 'package:client/app.dart';
 import 'package:client/components/edges.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/room.dart';
 import 'package:client/components/tv_canvas.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/screens/details_screen.dart';
@@ -64,7 +65,8 @@ void main() {
     push(ctx, page);
     await ctx.settle();
     final drawn = find.byType(Placeholder);
-    expect(tester.getRect(drawn), rectMoreOrLessEquals(const Rect.fromLTRB(0, 62, 402, 840)));
+    // Its lists go on under the lower one.
+    expect(tester.getRect(drawn), rectMoreOrLessEquals(const Rect.fromLTRB(0, 62, 402, 874)));
     expect(told, within(distance: 0.01, from: tester.renderObject<RenderBox>(drawn).size));
     expect(tester.getTopLeft(find.byType(BackArrow)).dy, greaterThan(62));
 
@@ -87,7 +89,8 @@ void main() {
     await ctx.settle();
 
     expect(tester.getRect(find.byType(Placeholder)), rectMoreOrLessEquals(Offset.zero & _phone.flipped));
-    expect(tester.getTopLeft(find.byType(BackArrow)).dx, 62 + BackArrow.start);
+    final arrow = BackArrow.placeIn(Room.on(_phone.flipped));
+    expect(tester.getTopLeft(find.byType(BackArrow)), Offset(62 + arrow.start, arrow.top));
     await ctx.finish();
   });
 
