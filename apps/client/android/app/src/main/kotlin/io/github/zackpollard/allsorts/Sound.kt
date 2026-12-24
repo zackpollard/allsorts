@@ -9,6 +9,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -27,7 +28,7 @@ class Sound(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "client/sound")
     private val audio = context.getSystemService(AudioManager::class.java)
     private val listener = AudioManager.OnAudioFocusChangeListener(::onChange)
-    private val request = if (Build.VERSION.SDK_INT < 26) null else newRequest()
+    private var request: AudioFocusRequest? = null
     private var isListening = false
 
     /** Comes before the headphones are gone. */
@@ -42,7 +43,7 @@ class Sound(private val context: Context, messenger: BinaryMessenger) {
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "claim" -> result.success(claim())
+                "claim" -> result.success(claim(isVideo = call.arguments as Boolean))
                 "giveBack" -> {
                     giveBack()
                     result.success(null)
@@ -52,20 +53,21 @@ class Sound(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private fun newRequest() = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+    @RequiresApi(26)
+    private fun newRequest(isVideo: Boolean) = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                .setContentType(if (isVideo) AudioAttributes.CONTENT_TYPE_MOVIE else AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build(),
         )
         .setAcceptsDelayedFocusGain(true)
         .setOnAudioFocusChangeListener(listener)
         .build()
 
-    private fun claim(): String {
+    private fun claim(isVideo: Boolean): String {
         val answer = if (Build.VERSION.SDK_INT >= 26) {
-            audio.requestAudioFocus(request!!)
+            audio.requestAudioFocus(newRequest(isVideo).also { request = it })
         } else {
             @Suppress("DEPRECATION")
             audio.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
