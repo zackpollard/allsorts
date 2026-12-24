@@ -1,0 +1,324 @@
+import AVFoundation
+import UIKit
+
+/// How often it is looked whether there still is a picture.
+private let watchInterval: TimeInterval = 1
+/// A server that has a file answers sooner. For a piece that it has to make first it may take longer.
+private let filePatience: TimeInterval = 10
+/// What waits to be decoded is enough for a picture.
+private let enoughForPicture: TimeInterval = 2
+/// Sound often goes on after the last picture. Nobody can say of a list of pieces how long the picture in it is.
+private let longestTail: TimeInterval = 60
+
+/// What the app wants to be played, as in `VideoPlayer.open` in Dart.
+struct Wish {
+  let address: URL
+  let agent: String
+  let isGrowing: Bool
+  let hasPicture: Bool
+  let hasSound: Bool
+  let frameRate: Double?
+
+  /// Rather than a list of pieces.
+  var isFile: Bool { address.pathExtension != "m3u8" }
+}
+
+/// Plays one video with AVPlayer. All of it is for the main thread, as the system wants it.
+final class Video {
+  /// What waits for the player gets nil once it is there.
+  typealias Answer = (Failure?) -> Void
+
+  /// Nil for music, which goes on out of sight. With a picture AVPlayer pauses there by itself.
+  let layer: AVPlayerLayer?
+
+  private let wish: Wish
+  private let tell: (String, [String: Any]) -> Void
+  private let player = AVPlayer()
+  private let item: AVPlayerItem
+  private var observations: [NSKeyValueObservation] = []
+  private var observers: [NSObjectProtocol] = []
+  private var clock: Timer?
+  private var pictureWatch: Watch
+  private var fileWatch = Watch(patience: filePatience)
+  private var start = CMTime.zero
+  private var preparing: Answer?
+  private var jumps: [Answer] = []
+  private var jumpCount = 0
+  private var isWanted = false
+  private var isEndTold = false
+  private var hasMoved = false
+  private var speed: Float = 1
+
+  init(_ wish: Wish, tell: @escaping (String, [String: Any]) -> Void) {
+    self.wish = wish
+    self.tell = tell
+    let asset = AVURLAsset(url: wish.address, options: Self.sign(as: wish.agent))
+    item = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [])
+    // Keeps the pitch at any speed, and is made for words.
+    item.audioTimePitchAlgorithm = .timeDomain
+    layer = wish.hasPicture ? AVPlayerLayer(player: player) : nil
+    pictureWatch = Watch(frameRate: wish.frameRate)
+    // The app has a say in all of this itself: which sound it is, when the screen stays on, and what lies over the picture,
+    // which another screen would not get.
+    player.appliesMediaSelectionCriteriaAutomatically = false
+    player.preventsDisplaySleepDuringVideoPlayback = false
+    player.allowsExternalPlayback = false
+    #if targetEnvironment(simulator)
+      // It would be heard in the room where the Mac is. This is the one place that decides so.
+      player.isMuted = true
+    #endif
+  }
+
+  /// The server goes by this name to tell who fetches a video from who asks for its list, and makes it twice for two.
+  private static func sign(as agent: String) -> [String: Any] {
+    guard #available(iOS 16, *) else { return ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": agent]] }
+
+    return [AVURLAssetHTTPUserAgentKey: agent]
+  }
+
+  func prepare(from milliseconds: Int, _ answer: @escaping Answer) {
+    preparing = answer
+    start = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
+    observe()
+    // Left alone, AVPlayer begins near the end of what is still growing. Told so before it has anything, it never shows
+    // another place.
+    if wish.isGrowing || milliseconds > 0 {
+      item.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+    }
+    player.replaceCurrentItem(with: item)
+  }
+
+  private func observe() {
+    observations = [
+      item.observe(\.status) { [unowned self] _, _ in settle() },
+      item.observe(\.tracks) { [unowned self] _, _ in settle() },
+      item.observe(\.presentationSize) { [unowned self] item, _ in tellSize(item.presentationSize) },
+      item.observe(\.isPlaybackBufferEmpty) { [unowned self] item, _ in
+        // By itself AVPlayer waits until it has several pieces, and a channel makes them no faster than they are watched.
+        if wish.isGrowing, isWanted, !item.isPlaybackBufferEmpty {
+          player.playImmediately(atRate: speed)
+        }
+      },
+    ]
+    if let layer {
+      observations.append(layer.observe(\.isReadyForDisplay) { [unowned self] _, _ in settle() })
+    }
+    let center = NotificationCenter.default
+    observers = [
+      center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) {
+        [unowned self] _ in tellEnd()
+      },
+      center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) {
+        [unowned self] note in
+        fail(Failure(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error))
+      },
+    ]
+    clock = Timer.scheduledTimer(withTimeInterval: watchInterval, repeats: true) { [unowned self] _ in
+      checkFile()
+      checkPicture()
+    }
+  }
+
+  /// With as little as there is. It is up to AVPlayer again when that runs out.
+  func play() {
+    isWanted = true
+    player.playImmediately(atRate: speed)
+  }
+
+  func pause() {
+    isWanted = false
+    player.pause()
+  }
+
+  func seek(to milliseconds: Int, _ answer: @escaping Answer) {
+    guard item.status == .readyToPlay else { return answer(Failure("It has failed before")) }
+
+    jumps.append(answer)
+    jumpCount += 1
+    isEndTold = false
+    let number = jumpCount
+    player.seek(
+      to: CMTime(value: CMTimeValue(milliseconds), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero
+    ) { [weak self] _ in
+      // The last of several answers for all of them.
+      guard let self, number == jumpCount else { return }
+
+      takeJumps().forEach { $0(nil) }
+    }
+  }
+
+  func setSpeed(_ speed: Float) {
+    self.speed = speed
+    if isWanted {
+      player.playImmediately(atRate: speed)
+    }
+  }
+
+  func setVolume(_ volume: Float) { player.volume = volume }
+
+  private func findTracks(_ type: AVMediaType) -> [AVPlayerItemTrack] {
+    item.tracks.filter { $0.assetTrack?.mediaType == type }
+  }
+
+  var soundCount: Int { findTracks(.audio).count }
+
+  /// Returns false when this sound cannot be decoded.
+  func chooseSound(_ ordinal: Int) -> Bool {
+    let sounds = findTracks(.audio)
+    guard sounds.indices.contains(ordinal), sounds[ordinal].assetTrack?.isDecodable == true else { return false }
+
+    for (index, sound) in sounds.enumerated() {
+      sound.isEnabled = index == ordinal
+    }
+    return true
+  }
+
+  var position: Int { Int(item.currentTime().seconds * 1000) }
+
+  func describe() -> [String: Any?] {
+    let picture = findTracks(.video).first?.assetTrack?.formatDescriptions.first.map { $0 as! CMFormatDescription }
+    let events = item.accessLog()?.events ?? []
+    let end = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }?.end
+    return [
+      "hasPicture": layer?.isReadyForDisplay == true,
+      "isChip": picture.map { Abilities.isOnChip($0.codec) },
+      "isDolbyVision": picture?.isDolbyVision == true,
+      "colours": picture?.colours,
+      "dropped": events.map(\.numberOfDroppedVideoFrames).filter { $0 > 0 }.reduce(0, +),
+      "received": events.map(\.numberOfBytesTransferred).filter { $0 > 0 }.reduce(0, +),
+      "buffered": end.map { Int(($0 - item.currentTime()).seconds * 1000) } ?? 0,
+    ]
+  }
+
+  func close() {
+    clock?.invalidate()
+    observations.removeAll()
+    observers.forEach(NotificationCenter.default.removeObserver)
+    observers.removeAll()
+    item.cancelPendingSeeks()
+    item.asset.cancelLoading()
+    player.replaceCurrentItem(with: nil)
+    layer?.player = nil
+    takeWaiting().forEach { $0(Failure("Closed")) }
+  }
+
+  private func takeJumps() -> [Answer] {
+    defer { jumps.removeAll() }
+    return jumps
+  }
+
+  private func takeWaiting() -> [Answer] {
+    defer { preparing = nil }
+    return [preparing].compactMap { $0 } + takeJumps()
+  }
+
+  private func fail(_ failure: Failure) {
+    let isPrepared = preparing == nil
+    clock?.invalidate()
+    observations.removeAll()
+    player.pause()
+    takeWaiting().forEach { $0(failure) }
+    if isPrepared {
+      tell("failed", ["reason": failure.reason, "isRefusal": failure.isRefusal])
+    }
+  }
+
+  /// Answers who waits for the player to be ready, once it is and has a picture to show.
+  private func settle() {
+    if item.status == .failed {
+      return fail(Failure(item.error))
+    }
+
+    guard preparing != nil, item.status == .readyToPlay else { return }
+
+    if let loss = findLoss() {
+      return fail(loss)
+    }
+
+    if layer?.isReadyForDisplay != false || isPastEnd {
+      let answer = preparing
+      preparing = nil
+      answer?(nil)
+    }
+  }
+
+  /// Nothing is shown there.
+  private var isPastEnd: Bool { item.duration.isNumeric && start >= item.duration }
+
+  /// AVPlayer plays what it can of a video, and says nothing about the rest. Sound that it has no name for is not even
+  /// among the tracks.
+  private func findLoss() -> Failure? {
+    let tracks = item.tracks.compactMap(\.assetTrack)
+    let isPictureLost = wish.hasPicture && !tracks.contains { $0.mediaType == .video && $0.isDecodable }
+    let sounds = tracks.filter { $0.mediaType == .audio }
+    let isSoundLost = (wish.hasSound || !sounds.isEmpty) && !sounds.contains(where: \.isDecodable)
+    guard !tracks.isEmpty, isPictureLost || isSoundLost else { return nil }
+
+    return Failure("AVPlayer cannot decode the \(isPictureLost ? "picture" : "sound")", isRefusal: true)
+  }
+
+  /// AVPlayer asks again and again for a file that has gone, and never says so.
+  private func checkFile() {
+    let isStarved = player.timeControlStatus == .waitingToPlayAtSpecifiedRate && item.isPlaybackBufferEmpty
+    if fileWatch.isStuck(isDue: wish.isFile && isStarved, isThere: false) {
+      fail(Failure("Nothing more comes from the server"))
+    }
+  }
+
+  private func checkPicture() {
+    guard let layer, UIApplication.shared.applicationState == .active else {
+      _ = pictureWatch.isStuck(isDue: false, isThere: false)
+      return
+    }
+
+    let isDue: Bool
+    let isThere: Bool
+    if preparing != nil {
+      isThere = layer.isReadyForDisplay
+      isDue = item.loadedTimeRanges.contains { $0.timeRangeValue.duration.seconds >= enoughForPicture }
+    } else {
+      let left = (item.duration - item.currentTime()).seconds
+      isThere = findTracks(.video).contains { $0.currentVideoFrameRate > 0 }
+      hasMoved = hasMoved || isThere
+      isDue = player.timeControlStatus == .playing && (!hasMoved || !(left < longestTail))
+    }
+    if pictureWatch.isStuck(isDue: isDue, isThere: isThere) {
+      fail(Failure("No picture came out of AVPlayer", isRefusal: true))
+    }
+  }
+
+  private func tellSize(_ size: CGSize) {
+    if size.width > 0, size.height > 0 {
+      tell("picture", ["width": Double(size.width), "height": Double(size.height)])
+    }
+  }
+
+  private func tellEnd() {
+    if isWanted, !isEndTold {
+      isEndTold = true
+      tell("ended", [:])
+    }
+  }
+}
+
+extension CMFormatDescription {
+  fileprivate var codec: CMVideoCodecType { CMFormatDescriptionGetMediaSubType(self) }
+
+  /// By the name that Dolby has for it, or by what it adds to a picture for other screens.
+  fileprivate var isDolbyVision: Bool {
+    let atoms =
+      CMFormatDescriptionGetExtension(self, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms)
+      as? [String: Any] ?? [:]
+    return codec == kCMVideoCodecType_DolbyVisionHEVC || ["dvcC", "dvvC"].contains { atoms[$0] != nil }
+  }
+
+  /// Nil for ordinary ones.
+  fileprivate var colours: String? {
+    let kind = CMFormatDescriptionGetExtension(self, extensionKey: kCMFormatDescriptionExtension_TransferFunction)
+    switch kind as? NSString {
+    case kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ: return "pq"
+    case kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG: return "hlg"
+    default: return nil
+    }
+  }
+}

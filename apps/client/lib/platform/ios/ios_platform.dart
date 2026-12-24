@@ -7,16 +7,16 @@ import '../../constants.dart';
 import '../platform.dart';
 import '../shared/apple_clock.dart';
 import '../shared/claiming_player.dart';
-import '../shared/computer_platform.dart';
 import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_controls.dart';
-import '../shared/missing_player.dart';
-import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/video_hole.dart';
+import 'ios_capabilities.dart';
 import 'ios_device.dart';
+import 'ios_player.dart';
 import 'surroundings.dart';
 
 class IosPlatform implements ClientPlatform {
@@ -24,19 +24,34 @@ class IosPlatform implements ClientPlatform {
     required this.store,
     required IosDevice device,
     required IosFacts facts,
+    required IosAbilities abilities,
+    required IosPlayer videos,
     required Surroundings surroundings,
     required HttpClient http,
   }) : _device = device,
        _facts = facts,
+       _abilities = abilities,
+       _videos = videos,
        _surroundings = surroundings,
        _http = http;
 
   /// [http] fetches the pictures.
   static Future<IosPlatform> load(Logger logger, {required HttpClient http}) async {
     final device = IosDevice(logger);
-    final (facts, surroundings) = await (device.describe(), Surroundings.look()).wait;
-    final store = await FileStore.open(Directory(facts.data));
-    return IosPlatform._(store: store, device: device, facts: facts, surroundings: surroundings, http: http);
+    final (facts, abilities, surroundings) = await (
+      device.describe(),
+      IosAbilities.ask(logger),
+      Surroundings.look(),
+    ).wait;
+    return IosPlatform._(
+      store: await FileStore.open(Directory(facts.data)),
+      device: device,
+      facts: facts,
+      abilities: abilities,
+      videos: IosPlayer(logger),
+      surroundings: surroundings,
+      http: http,
+    );
   }
 
   /// A part of what the device has: 85 MB of the 2 GB of the oldest ones, and as much as a computer from 6 GB on. iOS ends
@@ -45,6 +60,8 @@ class IosPlatform implements ClientPlatform {
 
   final IosDevice _device;
   final IosFacts _facts;
+  final IosAbilities _abilities;
+  final IosPlayer _videos;
   final Surroundings _surroundings;
   final HttpClient _http;
 
@@ -62,7 +79,7 @@ class IosPlatform implements ClientPlatform {
 
   /// iOS has other apps go on the moment they may.
   @override
-  final VideoPlayer player = ClaimingPlayer(const MissingPlayer(), DeviceSound(), waitsForRest: true);
+  late final VideoPlayer player = ClaimingPlayer(_videos, DeviceSound(), waitsForRest: true);
 
   @override
   final PlaylistRelay relay = LoopbackRelay();
@@ -103,7 +120,7 @@ class IosPlatform implements ClientPlatform {
   int get pictureMemory => choosePictureMemory(_facts.memory);
 
   @override
-  PlaybackCapabilities get capabilities => mpvCapabilities(ComputerPlatform.withoutPlayer);
+  PlaybackCapabilities get capabilities => _abilities.capabilities;
 
   @override
   PictureStore openPictures(
@@ -130,7 +147,7 @@ class IosPlatform implements ClientPlatform {
   Observable<bool>? get hasSoundOutput => null;
 
   @override
-  Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
+  Widget buildVideo(BuildContext context) => VideoHole(picture: _videos.pictureSize, shape: _videos.shape);
 
   @override
   Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);

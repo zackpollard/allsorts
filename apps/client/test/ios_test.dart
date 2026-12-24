@@ -1,10 +1,10 @@
 import 'dart:io';
 
+import 'package:client/platform/ios/ios_capabilities.dart';
 import 'package:client/platform/ios/ios_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/computer.dart';
 import 'package:client/platform/shared/device_sound.dart';
-import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,11 +70,16 @@ void main() {
           calls.add(call);
           return call.method == 'describe' ? facts : null;
         })
-        ..setMockMethodCallHandler(_surroundings, (_) async => around);
+        ..setMockMethodCallHandler(_surroundings, (_) async => around)
+        ..setMockMethodCallHandler(
+          IosAbilities.channel,
+          (_) async => {'plays': <String>[], 'chips': <String>[], 'hdr': <String>[]},
+        );
       addTearDown(() {
         messenger
           ..setMockMethodCallHandler(Computer.channel, null)
-          ..setMockMethodCallHandler(_surroundings, null);
+          ..setMockMethodCallHandler(_surroundings, null)
+          ..setMockMethodCallHandler(IosAbilities.channel, null);
         home.deleteSync(recursive: true);
       });
     });
@@ -128,10 +133,6 @@ void main() {
         ('keepScreenOn', true),
         ('open', 'https://example.org/'),
       ]);
-    });
-
-    test('says so as long as there is no player', () async {
-      await expectLater((await load()).player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
     });
 
     test('does not close itself, as no app for iOS does', () async {

@@ -6,6 +6,8 @@ final class AppController: UIViewController {
   private let flutter = FlutterViewController()
   private let device: Device
   private let surroundings: Surroundings
+  private let picture = PictureView()
+  private let videos: Videos
   /// They only listen to the app.
   private let helpers: [AnyObject]
 
@@ -13,7 +15,8 @@ final class AppController: UIViewController {
     let messenger = flutter.binaryMessenger
     device = Device(messenger, isComingBack: isComingBack)
     surroundings = Surroundings(messenger)
-    helpers = [Sound(messenger), MediaControls(messenger)]
+    videos = Videos(messenger, picture: picture)
+    helpers = [Abilities(messenger), Sound(messenger), MediaControls(messenger)]
     super.init(nibName: nil, bundle: nil)
   }
 
@@ -24,10 +27,12 @@ final class AppController: UIViewController {
     view.backgroundColor = UIColor(named: "Background")
     flutter.isViewOpaque = false
     flutter.view.backgroundColor = .clear
-    flutter.view.frame = view.bounds
-    flutter.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     addChild(flutter)
-    view.addSubview(flutter.view)
+    for layer in [picture, flutter.view!] {
+      layer.frame = view.bounds
+      layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      view.addSubview(layer)
+    }
     flutter.didMove(toParent: self)
   }
 
