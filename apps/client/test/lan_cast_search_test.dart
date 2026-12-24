@@ -175,6 +175,22 @@ void main() {
     await waitFor(lists, (neighbour) => neighbour.address, ['127.0.77.5']);
   });
 
+  test('has one address for a device that is in the network twice', () async {
+    final cable = await moveIn(PretendedCast('one'));
+    await moveIn(PretendedCast('one', at: ['127.0.77.2']), home: '127.0.77.2');
+    final heard = <List<CastNeighbour>>[];
+    final listening = newSearch().search().listen(heard.add);
+    addTearDown(listening.cancel);
+
+    await Future.doWhile(() async {
+      await Future<void>.delayed(pause);
+      return cable.questions.length < 20;
+    });
+
+    expect(heard, hasLength(2));
+    expect(heard, [isEmpty, hasLength(1)]);
+  });
+
   for (final (name, reachesOne, reachesAll) in [
     ('behind a firewall that lets through only what is said to everybody', false, true),
     ('on a Wi-Fi that loses what is said to everybody', true, false),

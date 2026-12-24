@@ -100,7 +100,10 @@ class CastNotices {
     }
     for (final device in _devices.values) {
       if (addresses[device.place?.host] case final List<InternetAddress> known) {
-        device.addresses[from.type] = _write(_choose(known, from: from), network: network);
+        device.confirm(
+          _write(_choose(known, from: from), network: network),
+          type: from.type,
+        );
       }
     }
   }
@@ -108,6 +111,7 @@ class CastNotices {
   /// A question goes out. Whoever has said nothing for too long is gone.
   void ask() {
     _devices.removeWhere((_, device) {
+      device.unconfirmed.updateAll((_, questions) => questions + 1);
       device.unanswered
         ..updateAll((_, questions) => questions + 1)
         ..removeWhere((_, questions) => questions > _patience);
@@ -118,7 +122,9 @@ class CastNotices {
   /// This computer has left a network, and perhaps everybody in it: whoever does not answer the next question is gone.
   void doubt() {
     for (final device in _devices.values) {
-      device.unanswered.updateAll((_, _) => _patience - 1);
+      for (final questions in [device.unanswered, device.unconfirmed]) {
+        questions.updateAll((_, _) => _patience - 1);
+      }
     }
   }
 
@@ -144,6 +150,21 @@ class _Device {
 
   /// By the kind of question that they came for.
   final addresses = <InternetAddressType, String>{};
+
+  /// How many questions of each kind have gone out since the address of that kind was last heard.
+  final unconfirmed = <InternetAddressType, int>{};
+
+  /// One that is in the network twice, by cable and by Wi-Fi, answers from both sides, each time with another address. It keeps
+  /// the first for as long as that is heard.
+  void confirm(String address, {required InternetAddressType type}) {
+    final questions = unconfirmed[type];
+    if (addresses[type] != address && questions != null && questions <= CastNotices._patience) {
+      return;
+    }
+
+    addresses[type] = address;
+    unconfirmed[type] = 0;
+  }
 
   /// Over the older kind where it answers that too, because that one reaches a server at home as well.
   CastNeighbour? describe() {

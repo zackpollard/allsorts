@@ -53,16 +53,61 @@ void main() {
       expect(names(), ['one']);
     });
 
-    test('hears of a new name and a new address by themselves', () {
+    test('hears of a new name by itself', () {
       final cast = newCast('one');
       hear(cast.notice);
 
       cast.name = 'Bedroom';
       hear(writeAnswer([cast.texts]));
-      cast.addresses = ['192.168.1.99'];
-      hear(writeAnswer(cast.whereabouts), from: '192.168.1.99');
 
-      expect((names().single, address()), ('Bedroom', '192.168.1.99'));
+      expect(names(), ['Bedroom']);
+    });
+
+    group('of one that answers from two places keeps the first', () {
+      const cable = '192.168.1.20', wifi = '192.168.1.21';
+      final atCable = newCast('one', at: [cable]), atWifi = newCast('one', at: [wifi]);
+
+      test('for as long as that is heard now and then, whichever is quicker', () {
+        hear(atCable.notice, from: cable);
+
+        for (var round = 0; round < 10; round++) {
+          for (var question = 0; question < 3; question++) {
+            sut.ask();
+            hear(atWifi.notice, from: wifi);
+            expect(address(), cable);
+          }
+          hear(atCable.notice, from: cable);
+          expect(address(), cable);
+        }
+      });
+
+      test('until it is not heard any more, and then stays with the other', () {
+        hear(atCable.notice, from: cable);
+        for (var question = 0; question < 4; question++) {
+          sut.ask();
+          expect(address(), cable);
+          hear(atWifi.notice, from: wifi);
+        }
+        expect(address(), wifi);
+
+        sut.ask();
+        hear(atCable.notice, from: cable);
+        expect(address(), wifi);
+      });
+
+      test('until the next question after this computer has left a network', () {
+        hear(atCable.notice, from: cable);
+
+        sut
+          ..doubt()
+          ..ask();
+        hear(atWifi.notice, from: wifi);
+        expect(address(), cable);
+        sut.ask();
+        hear(atWifi.notice, from: wifi);
+
+        expect(address(), wifi);
+      });
     });
 
     test('forgets who says goodbye, and nobody else', () {
