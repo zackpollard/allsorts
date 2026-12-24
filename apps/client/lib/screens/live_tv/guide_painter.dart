@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/room.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
@@ -73,7 +74,6 @@ abstract final class GuideMetrics {
 
   static const rowHeight = 56.0;
   static const headerHeight = 30.0;
-  static const channelWidth = 190.0;
   static const gap = 4.0;
   static const _inset = 10.0;
 
@@ -86,6 +86,31 @@ abstract final class GuideMetrics {
     final name = texts._get(_usualName, _Ink.name, double.infinity).width;
     return guideStep * max(1, width ~/ (name + 2 * _inset + gap));
   }
+}
+
+/// What goes by the room of the page. All the rest is the same everywhere.
+@immutable
+class GuideForm {
+  const GuideForm._({required this.channelWidth, required this.halfHour, required this.isStacked});
+
+  /// A guide that [isTouched] is pulled along, and has no need of whole half hours.
+  factory GuideForm.on(Room room, {required bool isTouched}) => switch (room) {
+    Room(isLow: true) => const GuideForm._(channelWidth: _stacked, halfHour: 140, isStacked: true),
+    Room(isNarrow: true) => const GuideForm._(channelWidth: _stacked, halfHour: 128, isStacked: true),
+    Room(isWide: false) when isTouched => const GuideForm._(channelWidth: _usual, halfHour: 150, isStacked: false),
+    _ => const GuideForm._(channelWidth: _usual, halfHour: null, isStacked: false),
+  };
+
+  static const _usual = 190.0;
+  static const _stacked = 76.0;
+
+  final double channelWidth;
+
+  /// How wide half an hour is. Null where as many whole ones as fit share the room.
+  final double? halfHour;
+
+  /// Whether the number of a channel stands below its logo.
+  final bool isStacked;
 }
 
 enum _Ink { name, over, focused, detail, focusedDetail, badge, focusedBadge, empty, time, day }

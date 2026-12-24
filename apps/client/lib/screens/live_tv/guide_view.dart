@@ -73,6 +73,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   final _bar = FocusNode();
   final _gridKey = GlobalKey();
   GuideTexts? _texts;
+  late GuideForm _form;
   late final GuideViewport _view = GuideViewport(_resting);
   late final ValueNotifier<GuideMark> _mark = ValueNotifier(_findMark());
   late GuideScene _scene;
@@ -137,6 +138,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       DefaultTextStyle.of(context).style,
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: GuideMetrics.mostGrowth),
     );
+    _form = GuideForm.on(Room.of(context), isTouched: _platform.atHand.value.touch);
     _rowsBelow = WithinEdges.lowerOf(context) / GuideMetrics.rowHeight;
     // How much fits goes by the texts and the edge too.
     _size = null;
@@ -299,7 +301,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   }
 
   /// How much time one unit of the page is, in milliseconds.
-  double get _perUnit => _cursor.span.inMilliseconds / (_size!.width - GuideMetrics.channelWidth);
+  double get _perUnit => _cursor.span.inMilliseconds / (_size!.width - _form.channelWidth);
 
   /// Goes to what is at [place], from the first channel in view on. Returns false where there is nothing.
   bool _pointAt(Offset place, {bool isClick = false}) {
@@ -308,7 +310,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       return false;
     }
 
-    final along = place.dx - GuideMetrics.channelWidth;
+    final along = place.dx - _form.channelWidth;
     _cursor.point(row, time: along < 0 ? null : _timeAt(_view.rest.time + along * _perUnit));
     if (!_grid.hasPrimaryFocus && (isClick || DeskText.inUse == null)) {
       _grid.requestFocus();
@@ -647,11 +649,14 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
 
   Widget _gridWithHours() => Padding(
     // So that the numbers stand below the title.
-    padding: EdgeInsets.only(left: Room.sidesOf(context, inset: _ChannelCell.inset).left),
+    padding: EdgeInsets.only(left: Room.sidesOf(context, inset: _form.isStacked ? 0 : _ChannelCell.inset).left),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: GuideMetrics.headerHeight, child: _hours()),
+        SizedBox(
+          height: GuideMetrics.headerHeight,
+          child: _hours(hasArrows: _hasMouse && !Hands.areFingers(context)),
+        ),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -666,7 +671,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(width: GuideMetrics.channelWidth, child: _channelColumn()),
+                    SizedBox(width: _form.channelWidth, child: _channelColumn()),
                     Expanded(child: RepaintBoundary(child: _programmes())),
                   ],
                 ),
@@ -678,26 +683,28 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     ),
   );
 
-  Widget _hours() => Row(
+  Widget _day() => ObservePart(
+    _mark,
+    pick: (mark) => describeDay(mark.start.toLocal(), today: _liveTv.now()),
+    builder: (_, day) => Text(
+      day,
+      style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
+  /// Fingers pull the guide, and have no use for arrows.
+  Widget _hours({required bool hasArrows}) => Row(
     children: [
       Container(
-        width: GuideMetrics.channelWidth,
+        width: _form.channelWidth,
         padding: const EdgeInsets.only(left: _ChannelCell.inset),
         child: Row(
           children: [
-            Expanded(
-              child: ObservePart(
-                _mark,
-                pick: (mark) => describeDay(mark.start.toLocal(), today: _liveTv.now()),
-                builder: (_, day) => Text(
-                  day,
-                  style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            if (_hasMouse) _arrow(isLater: false),
+            // Where the buttons are right above, one of them says it.
+            Expanded(child: Room.of(context).isAmple ? _day() : const SizedBox()),
+            if (hasArrows) _arrow(isLater: false),
           ],
         ),
       ),
@@ -717,7 +724,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
                 ),
               ),
             ),
-            if (_hasMouse) Align(alignment: Alignment.centerRight, child: _arrow(isLater: true)),
+            if (hasArrows) Align(alignment: Alignment.centerRight, child: _arrow(isLater: true)),
           ],
         ),
       ),
@@ -766,9 +773,14 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
         return;
       }
 
-      // Across the room it is always the same, for the TVs that this was made for.
-      final span = _platform.isNear ? GuideMetrics.spanFor(size.width - GuideMetrics.channelWidth, _texts!) : guideSpan;
-      final boxes = size.height ~/ GuideMetrics.rowHeight * (span.inMinutes ~/ guideStep.inMinutes);
+      final width = size.width - _form.channelWidth;
+      final span = switch (_form.halfHour) {
+        final double halfHour => guideStep * (width / halfHour),
+        null when _platform.isNear => GuideMetrics.spanFor(width, _texts!),
+        // Across the room it is always the same, for the TVs that this was made for.
+        null => guideSpan,
+      };
+      final boxes = size.height ~/ GuideMetrics.rowHeight * (span.inMinutes / guideStep.inMinutes).ceil();
       _texts!.most = max(GuideTexts.least, _textsPerBox * boxes);
       _cursor.fit(rows: size.height / GuideMetrics.rowHeight - _rowsBelow, span: span);
       _arrange();
@@ -802,13 +814,19 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   );
 
   Widget _channelCell(BaseItemDto? channel, {required bool isFocused, required bool isCurrent}) => Kept(
-    looks: (channel, isFocused, isCurrent),
-    builder: () => _ChannelCell(channel: channel, isFocused: isFocused, isCurrent: isCurrent),
+    looks: (channel, isFocused, isCurrent, _form.isStacked),
+    builder: () =>
+        _ChannelCell(channel: channel, isFocused: isFocused, isCurrent: isCurrent, isStacked: _form.isStacked),
   );
 }
 
 class _ChannelCell extends StatelessWidget {
-  const _ChannelCell({required this.channel, required this.isFocused, required this.isCurrent});
+  const _ChannelCell({
+    required this.channel,
+    required this.isFocused,
+    required this.isCurrent,
+    required this.isStacked,
+  });
 
   static const inset = 13.0;
   static const _border = 3.0;
@@ -819,12 +837,15 @@ class _ChannelCell extends StatelessWidget {
   /// The remote is somewhere in this row.
   final bool isCurrent;
 
+  /// See [GuideForm.isStacked].
+  final bool isStacked;
+
   @override
   Widget build(BuildContext context) {
     final channel = this.channel;
     final color = isCurrent ? Palette.text : Palette.textMuted;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: inset - _border),
+      padding: EdgeInsets.symmetric(horizontal: isStacked ? 0 : inset - _border),
       decoration: BoxDecoration(
         color: isFocused ? Palette.surfaceRaised : Palette.background,
         borderRadius: BorderRadius.circular(6),
@@ -832,6 +853,8 @@ class _ChannelCell extends StatelessWidget {
       ),
       child: channel == null
           ? null
+          : isStacked
+          ? _stack(channel, color)
           : Row(
               spacing: 10,
               children: [
@@ -859,4 +882,28 @@ class _ChannelCell extends StatelessWidget {
             ),
     );
   }
+
+  /// Its texts grow as little as those in the boxes beside it.
+  Widget _stack(BaseItemDto channel, Color color) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: GuideMetrics.mostGrowth,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ChannelLogo(
+          logo: channel.channelLogo,
+          name: channel.name ?? '',
+          size: const Size(64, 28),
+          style: TextStyles.small.copyWith(fontSize: 11, height: 1.2, color: color),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 4,
+          children: [
+            Text(channel.channelNumber ?? '', style: TextStyles.small.copyWith(fontSize: 13, color: color)),
+            if (channel.isFavorite) const Icon(AppIcons.favorite, size: 10, color: Palette.textMuted),
+          ],
+        ),
+      ],
+    ),
+  );
 }
