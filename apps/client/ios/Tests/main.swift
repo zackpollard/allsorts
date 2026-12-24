@@ -73,10 +73,10 @@ private func testWatch() {
 }
 
 #if canImport(dnssd)
-  /// What the search says until it has said this much, or some time has passed.
-  private func listen(for count: Int, to reports: () -> [ServiceSearch.Report]) {
+  /// Until the search has said this last, or some time has passed. On the way there it says what it knows by then.
+  private func listen(for report: ServiceSearch.Report, to reports: () -> [ServiceSearch.Report]) {
     let end = Date(timeIntervalSinceNow: 5)
-    while reports().count < count, Date() < end {
+    while reports().last != report, Date() < end {
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
     }
   }
@@ -86,7 +86,7 @@ private func testWatch() {
     let kind = "_allsorts-test._tcp"
     var reports: [ServiceSearch.Report] = []
     var sut: ServiceSearch? = ServiceSearch(for: kind, in: onlyHere, isAppInUse: { true }) { reports.append($0) }
-    listen(for: 1) { reports }
+    listen(for: .there([])) { reports }
     expect("a search says that it has begun", reports, [.there([])])
 
     var line: DNSServiceRef?
@@ -103,12 +103,12 @@ private func testWatch() {
     DNSServiceRegister(
       &service, 0, onlyHere, "One · two", kind, nil, "allsorts-test.local.", UInt16(8009).bigEndian,
       UInt16(texts.count), texts, nil, nil)
-    listen(for: 2) { reports }
     let offer = Offer(addresses: ["192.0.2.7"], port: 8009, texts: ["id": "1", "fn": "Ki=tch", "rs": ""])
+    listen(for: .there([offer])) { reports }
     expect("it finds who is there, and says where and what it is", reports.last, .there([offer]))
 
     DNSServiceRefDeallocate(service)
-    listen(for: reports.count + 1) { reports }
+    listen(for: .there([])) { reports }
     expect("whoever leaves is gone", reports.last, .there([]))
 
     let count = reports.count
