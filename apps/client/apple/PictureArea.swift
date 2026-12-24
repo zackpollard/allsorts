@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(CoreGraphics)
+  import CoreGraphics
+#endif
+
 /// Where a picture goes in a [room] of so many points, each of them [scale] points of the screen wide, centred. In points
 /// of the screen: it ends on whole ones, never short of the hole that the app leaves for it. The same as `pictureArea` in
 /// `lib/picture_area.dart`, so that a window, or a device that is turned, and the video there change in one go. Until the
