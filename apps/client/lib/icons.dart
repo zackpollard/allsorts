@@ -113,6 +113,7 @@ abstract final class AppIcons {
   static const back = IconData(0xe092, fontFamily: _family, matchTextDirection: true);
   static const onward = IconData(0xe15f, fontFamily: _family, matchTextDirection: true);
   static const download = IconData(0xe201, fontFamily: _family);
+  static const grip = IconData(0xe206, fontFamily: _family);
   static const arrowUp = IconData(0xe356, fontFamily: _family);
   static const arrowDown = IconData(0xe353, fontFamily: _family);
   static const arrowLeft = IconData(0xe354, fontFamily: _family);

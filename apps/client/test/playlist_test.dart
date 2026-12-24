@@ -1,10 +1,15 @@
 import 'dart:async';
 
 import 'package:client/components/row_list.dart';
+import 'package:client/components/row_pull.dart';
 import 'package:client/screens/details/playlist_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/title_sheet.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -357,4 +362,163 @@ void main() {
     ]);
     await ctx.finish();
   });
+
+  group('on a phone', () {
+    Future<TestContext> onPhone(
+      WidgetTester tester, {
+      int films = 5,
+      bool canEdit = true,
+      Map<String, Object?> answers = const {},
+    }) async {
+      final order = [for (var i = 1; i <= films; i++) i];
+      final ctx = TestContext(tester, {
+        'GET /Items/list': _playlist,
+        'GET /Playlists/list/Items': (ApiRequest request) {
+          final start = int.parse(request.uri.queryParameters['startIndex'] ?? '0');
+          return newPage([for (final film in order.skip(start)) newFilm(film)], total: films);
+        },
+        if (canEdit) ...{
+          'GET /Playlists/list/Users/u1': const {'UserId': 'u1', 'CanEdit': true},
+          'GET /Playlists/list/Users': const <Object?>[],
+          'GET /Playlists/list': {
+            'OpenAccess': false,
+            'Shares': const <Object?>[],
+            'ItemIds': [for (final film in order) 'm$film'],
+          },
+        },
+        ...answers,
+      });
+      await ctx.start(phone: const Size(390, 844), edges: const EdgeInsets.only(top: 47, bottom: 34));
+      ctx.services.hands!.useFinger();
+      openItem(tester.element(find.byType(HomeShell)), const BaseItemDto(_playlist));
+      await ctx.settle();
+      await ctx.fingers.pull(const Offset(100, 700), const Offset(100, 400));
+      await ctx.settle();
+      return ctx;
+    }
+
+    Offset gripOf(WidgetTester tester, String title) =>
+        tester.getCenter(find.descendant(of: _lineOf(title), matching: find.byType(RowGrip)));
+
+    List<String> moves(TestContext ctx) => [
+      for (final request in ctx.server.requests)
+        if (request.uri.path.contains('/Move/')) request.uri.path,
+    ];
+
+    testWidgets('a title is pulled to another place by its grip, and lies under the finger on the way', (tester) async {
+      final moved = Completer<Object?>();
+      final ctx = await onPhone(tester, answers: {'POST /Playlists/list/Items/m2/Move/3': moved});
+      final from = gripOf(tester, 'Film 2');
+      final to = gripOf(tester, 'Film 4');
+      final offset = tester.getTopLeft(find.text('Film 1')).dy;
+
+      await ctx.fingers.pull(
+        from,
+        to,
+        meanwhile: () async {
+          final lifted = tester.widgetList<PictureRow>(find.byType(PictureRow)).singleWhere((row) => row.isLifted);
+          expect(lifted.title, 'Film 2');
+          expect(tester.getCenter(find.text('Film 2')).dy, moreOrLessEquals(to.dy, epsilon: 30));
+          expect(find.text('Up and down to move it, then choose it again to put it there'), findsNothing);
+          expect(moves(ctx), isEmpty);
+        },
+      );
+      await tester.pump();
+      expect(_inOrder(tester), ['Film 1', 'Film 3', 'Film 4', 'Film 2', 'Film 5']);
+      moved.complete(204);
+      await ctx.settle();
+
+      expect(moves(ctx), ['/Playlists/list/Items/m2/Move/3']);
+      expect(tester.getTopLeft(find.text('Film 1')).dy, offset, reason: 'the list stays where it is');
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('a grip that is only touched moves nothing', (tester) async {
+      final ctx = await onPhone(tester);
+
+      await ctx.fingers.tap(gripOf(tester, 'Film 2'));
+      await ctx.settle();
+      await ctx.fingers.hold(gripOf(tester, 'Film 2'));
+      await ctx.settle();
+
+      expect(moves(ctx), isEmpty);
+      expect(find.byType(TitleSheet), findsNothing);
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(_rows(tester).where((row) => row.isLifted), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('a long list goes on under a finger at its edge', (tester) async {
+      final ctx = await onPhone(tester, films: 60);
+      final from = gripOf(tester, 'Film 2');
+
+      await ctx.fingers.pull(
+        from,
+        Offset(from.dx, 800),
+        meanwhile: () async {
+          await ctx.settle(const Duration(seconds: 3));
+          final lifted = tester.widgetList<PictureRow>(find.byType(PictureRow)).singleWhere((row) => row.isLifted);
+          expect(lifted.title, 'Film 2');
+          expect(find.text('Film 1'), findsNothing);
+        },
+      );
+      await ctx.settle();
+
+      expect(int.parse(moves(ctx).single.split('/').last), greaterThan(12));
+      await ctx.finish();
+    });
+
+    testWidgets('it goes back when the server refuses', (tester) async {
+      final ctx = await onPhone(tester, answers: {'POST /Playlists/list/Items/m2/Move/2': 403});
+
+      await ctx.fingers.pull(gripOf(tester, 'Film 2'), gripOf(tester, 'Film 3'));
+      await ctx.settle();
+
+      expect(_inOrder(tester).take(3), ['Film 1', 'Film 2', 'Film 3']);
+      await ctx.finish();
+    });
+
+    testWidgets('it goes with two taps for whoever cannot pull', (tester) async {
+      final ctx = await onPhone(tester, answers: {'POST /Playlists/list/Items/m2/Move/3': 204});
+      await ctx.fingers.hold(tester.getCenter(find.text('Film 2')));
+      await ctx.settle();
+      await ctx.fingers.tap(tester.getCenter(find.text('Move')));
+      await ctx.settle();
+      expect(find.text('Choose the place where it should go'), findsOneWidget);
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Film 4')));
+      await ctx.settle();
+
+      expect(moves(ctx), ['/Playlists/list/Items/m2/Move/3']);
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('there are no grips for someone who may only see it', (tester) async {
+      final ctx = await onPhone(tester, canEdit: false);
+
+      expect(find.text('Film 2'), findsOneWidget);
+      expect(find.byType(RowGrip), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('there are no grips without fingers', (tester) async {
+    final ctx = await _open(tester);
+
+    expect(find.byType(RowGrip), findsNothing);
+    await ctx.finish();
+  });
 }
+
+/// The row with that title and its grip.
+Finder _lineOf(String title) => find.ancestor(of: find.text(title), matching: find.byType(Row)).last;
+
+/// The titles as they stand below each other.
+List<String> _inOrder(WidgetTester tester) => [
+  for (final row in find.byType(PictureRow).evaluate().toList()..sort((a, b) => _topOf(a).compareTo(_topOf(b))))
+    (row.widget as PictureRow).title,
+];
+
+double _topOf(Element row) => (row.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;

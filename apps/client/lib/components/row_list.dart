@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
@@ -12,6 +13,7 @@ import 'play_picture.dart';
 import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
+import 'row_pull.dart';
 
 /// Has the [RowList] in it begin with a [head] that scrolls away with the rows. The remote goes there by itself, and the
 /// list stays at its top until someone is on its rows.
@@ -42,6 +44,7 @@ class RowList extends StatefulWidget {
     this.onPlay,
     this.isAutofocused = false,
     this.top,
+    this.pull,
   });
 
   final int count;
@@ -64,16 +67,23 @@ class RowList extends StatefulWidget {
   /// Room above the first row. As above the title of a page, unless told otherwise. A [ListHead] has its own.
   final double? top;
 
+  /// Where there are fingers, rows have a grip with it.
+  final RowPull? pull;
+
   @override
   State<RowList> createState() => _RowListState();
 }
 
-class _RowListState extends State<RowList> {
+class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
   late final _scroll = HighlightScroll(_offsetIn, extentOf: () => _extent, onHand: Hands.follow(context, _stayInSight));
+  PulledRow? _pulledRow;
   bool _hasFocus = false;
   late Room _room;
   late double _growth;
   Widget? _head;
+
+  /// Whether rows can be pulled by hand.
+  bool _hasGrips = false;
   final _headNode = FocusNode(canRequestFocus: false, skipTraversal: true);
 
   /// Of what the list begins with, once that was laid out.
@@ -81,6 +91,19 @@ class _RowListState extends State<RowList> {
 
   /// The row that the mouse brought the highlight to. The list stays where it is for that.
   int? _pointed;
+
+  PulledRow get _pulled => _pulledRow ??= PulledRow(
+    vsync: this,
+    pullOf: () => widget.pull,
+    boxOf: () =>
+        (box: context.findRenderObject()! as RenderBox, height: _scroll.position.viewportDimension - _scroll.lower),
+    topOf: (index) => _top + index * _extent - _scroll.offset,
+    onChange: () => setState(() {}),
+    onMove: _pullTo,
+    scrollBy: _scrollBy,
+  );
+
+  bool get _isPulling => _pulledRow?.top != null;
 
   double get _top => _head == null ? widget.top ?? _room.titleTop : _headHeight;
 
@@ -93,6 +116,7 @@ class _RowListState extends State<RowList> {
     _growth = RoomText.growthOf(context);
     _head = ListHead.of(context);
     _scroll.lower = WithinEdges.lowerOf(context);
+    _hasGrips = ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
   }
 
   @override
@@ -107,6 +131,7 @@ class _RowListState extends State<RowList> {
 
   @override
   void dispose() {
+    _pulledRow?.dispose();
     _headNode.dispose();
     _scroll.dispose();
     super.dispose();
@@ -143,6 +168,17 @@ class _RowListState extends State<RowList> {
       widget.onMove(index);
     }
   }
+
+  /// Whichever row the pulled one lies on most gives way to it.
+  void _pullTo(double top) {
+    final place = ((top + _scroll.offset - _top) / _extent).round().clamp(0, widget.count - 1);
+    if (place != widget.index) {
+      _highlight(place, isPointed: true);
+    }
+  }
+
+  void _scrollBy(double distance) =>
+      _scroll.jumpTo((_scroll.offset + distance).clamp(0, _scroll.position.maxScrollExtent));
 
   void _stayInSight() {
     _highlight(
@@ -190,7 +226,7 @@ class _RowListState extends State<RowList> {
       onHold: widget.onHold == null || widget.count == 0 ? null : () => widget.onHold!(widget.index),
       onFocusChange: _onFocusChange,
       child: RowWidth(
-        child: switch (_head) {
+        child: _withPulled(switch (_head) {
           null => ListView.builder(
             controller: _scroll,
             padding: EdgeInsets.only(top: _top, bottom: bottom),
@@ -224,19 +260,54 @@ class _RowListState extends State<RowList> {
               ),
             ],
           ),
-        },
+        }),
       ),
     );
   }
 
+  /// The row under the finger lies on the others.
+  Widget _withPulled(Widget list) => widget.pull == null
+      ? list
+      : Stack(
+          children: [
+            list,
+            if (_isPulling)
+              ListenableBuilder(
+                listenable: _pulled,
+                builder: (_, row) => Positioned(top: _pulled.top ?? 0, left: 0, right: 0, height: _extent, child: row!),
+                child: IgnorePointer(child: _buildLine(context, widget.index, isFocused: true)),
+              ),
+          ],
+        );
+
   Widget _buildRow(BuildContext context, int index) {
+    if (_isPulling && index == widget.index) {
+      return const SizedBox();
+    }
+
     final isFocused = _hasFocus && index == widget.index;
     return Pressable(
       onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
       onPress: () => widget.onSelect(index),
       onHold: widget.onHold == null ? null : () => widget.onHold!(index),
-      child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
+      child: _buildLine(context, index, isFocused: isFocused),
     );
+  }
+
+  Widget _buildLine(BuildContext context, int index, {required bool isFocused}) {
+    final row = widget.builder(context, index, isFocused: isFocused);
+    if (row == null) {
+      return EmptyRow(isFocused: isFocused);
+    }
+
+    return widget.pull != null && _hasGrips
+        ? Row(
+            children: [
+              Expanded(child: row),
+              RowGrip(row: _pulled, index: index),
+            ],
+          )
+        : row;
   }
 }
 

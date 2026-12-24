@@ -544,6 +544,7 @@
   "more_seasons_other": "{count} more seasons",
   "move": "Move",
   "move_help": "Up and down to move it, then choose it again to put it there",
+  "move_help_fingers": "Choose the place where it should go",
   "move_help_on_computer": "Up and down to move it, Enter to put it there",
   "move_help_on_tv": "Up and down to move it, OK to put it there",
   "move_to_end": "Move to the end",

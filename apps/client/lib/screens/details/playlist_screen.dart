@@ -11,10 +11,12 @@ import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
+import '../../components/row_pull.dart';
 import '../../components/split_page.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -101,6 +103,9 @@ class _PlaylistViewState extends State<_PlaylistView> {
   int _index = 0;
   _Move? _move;
 
+  /// Whether a finger has it by its grip.
+  bool _isPulled = false;
+
   /// Set while the server moves an entry. Until then the list only looks as if that were done.
   Completer<void>? _placing;
 
@@ -129,6 +134,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
 
   void _endMove() {
     _move = null;
+    _isPulled = false;
     _placing?.complete();
     _placing = null;
   }
@@ -185,10 +191,27 @@ class _PlaylistViewState extends State<_PlaylistView> {
 
   Size get _pictureSize => PictureRow.fitPicture(context, _isMusic ? _square : _wide);
 
+  String get _moveHelp => t(Hands.areFingers(context) ? 'move_help_fingers' : 'move_help');
+
   void _cancelMove() => setState(() {
     _index = _move?.from ?? _index;
     _endMove();
   });
+
+  /// For a finger, which goes on moving it.
+  bool _liftAt(int index) {
+    if (_move != null || widget.entries[index] == null) {
+      return false;
+    }
+
+    widget.onHighlight(index);
+    setState(() {
+      _index = index;
+      _move = (from: index, to: index, isDropped: false);
+      _isPulled = true;
+    });
+    return true;
+  }
 
   Future<void> _drop() {
     final (:from, :to, isDropped: _) = _move!;
@@ -379,6 +402,9 @@ class _PlaylistViewState extends State<_PlaylistView> {
       onSelect: _onSelect,
       onHold: _isMoving ? null : _onHold,
       onPlay: _onPlayKey,
+      pull: widget.access.canEdit && _total > 1
+          ? RowPull(onLift: _liftAt, onDrop: () => _isMoving ? unawaited(_drop()) : null, onCancel: _cancelMove)
+          : null,
       builder: (context, index, {required isFocused}) {
         unawaited(widget.entries.ensure(_sourceOf(index)));
         return _row(_entryAt(index), isFocused: isFocused, isLifted: _isMoving && index == _move!.to);
@@ -410,7 +436,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
       picture: ItemPicture(item: entry, artwork: _isMusic ? entry.poster : entry.wide, width: size.width),
       pictureSize: size,
       title: title,
-      detail: isLifted ? t('move_help') : [?detail, if (isTight) ?length].join(' · '),
+      detail: isLifted && !_isPulled ? _moveHelp : [?detail, if (isTight) ?length].join(' · '),
       trailing: isTight ? null : length,
       isFocused: isFocused,
       isLifted: isLifted,
