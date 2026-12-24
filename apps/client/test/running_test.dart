@@ -295,6 +295,39 @@ void main() {
       await ctx.finish();
     });
 
+    for (final (goesOn, isKept) in [
+      (WhileHidden.nothing, false),
+      (WhileHidden.music, false),
+      (WhileHidden.everything, true),
+    ]) {
+      testWidgets('pictures ${isKept ? 'stay' : 'make room'} where ${goesOn.name} goes on', (tester) async {
+        final ctx = TestContext(tester, {
+          'GET /Items/Latest': [
+            newFilm(
+              1,
+              extra: {
+                'ImageTags': {'Primary': 'poster'},
+              },
+            ),
+          ],
+        })..platform.whileHidden = goesOn;
+        ctx.servePictures();
+        await ctx.start();
+        await ctx.settlePictures();
+        final cache = PaintingBinding.instance.imageCache;
+        final shown = cache.liveImageCount;
+        expect(cache.currentSizeBytes, isPositive);
+        expect(shown, isPositive);
+
+        hideApp(tester);
+
+        expect(cache.currentSizeBytes, isKept ? isPositive : 0);
+        expect(cache.liveImageCount, shown);
+        showApp(tester);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('nothing begins while the device sleeps, and music does once it is awake', (tester) async {
       final sleep = FakeSleep();
       final ctx = await given(tester, sleep: sleep);
