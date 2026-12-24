@@ -200,6 +200,9 @@ class QueuePlayer {
   Completer<bool>? _hidden;
   DateTime? _hiddenAt;
 
+  /// When someone last saw the app, whatever has gone on or begun since. Null while someone does.
+  DateTime? _seenUntil;
+
   /// Whether going out of sight cut the music off.
   bool _isMusicCut = false;
   int _brokenSongs = 0;
@@ -238,6 +241,7 @@ class QueuePlayer {
 
   int ask() {
     sleep.forgetPast();
+    _endVisit();
     return ++asked.value;
   }
 
@@ -816,8 +820,20 @@ class QueuePlayer {
     return stop();
   }
 
+  /// Nobody sees the app any longer. What plays may go on.
+  void leave() => _seenUntil ??= _now();
+
+  /// After a long time it is as if the app had started again, for whoever comes back and for whoever asks for something
+  /// from elsewhere. What was left halfway still goes on as it was.
+  void _endVisit() {
+    if (_seenUntil case final DateTime left when isIdle && _now().difference(left) >= visitLimit) {
+      isUnnoted.value = false;
+    }
+  }
+
   /// The TV takes the player away from hidden apps, so give it back in good order.
   Future<void> suspend() async {
+    leave();
     if (_hidden == null) {
       _hidden = Completer();
       _hiddenAt = _now();
@@ -829,16 +845,16 @@ class QueuePlayer {
     }
   }
 
-  void resume() {
+  /// The app has the player back: someone sees it again, or only music goes on.
+  void resume({bool isSeen = true}) {
     // The TV may have stopped our clock as well, so the time away is not on it.
     _countedAt = _now();
+    if (isSeen) {
+      _endVisit();
+      _seenUntil = null;
+    }
     if (_hidden case final Completer<bool> hidden) {
-      final away = _now().difference(_hiddenAt!);
-      final isSoon = away < musicReturnLimit;
-      // For most people this is the app starting again. What they left halfway still goes on as it was.
-      if (isIdle && away >= visitLimit) {
-        isUnnoted.value = false;
-      }
+      final isSoon = _now().difference(_hiddenAt!) < musicReturnLimit;
       _hidden = null;
       hidden.complete(isSoon);
       if (_isMusicCut && isSoon) {

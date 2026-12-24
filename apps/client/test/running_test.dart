@@ -320,6 +320,50 @@ void main() {
       await ctx.finish();
     });
 
+    Future<void> stopMusic(TestContext ctx) async {
+      unawaited(ctx.session.entrance.press(const ControlPress(ControlButton.stop)));
+      await ctx.settle();
+    }
+
+    for (final (goesOn, isOver) in [
+      (WhileHidden.nothing, true),
+      (WhileHidden.music, true),
+      (WhileHidden.everything, false),
+    ]) {
+      testWidgets('watching without a note ${isOver ? 'ends' : 'goes on'} after music, where ${goesOn.name} goes on', (
+        tester,
+      ) async {
+        final ctx = await given(tester, goesOn: goesOn);
+        await ask(ctx, ['s1']);
+        ctx.session.player.isUnnoted.value = true;
+
+        hideApp(tester);
+        await ctx.settle(visitLimit);
+        await stopMusic(ctx);
+        expect(ctx.session.player.isUnnoted.value, isTrue);
+        showApp(tester);
+
+        expect(ctx.session.player.isUnnoted.value, !isOver);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('watching without a note ends after a long time, whatever played in between', (tester) async {
+      final ctx = await given(tester);
+      ctx.session.player.isUnnoted.value = true;
+      hideApp(tester);
+      await ctx.settle(visitLimit ~/ 2);
+      await ask(ctx, ['s1']);
+      await stopMusic(ctx);
+      expect(ctx.session.player.isUnnoted.value, isTrue);
+
+      await ctx.settle(visitLimit ~/ 2);
+      showApp(tester);
+
+      expect(ctx.session.player.isUnnoted.value, isFalse);
+      await ctx.finish();
+    });
+
     for (final (goesOn, isKept) in [
       (WhileHidden.nothing, false),
       (WhileHidden.music, false),

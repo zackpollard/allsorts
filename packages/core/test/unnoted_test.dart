@@ -286,5 +286,87 @@ void main() {
         expect(ctx.sut.isUnnoted.value, !isOver);
       });
     }
+
+    group('while music may go on out of sight', () {
+      final others = [BaseItemDto(newItem('e2'))];
+
+      /// Someone puts the app away with a title still open.
+      Future<TestContext> leave() async {
+        final ctx = await play(isUnnoted: true);
+        ctx.sut.leave();
+        return ctx;
+      }
+
+      test('is over when what went on has ended by the time someone is back', () async {
+        final ctx = await leave();
+        ctx.now = ctx.now.add(visitLimit);
+        await ctx.sut.stop();
+        expect(ctx.sut.isUnnoted.value, isTrue);
+
+        ctx.sut.resume();
+
+        expect(ctx.sut.isUnnoted.value, isFalse);
+      });
+
+      test('goes on when that still plays', () async {
+        final ctx = await leave();
+        ctx.now = ctx.now.add(visitLimit);
+
+        ctx.sut.resume();
+
+        expect(ctx.sut.isUnnoted.value, isTrue);
+      });
+
+      test('counts all the time away, also around something else that was asked for', () async {
+        final ctx = await leave();
+        await ctx.sut.stop();
+        await ctx.sut.suspend();
+        ctx.now = ctx.now.add(visitLimit - _minute);
+        final starting = ctx.sut.playAll(others);
+        ctx.sut.resume(isSeen: false);
+        await starting;
+        await ctx.sut.stop();
+        expect(ctx.sut.isUnnoted.value, isTrue);
+
+        ctx.now = ctx.now.add(_minute);
+        ctx.sut.resume();
+
+        expect(ctx.sut.isUnnoted.value, isFalse);
+      });
+
+      test('is over for what is asked for much later', () async {
+        final ctx = await leave();
+        await ctx.sut.stop();
+        ctx.now = ctx.now.add(visitLimit);
+
+        await ctx.sut.playAll(others);
+        await pumpEventQueue();
+
+        expect(ctx.sut.isUnnoted.value, isFalse);
+        expect(ctx.server.to('/Sessions/Playing').map((request) => (request.body! as Map)['ItemId']), ['e2']);
+      });
+
+      test('goes on when something else is asked for much later, but the last title is still open', () async {
+        final ctx = await leave();
+        ctx.now = ctx.now.add(visitLimit);
+
+        ctx.sut.ask();
+
+        expect(ctx.sut.isUnnoted.value, isTrue);
+      });
+
+      test('starts to count anew once someone was back', () async {
+        final ctx = await leave();
+        ctx.now = ctx.now.add(visitLimit);
+        ctx.sut.resume();
+        ctx.sut.leave();
+        await ctx.sut.stop();
+
+        ctx.now = ctx.now.add(visitLimit - _minute);
+        ctx.sut.resume();
+
+        expect(ctx.sut.isUnnoted.value, isTrue);
+      });
+    });
   });
 }

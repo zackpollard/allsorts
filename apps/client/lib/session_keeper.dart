@@ -89,6 +89,9 @@ class SessionKeeper {
 
   /// Nobody can see the app any longer.
   void hide() {
+    if (_platform.whileHidden != WhileHidden.everything) {
+      _player.leave();
+    }
     if (!_goesOn) {
       unawaited(suspend());
     }
@@ -131,7 +134,7 @@ class SessionKeeper {
 
   void _resume() {
     _isLeaving = false;
-    _player.resume();
+    _player.resume(isSeen: _isInSight());
     _follow();
     _session.controls?.start();
     _session.events.open();
