@@ -19,6 +19,7 @@ void main() {
   void addFilm({String id = 'film', int bytes = 90000, int seed = 1}) {
     home.add({'Id': id, 'Type': 'Movie', 'RunTimeTicks': 180000000});
     home.items[id]!['MediaSources'] = [wmvOf(id, bytes)];
+    home.addFile('/Items/$id/File', bytes);
     home.source.film = FakeFilm(seed: seed);
   }
 
@@ -238,6 +239,14 @@ void main() {
       expect(home.source.pieces.first, 0);
       expect(ctx.folder.files.keys.where((name) => name.endsWith(unfinishedEnding)), isEmpty);
       expect(TitleCopy.of(ctx.of().findFile('film')!.source)?.audioIndex, 2);
+    });
+
+    test('a copy of another file begins anew by itself, and is no mixture of both', () async {
+      addFilm(bytes: 95000, seed: 7);
+      await ctx.time.pass(fetchFirstPause);
+      await pumpEventQueue(times: 600);
+      expectCopies(1);
+      expect(ctx.of().find('film')!.mediaSources.single.size, 95000);
     });
 
     test('a file that plays here by now comes itself', () async {

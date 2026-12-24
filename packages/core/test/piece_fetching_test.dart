@@ -31,13 +31,21 @@ void main() {
       PlainFetcher(folder: folder, source: source, logger: logger, now: time.now, isLineCostly: () => isCostly)
         ..reports.listen(reports.add);
 
-  FetchOrder order({String token = 'me', int? about, String host = 'server'}) => FetchOrder(
-    name: 'film',
+  FetchOrder order({
+    String name = 'film',
+    String token = 'me',
+    int? about,
+    String host = 'server',
+    FetchLane lane = FetchLane.videos,
+    int? originalSize,
+  }) => FetchOrder(
+    name: name,
     uri: Uri.parse('http://$host/videos/1/master.m3u8?DeviceId=phone&MediaSourceId=1'),
     authorization: token,
-    lane: FetchLane.videos,
+    lane: lane,
     isInPieces: true,
     about: about,
+    original: originalSize == null ? null : (uri: Uri.parse('http://$host/items/1/file'), size: originalSize),
   );
 
   Future<void> want(PlainFetcher sut, List<FetchOrder> orders) async {
@@ -223,6 +231,41 @@ void main() {
       folder.files['film.part'] = bytesOf(500);
       await want(newFetcher(), [order()]);
       expectFilm();
+    });
+
+    for (final (what, size) in [('longer', 901), ('shorter', 899)]) {
+      test('it does not go on when the server has a $what file by then', () async {
+        source
+          ..files['/items/1/file'] = bytesOf(900)
+          ..breakAt = (piece: 3, after: 1000);
+        final sut = newFetcher();
+        await want(sut, [order(originalSize: 900)]);
+        expect(reports.last.problem, FetchProblem.serverAway);
+
+        source
+          ..files['/items/1/file'] = bytesOf(size)
+          ..breakAt = null;
+        await time.run(sut.retry);
+        await untilItRests();
+        expect(reports.last.problem, FetchProblem.changed);
+        expect(folder.files.keys, ['film.part']);
+      });
+    }
+
+    test('it goes on while the server has the same file, or does not say', () async {
+      for (final status in [200, 404]) {
+        folder.files.clear();
+        source
+          ..files['/items/1/file'] = bytesOf(900)
+          ..statuses['/items/1/file'] = status
+          ..breakAt = (piece: 3, after: 1000);
+        final sut = newFetcher();
+        await want(sut, [order(originalSize: 900)]);
+        source.breakAt = null;
+        await time.run(sut.retry);
+        await untilItRests();
+        expectFilm();
+      }
     });
 
     test('it is given up for now when nothing fits', () async {

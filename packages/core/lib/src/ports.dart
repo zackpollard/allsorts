@@ -224,6 +224,9 @@ enum FetchLane {
   final int atOnce;
 }
 
+/// A file on the server, and how many bytes that has.
+typedef FileOriginal = ({Uri uri, int size});
+
 /// One file to fetch.
 class FetchOrder {
   const FetchOrder({
@@ -235,6 +238,7 @@ class FetchOrder {
     this.mayCost = false,
     this.isInPieces = false,
     this.about,
+    this.original,
   });
 
   /// What it is called in the [DownloadFolder] once all of it is there, and not before.
@@ -258,11 +262,15 @@ class FetchOrder {
   /// How many bytes that will have, as far as anybody can tell before.
   final int? about;
 
+  /// What the stream is made of. With another size its pieces are no longer those of the same video. Null when the server
+  /// does not know how large it is.
+  final FileOriginal? original;
+
   /// Whether a part of it is good for something after a break.
   bool get canGoOn => size != null || isInPieces;
 
-  (String, Uri, String, FetchLane, int?, bool, bool, int?) get _facts =>
-      (name, uri, authorization, lane, size, mayCost, isInPieces, about);
+  (String, Uri, String, FetchLane, int?, bool, bool, int?, FileOriginal?) get _facts =>
+      (name, uri, authorization, lane, size, mayCost, isInPieces, about, original);
 
   @override
   bool operator ==(Object other) => other is FetchOrder && other._facts == _facts;

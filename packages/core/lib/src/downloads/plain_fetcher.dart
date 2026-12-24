@@ -270,11 +270,31 @@ class PlainFetcher implements Fetcher {
   Future<PieceList> _convert(_File file) async {
     _endConversion(file);
     await _checkWay(file);
+    await _checkOriginal(file);
     final uri = file.order.uri;
     file.conversion = '${uri.queryParameters['DeviceId']}-${_now().millisecondsSinceEpoch}-${++_conversions}';
     final entry = uri.replace(query: '${uri.query}&PlaySessionId=${file.conversion}');
     final address = findPieceList(await _getText(file, entry), of: entry);
     return PieceList.read(await _getText(file, address), of: address);
+  }
+
+  /// Under the same address the server makes pieces of whatever it has by now. So this asks for the last byte of what it
+  /// had. It may well have pieces of something that it does not hand out as a file.
+  Future<void> _checkOriginal(_File file) async {
+    final original = file.order.original;
+    if (original == null) {
+      return;
+    }
+
+    final answer = await _ask(file, original.uri, start: original.size - 1);
+    _refuse(answer);
+    final isOther = switch (answer.statusCode) {
+      200 || 206 => answer.total != null && answer.total != original.size,
+      final status => status == 416,
+    };
+    if (isOther) {
+      throw const _Trouble(FetchProblem.changed);
+    }
   }
 
   /// Otherwise the server would keep all that it has made of the video.
@@ -313,10 +333,12 @@ class PlainFetcher implements Fetcher {
     return Uint8List.fromList([for (final block in bytes) ...block]);
   }
 
+  Future<FileAnswer> _ask(_File file, Uri uri, {required int start}) => _source
+      .open(uri, authorization: file.order.authorization, start: start)
+      .timeout(fetchAnswerLimit, onTimeout: () => throw const ServerUnreachable('No answer'));
+
   Future<FileAnswer> _open(_File file, Uri uri, {int start = 0}) async {
-    final answer = await _source
-        .open(uri, authorization: file.order.authorization, start: start)
-        .timeout(fetchAnswerLimit, onTimeout: () => throw const ServerUnreachable('No answer'));
+    final answer = await _ask(file, uri, start: start);
     try {
       _checkStatus(answer.statusCode);
     } on Exception {

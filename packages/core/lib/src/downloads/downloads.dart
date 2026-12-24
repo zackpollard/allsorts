@@ -223,7 +223,7 @@ class Downloads {
     for (final (:accountId, :wish) in all) {
       final client = _clientOf(accountId)!;
       final serverId = _accounts.find(accountId)!.serverId;
-      void add(String name, Uri uri, {required FetchLane lane, int? size, TitleCopy? copy}) {
+      void add(String name, Uri uri, {required FetchLane lane, int? size, TitleCopy? copy, FileOriginal? original}) {
         final known = orders[name];
         orders[name] = client.token == null
             ? known
@@ -236,6 +236,7 @@ class Downloads {
                 mayCost: wish.mayCost || (known?.mayCost ?? false),
                 isInPieces: copy != null,
                 about: known?.about ?? copy?.size,
+                original: known?.original ?? original,
               );
       }
 
@@ -253,6 +254,10 @@ class Downloads {
           lane: laneOf(title),
           size: copy == null ? file.size : null,
           copy: copy,
+          original: switch (file.size) {
+            final int size when copy != null => (uri: client.library.getFileUri(itemId: file.id!), size: size),
+            _ => null,
+          },
         );
         extras.addAll(listExtras(client, title));
       }
