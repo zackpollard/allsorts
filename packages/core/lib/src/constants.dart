@@ -648,10 +648,27 @@ const longListLimit = 20000;
 const mediaListLimit = 200;
 const mediaTextLimit = 80;
 
+/// Of each kind of favourites, so that all four fit in one place.
+const mediaFavoriteLimit = 49;
+
 /// What there is to go on with, by kind, and how many of the songs heard last tell which albums they were from.
 const mediaRecentLimit = 20;
 const mediaBegunLimit = 10;
 const mediaHeardLimit = 100;
+
+/// How many of the songs heard last have to be from the same album before that counts as heard.
+const mediaAlbumShare = 2;
+
+/// Of each kind when someone asks by voice, and how many artists of nearly the same name are looked through.
+const mediaSearchLimit = 40;
+const mediaArtistLimit = 10;
+
+/// How long a list for a car may take. After ten seconds without one, Google calls an app broken.
+const mediaAnswerLimit = Duration(seconds: 8);
+
+/// How long the names of all albums and the like are good, and how soon to ask again for what was heard last.
+const mediaListLife = Duration(minutes: 5);
+const mediaRecentsRest = Duration(seconds: 30);
 
 /// How often the place in what plays is written down, for the case that the device ends the app.
 const mediaPlaceInterval = Duration(seconds: 30);
