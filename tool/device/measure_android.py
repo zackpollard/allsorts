@@ -41,6 +41,8 @@ CONTROLS = ("down", "right", "right", "right", "left", "left", "up", "down")
 SETTLE_SECONDS = 2
 WATCH_SECONDS = 5
 BETWEEN_KEYS = 0.8
+# Half a second after a change the server tells everybody. Jellyfin 12.4 crashes when somebody leaves at that very moment.
+TELL_SECONDS = 1
 START_SECONDS = 12
 AWAY_SECONDS = 10
 MOST_WAITED = 30
@@ -290,6 +292,7 @@ class Evening:
             self.app.do("key", "stop")
             self.app.rest()
             self.tour.forget(film)
+            time.sleep(TELL_SECONDS)
 
     def play(self, film):
         self.app.do("go", "home")
@@ -341,23 +344,29 @@ class Evening:
         self.say(f"The film is {film['Name']}: {describe_video(video)}")
         ways = list(WAYS)
         notes, watched = {way: tour.Notes() for way in ways}, {way: [] for way in ways}
-        for turn in range(self.times):
-            # There and back, because whatever else the device does is not the same all the time.
-            for way in ways[::-1 if turn % 2 else 1]:
-                self.say(f"Flutter as a {way}")
-                self.device.do("start", *WAYS[way])
-                self.enter(0)
-                self.tour.notes = notes[way]
-                for part in (tour.Tour.open, tour.Tour.rows, tour.Tour.library):
-                    self.check_here()
-                    self.attempt(f"{way}, {part.__name__}", lambda: part(self.tour))
-                self.note(way, {"drawnBy": re.findall(r"Using the Impeller.*|opted out of Impeller", self.device.do("log"))[-1:]})
-                watched[way].append(self.attempt(f"{way}, a film", lambda: self.watch_with_controls(way, film, video)) or {})
-        for way in ways:
-            rows = notes[way].rows()
-            self.note(way, {"rows": rows})
-            found = {(row["what"].split(",")[0], row["moment"]): row["middle"] for row in rows}
-            self.ways[way] = {" ".join(key): found.get(key) for key in SHOWN} | find_middles(watched[way])
+        try:
+            for turn in range(self.times):
+                # There and back, because whatever else the device does is not the same all the time.
+                for way in ways[::-1 if turn % 2 else 1]:
+                    self.say(f"Flutter as a {way}")
+                    self.attempt(way, lambda: self.draw(way, notes[way], watched[way], film, video))
+        finally:
+            # Also what came before somebody wanted the device.
+            for way in ways:
+                rows = notes[way].rows()
+                self.note(way, {"rows": rows})
+                found = {(row["what"].split(",")[0], row["moment"]): row["middle"] for row in rows}
+                self.ways[way] = {" ".join(key): found.get(key) for key in SHOWN} | find_middles(watched[way])
+
+    def draw(self, way, notes, watched, film, video):
+        self.device.do("start", *WAYS[way])
+        self.enter(0)
+        self.tour.notes = notes
+        for part in (tour.Tour.open, tour.Tour.rows, tour.Tour.library):
+            self.check_here()
+            self.attempt(f"{way}, {part.__name__}", lambda: part(self.tour))
+        self.note(way, {"drawnBy": re.findall(r"Using the Impeller.*|opted out of Impeller", self.device.do("log"))[-1:]})
+        watched.append(self.attempt(f"{way}, a film", lambda: self.watch_with_controls(way, film, video)) or {})
 
     def list_films(self):
         """Those of the largest library that can be watched for a while."""
@@ -403,13 +412,16 @@ class Evening:
         return self.device.read_numbers()
 
     def films(self):
-        for index in range(len(self.servers)):
-            self.enter(index)
-            found = self.server.ask("/Items", userId=self.tour.person, includeItemTypes="Movie,Episode,Video", recursive="true", sortBy="SortName", fields="MediaSources", limit=1000)["Items"]
-            for film, video, sound in choose_films(found, {found[kind] for found in self.films_seen for kind in ("video", "sound")}):
-                about = f"{film['Name']}: {describe_video(video)}, {describe_sound(sound)}"
-                self.say(about)
-                self.attempt(about, lambda: self.watch(film, video, sound))
+        for index, (folder, _) in enumerate(self.servers):
+            self.attempt(f"films of {folder}", lambda: self.watch_all(index))
+
+    def watch_all(self, index):
+        self.enter(index)
+        found = self.server.ask("/Items", userId=self.tour.person, includeItemTypes="Movie,Episode,Video", recursive="true", sortBy="SortName", fields="MediaSources", limit=1000)["Items"]
+        for film, video, sound in choose_films(found, {found[kind] for found in self.films_seen for kind in ("video", "sound")}):
+            about = f"{film['Name']}: {describe_video(video)}, {describe_sound(sound)}"
+            self.say(about)
+            self.attempt(about, lambda: self.watch(film, video, sound))
 
     def watch(self, film, video, sound):
         with self.playing(film) as answer:

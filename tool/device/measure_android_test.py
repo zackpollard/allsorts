@@ -221,6 +221,40 @@ class Playing(unittest.TestCase):
         self.assertEqual(evening.find_hardest_film()[0]["Id"], "medium")
         self.assertEqual(evening.app.done[-1], "forget large")
 
+    def test_keeps_what_it_has_seen_of_the_ways_of_drawing(self):
+        def draw(way, notes, watched, film, video):
+            if way == "texture":
+                raise ConnectionResetError("away")
+            if way == "texture, old":
+                raise measure.InUse
+            watched.append({"memory": 100})
+
+        evening = self.play("film")
+        evening.enter = lambda index: None
+        evening.find_hardest_film = lambda: ({"Name": "film"}, {"Codec": "h264"})
+        evening.draw, evening.note = draw, lambda what, found: None
+
+        with contextlib.redirect_stdout(None), contextlib.redirect_stderr(None), self.assertRaises(measure.InUse):
+            evening.drawing()
+
+        self.assertEqual({way: found.get("memory") for way, found in evening.ways.items()}, {"surface": 100, "texture": None, "surface, old": 100, "texture, old": None})
+        self.assertIn("texture: away", evening.wrong)
+
+    def test_goes_on_with_the_next_server_when_one_is_away(self):
+        evening, asked = self.play(), []
+
+        def watch_all(index):
+            asked.append(index)
+            raise ConnectionResetError("away")
+
+        evening.servers = [("one", None), ("two", None)]
+        evening.watch_all = watch_all
+
+        with contextlib.redirect_stdout(None), contextlib.redirect_stderr(None):
+            evening.films()
+
+        self.assertEqual((asked, evening.wrong), ([0, 1], ["films of one: away", "films of two: away"]))
+
     def test_says_which_film_never_got_further(self):
         evening = self.play("film")
         evening.app.phase = "loading"
