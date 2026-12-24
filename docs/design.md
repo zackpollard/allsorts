@@ -300,6 +300,7 @@ The window, the menus and whatever else Dart cannot do by itself are in a small 
 - The screen needs more power while it is ready for HDR, so the layer asks for that only while such a film is there.
 - **Each picture is planned for halfway between two beats of the screen.** Asked for at its exact time, it came one beat early or late now and then. Pictures are seen 20 ms after mpv's time for them, and the sound waits for that (`audio-delay`).
 - Nothing is drawn while nobody can see the window. The sound goes on, and the picture is there at once when the window comes back.
+- **Dolby Digital is not passed on to a receiver.** mpv would have to take the output for itself, which silences every other program and changes how the output is set up. So mpv decodes it, and an output with more than two channels gets each of them. Only what Atmos adds to them is lost.
 
 **The player is built on the Mac** too, by `tool/build_mac_player.sh`, from the same sources as for Linux. Of what that takes, Xcode has the compiler, and everything else is fetched and checked in the same way: a Mac has no meson, ninja or pkg-config. Every library finds the others beside itself and names no folder of the Mac that it was built on. FFmpeg gets OpenSSL here, because what macOS offers it knows no TLS 1.3. Whom to trust is still up to macOS: our change to FFmpeg asks it about every server, so a certificate that someone added to their Mac counts as well.
 
@@ -608,7 +609,7 @@ The first version for the Mac was tried on 23 December 2026, on a MacBook Pro wi
 
 | Check | Result |
 | --- | --- |
-| Size | The app has 24 MB, of which Flutter is 15. The download has 8.7 MB |
+| Size, with the player | The app has 44 MB, of which Flutter is 15 and the player 19. The download has 16.5 MB |
 | Signing in, a second person, home, a library, a film, the search, the settings, one zoom level up and down, windows from 640 × 360 to 1600 × 700 | Every page looks as it does on Linux |
 | Closing the window with Cmd+W, and opening the app again | The same page is there. Without a window the app takes 0.01 seconds of the processor in half a minute |
 | Every item of the menus, signed out, signed in and without a window | Grey where it would do nothing, and the keys work |
@@ -637,7 +638,29 @@ The first version for the Mac was tried on 23 December 2026, on a MacBook Pro wi
 
 In twenty steps the Mac left out no picture. Linux left out none in most, and six in the worst.
 
-Not yet checked on the Mac: everything that plays, and with it the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; several screens; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
+The player came to it on 24 December 2026, on the same Mac. Its own screen gets brighter than white. The test servers were on the Linux PC, on the other end of an SSH connection. Nothing was ever heard: mpv played into nothing, or into the real output with the sound turned off.
+
+| Check | Result |
+| --- | --- |
+| The promises of a player (`tool/test_players.sh`), with mpv itself | All kept |
+| Films as cards in HDR10, HLG and Dolby Vision 8.1 | The layer is in PQ and names 1000 nits, and macOS lets the screen go from 1 to 16 times its white. The colours are at most 1 % off what the cards should have |
+| The screen after a film in HDR | Back to ordinary after 12 seconds |
+| Dolby Vision 5 | Converted by the server, in the right colours |
+| What the graphics chip decodes | H.264, HEVC, VP9 and AV1, all with 8 and 10 bits. MPEG-2 and MPEG-4 go to the processor |
+| From OK to a moving picture | 0.14 to 0.15 seconds, in HDR 0.19 to 0.23. The first film after the start up to 0.46 |
+| Jumps in a film of 90 minutes in 4K and HDR | 0.04 to 0.4 seconds |
+| Pictures of 4K films with 24 and 60 a second | None left out. 240 of 242 stayed for exactly as long as they should, and 300 of 304 while menus moved above them |
+| Work for a film in 4K and HDR | 27 % of a core and 34 % of the graphics chip. As a texture of Flutter it was the same. With 60 pictures a second 57 % of a core |
+| Dragging the edge of the window, full screen, the Dock and back | The picture goes with it. While macOS makes the window fill the screen, there is no new one for 0.6 seconds |
+| Quitting in the middle of a film, 15 times | No crash |
+| A channel | A moving picture after 7 seconds, of which the server takes 3. It goes back to the beginning |
+| The real output for sound, turned off | It opens, and picture and sound stay together |
+| Another output, and none at all, pretended to mpv alone | The other one is used after 0.2 seconds, without a loss for the picture. With none it plays on in silence and says so, and the sound is back 1.5 seconds after there is one |
+| HTTPS | A server on the internet with an ordinary certificate is let in. The same one by its bare address is refused, and so is one that made its own certificate |
+| Media controls, asked for and pressed inside the app: a film, a song, a channel | What plays is right, and play, pause, the next one and jumps do what they say. After stopping nothing is left |
+| The download, opened in a folder of its own | It plays, and only its own libraries are loaded |
+
+Not yet checked on the Mac: how bright and how loud it really is; a window that goes to another screen, or to another space; headphones that are really pulled out; real media keys and what macOS shows of them; the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
 
 The first version for Windows was tried on the same day, on a gaming PC with Windows 10 22H2 and one screen of 1920 × 1080 at 100 %. It plays nothing yet.
 
