@@ -228,9 +228,9 @@ void main() {
   group('a page', () {
     /// Shows sections by name. Those starting with + belong to the one above, and in those starting with - there
     /// is nothing for the remote.
-    Future<void> showPage(WidgetTester tester, List<String> names, {String? startId}) async {
+    Future<void> showPage(WidgetTester tester, List<String> names, {String? startId, double height = 500}) async {
       tester.view
-        ..physicalSize = const Size(1280, 500)
+        ..physicalSize = Size(1280, height)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
@@ -242,7 +242,7 @@ void main() {
               for (final name in names)
                 Section(
                   id: name,
-                  height: 200,
+                  height: 160,
                   isAttached: name.startsWith('+'),
                   canFocus: !name.startsWith('-'),
                   builder: (node, {required isAutofocused}) => name.startsWith('-')
@@ -275,6 +275,16 @@ void main() {
 
       await press(tester, [up]);
       expect((highlighted(tester), tester.getTopLeft(find.text('title')).dy), ('+TRACKS', 0));
+    });
+
+    testWidgets('shows the section with the remote where not all that belong together fit', (tester) async {
+      await showPage(tester, ['title', '+buttons', '+tracks', 'row'], startId: '+buttons', height: 400);
+
+      await press(tester, [down]);
+      expect((highlighted(tester), tester.getTopLeft(find.text('+TRACKS')).dy), ('+TRACKS', 400 - 160));
+
+      await press(tester, [up]);
+      expect((highlighted(tester), tester.getTopLeft(find.text('title')).dy), ('+BUTTONS', 0));
     });
 
     testWidgets('passes over what has nothing for the remote', (tester) async {

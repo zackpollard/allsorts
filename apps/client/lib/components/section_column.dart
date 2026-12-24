@@ -252,7 +252,12 @@ class _SectionColumnState extends State<SectionColumn> {
       anchor--;
     }
     final top = _topIn(widget.sections, anchor);
-    final offset = top > widget.peek ? top - widget.peek : 0.0;
+    var offset = top > widget.peek ? top - widget.peek : 0.0;
+    if (anchor < index) {
+      // Not all that belong together fit in a low window.
+      final below = _topIn(widget.sections, index + 1) - _scroll.position.viewportDimension;
+      offset = max(offset, min(below, _topIn(widget.sections, index)));
+    }
     if (_nodes[_id(index)]!.parent == null) {
       // The key is held down and has overtaken the scrolling. The section can only take focus once it is built.
       _scroll.jumpTo(offset);
