@@ -67,6 +67,8 @@ MOST_WAITED = 30
 # Between two of them a picture was left out.
 LATE = 1.5
 LISTEN_SECONDS = 10
+# How soon it is noticed that the way to the device was gone.
+WAY_SECONDS = 0.5
 # How long a key takes to do what it does, and how long nobody presses one before that is the end.
 KEY_SECONDS = 1.5
 LAST_KEY_SECONDS = 60
@@ -560,9 +562,14 @@ class Evening:
                 found = {(row["what"].split(",")[0], row["moment"]): row["middle"] for row in rows}
                 self.ways[way] = {" ".join(key): found.get(key) for key in SHOWN} | find_middles(watched[way])
 
-    def draw(self, way, notes, watched, film, video):
+    def start_anew(self, way="surface"):
+        # Whatever else is on the screen by now belongs to somebody.
+        self.check_here()
         self.device.do("start", *WAYS[way])
         self.enter(0)
+
+    def draw(self, way, notes, watched, film, video):
+        self.start_anew(way)
         self.tour.notes = notes
         for part in (tour.Tour.open, tour.Tour.rows, tour.Tour.library):
             self.check_here()
@@ -678,8 +685,7 @@ class Evening:
 
     def away(self):
         # It may still be drawn in another way.
-        self.device.do("start")
-        self.enter(0)
+        self.start_anew()
         film = max((film for film, *_ in self.list_easy_films()), key=lambda film: film["RunTimeTicks"])
         for is_ended in (False, True):
             self.say(f"Home during {film['Name']}{', and Android ends the app' if is_ended else ''}")
@@ -896,12 +902,15 @@ class Loan:
 
 @contextlib.contextmanager
 def hearing(device, on_key):
-    """Tells of every key that somebody presses."""
+    """Tells of every key that somebody presses. Gives what listens on the device, which goes on for as long as this does, or
+    nothing when the device does not say."""
     has_begun = threading.Event()
 
     def listen():
         for line in events.stdout:
-            has_begun.set()
+            # Before anything else it names the remotes. A device that cannot listen says something too.
+            if "add device" in line:
+                has_begun.set()
             if key := read_key(line):
                 on_key(key)
 
@@ -912,7 +921,7 @@ def hearing(device, on_key):
         try:
             if not has_begun.wait(LISTEN_SECONDS):
                 print("The device does not say when a key of its remote is pressed. So this only stops when something else is on its screen.")
-            yield
+            yield events if has_begun.is_set() else None
         finally:
             events.kill()
             listener.join()
@@ -920,22 +929,35 @@ def hearing(device, on_key):
 
 @contextlib.contextmanager
 def watching(device, loan):
-    """Gives the device back as soon as somebody presses a key, whatever goes on here."""
-    pressed = []
+    """Ends everything here as soon as somebody presses a key. Also when the way to the device was gone for a moment, because it
+    has put itself back by then, and a key would no longer be heard."""
+    reasons, is_first, is_over = [], threading.Lock(), threading.Event()
 
-    def on_key(key):
-        if not pressed:
-            pressed.append(key)
+    def end(reason):
+        if is_first.acquire(blocking=False):
+            reasons.append(reason)
             loan.give_back("used")
             signal.pthread_kill(threading.main_thread().ident, signal.SIGUSR1)
 
     def interrupt(*_):
-        raise InUse(f"Somebody pressed {pressed[0]}")
+        if not is_over.is_set():
+            raise InUse(reasons[0])
+
+    def watch_way(shells):
+        while not is_over.wait(WAY_SECONDS):
+            if any(shell.poll() is not None for shell in shells):
+                return end("The way to the device was gone for a moment, so a key would no longer be heard")
 
     before = signal.signal(signal.SIGUSR1, interrupt)
     try:
-        with hearing(device, on_key):
-            yield
+        with hearing(device, lambda key: end(f"Somebody pressed {key}")) as events:
+            watcher = threading.Thread(target=watch_way, args=([loan.back, events] if events else [loan.back],))
+            watcher.start()
+            try:
+                yield
+            finally:
+                is_over.set()
+                watcher.join()
     finally:
         signal.signal(signal.SIGUSR1, before)
 

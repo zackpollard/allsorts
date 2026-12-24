@@ -493,6 +493,17 @@ class Playing(unittest.TestCase):
         with self.assertRaises(measure.InUse):
             evening.attempt("film", evening.check_here)
 
+    def test_never_puts_the_app_in_front_of_something_else(self):
+        for name, begin in (("drawing", lambda evening: evening.draw("surface", None, [], {}, {})), ("away", lambda evening: evening.away())):
+            with self.subTest(name):
+                evening = self.play("film")
+                evening.device.find_front = lambda: "com.example.another"
+
+                with self.assertRaises(measure.InUse):
+                    begin(evening)
+
+                self.assertEqual(evening.device.done, [])
+
     def test_asks_about_hdr_only_where_the_device_showed_it(self):
         evening = self.play()
         evening.films_seen = [
@@ -606,6 +617,33 @@ class Leaving(unittest.TestCase):
         self.assertIn(f"am force-stop {APP}", device.asked)
         self.assertEqual(measure.read_volume(device.ask("dumpsys audio")), 20)
         self.assertNotIn("input keyevent KEYCODE_SLEEP", device.asked)
+
+    def test_stops_when_nobody_would_hear_the_remote_any_more(self):
+        def lose_everything(putting_back, listening):
+            putting_back.stdin.close()
+            listening.kill()
+
+        for lost, lose in (("the way to the device", lose_everything), ("only what listens", lambda _, listening: listening.kill())):
+            with self.subTest(lost):
+                device, began = Pretended(self.folder), time.monotonic()
+
+                def go():
+                    lose(*device.opened)
+                    time.sleep(20)
+
+                self.assertEqual(self.run_evening(device, go), ("# what it found", True))
+                self.assertLess(time.monotonic() - began, 10)
+                self.assertEqual(measure.read_volume(device.ask("dumpsys audio")), 20)
+
+    def test_goes_on_with_a_device_that_never_told_of_its_remote(self):
+        device, said, done = Pretended(self.folder), io.StringIO(), []
+        (self.folder / "getevent").write_text("#!/bin/sh\necho sh: getevent: not found\n")
+
+        with contextlib.redirect_stdout(said), mock.patch.multiple(measure, LISTEN_SECONDS=0.1, WAY_SECONDS=0.1):
+            self.run_evening(device, lambda: done.append(time.sleep(0.5)))
+
+        self.assertEqual(done, [None])
+        self.assertIn("does not say when a key", said.getvalue())
 
     def test_goes_back_without_this_pc(self):
         device = Pretended(self.folder)
