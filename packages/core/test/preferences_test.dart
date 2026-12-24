@@ -43,6 +43,19 @@ void main() {
       expect(Setting.choice(store, 'fruit', _Fruit.values, initial: _Fruit.pear).value, _Fruit.pear);
     });
 
+    test('can be without a limit where there is one to begin with', () {
+      final store = MemoryStore();
+      Setting<int?> read() => Setting.limit(store, 'limit', initial: 3000000);
+      expect(read().value, 3000000);
+
+      read().value = null;
+      expect(read().value, isNull);
+      read().value = 3000000;
+
+      expect(read().value, 3000000);
+      expect(store.values, isEmpty);
+    });
+
     test('stores nothing for the initial value, so that a better default can follow later', () {
       final store = MemoryStore();
       Setting.flag(store, 'flag', initial: true)

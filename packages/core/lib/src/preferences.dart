@@ -21,13 +21,16 @@ import 'time_zones.dart';
 
 /// One choice that survives a restart. Unreadable values fall back to the initial one.
 class Setting<T> extends Observable<T> {
-  Setting._(KeyValueStore store, String key, this.initial, T? Function(String) read, String Function(T) write)
-    : super(_read(store, key, read) ?? initial) {
+  Setting._(KeyValueStore store, String key, this.initial, T Function(String) read, String Function(T) write)
+    : super(_read(store, key, initial, read)) {
     listen((value) => store.write(key, value == initial ? null : write(value)));
     if (store is FollowingSettings) {
-      store.listen(key, () => value = _read(store, key, read) ?? initial);
+      store.listen(key, () => value = _read(store, key, initial, read));
     }
   }
+
+  /// How it is written that someone wants no limit where there is one to begin with.
+  static const _unlimited = 'none';
 
   static Setting<bool> flag(KeyValueStore store, String key, {required bool initial}) =>
       Setting._(store, key, initial, (stored) => stored == 'on', (value) => value ? 'on' : 'off');
@@ -39,17 +42,22 @@ class Setting<T> extends Observable<T> {
       Setting._(store, key, null, (stored) => stored, (value) => value!);
 
   static Setting<int> number(KeyValueStore store, String key, {required int initial}) =>
-      Setting._(store, key, initial, int.tryParse, (value) => '$value');
+      Setting._(store, key, initial, (stored) => int.tryParse(stored) ?? initial, (value) => '$value');
 
-  static Setting<int?> limit(KeyValueStore store, String key) =>
-      Setting._(store, key, null, int.tryParse, (value) => '$value');
+  static Setting<int?> limit(KeyValueStore store, String key, {int? initial}) => Setting._(
+    store,
+    key,
+    initial,
+    (stored) => stored == _unlimited ? null : int.tryParse(stored) ?? initial,
+    (value) => value == null ? _unlimited : '$value',
+  );
 
   static Setting<E> choice<E extends Enum>(KeyValueStore store, String key, List<E> values, {required E initial}) =>
-      Setting._(store, key, initial, (stored) => values.asNameMap()[stored], (value) => value.name);
+      Setting._(store, key, initial, (stored) => values.asNameMap()[stored] ?? initial, (value) => value.name);
 
   /// A level of [DisplayZoom].
   static Setting<int> zoom(KeyValueStore store, String key, {int initial = DisplayZoom.usual}) =>
-      Setting._(store, key, initial, DisplayZoom.read, DisplayZoom.nameOf);
+      Setting._(store, key, initial, (stored) => DisplayZoom.read(stored) ?? initial, DisplayZoom.nameOf);
 
   /// Something with parts. [read] returns null for what it does not know.
   static Setting<T> json<T>(
@@ -58,7 +66,8 @@ class Setting<T> extends Observable<T> {
     required T initial,
     required T? Function(Object? json) read,
     required Object? Function(T value) write,
-  }) => Setting._(store, key, initial, (stored) => read(_decode(stored)), (value) => jsonEncode(write(value)));
+  }) =>
+      Setting._(store, key, initial, (stored) => read(_decode(stored)) ?? initial, (value) => jsonEncode(write(value)));
 
   final T initial;
 
@@ -70,9 +79,9 @@ class Setting<T> extends Observable<T> {
     }
   }
 
-  static T? _read<T>(KeyValueStore store, String key, T? Function(String) read) {
+  static T _read<T>(KeyValueStore store, String key, T initial, T Function(String) read) {
     final stored = store.read(key);
-    return stored == null ? null : read(stored);
+    return stored == null ? initial : read(stored);
   }
 }
 
