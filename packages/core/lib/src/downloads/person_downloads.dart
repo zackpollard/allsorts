@@ -322,16 +322,20 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         continue;
       }
 
+      bool canCome(TitleFile file) => file.canCome || file.sounds.contains(audioIndex);
       final file =
-          files.where((file) => file.canCome && wanted != null && file.source.id == wanted.id).firstOrNull ??
-          chooseFile(files);
+          files.where((file) => canCome(file) && wanted != null && file.source.id == wanted.id).firstOrNull ??
+          chooseFile(files) ??
+          files.where(canCome).firstOrNull;
       if (file == null) {
         continue;
       }
 
-      final TitleFile(:source) = file;
+      final TitleFile(:source, :canPlay) = file;
       final copy = await _findCopyWith(item, file, audioIndex: audioIndex);
-      chosen.add(await _keep(item, copy?.describe(source) ?? source));
+      if (canPlay || copy != null) {
+        chosen.add(await _keep(item, copy?.describe(source) ?? source));
+      }
     }
     return chosen;
   }
@@ -360,8 +364,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Another copy is made for the sound of another track.
   Future<TitleCopy?> _findCopyWith(BaseItemDto item, TitleFile file, {required int? audioIndex}) async {
-    final TitleFile(:source, :copy) = file;
-    final isOther = copy != null && audioIndex != null && audioIndex != copy.audioIndex;
+    final TitleFile(:source, :copy, :canPlay) = file;
+    final isOther = !canPlay && audioIndex != null && audioIndex != copy?.audioIndex;
     return isOther ? (await (await _newMaker()).ask(item, source, audioIndex: audioIndex)).copy ?? copy : copy;
   }
 

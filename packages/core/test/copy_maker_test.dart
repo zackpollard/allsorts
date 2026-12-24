@@ -216,6 +216,10 @@ void main() {
       final untouched = await ask(film, policy: {'EnableAudioPlaybackTranscoding': false});
       expect(untouched.sounds, [2, 3]);
       expect(untouched.copy, isNotNull);
+
+      final refused = await ask(film, policy: {'EnableAudioPlaybackTranscoding': false}, audioIndex: 1);
+      expect(refused.sounds, [2, 3]);
+      expect((refused.copy, refused.refusal), (null, CopyRefusal.notAllowed));
     });
 
     test('is none where there is none', () async {

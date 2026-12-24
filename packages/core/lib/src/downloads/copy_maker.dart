@@ -20,7 +20,7 @@ enum CopyRefusal {
 }
 
 /// The sounds are the tracks of which one can be inside, by their index. Those that this person may not have converted are
-/// not among them.
+/// not among them. There can be some without a copy, when the wanted one is none of them.
 typedef CopyAnswer = ({TitleCopy? copy, List<int> sounds, CopyRefusal? refusal});
 
 /// Asks a server what it would make of files that this device does not play. It decides as it does for playing: the picture
@@ -57,8 +57,12 @@ class CopyMaker {
     final isVideo = file.videoStream != null;
     final sound = findFirstSound(file, capabilities, choices: _choices, wished: audioIndex);
     final isSoundKept = sound == null || _isSoundKept(sound, capabilities);
+    final sounds = [
+      for (final track in file.audioStreams)
+        if (_isAllowed(isVideo: isVideo, isSoundKept: _isSoundKept(track, capabilities))) track.index!,
+    ];
     if (!_isAllowed(isVideo: isVideo, isSoundKept: isSoundKept)) {
-      return (copy: null, sounds: const <int>[], refusal: CopyRefusal.notAllowed);
+      return (copy: null, sounds: sounds, refusal: CopyRefusal.notAllowed);
     }
 
     final recipe = await _askRecipe(item, file, capabilities, sound: sound);
@@ -79,10 +83,7 @@ class CopyMaker {
         ),
         isPictureKept: isPictureKept,
       ),
-      sounds: [
-        for (final track in file.audioStreams)
-          if (_isAllowed(isVideo: isVideo, isSoundKept: _isSoundKept(track, capabilities))) track.index!,
-      ],
+      sounds: sounds,
       refusal: null,
     );
   }

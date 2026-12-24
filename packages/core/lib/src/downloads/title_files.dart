@@ -31,6 +31,7 @@ class TitleFile {
   final TitleCopy? copy;
 
   /// The tracks of which a copy can have one inside, by their index. Empty for a file that comes as it is, with them all.
+  /// Without a [copy] none of them is the one it would have, and someone has to choose.
   final List<int> sounds;
 
   /// Why there is no copy either.

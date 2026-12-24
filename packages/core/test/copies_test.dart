@@ -117,6 +117,30 @@ void main() {
       expect(questions(), isEmpty);
     });
 
+    test('is offered with the sound that needs no work where none is converted for someone', () async {
+      home.policy = {'EnableAudioPlaybackTranscoding': false};
+      ((home.items['film']!['MediaSources']! as List<Object?>).single! as Map<String, Object?>)['MediaStreams'] = [
+        {'Type': 'Video', 'Codec': 'h264', 'Index': 0, 'BitRate': 1000},
+        {'Type': 'Audio', 'Codec': 'dts', 'Index': 1, 'Channels': 6, 'Language': 'eng'},
+        {'Type': 'Audio', 'Codec': 'aac', 'Index': 2, 'Channels': 2, 'Language': 'deu'},
+      ];
+      final offer = await look('film');
+      final [file] = offer.titles.single.files;
+      expect((offer.refusal, file.canCome), (CopyRefusal.notAllowed, false));
+      expect(file.sounds, [2]);
+
+      // Nobody gets another language without a word.
+      await ctx.run(() => ctx.of().add(offer));
+      expect(ctx.of().wishes, isEmpty);
+      await ctx.run(() => ctx.of().add(offer, audioIndex: 1));
+      expect(ctx.of().wishes, isEmpty);
+
+      await ctx.run(() => ctx.of().add(offer, audioIndex: 2));
+      await pumpEventQueue(times: 300);
+      expectCopies(1);
+      expect(TitleCopy.of(ctx.of().findFile('film')!.source)?.audioIndex, 2);
+    });
+
     test('leaves the facts of the file as they are for what is told and shown', () async {
       await ctx.take('film');
       final kept = ctx.of().find('film')!.mediaSources.single;
