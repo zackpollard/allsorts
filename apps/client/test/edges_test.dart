@@ -4,8 +4,10 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/room.dart';
 import 'package:client/components/tv_canvas.dart';
 import 'package:client/components/way_back.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/player/playback_info.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -126,6 +128,29 @@ void main() {
       expect(words.width, panelWidth - 48);
       expect(language == TextDirection.ltr ? 1280 - words.right : words.left, 62 + 24);
       expect(words.top, 20 + 44, reason: 'nothing gives way twice');
+    });
+  }
+
+  for (final (phone, edges) in const [
+    (Size(393, 852), EdgeInsets.only(top: 59, bottom: 34)),
+    (Size(852, 393), EdgeInsets.only(left: 59, right: 59, bottom: 21)),
+  ]) {
+    testWidgets('the playback information is clear of the edges of $phone', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(phone: phone, edges: edges);
+      await ctx.play(newFilm(1));
+      await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.more)));
+      await ctx.settle();
+      await ctx.choose('Playback information');
+      // Where there is no room for both, it waits until the controls are gone.
+      await ctx.settle(const Duration(seconds: 10));
+
+      final box = tester.getRect(
+        find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(DecoratedBox)).first,
+      );
+      final free = edges.deflateRect(Offset.zero & phone);
+      expect(free.expandToInclude(box), free);
+      await ctx.finish();
     });
   }
 

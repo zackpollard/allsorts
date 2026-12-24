@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/edges.dart';
 import '../../components/room.dart';
 import '../../components/tv_canvas.dart';
 import '../../components/way_back.dart';
@@ -131,11 +132,12 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     final isLow = platform.isAtDesk && TvCanvas.missingHeight(context) > 0;
     final screen = MediaQuery.sizeOf(context);
     final room = Room.of(context);
+    final edges = WithinEdges.of(context);
     final arrow = BackArrow.placeIn(room);
-    final left = arrow.start + BackArrow.size + _space;
-    final available = screen.width - left - room.margin;
-    final height = screen.height - arrow.top - _space;
-    final aboveControls = height - LiveControls.height;
+    final (left, top) = (edges.start + arrow.start + BackArrow.size + _space, edges.top + arrow.top);
+    final available = screen.width - left - Room.marginsOf(context).end;
+    final height = screen.height - top - max(_space, edges.bottom);
+    final aboveControls = screen.height - top - _space - LiveControls.height;
     if (isLow && widget.hasControls && aboveControls < _leastHeight) {
       return const SizedBox.shrink();
     }
@@ -158,7 +160,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     return Align(
       alignment: Alignment.topLeft,
       child: Padding(
-        padding: platform.isAtDesk ? EdgeInsets.only(left: left, top: arrow.top) : const EdgeInsets.all(40),
+        padding: platform.isAtDesk ? EdgeInsets.only(left: left, top: top) : const EdgeInsets.all(40),
         child: isLow
             ? ConstrainedBox(
                 constraints: BoxConstraints(
