@@ -33,6 +33,10 @@ void main() {
       expect(sut.audioContainers, ['flac', 'mka', 'webma', 'webm']);
     });
 
+    test('says that nobody asked the computer, which may be too slow for some of it', () {
+      expect(sut.isReported, isFalse);
+    });
+
     test('leaves Dolby Vision without another picture to the server', () {
       final hevc = sut.video.last;
 

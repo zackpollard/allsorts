@@ -134,7 +134,8 @@ class PlaybackCapabilities {
   /// have inside for screens like this one.
   final List<VideoRangeType> hdr;
 
-  /// Whether the device said so itself. If not, this is what its maker publishes.
+  /// Whether the device said so itself. If not, this is what its maker publishes, or what the player that comes with the
+  /// app does on any computer.
   final bool isReported;
 
   /// All kinds of sound that can be heard, whoever decodes them.

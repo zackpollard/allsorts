@@ -97,7 +97,7 @@ String describeSource(MediaSourceInfo source, {int? audioIndex, int? subtitleInd
 
 /// What a device can play, a line for each kind of video.
 List<String> describeCapabilities(PlaybackCapabilities capabilities) => [
-  capabilities.isReported ? 'Plays, as the device says itself:' : 'Plays, as its maker says:',
+  capabilities.isReported ? 'Plays, as the device says itself:' : 'Plays, without having asked the device:',
   for (final video in capabilities.video) '  ${_describeVideo(video)}',
   '  sound: ${capabilities.audioCodecs.join(' ')}, up to ${capabilities.maxAudioChannels} channels',
   if (capabilities.passedOn.isNotEmpty)

@@ -133,6 +133,5 @@ PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeTyp
     canSeekGrowing: true,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
     pictureShapes: PictureShape.values,
-    isReported: true,
   );
 }
