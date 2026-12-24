@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -8,7 +9,7 @@ import '../icons.dart';
 import '../input/mouse.dart';
 import '../theme.dart';
 
-/// Arrows at the ends of a row that is longer than the screen, while the mouse is over it.
+/// Arrows at the ends of a row that is longer than the screen. The mouse has to be over it, unless they are [isLasting].
 class RowEnds extends StatefulWidget {
   const RowEnds({
     super.key,
@@ -16,8 +17,12 @@ class RowEnds extends StatefulWidget {
     this.margin = (Sizes.gutter - 44) / 2,
     this.extent = 1,
     this.alignment = 0,
+    this.isLasting = false,
     required this.child,
   });
+
+  /// How far the row takes to fade beside an arrow that stays.
+  static const _fade = 24.0;
 
   /// Of an arrow.
   final double size;
@@ -31,6 +36,10 @@ class RowEnds extends StatefulWidget {
   /// How high the arrows are, from -1 at the top to 1 at the bottom.
   final double alignment;
 
+  /// Whether they stay for as long as there is more, and what is cut through fades away below them. For a row that people
+  /// have to see all of. A cut picture says by itself that the row goes on, but half a word looks like a fault.
+  final bool isLasting;
+
   /// Has one list from side to side somewhere in it.
   final Widget child;
 
@@ -39,6 +48,8 @@ class RowEnds extends StatefulWidget {
 }
 
 class _RowEndsState extends State<RowEnds> {
+  /// Goes in and out of the fade as it is.
+  final _row = GlobalKey();
   ScrollPosition? _position;
   bool _isOver = false;
   bool _hasBefore = false;
@@ -112,6 +123,8 @@ class _RowEndsState extends State<RowEnds> {
       return widget.child;
     }
 
+    final isShown = _isOver || widget.isLasting;
+    final row = KeyedSubtree(key: _row, child: widget.child);
     return Listener(
       onPointerSignal: _onSignal,
       child: MouseRegion(
@@ -121,14 +134,34 @@ class _RowEndsState extends State<RowEnds> {
           fit: StackFit.passthrough,
           clipBehavior: Clip.none,
           children: [
-            NotificationListener(onNotification: _onNotification, child: widget.child),
-            if (_isOver && _hasBefore) _arrow(-1),
-            if (_isOver && _hasAfter) _arrow(1),
+            NotificationListener(
+              onNotification: _onNotification,
+              child: widget.isLasting && (_hasBefore || _hasAfter) ? _fadeEnds(row) : row,
+            ),
+            if (isShown && _hasBefore) _arrow(-1),
+            if (isShown && _hasAfter) _arrow(1),
           ],
         ),
       ),
     );
   }
+
+  Widget _fadeEnds(Widget row) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (area) {
+      final arrow = min(0.5, widget.size / area.width);
+      final fade = min(0.5, (widget.size + RowEnds._fade) / area.width);
+      final before = _hasBefore ? Palette.clear : Palette.background;
+      final after = _hasAfter ? Palette.clear : Palette.background;
+      return LinearGradient(
+        begin: AlignmentDirectional.centerStart,
+        end: AlignmentDirectional.centerEnd,
+        colors: [before, Palette.background, Palette.background, after],
+        stops: [arrow, fade, 1 - fade, 1 - arrow],
+      ).createShader(area, textDirection: Directionality.of(context));
+    },
+    child: row,
+  );
 
   Widget _arrow(int direction) {
     final isLeft = (direction < 0) == (Directionality.of(context) == TextDirection.ltr);

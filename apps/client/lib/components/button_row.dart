@@ -303,14 +303,15 @@ class _ButtonRowState extends State<ButtonRow> {
     );
   }
 
-  /// The buttons that move along when there is no room for all. Of those with an icon, only the ones before [named] keep
-  /// their name.
+  /// The buttons that move along when there is no room for all. With a mouse, of those with an icon only the ones before
+  /// [named] keep their name.
   Widget _buildMiddle(int pinned, {int? named}) => RowEnds(
     size: 32,
     margin: 0,
+    isLasting: named != null,
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      clipBehavior: pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
+      clipBehavior: named != null || pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
       child: _line([
         for (var index = pinned; index < _trailingStart; index++)
           _button(index, isNameless: named != null && index >= named),

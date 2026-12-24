@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:client/components/pressable.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'test_mouse.dart';
 
 /// The smallest that the window gets, and two that people have beside other windows.
 const _windows = [Size(640, 360), Size(853, 480), Size(900, 600)];
@@ -55,7 +57,12 @@ void main() {
       await ctx.start(window: window);
       unawaited(
         ctx.session.player.playAll([
-          for (final item in [newFilm(1), episode, newFilm(3, extra: const {'Type': 'Episode'})]) BaseItemDto(item),
+          for (final item in [
+            newFilm(1),
+            episode,
+            newFilm(3, extra: const {'Type': 'Episode'}),
+          ])
+            BaseItemDto(item),
         ], start: 1),
       );
       await ctx.settle();
@@ -97,6 +104,66 @@ void main() {
 
       expect(find.text('Next episode'), findsOneWidget);
       expect(find.text('More'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('a row of names that is too long', () {
+    final before = find.byIcon(AppIcons.arrowLeft);
+    final after = find.byIcon(AppIcons.arrowRight);
+
+    Map<String, Object?> newNames(int count) => {
+      'GET /UserViews': newPage([
+        for (var i = 0; i < count; i++)
+          {'Id': 'l$i', 'Name': 'MMMMMMMM$i', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      ]),
+    };
+
+    testWidgets('has arrows that stay, and every page can be clicked', (tester) async {
+      final ctx = TestContext(tester, newNames(12));
+      await ctx.start(window: _windows.last);
+      final mouse = TestMouse(ctx);
+      expect(before, findsNothing);
+      expect(after, findsOneWidget);
+      expect(find.byIcon(AppIcons.settings).hitTestable(), findsNothing);
+
+      while (after.evaluate().isNotEmpty) {
+        await mouse.click(after);
+      }
+      await mouse.click(find.byIcon(AppIcons.settings));
+
+      expect(find.byType(SettingsView), findsOneWidget);
+      await mouse.moveTo(const Offset(450, 500));
+      expect(before, findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('cuts through none of them', (tester) async {
+      final ctx = TestContext(tester, newNames(12));
+      await ctx.start(window: _windows.last);
+      final arrow = tester.getRect(find.ancestor(of: after, matching: find.byType(GestureDetector)).first);
+      Future<double> lightIn(Rect area) async => (await ctx.brightestIn(area)).computeLuminance();
+
+      final row = tester.getRect(find.byIcon(AppIcons.search));
+      expect(await lightIn(Rect.fromLTRB(arrow.left - 60, row.top, arrow.left - 25, row.bottom)), greaterThan(0.2));
+      expect(await lightIn(Rect.fromLTRB(arrow.left - 4, row.top, arrow.left, row.bottom)), lessThan(0.05));
+      await ctx.finish();
+    });
+
+    testWidgets('has none where everything fits', (tester) async {
+      final ctx = TestContext(tester, newNames(2));
+      await ctx.start(window: _windows.last);
+
+      expect(before, findsNothing);
+      expect(after, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('has none on a TV', (tester) async {
+      final ctx = TestContext(tester, newNames(30));
+      await ctx.start();
+
+      expect(after, findsNothing);
       await ctx.finish();
     });
   });
