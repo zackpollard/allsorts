@@ -31,6 +31,9 @@ class IdleWatch {
 
   /// Whether something has to be seen right now.
   bool get isHeldBack => _reasonsToStay > 0;
+
+  /// Whether something on screen takes a while to read.
+  bool get isRead => _readingTimes.isNotEmpty;
   final _readingTimes = <Duration>[];
   final _protections = <Duration>[];
   Timer? _timer;

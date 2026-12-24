@@ -69,6 +69,17 @@ void main() {
       sut.stop();
     });
 
+    test('says so for as long as something is read', () {
+      final sut = _newWatch();
+      expect(sut.isRead, isFalse);
+
+      final end = sut.leaveTime(_long);
+      expect(sut.isRead, isTrue);
+
+      end();
+      expect(sut.isRead, isFalse);
+    });
+
     test('ends when it is over', () async {
       final sut = _newWatch(limit: _short);
 

@@ -2,10 +2,10 @@
 """Tries out the app on an iPad or iPhone by itself, in less than twenty minutes, and says how it went.
 
   measure_ios.py <folder for what it finds> <folder with server.json>...
-      --start "<command>"   starts the app anew on the device, and --front "<command>" brings it back to the front. Without the two,
-                            whatever needs them is left out. With install_ios.sh on a Mac these are
-                              ssh <Mac> xcrun devicectl device process launch --terminate-existing --device <device> <name of the app>
-                              ssh <Mac> xcrun devicectl device process launch --device <device> <name of the app>
+      --start "<command>"   starts the app anew on the device, and --front "<command>" brings it back to the front. Without --front
+                            whatever needs it is left out. With install_ios.sh on a Mac these are
+                              ssh <Mac> xcrun devicectl device process launch --terminate-existing --device <device> <name of the app> -apart
+                              ssh <Mac> xcrun devicectl device process launch --device <device> <name of the app> -apart
       --library <folder>    another test server, with a library that is too long to be fetched at once
       --only films,music    only these parts
 
@@ -22,8 +22,12 @@
 It needs a build that listens to this PC, DEV_BRIDGE=http://<this PC>:<port> tool/build_ios.sh, and BRIDGE_PORT=<port> here. Such a
 build makes no sound and leaves alone what other apps play, and this looks for that before it plays anything. The volume and the
 settings of the device stay as they are.
-It waits until somebody has opened the app and put the device down, and begins once nobody has touched it for a while. It stops at
-once when somebody touches the screen or a key, or when the app goes out of sight. In the end the app is closed.
+Whoever uses the app on that device keeps everything they have there. "-apart" gives the app a place of its own for as long as it runs,
+as if it was just installed, and only in there does this sign in anywhere. Whoever opens the app after that finds what they left.
+It waits until somebody has opened the app and put the device down, and begins once nobody has touched it for a while and nothing plays,
+is read or is typed there. It stops at once when somebody touches the screen or a key in the app, or when that goes out of sight. In
+the end the app is closed. So tell whoever has the device before you start this. Out of sight, which is at each start and for up to a
+minute with "music" and with "away", the app does not see what they do, and comes back in front of it.
 Everything it finds goes into the folder: table.md, numbers.jsonl, and pictures of the pages of the app, which it draws itself. In those
 a video is a hole. All servers are test servers, as for tour.py. The first one needs channels and music. The device has to reach them at
 the address of this PC.
@@ -196,30 +200,49 @@ class Round(measure_android.Evening):
             still = still + 1 if self.is_left_alone() else 0
 
     def is_left_alone(self):
+        """Changes nothing in there, because it may still be somebody's."""
         try:
-            self.app.do("awake", str(AWAKE_SECONDS))
-            return not self.hands.ask() and self.app.do("info")["state"] == "resumed"
+            self.check_build()
+            now = self.app.do("info")
+            return not self.hands.ask() and now["state"] == "resumed" and now.get("isBusy") is False
         except (OSError, RuntimeError):
             # It is still opening, or somebody has closed it again.
             return False
 
-    def check_silent(self):
-        self.first = self.app.do("device")
-        if self.first.get("isSilent") is not True:
+    def check_build(self):
+        """Returns what the device says about itself."""
+        facts = self.app.do("device")
+        if facts.get("isSilent") is not True:
             sys.exit("This build could be heard, so it is left alone. Builds with DEV_BRIDGE make no sound on iPhones and iPads.")
+        if "isApart" not in facts:
+            sys.exit("This build is too old to leave alone whoever is signed in there. Put a new one on the device.")
+        return facts
+
+    def go_apart(self):
+        """Out of what belongs to whoever uses the app, before anything is done with it."""
+        self.first = self.check_build()
         self.about = [
             f"{self.first['kind']}, {self.first['system']}, {self.first['screenRate']} pictures a second",
             f"HDR goes up to {self.first.get('mostHeadroom', 0):.1f} times the light of white",
             f"battery {self.first['battery']} %{', saves power' if self.first['savesPower'] else ''}",
         ]
         self.note("device", self.first)
+        if not self.first["isApart"]:
+            self.check_command("start")
+            with self.hands.away():
+                self.order("start")
+                self.app.do("opening")
+        self.check_here()
 
     def check_here(self):
+        if not self.app.do("device")["isApart"]:
+            raise InUse("The app was opened without -apart, so somebody may be using it")
         self.app.do("awake", str(AWAKE_SECONDS))
         if (state := self.app.do("info")["state"]) != "resumed":
             raise InUse(f"The app is {state}")
 
     def enter(self, index):
+        self.check_here()
         folder, server = self.servers[index]
         if self.wait_until(lambda now: "server" in now).get("server") != server.id:
             answer = json.loads(bridge.signin(folder))
@@ -524,9 +547,11 @@ class Round(measure_android.Evening):
 
 
 def close_app(app):
-    """By itself, as no Mac may be there any more. One that is out of sight for long hears nothing, and does nothing either."""
+    """By itself, as no Mac may be there any more. One that is out of sight for long hears nothing, and ends when it is opened again.
+    One that somebody opened for themselves stays open."""
     with contextlib.suppress(OSError, RuntimeError):
-        app.do("leave")
+        if app.do("device").get("isApart"):
+            app.do("leave")
 
 
 def run(options):
@@ -538,8 +563,8 @@ def run(options):
         trial = Round(options.folder, options.servers, options.library, {"start": options.start, "front": options.front}, parts)
         try:
             trial.wait_for_app()
-            trial.check_silent()
             with trial.hands.watching():
+                trial.go_apart()
                 trial.go_through()
             trial.say("Done")
         except BaseException as error:

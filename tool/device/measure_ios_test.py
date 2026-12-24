@@ -9,8 +9,9 @@ import measure_ios as measure
 
 DEVICE = {
     "kind": "iPad", "system": "iPadOS 26.6", "isSilent": True, "volume": 0.4, "othersPlay": True, "heat": "nominal", "savesPower": False,
-    "battery": 80, "memoryMb": 200, "memoryLeftMb": 3000, "screenRate": 120, "headroom": 1, "mostHeadroom": 16,
+    "battery": 80, "memoryMb": 200, "memoryLeftMb": 3000, "screenRate": 120, "headroom": 1, "mostHeadroom": 16, "isApart": True,
 }
+FREE = {"state": "resumed", "isBusy": False}
 
 
 def new_film(name, codec="hevc", colours="HDR10", container="mp4", tag="hvc1", rate=1, seconds=60, subtitles=()):
@@ -70,6 +71,7 @@ class Noticing(unittest.TestCase):
             (["inactive", "hidden"], False, "The app went out of sight"),
             (["inactive", "hidden", "paused", "inactive", "resumed"], True, None),
             (["hidden", "pressed Escape"], True, "Somebody pressed Escape"),
+            (["opened the app", "resumed"], True, "Somebody opened the app"),
         ):
             with self.subTest(news=news, is_expected=is_expected):
                 sut = measure.Hands()
@@ -103,7 +105,7 @@ class Beginning(unittest.TestCase):
         sut, waited = new_round(), []
         used, states = iter(used), iter(states)
         sut.hands.ask = lambda: next(used, [])
-        sut.app.do = lambda name, value="": {"state": next(states, "resumed")} if name == "info" else {}
+        sut.app.do = lambda name, value="": {**FREE, **next(states, {})} if name == "info" else DEVICE
         with mock.patch.object(measure.tour, "is_there", side_effect=[False, True]), mock.patch.object(time, "sleep", waited.append):
             sut.wait_for_app()
         return sum(waited)
@@ -111,12 +113,17 @@ class Beginning(unittest.TestCase):
     def test_waits_until_the_device_was_put_down(self):
         self.assertEqual(self.wait([]), measure.STILL_SECONDS)
         self.assertEqual(self.wait([[], [], ["touched the screen"]]), measure.STILL_SECONDS + 3)
-        self.assertEqual(self.wait([], ["resumed", "inactive"]), measure.STILL_SECONDS + 2)
+        self.assertEqual(self.wait([], [{}, {"state": "inactive"}]), measure.STILL_SECONDS + 2)
+
+    def test_waits_for_whoever_watches_or_reads_without_touching_it(self):
+        for busy in ({"isBusy": True}, {"isBusy": None}):
+            with self.subTest(busy):
+                self.assertEqual(self.wait([], [busy] * 100), measure.STILL_SECONDS + 100)
 
     def test_waits_for_an_app_that_is_still_opening(self):
         sut = new_round()
         sut.hands.ask = lambda: []
-        sut.app.do.side_effect = [RuntimeError("no page yet"), {}, OSError("closed again"), *[{"state": "resumed"}] * 2 * measure.STILL_SECONDS]
+        sut.app.do.side_effect = [OSError("still opening"), DEVICE, RuntimeError("no page yet"), *[DEVICE, FREE] * measure.STILL_SECONDS]
         with mock.patch.object(measure.tour, "is_there", return_value=True), mock.patch.object(time, "sleep") as waited:
             sut.wait_for_app()
 
@@ -127,12 +134,72 @@ class Beginning(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "did not come"):
                 new_round().wait_for_app()
 
-    def test_plays_nothing_in_a_build_that_could_be_heard(self):
-        for facts in ({**DEVICE, "isSilent": False}, {}):
+    def test_leaves_alone_a_build_that_could_be_heard_or_has_no_place_apart(self):
+        for facts, reason in (({**DEVICE, "isSilent": False}, "could be heard"), ({}, "could be heard"), ({"isSilent": True}, "too old")):
             sut = new_round()
             sut.app.do.return_value = facts
-            with self.subTest(facts=len(facts)), self.assertRaisesRegex(SystemExit, "could be heard"):
-                sut.check_silent()
+            with self.subTest(facts=facts), self.assertRaisesRegex(SystemExit, reason):
+                sut.is_left_alone()
+
+
+class Apart(unittest.TestCase):
+    """Whoever is signed in on the device stays that, and their server hears nothing of this."""
+
+    def setUp(self):
+        self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.object(measure, "LOOK_SECONDS", 0))
+        self.signin = self.enterContext(mock.patch.object(measure.bridge, "signin", return_value="{}"))
+        self.is_apart = False
+        self.done = []
+
+    def new_round(self, does_start_work=True, **commands):
+        def do(name, value=""):
+            self.done.append(name)
+            return {"device": {**DEVICE, "isApart": self.is_apart}, "info": {**FREE, "server": "theirs"}}.get(name, {})
+
+        def order(name):
+            self.done.append(name)
+            self.is_apart = does_start_work
+
+        sut = new_round(self.folder, **commands)
+        sut.app.do, sut.order = do, order
+        return sut
+
+    def test_opens_the_app_in_a_place_of_its_own_first(self):
+        self.new_round(start="x").go_apart()
+
+        self.assertEqual(self.done, ["device", "start", "opening", "device", "awake", "info"])
+
+    def test_stays_where_nobody_else_is(self):
+        self.is_apart = True
+
+        self.new_round().go_apart()
+
+        self.assertNotIn("start", self.done)
+
+    def test_does_nothing_without_such_a_place(self):
+        for commands, error, reason in (({}, RuntimeError, "needs --start"), ({"start": "x", "does_start_work": False}, measure.InUse, "without -apart")):
+            with self.subTest(reason), self.assertRaisesRegex(error, reason):
+                self.new_round(**commands).go_apart()
+
+        self.assertNotIn("awake", self.done)
+
+    def test_signs_in_nowhere_else(self):
+        sut = self.new_round()
+        sut.servers = [(self.folder, mock.Mock(id="ours"))]
+
+        with self.assertRaisesRegex(measure.InUse, "without -apart"):
+            sut.enter(0)
+
+        self.signin.assert_not_called()
+
+    def test_only_closes_what_it_opened(self):
+        for self.is_apart, closed in ((True, ["device", "leave"]), (False, ["device"])):
+            self.done.clear()
+            with self.subTest(closed=closed):
+                measure.close_app(self.new_round().app)
+
+                self.assertEqual(self.done, closed)
 
 
 class OutOfSight(unittest.TestCase):
@@ -198,7 +265,7 @@ class Ending(unittest.TestCase):
 
         def do(_, name, value=""):
             self.done.append(name)
-            return {"device": DEVICE, "info": {"state": "resumed", "keptPicturesMb": 3}}.get(name, {})
+            return {"device": DEVICE, "info": {**FREE, "keptPicturesMb": 3}}.get(name, {})
 
         listening = mock.Mock()
         with (
@@ -232,7 +299,7 @@ class Ending(unittest.TestCase):
         said, table = self.run_round(used=[["touched the screen"]], films=play, away=lambda _: self.done.append("away"))
 
         self.assertEqual(said, "Somebody touched the screen. So this ends here.")
-        self.assertEqual(self.done[-2:], ["play", "leave"])
+        self.assertEqual(self.done[-3:], ["play", "device", "leave"])
         self.assertIn("## Broken off\n- Somebody touched the screen\n- Not done, or not to its end: films, away", table)
 
     def test_goes_on_after_a_part_that_went_wrong(self):

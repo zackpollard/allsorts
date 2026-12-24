@@ -12,7 +12,8 @@
   bridge.py texts                    every text in sight
   bridge.py heard                    the keys of a remote that reached the app since this was last asked. None that came from here
   bridge.py read /proc/loadavg       a file of the TV that the app may read
-  bridge.py info                     memory, pictures kept in it, focus, whether the app is on screen, where it is and what plays
+  bridge.py info                     memory, pictures kept in it, focus, whether the app is on screen, where it is, what plays, and
+                                     whether somebody may be busy with it without touching it
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
   bridge.py go home                  go to home, search, discover or settings
   bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it.
@@ -26,7 +27,8 @@
   bridge.py device                   its heat, its memory, how bright its screen can get and how loud it is. Only iPhones and iPads
   bridge.py awake 60                 leaves the screen on for that many seconds
   bridge.py hide                     as if somebody had left the app. Only on iPhones and iPads
-  bridge.py used                     what somebody did with the app since this was last asked, and when it went out of sight
+  bridge.py used                     what somebody did with the app since this was last asked, also that they opened it, and when it
+                                     went out of sight
   bridge.py times                    how long the last key, hold, text, open or go took to show its effect, and
                                      everything that came with it. Waits until that is there
   bridge.py opening                  the same for the start of the app

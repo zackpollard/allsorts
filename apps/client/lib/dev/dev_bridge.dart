@@ -22,6 +22,7 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/open_item.dart';
 import 'app_launch.dart';
+import 'busy.dart';
 import 'heard_keys.dart';
 import 'screen_reader.dart';
 import 'this_device.dart';
@@ -112,6 +113,10 @@ class DevBridge {
 
   Future<void> _follow() async {
     _isApart = (await ThisDevice.describe())['isApart'] == true;
+    if (!_isApart) {
+      // No test that runs by itself does that.
+      _tellUse('opened the app');
+    }
     _endWithoutMore();
     while (true) {
       try {
@@ -204,7 +209,10 @@ class DevBridge {
       'focus': '${FocusManager.instance.primaryFocus?.context?.widget}',
       'state': WidgetsBinding.instance.lifecycleState?.name,
       // Behind another app nothing has the highlight.
-      if (FocusManager.instance.primaryFocus?.context != null) ..._describePlace(),
+      if (FocusManager.instance.primaryFocus?.context != null) ...{
+        'isBusy': isBusy(ServicesScope.of(_front), SessionScope.maybeOf(_front)),
+        ..._describePlace(),
+      },
     };
   }
 
