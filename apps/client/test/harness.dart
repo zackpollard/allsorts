@@ -22,6 +22,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
+
 /// Answers by `METHOD /path`. Anything else is not found.
 class FakeServer implements ApiTransport, FileReader {
   FakeServer(this.answers);
@@ -591,23 +593,41 @@ class TestContext {
   /// Where the server of whoever is signed in is taken to be.
   String get serverAddress => '${services.accounts.addressesOf('s1')?.address}';
 
-  /// With a [window] it is a computer on a desk, and otherwise a TV.
-  Future<void> start({bool isSignedIn = true, Size? window}) async {
-    await begin(isSignedIn: isSignedIn, window: window);
+  /// With a [window] it is a computer on a desk, with a [phone] one in a hand, or a tablet, and otherwise a TV. Of that,
+  /// [edges] is what the system has in front of the app, and [textScale] how much larger it wants its texts.
+  Future<void> start({
+    bool isSignedIn = true,
+    Size? window,
+    Size? phone,
+    EdgeInsets edges = EdgeInsets.zero,
+    double textScale = 1,
+  }) async {
+    await begin(isSignedIn: isSignedIn, window: window, phone: phone);
+    if (phone != null) {
+      setDevice(tester, edges: edges, textScale: textScale);
+    }
     await openApp();
   }
 
   /// The program without a page, as when a car asks a phone for something.
-  Future<void> begin({bool isSignedIn = true, Size? window}) async {
+  Future<void> begin({bool isSignedIn = true, Size? window, Size? phone}) async {
+    final near = window ?? phone;
     platform
-      ..isNear = window != null
-      ..isAtDesk = window != null
-      ..followsMouse = window != null
+      ..isNear = near != null
+      ..isAtDesk = near != null
+      ..followsMouse = near != null
       ..fullScreen = window == null ? null : FakeFullScreen();
-    thisDevice = window == null ? DeviceKind.tv : DeviceKind.computer;
+    if (phone != null) {
+      platform.atHand.value = inHand;
+    }
+    thisDevice = switch (near) {
+      null => DeviceKind.tv,
+      _ when phone != null => DeviceKind.other,
+      _ => DeviceKind.computer,
+    };
     tester.view
-      ..physicalSize = window ?? const Size(1920, 1080)
-      ..devicePixelRatio = window == null ? 1.6 : 1;
+      ..physicalSize = near ?? const Size(1920, 1080)
+      ..devicePixelRatio = near == null ? 1.6 : 1;
     tester.platformDispatcher.localeTestValue = const Locale('en', 'GB');
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -672,6 +692,8 @@ class TestContext {
   }
 
   Session get session => running!.session.value!;
+
+  late final Fingers fingers = Fingers(tester);
 
   /// Plays something without looking for it first.
   Future<void> play(Map<String, Object?> item, {Duration from = Duration.zero}) async {
@@ -830,6 +852,22 @@ Future<void> saveScreen(String path) async {
   final image = await boundary.toImage(pixelRatio: View.of(rootBoundary.currentContext!).devicePixelRatio);
   final bytes = await image.toByteData(format: ImageByteFormat.png);
   await File(path).writeAsBytes(bytes!.buffer.asUint8List());
+}
+
+/// All there is on a phone.
+const AtHand inHand = (touch: true, pointer: false, keyboard: false);
+
+/// What the system has in front of the app, in points, and how much larger the device wants its texts.
+void setDevice(WidgetTester tester, {EdgeInsets edges = EdgeInsets.zero, double textScale = 1}) {
+  final sides = edges * tester.view.devicePixelRatio;
+  tester.view.viewPadding = tester.view.padding = FakeViewPadding(
+    left: sides.left,
+    top: sides.top,
+    right: sides.right,
+    bottom: sides.bottom,
+  );
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
 /// How many widgets of one kind are built while [act] goes on, also those that were there before.

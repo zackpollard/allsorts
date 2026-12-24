@@ -19,6 +19,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../fingers.dart';
 import '../harness.dart';
 import 'look_app.dart';
 
@@ -52,6 +53,10 @@ const _keys = {
 /// With DESK there is a mouse: `point:Some_text` or `point:640,400` moves it, `click`, `click:right` and `click:back` press
 /// it where it is, and `wheel:5` turns it down by five notches, `wheel:5:shift` with Shift held. `drag:640,400,900,400`
 /// presses it at the first place and takes it to the second, where `drop` lets go.
+/// NEAR=yes is a phone or a tablet, with SCREEN=390x844 in points, EDGES=47,0,34,0 for what the system has at the top,
+/// right, bottom and left, and TEXT=1.3 for how much larger it wants its texts. Fingers are there on every screen:
+/// `tap:Some_text` or `tap:200,400`, `hold:200,400`, `pull:200,600,200,200` slowly, `throw:200,600,200,200`, and
+/// `pinch:200,400,2` to make it twice as large.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
@@ -69,23 +74,36 @@ void main() {
   testWidgets('look', timeout: const Timeout(Duration(minutes: 3)), (tester) async {
     HttpOverrides.global = null;
     final environment = Platform.environment;
-    final isAtDesk = environment['DESK'] != null;
+    final isPhone = environment['NEAR'] != null;
+    final isAtDesk = isPhone || environment['DESK'] != null;
+    final pixels = isPhone ? 2.0 : (isAtDesk ? 1.0 : 1.6);
     Future<void> setScreen(String size) async {
       final [width, height] = size.split('x').map(double.parse).toList();
       tester.view
-        ..physicalSize = Size(width, height)
-        ..devicePixelRatio = isAtDesk ? 1 : 1.6;
+        ..physicalSize = Size(width, height) * (isPhone ? pixels : 1)
+        ..devicePixelRatio = pixels;
       await binding.setSurfaceSize(tester.view.physicalSize / tester.view.devicePixelRatio);
     }
 
-    await setScreen(environment['SCREEN'] ?? '1920x1080');
+    await setScreen(environment['SCREEN'] ?? (isPhone ? '390x844' : '1920x1080'));
+    if (isPhone) {
+      final [top, right, bottom, left] = (environment['EDGES'] ?? '0,0,0,0').split(',').map(double.parse).toList();
+      setDevice(
+        tester,
+        edges: EdgeInsets.fromLTRB(left, top, right, bottom),
+        textScale: double.parse(environment['TEXT'] ?? '1'),
+      );
+    }
     final look = await LookApp.signIn();
     look.platform
       ..isNear = isAtDesk
       ..isAtDesk = isAtDesk
       ..followsMouse = isAtDesk
-      ..fullScreen = isAtDesk ? FakeFullScreen() : null;
-    thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
+      ..fullScreen = isAtDesk && !isPhone ? FakeFullScreen() : null;
+    if (isPhone) {
+      look.platform.atHand.value = inHand;
+    }
+    thisDevice = isPhone ? DeviceKind.other : (isAtDesk ? DeviceKind.computer : DeviceKind.tv);
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
     final running = Running(look.services);
@@ -93,9 +111,10 @@ void main() {
     Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
 
     final mouse = TestPointer(9, PointerDeviceKind.mouse);
-    if (isAtDesk) {
+    if (isAtDesk && !isPhone) {
       await tester.sendEventToBinding(mouse.addPointer(location: Offset.zero));
     }
+    final fingers = Fingers(tester);
     Offset placeOf(String target) => switch (target.split(',').map(double.tryParse).toList()) {
       [final double x, final double y] => Offset(x, y),
       _ => tester.getCenter(find.text(target.replaceAll('_', ' ')).hitTestable().first),
@@ -188,6 +207,17 @@ void main() {
           hideApp(tester);
         case 'show':
           showApp(tester);
+        case 'tap':
+          await fingers.tap(placeOf(rest.first));
+        case 'hold' when !_keys.containsKey(rest.first):
+          await fingers.hold(placeOf(rest.first));
+        case 'pull' || 'throw':
+          final [fromX, fromY, toX, toY] = rest.first.split(',').map(double.parse).toList();
+          final move = key == 'pull' ? fingers.pull : fingers.throwAcross;
+          await move(Offset(fromX, fromY), Offset(toX, toY));
+        case 'pinch':
+          final [x, y, scale] = rest.first.split(',').map(double.parse).toList();
+          await fingers.pinch(Offset(x, y), scale: scale);
         case 'hold':
           await tester.sendKeyDownEvent(_keys[rest.first]!);
           for (var i = 0; i < 10 * double.parse(rest.elementAtOrNull(1) ?? '1'); i++) {
