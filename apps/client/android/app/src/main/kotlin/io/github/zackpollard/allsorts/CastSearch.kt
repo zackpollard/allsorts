@@ -45,18 +45,18 @@ class CastSearch(app: Context, messenger: BinaryMessenger) : EventChannel.Stream
 private class Services(private val app: Context) {
     val finder: NsdManager? = app.getSystemService(NsdManager::class.java)
 
-    /**
-     * Those without an open question. Before Android 14 each can have only one, and one about a service that has just gone
-     * stays open for good.
-     */
-    private val idle = ArrayDeque(listOfNotNull(finder))
+    /** Those without an open question. Before Android 14 each can have only one, so the [finder] asks none. */
+    private val idle = ArrayDeque<NsdManager>()
 
     /** Each context has one of its own. */
-    fun takeAsker(): NsdManager = idle.removeLastOrNull()
+    fun takeAsker(): NsdManager = finder?.takeIf { Build.VERSION.SDK_INT >= 34 }
+        ?: idle.removeLastOrNull()
         ?: app.createPackageContext(app.packageName, 0).getSystemService(NsdManager::class.java)
 
     fun giveBack(asker: NsdManager) {
-        idle += asker
+        if (asker !== finder) {
+            idle += asker
+        }
     }
 
     /** Many devices hold back over Wi-Fi what is said to everybody, to save the battery, unless somebody has this. */
@@ -69,8 +69,8 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
     NsdManager.DiscoveryListener {
     private val main = Handler(Looper.getMainLooper())
     private val lock = services.newLock()
-    private val questions = HashSet<Question>()
-    private val book = ServiceBook(::ask, ::later, tell)
+    private val questions = HashMap<String, Question>()
+    private val book = ServiceBook(::ask, ::takeBack, ::later, tell)
     private var isOver = false
 
     init {
@@ -81,7 +81,7 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
     fun end() {
         isOver = true
         quietly { services.finder?.stopServiceDiscovery(this) }
-        questions.forEach { it.stop() }
+        questions.keys.toList().forEach(::takeBack)
         lock?.release()
     }
 
@@ -107,9 +107,11 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
     override fun onStopDiscoveryFailed(type: String, code: Int) = Unit
 
     private fun ask(name: String, service: NsdServiceInfo) {
-        val question = Question(name, services.takeAsker())
-        questions += question
-        quietly { question.ask(service) }
+        questions[name] = Question(name, services.takeAsker()).also { it.ask(service) }
+    }
+
+    private fun takeBack(name: String) {
+        questions.remove(name)?.stop()
     }
 
     private fun onMain(work: () -> Unit) = later(0, work)
@@ -122,35 +124,59 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
         }, delay)
     }
 
-    private inner class Question(private val name: String, private val asker: NsdManager) : NsdManager.ResolveListener {
-        fun ask(service: NsdServiceInfo) = asker.resolveService(service, this)
+    /**
+     * About a service that has just gone it stays open until that comes back, unless somebody takes it back. Before Android 14
+     * there is no way to say so. But Android ends whatever a listener waits for when that wants to stop a search, so this one
+     * passes for a search as well.
+     */
+    private inner class Question(private val name: String, private val asker: NsdManager) :
+        NsdManager.ResolveListener, NsdManager.DiscoveryListener {
+        /** Android throws when a name that a stranger made up is none. */
+        fun ask(service: NsdServiceInfo) = try {
+            asker.resolveService(service, this)
+        } catch (_: IllegalArgumentException) {
+            close(null)
+        }
 
-        /** Before Android 14 nobody can take a question back. */
-        fun stop() {
-            if (Build.VERSION.SDK_INT >= 34) {
-                quietly { asker.stopServiceResolution(this) }
-            }
+        fun stop() = quietly {
+            if (Build.VERSION.SDK_INT >= 34) asker.stopServiceResolution(this) else asker.stopServiceDiscovery(this)
         }
 
         override fun onServiceResolved(service: NsdServiceInfo) = close(describe(service))
 
         override fun onResolveFailed(service: NsdServiceInfo, code: Int) = close(null)
 
-        override fun onResolutionStopped(service: NsdServiceInfo) = close(null)
+        override fun onResolutionStopped(service: NsdServiceInfo) = Unit
+
+        override fun onDiscoveryStopped(type: String) = dismiss()
+
+        override fun onStopDiscoveryFailed(type: String, code: Int) = dismiss()
+
+        override fun onDiscoveryStarted(type: String) = Unit
+
+        override fun onStartDiscoveryFailed(type: String, code: Int) = Unit
+
+        override fun onServiceFound(service: NsdServiceInfo) = Unit
+
+        override fun onServiceLost(service: NsdServiceInfo) = Unit
 
         private fun close(notice: ServiceNotice?) {
             main.post {
                 services.giveBack(asker)
-                questions -= this
-                if (!isOver) {
+                if (questions.remove(name, this)) {
                     book.answer(name, notice)
                 }
             }
         }
+
+        /** Android takes no other question from this asker. Its thread, which is the one that runs this, is of no more use. */
+        private fun dismiss() {
+            Looper.myLooper()?.quitSafely()
+        }
     }
 }
 
-/** Android throws when what is to end has just done so by itself, and when a name that a stranger made up is none. */
+/** Android throws when what is to end has just done so by itself. */
 private fun quietly(work: () -> Unit) = try {
     work()
 } catch (_: IllegalArgumentException) {
