@@ -25,5 +25,12 @@ if ! cmp -s "$root/tool/make_test_videos.sh" "$made"; then
   "$root/tool/make_test_videos.sh" "$TEST_VIDEOS"
   cp "$root/tool/make_test_videos.sh" "$made"
 fi
-cd "$root/apps/client"
-"$flutter_tizen" test --no-pub --run-skipped test/players "$@"
+tester=$flutter_tizen code=$root
+if [ ! -x "$tester" ]; then
+  # Where only the app for Linux is built, there is just the other Flutter, and each needs a copy of the code to itself.
+  tester=$flutter code=$root/.toolchain/players
+  copy_code "$code"
+  (cd "$code/apps/client" && "$tester" pub get --offline --enforce-lockfile)
+fi
+cd "$code/apps/client"
+"$tester" test --no-pub --run-skipped test/players "$@"

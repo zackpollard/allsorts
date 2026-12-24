@@ -57,7 +57,11 @@ jobs:
             .toolchain/player
           key: linux-${{ runner.os }}-${{ hashFiles('tool/env.sh', 'tool/toolchain/player*', 'apps/*/pubspec.lock', 'packages/*/pubspec.lock') }}
       - run: tool/setup.sh linux
+      # The app as a folder and as an AppImage.
       - run: tool/build_linux.sh
+      # What the player that was just built has to do. Nothing is shown or heard, so this needs no graphics chip.
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg libegl1
+      - run: tool/test_players.sh
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name == 'push' && steps.tools.outputs.cache-hit != 'true'
         with:
