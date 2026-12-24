@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 import 'device_profile.dart';
+import 'title_copy.dart';
 import 'titles_here.dart';
 import 'untouched.dart';
 
@@ -55,12 +56,16 @@ class PlaybackPlan {
     required this.playSessionId,
     required this.source,
     this.isHere = false,
+    this.copy,
   });
 
   final Uri uri;
 
   /// Whether that is a file on this device, which the server has no part in.
   final bool isHere;
+
+  /// What that is instead of [source] itself. It has the sound of one of the tracks only.
+  final TitleCopy? copy;
   final PlayMethod method;
   final String? playSessionId;
 
@@ -161,9 +166,15 @@ class PlaybackPlanner {
 
   /// Whether a title plays from this device, so that the line to the server does not matter.
   bool isHere(String itemId) => switch (_here?.findFile(itemId)) {
-    (:final source, uri: _) => canPlayFile(source, _capabilities, choices: _choices),
+    (:final source, uri: _) => TitleCopy.of(source) != null || canPlayFile(source, _capabilities, choices: _choices),
     null => false,
   };
+
+  /// The copy of [version] that is on this device. Null when there is none, or when that is the file itself.
+  TitleCopy? findCopy(String itemId, MediaSourceInfo version) {
+    final own = _here?.findFile(itemId)?.source;
+    return own != null && _isSameFile(own, version) ? TitleCopy.of(own) : null;
+  }
 
   /// [item] with the file that is on this device as it was when it came here. The server may have put another one in its
   /// place since, with other tracks. The same where it has not.
@@ -204,7 +215,7 @@ class PlaybackPlanner {
 
   /// Has the answer ready for [plan]. The server converts nothing before someone fetches the video.
   void askBeforehand(PlaybackRequest request) {
-    if (_planHere(request) == null) {
+    if (needsServer(request)) {
       _early.ask(_describe(request), () => _ask(request)).ignore();
     }
   }
@@ -263,6 +274,7 @@ class PlaybackPlanner {
             playSessionId: null,
             source: request.source,
             isHere: true,
+            copy: TitleCopy.of(here.source),
           )
         : null;
   }
@@ -273,12 +285,18 @@ class PlaybackPlanner {
     return request.areSubtitlesDrawnIn || (subtitle != null && isDrawnIn(subtitle));
   }
 
+  /// Whether [request] is for the sound of a track that is not in the copy here.
+  bool _isSoundMissing(PlaybackRequest request) =>
+      request.audioIndex != null &&
+      (findCopy(request.itemId, request.source)?.audioIndex ?? request.audioIndex) != request.audioIndex;
+
   /// Whether the server has to do something for [request], or at least is asked to.
-  bool needsServer(PlaybackRequest request) => _planHere(request) == null || _isDrawingWanted(request);
+  bool needsServer(PlaybackRequest request) =>
+      _planHere(request) == null || _isDrawingWanted(request) || _isSoundMissing(request);
 
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final here = _planHere(request);
-    if (here != null && !_isDrawingWanted(request)) {
+    if (here != null && !needsServer(request)) {
       return here;
     }
 
@@ -289,7 +307,7 @@ class PlaybackPlanner {
         rethrow;
       }
 
-      // Better without the subtitles that only the server can draw than not at all.
+      // Better without the subtitles that only the server can draw, or with other sound, than not at all.
       return here;
     }
   }

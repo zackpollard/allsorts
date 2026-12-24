@@ -620,10 +620,11 @@ class QueuePlayer {
   }
 
   /// The audio to start with where nobody chose any. Null for what the server decides, which may be what someone chose
-  /// for this video before.
+  /// for this video before. A copy on this device has only one.
   int? findSound(BaseItemDto item, MediaSourceInfo source) {
     final isKept = _profile.isAudioRemembered.value && item.userData?.lastPlayedDate != null;
-    return isKept ? null : playback.findSound(source, wished: findWishedSound(source, wishes: _audioWishes));
+    return playback.findCopiedSound(item, source) ??
+        (isKept ? null : playback.findSound(source, wished: findWishedSound(source, wishes: _audioWishes)));
   }
 
   /// The same for subtitles, which can depend on the audio that is [heard].
@@ -1048,7 +1049,12 @@ class QueuePlayer {
 
     final recalled = previous == null ? recallTracks(item, source) : _recall(_findChosen(item), source);
     final hasSubtitle = picked.subtitleIndex == null && recalled.subtitleIndex != null;
-    final audioIndex = picked.audioIndex ?? recalled.audioIndex ?? other.audioIndex ?? findSound(item, source);
+    final audioIndex =
+        picked.audioIndex ??
+        recalled.audioIndex ??
+        playback.findCopiedSound(item, source) ??
+        other.audioIndex ??
+        findSound(item, source);
     return TrackChoice(
       sourceId: source.id,
       audioIndex: audioIndex,

@@ -19,6 +19,8 @@ class _App {
   late final HereClient client = ctx.clientOf();
   late final library = Library(client: client, logger: ctx.logger);
   late final queue = PlayQueue();
+  final person = PersonPreferences(MemoryStore(), 'p');
+  final refused = RefusedFiles(MemoryStore());
   late final player = QueuePlayer(
     queue: queue,
     library: library,
@@ -26,7 +28,7 @@ class _App {
     profile: Profile(client: client, logger: ctx.logger),
     connection: Connection(client: client, device: preferences, logger: ctx.logger, now: ctx.now),
     device: preferences,
-    person: PersonPreferences(MemoryStore(), 'p'),
+    person: person,
     logger: ctx.logger,
     now: ctx.now,
     playback: Playback(
@@ -35,6 +37,7 @@ class _App {
       planner: PlaybackPlanner(client: client, findCapabilities: () => ctx.capabilities, here: here, now: ctx.now),
       reporter: PlaybackReporter(client: client, logger: ctx.logger, queue: queue),
       files: HereFiles(files: FakeFiles(const {}), here: here, downloads: ctx.downloads),
+      refused: refused,
       logger: ctx.logger,
       now: ctx.now,
     ),
@@ -356,6 +359,122 @@ void main() {
       await ctx.time.pass(answer);
       expect(sut.device.sessions.single.uri, fileUri);
     });
+  });
+
+  group('a copy that the server has made', () {
+    late Uri copyUri;
+
+    setUp(() async {
+      home.add({'Id': 'film', 'Type': 'Movie'});
+      home.items['film']!['MediaSources'] = [wmvOf('film', 90000)];
+      await ctx.take('film');
+      await pumpEventQueue(times: 300);
+      copyUri = Uri.parse('file:///kept/${ctx.files.firstWhere((name) => name.contains('-film-'))}');
+      home.requests.clear();
+    });
+
+    Future<void> goAway() async {
+      home.isAway = true;
+      await ctx.run(sut.client.look);
+    }
+
+    PlaybackState state() => sut.player.playback.state.value;
+
+    Iterable<String> questions() => home.requests.where((request) => request.contains('PlaybackInfo'));
+
+    test('plays from here, and the player is not asked for one of the tracks of the file', () async {
+      await sut.play('film');
+      expect(sut.uri, copyUri);
+      expect(sut.device.current.log.where((entry) => entry.startsWith('audio')), isEmpty);
+      expect((state().audioIndex, state().audioStreams.length, state().method), (1, 2, PlayMethod.directPlay));
+      expect(questions(), isEmpty);
+      expect(sut.player.playback.isHere('film'), isTrue);
+      expect(sut.player.findSound(BaseItemDto(home.items['film']!), state().source!), 1);
+    });
+
+    test('has nothing to do with what became of the file itself', () async {
+      sut.refused.learn(MediaSourceInfo(wmvOf('film', 90000)), Delivery.repackaged);
+      await sut.play('film');
+      expect(sut.uri, copyUri);
+    });
+
+    test('is left for the sound of another track, which only the server has', () async {
+      await sut.play('film');
+      await sut.goTo(const Duration(seconds: 7));
+      await ctx.run(() => sut.player.playback.selectAudio(2));
+      expect(sut.uri.host, 'home');
+      expect(state().audioIndex, 2);
+      expect(sut.player.playback.position.value, const Duration(seconds: 7));
+
+      await ctx.run(() => sut.player.playback.selectAudio(1));
+      expect(sut.uri, copyUri);
+    });
+
+    test('is left for what someone always wants to hear in this series', () async {
+      home.items['film']!['SeriesId'] = 'series';
+      final source = MediaSourceInfo(wmvOf('film', 90000));
+      sut.person.rememberTracks('series', const SeriesTracks().withAudio(2, source));
+      await sut.play('film');
+      expect(sut.uri.host, 'home');
+      expect(state().audioIndex, 2);
+    });
+
+    test('goes on with its own sound while the server is away, and says so', () async {
+      await sut.play('film');
+      await goAway();
+      await ctx.run(() => sut.player.playback.selectAudio(2));
+      expect(sut.uri, copyUri);
+      expect(state().audioIndex, 1);
+      expect(sut.player.state.value.failure, isNull);
+    });
+
+    test('that does not play is left to the server, and that says nothing about the file', () async {
+      sut.device.failures.add(FakePlayer.refusal);
+      await sut.play('film');
+      await ctx.time.pass(const Duration(seconds: 5));
+      expect(sut.device.sessions.first.uri, copyUri);
+      expect(sut.uri.host, 'home');
+      for (var second = 1; second <= provenAfter.inSeconds + 5; second++) {
+        await ctx.time.pass(const Duration(seconds: 1));
+        await sut.goTo(Duration(seconds: second));
+      }
+      expect(sut.refused.find(state().source), isNull);
+    });
+
+    test('is asked about beforehand only for other sound', () async {
+      final film = BaseItemDto(home.items['film']!);
+      await ctx.run(() => sut.player.prepare(film));
+      expect(questions(), isEmpty);
+      await ctx.run(() => sut.player.prepare(film, tracks: const TrackChoice(sourceId: 'film', audioIndex: 2)));
+      expect(questions(), hasLength(1));
+    });
+  });
+
+  group('the screen while a copy of an HDR film plays', () {
+    for (final isPictureKept in [true, false]) {
+      test(isPictureKept ? 'is in HDR as with the file' : 'is not when the picture was converted', () async {
+        final picture = {'Codec': isPictureKept ? 'h264' : 'vc1', 'VideoRange': 'HDR', 'VideoRangeType': 'HDR10'};
+        ctx.capabilities = const PlaybackCapabilities(
+          containers: ['mp4'],
+          video: [
+            VideoSupport(codec: 'h264', ranges: [VideoRangeType.sdr, VideoRangeType.hdr10]),
+          ],
+          audioCodecs: ['aac'],
+          segmentFormat: SegmentFormat.fmp4,
+          segmentVideoCodecs: ['h264'],
+          segmentAudioCodecs: ['aac'],
+        );
+        home.add({'Id': 'film', 'Type': 'Movie'});
+        home.items['film']!['MediaSources'] = [wmvOf('film', 90000, picture: picture)];
+        await ctx.take('film');
+        await pumpEventQueue(times: 300);
+        await sut.play('film');
+        expect(sut.uri.scheme, 'file');
+        await sut.goTo(const Duration(seconds: 1));
+        await ctx.time.pass(const Duration(seconds: 1));
+        expect(sut.player.playback.isInHdr.value, isPictureKept);
+      });
+    }
   });
 
   test('nothing is asked beforehand for a film that is here', () async {

@@ -516,8 +516,13 @@ class Playback {
   Delivery _findDelivery(BaseItemDto? item, MediaSourceInfo? source, {required _HdrLook look}) => switch (item?.type) {
     _ when look == _HdrLook.converted => Delivery.converted,
     BaseItemKind.tvChannel => Delivery.repackaged,
+    // What is known of the file itself says nothing about a copy that was made of it.
+    _ when _hasCopy(item, source) => Delivery.original,
     _ => _refused?.find(source) ?? Delivery.original,
   };
+
+  bool _hasCopy(BaseItemDto? item, MediaSourceInfo? source) =>
+      item != null && source != null && _planner.findCopy(item.id!, source) != null;
 
   Future<void> play() async {
     final wasInterrupted = isInterrupted;
@@ -950,7 +955,7 @@ class Playback {
     }
 
     _set(audioIndex: index);
-    if (_isStarted && _plan?.method == PlayMethod.directPlay && _canPickSound(index)) {
+    if (_isStarted && _hasAllTracks && _canPickSound(index)) {
       final session = _session!;
       final isPicked = await _pickAudioTrack(session);
       if (session != _session) {
@@ -966,6 +971,9 @@ class Playback {
     }
     await _open();
   }
+
+  /// Whether what plays is the file itself, and not something that was made of it.
+  bool get _hasAllTracks => _plan?.method == PlayMethod.directPlay && _plan!.copy == null;
 
   /// The server let the file through for the track that was on, and not for all the others in it.
   bool _canPickSound(int index) =>
@@ -1027,6 +1035,9 @@ class Playback {
 
   /// See [PlaybackPlanner.describeHere].
   BaseItemDto describeHere(BaseItemDto item) => _planner.describeHere(item);
+
+  /// See [PlaybackPlanner.findCopy].
+  int? findCopiedSound(BaseItemDto item, MediaSourceInfo version) => _planner.findCopy(item.id!, version)?.audioIndex;
 
   /// See [PlaybackPlanner.isHere].
   bool isHere(String itemId) => _planner.isHere(itemId);
@@ -1335,7 +1346,7 @@ class Playback {
   /// Null when nothing plays, or the device does not say.
   Future<PictureWork?> getPictureWork() async => _session?.getPictureWork();
 
-  /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the file itself.
+  /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the picture of the file.
   Future<void> _followRange(PlayerSession session) async {
     if (!ShownRanges.isHdr(state.value.source)) {
       return;
@@ -1343,7 +1354,7 @@ class Playback {
 
     final shown = await session.getShownRange();
     if (session == _session) {
-      isInHdr.value = shown == null ? _plan?.method == PlayMethod.directPlay : shown.range != VideoRangeType.sdr;
+      isInHdr.value = shown == null ? _isPictureOfFile : shown.range != VideoRangeType.sdr;
     }
   }
 
@@ -1389,10 +1400,13 @@ class Playback {
     await _open();
   }
 
+  /// Whether the picture comes from a file without the server, and is that of the title as it was.
+  bool get _isPictureOfFile => _plan?.method == PlayMethod.directPlay && (_plan!.copy?.isPictureKept ?? true);
+
   /// Whether the server leaves the picture alone. It does while it only changes the sound or the wrapping.
   Future<bool> _isPictureKept() async {
     if (_plan?.method == PlayMethod.directPlay) {
-      return true;
+      return _isPictureOfFile;
     }
 
     final conversion = await VideoExtras(client: _client, logger: _logger).getConversion();
@@ -1463,6 +1477,9 @@ class Playback {
       if (current.isGrowing) {
         _showTracks(plan.source);
       }
+      if (plan.copy?.audioIndex case final int inside) {
+        _set(audioIndex: inside);
+      }
       if (_isFarIn) {
         return await _openIndexed(notice: notice);
       }
@@ -1500,7 +1517,7 @@ class Playback {
       if (volume.value.factor * _loudness < 1) {
         await _applyVolume();
       }
-      final needsTrack = plan.method == PlayMethod.directPlay && state.value.audioStreams.length > 1;
+      final needsTrack = _hasAllTracks && state.value.audioStreams.length > 1;
       final hasTrack = !needsTrack || await _pickAudioTrack(session);
       if (isStale()) {
         return;
@@ -1851,7 +1868,8 @@ class Playback {
 
       final PlaybackState(:item, :source, :isGrowing) = state.value;
       final wasBest = _delivery == _firstDelivery(item, source) || _delivery == _refusedTo;
-      _refusedTo = isRefusal && wasBest && !isGrowing && _wanted == null ? next : null;
+      final isOfFile = !isGrowing && _plan?.copy == null;
+      _refusedTo = isRefusal && wasBest && isOfFile && _wanted == null ? next : null;
       _delivery = next;
       _notices.add(PlaybackNotice.deliveryChanged);
     }
