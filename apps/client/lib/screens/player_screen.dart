@@ -42,6 +42,7 @@ import 'player/screen_hold.dart';
 import 'player/seek_bubble.dart';
 import 'player/video_clicks.dart';
 import 'player/video_hand.dart';
+import 'player/video_lock.dart';
 import 'player/video_stage.dart';
 import 'player/video_subtitles.dart';
 import 'player_controls.dart';
@@ -122,6 +123,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Whether the picture has all of a page that has room for more, because someone asked for that.
   bool _isFilled = false;
 
+  /// Whether nothing on the screen may be pressed until someone unlocks it.
+  bool _isLocked = false;
+  final _lock = GlobalKey<VideoLockState>();
   late final List<void Function()> _stops;
   late final StreamSubscription<PlaybackNotice> _notices;
   Timer? _hide;
@@ -173,6 +177,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool get _isOfferShown =>
       _isReady &&
       !_isCovered &&
+      !_isLocked &&
       !_isScrubbing &&
       (_player.offer.value != null || _isLiveOffered) &&
       (_hasControls || !_isOfferOld);
@@ -293,6 +298,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _refresh() {
     if (_isCovered && !_wasCovered) {
       _closeMenus();
+      // That has to be answered.
+      _isLocked = false;
     }
     _wasCovered = _isCovered;
     setState(() {});
@@ -537,8 +544,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  void _setLock({required bool isOn}) {
+    _isLocked = isOn;
+    isOn ? _hideControls() : _showControls(_besideControls);
+  }
+
   void _onBack() {
-    if (_isScrubbing) {
+    if (_isLocked) {
+      _lock.currentState!.explain();
+    } else if (_isScrubbing) {
       _scrubber.cancel();
     } else if (_hasControls && _phase == PlaybackPhase.playing) {
       _hideControls();
@@ -716,7 +730,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _followStage();
     return BackForKeys(
       isKept: !_canLeave,
-      isBegun: _isScrubbing,
+      isBegun: _isScrubbing || _isLocked,
       onBack: _onBack,
       child: InSight(
         height: _inSight,
@@ -798,6 +812,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       child: _buildOffer(_player.offer.value),
                     ),
                 ]),
+                if (_isLocked) VideoLock(key: _lock, onUnlock: () => _setLock(isOn: false)),
               ],
             ),
           ),
@@ -993,7 +1008,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
         onPress: _player.toggleMute,
       ),
     HandTool(icon: AppIcons.cast, label: t('play_on'), onPress: () => unawaited(_openMenu(openDevices))),
-    if (_stage.isBelow) HandTool(icon: AppIcons.fullScreen, label: t('full_screen'), onPress: _fillScreen),
+    if (_stage.isBelow)
+      HandTool(icon: AppIcons.fullScreen, label: t('full_screen'), onPress: _fillScreen)
+    else
+      HandTool(icon: AppIcons.lockOpen, label: t('lock_controls'), onPress: () => _setLock(isOn: true)),
   ];
 
   List<HandTool> _findLowerTools() {

@@ -1,8 +1,10 @@
+import 'package:client/components/load_view.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/video_hand.dart';
+import 'package:client/screens/player/video_lock.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
@@ -397,6 +399,73 @@ void main() {
       expect(shape(), PictureShape.fit);
       expect(did(ctx, 'seek'), isEmpty);
       expect(ctx.platform.screenCare!.brightness, isNull);
+      await ctx.finish();
+    });
+  });
+
+  group('locked', () {
+    final sign = find.text('Hold to unlock');
+
+    Future<TestContext> lock(WidgetTester tester) async {
+      final ctx = await watch(tester);
+      await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.lockOpen)));
+      await tester.pump();
+      expect(sign, findsOneWidget);
+      await ctx.settle(const Duration(seconds: 2));
+      expect([find.byType(BackArrow), sign], everyElement(findsNothing));
+      return ctx;
+    }
+
+    testWidgets('no touch does anything but to say how that ends', (tester) async {
+      final ctx = await lock(tester);
+
+      await tap(ctx, at(ctx, 0.9), times: 2);
+      expect(sign, findsOneWidget);
+      await ctx.fingers.pull(at(ctx, 0.3), at(ctx, 0.8));
+      await ctx.fingers.pull(at(ctx, 0.2, 0.7), at(ctx, 0.2, 0.3));
+      await ctx.fingers.pinch(at(ctx, 0.5), scale: 1.6);
+      await ctx.settle(const Duration(seconds: 2));
+
+      expect(did(ctx, 'seek'), isEmpty);
+      expect(ctx.platform.screenCare!.brightness, isNull);
+      expect(ctx.services.preferences.pictureShape.value, PictureShape.fit);
+      expect([find.byType(BackArrow), sign], everyElement(findsNothing));
+      expect(phase(ctx), PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('holding it anywhere ends that, and brings the controls back', (tester) async {
+      final ctx = await lock(tester);
+
+      await ctx.fingers.hold(at(ctx, 0.3));
+      await ctx.settle();
+
+      expect(find.byType(VideoLock), findsNothing);
+      expect(hasControls(ctx), isTrue);
+      expect(did(ctx, 'speed 2'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('Back stays on the video, and says how that ends', (tester) async {
+      final ctx = await lock(tester);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+
+      expect([find.byType(PlayerScreen), sign], everyElement(findsOneWidget));
+      await ctx.settle(const Duration(seconds: 2));
+      await ctx.finish();
+    });
+
+    testWidgets('what has to be answered unlocks it', (tester) async {
+      final ctx = await lock(tester);
+
+      ctx.server.answers['POST /Items/e2/PlaybackInfo'] = 500;
+      await ctx.session.player.next();
+      await ctx.settle();
+
+      expect(find.byType(ErrorPanel), findsOneWidget);
+      expect(find.byType(VideoLock), findsNothing);
       await ctx.finish();
     });
   });
