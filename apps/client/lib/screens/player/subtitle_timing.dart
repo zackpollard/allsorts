@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
+import '../../components/sheet.dart';
 import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -12,15 +14,8 @@ import '../../scope.dart';
 import '../../theme.dart';
 
 /// Moves the subtitles in time while the video plays on, so that one can hear when they are right.
-Future<void> adjustSubtitleTiming(BuildContext context, Playback playback) => Navigator.of(context).push(
-  PageRouteBuilder<void>(
-    opaque: false,
-    transitionDuration: routeDuration,
-    reverseTransitionDuration: routeDuration,
-    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-    pageBuilder: (_, _, _) => _SubtitleTiming(playback: playback),
-  ),
-);
+Future<void> adjustSubtitleTiming(BuildContext context, Playback playback) =>
+    Navigator.of(context).push(OverRoute<void>((_) => _SubtitleTiming(playback: playback), from: context));
 
 class _SubtitleTiming extends StatelessWidget {
   const _SubtitleTiming({required this.playback});
@@ -51,6 +46,31 @@ class _SubtitleTiming extends StatelessWidget {
   Widget build(BuildContext context) => RemoteArea(
     isAutofocused: true,
     onPress: (press) => _onPress(context, press),
+    child: Room.of(context).isNarrow ? _buildSheet() : _buildBox(context),
+  );
+
+  Widget _buildSheet() => SheetPage(
+    title: t('subtitle_timing'),
+    child: InMiddle(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          _buildOffset(),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            textDirection: TextDirection.ltr,
+            spacing: 20,
+            children: [..._earlier, ..._later],
+          ),
+          Text(t('subtitle_timing_help'), style: TextStyles.small, textAlign: TextAlign.center),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildBox(BuildContext context) => FadeTransition(
+    opacity: ModalRoute.of(context)!.animation!,
     child: Beside(
       child: Align(
         // Below the subtitles that belong at the top.
@@ -70,14 +90,12 @@ class _SubtitleTiming extends StatelessWidget {
                   textDirection: TextDirection.ltr,
                   spacing: 8,
                   children: [
-                    _buildArrow(AppIcons.rewind, heldSubtitleStep),
-                    _buildArrow(AppIcons.arrowLeft, subtitleStep),
+                    ..._earlier,
                     SizedBox(
                       width: _textWidth,
                       child: Center(child: _buildOffset()),
                     ),
-                    _buildArrow(AppIcons.arrowRight, -subtitleStep),
-                    _buildArrow(AppIcons.forward, -heldSubtitleStep),
+                    ..._later,
                   ],
                 )
               else
@@ -89,6 +107,16 @@ class _SubtitleTiming extends StatelessWidget {
       ),
     ),
   );
+
+  List<Widget> get _earlier => [
+    _buildArrow(AppIcons.rewind, heldSubtitleStep),
+    _buildArrow(AppIcons.arrowLeft, subtitleStep),
+  ];
+
+  List<Widget> get _later => [
+    _buildArrow(AppIcons.arrowRight, -subtitleStep),
+    _buildArrow(AppIcons.forward, -heldSubtitleStep),
+  ];
 
   Widget _buildOffset() => Observe(
     playback.subtitleOffset,
