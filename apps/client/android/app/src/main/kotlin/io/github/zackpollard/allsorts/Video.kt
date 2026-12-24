@@ -104,7 +104,7 @@ class Video(
     private val wish: Wish,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
-    findClosed: () -> Long?,
+    private val chip: Chip,
     private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
 ) : Player.Listener, AnalyticsListener {
@@ -115,7 +115,7 @@ class Video(
     private val player = newPlayer(looper)
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
-    private val decoderWait = DecoderWait(findClosed)
+    private val decoderWait = DecoderWait(chip)
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
@@ -131,8 +131,7 @@ class Video(
     private var preparing: Answer? = null
     private val jumps = mutableListOf<Answer>()
     private var surface: Surface? = null
-    var hasShown = false
-        private set
+    private var hasShown = false
     private var isWanted = false
     private var isEndTold = false
     private var isPassedOn = false
@@ -339,6 +338,7 @@ class Video(
     fun close() {
         clock.removeCallbacksAndMessages(null)
         player.release()
+        chip.onReleased(renderers.pictureDecoder, SystemClock.elapsedRealtime())
         takeWaiting().forEach { it.fail("Closed") }
     }
 

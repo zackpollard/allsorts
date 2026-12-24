@@ -16,15 +16,12 @@ import org.junit.Test
 class DecoderChoiceTest {
     /** A chip with one decoder for everything, which has a name of its own for Dolby Vision. */
     private val dolbyVision = newDecoder("OMX.RTK.video.decoder", MimeTypes.VIDEO_DOLBY_VISION, "video/dv_hevc")
-    private val hevc = newDecoder("OMX.RTK.video.decoder", MimeTypes.VIDEO_H265)
-    private val program = newDecoder("c2.android.hevc.decoder", MimeTypes.VIDEO_H265)
+    private val hevc = newDecoder()
+    private val program = newDecoder("c2.android.hevc.decoder", isChip = false)
     private val all = MediaCodecSelector { type, _, _ -> listOf(dolbyVision, hevc, program).filter { it.mimeType == type } }
     private val kept = newPreferences()
     private val blind = BlindDecoders(kept)
     private val sut = DecoderChoice(blind, all)
-
-    private fun newDecoder(name: String, type: String, alias: String = type) =
-        MediaCodecInfo.newInstance(name, type, alias, null, true, false, true, false, false)
 
     private fun DecoderChoice.decodersOf(type: String) = getDecoderInfos(type, false, false)
 
@@ -58,6 +55,14 @@ class DecoderChoiceTest {
         assertEquals(listOf(hevc, program), sut.decodersOf(MimeTypes.VIDEO_H265))
     }
 }
+
+@OptIn(UnstableApi::class)
+fun newDecoder(
+    name: String = "OMX.RTK.video.decoder",
+    type: String = MimeTypes.VIDEO_H265,
+    alias: String = type,
+    isChip: Boolean = true,
+): MediaCodecInfo = MediaCodecInfo.newInstance(name, type, alias, null, isChip, !isChip, isChip, false, false)
 
 /** Settings that are kept for as long as the test runs, as far as names are kept in them. */
 private fun newPreferences(): SharedPreferences {
