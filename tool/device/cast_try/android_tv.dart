@@ -11,6 +11,9 @@ class AndroidTv {
   final app = Platform.environment['APP'] ?? 'io.github.zackpollard.allsorts.dev';
   bool _wasAsleep = false;
 
+  /// Of our app. It may still be on its way. Null when we have not started it, or closed it again.
+  Future<void>? _start;
+
   Future<String> _do(List<String> words) async {
     // Ends by itself, as nobody ends what a process that is given up on still does.
     final result = await Process.run('timeout', ['30', _script, _address, ...words]);
@@ -39,13 +42,30 @@ class AndroidTv {
 
   Future<bool> hasApp() async => (await _ask('pm path $app')).contains('package:');
 
-  Future<void> startApp() => _do(['start']);
+  Future<void> startApp() => _start = _do(['start']);
 
-  Future<void> stopApp() => _do(['stop']);
+  Future<void> stopApp() async {
+    final start = _start;
+    if (start == null) {
+      return;
+    }
+
+    try {
+      await start;
+    } on Failed {
+      // Whoever started it knows that already.
+    }
+    await _do(['stop']);
+    _start = null;
+  }
 
   Future<void> leave() async {
-    if (_wasAsleep) {
-      await _do(['key', 'sleep']);
+    try {
+      await stopApp();
+    } finally {
+      if (_wasAsleep) {
+        await _do(['key', 'sleep']);
+      }
     }
   }
 }

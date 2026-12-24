@@ -200,7 +200,7 @@ class Walk {
           return true;
         }),
       if (android != null && !isUsed)
-        'it sleeps, if it did before': await _attempt('leaving Android', () async {
+        'our app is closed and it sleeps, if it did before': await _attempt('leaving Android', () async {
           await android!.leave();
           return true;
         }),

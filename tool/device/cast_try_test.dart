@@ -80,7 +80,7 @@ here=$(dirname "$0")
 echo "$*" >>"$here/told"
 case "$2 $3" in
   shot*) echo picture >"$3" ;;
-  start*) echo our.app >"$here/front" ;;
+  start*) sleep 0.1; echo our.app >"$here/front" ;;
   stop*) echo the.home >"$here/front" ;;
   *"dumpsys power"*) echo mWakefulness=Asleep ;;
   *"dumpsys window"*) echo "mCurrentFocus=Window{1 u0 $(cat "$here/front")/some.Page}" ;;
@@ -393,6 +393,26 @@ void main() {
       expect(asked.first, '127.0.0.2 connect');
       expect(asked, contains('127.0.0.2 stop'));
       expect(asked.last, '127.0.0.2 key sleep');
+    });
+
+    test('closes our app when it is told to end while that is on', () async {
+      final asked = File('${scratch.path}/told');
+      final walk = newWalk(only: ['app'], android: android);
+      final timer = Timer.periodic(const Duration(milliseconds: 5), (timer) {
+        if (asked.existsSync() && asked.readAsStringSync().contains(' start\n')) {
+          timer.cancel();
+          walk.stop('Told to');
+        }
+      });
+      addTearDown(timer.cancel);
+
+      expect(await walk.run(), isFalse);
+
+      expect(File('${scratch.path}/front').readAsStringSync(), 'the.home\n');
+      // The step that was given up on may close it a second time.
+      final orders = asked.readAsLinesSync().where((line) => RegExp(' (start|stop|key sleep)').hasMatch(line)).toSet();
+      expect(orders, orderedEquals(['127.0.0.2 start', '127.0.0.2 stop', '127.0.0.2 key sleep']));
+      expect(readTable(), contains('our app is closed'));
     });
 
     test('leaves a TV alone that shows something', () async {
