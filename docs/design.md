@@ -105,7 +105,7 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 
 **The lower edge.** Only what is at the top is taken away from a page as a whole. A list goes on to the foot of the screen and has `WithinEdges.lowerOf` below its last line, and `ListScroll.lower` keeps what is highlighted above that. Something of ours that lies there too, such as a bar, only has to add its height to the `viewPadding` of what is behind it.
 
-**Small windows.** Buttons over a video measure their names in the typeface and the size in use and leave out as many as it takes. TVs have none of that: no page there is narrower than 1024 units, and a remote reaches what goes on beyond the edge.
+**Small windows.** A page that is only of use as a whole, such as the digits of a PIN, is in a `WholeColumn`, which scales down what does not fit. The others scroll, or let a picture give way. Buttons over a video measure their names in the typeface and the size in use and leave out as many as it takes. `test/low_window_test.dart` opens what cannot scroll in the smallest window and at the largest zoom level. TVs have none of that: no page there is narrower than 1024 units, and a remote reaches what goes on beyond the edge.
 
 **Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `followsMouse` is false, and the highlight belongs to the remote alone.
 

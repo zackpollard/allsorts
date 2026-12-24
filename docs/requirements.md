@@ -1259,11 +1259,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Nothing is cut off, covers something else or is out of reach in a window as small as 640 by 360 points (DSK-1), whatever is open.
 - A small window has the same form as a phone or a tablet of that size (PHN-1).
+- What is only of use as a whole is drawn smaller where it does not fit: the pages for a PIN and for the code of another device, and those with a few lines to fill in, such as for a new password.
+- Words and buttons come before pictures and titles. The picture of the next episode gets smaller. The one of the code for signing in goes where there is a button for the browser, which leads to the same page. The seasons to choose from have no title in a low window.
 - Where there is no room for the names of all buttons over a video, those further to the right show only their sign. With more room the names are back.
 - The playback information (PLY-15) stands clear of the arrow for going back. In a low window its graphs are beside the facts, so that it ends above the buttons. In the lowest ones there is no room for that, and it waits until the buttons are gone.
 - Subtitles are above the button to skip an intro or the credits, where the window is too narrow for both side by side.
 
-**Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
+**Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Sign in with a code, enter a PIN, sign in another device, change a password, choose seasons to request, open the arrows for another device and the songs of an artist, and let an episode go on to the next one. Do that at the largest zoom level, too. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
 
 ## On phones and tablets
 
