@@ -33,8 +33,8 @@ On a Fire TV, first see whether it can have the app: open Settings, then "My Fir
 1. Install the app "Downloader" from the app store of the TV.
 2. Allow Downloader to install apps.
    - **Fire TV:** in "About", press OK on the name of the device seven times. Go back once and open "Developer Options", then "Install unknown apps", and turn on Downloader.
-   - **Android TV and Google TV:** open Settings, "Apps", "Security & Restrictions", "Unknown sources", and turn on Downloader. On older ones "Security & Restrictions" is in "Device Preferences".
-3. Open Downloader and type `https://github.com/zackpollard/allsorts/releases/latest/download/allsorts.apk`. It fetches the newest version. Press Install.
+   - **Android TV and Google TV:** wait until the TV says that Downloader may not do that. Choose "Settings" there, and turn it on. If the TV has no such button, open Settings, "Apps", "Security & Restrictions", "Unknown sources". On older ones "Security & Restrictions" is in "Device Preferences".
+3. Open Downloader and type `https://github.com/zackpollard/allsorts/releases/latest/download/allsorts.apk`. It fetches the newest version. The TV asks whether to install it, and may have "Cancel" selected, so go to "Install".
 4. Downloader then offers to delete the file. Do that: the app stays.
 
 That address never changes, so keep it as a favourite in Downloader. For the next version, open the favourite and press Install again. It goes over the old one, and everybody stays signed in.
