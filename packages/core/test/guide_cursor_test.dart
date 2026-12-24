@@ -300,6 +300,23 @@ void main() {
       expect((shown(sut), sut.place.value.time), ('a2', null));
     });
 
+    test('past the present keeps up and down at what is in view', () async {
+      final (ctx: _, :sut) = await open();
+      sut
+        ..moveBy(1)
+        ..moveView(start: at(12, 30));
+      expect((shown(sut), sut.place.value.time), ('b1', at(12, 30)));
+
+      sut.moveBy(-1);
+      expect(shown(sut), 'a3');
+      sut
+        ..moveBy(1)
+        ..moveView(start: at(12))
+        ..moveBy(-1);
+
+      expect((shown(sut), sut.place.value.time), ('a2', null));
+    });
+
     test('shows more time where there is room, and keeps what someone is on in it', () async {
       final (ctx: _, :sut) = await open();
       sut

@@ -270,8 +270,15 @@ class GuideCursor {
   }
 
   /// What [GuidePlace.time] is for someone on [cell], where only what is after [start] is in view.
-  DateTime? _timeOf(GuideCell cell, {required DateTime start}) =>
-      cell.contains(_now()) ? null : (cell.start.isBefore(start) ? start : cell.start);
+  DateTime? _timeOf(GuideCell cell, {required DateTime start}) {
+    final now = _now();
+    // Something long can still be in view when the present no longer is.
+    if (cell.contains(now) && !start.isAfter(now)) {
+      return null;
+    }
+
+    return cell.start.isBefore(start) ? start : cell.start;
+  }
 
   /// Keeps the time of day, also when the clocks change in between.
   void goToDay(DateTime day) {
