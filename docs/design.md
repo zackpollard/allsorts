@@ -702,6 +702,14 @@ Nothing at all was tried on Windows 11. What is different there: the title bar i
 
 **The search for servers at home** never ran on Windows either, because development versions leave it out. A real one starts it on the first page that a new person sees. Two things are open. Windows may ask about its firewall then, which someone without the rights of an administrator cannot allow. And as far as we know, it sends a question to everybody only through one of its network adapters, so a PC with a VPN or virtual machines may miss the servers at home. If it does, the question has to go to the broadcast address of each adapter.
 
+## Releases
+
+A tag such as `v0.2.0` makes GitHub build everything that people install, out of what is public and nothing else (`.github/workflows/release.yml`). The files wait in a draft that only the owner of the project sees. They are tried on real devices first, and publishing the draft is a step of its own. Started by hand, the same job builds everything and makes no draft, which shows that a release would work.
+
+- **On Linux** `tool/release.sh` makes the packages for Samsung TVs, Linux and Android TV. It also compares what is inside with a list, and stops when something is missing or new, or names the machine it was built on. It does the same on any PC.
+- **The Mac app** is built on a Mac there, and **the Windows app** on Windows, with a player that was built on Linux before.
+- **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
+
 ## Getting it on the TV
 
 The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
@@ -710,7 +718,7 @@ Sideloading comes first. It needs Developer Mode on the TV, and the Frame accept
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
-On Android TV a file from GitHub comes first, too. Android installs the next version over the last one only when both are signed with the same key, and nobody can make that key again. So it lies outside of this repository, with a copy somewhere safe, and `ANDROID_KEYS` says where. This makes one: `keytool -genkeypair -keystore allsorts.p12 -alias allsorts -keyalg RSA -keysize 4096 -validity 20000`. What `key.properties` beside it has to say is in `tool/build_android.sh`.
+On Android TV a file from GitHub comes first, too. Android installs the next version over the last one only when both are signed with the same key, and nobody can make that key again. So it lies outside of this repository, with a copy somewhere safe, and `ANDROID_KEYS` says where. GitHub has another copy for its releases. This makes one: `keytool -genkeypair -keystore allsorts.p12 -alias allsorts -keyalg RSA -keysize 4096 -validity 20000`. What `key.properties` beside it has to say is in `tool/build_android.sh`.
 
 ## Licence
 
