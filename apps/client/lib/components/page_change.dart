@@ -134,9 +134,10 @@ mixin PulledRoute<T> on ModalRoute<T> {
     }
   }
 
-  /// Goes back, or comes all the way again. It never stays half open.
+  /// Goes back, or comes all the way again, as one does that began to keep Back for itself meanwhile. It never stays half
+  /// open.
   void letGo({required bool goesBack}) {
-    if (goesBack && isCurrent) {
+    if (goesBack && isCurrent && popDisposition == RoutePopDisposition.pop) {
       navigator!.pop();
     } else if (isActive) {
       controller!.animateTo(1, curve: _curve);

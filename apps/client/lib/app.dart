@@ -8,6 +8,7 @@ import 'components/hdr_shade.dart';
 import 'components/keyboard_room.dart';
 import 'components/observe.dart';
 import 'components/page_change.dart';
+import 'components/pull_back.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
 import 'components/toasts.dart';
@@ -190,13 +191,16 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,
     child: KeyboardRoom(
-      child: Navigator(
-        key: _navigator,
-        observers: [
-          if (devBridgeUrl.isNotEmpty) PageObserver(),
-          if (_services.hands case final Hands hands) HandsOnPages(hands),
-        ],
-        onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
+      child: PullBack(
+        navigator: _navigator,
+        child: Navigator(
+          key: _navigator,
+          observers: [
+            if (devBridgeUrl.isNotEmpty) PageObserver(),
+            if (_services.hands case final Hands hands) HandsOnPages(hands),
+          ],
+          onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
+        ),
       ),
     ),
   );

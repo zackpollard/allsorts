@@ -180,11 +180,27 @@ class _WithWayBackState extends State<WithWayBack> {
   );
 }
 
+/// The arrow, lit while it [isOn].
+class BackSign extends StatelessWidget {
+  const BackSign({super.key, required this.size, required this.isOn});
+
+  static const iconSize = 22.0;
+
+  final double size;
+  final bool isOn;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: isOn ? Palette.focus : Palette.scrim, shape: BoxShape.circle),
+    child: Icon(AppIcons.back, size: iconSize, color: isOn ? Palette.onFocus : Palette.text),
+  );
+}
+
 /// Goes back once for each click. A finger that stays on it goes all the way home.
 class BackArrow extends StatefulWidget {
   const BackArrow({super.key});
-
-  static const _iconSize = 22.0;
 
   static double sizeIn(BuildContext context) => ServicesScope.of(context).platform.atHand.value.touch ? 48 : 40;
 
@@ -196,7 +212,7 @@ class BackArrow extends StatefulWidget {
       _ when hasColumn => (start: (Room.column - size) / 2, top: 10),
       Room(isAmple: true) => (start: (room.margin - size) / 2, top: _middle - size / 2),
       // What it draws is in line with the words below it, as far as the edge of the screen has room for the rest.
-      _ => (start: max(8, room.margin - (size - _iconSize) / 2), top: Room.lineTop),
+      _ => (start: max(8, room.margin - (size - BackSign.iconSize) / 2), top: Room.lineTop),
     };
   }
 
@@ -223,12 +239,7 @@ class _BackArrowState extends State<BackArrow> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: goBack,
-          child: Container(
-            width: BackArrow.sizeIn(context),
-            height: BackArrow.sizeIn(context),
-            decoration: BoxDecoration(color: _isPointed ? Palette.focus : Palette.scrim, shape: BoxShape.circle),
-            child: Icon(AppIcons.back, size: BackArrow._iconSize, color: _isPointed ? Palette.onFocus : Palette.text),
-          ),
+          child: BackSign(size: BackArrow.sizeIn(context), isOn: _isPointed),
         ),
       ),
     ),
