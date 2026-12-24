@@ -90,6 +90,18 @@ class LookApp {
     if (state[environment['SEERR'] ?? 'seerr'] case {'url': final String url}) {
       await services.requestsStore.setAddress(account.serverId, Uri.parse(url));
     }
+    for (final other in (environment['OTHERS'] ?? '').split(' ').where((other) => other.isNotEmpty)) {
+      final [name, ...pin] = other.split(':');
+      final person = Account(
+        serverId: account.serverId,
+        serverName: 'Test server',
+        userId: name,
+        userName: name,
+        token: name,
+      );
+      await services.accounts.signIn(person, address: baseUrl);
+      await services.accounts.update(person, (known) => known.copyWith(pin: () => pin.firstOrNull));
+    }
     await services.accounts.signIn(account, address: baseUrl);
     if (environment['OTHER'] case final String other) {
       services.accounts.addressesOf(account.serverId)!.add(Uri.parse(other));
