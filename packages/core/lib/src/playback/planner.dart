@@ -299,10 +299,17 @@ class PlaybackPlanner {
     return request.areSubtitlesDrawnIn || (subtitle != null && isDrawnIn(subtitle));
   }
 
-  /// Whether [request] is for the sound of a track that is not in the copy here.
-  bool _isSoundMissing(PlaybackRequest request) =>
-      request.audioIndex != null &&
-      (findCopy(request.itemId, request.source)?.audioIndex ?? request.audioIndex) != request.audioIndex;
+  /// Whether [request] is for the sound of a track that is not in the copy here, or that does not play from the file here.
+  bool _isSoundMissing(PlaybackRequest request) {
+    final PlaybackRequest(:itemId, :source, :audioIndex) = request;
+    final copy = findCopy(itemId, source);
+    if (audioIndex == null || copy != null) {
+      return audioIndex != null && (copy?.audioIndex ?? audioIndex) != audioIndex;
+    }
+
+    final track = source.audioStreams.where((track) => track.index == audioIndex).firstOrNull;
+    return track != null && !isPlayedAsIs(track);
+  }
 
   /// Whether the server has to do something for [request], or at least is asked to.
   bool needsServer(PlaybackRequest request) =>

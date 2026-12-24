@@ -314,6 +314,39 @@ void main() {
     expect(sut.uri, fileUri);
   });
 
+  group('sound that this device does not play', () {
+    setUp(() async {
+      home.items['film']!['MediaSources'] = [
+        {
+          'Id': 'film',
+          'Container': 'mkv',
+          'Size': 100,
+          'MediaStreams': [
+            {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
+            {'Type': 'Audio', 'Codec': 'aac', 'Index': 1},
+            {'Type': 'Audio', 'Codec': 'dts', 'Index': 2},
+          ],
+        },
+      ];
+      await ctx.take('film');
+      home.requests.clear();
+    });
+
+    test('is converted by the server while it is there', () async {
+      await sut.play('film', tracks: const TrackChoice(audioIndex: 2));
+      expect(sut.uri.host, 'home');
+      await sut.play('film', tracks: const TrackChoice(audioIndex: 1));
+      expect(sut.uri, fileUri);
+    });
+
+    test('is no reason not to play the film when it is not', () async {
+      home.isAway = true;
+      await ctx.run(sut.client.look);
+      await sut.play('film', tracks: const TrackChoice(audioIndex: 2));
+      expect(sut.uri, fileUri);
+    });
+  });
+
   group('subtitles that only the server can draw', () {
     setUp(() async {
       home.items['film']!['MediaSources'] = [
