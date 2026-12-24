@@ -10,8 +10,9 @@ import 'fake_folder.dart';
 const _video = 1;
 const _audio = 2;
 
-/// A picture or a bit of sound: when it is shown and decoded in milliseconds, whether it needs no other, what it is.
-typedef Sample = ({int time, int shift, bool isKey, String bytes});
+/// A picture or a bit of sound: when it is decoded in milliseconds, how much later it is shown, whether it needs no other,
+/// and what its bytes add up to.
+typedef Sample = ({int time, int shift, bool isKey, int digest});
 
 /// A film in pieces of three seconds, with 25 pictures and 50 bits of sound in a second.
 class FakeFilm {
@@ -54,7 +55,7 @@ class FakeFilm {
         time: time,
         shift: _shiftOf(track, index),
         isKey: _isKey(track, index),
-        bytes: base64.encode(_bytesOf(track, index)),
+        digest: Object.hashAll(_bytesOf(track, index)),
       ),
   ];
 
@@ -183,8 +184,9 @@ class FakeFilm {
 /// and anew when it is asked for others or was told that nobody wants more. Under a name that is used again it still has
 /// what it made the last time, which nobody should get.
 class FakeConversions extends FakeSource {
-  FakeConversions(this.film) : super({});
+  FakeConversions([FakeFilm? film]) : film = film ?? FakeFilm(), super({});
 
+  /// All it has, whatever that is called.
   FakeFilm film;
 
   /// How far each has come since it began.
@@ -206,23 +208,26 @@ class FakeConversions extends FakeSource {
   /// Breaks off once so much of a piece was sent.
   ({int piece, int after})? breakAt;
 
-  static final _piece = RegExp(r'^/Videos/1/hls1/main/(-?\d+)\.mp4$');
+  @override
+  int? cutFor(String path) => switch (breakAt) {
+    (:final piece, :final after) when path.endsWith('/hls1/main/$piece.mp4') => after,
+    _ => super.cutFor(path),
+  };
 
   @override
   Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) {
-    final name = uri.queryParameters['PlaySessionId']!;
-    final bytes = switch (uri.path) {
-      '/Videos/1/master.m3u8' => utf8.encode('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?${uri.query}\n'),
-      '/Videos/1/main.m3u8' => utf8.encode(_list(uri.query)),
-      final path => switch (_piece.firstMatch(path)?[1]) {
-        final String number => _make(int.parse(number), name),
-        null => null,
-      },
+    final bytes = switch (uri.pathSegments) {
+      ['videos', _, 'master.m3u8'] => utf8.encode('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?${uri.query}\n'),
+      ['videos', _, 'main.m3u8'] => utf8.encode(_list(uri.query)),
+      ['videos', _, 'hls1', 'main', final piece] => _make(
+        int.parse(piece.split('.').first),
+        uri.queryParameters['PlaySessionId']!,
+      ),
+      _ => null,
     };
     if (bytes != null) {
       files[uri.path] = bytes;
     }
-    cutAfter = uri.path.endsWith('/${breakAt?.piece}.mp4') ? breakAt!.after : null;
     return super.open(uri, authorization: authorization, start: start);
   }
 
@@ -328,7 +333,7 @@ List<Sample> _read(Uint8List file, Mp4Box trak) {
         time: time,
         shift: shifts.elementAtOrNull(index) ?? 0,
         isKey: keys.isEmpty || keys.contains(index + 1),
-        bytes: base64.encode(Uint8List.sublistView(file, at, at + sizes[index])),
+        digest: Object.hashAll(Uint8List.sublistView(file, at, at + sizes[index])),
       ));
       at += sizes[index];
       time += durations[index];

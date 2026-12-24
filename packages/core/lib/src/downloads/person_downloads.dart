@@ -4,15 +4,19 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/account.dart';
 import '../accounts/profile.dart';
+import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
 import '../library/library_change.dart';
 import '../music/media_tree.dart';
 import '../playback/capabilities.dart';
 import '../playback/device_profile.dart';
+import '../playback/title_copy.dart';
 import '../playback/titles_here.dart';
+import '../playback/track_memory.dart';
 import '../ports.dart';
 import '../same_json.dart';
+import 'copy_maker.dart';
 import 'download_wish.dart';
 import 'downloads.dart';
 import 'note_teller.dart';
@@ -44,13 +48,25 @@ class DownloadOffer {
   /// Whether the server lets this person have any of it.
   bool get isAllowed => titles.isEmpty || titles.any((title) => title.item.canDownload ?? true);
 
-  /// How many titles have no file that this device plays. Of a season and the like they are left out.
+  /// How many titles have no file that this device plays, and none that the server makes a copy of. They are left out.
   int get unplayableCount => titles.where((title) => chooseFile(title.files) == null).length;
+
+  /// Why some are left out. Whoever may not have copies made hears of that before anything else.
+  CopyRefusal? get refusal {
+    final refusals = {
+      for (final title in titles)
+        if (chooseFile(title.files) == null) ...title.files.map((file) => file.refusal),
+    };
+    return CopyRefusal.values.where(refusals.contains).firstOrNull;
+  }
+
+  /// How many titles come as a copy that the server makes for this device. Then [size] is only a guess.
+  int get copyCount => titles.where((title) => chooseFile(title.files)?.copy != null).length;
 
   /// How many bytes are still to come, with the files that are taken unless someone chooses others.
   int get size => [
     for (final title in titles)
-      if (!title.isHere) (chooseFile(title.files) ?? title.files.firstOrNull)?.source.size ?? 0,
+      if (!title.isHere) chooseFile(title.files)?.size ?? 0,
   ].fold(0, (sum, size) => sum + size);
 }
 
@@ -71,6 +87,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     required JellyfinClient? Function() newClient,
     required PlaybackCapabilities Function() findCapabilities,
     required ConversionChoices Function() findChoices,
+    required int? Function(BaseItemDto item, MediaSourceInfo file) findSound,
     required KeyValueStore store,
     required bool Function() isKnown,
     required Logger logger,
@@ -80,6 +97,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
        _newClient = newClient,
        _findCapabilities = findCapabilities,
        _findChoices = findChoices,
+       _findSound = findSound,
        _store = store,
        _isKnown = isKnown,
        _logger = logger,
@@ -91,6 +109,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final JellyfinClient? Function() _newClient;
   final PlaybackCapabilities Function() _findCapabilities;
   final ConversionChoices Function() _findChoices;
+
+  /// The track that the player would begin with. Null for what the server decides.
+  final int? Function(BaseItemDto item, MediaSourceInfo file) _findSound;
   final KeyValueStore _store;
   final bool Function() _isKnown;
   final Logger _logger;
@@ -169,7 +190,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       received: reports.fold(0, (sum, report) => sum + report.received),
       total: [
         for (final (index, report) in reports.indexed)
-          report.total ?? wish.titles[index].mediaSources.first.size ?? report.received,
+          report.total ?? sizeOfFile(wish.titles[index].mediaSources.first) ?? report.received,
       ].fold(0, (sum, size) => sum + size),
       phase: switch (reports.length) {
         final count when count == here => FetchPhase.done,
@@ -188,26 +209,64 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final holder = kind == DownloadKind.title ? null : (await finder.getFacts([item.id!])).firstOrNull ?? item;
     return DownloadOffer(
       kind: kind,
-      titles: [for (final title in titles) _offer(title)],
+      titles: await _offer(titles, isEachFile: kind == DownloadKind.title),
       room: await _downloads.getRoom(),
       holder: holder,
       parents: await finder.getParents(titles, holder: holder),
     );
   }
 
-  OfferedTitle _offer(BaseItemDto title) => (
-    item: title,
-    files: listFiles(title, _findCapabilities(), choices: _findChoices()),
-    isHere: switch (_known.titles[title.id]) {
-      final BaseItemDto known => _isHere(known),
-      null => false,
-    },
-  );
+  /// Asks the server for copies of what does not play here. [isEachFile] is for when someone may choose among several of
+  /// one title. Otherwise the one that plays is enough.
+  Future<List<OfferedTitle>> _offer(List<BaseItemDto> titles, {bool isEachFile = false}) async {
+    final (capabilities, choices) = (_findCapabilities(), _findChoices());
+    final listed = {for (final title in titles) title: listFiles(title, capabilities, choices: choices)};
+    bool isAsked(List<TitleFile> files, TitleFile file) =>
+        !file.canPlay && (isEachFile || !files.any((other) => other.canPlay));
+    final asked = [
+      for (final MapEntry(key: title, value: files) in listed.entries)
+        for (final file in files)
+          if (isAsked(files, file)) (title: title, file: file),
+    ];
+    final maker = asked.isEmpty ? null : await _newMaker();
+    final answered = <TitleFile, TitleFile>{};
+    while (answered.length < asked.length) {
+      await Future.wait([
+        for (final (:title, :file) in asked.skip(answered.length).take(copiesAskedAtOnce))
+          maker!
+              .ask(title, file.source, audioIndex: _findSound(title, file.source))
+              .then((answer) => answered[file] = file.withAnswer(answer)),
+      ]);
+    }
+    return [
+      for (final MapEntry(key: title, value: files) in listed.entries)
+        (
+          item: title,
+          files: [for (final file in files) answered[file] ?? file],
+          isHere: switch (_known.titles[title.id]) {
+            final BaseItemDto known => _isHere(known),
+            null => false,
+          },
+        ),
+    ];
+  }
 
-  /// Has [offer] brought here. [file] is for a title with several of them. Without one it is the first that plays here.
-  /// Throws [NoRoomLeft] when there is not even room to write that down.
-  Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, bool mayCost = false}) async {
-    final titles = await _choose(offer.titles, isAnyFine: offer.kind == DownloadKind.title, wanted: file);
+  Future<CopyMaker> _newMaker() async {
+    final client = _clientNow;
+    return CopyMaker(
+      client: client,
+      capabilities: _findCapabilities(),
+      choices: _findChoices(),
+      policy: (await client.user.getCurrentUser()).policy,
+      logger: _logger,
+    );
+  }
+
+  /// Has [offer] brought here. [file] is for a title with several of them. Without one it is the first that plays here, or
+  /// a copy of one. [audioIndex] is the track that a copy is to have. Throws [NoRoomLeft] when there is not even room to
+  /// write that down, and [ApiException].
+  Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, int? audioIndex, bool mayCost = false}) async {
+    final titles = await _choose(offer.titles, wanted: file, audioIndex: audioIndex);
     if (titles.isEmpty && offer.kind != DownloadKind.next) {
       return;
     }
@@ -225,23 +284,29 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     );
   }
 
-  /// Without those that this person may not have, and unless [isAnyFine] without those that do not play here.
-  Future<List<BaseItemDto>> _choose(
-    List<OfferedTitle> titles, {
-    bool isAnyFine = false,
-    MediaSourceInfo? wanted,
-  }) async {
+  /// Without those that this person may not have, and those that would not play here.
+  Future<List<BaseItemDto>> _choose(List<OfferedTitle> titles, {MediaSourceInfo? wanted, int? audioIndex}) async {
     final chosen = <BaseItemDto>[];
     for (final (:item, :files, isHere: _) in titles.where((title) => title.item.canDownload ?? true)) {
       final file =
-          files.where((file) => wanted != null && file.source.id == wanted.id).firstOrNull ??
-          chooseFile(files) ??
-          (isAnyFine ? files.firstOrNull : null);
-      if (file case (:final source, canPlay: _)) {
-        chosen.add(keepFile(item, source, version: await _findVersion(item, source)));
+          files.where((file) => file.canCome && wanted != null && file.source.id == wanted.id).firstOrNull ??
+          chooseFile(files);
+      if (file == null) {
+        continue;
       }
+
+      final TitleFile(:source) = file;
+      final copy = await _findCopyWith(item, file, audioIndex: audioIndex);
+      chosen.add(keepFile(item, copy?.describe(source) ?? source, version: await _findVersion(item, source)));
     }
     return chosen;
+  }
+
+  /// Another copy is made for the sound of another track.
+  Future<TitleCopy?> _findCopyWith(BaseItemDto item, TitleFile file, {required int? audioIndex}) async {
+    final TitleFile(:source, :copy) = file;
+    final isOther = copy != null && audioIndex != null && audioIndex != copy.audioIndex;
+    return isOther ? (await (await _newMaker()).ask(item, source, audioIndex: audioIndex)).copy ?? copy : copy;
   }
 
   /// Null for the first one, whose facts are those of the title.
@@ -459,8 +524,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final found = {for (final item in await _newFinder().getFacts(ids)) item.id!: item};
     final renewed = <String, BaseItemDto>{};
     for (final MapEntry(key: id, value: item) in found.entries) {
-      final own = _known.titles[id]?.mediaSources.first;
-      if (await _choose([_offer(item)], isAnyFine: true, wanted: own) case [final title]) {
+      final own = _known.titles[id];
+      // Taken away meanwhile.
+      if (own == null) {
+        continue;
+      }
+
+      if (await _choose([await _offerAgain(item, own)], wanted: own.mediaSources.first) case [final title]) {
         renewed[id] = title;
       }
     }
@@ -470,16 +540,46 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     });
   }
 
+  /// What there is of [item] by now, of which [own] is meant to come. A copy of the same file stays the same one, so that it
+  /// goes on where it was.
+  Future<OfferedTitle> _offerAgain(BaseItemDto item, BaseItemDto own) async {
+    final before = own.mediaSources.first;
+    final copy = TitleCopy.of(before);
+    final file = item.mediaSources.where((file) => file.id == before.id).firstOrNull;
+    if (copy == null || file == null) {
+      return (await _offer([item])).single;
+    }
+
+    if (file.size == before.size && reportOf(own).problem != FetchProblem.gone) {
+      return (item: item, files: [TitleFile(file, canPlay: false, copy: copy)], isHere: false);
+    }
+
+    final [(:files, item: _, :isHere)] = await _offer([item]);
+    final audioIndex = findRenumbered(copy.audioIndex, before: before, after: file);
+    return (
+      item: item,
+      files: [
+        for (final other in files)
+          other.source.id == file.id
+              ? TitleFile(
+                  file,
+                  canPlay: other.canPlay,
+                  copy: await _findCopyWith(item, other, audioIndex: audioIndex),
+                  refusal: other.refusal,
+                )
+              : other,
+      ],
+      isHere: isHere,
+    );
+  }
+
   Future<void> _findNext() async {
     for (final wish in wishes.where((wish) => wish.kind == DownloadKind.next)) {
       final finder = _newFinder();
       final next = await finder.getTitles(wish.holder!, DownloadKind.next, refused: wish.refused);
       final ids = {for (final title in next) title.id};
       final known = {for (final title in wish.titles) title.id};
-      final added = await _choose([
-        for (final title in next)
-          if (!known.contains(title.id)) _offer(title),
-      ]);
+      final added = await _choose(await _offer([...next.where((title) => !known.contains(title.id))]));
       // Those seen elsewhere before they were here need not come any more.
       bool isWanted(BaseItemDto title) => ids.contains(title.id) || _isHere(title);
       if (added.isEmpty && wish.titles.every(isWanted)) {
@@ -494,8 +594,11 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
   }
 
+  JellyfinClient get _clientNow =>
+      _newClient() ?? (throw const ServerUnreachable('Nobody is signed in', wasHeard: false));
+
   TitleFinder _newFinder() {
-    final client = _newClient() ?? (throw const ServerUnreachable('Nobody is signed in', wasHeard: false));
+    final client = _clientNow;
     return TitleFinder(
       client: client,
       library: Library(client: client, logger: _logger),

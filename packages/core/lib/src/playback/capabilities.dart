@@ -68,6 +68,22 @@ class VideoSupport {
   /// Whether the player makes whole pictures of those that come in halves, as many broadcasts have them. If not, the
   /// server does.
   final bool isInterlacedShown;
+
+  /// The same for whatever ends up in a file.
+  VideoSupport get inFiles => VideoSupport(
+    codec: codec,
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
+    isUprightShown: isUprightShown,
+    maxBitDepth: maxBitDepth,
+    maxLevel: maxLevel,
+    ranges: [...ranges, ...rangesInFiles],
+    refusedTags: refusedTags,
+    refusedTagsIn: refusedTagsIn,
+    profiles: profiles,
+    rates: rates,
+    isInterlacedShown: isInterlacedShown,
+  );
 }
 
 /// What a device can play. Each platform supplies one; shared code reads it

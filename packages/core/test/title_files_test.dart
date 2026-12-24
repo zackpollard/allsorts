@@ -110,6 +110,31 @@ void main() {
     });
   });
 
+  group('the name of a copy', () {
+    String nameOf(String recipe, {int size = 1000, List<Map<String, Object?>>? streams}) {
+      final file = _file('a', 'wmv', streams ?? [_video('vc1')])..['Size'] = size;
+      final copy = TitleCopy(recipe: recipe, size: 1, isPictureKept: false);
+      return nameOfFile(_film([copy.describe(MediaSourceInfo(file)).json]), serverId: 'srv');
+    }
+
+    test('is the same for the same one, today and after any update', () {
+      expect(nameOf('/videos/a/master.m3u8?AudioStreamIndex=1'), 'srv-a-5f13ade219b6.mp4');
+    });
+
+    test('is another one for other sound, and for another file', () {
+      final names = {
+        nameOf('?AudioStreamIndex=1'),
+        nameOf('?AudioStreamIndex=2'),
+        nameOf('?AudioStreamIndex=1', size: 2),
+      };
+      expect(names, hasLength(3));
+    });
+
+    test('says when there is only sound in it', () {
+      expect(nameOf('?', streams: [_audio('wmav2')]), endsWith('.m4a'));
+    });
+  });
+
   group('what is kept of a title', () {
     final sizes = {
       for (final width in [160, 320, 1280])

@@ -727,6 +727,16 @@ const conversionPingInterval = Duration(seconds: 30);
 /// How many pieces are looked at after a break before that is given up for now. Each time it goes back twice as far.
 const pieceSearchLimit = 12;
 
+/// The most bits a second that a server is asked for when it makes a copy of a title. No film has as many, so none is
+/// converted for having too many.
+const copyBitrate = 1000 * 1000 * 1000;
+
+/// How many bits a server spends on each point of a picture that it converts, as a guess.
+const convertedBitsPerPixel = 0.1;
+
+/// How many questions about copies are open at the same time.
+const copiesAskedAtOnce = 4;
+
 /// How wide the pictures are that come along with a title: behind its page, on it, on the card of a chapter, and at most
 /// while seeking.
 const keptBackdropWidth = 1280;

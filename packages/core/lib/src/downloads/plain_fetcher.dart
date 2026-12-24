@@ -52,6 +52,9 @@ class PlainFetcher implements Fetcher {
   final _busy = <String, _File>{};
   int _wants = 0;
 
+  /// How many the server was asked for so far.
+  int _conversions = 0;
+
   @override
   Stream<FetchReport> get reports => _reports.stream;
 
@@ -261,7 +264,7 @@ class PlainFetcher implements Fetcher {
   Future<PieceList> _convert(_File file) async {
     _endConversion(file);
     final uri = file.order.uri;
-    file.conversion = '${uri.queryParameters['DeviceId']}-${_now().microsecondsSinceEpoch}';
+    file.conversion = '${uri.queryParameters['DeviceId']}-${_now().millisecondsSinceEpoch}-${++_conversions}';
     final entry = uri.replace(query: '${uri.query}&PlaySessionId=${file.conversion}');
     final address = findPieceList(await _getText(file, entry), of: entry);
     return PieceList.read(await _getText(file, address), of: address);

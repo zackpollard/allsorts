@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:core/core.dart';
 import 'package:core/src/downloads/mp4/mp4_boxes.dart';
 import 'package:core/src/downloads/mp4/piece_joiner.dart';
 import 'package:core/src/downloads/piece_file.dart';

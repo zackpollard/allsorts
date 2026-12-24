@@ -104,6 +104,8 @@ class FakeSource implements FileSource {
   /// Breaks off once it has sent so many bytes.
   int? cutAfter;
 
+  int? cutFor(String path) => cutAfter;
+
   /// Sends all of a file whatever it is asked for.
   bool isWhole = false;
 
@@ -143,7 +145,7 @@ class FakeSource implements FileSource {
       statusCode: from == 0 ? 200 : 206,
       start: from,
       total: isSilent ? null : file.length,
-      bytes: _send(file, from),
+      bytes: _send(file, from, cutFor(uri.path)),
     );
   }
 
@@ -158,11 +160,11 @@ class FakeSource implements FileSource {
     }
   }
 
-  Stream<List<int>> _send(Uint8List file, int from) async* {
+  Stream<List<int>> _send(Uint8List file, int from, int? cutAfter) async* {
     openNow++;
     busiest = openNow > busiest ? openNow : busiest;
     try {
-      final end = cutAfter == null ? file.length : (from + cutAfter!).clamp(0, file.length);
+      final end = cutAfter == null ? file.length : (from + cutAfter).clamp(0, file.length);
       for (var at = from; at < end; at += chunk) {
         await hold?.call();
         yield file.sublist(at, (at + chunk).clamp(at, end));

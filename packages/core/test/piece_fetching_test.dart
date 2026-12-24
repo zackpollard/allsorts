@@ -16,7 +16,6 @@ void main() {
   late MemoryLogger logger;
   late List<FetchReport> reports;
   var isCostly = false;
-  var ticks = 0;
 
   setUp(() {
     folder = MemoryFolder();
@@ -28,18 +27,13 @@ void main() {
     isCostly = false;
   });
 
-  PlainFetcher newFetcher() => PlainFetcher(
-    folder: folder,
-    source: source,
-    logger: logger,
-    // A clock never says the same twice.
-    now: () => time.now().add(Duration(microseconds: ticks++)),
-    isLineCostly: () => isCostly,
-  )..reports.listen(reports.add);
+  PlainFetcher newFetcher() =>
+      PlainFetcher(folder: folder, source: source, logger: logger, now: time.now, isLineCostly: () => isCostly)
+        ..reports.listen(reports.add);
 
   FetchOrder order({String token = 'me', int? about, String host = 'server'}) => FetchOrder(
     name: 'film',
-    uri: Uri.parse('http://$host/Videos/1/master.m3u8?DeviceId=phone&MediaSourceId=1'),
+    uri: Uri.parse('http://$host/videos/1/master.m3u8?DeviceId=phone&MediaSourceId=1'),
     authorization: token,
     lane: FetchLane.videos,
     isInPieces: true,
@@ -47,6 +41,7 @@ void main() {
   );
 
   Future<void> want(PlainFetcher sut, List<FetchOrder> orders) async {
+    await time.pass(const Duration(milliseconds: 1));
     await time.run(() => sut.want(orders));
     await pumpEventQueue(times: 500);
   }
@@ -221,7 +216,7 @@ void main() {
     ]) {
       for (final path in ['master.m3u8', 'main.m3u8', 'hls1/main/-1.mp4', 'hls1/main/2.mp4']) {
         test('says $status for $path', () async {
-          source.statuses['/Videos/1/$path'] = status;
+          source.statuses['/videos/1/$path'] = status;
           await want(newFetcher(), [order()]);
           expect(reports.last.problem, problem);
           expect(folder.files.containsKey('film'), isFalse);

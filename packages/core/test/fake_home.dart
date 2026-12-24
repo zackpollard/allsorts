@@ -7,10 +7,25 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fake_folder.dart';
+import 'fake_pieces.dart';
 import 'fake_time.dart';
 import 'fakes.dart';
 
 Map<String, Object?> _stream(String type, String codec) => {'Type': type, 'Codec': codec, 'Index': 0};
+
+/// A file in Windows Media, which nothing here plays without the server.
+Map<String, Object?> wmvOf(String id, int bytes, {Map<String, Object?> picture = const {'Codec': 'h264'}}) => {
+  'Id': id,
+  'Protocol': 'File',
+  'Container': 'wmv',
+  'Size': bytes,
+  'MediaStreams': [
+    {'Type': 'Video', 'Index': 0, 'BitRate': 1000, ...picture},
+    {'Type': 'Audio', 'Codec': 'wmav2', 'Index': 1, 'Channels': 2, 'Language': 'eng'},
+    {'Type': 'Audio', 'Codec': 'wmav2', 'Index': 2, 'Channels': 2, 'Language': 'deu'},
+  ],
+  'DefaultAudioStreamIndex': 1,
+};
 
 /// A server with a small library, whose files are as long as it says.
 class FakeHome implements ApiTransport {
@@ -23,7 +38,7 @@ class FakeHome implements ApiTransport {
   /// In libraries that nobody here may see. A list by IDs has them all the same.
   final hidden = <String>{};
   final requests = <String>[];
-  final source = FakeSource({});
+  final source = FakeConversions();
   bool isAway = false;
 
   /// Whether the device is in the same network, so that nobody has to measure the line.
@@ -33,6 +48,8 @@ class FakeHome implements ApiTransport {
   final statuses = <String, int>{};
   Map<String, Object?> policy = {};
   DateTime Function() clock = () => DateTime.utc(2026);
+
+  int _sessions = 0;
 
   /// What an answer waits for.
   Future<void>? Function(ApiRequest request)? hold;
@@ -190,17 +207,26 @@ class FakeHome implements ApiTransport {
       case ['Videos', final id, 'AdditionalParts']:
         return _list(_where((item) => item['PartOf'] == id), token);
       case ['POST', 'Items', final id, 'PlaybackInfo'] when items.containsKey(id):
-        final isWanted = (body! as Map<String, Object?>)['EnableDirectPlay'] == true;
+        final question = body! as Map<String, Object?>;
+        final isWanted = question['EnableDirectPlay'] == true;
+        final (:mediaSourceId, :audioIndex) = (
+          mediaSourceId: question['MediaSourceId'],
+          audioIndex: question['AudioStreamIndex'],
+        );
         return {
           'PlaySessionId': 'session',
           'MediaSources': [
-            for (final source in items[id]!['MediaSources']! as List<Object?>)
-              {
-                ...source! as Map<String, Object?>,
-                'SupportsDirectPlay': isWanted,
-                'SupportsTranscoding': true,
-                if (!isWanted) 'TranscodingUrl': '/videos/$id/master.m3u8',
-              },
+            for (final source in (items[id]!['MediaSources']! as List<Object?>).cast<Map<String, Object?>>())
+              if (source['Id'] == mediaSourceId)
+                {
+                  ...source,
+                  'SupportsDirectPlay': isWanted,
+                  'SupportsTranscoding': true,
+                  if (!isWanted)
+                    'TranscodingUrl':
+                        '/videos/$id/master.m3u8?DeviceId=test&MediaSourceId=$mediaSourceId&VideoCodec=h264,hevc'
+                        '&AudioStreamIndex=$audioIndex&AudioBitrate=8000&PlaySessionId=${++_sessions}&ApiKey=$token&Tag=t',
+                },
           ],
         };
       case ['System', 'Endpoint']:
@@ -270,6 +296,7 @@ class DownloadsContext {
     segmentVideoCodecs: ['h264'],
     segmentAudioCodecs: ['aac'],
   );
+  FindSound? findSound;
   late var _lease = _Lease(folder);
   late AccountStore accounts = AccountStore(store);
   late Fetcher fetcher = newFetcher();
@@ -289,6 +316,7 @@ class DownloadsContext {
     device: DevicePreferences(MemoryStore()),
     logger: logger,
     now: now,
+    findSound: (account, item, file) => findSound?.call(account, item, file),
   );
 
   JellyfinClient newClient(ServerRoute route, {String? token}) => JellyfinClient(
@@ -301,6 +329,7 @@ class DownloadsContext {
   /// The device ends the app, in the middle of whatever it does, and someone opens it again.
   Future<void> restart() async {
     _lease.isOver = true;
+    await time.pass(const Duration(milliseconds: 1));
     _lease = _Lease(folder);
     accounts = AccountStore(store);
     fetcher = newFetcher();

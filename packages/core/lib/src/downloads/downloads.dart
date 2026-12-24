@@ -10,11 +10,16 @@ import '../constants.dart';
 import '../observable.dart';
 import '../playback/capabilities.dart';
 import '../playback/device_profile.dart';
+import '../playback/title_copy.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import 'download_wish.dart';
 import 'person_downloads.dart';
 import 'title_files.dart';
+
+/// The track of [file] that the player would begin with for someone, which is the one that a copy has inside. Null for what
+/// the server decides.
+typedef FindSound = int? Function(Account account, BaseItemDto item, MediaSourceInfo file);
 
 /// What is on this device for its people, or on its way: what each of them wants, and the files that takes. Two who want
 /// the same title share its file.
@@ -32,6 +37,7 @@ class Downloads {
     required DevicePreferences device,
     required Logger logger,
     required DateTime Function() now,
+    FindSound? findSound,
   }) : _accounts = accounts,
        _newClient = newClient,
        _folder = folder,
@@ -40,9 +46,13 @@ class Downloads {
        _findCapabilities = findCapabilities,
        _device = device,
        _logger = logger,
-       _now = now;
+       _now = now,
+       _findSound = findSound;
 
   static const _wishPrefix = 'wish-';
+
+  /// The server ends what it converts for a device when that begins to play something else. So copies are for another one.
+  static const _ofCopies = '-copies';
 
   final AccountStore _accounts;
   final ClientFactory _newClient;
@@ -53,6 +63,7 @@ class Downloads {
   final DevicePreferences _device;
   final Logger _logger;
   final DateTime Function() _now;
+  final FindSound? _findSound;
 
   /// By the ID of their account.
   final _wishes = <String, List<DownloadWish>>{};
@@ -102,6 +113,7 @@ class Downloads {
     newClient: () => _clientOf(account.id),
     findCapabilities: _findCapabilities,
     findChoices: () => ConversionChoices.of(_device),
+    findSound: (item, file) => _findSound?.call(account, item, file),
     store: _store,
     isKnown: () => _accounts.find(account.id) != null,
     logger: _logger,
@@ -199,7 +211,7 @@ class Downloads {
     for (final (:accountId, :wish) in all) {
       final client = _clientOf(accountId)!;
       final serverId = _accounts.find(accountId)!.serverId;
-      void add(String name, Uri uri, {required FetchLane lane, int? size}) {
+      void add(String name, Uri uri, {required FetchLane lane, int? size, TitleCopy? copy}) {
         final known = orders[name];
         orders[name] = client.token == null
             ? known
@@ -210,6 +222,8 @@ class Downloads {
                 lane: lane,
                 size: known?.size ?? size,
                 mayCost: wish.mayCost || (known?.mayCost ?? false),
+                isInPieces: copy != null,
+                about: known?.about ?? copy?.size,
               );
       }
 
@@ -218,11 +232,15 @@ class Downloads {
       };
       for (final title in wish.titles) {
         final file = title.mediaSources.first;
+        final copy = TitleCopy.of(file);
         add(
           nameOfFile(title, serverId: serverId),
-          client.library.getDownloadUri(itemId: file.id!),
+          copy == null
+              ? client.library.getDownloadUri(itemId: file.id!)
+              : client.resolve(copy.recipe, {'DeviceId': '${client.identity.deviceId}$_ofCopies'}),
           lane: laneOf(title),
-          size: file.size,
+          size: copy == null ? file.size : null,
+          copy: copy,
         );
         extras.addAll(listExtras(client, title));
       }

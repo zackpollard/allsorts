@@ -116,15 +116,14 @@ void main() {
     test('says before what it would take', () async {
       home
         ..addSeries(episodes: 3, bytes: 1000)
-        ..items['s1e2']!['MediaSources'] = [
-          {'Id': 's1e2', 'Container': 'wmv', 'Size': 5000},
-        ];
+        ..policy = {'EnableVideoPlaybackTranscoding': false}
+        ..items['s1e2']!['MediaSources'] = [wmvOf('s1e2', 5000)];
       await ctx.take('s1e1');
       final offer = await ctx.run(() => ctx.of().look(BaseItemDto(home.items['season1']!), DownloadKind.whole));
       expect(offer.titles, hasLength(3));
-      expect(offer.unplayableCount, 1);
-      // One is here, and one is counted although it does not play, for whoever takes it by itself.
-      expect(offer.size, 6000);
+      expect((offer.unplayableCount, offer.refusal), (1, CopyRefusal.notAllowed));
+      // One is here, and one does not come.
+      expect(offer.size, 1000);
       expect(offer.room, lessThan(ctx.folder.space - roomToKeep));
       expect(offer.isAllowed, isTrue);
       expect(ctx.of().wishes, hasLength(1));
@@ -133,26 +132,32 @@ void main() {
     test('leaves out of a season what does not play here', () async {
       home
         ..addSeries(episodes: 2)
-        ..items['s1e2']!['MediaSources'] = [
-          {'Id': 's1e2', 'Container': 'wmv', 'Size': 100},
-        ];
+        ..policy = {'EnableVideoPlaybackTranscoding': false}
+        ..items['s1e2']!['MediaSources'] = [wmvOf('s1e2', 100)];
       await ctx.take('season1', kind: DownloadKind.whole);
       expect(ctx.files, {'srv-s1e1.mkv'});
     });
 
-    test('brings a film that does not play here only because someone asked for just that', () async {
+    test('brings no film that does not play here, not even for someone who asked for just that', () async {
       home
-        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100, container: 'wmv')
-        ..items['film']!['MediaSources'] = [
-          {'Id': 'film', 'Container': 'wmv', 'Size': 100},
-        ];
+        ..add({'Id': 'film', 'Type': 'Movie'})
+        ..policy = {'EnableVideoPlaybackTranscoding': false}
+        ..items['film']!['MediaSources'] = [wmvOf('film', 100)];
       await ctx.take('film');
-      expect(ctx.folder.files.keys, contains('srv-film.wmv'));
+      expect(ctx.of().wishes, isEmpty);
+      expect(ctx.files, isEmpty);
     });
 
     test('takes the version someone chose, with the chapters of that one', () async {
       home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
-      final small = {'Id': 'small', 'Container': 'mp4', 'Size': 50, 'MediaStreams': <Object?>[]};
+      final small = {
+        'Id': 'small',
+        'Container': 'mp4',
+        'Size': 50,
+        'MediaStreams': [
+          {'Type': 'Video', 'Codec': 'h264'},
+        ],
+      };
       (home.items['film']!['MediaSources']! as List<Object?>).add(small);
       home
         ..add({
@@ -178,7 +183,14 @@ void main() {
       home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
       await ctx.take('film');
       home.items['film']!['MediaSources'] = [
-        {'Id': 'better', 'Container': 'mkv', 'Size': 200, 'MediaStreams': <Object?>[]},
+        {
+          'Id': 'better',
+          'Container': 'mkv',
+          'Size': 200,
+          'MediaStreams': [
+            {'Type': 'Video', 'Codec': 'h264'},
+          ],
+        },
       ];
       home.addFile('/Items/better/Download', 200);
       await ctx.take('film');

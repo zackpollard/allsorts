@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../books/reading_facts.dart';
@@ -11,11 +13,38 @@ import '../playback/pgs_subtitles.dart';
 import '../playback/seek_previews.dart';
 import '../playback/styled/styled_subtitles.dart';
 import '../playback/subtitles.dart';
+import '../playback/title_copy.dart';
 import '../ports.dart';
+import 'copy_maker.dart';
 
-/// One of the files that the server has of a title. Only whole ones are taken along, so this device has to play it
-/// without help.
-typedef TitleFile = ({MediaSourceInfo source, bool canPlay});
+/// One of the files that the server has of a title. On its own this device only plays what it knows, so of the others the
+/// server makes a copy that it does.
+class TitleFile {
+  const TitleFile(this.source, {required this.canPlay, this.copy, this.sounds = const [], this.refusal});
+
+  final MediaSourceInfo source;
+
+  /// Whether this device plays it as it is.
+  final bool canPlay;
+
+  /// What comes along instead where it does not.
+  final TitleCopy? copy;
+
+  /// The tracks of which a copy can have one inside, by their index. Empty for a file that comes as it is, with them all.
+  final List<int> sounds;
+
+  /// Why there is no copy either.
+  final CopyRefusal? refusal;
+
+  bool get canCome => canPlay || copy != null;
+
+  /// How many bytes come, which nobody knows for sure of a copy.
+  int get size => copy?.size ?? source.size ?? 0;
+
+  /// The same file with what the server says to making a copy of it.
+  TitleFile withAnswer(CopyAnswer answer) =>
+      TitleFile(source, canPlay: canPlay, copy: answer.copy, sounds: answer.sounds, refusal: answer.refusal);
+}
 
 /// The files of a title, in the order of the server.
 List<TitleFile> listFiles(
@@ -24,14 +53,21 @@ List<TitleFile> listFiles(
   ConversionChoices choices = const ConversionChoices(),
 }) => item.type == BaseItemKind.book
     // The server tells of the one file of a book only by its path.
-    ? [(source: MediaSourceInfo.of(id: item.id), canPlay: true)]
+    ? [TitleFile(MediaSourceInfo.of(id: item.id), canPlay: true)]
     : [
         for (final source in item.mediaSources)
-          (source: source, canPlay: canPlayFile(source, capabilities, choices: choices)),
+          TitleFile(source, canPlay: canPlayFile(source, capabilities, choices: choices)),
       ];
 
-/// The first that plays here, or null when none does.
-TitleFile? chooseFile(List<TitleFile> files) => files.where((file) => file.canPlay).firstOrNull;
+/// The first that plays here as it is. Where none does, the first copy that has the picture of its file, or any. Null when
+/// nothing can come.
+TitleFile? chooseFile(List<TitleFile> files) =>
+    files.where((file) => file.canPlay).firstOrNull ??
+    files.where((file) => file.copy?.isPictureKept ?? false).firstOrNull ??
+    files.where((file) => file.canCome).firstOrNull;
+
+/// How many bytes of [file] come along, as far as that is known before.
+int? sizeOfFile(MediaSourceInfo file) => TitleCopy.of(file)?.size ?? file.size;
 
 /// [item] as it is on this device: with the one file that comes along, and only those seek pictures that do.
 ///
@@ -66,12 +102,25 @@ FetchLane laneOf(BaseItemDto item) => switch (item.type) {
   _ => FetchLane.videos,
 };
 
-/// What the file itself is called in the folder. Whoever takes the same one along finds it there.
+/// What the file itself is called in the folder. Whoever takes the same one along finds it there, and so does whoever has
+/// the same copy made of the same file.
 String nameOfFile(BaseItemDto item, {required String serverId}) {
   final file = item.mediaSources.first;
+  if (TitleCopy.of(file) case final TitleCopy copy) {
+    final ending = file.videoStream == null ? 'm4a' : 'mp4';
+    return _clean('$serverId-${file.id}-${_digest('${copy.recipe} ${file.size}')}.$ending');
+  }
+
   final container = file.container?.split(',').first ?? item.fileExtension;
   return _clean('$serverId-${file.id}.${container.toLowerCase()}');
 }
+
+/// The same few letters for the same [text], today and after an update. This is FNV-1a.
+String _digest(String text) => utf8
+    .encode(text)
+    .fold(0xcbf29ce484222325, (hash, byte) => (hash ^ byte) * 0x100000001b3)
+    .toUnsigned(48)
+    .toRadixString(16);
 
 /// What a copy of [uri] is called in the folder: a picture, or subtitles. There is one of each, whatever size or kind
 /// was asked for. Null for what no copies are made of.
