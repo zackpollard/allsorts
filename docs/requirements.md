@@ -792,7 +792,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Comes later over something that is read, however short a time was chosen: ten minutes after the last key in a book, a comic, a page of long text or the page with the number for signing in, five in lyrics. Not never, because people leave a book lying open.
 - Any key ends it and does nothing else. The keys for playing and pausing also do their work when something is playing.
 - Shows only pictures suitable for all ages unless someone chooses otherwise, because anyone may be in the room.
-- Does not keep the screensaver of the device itself away. Only a running video does, and on Android TV music as well (ATV-4).
+- Does not keep the screensaver of the device itself away. Only a running video does, and on Android TV music and a running slideshow as well (ATV-4).
 - On a computer it only comes in full screen (DSK-9).
 
 **Check:** set it to one minute. Wait on the home screen, on a paused film, during a film, during music, in lyrics and in a book. End it with an arrow, and see that the highlight has not moved. Dim it to 30 % and look at a picture and at music in the dark. Choose the black screen and start music: nothing shows, and the first key only brings the page back. Leave it on until the device's own takes over.
