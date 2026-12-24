@@ -14,67 +14,89 @@ Future<T?> askQuestion<T>(
   required List<(String label, T value)> answers,
   String? detail,
   T? onBack,
-}) => Navigator.of(context).push<T>(
-  PageRouteBuilder(
-    opaque: false,
-    transitionDuration: routeDuration,
-    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-    pageBuilder: (context, _, _) => PopScope(
-      canPop: onBack == null,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : Navigator.of(context).pop(onBack),
-      child: ColoredBox(
-        color: Palette.scrim,
-        child: Beside(
-          child: Center(
-            child: Container(
-              width: _width,
-              padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
-              decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(_radius)),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Markable(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 14,
-                      children: [
-                        MarkableLine(
-                          child: Text(
-                            title,
-                            style: TextStyles.title,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (detail != null)
-                          Text(
-                            detail,
-                            style: TextStyles.body,
-                            textAlign: TextAlign.center,
-                            maxLines: 14,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  ButtonRow(
-                    isAutofocused: true,
-                    actions: [
-                      for (final (label, value) in answers)
-                        RowAction(label: label, onSelect: () => Navigator.of(context).pop(value)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+}) => showOver<T>(
+  context,
+  (context) => PopScope(
+    canPop: onBack == null,
+    onPopInvokedWithResult: (didPop, _) => didPop ? null : Navigator.of(context).pop(onBack),
+    child: QuestionPanel(
+      title: title,
+      detail: detail,
+      below: ButtonRow(
+        isAutofocused: true,
+        actions: [
+          for (final (label, value) in answers)
+            RowAction(label: label, onSelect: () => Navigator.of(context).pop(value)),
+        ],
       ),
     ),
   ),
 );
 
-const _width = 820.0;
-const _radius = 16.0;
+/// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it.
+Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel) => Navigator.of(context).push<T>(
+  PageRouteBuilder(
+    opaque: false,
+    transitionDuration: routeDuration,
+    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+    pageBuilder: (context, _, _) => panel(context),
+  ),
+);
+
+/// A question, with its answers [below].
+class QuestionPanel extends StatelessWidget {
+  const QuestionPanel({super.key, required this.title, required this.below, this.detail});
+
+  static const _width = 820.0;
+  static const _radius = 16.0;
+
+  final String title;
+  final String? detail;
+  final Widget below;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.scrim,
+    child: Beside(
+      child: Center(
+        child: Container(
+          width: _width,
+          padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
+          decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(_radius)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Markable(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 14,
+                  children: [
+                    MarkableLine(
+                      child: Text(
+                        title,
+                        style: TextStyles.title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (detail case final String detail)
+                      Text(
+                        detail,
+                        style: TextStyles.body,
+                        textAlign: TextAlign.center,
+                        maxLines: 14,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 30),
+              below,
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
