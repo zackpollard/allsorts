@@ -74,6 +74,7 @@ List<ItemAction> itemActions(
       ),
     if (item.canMarkPlayed) playedAction(context, item),
     if (item.canFavorite) favoriteAction(context, item),
+    ?downloadAction(context, item),
   ],
   if (canPlayItem(context, item))
     ItemAction(label: t('play_on'), icon: AppIcons.cast, onSelect: () => playOnDevice(context, item)),
@@ -178,6 +179,17 @@ ItemAction favoriteAction(BuildContext context, BaseItemDto item, {FutureOr<void
     onSelect: onSelect ?? () => attempt(context, () => library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
   );
 }
+
+/// Takes a title along on this device. Null where nothing can.
+ItemAction? downloadAction(BuildContext context, BaseItemDto item) => switch (ServicesScope.of(context).takeAlong) {
+  final take? when item.canTakeAlong => ItemAction(
+    label: t('download'),
+    word: t('download'),
+    icon: AppIcons.download,
+    onSelect: () => take(context, item),
+  ),
+  _ => null,
+};
 
 List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
@@ -342,6 +354,15 @@ RowAction favoriteButton(BuildContext context, BaseItemDto item, {bool isIconOnl
   isIconOnly: isIconOnly,
   onSelect: favoriteAction(context, item).onSelect,
 );
+
+/// [downloadAction] on a page about [item].
+PageAction? downloadPageAction(BuildContext context, BaseItemDto item) => switch (downloadAction(context, item)) {
+  null => null,
+  final entry => PageAction(
+    RowAction(label: entry.label, icon: entry.icon, onSelect: entry.onSelect),
+    entry: entry,
+  ),
+};
 
 /// The button that opens the menu of a page about [item]. Null when there would be nothing in it.
 RowAction? moreAction(

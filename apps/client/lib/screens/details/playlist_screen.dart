@@ -347,6 +347,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
             ),
           ),
         ],
+        ?downloadPageAction(context, widget.playlist),
         if (hasHeart)
           PageAction(favoriteButton(context, widget.playlist), entry: favoriteAction(context, widget.playlist)),
       ],

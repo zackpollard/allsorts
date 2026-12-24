@@ -341,6 +341,7 @@ class _DetailsViewState extends State<_DetailsView> {
             onSelect: () => unawaited(shuffleItem(context, _item)),
           ),
         ),
+      ?downloadPageAction(context, _item),
       // All of a series is marked by few, and that is hard to take back.
       if (_item.canMarkPlayed)
         PageAction(playedButton(context, _version), entry: playedAction(context, _version), isLater: _isSeries),

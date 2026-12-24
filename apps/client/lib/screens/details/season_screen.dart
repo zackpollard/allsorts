@@ -154,6 +154,7 @@ class _SeasonViewState extends State<_SeasonView> {
             ),
           ),
         ],
+        ?downloadPageAction(context, season),
         PageAction(
           Room.of(context).isNarrow
               ? playedButton(context, season)

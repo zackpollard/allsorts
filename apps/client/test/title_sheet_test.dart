@@ -24,12 +24,15 @@ final _half = {
   'UserData': {'PlaybackPositionTicks': const Duration(minutes: 66).inTicks},
 };
 
+const _series = <String, Object?>{'Id': 'series', 'Name': 'Harbour', 'Type': 'Series'};
+
 /// Holds the picture of [item] on the page of a film like it.
 Future<TestContext> _open(
   WidgetTester tester,
   Map<String, Object?> item, {
   Map<String, Object?> answers = const {},
   double textScale = 1,
+  void Function(TestContext ctx)? prepare,
 }) async {
   final ctx = TestContext(tester, {
     'GET /Items/m9': newFilm(9),
@@ -39,6 +42,7 @@ Future<TestContext> _open(
   });
   await ctx.start(phone: _phone, edges: _edges, textScale: textScale);
   ctx.services.hands!.useFinger();
+  prepare?.call(ctx);
   openItem(tester.element(find.byType(HomeShell)), BaseItemDto(newFilm(9)));
   await ctx.settle();
   await ctx.fingers.pull(const Offset(20, 700), const Offset(20, 200));
@@ -174,6 +178,60 @@ void main() {
 
     expect(find.byType(TitleSheet), findsOneWidget);
     expect(_rows(tester), isNot(contains('Home')));
+    await ctx.finish();
+  });
+
+  group('to take along', () {
+    final asked = <String?>[];
+    setUp(asked.clear);
+    void prepare(TestContext ctx) => ctx.services.takeAlong = (_, item) => asked.add(item.id);
+
+    testWidgets('has a tile in the sheet and on the page', (tester) async {
+      final ctx = await _open(tester, _series, prepare: prepare);
+      expect(_tiles(tester), ['Shuffle', 'Watched', 'Favourite', 'Download']);
+
+      await _tap(ctx, _inSheet(find.text('Download')));
+      expect(asked, ['series']);
+      openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), const BaseItemDto(_series));
+      await ctx.settle();
+      await _tap(ctx, find.text('Download').hitTestable());
+
+      expect(asked, ['series', 'series']);
+      await ctx.finish();
+    });
+
+    testWidgets('is not offered for what cannot be', (tester) async {
+      final ctx = await _open(tester, const {'Id': 'box', 'Name': 'Rain', 'Type': 'BoxSet'}, prepare: prepare);
+
+      expect(_tiles(tester), isNotEmpty);
+      expect(_inSheet(find.text('Download')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('is not offered where nothing can', (tester) async {
+      final ctx = await _open(tester, _series);
+
+      expect(find.text('Download'), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('has a line for each of two artists with the same name', (tester) async {
+    const song = {
+      'Id': 'song',
+      'Name': 'Slack Water',
+      'Type': 'Audio',
+      'ArtistItems': [
+        {'Id': 'a1', 'Name': 'Low Tide'},
+        {'Id': 'a2', 'Name': 'Low Tide'},
+      ],
+    };
+    final ctx = TestContext(tester, {'GET /Items/song': song});
+    await ctx.start(phone: _phone, edges: _edges);
+    unawaited(showItemMenu(tester.element(find.byType(HomeShell)), const BaseItemDto(song)));
+    await ctx.settle();
+
+    expect(_rows(tester).where((label) => label.contains('Low Tide')), hasLength(2));
     await ctx.finish();
   });
 
