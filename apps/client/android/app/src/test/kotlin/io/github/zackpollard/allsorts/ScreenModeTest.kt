@@ -1,8 +1,10 @@
 package io.github.zackpollard.allsorts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenModeTest {
@@ -38,6 +40,16 @@ class ScreenModeTest {
 
         assertEquals(cinema, chooseMode(listOf(sixty, fast, cinema), sixty, 24f))
         assertEquals(fast, chooseMode(listOf(sixty, fast), sixty, 24f))
+    }
+
+    @Test
+    fun `a screen has others when they are just as large, and not the same but for a thousandth`() {
+        val almost = sixty.copy(id = 7, rate = 59.94f)
+
+        assertTrue(sixty.hasOthers(all))
+        assertTrue("also while a film has it at another one", film.hasOthers(listOf(film, sixty)))
+        assertFalse(sixty.hasOthers(listOf(sixty)))
+        assertFalse(sixty.hasOthers(listOf(sixty, small, almost)))
     }
 
     @Test

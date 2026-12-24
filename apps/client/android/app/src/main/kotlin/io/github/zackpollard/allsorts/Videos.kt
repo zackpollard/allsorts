@@ -67,7 +67,7 @@ class Videos(
             "open" -> {
                 shown = id
                 picture.show()
-                val pictures = call.argument<Double>("frameRate")
+                val pictures = call.argument<Double>("frameRate").takeIf { call.argument("mayScreenFollow")!! }
                 if (pictures == null) rate.rest() else isScreenBusy = rate.follow(pictures.toFloat())
             }
             "close" -> if (shown == id) {

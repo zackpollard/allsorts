@@ -196,7 +196,7 @@ class ThemePlayer {
 
   /// The screen does not change its rate for each page.
   ExpectedPicture? _expectPicture(MediaSourceInfo source) =>
-      source.videoStream == null ? null : (aspectRatio: source.aspectRatio, frameRate: null);
+      source.videoStream == null ? null : (aspectRatio: source.aspectRatio, frameRate: null, mayScreenFollow: false);
 
   /// Returns whether it plays, or has nothing left to do because something else came first.
   Future<bool> _play(BaseItemDto item, int attempt, {required String? ownerId}) async {

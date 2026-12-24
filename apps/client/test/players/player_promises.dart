@@ -29,7 +29,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     String name, {
     Duration? start,
     bool isGrowing = false,
-    ExpectedPicture? picture = (aspectRatio: null, frameRate: null),
+    ExpectedPicture? picture = (aspectRatio: null, frameRate: null, mayScreenFollow: false),
   }) async {
     final session = await sut.open(server.find(name), isGrowing: isGrowing, picture: picture);
     addTearDown(session.close);

@@ -926,6 +926,8 @@
   "runtime_minutes": "{minutes}m",
   "schedule": "Schedule",
   "schedule_empty": "Nothing will be recorded.\nChoose a programme in the guide to record it.",
+  "screen_follows": "Match the screen to the film",
+  "screen_follows_about": "Smoother movement, but some screens go black for a moment",
   "screensaver": "Screensaver",
   "screensaver_after": "Starts after",
   "screensaver_all_ages": "Only titles for all ages",

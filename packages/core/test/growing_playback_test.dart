@@ -96,7 +96,7 @@ void main() {
 
     await ctx.sut.start(_channel);
 
-    expect(ctx.player.picture, (aspectRatio: 4 / 3, frameRate: 50));
+    expect(ctx.player.picture, (aspectRatio: 4 / 3, frameRate: 50, mayScreenFollow: true));
   });
 
   test('shows a channel at the normal speed, whatever was chosen for the video before', () async {

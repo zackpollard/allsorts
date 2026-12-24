@@ -236,6 +236,7 @@ class TestContext {
     RefusedFiles? refused,
     SubtitleShifts? shifts,
     Observable<SubtitleLook>? subtitleLook,
+    Observable<bool>? following,
     List<Map<String, Object?>> attachments = const [],
     UserPolicy? policy,
   }) {
@@ -306,6 +307,7 @@ class TestContext {
       refused: refused,
       shifts: shifts,
       subtitleLook: subtitleLook,
+      isScreenFollowing: following,
       now: () => now,
     );
     sut.notices.listen(notices.add);
@@ -382,7 +384,19 @@ void main() {
 
       await ctx.sut.start(ctx.item);
 
-      expect(ctx.player.picture, (aspectRatio: 16 / 9, frameRate: 23.976));
+      expect(ctx.player.picture, (aspectRatio: 16 / 9, frameRate: 23.976, mayScreenFollow: true));
+    });
+
+    test('leaves the screen as it is for whoever switched that off, from the next film on', () async {
+      final isScreenFollowing = Observable(true);
+      final ctx = TestContext(video: const {'Codec': 'h264', 'ReferenceFrameRate': 24}, following: isScreenFollowing);
+      await ctx.sut.start(ctx.item);
+      expect(ctx.player.picture?.mayScreenFollow, isTrue);
+
+      isScreenFollowing.value = false;
+      await ctx.sut.start(ctx.item);
+
+      expect(ctx.player.picture, (aspectRatio: null, frameRate: 24, mayScreenFollow: false));
     });
 
     for (final (what, isDirect, isExternal, hasSound) in [

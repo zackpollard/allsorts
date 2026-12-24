@@ -142,6 +142,7 @@ class Playback {
     RefusedFiles? refused,
     SubtitleShifts? shifts,
     Observable<SubtitleLook>? subtitleLook,
+    Observable<bool>? isScreenFollowing,
     DateTime Function()? now,
   }) : _client = client,
        _player = player,
@@ -150,6 +151,7 @@ class Playback {
        _refused = refused,
        _shifts = shifts,
        _subtitleLook = subtitleLook,
+       _isScreenFollowing = isScreenFollowing,
        _planner = planner,
        _reporter = reporter,
        _files = files,
@@ -172,6 +174,7 @@ class Playback {
   final RefusedFiles? _refused;
   final SubtitleShifts? _shifts;
   final Observable<SubtitleLook>? _subtitleLook;
+  final Observable<bool>? _isScreenFollowing;
   final PlaybackPlanner _planner;
   final PlaybackReporter _reporter;
   final FileReader _files;
@@ -1632,7 +1635,13 @@ class Playback {
 
   ExpectedPicture? _expectPicture(MediaSourceInfo source) {
     final video = source.videoStream;
-    return video == null ? null : (aspectRatio: source.aspectRatio, frameRate: video.referenceFrameRate);
+    return video == null
+        ? null
+        : (
+            aspectRatio: source.aspectRatio,
+            frameRate: video.referenceFrameRate,
+            mayScreenFollow: _isScreenFollowing?.value ?? true,
+          );
   }
 
   void _updateReach() {

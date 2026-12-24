@@ -21,7 +21,7 @@ class PlaybackSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final device = ServicesScope.of(context).preferences;
+    final Services(:platform, preferences: device) = ServicesScope.of(context);
     final Session(:profile, preferences: person) = SessionScope.of(context);
     final canConvert = profile.policy?.enableVideoPlaybackTranscoding != false;
     return LanguageNames(
@@ -74,6 +74,13 @@ class PlaybackSettings extends StatelessWidget {
             choices: const [0, 5, 10, 30],
             describe: (seconds) => seconds == 0 ? t('off') : plural('seconds', seconds),
           ),
+          if (platform.capabilities.hasScreenRates)
+            SettingRow.flag(
+              device.isScreenFollowing,
+              label: t('screen_follows'),
+              icon: AppIcons.display,
+              about: t('screen_follows_about'),
+            ),
           SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
         ],
       ),

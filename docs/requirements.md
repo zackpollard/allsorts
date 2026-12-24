@@ -1040,11 +1040,12 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ATV-7: evenly moving pictures
 
 - The screen goes along with a film: 24 pictures a second are shown as 24, and not as 60 of which some stay longer. The app never changes the size of the picture for it.
-- From Android 12 on it does what the TV is set to for this.
+- "Match the screen to the film" in the playback settings switches that off, for everyone on this device, from the next video on. It is on at first, and a line beside it says what it does. Only devices whose screen can change its rate have it.
+- From Android 12 on the TV has a setting for this too, and nothing changes where that one says no.
 - The film begins once the screen is there again, never while it is black. Between two episodes it does not change, also while the next one is announced, nor between two channels. It goes back about two seconds after the last one.
 - The video behind a page and a trailer in there change nothing.
 
-**Check:** on a TV that says what it receives, play a film with 24 pictures a second and a broadcast with 25: the TV shows 24 (or 23.976) and 50. See the very beginning of both. Let one episode run into the next: the TV stays at 24. Leave the film: after two seconds the TV is back at 60. From Android 12 on, turn it off in the settings of the TV: nothing changes any more.
+**Check:** on a TV that says what it receives, play a film with 24 pictures a second and a broadcast with 25: the TV shows 24 (or 23.976) and 50. See the very beginning of both. Let one episode run into the next: the TV stays at 24. Leave the film: after two seconds the TV is back at 60. Switch "Match the screen to the film" off: the same film leaves the TV at 60 and begins without a black moment. From Android 12 on, switch it on again and turn it off in the settings of the TV: nothing changes either. On a device with one rate, such as the emulator, the setting is not there.
 
 ### ATV-8: the size of things
 

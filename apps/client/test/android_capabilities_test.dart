@@ -62,12 +62,18 @@ Map<String, Object?> _newPhilips() => {
   'passedOn': {'audio/ac3': 6, 'audio/eac3': 8, 'audio/ac4': 8, 'audio/vnd.dts': 6},
   'hasCable': false,
   'hdr': [_dolbyVision, _hdr10, _hlg],
+  'hasScreenRates': false,
 };
 const _dolby = 'video/dolby-vision';
 
 void main() {
   VideoSupport? videoOf(Map<String, Object?> facts, String codec) =>
       readCapabilities(facts).video.where((support) => support.codec == codec).firstOrNull;
+
+  test('says whether the screen has more than one rate', () {
+    expect(readCapabilities(_newPhilips()).hasScreenRates, isFalse);
+    expect(readCapabilities({..._newPhilips(), 'hasScreenRates': true}).hasScreenRates, isTrue);
+  });
 
   group('a TV with Dolby Vision', () {
     test('plays 4K in every kind of HDR', () {

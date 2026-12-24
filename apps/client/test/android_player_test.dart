@@ -56,7 +56,11 @@ void main() {
   tearDown(() => WidgetsBinding.instance.removeObserver(sut));
 
   Future<PlayerSession> open({bool isGrowing = false, Duration? start, double? aspectRatio}) async {
-    final session = await sut.open(uri, isGrowing: isGrowing, picture: (aspectRatio: aspectRatio, frameRate: null));
+    final session = await sut.open(
+      uri,
+      isGrowing: isGrowing,
+      picture: (aspectRatio: aspectRatio, frameRate: null, mayScreenFollow: true),
+    );
     await session.prepare(start: start);
     return session;
   }
@@ -71,7 +75,7 @@ void main() {
     const place = Duration(minutes: 3);
 
     test('a film, and says that it has to have a picture and sound, and how many pictures a second', () async {
-      await sut.open(uri, picture: (aspectRatio: null, frameRate: 23.976), hasSound: true);
+      await sut.open(uri, picture: (aspectRatio: null, frameRate: 23.976, mayScreenFollow: true), hasSound: true);
       expect(media3.about('open'), {
         'id': 1,
         'uri': '$uri',
@@ -80,13 +84,24 @@ void main() {
         'hasPicture': true,
         'hasSound': true,
         'frameRate': 23.976,
+        'mayScreenFollow': true,
       });
 
       await sut.open(uri);
       expect(
         media3.about('open'),
-        allOf(containsPair('hasPicture', false), containsPair('hasSound', false), containsPair('frameRate', null)),
+        allOf(
+          containsPair('hasPicture', false),
+          containsPair('hasSound', false),
+          containsPair('mayScreenFollow', false),
+        ),
       );
+    });
+
+    test('a film for which the screen stays as it is, and still says how many pictures to wait for', () async {
+      await sut.open(uri, picture: (aspectRatio: null, frameRate: 0.5, mayScreenFollow: false));
+
+      expect(media3.about('open'), allOf(containsPair('frameRate', 0.5), containsPair('mayScreenFollow', false)));
     });
 
     test('at a place, and has nothing left to jump', () async {

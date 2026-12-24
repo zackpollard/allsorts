@@ -5,7 +5,6 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.Display
 import android.view.Surface
 
 /** The rate of the screen that the app is on. All of this is for the main thread. */
@@ -31,7 +30,7 @@ class DeviceScreen(private val activity: Activity) : RateControl {
         }
 
     override val mode get() = activity.screen.mode.toScreenMode()
-    override val modes get() = activity.screen.supportedModes.map { it.toScreenMode() }
+    override val modes get() = activity.screen.findModes()
     override val isLedByPicture = Build.VERSION.SDK_INT >= 31
 
     override val mayGoBlack
@@ -69,6 +68,4 @@ class DeviceScreen(private val activity: Activity) : RateControl {
     }
 
     override fun cancel(run: Runnable) = main.removeCallbacks(run)
-
-    private fun Display.Mode.toScreenMode() = ScreenMode(modeId, physicalWidth, physicalHeight, refreshRate)
 }

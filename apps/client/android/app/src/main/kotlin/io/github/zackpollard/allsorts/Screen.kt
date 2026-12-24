@@ -23,4 +23,8 @@ fun Display.findHdr(): List<String> {
     return types.orEmpty().toList().mapNotNull(HDR_NAMES::get)
 }
 
+fun Display.Mode.toScreenMode() = ScreenMode(modeId, physicalWidth, physicalHeight, refreshRate)
+
+fun Display.findModes() = supportedModes.map { it.toScreenMode() }
+
 private fun IntArray?.orEmpty() = this ?: IntArray(0)

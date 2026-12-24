@@ -56,6 +56,7 @@ abstract class SystemPlayer implements VideoPlayer {
       'hasPicture': picture != null,
       'hasSound': hasSound,
       'frameRate': picture?.frameRate,
+      'mayScreenFollow': picture?.mayScreenFollow ?? false,
     });
     return session;
   }

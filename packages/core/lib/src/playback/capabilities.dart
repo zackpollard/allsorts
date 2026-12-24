@@ -87,6 +87,7 @@ class PlaybackCapabilities {
     this.speeds = const [1],
     this.pictureShapes = const [PictureShape.fit],
     this.hdr = const [],
+    this.hasScreenRates = false,
     this.isReported = false,
   });
 
@@ -138,6 +139,9 @@ class PlaybackCapabilities {
   /// The kinds of HDR the screen shows as they were made. Videos of another kind may play all the same, by what they
   /// have inside for screens like this one.
   final List<VideoRangeType> hdr;
+
+  /// Whether the player can have the screen show more or fewer pictures a second than it does now.
+  final bool hasScreenRates;
 
   /// Whether the device said so itself. If not, this is what its maker publishes, or what the player that comes with the
   /// app does on any computer.

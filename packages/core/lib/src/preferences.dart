@@ -89,6 +89,7 @@ class DevicePreferences {
     : maxBitrate = Setting.limit(store, 'max_bitrate'),
       maxBitrateAway = Setting.limit(store, 'max_bitrate_away'),
       pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
+      isScreenFollowing = Setting.flag(store, 'screen_follows_film', initial: true),
       maxAudioChannels = Setting.limit(store, 'max_audio_channels'),
       areChannelsForAll = Setting.flag(store, 'max_audio_channels_for_all', initial: false),
       maxConvertedWidth = Setting.limit(store, 'max_converted_width'),
@@ -121,6 +122,10 @@ class DevicePreferences {
   /// For music, wherever this device is.
   final Setting<int?> maxMusicBitrate;
   final Setting<PictureShape> pictureShape;
+
+  /// Whether the screen shows as many pictures a second as the film has, where it can. See
+  /// [PlaybackCapabilities.hasScreenRates].
+  final Setting<bool> isScreenFollowing;
 
   /// Null for as many as the device can handle.
   final Setting<int?> maxAudioChannels;

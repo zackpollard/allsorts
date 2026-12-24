@@ -46,7 +46,7 @@ Future<void> _try() async {
       final session = await sut.open(
         server.find(name),
         isGrowing: isGrowing,
-        picture: (aspectRatio: null, frameRate: null),
+        picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false),
         hasSound: hasSound,
       );
       addTearDown(session.close);

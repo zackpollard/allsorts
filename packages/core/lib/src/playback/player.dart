@@ -152,9 +152,9 @@ enum PictureShape {
 }
 
 /// What the server knows of the picture in a video, which players cannot always tell. The [aspectRatio] is its width over
-/// its height, as it is meant to look. The [frameRate] is how many pictures a second there are, and only given where the
-/// screen may change to suit it, for which some go black. Null leaves either to the player.
-typedef ExpectedPicture = ({double? aspectRatio, double? frameRate});
+/// its height, as it is meant to look, and the [frameRate] how many pictures a second there are. Null leaves either to the
+/// player. The screen changes to suit the rate only where it [mayScreenFollow], because some go black for that.
+typedef ExpectedPicture = ({double? aspectRatio, double? frameRate, bool mayScreenFollow});
 
 /// The device's own video player. Each platform supplies one.
 abstract interface class VideoPlayer {

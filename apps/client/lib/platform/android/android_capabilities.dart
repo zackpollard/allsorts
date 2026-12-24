@@ -206,6 +206,7 @@ PlaybackCapabilities readCapabilities(Map<Object?, Object?> facts) {
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: [if (hasDepth) ...screen],
+    hasScreenRates: facts['hasScreenRates']! as bool,
     isReported: true,
   );
 }

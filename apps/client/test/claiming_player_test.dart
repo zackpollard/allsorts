@@ -221,14 +221,17 @@ void main() {
   });
 
   test('passes on what is known of the video', () async {
-    const picture = (aspectRatio: 1.5, frameRate: 24.0);
+    const picture = (aspectRatio: 1.5, frameRate: 24.0, mayScreenFollow: true);
 
     await sut.open(uri, isGrowing: true, picture: picture, hasSound: true);
 
     expect(player.told, (isGrowing: true, picture: picture, hasSound: true));
   });
 
-  for (final (what, picture) in [('film', (aspectRatio: 1.5, frameRate: null)), ('song', null)]) {
+  for (final (what, picture) in [
+    ('film', (aspectRatio: 1.5, frameRate: null, mayScreenFollow: true)),
+    ('song', null),
+  ]) {
     test('says whether it is for a $what', () async {
       final session = await sut.open(uri, picture: picture);
 

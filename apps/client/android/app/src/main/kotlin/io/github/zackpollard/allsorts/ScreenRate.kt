@@ -24,6 +24,9 @@ data class ScreenMode(val id: Int, val width: Int, val height: Int, val rate: Fl
         val turns = (rate / pictures).roundToInt()
         return turns.takeIf { it > 0 && abs(rate / pictures / it - 1) <= TOLERANCE }
     }
+
+    /** Whether the screen can show more or fewer pictures a second than in this one, just as large. */
+    fun hasOthers(all: List<ScreenMode>) = all.any { it.isAsLargeAs(this) && findTurns(it.rate) != 1 }
 }
 
 /** The one in which a film moves evenly. Null when it does so in none of them. */

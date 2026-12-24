@@ -378,6 +378,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   /// What the screen shows.
   List<VideoRangeType> hdr = const [];
+  bool hasScreenRates = false;
 
   @override
   PlaybackCapabilities get capabilities => PlaybackCapabilities(
@@ -390,6 +391,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
     speeds: const [0.5, 1, 1.5, 2],
     pictureShapes: PictureShape.values,
     hdr: hdr,
+    hasScreenRates: hasScreenRates,
   );
 
   @override

@@ -112,6 +112,7 @@ class Abilities(
             "passedOn" to receiver.findTaken(),
             "hasCable" to outputs.any { isCable(it.type, it.encodings) },
             "hdr" to activity.screen.findHdr(),
+            "hasScreenRates" to activity.screen.run { mode.toScreenMode().hasOthers(findModes()) },
         )
     }
 

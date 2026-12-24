@@ -320,7 +320,11 @@ void main() {
 
     await ctx.show('page', 'film', type: 'Movie');
     expect(ctx.opened, ['/Videos/clip/stream.mkv']);
-    expect(ctx.player.picture, (aspectRatio: null, frameRate: null), reason: 'The screen stays as it is');
+    expect(ctx.player.picture, (
+      aspectRatio: null,
+      frameRate: null,
+      mayScreenFollow: false,
+    ), reason: 'It stays as it is');
     expect(ctx.sut.hasPicture.value, isTrue);
     await ctx.leave('page');
 

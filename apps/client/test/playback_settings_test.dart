@@ -14,6 +14,7 @@ void main() {
     String page, {
     bool canChange = true,
     bool canConvert = true,
+    bool hasScreenRates = false,
     Map<String, Object?> configuration = const {},
   }) async {
     final ctx = TestContext(tester, {
@@ -34,6 +35,7 @@ void main() {
           {'DisplayName': name, 'TwoLetterISOLanguageName': two, 'ThreeLetterISOLanguageName': three},
       ],
     });
+    ctx.platform.hasScreenRates = hasScreenRates;
     await ctx.start();
     await ctx.openSettings(page);
     return ctx;
@@ -68,6 +70,31 @@ void main() {
       await ctx.choose('Offer the next episode before the end');
 
       expect(ctx.session.preferences.isNextOffered.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('lets the screen follow the film until someone says otherwise, for all on this device', (tester) async {
+      final ctx = await open(tester, 'Playback', hasScreenRates: true);
+      final isFollowing = ctx.services.preferences.isScreenFollowing;
+      expect(isFollowing.value, isTrue);
+
+      await ctx.choose('Match the screen to the film');
+      await ctx.shoot('playback-screen-rate');
+
+      expect(isFollowing.value, isFalse);
+      expect(find.text('Off  ·  Smoother movement, but some screens go black for a moment'), findsOneWidget);
+      expect(DevicePreferences(ctx.platform.store).isScreenFollowing.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('says nothing of a screen that has only one rate', (tester) async {
+      final ctx = await open(tester, 'Playback');
+
+      await ctx.press([for (var i = 0; i < 20; i++) down]);
+
+      expect(ctx.isHighlighted('What this TV can play'), isTrue);
+      expect(find.text('Go back when resuming'), findsOneWidget);
+      expect(find.text('Match the screen to the film'), findsNothing);
       await ctx.finish();
     });
 

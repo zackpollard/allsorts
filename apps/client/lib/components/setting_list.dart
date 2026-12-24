@@ -10,14 +10,15 @@ import 'option_menu.dart';
 class SettingRow {
   const SettingRow({required this.label, required this.onSelect, this.detail, this.icon, this.picture, this.setting});
 
-  /// Switches between on and off.
-  static SettingRow flag(Observable<bool> setting, {required String label, IconData? icon}) => SettingRow(
-    label: label,
-    icon: icon,
-    setting: setting,
-    detail: () => t(setting.value ? 'on' : 'off'),
-    onSelect: (_) => setting.value = !setting.value,
-  );
+  /// Switches between on and off. The [about] says what it does, where the label does not.
+  static SettingRow flag(Observable<bool> setting, {required String label, IconData? icon, String? about}) =>
+      SettingRow(
+        label: label,
+        icon: icon,
+        setting: setting,
+        detail: () => [t(setting.value ? 'on' : 'off'), ?about].join('  ·  '),
+        onSelect: (_) => setting.value = !setting.value,
+      );
 
   /// Opens a menu of choices.
   static SettingRow choice<T>(

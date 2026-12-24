@@ -552,6 +552,7 @@ class Session {
         refused: _services.refusedFiles,
         shifts: _services.subtitleShifts,
         subtitleLook: preferences.subtitleLook,
+        isScreenFollowing: _services.preferences.isScreenFollowing,
         now: _services.clock.steadyNow,
       ),
     );
