@@ -207,8 +207,13 @@ class LiveTvServer {
   }
 
   /// Opens the app on the live TV library, with the remote on what is on at the first channel.
-  Future<TestContext> open({LiveTvTab tab = LiveTvTab.guide, Size? window}) async {
-    await context.start(window: window);
+  Future<TestContext> open({
+    LiveTvTab tab = LiveTvTab.guide,
+    Size? window,
+    Size? phone,
+    EdgeInsets edges = EdgeInsets.zero,
+  }) async {
+    await context.start(window: window, phone: phone, edges: edges);
     await context.press([up, right, select]);
     if (tab != LiveTvTab.guide) {
       await context.press([up, up, for (var i = 0; i < tab.index; i++) right, down]);

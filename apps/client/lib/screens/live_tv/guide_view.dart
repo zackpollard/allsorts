@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/desk_text.dart';
+import '../../components/edges.dart';
 import '../../components/kept.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
@@ -85,6 +86,9 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   /// Of the channels and what is on them. Null until that is known.
   Size? _size;
 
+  /// How many rows there would be room for under the lower edge of the screen. They are only drawn.
+  double _rowsBelow = 0;
+
   FocusNode get _grid => widget.focusNode ?? _ownNode;
 
   PagedList<BaseItemDto> get _channels => _guide.channels.value;
@@ -132,7 +136,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       DefaultTextStyle.of(context).style,
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: GuideMetrics.mostGrowth),
     );
-    // How much fits goes by the texts too.
+    _rowsBelow = WithinEdges.lowerOf(context) / GuideMetrics.rowHeight;
+    // How much fits goes by the texts and the edge too.
     _size = null;
   }
 
@@ -249,7 +254,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     final (rows, time) = _hasMouse ? (_margin, _sideMargin * guideStep.inMilliseconds) : (0, 0);
     final first = (row: min(_from.row, to.row) - rows, time: min(_from.time, to.time) - time);
     final last = (row: max(_from.row, to.row) + rows, time: max(_from.time, to.time) + time);
-    final end = min((last.row + _cursor.rows).ceil(), _total);
+    final end = min((last.row + _cursor.rows + _rowsBelow).ceil(), _total);
     return GuideScene(
       first: first,
       last: last,
@@ -747,7 +752,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       final span = _isAtDesk ? GuideMetrics.spanFor(size.width - GuideMetrics.channelWidth, _texts!) : guideSpan;
       final boxes = size.height ~/ GuideMetrics.rowHeight * (span.inMinutes ~/ guideStep.inMinutes);
       _texts!.most = max(GuideTexts.least, _textsPerBox * boxes);
-      _cursor.fit(rows: size.height / GuideMetrics.rowHeight, span: span);
+      _cursor.fit(rows: size.height / GuideMetrics.rowHeight - _rowsBelow, span: span);
       _arrange();
     });
   }

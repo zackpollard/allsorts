@@ -71,6 +71,36 @@ void main() {
     });
   }
 
+  for (final (phone, edges) in const [
+    (Size(844, 390), EdgeInsets.only(left: 59, right: 59, bottom: 21)),
+    (Size(852, 393), EdgeInsets.only(left: 59, right: 59, bottom: 21)),
+    // As much that the row before the last one is under it too.
+    (Size(820, 1180), EdgeInsets.only(bottom: 100)),
+  ]) {
+    testWidgets('goes on under the lower edge of $phone, and its last channel ends above it', (tester) async {
+      final ctx = await LiveTvServer(tester, channels: 40).open(phone: phone, edges: edges);
+      Rect rowOf(int channel) =>
+          tester.getRect(find.ancestor(of: find.text('$channel'), matching: find.byType(Container)).first);
+      final foot = phone.height - edges.bottom;
+
+      for (var i = 0; i < 39; i++) {
+        await ctx.press([down]);
+        expect(rowOf(i + 2).bottom, lessThanOrEqualTo(foot), reason: 'channel ${i + 2} is highlighted');
+      }
+      await ctx.press([for (var i = 0; i < 20; i++) up]);
+      // There is no gap at the foot in the middle of the list.
+      expect(
+        tester.getRect(find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is GuidePainter)),
+        isA<Rect>().having((place) => place.bottom, 'bottom', phone.height),
+      );
+      expect(
+        rowOf(20 + ((phone.height - rowOf(20).top) / GuideMetrics.rowHeight).ceil() - 1).bottom,
+        greaterThanOrEqualTo(phone.height - GuideMetrics.gap),
+      );
+      await ctx.finish();
+    });
+  }
+
   testWidgets('has texts of the size that suits the room, and no larger than its rows can hold', (tester) async {
     final ctx = await LiveTvServer(tester).open(window: const Size(1280, 440));
     expect(_textsOf(tester).scaler.scale(16), 15);
