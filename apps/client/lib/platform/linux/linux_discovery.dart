@@ -10,12 +10,12 @@ import 'neighbours.dart';
 /// somebody answers whom nobody asked by name.
 class LinuxDiscovery implements ServerDiscovery {
   const LinuxDiscovery({
-    Future<List<InternetAddress>> Function() listNeighbours = findNeighbours,
+    Future<List<Neighbour>> Function() listNeighbours = findNeighbours,
     Future<RawDatagramSocket> Function() bind = LanDiscovery.bind,
   }) : _listNeighbours = listNeighbours,
        _bind = bind;
 
-  static final _everybody = InternetAddress('255.255.255.255');
+  static final _everybody = (address: InternetAddress('255.255.255.255'), card: 0);
   static const _rounds = 3;
   static const _stepsInRound = 8;
   static const _pause = Duration(milliseconds: 250);
@@ -24,7 +24,7 @@ class LinuxDiscovery implements ServerDiscovery {
   /// and that has 1024 places for everything this computer does.
   static const _atOnce = 48;
 
-  final Future<List<InternetAddress>> Function() _listNeighbours;
+  final Future<List<Neighbour>> Function() _listNeighbours;
   final Future<RawDatagramSocket> Function() _bind;
 
   @override
@@ -46,7 +46,7 @@ class _Search {
   final _sockets = <RawDatagramSocket>[];
 
   /// Every neighbour twice, because questions get lost. In a large network the time is only enough for once.
-  var _toAsk = const <InternetAddress>[];
+  var _toAsk = const <Neighbour>[];
   var _asked = 0;
   var _step = 0;
   Timer? _next;
@@ -84,8 +84,8 @@ class _Search {
   }
 
   /// With a socket that listens until the search is over, as late answers count too.
-  Future<void> _ask(List<InternetAddress> addresses) async {
-    if (addresses.isEmpty) {
+  Future<void> _ask(List<Neighbour> neighbours) async {
+    if (neighbours.isEmpty) {
       return;
     }
 
@@ -103,14 +103,27 @@ class _Search {
     socket.listen((event) => _hear(event == RawSocketEvent.read ? socket.receive() : null), onError: (_) {});
     socket.broadcastEnabled = true;
     final asked = [
-      for (final address in addresses)
-        if (socket.send(LanDiscovery.question, address, LanDiscovery.port) > 0) address,
+      for (final neighbour in neighbours)
+        if (_send(socket, neighbour)) neighbour,
     ];
     // One who cannot be asked, by a rule of the firewall for example, ends the socket a moment later, and with it the
     // answers of all others.
-    if (asked.length < addresses.length) {
+    if (asked.length < neighbours.length) {
       await _ask(asked);
     }
+  }
+
+  /// Whether the question went out. It only leaves through the card of this [neighbour], because a VPN may claim the same
+  /// addresses, for strangers.
+  static bool _send(RawDatagramSocket socket, Neighbour neighbour) {
+    try {
+      socket.setRawOption(throughCard(neighbour.card));
+    } on OSError {
+      // The card has gone just now.
+      return false;
+    }
+
+    return socket.send(LanDiscovery.question, neighbour.address, LanDiscovery.port) > 0;
   }
 
   void _hear(Datagram? answer) {

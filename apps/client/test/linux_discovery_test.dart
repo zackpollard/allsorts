@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:client/platform/linux/linux_discovery.dart';
 import 'package:core/core.dart';
@@ -18,6 +19,15 @@ class _Home {
 
   /// The IDs of the servers in it, by their address.
   final servers = <String, String>{};
+
+  /// The number of the card that leads there.
+  static const card = 3;
+
+  /// Whether a VPN has the better way to all of these addresses, and to strangers.
+  bool hasVpn = false;
+
+  /// Everyone who was asked by name in the VPN.
+  final strangers = <String>[];
 
   /// Who may not be asked, by a rule of the firewall.
   final forbidden = <String>{};
@@ -44,7 +54,19 @@ class _Socket extends Stream<RawSocketEvent> implements RawDatagramSocket {
   final _Home _home;
   final _events = StreamController<RawSocketEvent>();
   final _answers = <Datagram>[];
+  int _card = 0;
   bool isOpen = true;
+
+  @override
+  void setRawOption(RawSocketOption option) {
+    expectSync((option.level, option.option), (RawSocketOption.levelIPv4, 50));
+    final card = ByteData.sublistView(option.value).getUint32(0);
+    if (card != 0 && card != _Home.card) {
+      throw const OSError('Cannot assign requested address');
+    }
+
+    _card = card;
+  }
 
   @override
   int send(List<int> question, InternetAddress address, int port) {
@@ -58,6 +80,13 @@ class _Socket extends Stream<RawSocketEvent> implements RawDatagramSocket {
     }
 
     final isToAll = address.address == _everybody;
+    if (_home.hasVpn && _card == 0) {
+      if (!isToAll) {
+        _home.strangers.add(address.address);
+      }
+      return question.length;
+    }
+
     _home.asked.add(address.address);
     if (!isToAll && _home.losses-- > 0) {
       return question.length;
@@ -114,7 +143,11 @@ void main() {
   ];
 
   late List<String> neighbours;
-  setUp(() => neighbours = street);
+  late int Function(String neighbour) cardTo;
+  setUp(() {
+    neighbours = street;
+    cardTo = (_) => _Home.card;
+  });
 
   /// Looks around in [home], and writes down when each server came.
   ({List<(String, int)> found, StreamSubscription<DiscoveredServer> search, bool Function() isOver}) look(
@@ -126,7 +159,10 @@ void main() {
     DateTime now() => tester.binding.clock.now();
     final start = now();
     final sut = LinuxDiscovery(
-      listNeighbours: () async => home.hasNetwork ? [...neighbours.map(InternetAddress.new)] : const [],
+      listNeighbours: () async => [
+        if (home.hasNetwork)
+          for (final neighbour in neighbours) (address: InternetAddress(neighbour), card: cardTo(neighbour)),
+      ],
       bind: home.bind,
     );
     final search = sut.search().listen(
@@ -174,6 +210,29 @@ void main() {
     await wait(tester, const Duration(seconds: 2));
 
     expect(found, [('home', 1250)]);
+  });
+
+  testWidgets('asks no strangers in a VPN that claims the same addresses', (tester) async {
+    final home = _Home(hasFirewall: true)
+      ..servers['192.168.1.20'] = 'home'
+      ..hasVpn = true;
+
+    final (:found, search: _, isOver: _) = look(tester, home);
+    await wait(tester, const Duration(seconds: 7));
+
+    expect(home.strangers, isEmpty);
+    expect(found, [('home', 0)]);
+  });
+
+  testWidgets('finds a server when the way to somebody else has just gone', (tester) async {
+    final home = _Home(hasFirewall: true)..servers['192.168.1.20'] = 'home';
+    cardTo = (neighbour) => neighbour == '192.168.1.9' ? 4 : _Home.card;
+
+    final (:found, search: _, isOver: _) = look(tester, home);
+    await wait(tester, const Duration(seconds: 7));
+
+    expect(found, [('home', 0)]);
+    expect(home.asked, isNot(contains('192.168.1.9')));
   });
 
   for (final (who, forbidden) in [

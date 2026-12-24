@@ -23,16 +23,16 @@ class _Own implements InterfaceAddress {
 }
 
 class _Card implements NetworkInterface {
-  _Card(this.name, this.addresses);
+  _Card(this.name, this.index, this.addresses);
 
   @override
   final String name;
 
   @override
-  final List<InterfaceAddress> addresses;
+  final int index;
 
   @override
-  int get index => 1;
+  final List<InterfaceAddress> addresses;
 }
 
 void main() {
@@ -51,7 +51,7 @@ void main() {
 
   /// Puts a card in, with its own [address] and how many bits of that name the network.
   void plugIn(String card, String address, int prefix, {String flags = usual}) {
-    cards.add(_Card(card, [_Own(address, prefix)]));
+    cards.add(_Card(card, cards.length + 2, [_Own(address, prefix)]));
     routes.add('$card\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0      ');
     File('${system.path}/$card/flags')
       ..createSync(recursive: true)
@@ -60,11 +60,12 @@ void main() {
 
   void leadOut(String card) => routes.add('$card\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0      ');
 
-  Future<List<String>> find() async {
+  Future<List<Neighbour>> findWithCards() {
     final file = File('${system.path}/route')..writeAsStringSync('${routes.join('\n')}\n');
-    final found = await findNeighbours(listCards: () async => cards, routes: file.path, cards: system.path);
-    return [for (final neighbour in found) neighbour.address];
+    return findNeighbours(listCards: () async => cards, routes: file.path, cards: system.path);
   }
+
+  Future<List<String>> find() async => [for (final (:address, card: _) in await findWithCards()) address.address];
 
   for (final card in ['enp5s0', 'eth0', 'wlp3s0', 'wlan0', 'br0']) {
     test('lists everyone at home over $card, the nearest first', () async {
@@ -117,13 +118,26 @@ void main() {
     expect(neighbours.toSet().map((address) => address.split('.')[2]).toSet(), {'4', '5', '6', '7'});
   });
 
-  test('lists those once whom two cards lead to', () async {
-    for (final (card, address) in [('enp5s0', '192.168.1.7'), ('wlp3s0', '192.168.1.8')]) {
+  test('lists those once whom two cards lead to, with the card that is the better way', () async {
+    plugIn('wlp3s0', '192.168.1.8', 24);
+    plugIn('enp5s0', '192.168.1.7', 24);
+    ['enp5s0', 'wlp3s0'].forEach(leadOut);
+
+    final neighbours = await findWithCards();
+
+    expect(neighbours, hasLength(254));
+    expect(neighbours.map((neighbour) => neighbour.card).toSet(), {3});
+  });
+
+  test('knows which card leads to whom', () async {
+    for (final (card, address) in [('enp5s0', '192.168.1.7'), ('wlp3s0', '192.168.2.7')]) {
       leadOut(card);
       plugIn(card, address, 24);
     }
 
-    expect(await find(), hasLength(254));
+    expect([
+      for (final (:address, :card) in await findWithCards()) (address.address, card),
+    ], containsAll([('192.168.1.7', 2), ('192.168.1.254', 2), ('192.168.2.7', 3), ('192.168.2.254', 3)]));
   });
 
   test('lists nobody without a network, or where the system does not tell', () async {
@@ -137,4 +151,14 @@ void main() {
   });
 
   test('can read what a real system writes', () => expect(findNeighbours(), completes), testOn: 'linux');
+
+  test('names a card in the way that a real system understands', () async {
+    final cards = await NetworkInterface.list(includeLoopback: true);
+    final itself = cards.firstWhere((card) => card.addresses.any((address) => address.isLoopback));
+    final socket = await RawDatagramSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(socket.close);
+
+    expect(() => socket.setRawOption(throughCard(itself.index)), returnsNormally);
+    expect(() => socket.setRawOption(throughCard(0x7fffffff)), throwsA(isA<OSError>()));
+  }, testOn: 'linux');
 }
