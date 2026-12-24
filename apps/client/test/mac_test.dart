@@ -35,10 +35,10 @@ void main() {
     expect(answered, unorderedEquals(asked));
   });
 
-  test('the app knows all that is pressed in the media controls of a Mac', () async {
+  test('the app knows all that is pressed in the media controls of Apple', () async {
     final names = RegExp(
       r'(?:Command,|as:) "(\w+)"',
-    ).allMatches(File('macos/Runner/MediaControls.swift').readAsStringSync()).map((match) => match[1]!).toSet();
+    ).allMatches(File('apple/MediaControls.swift').readAsStringSync()).map((match) => match[1]!).toSet();
     final requests = <ControlRequest>[];
     HostControls().requests.listen(requests.add);
 

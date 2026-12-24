@@ -1,11 +1,21 @@
-import Cocoa
-import FlutterMacOS
 import MediaPlayer
+
+#if os(macOS)
+  import Cocoa
+  import FlutterMacOS
+
+  private typealias Picture = NSImage
+#else
+  import Flutter
+  import UIKit
+
+  private typealias Picture = UIImage
+#endif
 
 private let microseconds = 1_000_000.0
 
-/// Shows what plays beside the clock and on the lock screen, and passes on what is pressed there, on the keyboard or on
-/// headphones. Told by `lib/platform/shared/host_controls.dart`.
+/// Shows what plays on the lock screen and beside the clock of a Mac or in the control centre, and passes on what is
+/// pressed there, on a keyboard or on headphones. Told by `lib/platform/shared/host_controls.dart`.
 final class MediaControls {
   private let channel: FlutterMethodChannel
   /// Neither is asked for before something plays, so that the start of the app does not wait for them.
@@ -28,7 +38,7 @@ final class MediaControls {
     }
     let isMoving = playing["isMoving"] as! Bool, canSeek = playing["canSeek"] as! Bool
     let speed = playing["speed"] as! Double
-    // From here on macOS counts by itself.
+    // From here on the system counts by itself.
     center.nowPlayingInfo = title.merging([
       MPNowPlayingInfoPropertyElapsedPlaybackTime: seconds(playing["position"]),
       MPNowPlayingInfoPropertyPlaybackRate: isMoving ? speed : 0,
@@ -63,7 +73,7 @@ final class MediaControls {
     if title["length"] is Int64 {
       facts[MPMediaItemPropertyPlaybackDuration] = seconds(title["length"])
     }
-    if let file = title["picture"] as? FlutterStandardTypedData, let picture = NSImage(data: file.data) {
+    if let file = title["picture"] as? FlutterStandardTypedData, let picture = Picture(data: file.data) {
       facts[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: picture.size) { _ in picture }
     }
     return facts
