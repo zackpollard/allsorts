@@ -840,6 +840,42 @@ void main() {
       expect(ctx.server.requests, isEmpty);
     });
 
+    group('has a book that goes on', () {
+      late _Context ctx;
+      setUp(() => ctx = _Context(const [], device));
+
+      Future<void> check() async {
+        ctx.left(['b2'], type: 'AudioBook');
+        await ctx.memory.keepRecents(MediaRecents(books: [MediaTitle.of(BaseItemDto(newBookFile('b1')))]));
+        expect([for (final entry in await ctx.tree.open('home')) entry.id], [MediaTree.goOn, 'play/book/b1']);
+        expect(await ctx.play(MediaTree.goOn), ['b2']);
+        expect(await ctx.play('play/book/b1'), ['b2']);
+        expect(await ctx.play('play/book/b1/b1/0'), ['b1', 'b2']);
+      }
+
+      test('while the server is away', () async {
+        ctx.server.answers['GET /Items'] = const ServerUnreachable('away');
+        await check();
+        await expectLater(ctx.play('play/book/b7'), _fails(MediaProblem.serverAway));
+      });
+
+      test('after a second of a server that says nothing', () async {
+        final timers = HeldTimers();
+        ctx
+          ..server.answers['GET /Items'] = Completer<Object?>()
+          ..left(['b2'], type: 'AudioBook');
+        final play = timers.run(() => ctx.play(MediaTree.goOn));
+        await timers.elapse(hereWait);
+        expect(await play, ['b2']);
+      });
+
+      test('but where the server says, it is what the server has', () async {
+        ctx.server.items.addAll([newBookFile('b1', name: 'Tales'), newBookFile('b3', heard: 5)]);
+        expect(await ctx.play('play/book/b1'), ['b1']);
+        expect(await ctx.play('play/book/b3'), ['b3']);
+      });
+    });
+
     test('is not there where nothing can be', () async {
       final ctx = _Context(_collect(count: 1));
 

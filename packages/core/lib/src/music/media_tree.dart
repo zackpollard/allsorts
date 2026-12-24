@@ -586,8 +586,29 @@ class MediaTree {
     return MediaPlay(items, start: itemIds.take(index).where(found.contains).length, from: position);
   }
 
-  Future<Audiobook?> _findBook(String id) async =>
-      (await _shelves.getBooks()).where((book) => book.files.any((file) => file.id == id)).firstOrNull;
+  /// The one with this file. The server knows best where someone is in it. One that is on this device does not wait long
+  /// for that.
+  Future<Audiobook?> _findBook(String id) async {
+    bool isIt(Audiobook book) => book.files.any((file) => file.id == id);
+    final own = (await _getOwnBooks()).where(isIt).firstOrNull;
+    final asked = _shelves.getBooks();
+    try {
+      final books = await (own == null ? asked : asked.timeout(hereWait));
+      return books.where(isIt).firstOrNull ?? own;
+    } on Exception catch (error) {
+      if (own == null || (error is! ServerUnreachable && error is! TimeoutException)) {
+        rethrow;
+      }
+
+      return own;
+    }
+  }
+
+  Future<List<Audiobook>> _getOwnBooks() async {
+    final titles = await _onDevice?.getTitles() ?? const [];
+    final books = titles.where((title) => title.type == BaseItemKind.audioBook);
+    return [...(await Future.wait(books.map((book) => _onDevice!.getSongs(book.id!)))).map(Audiobook.new)];
+  }
 
   Future<List<MediaTitle>> _getBegun() async => [
     ...([
