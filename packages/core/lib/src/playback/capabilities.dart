@@ -69,8 +69,9 @@ class VideoSupport {
   /// server does.
   final bool isInterlacedShown;
 
-  /// The same for whatever ends up in a file.
-  VideoSupport get inFiles => VideoSupport(
+  /// The same for a copy that a server makes of a file, which is a file in the end. A server converts to the first profile
+  /// that it is told of, and the simpler ones of H.264 need more bits for the same picture.
+  VideoSupport get forCopies => VideoSupport(
     codec: codec,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
@@ -80,10 +81,14 @@ class VideoSupport {
     ranges: [...ranges, ...rangesInFiles],
     refusedTags: refusedTags,
     refusedTagsIn: refusedTagsIn,
-    profiles: profiles,
+    profiles: [
+      ...{if (profiles.contains(_bestProfile)) _bestProfile, ...profiles},
+    ],
     rates: rates,
     isInterlacedShown: isInterlacedShown,
   );
+
+  static const _bestProfile = 'High';
 }
 
 /// What a device can play. Each platform supplies one; shared code reads it

@@ -216,7 +216,7 @@ PlaybackCapabilities? mapCopyCapabilities(PlaybackCapabilities capabilities) {
   final video = [...capabilities.video.where((support) => _videoInMp4.contains(support.codec))];
   return PlaybackCapabilities(
     containers: capabilities.containers,
-    video: [for (final support in video) support.inFiles],
+    video: [for (final support in video) support.forCopies],
     audioCodecs: capabilities.audioCodecs,
     segmentFormat: SegmentFormat.fmp4,
     // What it converts to stays the same.

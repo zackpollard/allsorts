@@ -70,6 +70,16 @@ void main() {
 
   Map<String, Object?> body() => server.requests.last.body! as Map<String, Object?>;
 
+  /// What the server was told last that [property] has to be in a picture of [codec].
+  List<Object?> readConditions(String codec, String property) => [
+    for (final rules
+        in ((body()['DeviceProfile']! as Map<String, Object?>)['CodecProfiles']! as List<Object?>)
+            .cast<Map<String, Object?>>())
+      if (rules['Codec'] == codec)
+        for (final condition in (rules['Conditions']! as List<Object?>).cast<Map<String, Object?>>())
+          if (condition['Property'] == property) condition['Value'],
+  ];
+
   Future<CopyAnswer> ask(
     MediaSourceInfo file, {
     PlaybackCapabilities on = iphone,
@@ -155,15 +165,16 @@ void main() {
 
     test('in Dolby Vision where the device plays that from files, which a copy is', () async {
       await ask(_file([_video('hevc', range: 'DOVIWithHDR10'), _sound(1, 'dts')]), on: androidPhone);
-      final profile = body()['DeviceProfile']! as Map<String, Object?>;
-      final ranges = [
-        for (final codec in (profile['CodecProfiles']! as List<Object?>).cast<Map<String, Object?>>())
-          if (codec['Codec'] == 'hevc')
-            for (final condition in (codec['Conditions']! as List<Object?>).cast<Map<String, Object?>>())
-              if (condition['Property'] == 'VideoRangeType') condition['Value'],
-      ];
-      expect(ranges, ['SDR|HDR10|HDR10Plus|HLG|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithHLG|DOVIWithSDR|DOVI']);
+      expect(readConditions('hevc', 'VideoRangeType'), [
+        'SDR|HDR10|HDR10Plus|HLG|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithHLG|DOVIWithSDR|DOVI',
+      ]);
     });
+  });
+
+  test('a picture is converted to the best that H.264 has, which is what the server is told of first', () async {
+    await ask(_file([_video('vc1'), _sound(1, 'dts')]));
+    expect(readConditions('h264', 'VideoProfile'), ['High|Constrained Baseline|Baseline|Main|Constrained High']);
+    expect(readConditions('hevc', 'VideoProfile'), ['Main|Main 10']);
   });
 
   group('the sound inside', () {
