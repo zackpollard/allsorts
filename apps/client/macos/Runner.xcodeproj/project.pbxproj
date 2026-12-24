@@ -42,6 +42,12 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		A70000000000000000000002 /* apple */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = apple;
+			path = ../apple;
+			sourceTree = "<group>";
+		};
 		A70000000000000000000001 /* Runner */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Runner;
@@ -54,6 +60,7 @@
 			isa = PBXGroup;
 			children = (
 				A70000000000000000000001 /* Runner */,
+				A70000000000000000000002 /* apple */,
 				A50000000000000000000001 /* GeneratedPluginRegistrant.swift */,
 				A50000000000000000000002 /* App.xcconfig */,
 				A50000000000000000000003 /* Info.plist */,
@@ -87,6 +94,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A70000000000000000000001 /* Runner */,
+				A70000000000000000000002 /* apple */,
 			);
 			name = Runner;
 			productName = Runner;
