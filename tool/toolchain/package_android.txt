@@ -1,6 +1,8 @@
 AndroidManifest.xml
 DebugProbesKt.bin
 android.permission.INTERNET
+android.permission.REQUEST_INSTALL_PACKAGES
+android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION
 assets/dexopt/baseline.prof
 assets/dexopt/baseline.profm
 assets/flutter_assets/AssetManifest.bin

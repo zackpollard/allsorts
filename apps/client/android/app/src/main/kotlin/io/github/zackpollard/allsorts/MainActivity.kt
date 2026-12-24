@@ -1,5 +1,6 @@
 package io.github.zackpollard.allsorts
 
+import android.content.Context
 import android.os.Bundle
 import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
@@ -17,6 +18,9 @@ private val FLUTTER_IS = RenderMode.surface
 /** Everything in the app that goes by how long a key is held was made for a TV that repeats it this often. */
 private const val REPEAT_MS = 100
 
+/** A build for development has another name than this program, and stands beside the real one. */
+val Context.isForDevelopment get() = packageName != MainActivity::class.java.`package`?.name
+
 /** The app may be seen through, for the video that lies below it. */
 class MainActivity : FlutterActivity() {
     private var lastPress = 0L
@@ -26,6 +30,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var abilities: Abilities
     private lateinit var picture: Picture
     private lateinit var videos: Videos
+    private lateinit var installer: Installer
 
     override fun getRenderMode() = if (isAskedTo("texture")) RenderMode.texture else FLUTTER_IS
 
@@ -33,8 +38,8 @@ class MainActivity : FlutterActivity() {
     override fun getFlutterEngineFlags(): List<String> =
         super.getFlutterEngineFlags() + if (isAskedTo("old")) listOf("--enable-impeller=false") else emptyList()
 
-    /** Only a build for development, which has another name than this program. tool/device/android.sh asks. */
-    private fun isAskedTo(draw: String) = packageName != MainActivity::class.java.`package`?.name && intent.hasExtra(draw)
+    /** Only a build for development. tool/device/android.sh asks. */
+    private fun isAskedTo(draw: String) = isForDevelopment && intent.hasExtra(draw)
 
     override fun getTransparencyMode() = TransparencyMode.transparent
 
@@ -56,6 +61,7 @@ class MainActivity : FlutterActivity() {
         abilities = Abilities(this, engine.dartExecutor.binaryMessenger, blind, receiver)
         picture = Picture(this)
         videos = Videos(this, picture, blind, receiver, engine.dartExecutor.binaryMessenger)
+        installer = Installer(this, engine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {
@@ -63,6 +69,7 @@ class MainActivity : FlutterActivity() {
         abilities.close()
         super.cleanUpFlutterEngine(engine)
         controls.end()
+        installer.close()
     }
 
     /** Out of sight nothing plays, and nobody is left to wait for the end of a call. */
