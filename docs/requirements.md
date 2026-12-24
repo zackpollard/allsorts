@@ -1423,14 +1423,15 @@ What someone has taken along to where the server cannot be reached.
 ### VER-2: installing one on Android
 
 - "Install" fetches the file in the background and says how far it is. Whoever goes on meanwhile is asked again once it is there, and so is everybody where a film or music has begun by then, also one that somebody sent from their phone.
+- Right before that it asks once more which version is the newest. One that was withdrawn since the client last looked is not installed, because Android never goes back to an older one. One that has come since is fetched instead.
 - Nothing goes to the system before the free room was looked at, and the size, the checksum, the name of the app, its version and its signature are as they should be.
 - The first time, Android wants the owner to allow it. The client says what to press there, opens that page, and goes on by itself when somebody comes back, also where Android ends the client for that.
 - Whoever comes back from there within 15 minutes, or from the question of the system, is not asked for a PIN, or who is watching. When neither hid the client, going away counts as usual (PPL-1).
 - From Android 12 on, the system does not ask a second time. Before that it does. In both cases nothing is installed without somebody having pressed "Install".
 - Everybody is still signed in after that, and the file is gone. Where Android allows it, the client opens again by itself. Android 10 and newer do not, so it says beforehand that somebody may have to open it.
-- When it does not work, one sentence says why and what helps: no internet, no room, a wrong file, a copy that somebody else has signed, a system that is too old, or a no to the question of the system. It is not tried again by itself. After a loss of power it is offered once more.
+- When it does not work, one sentence says why and what helps: no internet, no room, a wrong file, a version that was withdrawn, a copy that somebody else has signed, a system that is too old, or a no to the question of the system. It is not tried again by itself. After a loss of power it is offered once more.
 
-**Check:** with an older version, a newer one on a page, and somebody signed in, go all the way: allow it, come back, install, open it: the new version runs and the person is there. Then break the line halfway, fill up the disk, put up a file that was signed with another key and one that is not what the page says, say no when the system asks, and take away the power in the middle: a sentence each time, and the old version goes on working.
+**Check:** with an older version, a newer one on a page, and somebody signed in, go all the way: allow it, come back, install, open it: the new version runs and the person is there. Then break the line halfway, fill up the disk, put up a file that was signed with another key and one that is not what the page says, take the new version off the page after it was offered, say no when the system asks, and take away the power in the middle: a sentence each time, and the old version goes on working.
 
 ### VER-3: on a computer
 

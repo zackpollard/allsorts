@@ -278,6 +278,69 @@ void main() {
       expect(installer.log, ['keep 200']);
     });
 
+    withTime('as it is on the page by then', () async {
+      final sut = await startOffered();
+      page.newest = newRelease('0.2.1');
+      installer.facts = _facts(version: '0.2.1');
+
+      await sut.install();
+      expect(page.opened, ['allsorts-0.2.1.apk']);
+      expect('${sut.step.value!.release.version}', '0.2.1');
+      expect(sut.step.value, isA<VersionReady>());
+    });
+
+    for (final (what, newest) in [('an older one is the newest again', newRelease('0.1.0')), ('none is out', null)]) {
+      withTime('not when it was withdrawn meanwhile and $what', () async {
+        final sut = await startOffered();
+        page.newest = newest;
+
+        await sut.install();
+        expect((sut.step.value! as VersionFailed).problem, InstallProblem.withdrawn);
+        expect(page.opened, isEmpty);
+        expect(sut.canHave, isFalse);
+
+        // Whoever made it may think again.
+        await sut.dismiss();
+        expect(await sut.turn(), isFalse);
+        page.newest = newRelease('0.2.0');
+        await time.pass(const Duration(days: 8));
+        expect(await sut.turn(), isTrue);
+      });
+
+      withTime('not when it was withdrawn after it was fetched and $what', () async {
+        final sut = await startOffered();
+        await sut.install();
+        page.newest = newest;
+        await time.pass(_day);
+
+        expect(await sut.turn(), isFalse);
+        expect(sut.step.value, isNull);
+        expect(installer.log, ['keep 200', 'clear']);
+      });
+    }
+
+    withTime('and offers the next one instead of what was fetched before that', () async {
+      final sut = await startOffered();
+      await sut.install();
+      page.newest = newRelease('0.3.0');
+      await time.pass(_day);
+
+      expect(await sut.turn(), isTrue);
+      expect(sut.step.value, isNull);
+      expect('${sut.state.value.newer!.version}', '0.3.0');
+      expect(installer.log, ['keep 200', 'clear']);
+    });
+
+    withTime('also when nobody says a day later what is the newest', () async {
+      final sut = await startOffered();
+      await sut.install();
+      page.problem = const ReleasesUnavailable('No line');
+      await time.pass(_day);
+
+      expect(await sut.turn(), isTrue);
+      expect(sut.step.value, isA<VersionReady>());
+    });
+
     for (final (what, problem, arrange) in <(String, InstallProblem, void Function())>[
       ('there is no room', InstallProblem.noRoom, () => installer.room = 599),
       ('there is no room any more', InstallProblem.noRoom, () => page.bytes = () => Stream.error(const NoRoomLeft())),
@@ -337,6 +400,15 @@ void main() {
         expect(await start().turn(), !problem.isFinal);
       });
     }
+
+    withTime('not when nobody answers any longer', () async {
+      final sut = await startOffered();
+      page.problem = const ReleasesUnavailable('No line');
+
+      await sut.install();
+      expect((sut.step.value! as VersionFailed).problem, InstallProblem.noLine);
+      expect(page.opened, isEmpty);
+    });
 
     withTime('not when somebody says no to the system', () async {
       final sut = await startOffered();
@@ -431,7 +503,6 @@ void main() {
       expect(await sut.turn(), isTrue);
       await time.settle();
       expect(sut.step.value, isA<VersionReady>());
-      expect(page.questions, 1);
     });
 
     for (final (what, wait, isWilling) in [

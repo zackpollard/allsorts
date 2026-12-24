@@ -580,6 +580,7 @@
   "new_version_ready": "{app} {version} is ready",
   "new_version_too_old": "It needs a newer system than this device has. The version you have stays.",
   "new_version_unknown": "GitHub didn't answer. Try again later",
+  "new_version_withdrawn": "It has been withdrawn. The version you have stays.",
   "new_version_wrong_file": "What arrived isn't what it should be, so {app} threw it away. That can happen on the way: try again.",
   "news": "News",
   "next": "Next",

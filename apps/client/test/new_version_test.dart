@@ -380,7 +380,6 @@ void main() {
 
       await ctx.settle(const Duration(seconds: 5));
       expect(find.text('Fetching Allsorts 0.2.0'), findsOneWidget);
-      expect(ctx.releases!.questions, 0);
       end.complete();
       await ctx.settle();
       await finishInstalled(ctx);
@@ -408,6 +407,23 @@ void main() {
         await ctx.finish();
       });
     }
+
+    testWidgets('or it is said that there is no other one any longer', (tester) async {
+      final ctx = await openOffered(tester);
+      ctx.releases!.newest = newRelease('0.1.1');
+      await ctx.press([select]);
+      await ctx.shoot('new_version_withdrawn');
+
+      expect(find.text("Allsorts 0.2.0 isn't installed"), findsOneWidget);
+      expect(find.textContaining('It has been withdrawn'), findsOneWidget);
+      expect(ctx.isHighlighted('OK'), isTrue);
+
+      await ctx.press([select]);
+      await rest(ctx);
+      expect(find.textContaining('0.2.0'), findsNothing);
+      expect(installer.log, ['clear']);
+      await ctx.finish();
+    });
 
     for (final (what, isPermitted, goAway, isAsked) in <(String, bool, void Function(WidgetTester), bool)>[
       (

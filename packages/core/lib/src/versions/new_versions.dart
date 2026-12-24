@@ -155,7 +155,7 @@ class NewVersions {
       _note(_notes.value.copyWith(wish: () => null));
     }
 
-    if (step.value == null && !_isWithin(versionLookInterval, _notes.value.askedAt)) {
+    if (step.value case null || VersionReady() when !_isWithin(versionLookInterval, _notes.value.askedAt)) {
       await look();
     }
     return _hasNews;
@@ -202,6 +202,10 @@ class NewVersions {
       hasFailed = true;
     } finally {
       state.value = _describe(way: way, hasFailed: hasFailed);
+    }
+    // Nobody wants what was fetched before that and is not the newest any longer.
+    if (step.value case VersionReady(:final release) when release.version != state.value.newer?.version) {
+      await dismiss();
     }
   }
 
@@ -265,10 +269,18 @@ class NewVersions {
     }
   }
 
-  Future<void> _load(AppInstaller installer, Release release) async {
+  /// Fetches the newest one, which may be another by now than the one that was [offered]. Android never goes back to an
+  /// older version, so nobody gets one that was withdrawn after this device last looked.
+  Future<void> _load(AppInstaller installer, Release offered) async {
     if (step.value is! VersionLoading) {
-      step.value = VersionLoading(release, 0);
+      step.value = VersionLoading(offered, 0);
     }
+    await look();
+    final VersionState(newer: release, :hasFailed) = state.value;
+    if (hasFailed || release == null) {
+      return _fail(installer, offered, hasFailed ? InstallProblem.noLine : InstallProblem.withdrawn);
+    }
+
     final problem = await _fetch(installer, release).onError<Exception>((error, stack) {
       switch (error) {
         case ReleasesUnavailable():

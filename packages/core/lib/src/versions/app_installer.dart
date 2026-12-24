@@ -44,6 +44,9 @@ enum InstallProblem {
   /// Not what the release says it is.
   wrongFile,
 
+  /// It is no longer the newest one, and neither is any other that is newer than this copy.
+  withdrawn,
+
   /// Made with another key than this copy, so the system puts neither over the other.
   otherKey,
 
