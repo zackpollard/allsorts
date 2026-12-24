@@ -29,7 +29,7 @@ class Window {
   LRESULT Answer(UINT message, WPARAM wide, LPARAM low);
   // [place] is where the window comes up.
   void AddFlutter(const WindowPlace& place);
-  void ShowFirst();
+  void ShowFirst(WindowPlace place);
   void BringForward();
 
   // The window goes at once. Behind it the app stays for as long as it takes to tell the server where someone stopped,

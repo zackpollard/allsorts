@@ -79,9 +79,9 @@ Window::Window(int show) : show_(show) {
   RegisterClass(&kind);
 
   WindowPlace place = WindowPlace::Load();
-  if (!is_usual(show_)) {
+  if (show_ == SW_SHOWMAXIMIZED) {
     place.is_full_screen = false;
-  } else if (place.is_maximized && !place.is_full_screen) {
+  } else if (is_usual(show_) && place.is_maximized && !place.is_full_screen) {
     show_ = SW_SHOWMAXIMIZED;
   }
   const RECT& area = place.area;
@@ -130,13 +130,19 @@ void Window::AddFlutter(const WindowPlace& place) {
   SetWindowSubclass(view, pass_commands_on, 0, 0);
   MoveWindow(view, 0, 0, area.right, area.bottom, TRUE);
   // The window comes with its first picture, so nobody sees an empty one. That picture may be there already.
-  engine->SetNextFrameCallback([this] { ShowFirst(); });
+  engine->SetNextFrameCallback([this, place] { ShowFirst(place); });
   flutter_->ForceRedraw();
 }
 
-void Window::ShowFirst() {
-  if (!is_leaving_) {
-    ShowWindow(handle_, show_);
+void Window::ShowFirst(WindowPlace place) {
+  if (is_leaving_) {
+    return;
+  }
+
+  ShowWindow(handle_, show_);
+  // Put away by whoever has it started. It does not know yet how it looks when someone gets it back.
+  if (IsIconic(handle_) && place.is_maximized && !place.is_full_screen) {
+    place.Give(handle_);
   }
 }
 
