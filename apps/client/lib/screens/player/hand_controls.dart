@@ -423,6 +423,8 @@ class _OverCaption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final VideoCaption(:title, :detail, :channel, :plan) = controls.caption;
+    // Nothing muted: a bright picture shines through the veil.
+    final small = TextStyles.small.copyWith(color: Palette.text);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,12 +437,7 @@ class _OverCaption extends StatelessWidget {
             ),
             if (channel != null)
               Flexible(
-                child: Text(
-                  describeChannel(channel),
-                  style: TextStyles.small.copyWith(color: Palette.text),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: Text(describeChannel(channel), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             if (plan != RecordingPlan.none) PlanMark(plan: plan),
             const UnnotedSign(),
@@ -451,9 +448,9 @@ class _OverCaption extends StatelessWidget {
           children: [
             if (detail.isNotEmpty)
               Flexible(
-                child: Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(detail, style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-            controls._buildBehind(TextStyles.small),
+            controls._buildBehind(small),
           ],
         ),
       ],
