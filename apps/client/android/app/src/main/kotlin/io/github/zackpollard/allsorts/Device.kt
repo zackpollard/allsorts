@@ -12,8 +12,8 @@ import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** The app for TVs comes first. Android only tells about those that the manifest names as well. */
-private val YOUTUBE = listOf("com.google.android.youtube.tv", "com.google.android.youtube")
+/** The apps for TVs come first, Google's and Amazon's. Android only tells about those that the manifest names as well. */
+private val YOUTUBE = listOf("com.google.android.youtube.tv", "com.amazon.firetv.youtube", "com.google.android.youtube")
 
 /** Says what Dart cannot find out, and does what it cannot do. */
 class Device(private val activity: Activity, private val isComingBack: Boolean) {

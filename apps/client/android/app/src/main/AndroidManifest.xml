@@ -9,6 +9,7 @@
     <!-- For trailers. Android 11 and newer hide all other apps. -->
     <queries>
         <package android:name="com.google.android.youtube.tv"/>
+        <package android:name="com.amazon.firetv.youtube"/>
         <package android:name="com.google.android.youtube"/>
     </queries>
     <!-- What is kept here signs people in, so it is copied to nowhere: neither to the cloud nor to the next device, which
