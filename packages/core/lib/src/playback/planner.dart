@@ -323,7 +323,7 @@ class PlaybackPlanner {
 
     try {
       return await _planThere(request);
-    } on ServerUnreachable {
+    } on Exception {
       if (here == null) {
         rethrow;
       }

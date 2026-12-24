@@ -453,6 +453,17 @@ void main() {
       expect(state().audioIndex, 2);
     });
 
+    test('plays with its own sound when the server does not have the title any more', () async {
+      final film = BaseItemDto(home.items['film']!);
+      for (final status in [404, 500]) {
+        home.statuses['/Items/film/PlaybackInfo'] = status;
+        await ctx.run(() => sut.player.play(film, tracks: const TrackChoice(sourceId: 'film', audioIndex: 2)));
+        expect(sut.player.state.value.failure, isNull);
+        expect(sut.uri, copyUri);
+        expect(state().audioIndex, 1);
+      }
+    });
+
     test('goes on with its own sound while the server is away, and says so', () async {
       await sut.play('film');
       await goAway();
