@@ -985,6 +985,13 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** on a TV that says what it receives, play a film with 24 pictures a second and a broadcast with 25: the TV shows 24 (or 23.976) and 50. See the very beginning of both. Let one episode run into the next: the TV stays at 24. Leave the film: after two seconds the TV is back at 60. From Android 12 on, turn it off in the settings of the TV: nothing changes any more.
 
+### ATV-8: the size of things
+
+- Everything is as large as on a Samsung TV, whatever the device has set for its resolution, the size of its display and that of its text. Whoever wants it larger or smaller has the zoom levels (ENV-6).
+- Where a TV cuts off the edges of its picture, up to a fortieth of it on each side, everything can still be read, apart from the letters beside a long library. How much a TV cuts off no app can find out, so more than that is set at the TV or at the box.
+
+**Check:** with a page open, `adb shell wm size 1280x720`, `adb shell wm density 480` and `adb shell settings put system font_scale 1.3`, each undone after a look: the page is the same, only less sharp with the first. On a real TV, hold Down in a long library: all letters at the right are there.
+
 ## On a computer
 
 ### DSK-1: the window

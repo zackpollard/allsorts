@@ -257,7 +257,7 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 
 The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. What plays is a part of its own, see below.
 
-- **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide.
+- **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide. A build for development takes either from whoever starts it, and with or without Impeller, for `tool/device/measure_android.py`.
 - **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
 - **Back belongs to the app.** Since Android 13 the system may take Back for itself and leave the app without asking it. Then it could not close a menu or its screensaver, so the host always says that the app wants it.
 - **Leaving puts the app away and does not end it**, as Android itself does since version 12. So coming back is not a new start.
@@ -266,6 +266,7 @@ The host is a small program in Kotlin (`apps/client/android`) with one page that
 - **Only headphones that go away pause.** Android sends the same message (`ACTION_AUDIO_BECOMING_NOISY`) when HDMI does, and a box may lose that for a moment when the TV changes its picture for a film.
 - **The screen stays on during music as well** (`screensaverEndsMusic`). Android's screensaver is a page of its own in front of the app, which then counts as left. Tried: the music stopped. So for whoever has turned our own screensaver off, what plays still becomes small and moves after five minutes (MUS-5), on every page.
 - **What plays is shown through Android's own `MediaSession`** (`Controls.kt`), not through that of Media3, which stands for a Media3 player while ours can be anything. The page in front gets the keys of a remote first and uses them all while something plays, so none counts twice (tried). The session goes with what plays, and no receiver for media buttons is named, so nothing can be started from outside after that.
+- **How large things are does not depend on Android.** The canvas goes by the shape of the screen alone (`TvCanvas`), so neither the density nor the size of text that is set in the device gets through to it. An app is not told what a TV cuts off at the edges. The pages leave 4.4 % free at the sides, and boxes with a setting for it (`wm overscan` until Android 9) give the app a smaller window, in which all of it is still there.
 - **There is one page and nothing starts it anew.** Android would otherwise throw it away when the resolution, the language or a keyboard changes, in the middle of a film.
 - **Settings are in the folder for files that are not copied** (`noBackupFilesDir`), because they hold the sign-ins. The manifest also forbids both the copy in the cloud and the move to a new device, which newer versions ask about separately. Pictures are where Android may clear up.
 - **The search for servers needs no permission.** Android holds back what is sent to everybody at once unless an app has a lock for it, but servers answer only whoever asked. From Android 17 on an app has to ask before it may look around at home, and that goes for apps made for 17. This one is made for 16.
@@ -521,6 +522,7 @@ Server administration stays in Jellyfin's web dashboard until there is a phone o
 - **Targets on the Frame**: 60 frames per second while scrolling, including the first time posters load; no missed key presses; stable memory across repeated playback.
 - **Speed** is measured before and after a change that is meant to help. With `tool/device/bridge.py serve` running and a development build signed in on a test server, `tool/device/tour.py run <server folder> <table> --against <earlier table>` opens the app, moves around, searches, plays and changes channels, five times each, and says what became quicker or slower. For a single press, `bridge.py key right` and then `bridge.py times` say when each thing was on the screen.
   Without a TV, `tool/device/run_here.sh <server folder>` runs the same app on this PC. Its times leave out painting and the player, so they only compare two ways of doing the same thing.
+- **An Android device** is measured by `tool/device/measure_android.py run <address> <folder> <server folder>...` without anyone's help: what it says it can play, four ways for Flutter to draw, one film of each kind of video and sound, and leaving during a film. It ends with a table and with what only eyes and ears can tell. How the film got on, the app does not know. Android counts the pictures of each layer on the screen itself, from version 10 on (`dumpsys SurfaceFlinger --timestats`).
 
 ## What has been proven so far
 
@@ -617,6 +619,23 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 | The Home key during a film, and back | Paused at the same place, with its picture |
 | Pictures left out of eight films, about ten seconds of each with a jump | None of three, and 1 to 25 of the others, the most while the PC was at its busiest |
 | Memory with a film, and after ten channels | 105 to 111 MB of its own |
+
+How it gets along with the rest of the device was tried that night with the real player, in the same emulators:
+
+| Check | Android TV 16 | Android 9 |
+| --- | --- | --- |
+| Home during a film: the decoder, the sound and the entry among what plays are free for others | After 0.5 to 1 second, on a busy PC | After 0.4 seconds |
+| The server after that | Nobody watches, and the place is right | The same |
+| What the app does in ten seconds out of sight | 0.02 seconds of one processor | Not measured |
+| Coming back | Paused on the same second, with the picture | The same |
+| Android ends the app in between | Paused on the same second. An album too, and Play goes on | A film the same |
+| "Don't keep activities" in the developer options | Paused on the same second | Not tried |
+| Somebody closes the app in between | Nothing is on | Not tried |
+| A call | Has no phone | Pauses while it rings and while someone talks, then goes on by itself |
+| Another app takes the sound for a moment, or for good | The same as on Android 9 | Pauses and goes on, or stays paused. Someone's Pause in between stays, and Play takes the sound back |
+| Another app only talks over it | The same as on Android 9 | Goes on |
+| 720p, 4K, densities from 213 to 640, text twice as large, bold text | The home page is the same, dot for dot apart from the resolution | Not tried |
+| The edges cut off by 2.5 %, laid over 909 pictures of every page | Half of the letters beside a long library are gone, and nothing else | |
 
 Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi. For films that is also HDR and Dolby Vision on a screen that has them, 4K, sound that goes on to a TV or a receiver, the screen changing its rate, and decoders that show nothing.
 
