@@ -43,6 +43,10 @@ If that does not work, open the address from step 3 in Downloader again: it alwa
 
 If films do not play from a server with `https`, although the menus work: Android before 10, which is Fire OS 6 and 7, needs a server that allows TLS 1.2 and not only 1.3.
 
+## Trying it in a car
+
+On a phone with Android, music and audiobooks also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
+
 ## Trying it on a Mac
 
 There is no download for it yet. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.

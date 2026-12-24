@@ -1,3 +1,4 @@
+import '../shared/media_tree_host.dart';
 import '../shared/surroundings.dart';
 import '../shared/system_cast_search.dart';
 import 'android_network.dart';
@@ -22,4 +23,5 @@ class AndroidHand {
   final AndroidNetwork network;
   final castSearch = SystemCastSearch();
   final systemPlayer = AndroidSystemPlayer();
+  final mediaTree = SystemTreeHost();
 }

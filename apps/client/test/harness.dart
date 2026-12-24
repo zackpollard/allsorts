@@ -307,6 +307,18 @@ class FakeSystemPlayer implements SystemPlayer {
   Future<void> remember(PlayingTitle? title) async => log.add(title);
 }
 
+/// Asks when a test does, like a car, and remembers what it was told to ask for again.
+class FakeTreeHost implements MediaTreeHost {
+  late MediaTreeAnswers answers;
+  final renewed = <String?>[];
+
+  @override
+  void answer(MediaTreeAnswers answers) => this.answers = answers;
+
+  @override
+  Future<void> renew(String? id) async => renewed.add(id);
+}
+
 class FakeFullScreen implements FullScreen {
   @override
   final isOn = Observable(false);
@@ -558,6 +570,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeSystemPlayer? systemPlayer;
 
   @override
+  FakeTreeHost? mediaTree;
+
+  @override
   Observable<bool>? hasSoundOutput;
 
   @override
@@ -603,6 +618,7 @@ extension PretendHand on FakePlatform {
     screenCare = FakeScreenCare()..canTurn.value = !isTablet;
     smallWindow = FakeSmallWindow();
     systemPlayer = FakeSystemPlayer();
+    mediaTree = FakeTreeHost();
     whileHidden = WhileHidden.music;
     atHand.value = inHand;
     backAtStart = BackAtStart.hides;

@@ -94,18 +94,8 @@ class SystemPlayerLink {
 
   /// Returns whether there was anything.
   Future<bool> _goOn() async {
-    final session = _session.value;
-    if (session == null) {
-      return false;
-    }
-
-    if (!session.player.isIdle && !session.player.hasVideo) {
-      await session.entrance.press(const ControlPress(ControlButton.play));
-      return true;
-    }
-
     try {
-      return await session.entrance.play(() => session.tree.play(MediaTree.goOn));
+      return await _session.value?.goOn() ?? false;
     } on MediaException catch (error) {
       _services.logger.debug('Nothing to go on with: $error');
       return false;

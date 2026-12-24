@@ -381,6 +381,8 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ## In the car
 
+How to try this, with a car or without one, is in [car.md](car.md).
+
 ### CAR-1: what is there to choose
 
 - Four places: Home, Library, Playlists and Books. Below each there are at most three levels, and no list has more than 200 entries, because cars cut longer ones off without a word.
@@ -406,6 +408,28 @@ Some players cannot move around in a stream that is still growing. The platform 
 - "Play" and nothing more goes on with what was on last, at its place. Where this device knows of nothing, it is the album, playlist or book heard last on any device, and else the whole library mixed.
 
 **Check:** ask for each of the five kinds, for a song by its artist, for a name with an accent without saying it, and for a name that is both a song and an album. Ask for something that is not there. Pause a song in the middle, end the app and say "play".
+
+### CAR-3: the car, with Android Auto
+
+- The four places stand at the top with a sign each. Albums, playlists, artists and books are shown by their pictures, songs and letters as lines. Headings part what belongs together, and a book shows how far someone is in it.
+- What plays has its picture, its line, pause, the songs before and after, the heart, Shuffle and Repeat. The queue can be opened, and a touch on one of its songs plays that. An audiobook has 30 seconds back and on and its speed instead (PHN-30).
+- Nothing has to be opened on the phone first, and it can stay locked. A list is there within a second and music within two, also when the app was not running. While one waits, what was chosen has its name and picture in the car, unless Android has ended the app since the list was shown.
+- It never begins by itself. A car that is plugged in shows what was heard last, and it goes on with one touch.
+- The car has the music of whoever used the app on the phone last, also where the phone would ask for a PIN: nobody can enter one while they drive. Nothing there says who that is or that there are others. Once somebody else is chosen on the phone, every list in the car is theirs.
+- Pictures come from the phone. The car never learns the address of the server. Lists and pictures go only to Android Auto and to what Android trusts, and every other app is turned away (PHN-30).
+- What Bluetooth alone can do is what headphones can: the title, pause, and the songs before and after. It gets no lists, because it would ask for them each time that the phone is switched on.
+
+**Check:** restart the phone, leave it locked and plug it into the car. Choose an album, an artist, a letter and a song of a playlist, and see how long each takes. Open the queue and take its tenth song. Press the heart, Shuffle and Repeat, and see them in the app. Look for something by its name, where the car offers that. Play a book, go back and on in it, change its speed, and look at how far it is in the list afterwards. Choose another person on the phone while the car shows Home. Unplug it, plug it in again: it is silent until somebody presses play. Look at all of it by day and by night.
+
+### CAR-4: when something is missing
+
+- When nobody is signed in, the car says so over its whole screen, and that one has to park and sign in on the phone. The lists are there as soon as somebody has.
+- When the server cannot be reached, or a place is empty, the list has that sentence as its only line. A touch on it tries again.
+- When something that was chosen or said cannot be played, the car shows the sentence for a moment. What was on before plays on.
+- When Android has ended the app meanwhile, the next touch begins it again, and the lists that the car still shows work.
+- No sentence asks anybody to do something on the phone while they drive.
+
+**Check:** sign out on the phone while the car shows a list, touch something, and sign in again. Switch the server off, open Playlists, switch it on and touch the sentence. Ask for something that is not there while a song plays. `adb shell am kill io.github.zackpollard.allsorts` while nothing plays, and choose an album in the car.
 
 ## Without the server
 
@@ -1494,7 +1518,8 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-30: music out of sight, on Android
 
 - Music and audiobooks play on when someone goes to another app, switches the screen off, or swipes the app away. Swiping it away while they are paused ends everything. A video plays on in its small window only.
-- Among the notices and on the lock screen Android shows the song with its picture, its line, the songs before and after, pause, the heart and Shuffle. Half a second after another song begins it says so. A tap on it opens the app, on the page that was left. For that nobody is asked for a permission, because Android shows what plays without one.
+- Among the notices and on the lock screen Android shows the song with its picture, its line, the songs before and after, pause, the heart and Shuffle. Where there is room, Repeat is there as well. Half a second after another song begins it says so. A tap on it opens the app, on the page that was left. For that nobody is asked for a permission, because Android shows what plays without one.
+- An audiobook has other buttons there: 30 seconds back and on in the place of the ones before and after, and the speed, which goes to the next one with each press.
 - The phone is kept awake, and its Wi-Fi with it, only while music plays or waits for a server that is away for a moment.
 - After ten minutes of pause out of sight all of it is let go of: the notice, the line to the server, and the place among the devices one can play on. The next look at the app shows the music where it was.
 - What was heard last can be started again from the player of the system, and with the play key of headphones: after that, after the phone was restarted, and when Android has ended the app. It goes on at its place without the app being opened. The system has its name and picture from this device, so that they are there without a server. A film never begins that way.
@@ -1503,7 +1528,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Choosing another person ends the music of the one before. After signing out nothing is left to go on with.
 - A TV has none of this: no notice, and nothing that runs out of sight.
 
-**Check:** play a playlist, switch the screen off, and leave the phone alone for an hour: it plays from song to song, and the server has all of them as played. Look at the lock screen each time a song changes. Press the heart and Shuffle there, and see both in the app. Swipe the app away while it plays, and go on from the notice; pause, and swipe it away again: the notice goes. Restart the phone and press play in the player of the system, then do it with the button of headphones only. Pause and wait for a quarter of an hour: the dashboard of the server does not show the device any more. Pull out the headphones, take a call, and have a map say where to turn. Sign out: nothing is left. `adb shell dumpsys power` lists the app only while something plays, and on a TV `adb shell dumpsys activity services` never does.
+**Check:** play a playlist, switch the screen off, and leave the phone alone for an hour: it plays from song to song, and the server has all of them as played. Look at the lock screen each time a song changes. Press the heart and Shuffle there, and see both in the app. Play a book, go back and on from there, and change its speed. Swipe the app away while it plays, and go on from the notice; pause, and swipe it away again: the notice goes. Restart the phone and press play in the player of the system, then do it with the button of headphones only. Pause and wait for a quarter of an hour: the dashboard of the server does not show the device any more. Pull out the headphones, take a call, and have a map say where to turn. Sign out: nothing is left. `adb shell dumpsys power` lists the app only while something plays, and on a TV `adb shell dumpsys activity services` never does.
 
 ### PHN-16: pages about one thing
 

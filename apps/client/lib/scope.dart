@@ -395,6 +395,17 @@ class Session {
     now: _services.now,
   );
 
+  /// Plays on where they stopped, as whoever presses play means it who sees no page. Returns false when there is nothing,
+  /// or throws a [MediaException] that says why. A video that is still open waits for somebody who looks.
+  Future<bool> goOn() async {
+    if (player.isIdle || player.hasVideo) {
+      return await entrance.play(() => tree.play(MediaTree.goOn));
+    }
+
+    await entrance.press(const ControlPress(ControlButton.play));
+    return true;
+  }
+
   /// What was left halfway when the device ended the app. Null where it does not say that it did.
   late final Comeback? comeback = _services.platform.isComingBack == null
       ? null

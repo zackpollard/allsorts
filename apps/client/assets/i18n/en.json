@@ -502,7 +502,7 @@
   "max_width_for_all": "Convert larger videos too",
   "media_info": "About the file",
   "media_not_found": "Nothing goes by that name on your server",
-  "media_signed_out": "You are signed out. Sign in with {app} on this {device}",
+  "media_signed_out": "You are signed out. Once you have parked, sign in with {app} on this {device}",
   "menu_about": "About {app}",
   "menu_close": "Close Window",
   "menu_edit": "Edit",

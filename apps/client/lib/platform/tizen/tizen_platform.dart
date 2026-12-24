@@ -178,6 +178,9 @@ class TizenPlatform implements ClientPlatform {
   SystemPlayer? get systemPlayer => null;
 
   @override
+  MediaTreeHost? get mediaTree => null;
+
+  @override
   bool get screensaverHidesApp => false;
 
   @override

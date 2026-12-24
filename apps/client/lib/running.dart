@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'components/sight_listener.dart';
 import 'i18n.dart';
+import 'media_tree_link.dart';
 import 'platform/platform.dart';
 import 'scope.dart';
 import 'session_keeper.dart';
@@ -25,6 +26,10 @@ class Running with WidgetsBindingObserver {
     ];
     _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
     WidgetsBinding.instance.addObserver(this);
+    if (services.platform.mediaTree case final MediaTreeHost host) {
+      _treeLink = MediaTreeLink(host: host, session: session, logger: services.logger);
+    }
+    // The last one, because with it the device takes everything here for ready.
     if (services.platform.systemPlayer case final SystemPlayer player) {
       _link = SystemPlayerLink(player: player, session: session, services: services, onRest: rest);
     }
@@ -39,6 +44,7 @@ class Running with WidgetsBindingObserver {
   late final AppLifecycleListener _exit;
   late final List<void Function()> _stops;
   SystemPlayerLink? _link;
+  MediaTreeLink? _treeLink;
   void Function()? _stopReading;
 
   /// Whether what somebody asks for can be shown. While it is asked who they are, no page of theirs can be.
@@ -50,6 +56,7 @@ class Running with WidgetsBindingObserver {
     _exit.dispose();
     _sight.dispose();
     _link?.close();
+    _treeLink?.close();
     for (final stop in _stops) {
       stop();
     }

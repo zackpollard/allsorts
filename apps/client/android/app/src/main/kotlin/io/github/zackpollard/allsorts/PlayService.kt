@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.annotation.OptIn
@@ -13,7 +14,6 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaButtonReceiver
 import androidx.media3.session.MediaLibraryService
@@ -31,16 +31,25 @@ private const val NOTICE = DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION
 /** For a moment, when somebody wants the service in front and there is nothing to show. */
 private const val EMPTY_NOTICE = NOTICE + 1
 
-/** What our own buttons are called, here and in Dart. */
-private const val FAVORITE = "favorite"
-private const val SHUFFLE = "shuffle"
+/** Android Auto, and what Google signs it with: the key of today and the next one, both from its sample of a music app. */
+private const val CAR = "com.google.android.projection.gearhead"
+private val CAR_KEYS = listOf(
+    "fdb00c43dbde8b51cb312aa81d3b5fa17713adb94b28f598d77f8eb89daceedf",
+    "1ca8dcc0bed3cbd872d2cb791200c0292ca9975768a82d676b8b424fb65b5295",
+)
+
+/** Whether this is Android Auto, and no other app that took its name where there is none. It needs Android 9 itself. */
+fun isCar(app: Context, name: String) = name == CAR && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+    CAR_KEYS.any { app.packageManager.hasSigningCertificate(CAR, it.hexToByteArray(), PackageManager.CERT_INPUT_SHA256) }
 
 /**
- * Whether somebody may look at what plays and press its buttons: only who Android trusts with that, such as itself, a car or whoever
- * the person lets read their notices. Below Android 9 it does not say who asks through the session, which it only shows to those.
+ * Whether somebody may look at the music and press its buttons: only who Android trusts with that, such as itself or whoever the
+ * person lets read their notices, and a car. Below Android 9 it does not say who asks through the session, which it only shows to
+ * those it trusts.
  */
-fun mayComeIn(isTrusted: Boolean, name: String, version: Int) =
-    isTrusted || version < Build.VERSION_CODES.P && name == MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME
+fun mayComeIn(isTrusted: Boolean, isCar: Boolean, name: String, version: Int) = isTrusted ||
+    isCar ||
+    version < Build.VERSION_CODES.P && name == MediaSession.ControllerInfo.LEGACY_CONTROLLER_PACKAGE_NAME
 
 /**
  * Keeps the app going while music plays and nobody looks, with the notice that Android wants for that, and is the door for everybody
@@ -51,6 +60,7 @@ fun mayComeIn(isTrusted: Boolean, name: String, version: Int) =
 class PlayService : MediaLibraryService() {
     private lateinit var outside: Outside
     private lateinit var session: MediaLibrarySession
+    private lateinit var door: Door
 
     override fun onCreate() {
         super.onCreate()
@@ -59,11 +69,14 @@ class PlayService : MediaLibraryService() {
         notices.setSmallIcon(R.drawable.notice)
         setMediaNotificationProvider(notices)
         val page = Intent(this, MainActivity::class.java)
-        session = MediaLibrarySession.Builder(this, outside.player, Door(outside))
+        door = Door(this, outside)
+        session = MediaLibrarySession.Builder(this, outside.player, door)
             .setId(outside.secret)
             .setSessionActivity(PendingIntent.getActivity(this, 0, page, PendingIntent.FLAG_IMMUTABLE))
             // Everybody counts on from the last place. Said again every three seconds, it would only keep the phone awake.
             .setPeriodicPositionUpdateEnabled(false)
+            // Of what is wrong with a list, that is only that nobody is signed in, see Shelves.kt.
+            .setLibraryErrorReplicationMode(MediaLibrarySession.LIBRARY_ERROR_REPLICATION_MODE_FATAL)
             .build()
         addSession(session)
         outside.onService(this)
@@ -71,20 +84,15 @@ class PlayService : MediaLibraryService() {
 
     /** Beside what every player has. */
     fun offer(playing: Playing) {
-        val buttons = listOfNotNull(
-            playing.shuffle?.let { newButton(SHUFFLE, it, CommandButton.ICON_SHUFFLE_ON, CommandButton.ICON_SHUFFLE_OFF) },
-            playing.favorite?.let { newButton(FAVORITE, it, CommandButton.ICON_HEART_FILLED, CommandButton.ICON_HEART_UNFILLED) },
-        )
+        val buttons = findButtons(playing)
         if (buttons != session.mediaButtonPreferences) {
             session.setMediaButtonPreferences(buttons)
         }
     }
 
-    private fun newButton(name: String, now: Switch, on: Int, off: Int) = CommandButton.Builder(if (now.isOn) on else off)
-        .setSessionCommand(SessionCommand(name, Bundle.EMPTY))
-        .setDisplayName(now.label)
-        .setSlots(CommandButton.SLOT_OVERFLOW)
-        .build()
+    fun tell(why: NoAnswer) = door.tell(session, why)
+
+    fun renew(id: String?) = door.renew(session, id)
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
@@ -139,6 +147,7 @@ class PlayService : MediaLibraryService() {
     override fun onTaskRemoved(rootIntent: Intent?) = outside.onTaskRemoved()
 
     override fun onDestroy() {
+        door.close()
         session.release()
         super.onDestroy()
         outside.onServiceEnd()
@@ -147,13 +156,14 @@ class PlayService : MediaLibraryService() {
 
 /** Lets in who may come in, and answers them. */
 @OptIn(UnstableApi::class)
-private class Door(private val outside: Outside) : MediaLibrarySession.Callback {
+private class Door(private val app: Context, private val outside: Outside) : Shelves(app, outside) {
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): ConnectionResult {
-        if (!mayComeIn(controller.isTrusted, controller.packageName, Build.VERSION.SDK_INT)) {
+        val isCar = controller.isPackageNameVerified && isCar(app, controller.packageName)
+        if (!mayComeIn(controller.isTrusted, isCar, controller.packageName, Build.VERSION.SDK_INT)) {
             return ConnectionResult.reject()
         }
 
-        val ours = listOf(FAVORITE, SHUFFLE).map { SessionCommand(it, Bundle.EMPTY) }
+        val ours = OUR_BUTTONS.map { SessionCommand(it, Bundle.EMPTY) }
         val commands = ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().addSessionCommands(ours).build()
         return ConnectionResult.AcceptedResultBuilder()
             .setAvailableSessionCommands(commands)
@@ -185,7 +195,7 @@ private class Door(private val outside: Outside) : MediaLibrarySession.Callback 
             .setIsBrowsable(false)
             .apply { heard.picture?.let { setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER) } }
             .build()
-        val item = MediaItem.Builder().setMediaId("heard").setMediaMetadata(about).build()
+        val item = MediaItem.Builder().setMediaId(HEARD).setMediaMetadata(about).build()
         return Futures.immediateFuture(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
     }
 }

@@ -31,6 +31,29 @@ class PlayingTest {
     }
 
     @Test
+    fun `keeps the queue until it is told of another one, and knows its place in there`() {
+        val queue = listOf("e0", "e1").map { mapOf("id" to it, "name" to "Song", "detail" to null, "length" to 60_000, "picture" to null) }
+        val before = read("queue" to queue)
+
+        val after = read("title" to title + ("id" to "e0"), before = before)
+
+        assertEquals(listOf("e0", "e1"), after.queue.map { it.id })
+        assertSame(before.queue, after.queue)
+        assertEquals(1 to 0, before.place to after.place)
+        assertEquals(true, Player.COMMAND_SEEK_TO_MEDIA_ITEM in after.commands)
+        assertEquals(-1, read("title" to title + ("id" to "e7"), before = before).place)
+    }
+
+    @Test
+    fun `knows how much is repeated, and the buttons of a book`() {
+        assertEquals(Repeat("RepeatAll", "Repeat everything"), read("repeat" to mapOf("mode" to "RepeatAll", "label" to "Repeat everything")).repeat)
+        val spoken = mapOf("back" to "Skip back", "forward" to "Skip forward", "speed" to "Speed 1.25×")
+
+        assertEquals(Spoken("Skip back", "Skip forward", "Speed 1.25×"), read("spoken" to spoken).spoken)
+        assertNull(read().spoken)
+    }
+
+    @Test
     fun `goes on out of sight while it is music that plays, loads or waits for the server`() {
         for ((said, goesOn) in listOf(
             arrayOf("status" to "playing") to true,

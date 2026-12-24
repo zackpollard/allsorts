@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/item_card.dart';
 import '../../constants.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/front_screen.dart';
@@ -13,7 +14,6 @@ import '../../input/hands.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'hand_buttons.dart';
-import 'playing_choices.dart';
 
 /// What fingers do on the picture of a video, all in one place because each of them has to know of the others:
 ///

@@ -93,6 +93,9 @@ String formatShort(double value, {int decimals = 1}) {
   return formatNumber(value, decimals: value >= 100 ? 0 : fraction.replaceFirst(RegExp(r'0+$'), '').length);
 }
 
+/// `1.25×`.
+String describeSpeed(double speed) => speed == 1 ? t('speed_normal') : '${formatShort(speed, decimals: 2)}×';
+
 /// `14 July 2019, 15:42`.
 String formatDateTime(DateTime time) => t('date_time', {'date': formatDate(time), 'time': formatTime(time)});
 

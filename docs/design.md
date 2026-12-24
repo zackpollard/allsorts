@@ -379,6 +379,22 @@ A phone ends an app that nobody looks at, unless a service of it stands in front
 - **Who may come in is decided at the door** (`mayComeIn`). A service that a car can find can be found by every app, and without a check any of them could read what someone hears and look through their library. Keys count only when Android has sent them, or our own notice: they carry a word that each phone makes up once. It is kept, because until Android 11 a key for an app that was killed comes with the word that this one had. Whoever starts the service all the same gets nothing. It only stands in front for a moment then, since Android ends an app whose service does not.
 - **On a TV the service is not there at all.** Android asks every app that has one what it could go on with, also on a TV. So the manifest has both parts switched off, and the program switches them on where it finds that it is on a phone. Android remembers that.
 - **A film has no notice.** It stops when nobody sees it, and its small window has the buttons of the session.
+- **The queue goes over once**, with names, lengths and the names of pictures, and again only when it is another one. What is known about the title that plays, such as its picture, stands beside it. So Android compares 300 titles by identity when a song changes.
+
+### Android Auto
+
+Android Auto draws everything itself and asks the service of the music for lists (`Shelves.kt`). They come from `MediaTree`, through one more channel (`client/media_tree`, `SystemTreeHost`). `MediaTreeLink` puts it to work for whoever is here.
+
+- **Whose music it is, is one line**: `_here` in `media_tree_link.dart`. It is whoever used the phone last, also while the app would ask for their PIN.
+- **The way in is answered without Dart**, because Android holds a thread of ours until it is. Only a question for a list begins the program, without a page.
+- **Bluetooth is sent away there.** It looks into every app with music as soon as the phone is on, and Dart would start each time for a list that hardly any car shows by Bluetooth. Its buttons and titles go another way and work.
+- **A sentence is a line of the list.** An answer that failed is a message somewhere in one car and nothing at all in another. A line is there in all of them, and as a place that opens itself again it is also the way to try once more. That nobody is signed in is the one thing told as a failure: Android has a word for it, and the car shows the sentence over everything until a list comes.
+- **What could not be played is said twice**, half a second apart. Media3 says it and takes it back in the same moment, and of two states that quick Android often passes on only the last.
+- **One class of Android's old library keeps its name** (`proguard-rules.pro`). A car sends it along when it looks for something. With a shorter name the search has no answer, not even a failure, and only in the finished package.
+- **Pictures have an address of our own** (`content://`, `Pictures.kt`), since a car takes none from the network, and it would tell others where the server is. What stands in it is a name for a picture on the server and can be nothing else. It is no file and no path. Each comes from the cache of the app or from the server while the car waits at a pipe, so there is no second copy on the phone and no thread of ours stands still. It is given only to those who may also steer the music, and it never begins the program: whoever has a list has done that.
+- **Android Auto is known by its name and by the key that Google signs it with.** Where it is not installed, any app could have its name. Most often Android trusts it anyway, because it reads the notices of the phone, but nobody has to allow it that.
+- **What was chosen has its name at once.** Media3 wants to know what to play before Dart can say. So it gets the entry from the list as it was shown, and the queue takes its place when that is there. Of a list from before the program ended there is only the ID, and the name of the app stands there meanwhile.
+- **The pictures and signs of our own places** are white drawings in the package, made from the same font as the icons of the app. Cars colour them.
 
 ### Mac specifics
 

@@ -129,6 +129,32 @@ abstract interface class SystemPlayer {
   Future<void> remember(PlayingTitle? title);
 }
 
+/// What somebody may ask for where the device draws a [MediaTree] itself. Everything throws a [MediaException] that says
+/// why there is nothing.
+abstract interface class MediaTreeAnswers {
+  /// Null opens the top.
+  Future<List<MediaEntry>> open(String? id);
+
+  Future<List<MediaEntry>> search(String words);
+
+  Future<void> play(String id);
+
+  Future<void> playWish(MediaWish wish);
+
+  /// Null when there is none to be had.
+  Future<Uint8List?> loadPicture(Artwork picture);
+}
+
+/// Shows a [MediaTree] outside of the app, such as in a car. All it shows comes from [MediaTreeAnswers], and it may ask
+/// for something while nobody has opened the app.
+abstract interface class MediaTreeHost {
+  /// From now on it can ask.
+  void answer(MediaTreeAnswers answers);
+
+  /// Something else is in the place with this [id] by now. Null for all of them.
+  Future<void> renew(String? id);
+}
+
 /// What people can use the app with, besides a remote.
 typedef AtHand = ({bool touch, bool pointer, bool keyboard});
 
@@ -223,6 +249,9 @@ abstract interface class ClientPlatform {
 
   /// Null where the device starts no app only to have it play.
   SystemPlayer? get systemPlayer;
+
+  /// Null where nothing draws lists of ours, as on a TV and a computer.
+  MediaTreeHost? get mediaTree;
 
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);

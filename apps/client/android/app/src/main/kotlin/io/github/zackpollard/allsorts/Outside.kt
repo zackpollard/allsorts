@@ -8,6 +8,12 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import androidx.media3.common.MediaItem
+import com.google.common.util.concurrent.FutureCallback
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import com.google.common.util.concurrent.SettableFuture
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -30,7 +36,7 @@ private const val SECRET = "secret"
  * Dart is: whoever asks for something then has the program begin.
  */
 class Outside private constructor(private val app: Context) {
-    val player = StandIn(::ask, ::goOn)
+    val player = StandIn(app, ::ask, ::goOn, ::begin)
     val heard = HeardFile(app.noBackupFilesDir)
 
     /**
@@ -53,6 +59,7 @@ class Outside private constructor(private val app: Context) {
     private var program: Program? = null
     private var controls: MethodChannel? = null
     private var systemPlayer: MethodChannel? = null
+    private var tree: MethodChannel? = null
 
     private var service: PlayService? = null
     private var isHeld = false
@@ -84,8 +91,13 @@ class Outside private constructor(private val app: Context) {
             }
         }
         systemPlayer = MethodChannel(messenger, "client/system_player").apply { setMethodCallHandler(::onDart) }
-        allow(PlayService::class.java)
-        allow(PlayKeys::class.java)
+        tree = MethodChannel(messenger, "client/media_tree").apply {
+            setMethodCallHandler { call, result ->
+                service?.renew(call.arguments())
+                result.success(null)
+            }
+        }
+        listOf(PlayService::class.java, PlayKeys::class.java, Pictures::class.java).forEach(::allow)
     }
 
     /** On a TV there is no service, so the manifest has it switched off. It cannot say there what for, and Android remembers this. */
@@ -147,15 +159,66 @@ class Outside private constructor(private val app: Context) {
     fun press(button: String) = ask(button, null)
 
     /** Nothing plays, or not even the program runs. Dart knows what somebody heard last. */
-    private fun goOn() {
-        Program.begin(app, emptyList(), isComingBack = false)
-        val wish = {
-            inFront {
-                systemPlayer?.invokeMethod("goOn", null, onAnswer { isOn -> if (isOn != true && player.playing == null) show(null) })
-            }
-        }
-        if (isReady) wish() else forDart += wish
+    private fun goOn(): Unit = beginWith {
+        systemPlayer?.invokeMethod("goOn", null, onAnswer { isOn -> if (isOn != true && player.playing == null) show(null) })
+    }
+
+    /** Somebody chose this in a car, or asked for it with their voice. */
+    private fun begin(chosen: MediaItem): Unit = beginWith {
+        val isSaid = chosen.requestMetadata.searchQuery != null
+        val isOn = if (isSaid) askTree("playWish", readWish(chosen)) {} else askTree("play", chosen.mediaId) {}
+        Futures.addCallback(
+            isOn,
+            object : FutureCallback<Unit> {
+                /** Where that is what plays already, Dart has nothing new to say. */
+                override fun onSuccess(done: Unit) {
+                    player.playing?.let(::show)
+                }
+
+                override fun onFailure(why: Throwable) {
+                    show(player.playing)
+                    (why as? NoAnswer)?.let { service?.tell(it) }
+                }
+            },
+            MoreExecutors.directExecutor(),
+        )
+    }
+
+    private fun beginWith(wish: () -> Unit) {
+        whenReady { inFront(wish) }
         main.postDelayed({ if (player.playing == null && !player.isAsked) show(null) }, START_LIMIT_MS)
+    }
+
+    /** The program begins for this if need be. */
+    private fun whenReady(wish: () -> Unit) {
+        Program.begin(app, emptyList(), isComingBack = false)
+        if (isReady) wish() else forDart += wish
+    }
+
+    /** Asks for something of the tree that a car shows. Fails with [NoAnswer] where Dart knows why there is nothing. */
+    fun <T> askTree(what: String, how: Any?, read: (Any?) -> T): ListenableFuture<T> {
+        val answer = SettableFuture.create<T>()
+        whenReady {
+            tree?.invokeMethod(what, how, object : MethodChannel.Result {
+                override fun success(said: Any?) {
+                    answer.set(read(said))
+                }
+
+                override fun error(code: String, message: String?, details: Any?) {
+                    answer.setException(NoAnswer(code, message.orEmpty()))
+                }
+
+                override fun notImplemented() {
+                    answer.setException(NoAnswer(what, ""))
+                }
+            })
+        }
+        return answer
+    }
+
+    /** The picture with the name that Dart gave it, or null. Whoever shows one has seen a list, so the program is there. */
+    fun loadPicture(name: String, use: (ByteArray?) -> Unit) {
+        if (isReady) tree?.invokeMethod("picture", name, onAnswer { use(it as ByteArray?) }) else use(null)
     }
 
     /** Newer versions give the sound only to an app that somebody looks at or whose service stands in front, which takes a moment. */
@@ -240,6 +303,7 @@ class Outside private constructor(private val app: Context) {
         program = null
         controls = null
         systemPlayer = null
+        tree = null
         isReady = false
         forDart.clear()
         forFront.clear()

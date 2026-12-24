@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:client/platform/android/android_platform.dart';
 import 'package:client/theme.dart';
+import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What the files of the host for Android say. Android itself is not here to ask.
@@ -30,10 +31,43 @@ void main() {
         RegExp('<$kind[^>]* android:name="$name"[^>]*>', dotAll: true).firstMatch(manifest)![0]!;
     final service = findPart('service', '.PlayService');
     final keys = findPart('receiver', '.PlayKeys');
+    final pictures = findPart('provider', '.Pictures');
 
-    expect([service, keys], everyElement(contains('android:enabled="false"')));
+    expect([service, keys, pictures], everyElement(contains('android:enabled="false"')));
     expect(service, contains('android:foregroundServiceType="mediaPlayback"'));
     expect(keys, contains('android:permission="android.permission.MEDIA_CONTENT_CONTROL"'));
+  });
+
+  test('is in a car as one that plays, with a white sign for each of its own places and things to play', () {
+    expect(
+      manifest,
+      contains('<meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/car"/>'),
+    );
+    expect(findAll('<uses name="([^"]+)"/>', read('res/xml/car.xml')), ['media']);
+    expect(
+      File('android/app/proguard-rules.pro').readAsStringSync(),
+      contains('-keep class android.support.v4.os.ResultReceiver '),
+      reason: 'nothing else notices when a search in a car has no answer',
+    );
+
+    final signs = {
+      for (final sign in RegExp(
+        r'"(\w+)" to R\.drawable\.(\w+)',
+      ).allMatches(read('kotlin/io/github/zackpollard/allsorts/Shelves.kt')))
+        sign[1]!: read('res/drawable/${sign[2]}.xml'),
+    };
+    const headings = {
+      MediaWord.recent,
+      MediaWord.songs,
+      MediaWord.begun,
+      MediaWord.allBooks,
+      MediaWord.lastPlayed,
+      MediaWord.allPlaylists,
+    };
+    expect(signs.keys, unorderedEquals(MediaWord.values.toSet().difference(headings).map((word) => word.name)));
+    for (final sign in signs.values) {
+      expect(findAll('android:fillColor="([^"]+)"', sign).toSet(), {'#FFFFFF'});
+    }
   });
 
   test('has its name in the icon on a TV of any version, and not on a phone', () {

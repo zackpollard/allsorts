@@ -105,5 +105,3 @@ String _describeEnd(BaseItemDto item) => switch (item.type) {
   BaseItemKind.audio => t('sleep_end_song'),
   _ => t('sleep_end_other'),
 };
-
-String describeSpeed(double speed) => speed == 1 ? t('speed_normal') : '${formatShort(speed, decimals: 2)}×';

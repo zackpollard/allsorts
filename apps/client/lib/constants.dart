@@ -69,6 +69,9 @@ const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 const dimTimeout = Duration(seconds: 5);
 
+/// How far one press goes in an audiobook on a lock screen or in a car, where nobody can look for a place on the line.
+const bookSkip = Duration(seconds: 30);
+
 /// How soon after the window came to the front a click on it was only for that.
 const arrivalDelay = Duration(milliseconds: 200);
 

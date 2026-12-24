@@ -154,10 +154,13 @@ class AndroidPlatform implements ClientPlatform {
   OtherApps? get otherApps => _facts.hasYouTube ? _device : null;
 
   @override
-  final MediaControls mediaControls = AndroidControls();
+  late final MediaControls mediaControls = AndroidControls(showsQueue: _hand != null);
 
   @override
   SystemPlayer? get systemPlayer => _hand?.systemPlayer;
+
+  @override
+  MediaTreeHost? get mediaTree => _hand?.mediaTree;
 
   @override
   Observable<bool>? get hasSoundOutput => null;
