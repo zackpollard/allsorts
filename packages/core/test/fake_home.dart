@@ -221,7 +221,11 @@ class FakeHome implements ApiTransport {
       case ['POST' || 'DELETE', 'UserFavoriteItems', final id]:
         mark(id, {'IsFavorite': segments.first == 'POST'}, token: token);
         return _marksOf(id, token);
-      case ['POST', 'Sessions', 'Playing', ...]:
+      case ['POST', 'Sessions', 'Playing']:
+        final id = (body! as Map<String, Object?>)['ItemId']! as String;
+        mark(id, {'PlayCount': (_marksOf(id, token)['PlayCount']! as int) + 1}, token: token);
+        return 204;
+      case ['POST', 'Sessions', 'Playing', _]:
         return 204;
       case _:
         return null;

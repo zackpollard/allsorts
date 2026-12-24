@@ -104,6 +104,35 @@ void main() {
       expect(home.marks['ann/s1e1'], containsPair('IsFavorite', true));
     });
 
+    Future<void> begin() => sut.session.reportPlaybackStart(body: PlaybackStartInfo.of(itemId: 's1e1'));
+
+    for (final (name, look) in [('', () async => false), (' by one that was given up', () => sut.look())]) {
+      test('what was begun counts once, however late that is heard$name', () async {
+        unawaited(ctx.time.run(begin));
+        await ctx.time.pass(hereWait);
+        expect(ctx.of().find('s1e1')?.userData?.playCount, 1);
+        unawaited(ctx.time.run(look));
+        await ctx.time.pass(hereWait);
+        held.complete();
+        home.hold = null;
+        await ctx.time.settle();
+        await ctx.run(ctx.of().refresh);
+        expect(home.marks['ann/s1e1'], containsPair('PlayCount', 1));
+      });
+    }
+
+    test('what was begun and never heard counts as well', () async {
+      unawaited(ctx.time.run(begin));
+      await ctx.time.pass(hereWait);
+      home.isAway = true;
+      held.complete();
+      home.hold = null;
+      await ctx.time.settle();
+      home.isAway = false;
+      await ctx.run(sut.look);
+      expect(home.marks['ann/s1e1'], containsPair('PlayCount', 1));
+    });
+
     test('someone who looks for it finds it away, until it answers', () async {
       bool? isThere;
       unawaited(ctx.time.run(() async => isThere = await sut.look()));

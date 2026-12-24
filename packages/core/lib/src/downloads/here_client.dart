@@ -131,14 +131,22 @@ class HereClient extends JellyfinClient {
   }) async {
     Object? answer;
     var isTold = false;
+    // How often this counts as begun, for as long as the server has not heard of it.
+    var plays = 0;
+    void onHeard() {
+      if (plays > 0) {
+        unawaited(_here.note(note.id, (known) => known.countLess(plays), isTold: true));
+      }
+    }
+
     if (isAway.value) {
       _lookAgain();
     } else {
       try {
-        answer = await _ask(method, path, query: query, body: body).timeout(hereWait);
+        answer = await _ask(method, path, query: query, body: body, onHeard: onHeard).timeout(hereWait);
         isTold = true;
       } on TimeoutException {
-        // It may have been heard all the same. Then what is told later says nothing new.
+        // It may still be heard. Then what is told later says nothing new.
       } on ServerUnreachable {
         // Told later.
       } on RequestRejected catch (error) {
@@ -156,7 +164,11 @@ class HereClient extends JellyfinClient {
 
     await _here.note(
       note.id,
-      (known) => note.change(known, item: item, now: _now(), isTold: isTold),
+      (known) {
+        final changed = note.change(known, item: item, now: _now(), isTold: isTold);
+        plays = changed.plays - known.plays;
+        return changed;
+      },
       isTold: isTold,
       isMoving: note.isMoving,
     );
@@ -169,9 +181,17 @@ class HereClient extends JellyfinClient {
     }
   }
 
-  Future<Object?> _ask(String method, String path, {Map<String, Object?> query = const {}, Object? body}) async {
+  /// [onHeard] comes before anybody knows that the server is there, who would then tell it the same.
+  Future<Object?> _ask(
+    String method,
+    String path, {
+    Map<String, Object?> query = const {},
+    Object? body,
+    void Function()? onHeard,
+  }) async {
     try {
       final answer = await _client.send(method, path, query: query, body: body);
+      onHeard?.call();
       isAway.value = false;
       return answer;
     } on RequestRejected {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -69,6 +70,9 @@ class WatchNote {
       plays: isTold ? plays : plays + 1,
     );
   }
+
+  /// The server has heard of a beginning after all.
+  WatchNote countLess(int plays) => _copyWith(plays: max(this.plays - plays, 0));
 
   WatchNote mark({required bool isPlayed, required DateTime now}) =>
       _copyWith(at: now, position: 0, isPlayed: isPlayed, plays: isPlayed ? null : 0, isForgotten: !isPlayed);
