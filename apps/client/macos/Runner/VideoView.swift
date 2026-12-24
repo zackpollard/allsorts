@@ -88,21 +88,9 @@ final class VideoView: NSView {
     place()
   }
 
-  /// The same as `pictureArea` in `lib/picture_area.dart`, so that a window and the video in it change in one go. It ends
-  /// on whole points of the screen, never short of the hole. Until the picture is known it is drawn as large as all of
-  /// this.
   private func place() {
     let scale = window?.backingScaleFactor ?? 1
-    var size = bounds.size
-    if let picture = pictureSize, shape != "stretch", !bounds.isEmpty {
-      let (across, down) = (size.width / picture.width, size.height / picture.height)
-      let zoom = shape == "fit" ? min(across, down) : max(across, down)
-      size = CGSize(width: picture.width * zoom, height: picture.height * zoom)
-    }
-    let area = CGRect(
-      x: (bounds.width - size.width) / 2 * scale, y: (bounds.height - size.height) / 2 * scale,
-      width: size.width * scale, height: size.height * scale
-    ).integral
+    let area = findPictureArea(pictureSize, in: bounds.size, shape: shape, scale: scale)
     picture.frame = area.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
     drawer.size = area.size
   }
