@@ -92,8 +92,8 @@ void main() {
   });
 
   for (final (language, notch) in [
-    (TextDirection.ltr, const FakeViewPadding(right: 62, bottom: 21)),
-    (TextDirection.rtl, const FakeViewPadding(left: 62, bottom: 21)),
+    (TextDirection.ltr, const FakeViewPadding(top: 20, left: 40, right: 62)),
+    (TextDirection.rtl, const FakeViewPadding(top: 20, left: 62, right: 40)),
   ]) {
     testWidgets('a menu beside a notch keeps its room for words, ${language.name}', (tester) async {
       tester.view
@@ -115,14 +115,14 @@ void main() {
       showPanel<void>(
         tester.element(find.byType(Placeholder)),
         title: null,
-        builder: (_) => const SizedBox.expand(key: Key('words')),
+        builder: (_) => ListView(children: const [SizedBox(key: Key('words'), height: 40)]),
       ).ignore();
       await tester.pumpAndSettle();
 
       final words = tester.getRect(find.byKey(const Key('words')));
       expect(words.width, panelWidth - 48);
       expect(language == TextDirection.ltr ? 1280 - words.right : words.left, 62 + 24);
-      expect(words.bottom, 720 - 21 - 24);
+      expect(words.top, 20 + 44, reason: 'nothing gives way twice');
     });
   }
 

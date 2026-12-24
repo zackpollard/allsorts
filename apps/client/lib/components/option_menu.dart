@@ -71,31 +71,33 @@ Future<T?> showPanel<T>(BuildContext context, {required String? title, required 
           ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
           child: child,
         ),
-        pageBuilder: (context, _, _) {
-          final edges = WithinEdges.of(context);
-          return Beside(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Container(
-                width: panelWidth + edges.end,
-                height: double.infinity,
-                color: Palette.surface,
-                padding: EdgeInsetsDirectional.fromSTEB(24, 44 + edges.top, 24 + edges.end, 24 + edges.bottom),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
-                        child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    Expanded(child: builder(context)),
-                  ],
+        pageBuilder: (context, _, _) => Beside(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Container(
+              width: panelWidth + WithinEdges.of(context).end,
+              height: double.infinity,
+              color: Palette.surface,
+              child: WithinEdges(
+                reachesStart: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 44, 24, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (title != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
+                          child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      Expanded(child: builder(context)),
+                    ],
+                  ),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
 

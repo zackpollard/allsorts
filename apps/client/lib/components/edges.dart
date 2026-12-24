@@ -19,8 +19,10 @@ class WindowButtons extends InheritedWidget {
 /// takes what is left for the whole screen. A page that fills the screen asks [of] what to keep free of words and
 /// buttons, and [MediaQuery.viewInsets] how much of it the keyboard of the system hides.
 class WithinEdges extends StatelessWidget {
-  const WithinEdges({super.key, required this.child});
+  const WithinEdges({super.key, this.reachesStart = true, required this.child});
 
+  /// Whether it goes all across the screen. A panel at its end does not, and need not care what is at its start.
+  final bool reachesStart;
   final Widget child;
 
   /// What the system has on each side, in units of the canvas. The buttons of the window count for the top.
@@ -41,7 +43,7 @@ class WithinEdges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final edges = of(context);
+    final edges = of(context).copyWith(start: reachesStart ? null : 0);
     return Padding(
       padding: edges,
       child: MediaQuery(
