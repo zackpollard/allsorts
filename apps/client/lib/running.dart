@@ -9,6 +9,7 @@ import 'i18n.dart';
 import 'platform/platform.dart';
 import 'scope.dart';
 import 'session_keeper.dart';
+import 'system_player_link.dart';
 
 /// What goes on for as long as the program runs, whether or not anybody sees a page of it: who is watching, what they
 /// play and their line to the server. Pages come and go. They show what they find here, and own nothing that has to
@@ -24,6 +25,9 @@ class Running with WidgetsBindingObserver {
     ];
     _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
     WidgetsBinding.instance.addObserver(this);
+    if (services.platform.systemPlayer case final SystemPlayer player) {
+      _link = SystemPlayerLink(player: player, session: session, services: services, onRest: rest);
+    }
   }
 
   final Services services;
@@ -34,6 +38,7 @@ class Running with WidgetsBindingObserver {
   late final SightListener _sight;
   late final AppLifecycleListener _exit;
   late final List<void Function()> _stops;
+  SystemPlayerLink? _link;
   void Function()? _stopReading;
 
   /// Whether what somebody asks for can be shown. While it is asked who they are, no page of theirs can be.
@@ -44,6 +49,7 @@ class Running with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _exit.dispose();
     _sight.dispose();
+    _link?.close();
     for (final stop in _stops) {
       stop();
     }
@@ -110,6 +116,13 @@ class Running with WidgetsBindingObserver {
     if (_isSeen) {
       _keeper?.show();
     }
+  }
+
+  /// Lets go of the player and of the line to the server, as after a while of silence out of sight. What plays can go on
+  /// from there. Completes when the server and the disk know all.
+  Future<void> rest() async {
+    await _keeper?.suspend();
+    await services.platform.store.flush();
   }
 
   Future<void> _onSleep() async => await _keeper?.sleep();

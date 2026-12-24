@@ -174,6 +174,8 @@ class Video(
             .setTrackSelector(trackChoice)
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             .setUsePlatformDiagnostics(false)
+            // Where that is needed Locks.kt does it, also between two songs. A TV stays awake by its picture.
+            .setWakeMode(C.WAKE_MODE_NONE)
             .build()
             .also {
                 it.addListener(this)

@@ -171,6 +171,9 @@ class IosPlatform implements ClientPlatform {
   Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);
 
   @override
+  SystemPlayer? get systemPlayer => null;
+
+  @override
   bool get screensaverHidesApp => false;
 
   @override

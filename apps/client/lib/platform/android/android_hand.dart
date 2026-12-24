@@ -2,6 +2,7 @@ import '../shared/surroundings.dart';
 import 'android_cast_search.dart';
 import 'android_network.dart';
 import 'android_screen_care.dart';
+import 'android_system_player.dart';
 
 /// What Android has only on a device that people hold, see `Hand.kt`.
 class AndroidHand {
@@ -20,4 +21,5 @@ class AndroidHand {
   final AndroidScreenCare screenCare;
   final AndroidNetwork network;
   final castSearch = AndroidCastSearch();
+  final systemPlayer = AndroidSystemPlayer();
 }

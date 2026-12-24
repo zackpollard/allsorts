@@ -24,7 +24,10 @@ class Program private constructor(private val app: Context, flags: List<String>,
         )
     private val messenger = engine.dartExecutor.binaryMessenger
     private val sound = Sound(app, messenger)
-    private val controls = Controls(app, messenger)
+    private val controls = if (isInHand) null else Controls(app, messenger)
+
+    /** Null on a TV. */
+    private val outside = if (isInHand) Outside.of(app) else null
     private val blind = BlindDecoders(app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
     private val receiver = findReceiver(app)
     private val abilities = Abilities(app, front, messenger, blind, receiver, isInHand)
@@ -41,6 +44,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
             // Not every box at a TV says that it is one, and those that do not have their theme from a tablet.
             front.want("room") { it.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
         }
+        outside?.take(this, messenger)
     }
 
     /** Whether the app itself wants the next Back. On a TV it always does: that may just put the screensaver away. */
@@ -54,18 +58,20 @@ class Program private constructor(private val app: Context, flags: List<String>,
         picture.putBelow(page)
         front.take(page)
         hand?.onPage()
+        outside?.onPage()
     }
 
-    /** Out of sight nothing plays, and nobody is left to wait for the end of a call. */
+    /** Out of sight of a TV nothing plays, and nobody is left to wait for the end of a call. */
     fun hide(page: Activity) {
-        if (front.page === page) {
+        if (front.page === page && hand == null) {
             sound.giveBack()
         }
     }
 
     /**
      * The [page] is over, unless another one has taken its place already. The app goes with it on a TV, where nothing goes on
-     * without one, and wherever somebody has put it away. What Android takes from a phone for want of room comes back as it was.
+     * without one. On a phone it does when somebody has put it away and no music plays. What Android takes from a phone for want
+     * of room comes back as it was.
      */
     fun leave(page: Activity) {
         if (front.page !== page) {
@@ -73,20 +79,25 @@ class Program private constructor(private val app: Context, flags: List<String>,
         }
 
         front.drop()
-        if (hand == null || page.isFinishing) {
+        if (hand == null) {
             return end()
         }
 
         picture.takeAway()
         hand.onPage()
+        if (page.isFinishing) {
+            outside?.putAway()
+        }
     }
 
-    private fun end() {
+    fun end() {
         now = null
         hand?.close()
         videos.close()
         abilities.close()
-        controls.end()
+        controls?.end()
+        outside?.leave()
+        sound.giveBack()
         installer.close()
         engine.destroy()
     }

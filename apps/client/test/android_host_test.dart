@@ -10,7 +10,7 @@ void main() {
   final manifest = read('AndroidManifest.xml');
   Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
 
-  test('asks for the network, what Alexa needs and its own new versions, and for nothing else its libraries want', () {
+  test('asks for the network, what Alexa needs, its own new versions and music out of sight, and for nothing else', () {
     expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
       'android.permission.INTERNET',
       'com.amazon.permission.media.session.voicecommandcontrol',
@@ -18,11 +18,22 @@ void main() {
       'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
       'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.CHANGE_WIFI_MULTICAST_STATE',
-    ]);
-    expect(findAll('<uses-permission android:name="([^"]+)" tools:node="remove"/>', manifest), [
       'android.permission.WAKE_LOCK',
+      'android.permission.FOREGROUND_SERVICE',
+      'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
     ]);
-    expect(findAll('(<uses-permission)', manifest), hasLength(7));
+    expect(findAll('(<uses-permission)', manifest), hasLength(9));
+  });
+
+  test('has music out of sight switched off, for the TVs, and hears keys only from Android', () {
+    String findPart(String kind, String name) =>
+        RegExp('<$kind[^>]* android:name="$name"[^>]*>', dotAll: true).firstMatch(manifest)![0]!;
+    final service = findPart('service', '.PlayService');
+    final keys = findPart('receiver', '.PlayKeys');
+
+    expect([service, keys], everyElement(contains('android:enabled="false"')));
+    expect(service, contains('android:foregroundServiceType="mediaPlayback"'));
+    expect(keys, contains('android:permission="android.permission.MEDIA_CONTENT_CONTROL"'));
   });
 
   test('has its name in the icon on a TV of any version, and not on a phone', () {

@@ -280,6 +280,23 @@ class FakeControls implements MediaControls {
   }
 }
 
+/// Asks when a test does, and remembers what it was told.
+class FakeSystemPlayer implements SystemPlayer {
+  /// All that was remembered, in order.
+  final log = <PlayingTitle?>[];
+  late Future<bool> Function() goOn;
+  late Future<void> Function() rest;
+
+  @override
+  void answer({required Future<bool> Function() onGoOn, required Future<void> Function() onRest}) {
+    goOn = onGoOn;
+    rest = onRest;
+  }
+
+  @override
+  Future<void> remember(PlayingTitle? title) async => log.add(title);
+}
+
 class FakeFullScreen implements FullScreen {
   @override
   final isOn = Observable(false);
@@ -528,6 +545,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeControls? mediaControls;
 
   @override
+  FakeSystemPlayer? systemPlayer;
+
+  @override
   Observable<bool>? hasSoundOutput;
 
   @override
@@ -572,6 +592,8 @@ extension PretendHand on FakePlatform {
     thisDevice = isTablet ? DeviceKind.tablet : DeviceKind.phone;
     screenCare = FakeScreenCare()..canTurn.value = !isTablet;
     smallWindow = FakeSmallWindow();
+    systemPlayer = FakeSystemPlayer();
+    whileHidden = WhileHidden.music;
     atHand.value = inHand;
     backAtStart = BackAtStart.hides;
   }

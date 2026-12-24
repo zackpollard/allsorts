@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- icon_one_colour.xml for the notice that music brings, where only the shape counts and there is no sky around it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group>
+        <clip-path android:pathData="M16,256a240,240 0,1 1,480 0a240,240 0,1 1,-480 0z"/>
+        <group>
+            <clip-path android:pathData="M0,236C90,186 166,186 256,236S422,286 512,236V-128H0Z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M136,186a120,120 0,1 1,240 0a120,120 0,1 1,-240 0z"/>
+        </group>
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.5" android:pathData="M0,274C90,224 166,224 256,274S422,324 512,274V640H0Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M0,372C90,322 166,322 256,372S422,422 512,372V640H0Z"/>
+    </group>
+</vector>

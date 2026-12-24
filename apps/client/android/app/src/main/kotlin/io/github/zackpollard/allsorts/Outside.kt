@@ -1,0 +1,242 @@
+package io.github.zackpollard.allsorts
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+/** How long Dart may take from its start until there is something to hear. */
+const val START_LIMIT_MS = 30_000L
+
+/** How long it may take to tell the server where somebody stopped, a little more than Dart itself waits. */
+private const val REST_LIMIT_MS = 5_000L
+
+/** How long a wish waits for the service to stand in front. */
+private const val FRONT_LIMIT_MS = 500L
+
+/**
+ * What plays here, for everything outside of the app: the lock screen, the notice, headphones, a car. Dart says what that is, and
+ * [PlayService] shows it for as long as there is something. There is one per process of a phone, and it may be there long before
+ * Dart is: whoever asks for something then has the program begin.
+ */
+class Outside private constructor(private val app: Context) {
+    val player = StandIn(::ask, ::goOn)
+    val heard = HeardFile(app.noBackupFilesDir)
+    private val main = Handler(Looper.getMainLooper())
+    private val locks = Locks(app)
+
+    /** What waits until Dart can be asked, and until the service stands in front. */
+    private val forDart = mutableListOf<() -> Unit>()
+    private val forFront = mutableListOf<() -> Unit>()
+    private var isReady = false
+
+    private var program: Program? = null
+    private var controls: MethodChannel? = null
+    private var systemPlayer: MethodChannel? = null
+
+    private var service: PlayService? = null
+    private var isHeld = false
+    private val hold = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName, binder: IBinder?) = Unit
+
+        override fun onServiceDisconnected(name: ComponentName) = Unit
+    }
+
+    /** Whether the page that is gone will not come back: somebody has put the app away, or there never was one. */
+    private var isPutAway = true
+    private var isEnding = false
+
+    /** Whether a film was what played last. It waits for somebody who looks, so a key of headphones begins nothing else instead. */
+    var hasFilm = false
+        private set
+
+    /** The program has begun, whoever wanted that. */
+    fun take(program: Program, messenger: BinaryMessenger) {
+        this.program = program
+        controls = MethodChannel(messenger, "client/controls").apply {
+            setMethodCallHandler { call, result ->
+                val playing = call.arguments<Map<String, Any?>>()?.let { Playing.read(it, player.playing) }
+                // That there is still nothing is no answer to somebody who has just pressed play.
+                if (playing != null || player.playing != null) {
+                    show(playing)
+                }
+                result.success(null)
+            }
+        }
+        systemPlayer = MethodChannel(messenger, "client/system_player").apply { setMethodCallHandler(::onDart) }
+        allow(PlayService::class.java)
+        allow(PlayKeys::class.java)
+    }
+
+    /** On a TV there is no service, so the manifest has it switched off. It cannot say there what for, and Android remembers this. */
+    private fun allow(part: Class<*>) {
+        val name = ComponentName(app, part)
+        val isAllowed = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        if (app.packageManager.getComponentEnabledSetting(name) != isAllowed) {
+            app.packageManager.setComponentEnabledSetting(name, isAllowed, PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    private fun onDart(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "ready" -> {
+                isReady = true
+                run(forDart)
+            }
+            "remember" -> heard.keep(
+                call.arguments<Map<String, Any?>>()?.let {
+                    Heard(it["name"] as String, it["detail"] as String?, it["picture"] as ByteArray?)
+                },
+            )
+            else -> return result.notImplemented()
+        }
+        result.success(null)
+    }
+
+    private fun run(waiting: MutableList<() -> Unit>) {
+        val due = waiting.toList()
+        waiting.clear()
+        due.forEach { it() }
+    }
+
+    private fun show(playing: Playing?) {
+        player.show(playing)
+        locks.isOn = playing?.goesOn == true
+        if (playing == null) {
+            return letGo()
+        }
+
+        hasFilm = playing.title.isVideo
+        service?.offer(playing)
+        if (!isHeld) {
+            isHeld = app.bindService(Intent(app, PlayService::class.java), hold, Context.BIND_AUTO_CREATE)
+        }
+    }
+
+    /** The notice goes, and the service with it unless a car still looks at it. */
+    private fun letGo() {
+        if (isHeld) {
+            isHeld = false
+            app.unbindService(hold)
+        }
+        service?.stopSelf() ?: endSoon()
+    }
+
+    private fun ask(what: String, how: Any?) = inFront { controls?.invokeMethod(what, how) }
+
+    fun press(button: String) = ask(button, null)
+
+    /** Nothing plays, or not even the program runs. Dart knows what somebody heard last. */
+    private fun goOn() {
+        Program.begin(app, emptyList(), isComingBack = false)
+        val wish = {
+            inFront {
+                systemPlayer?.invokeMethod("goOn", null, onAnswer { isOn -> if (isOn != true && player.playing == null) show(null) })
+            }
+        }
+        if (isReady) wish() else forDart += wish
+        main.postDelayed({ if (player.playing == null && !player.isAsked) show(null) }, START_LIMIT_MS)
+    }
+
+    /** Newer versions give the sound only to an app that somebody looks at or whose service stands in front, which takes a moment. */
+    private fun inFront(wish: () -> Unit) {
+        if (hasFilm && player.playing != null || service?.isPlaybackOngoing == true) {
+            return wish()
+        }
+
+        forFront += wish
+        main.postDelayed({ if (forFront.remove(wish)) wish() }, FRONT_LIMIT_MS)
+    }
+
+    fun onNotice() {
+        if (service?.isPlaybackOngoing == true) {
+            run(forFront)
+        }
+    }
+
+    fun onService(service: PlayService) {
+        this.service = service
+        player.playing?.let(service::offer)
+    }
+
+    fun onServiceEnd() {
+        service = null
+        locks.isOn = false
+        endSoon()
+    }
+
+    /** Somebody looks at the app. */
+    fun onPage() {
+        isPutAway = false
+    }
+
+    /** Somebody has put the app away. Music that plays goes on, and all else is over. */
+    fun putAway() {
+        isPutAway = true
+        if (player.playing?.goesOn != true) {
+            show(null)
+        }
+    }
+
+    /** From the service, which also hears of it when Android had taken the page before. */
+    fun onTaskRemoved() {
+        if (program?.front?.page == null) {
+            putAway()
+        }
+    }
+
+    /** With neither a page nor something to show the program is over, once the server knows where somebody stopped. */
+    private fun endSoon() {
+        if (isEnding || !mayEnd) {
+            return
+        }
+
+        isEnding = true
+        val end = object : Runnable {
+            override fun run() {
+                main.removeCallbacks(this)
+                isEnding = false
+                if (mayEnd) {
+                    program?.end()
+                }
+            }
+        }
+        systemPlayer?.invokeMethod("rest", null, onAnswer { end.run() })
+        main.postDelayed(end, REST_LIMIT_MS)
+    }
+
+    private val mayEnd
+        get() = program != null && isPutAway && service == null && player.playing == null && !player.isAsked
+
+    /** The program is over. */
+    fun leave() {
+        program = null
+        controls = null
+        systemPlayer = null
+        isReady = false
+        forDart.clear()
+        forFront.clear()
+        isPutAway = true
+    }
+
+    private fun onAnswer(use: (Any?) -> Unit) = object : MethodChannel.Result {
+        override fun success(answer: Any?) = use(answer)
+
+        override fun error(code: String, message: String?, details: Any?) = use(null)
+
+        override fun notImplemented() = use(null)
+    }
+
+    companion object {
+        private var now: Outside? = null
+
+        fun of(context: Context) = now ?: Outside(context.applicationContext).also { now = it }
+    }
+}

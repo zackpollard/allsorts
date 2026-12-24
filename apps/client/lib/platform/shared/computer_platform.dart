@@ -125,6 +125,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   Future<void> keepScreenOn({required bool isOn}) => computer.keepScreenOn(isOn: isOn);
 
+  @override
+  SystemPlayer? get systemPlayer => null;
+
   /// Music needs no screen, so that goes dark as at any other time.
   @override
   bool get screensaverHidesApp => false;

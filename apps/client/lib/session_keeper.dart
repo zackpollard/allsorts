@@ -26,6 +26,7 @@ class SessionKeeper {
   late final List<void Function()> _stops;
   Timer? _ticker;
   Timer? _refresh;
+  Timer? _patience;
   bool _hadVideo = false;
 
   /// Set while what plays has the screen on: a picture that moves or is about to, or music where that needs it.
@@ -57,6 +58,9 @@ class SessionKeeper {
     ];
     _session.events.open();
     _session.controls?.start();
+    if (_platform.systemPlayer != null) {
+      _session.memory.follow(_player);
+    }
     if (_session.comeback case final Comeback comeback) {
       unawaited(_platform.isComingBack! ? comeback.startAgain() : comeback.forget());
     }
@@ -78,6 +82,7 @@ class SessionKeeper {
     _rest();
     _ticker?.cancel();
     _refresh?.cancel();
+    _patience?.cancel();
     _session.controls?.stop();
     unawaited(_hangUp(_player.close()));
     unawaited(_session.theme.stop());
@@ -97,6 +102,7 @@ class SessionKeeper {
     if (!_goesOn) {
       unawaited(suspend());
     }
+    _waitForMusic();
   }
 
   /// The device goes to sleep. Completes when the server knows.
@@ -136,6 +142,7 @@ class SessionKeeper {
 
   void _resume() {
     _isLeaving = false;
+    _waitForMusic();
     _player.resume(isSeen: _isSeen());
     _follow();
     _session.controls?.start();
@@ -145,6 +152,7 @@ class SessionKeeper {
   /// Something may be asked for while nobody sees the app, or while it asks who is there. Music has all it needs back
   /// then. A video waits until someone looks, also one that comes after music.
   void _keepUnseen() {
+    _waitForMusic();
     if (_isSeen() || _isAsleep || !_player.isMoving || _session.isOver) {
       return;
     }
@@ -158,6 +166,21 @@ class SessionKeeper {
     } else if (_player.state.value.phase == QueuePhase.open) {
       // Someone pressed play. What is not open yet waits by itself.
       unawaited(_player.suspend());
+    }
+  }
+
+  /// Nobody is waited for forever who has paused their music and gone. Where the device has a way to bring it back, that
+  /// also works once the app has let go of everything.
+  void _waitForMusic() {
+    final isWaiting = _platform.systemPlayer != null && !_isSeen() && !_isLeaving && !_player.isMoving;
+    if (!isWaiting) {
+      _patience?.cancel();
+      _patience = null;
+    } else {
+      _patience ??= Timer(unseenPauseLimit, () {
+        _patience = null;
+        unawaited(suspend());
+      });
     }
   }
 

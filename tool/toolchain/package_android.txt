@@ -2,9 +2,12 @@ AndroidManifest.xml
 DebugProbesKt.bin
 android.permission.ACCESS_NETWORK_STATE
 android.permission.CHANGE_WIFI_MULTICAST_STATE
+android.permission.FOREGROUND_SERVICE
+android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK
 android.permission.INTERNET
 android.permission.REQUEST_INSTALL_PACKAGES
 android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION
+android.permission.WAKE_LOCK
 assets/dexopt/baseline.prof
 assets/dexopt/baseline.profm
 assets/flutter_assets/AssetManifest.bin

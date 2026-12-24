@@ -342,7 +342,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why, on whatever screen someone is, and the sign shows it. While the server is only out of reach, it waits.
 - An audiobook plays on the same screen, from where it was left, without what only makes sense for songs: lyrics, shuffling, repeating and instant mixes. How far someone got shows in the lists as soon as it stops.
-- When the device hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that. Where PPL-1 asks who is there first, it does not go on.
+- When a TV hides the app, the music pauses. It goes on by itself when the app is back within ten minutes, and stays silent after that. Where PPL-1 asks who is there first, it does not go on. On phones, tablets and computers it plays on out of sight (PHN-30, IOS-9).
 
 **Check:** start an album, go back twice and move through a library with the sign on screen. Press pause and next there, and once more on a photo and in a book. Reach the sign with the arrow keys and open it. Start a film. Play an audiobook that was begun, and stop it. Hide the app for a minute, and for a quarter of an hour.
 
@@ -971,11 +971,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DEV-5: the media controls of the device
 
 - Many devices show what plays outside of the app that plays it, and have buttons for it: on the lock screen, in the panel of a desktop, on a keyboard or on headphones. There everything that plays here is shown too: its title, the series and number of an episode or the artist and album of a song, its picture, its length, where it is, how fast it plays and whether it is paused. Theme songs are not.
-- Play, pause, stop, next, previous, a jump by some seconds or to a place, and the speed do there what the keys of the remote do here. In a group they are for everyone (DEV-3). How loud the app plays can be changed there too where a device asks for that, as Linux does.
+- Play, pause, stop, next, previous, a jump by some seconds or to a place, and the speed do there what the keys of the remote do here. In a group they are for everyone (DEV-3). How loud the app plays can be changed there too where a device asks for that, as Linux does. Phones with Android have the heart of a song and Shuffle there as well.
 - What cannot be done is not offered. A channel and a recording that is running have no length. Songs, channels and groups have no other speed.
 - It is right within a second of any change, whoever made it. While something just plays on, the device counts by itself and is told nothing.
 - The picture is handed over as a file. Other programs learn neither the address of the server nor anything to sign in with, and what is written down about the controls in the log of the device names neither.
-- Nothing stays there once playing ends, someone signs out, someone else takes over or the PIN is asked for. The same goes while the app is out of sight on a device that takes the player away then. Nothing can be started from there after that.
+- Nothing stays there once playing ends, someone signs out, someone else takes over or the PIN is asked for. The same goes while the app is out of sight on a device that takes the player away then. Nothing can be started from there after that. Only a phone or tablet with Android still offers what was heard last (PHN-30), and there PHN-4 says when a PIN ends anything.
 - Of someone who watches without a note (PPL-8), it only shows that something plays.
 - Several copies of the app at once, such as the real one and one for development, are shown each by itself.
 - A device without any of this, such as a Samsung TV, does nothing for it.
@@ -1417,6 +1417,20 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - TVs and computers keep the short fade.
 
 **Check:** on a phone with Android that uses gestures, on one with three buttons, and on an iPhone: open a series, a season and an episode, and go back from each with a slow pull, a quick one, and one that turns round. Let go halfway. Begin to move a title of a playlist and pull. Open a menu and pull. Play a film and pull: the picture does not move. On an iPhone or with three buttons, take the mark of a book at its first page and move it to the right: the book stays. Open the guide from its card, pull it a little from the edge and upwards at once, and let go: the page comes back, and the guide shows what it did before. On an iPhone, scroll a long page with a thumb that starts to the left. Play an album and pull its page down. On Android, scroll down the home page and go back twice: the first leads to the top, the second leaves, and the album is still to be heard. Do some of it with movement switched off in the settings of the device.
+
+### PHN-30: music out of sight, on Android
+
+- Music and audiobooks play on when someone goes to another app, switches the screen off, or swipes the app away. Swiping it away while they are paused ends everything. A video plays on in its small window only.
+- Among the notices and on the lock screen Android shows the song with its picture, its line, the songs before and after, pause, the heart and Shuffle. Half a second after another song begins it says so. A tap on it opens the app, on the page that was left. For that nobody is asked for a permission, because Android shows what plays without one.
+- The phone is kept awake, and its Wi-Fi with it, only while music plays or waits for a server that is away for a moment.
+- After ten minutes of pause out of sight all of it is let go of: the notice, the line to the server, and the place among the devices one can play on. The next look at the app shows the music where it was.
+- What was heard last can be started again from the player of the system, and with the play key of headphones: after that, after the phone was restarted, and when Android has ended the app. It goes on at its place without the app being opened. The system has its name and picture from this device, so that they are there without a server. A film never begins that way.
+- Pulling out the headphones pauses, and so does a call, after which it goes on by itself (PLY-14). While somebody else only says something, such as where to turn, it is quieter.
+- Only what Android trusts can see what plays and steer it: the system itself, a car, a watch, and the apps that somebody lets read their notices. Any other app is turned away and learns nothing.
+- Choosing another person ends the music of the one before. After signing out nothing is left to go on with.
+- A TV has none of this: no notice, and nothing that runs out of sight.
+
+**Check:** play a playlist, switch the screen off, and leave the phone alone for an hour: it plays from song to song, and the server has all of them as played. Look at the lock screen each time a song changes. Press the heart and Shuffle there, and see both in the app. Swipe the app away while it plays, and go on from the notice; pause, and swipe it away again: the notice goes. Restart the phone and press play in the player of the system, then do it with the button of headphones only. Pause and wait for a quarter of an hour: the dashboard of the server does not show the device any more. Pull out the headphones, take a call, and have a map say where to turn. Sign out: nothing is left. `adb shell dumpsys power` lists the app only while something plays, and on a TV `adb shell dumpsys activity services` never does.
 
 ## On an iPhone or iPad
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -9,6 +10,7 @@ import 'constants.dart';
 import 'i18n.dart';
 import 'icons.dart';
 import 'input/hands.dart';
+import 'media_words.dart';
 import 'platform/platform.dart';
 import 'platform/screen_keeper.dart';
 
@@ -370,10 +372,33 @@ class Session {
   /// Where others ask for something to be played, whether or not anybody sees the app.
   late final entrance = Entrance(player: player, music: music, library: library);
 
+  /// What they listened to last here. Only followed where someone may go on with it without a page.
+  late final memory = MediaMemory(
+    store: _services.platform.store,
+    accountId: account.id,
+    isKnown: _isKnown,
+    now: _services.now,
+  );
+
+  /// Their music and audiobooks, for whatever draws them itself.
+  late final tree = MediaTree(
+    client: client,
+    library: library,
+    music: musicLibrary,
+    memory: memory,
+    say: nameMediaWord,
+    logger: _services.logger,
+    now: _services.now,
+  );
+
   /// What was left halfway when the device ended the app. Null where it does not say that it did.
   late final Comeback? comeback = _services.platform.isComingBack == null
       ? null
       : Comeback(store: _services.platform.store, accountId: account.id, player: player, logger: _services.logger);
+
+  /// A picture in the size that is shown outside of this app.
+  Future<Uint8List> loadControlsPicture(Artwork artwork) =>
+      _services.pictures.load(artwork.uri(client, width: controlsPictureWidth), serverId: account.serverId);
 
   /// What plays, shown and controlled outside of this app. Null where the device has nothing for it.
   late final ControlsLink? controls = switch (_services.platform.mediaControls) {
@@ -383,8 +408,7 @@ class Session {
       entrance: entrance,
       profile: profile,
       findSpeeds: () => _services.platform.capabilities.speeds,
-      loadPicture: (artwork) =>
-          _services.pictures.load(artwork.uri(client, width: controlsPictureWidth), serverId: account.serverId),
+      loadPicture: loadControlsPicture,
       now: _services.clock.steadyNow,
       logger: _services.logger,
     ),

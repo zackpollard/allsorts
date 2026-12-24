@@ -85,9 +85,9 @@ class AndroidPlatform implements ClientPlatform {
   @override
   DeviceUse get use => _hand == null ? DeviceUse.shared : DeviceUse.carried;
 
-  /// As on other TVs, music rests while the app is away. Android would only let it go on with a notice that stays.
+  /// As on other TVs, music rests there while the app is away.
   @override
-  WhileHidden get whileHidden => WhileHidden.nothing;
+  WhileHidden get whileHidden => _hand == null ? WhileHidden.nothing : WhileHidden.music;
 
   @override
   Observable<bool>? get hasWindow => _hand?.surroundings.hasPage;
@@ -157,6 +157,9 @@ class AndroidPlatform implements ClientPlatform {
   final MediaControls mediaControls = AndroidControls();
 
   @override
+  SystemPlayer? get systemPlayer => _hand?.systemPlayer;
+
+  @override
   Observable<bool>? get hasSoundOutput => null;
 
   @override
@@ -165,9 +168,9 @@ class AndroidPlatform implements ClientPlatform {
   @override
   Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);
 
-  /// It is another page in front of this app, as if somebody had left.
+  /// On a TV it is another page in front of this app, as if somebody had left.
   @override
-  bool get screensaverHidesApp => true;
+  bool get screensaverHidesApp => _hand == null;
 
   @override
   bool get isComingBack => _facts.isComingBack;

@@ -118,6 +118,17 @@ extension ToggleFullScreen on FullScreen {
   void toggle() => unawaited(set(isOn: !isOn.value));
 }
 
+/// The player that the device has for the sound of all apps: on the lock screen, after a restart, behind the keys of
+/// headphones. What plays gets there as [MediaControls]. This is for while nothing does, and the app may not even run.
+abstract interface class SystemPlayer {
+  /// From now on this app can be asked. [onGoOn] plays on where someone stopped, and returns false when there is nothing.
+  /// [onRest] comes before the device ends the app, and completes once nothing gets lost by that.
+  void answer({required Future<bool> Function() onGoOn, required Future<void> Function() onRest});
+
+  /// What someone could go on with, which the device offers also while the app does not run. Null for nothing.
+  Future<void> remember(PlayingTitle? title);
+}
+
 /// What people can use the app with, besides a remote.
 typedef AtHand = ({bool touch, bool pointer, bool keyboard});
 
@@ -209,6 +220,9 @@ abstract interface class ClientPlatform {
 
   /// Null where the device shows nothing of what plays outside of the app that plays it.
   MediaControls? get mediaControls;
+
+  /// Null where the device starts no app only to have it play.
+  SystemPlayer? get systemPlayer;
 
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);

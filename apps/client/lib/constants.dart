@@ -131,6 +131,9 @@ const passingDelay = Duration(milliseconds: 200);
 /// How long a mouse has to stay at a place on the timeline before its picture is asked for.
 const previewDelay = Duration(milliseconds: 60);
 
+/// How long music may stand still out of sight until the app lets go of it, where the device can bring it back.
+const unseenPauseLimit = Duration(minutes: 10);
+
 /// How long the screen of what is playing may stand still before it protects the TV.
 const musicRestDelay = Duration(minutes: 5);
 

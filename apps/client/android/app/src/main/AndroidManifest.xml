@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Lets Alexa's "pause" and "play" get to what plays, on a Fire TV. No other device knows it, and nobody is ever asked. -->
     <uses-permission android:name="com.amazon.permission.media.session.voicecommandcontrol"/>
@@ -10,8 +10,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- To hear what Chromecasts say to everybody at home, while a phone looks for them. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
-    <!-- Media3 asks for this, for what the app does not use. -->
-    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove"/>
+    <!-- For music that goes on while nobody looks at the phone. A TV uses none of them. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <!-- Made for TVs, and nothing here keeps it off anything else. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
@@ -53,6 +55,27 @@
         </activity>
         <!-- And has her "pause" stop a film at once, instead of letting it go on for a second first. -->
         <meta-data android:name="com.amazon.voice.supports_background_media_session" android:value="true"/>
+        <!-- Music out of sight, for the lock screen, headphones and a car. A TV has none of it, and only the program can tell that
+             it is not on one. So both are off until it switches them on, see Outside.kt. The keys come from Android alone. -->
+        <service
+            android:name=".PlayService"
+            android:enabled="false"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService"/>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name=".PlayKeys"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.MEDIA_CONTENT_CONTROL">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
         <receiver android:name=".InstallReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
