@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
-# The version is the one in the manifest. They land in .toolchain/release: allsorts-<version>.tpk for Samsung TVs, and with
-# ANDROID_KEYS, which tool/build_android.sh explains, allsorts-<version>.apk for Android TV. Publishing is a step of its own.
+# The version is the one in the manifest. They land in .toolchain/release: allsorts-<version>.tpk for Samsung TVs,
+# allsorts-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
+# allsorts-<version>.apk for Android TV. Publishing is a step of its own.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}
 folder=$root/.toolchain/release
-export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT TIZEN_IMAGE=$tizen_image ANDROID_IMAGE=$android_image
+export FLUTTER_TIZEN_ROOT OFFICIAL_FLUTTER_ROOT
+export TIZEN_IMAGE=$tizen_image LINUX_IMAGE=$linux_image PLAYER_IMAGE=$player_image ANDROID_IMAGE=$android_image
 unset DEV_BRIDGE
 
 rm -rf "$folder"
@@ -22,7 +24,12 @@ cp "$folder"/code/apps/client/build/tizen/tpk/*.tpk "$package"
 # Nothing from the PC it was built on belongs in there. Prints what is inside.
 open_package() {
   local package=$1 opened=$folder/opened
-  rm -rf "$opened" && mkdir "$opened" && unzip -q "$package" -d "$opened"
+  rm -rf "$opened"
+  if [[ $package == *.AppImage ]]; then
+    (cd "$folder" && "$package" --appimage-extract >/dev/null && mv squashfs-root "$opened")
+  else
+    mkdir "$opened" && unzip -q "$package" -d "$opened"
+  fi
   local person wide
   person=$(id -un)
   wide=$(sed "s/./&\\\\x00/g" <<<"/$person/")
@@ -44,6 +51,13 @@ check_content() {
 
 content=$(open_package "$package")
 check_content package.txt "$content"
+sha256sum "$package"
+
+"$folder/code/tool/build_linux.sh"
+package=$folder/allsorts-$version-x86_64.AppImage
+cp "$folder/code/apps/client/build/linux/$(basename "$package")" "$package"
+content=$(open_package "$package")
+check_content package_linux.txt "$content"
 sha256sum "$package"
 
 if [ -z "${ANDROID_KEYS:-}" ]; then
