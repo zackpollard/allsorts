@@ -34,7 +34,7 @@ import 'libraries_view.dart';
 import 'music/music_strip.dart';
 import 'new_version/new_version_host.dart';
 import 'open_item.dart';
-import 'people_screen.dart';
+import 'person_sheet.dart';
 import 'remote/control_screen.dart';
 import 'remote/group_panel.dart';
 import 'requests/discover_view.dart';

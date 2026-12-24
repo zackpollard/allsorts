@@ -1433,6 +1433,16 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** on a phone, scroll home, go to Libraries, to Live TV and back: home is where it was. Press Home: it goes to its top. Press it again: the sign for loading comes. Search for something, look at home, and come back: it is still there. Hold the third place and choose another library. Open Libraries, one of them, and go back. Turn the phone in each place. Do it with music on. In a window of a computer, make it narrower and wider in one of the places: it stays open.
 
+### PHN-15: another person in two taps
+
+- The face in the bar, in the line at the top and in the corner of a page opens what is about that person: play on another device, watch together, sign in a TV with the digits it shows, note nothing of what is watched, and the settings. Below it, nearest to the thumb and always in sight, is everyone who is signed in here. Who is there has a ring, and whoever has a PIN a lock. With one person alone there is only the way to add another.
+- A tap on somebody changes to them at once, from every page. The face in the bar says so. Whoever has a PIN is asked for it in the same place, and a wrong one or going back leaves everything as it was, also the music. When it is right, what the person before them played ends, and none of their pages is left to go back to.
+- Whoever is there already is not asked again. Whoever the server has signed out signs in again first.
+- What is said about being asked after a while (PHN-4) goes before all of it: then neither the faces nor the PIN of somebody else are there, only the question.
+- With the keys it begins at the next person, so two presses are enough there as well.
+
+**Check:** with three people of whom one has a PIN: from home, from a library and with music on, change to the one without in two taps. Change to the one with, type a wrong PIN, go back with the arrow, by pulling and with a tap beside it: the same person is there, and the music goes on. Then the right one: home of that person, no music, and Back leaves the app. With seven people, all of them can be reached. Put the phone away for a while in the middle of typing, with "Always show who's watching" switched on: the question is there and nothing else. On a TV the menu under the face is as it was.
+
 ### PHN-18: a video, upright and lying
 
 - Held upright, a video stands at the top of the page. Below it are its name, its line, the buttons, and then what else there is: the rest of the queue, or what is on the other channels now. A tap on one of those plays it. All of that stays, and turns dim after 5 seconds without a touch. A touch still does what it is for at once.

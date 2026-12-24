@@ -24,40 +24,6 @@ import '../theme.dart';
 import 'connect_screen.dart';
 import 'find_server.dart';
 import 'pin_screen.dart';
-import 'remote/device_panel.dart';
-import 'remote/group_panel.dart';
-import 'unnoted.dart';
-
-/// The menu of whoever is watching, with what people do together.
-Future<void> openPersonMenu(BuildContext context) {
-  final session = SessionScope.of(context);
-  final Session(:syncPlay, :devices) = session;
-  return choosePerson(
-    context,
-    more: [
-      if (syncPlay.canJoin)
-        Option(
-          value: () => unawaited(openGroups(context)),
-          label: t('watch_together'),
-          detail: syncPlay.group.value?.name,
-          icon: AppIcons.group,
-        ),
-      Option(
-        value: () => unawaited(openDevices(context)),
-        label: t('play_on'),
-        detail: devices.current.value?.name,
-        icon: AppIcons.cast,
-      ),
-      if (session.canGoUnnoted)
-        Option(
-          value: () => switchUnnoted(context),
-          label: t('unnoted'),
-          detail: t(session.player.isUnnoted.value ? 'on' : 'off'),
-          icon: AppIcons.visibilityOff,
-        ),
-    ],
-  );
-}
 
 /// Lets someone change who is using the app. The other people come first, because that is what this menu is for.
 /// [onChoice] is called before anything takes the place of what is on the screen.

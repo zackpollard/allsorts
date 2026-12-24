@@ -74,10 +74,13 @@ class OverRoute<T> extends PageRoute<T> {
 /// How an [OverRoute] looks on a narrow page, where a panel at the side would hide all of it: it comes up from below. It
 /// is as high as what is in it, and scrolls from nine tenths of the page on. A finger pulls it down again.
 class SheetPage extends StatelessWidget {
-  const SheetPage({super.key, this.title, this.foot, required this.child});
+  const SheetPage({super.key, this.title, this.action, this.foot, required this.child});
 
   /// What it is. Without one it says so itself.
   final String? title;
+
+  /// A button at the end of the line with the title.
+  final Widget? action;
 
   /// What stays in sight below everything that scrolls: the one thing to do here.
   final Widget? foot;
@@ -103,7 +106,7 @@ class SheetPage extends StatelessWidget {
           child: Beside(
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: _Sheet(title: title, isOverOther: route._isOverOther, foot: foot, child: child),
+              child: _Sheet(title: title, isOverOther: route._isOverOther, action: action, foot: foot, child: child),
             ),
           ),
         ),
@@ -138,10 +141,17 @@ class _InSheet extends InheritedWidget {
 }
 
 class _Sheet extends StatefulWidget {
-  const _Sheet({required this.title, required this.isOverOther, required this.foot, required this.child});
+  const _Sheet({
+    required this.title,
+    required this.isOverOther,
+    required this.action,
+    required this.foot,
+    required this.child,
+  });
 
   final String? title;
   final bool isOverOther;
+  final Widget? action;
   final Widget? foot;
   final Widget child;
 
@@ -317,7 +327,7 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        const SizedBox(width: 16),
+        widget.action ?? const SizedBox(width: 16),
       ],
     ),
   );

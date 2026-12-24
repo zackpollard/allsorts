@@ -20,7 +20,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'music/music_sign.dart';
 import 'music/music_strip.dart';
-import 'people_screen.dart';
+import 'person_sheet.dart';
 import 'unnoted.dart';
 
 /// Room for the corner on a screen that has something else there. Takes none while the corner is empty.

@@ -16,10 +16,13 @@ double panelWidthIn(BuildContext context) => switch (Room.of(context)) {
 /// What an [OverRoute] shows over the page. Where there is room it is at the side, as high as the page, and slides in, or
 /// fades in for whoever wants less movement on this device. On a narrow page it is a sheet from below.
 class Panel extends StatefulWidget {
-  const Panel({super.key, required this.title, this.foot, required this.child});
+  const Panel({super.key, required this.title, this.action, this.foot, required this.child});
 
   /// What it is. Without one it says so itself.
   final String? title;
+
+  /// A button at the end of the line with the title.
+  final Widget? action;
 
   /// What stays in sight below everything that scrolls.
   final Widget? foot;
@@ -41,7 +44,7 @@ class _PanelState extends State<Panel> {
   Widget build(BuildContext context) {
     final content = KeyedSubtree(key: _content, child: widget.child);
     return Room.of(context).isNarrow
-        ? SheetPage(title: widget.title, foot: widget.foot, child: content)
+        ? SheetPage(title: widget.title, action: widget.action, foot: widget.foot, child: content)
         : _enter(Beside(child: _buildAside(content)));
   }
 
@@ -77,11 +80,18 @@ class _PanelState extends State<Panel> {
                 if (widget.title case final String title)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
-                    child: Text(
-                      title,
-                      style: TextStyles.title,
-                      maxLines: isLow ? 3 : 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: TextStyles.title,
+                            maxLines: isLow ? 3 : 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ?widget.action,
+                      ],
                     ),
                   ),
                 Expanded(child: content),

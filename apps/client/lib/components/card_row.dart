@@ -31,6 +31,7 @@ class CardRow extends StatefulWidget {
     this.initialIndex = 0,
     this.restartOn,
     this.isCentred = false,
+    this.margins,
     this.idOf,
     this.heirOf,
   });
@@ -70,6 +71,9 @@ class CardRow extends StatefulWidget {
 
   /// Puts a row that is shorter than the screen in the middle.
   final bool isCentred;
+
+  /// Beside the first and the last one. Those of a page, unless told otherwise.
+  final EdgeInsetsDirectional? margins;
 
   @override
   State<CardRow> createState() => _CardRowState();
@@ -112,7 +116,7 @@ class _CardRowState extends State<CardRow> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _margins = Room.marginsOf(context);
+    _margins = widget.margins ?? Room.marginsOf(context);
   }
 
   @override

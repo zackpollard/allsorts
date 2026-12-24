@@ -2,26 +2,63 @@ import 'package:flutter/widgets.dart';
 
 import '../app.dart';
 import '../components/digit_input.dart';
+import '../components/option_menu.dart';
 import '../components/room.dart';
+import '../components/sheet.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../theme.dart';
 
-/// Asks for a PIN until [accepts] agrees. Returns null when left with Back.
-Future<String?> enterPin(BuildContext context, {required String title, bool Function(String pin)? accepts}) =>
-    Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: accepts ?? (_) => true), hasPerson: false));
+/// Asks for a PIN until [accepts] agrees. Returns null when left with Back. In a menu it takes the place of that, with the
+/// way back to it, and else it has a page.
+Future<String?> enterPin(BuildContext context, {required String title, bool Function(String pin)? accepts}) {
+  bool isRight(String pin) => accepts?.call(pin) ?? true;
+  return ModalRoute.of(context) is OverRoute
+      ? showPanel(
+          context,
+          title: title,
+          builder: (_) => SingleChildScrollView(
+            child: InMiddle(
+              child: _PinInput(title: title, accepts: isRight),
+            ),
+          ),
+        )
+      : Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: isRight), hasPerson: false));
+}
 
-class PinScreen extends StatefulWidget {
+class PinScreen extends StatelessWidget {
   const PinScreen({super.key, required this.title, required this.accepts});
 
   final String title;
   final bool Function(String pin) accepts;
 
   @override
-  State<PinScreen> createState() => _PinScreenState();
+  Widget build(BuildContext context) => ColoredBox(
+    color: Palette.background,
+    child: WholeColumn(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title, style: TextStyles.title),
+          const SizedBox(height: 30),
+          _PinInput(title: title, accepts: accepts),
+        ],
+      ),
+    ),
+  );
 }
 
-class _PinScreenState extends State<PinScreen> {
+class _PinInput extends StatefulWidget {
+  const _PinInput({required this.title, required this.accepts});
+
+  final String title;
+  final bool Function(String pin) accepts;
+
+  @override
+  State<_PinInput> createState() => _PinInputState();
+}
+
+class _PinInputState extends State<_PinInput> {
   final _pin = TextEditingController();
   bool _isWrong = false;
 
@@ -44,28 +81,17 @@ class _PinScreenState extends State<PinScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: WholeColumn(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(widget.title, style: TextStyles.title),
-          const SizedBox(height: 30),
-          DigitInput(
-            controller: _pin,
-            length: pinLength,
-            label: widget.title,
-            isSecret: true,
-            onChanged: _onChanged,
-            cell: (digit, {required isNext}) => _Dot(isFilled: digit != null, isNext: isNext),
-            spacing: 22,
-            message: _isWrong ? t('pin_wrong') : '',
-            messageHeight: 64,
-          ),
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => DigitInput(
+    controller: _pin,
+    length: pinLength,
+    label: widget.title,
+    isSecret: true,
+    onChanged: _onChanged,
+    cell: (digit, {required isNext}) => _Dot(isFilled: digit != null, isNext: isNext),
+    spacing: 22,
+    message: _isWrong ? t('pin_wrong') : '',
+    // All of the pad is in sight on a phone that lies on its side.
+    messageHeight: Room.of(context).isLow ? 36 : 64,
   );
 }
 
