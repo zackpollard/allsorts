@@ -10,10 +10,10 @@ import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../playback/playback.dart';
-import '../playback/player.dart';
 import '../playback/queue_player.dart';
 import '../playback/viewing_settings.dart';
 import '../ports.dart';
+import 'entrance.dart';
 import 'media_controls.dart';
 
 /// Keeps the [MediaControls] of the device in step with what plays here, and does what someone presses there.
@@ -21,6 +21,7 @@ class ControlsLink {
   ControlsLink({
     required MediaControls controls,
     required QueuePlayer player,
+    required Entrance entrance,
     required Profile profile,
     required List<double> Function() findSpeeds,
     required Future<Uint8List> Function(Artwork artwork) loadPicture,
@@ -28,6 +29,7 @@ class ControlsLink {
     required Logger logger,
   }) : _controls = controls,
        _player = player,
+       _entrance = entrance,
        _profile = profile,
        _findSpeeds = findSpeeds,
        _load = loadPicture,
@@ -38,6 +40,7 @@ class ControlsLink {
 
   final MediaControls _controls;
   final QueuePlayer _player;
+  final Entrance _entrance;
   final Profile _profile;
   final List<double> Function() _findSpeeds;
   final Future<Uint8List> Function(Artwork artwork) _load;
@@ -214,33 +217,24 @@ class ControlsLink {
     }
   }
 
-  /// The same as with the keys of the remote. What was not offered is not done.
+  /// What was not offered is not done.
   void _obey(ControlRequest request) {
     final shown = _shown;
-    if (shown == null || _player.isIdle) {
+    if (shown == null) {
       return;
     }
 
-    _player.noteActivity();
-    if (request case ControlVolume(:final volume)) {
-      return _player.setLevel((volume * PlaybackVolume.highest).round());
-    }
-
-    final done = switch (request) {
-      ControlPress(:final button) => switch (button) {
-        ControlButton.play => _player.unpause(),
-        ControlButton.pause => _player.pause(),
-        ControlButton.playPause => _player.togglePause(),
-        ControlButton.stop => _player.stop(),
-        ControlButton.next => _player.next(),
-        ControlButton.previous => shown.hasPrevious ? _player.previous() : null,
-      },
-      ControlSkip(:final by) when shown.canSeek => _player.seekBy(by),
-      ControlSeek(:final to) when shown.canSeek => _player.seekTo(to),
-      ControlSpeed(:final speed) when shown.speeds.length > 1 => _player.setSpeed(_findNearest(speed, shown.speeds)),
-      _ => null,
+    final isOffered = switch (request) {
+      ControlPress(:final button) => button != ControlButton.previous || shown.hasPrevious,
+      ControlSkip() || ControlSeek() => shown.canSeek,
+      ControlSpeed() => shown.speeds.length > 1,
+      ControlVolume() => true,
     };
-    unawaited(done);
+    if (isOffered) {
+      unawaited(
+        _entrance.press(request is ControlSpeed ? ControlSpeed(_findNearest(request.speed, shown.speeds)) : request),
+      );
+    }
   }
 
   double _findNearest(double speed, List<double> speeds) =>

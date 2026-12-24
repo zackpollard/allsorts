@@ -48,6 +48,7 @@ class _Context extends MusicContext {
   late final sut = ControlsLink(
     controls: controls,
     player: player,
+    entrance: Entrance(player: player, library: library),
     profile: profile,
     findSpeeds: () => const [0.5, 1, 1.5, 2],
     loadPicture: (artwork) => (pictures[artwork.tag] = Completer()).future,

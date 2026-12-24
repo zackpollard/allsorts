@@ -212,23 +212,23 @@ class _SessionHostState extends State<SessionHost> {
       return true;
     }
 
-    final action = switch (press.key) {
-      RemoteKey.playPause => _player.togglePause,
-      RemoteKey.play => _player.unpause,
-      RemoteKey.pause => _player.pause,
-      RemoteKey.stop => _player.stop,
-      RemoteKey.next => _player.next,
-      RemoteKey.previous => _player.previous,
-      RemoteKey.forward when !_player.hasVideo => () => _player.seekBy(_session.profile.skipForwardLength),
-      RemoteKey.rewind when !_player.hasVideo => () => _player.seekBy(-_session.profile.skipBackLength),
+    final request = switch (press.key) {
+      RemoteKey.playPause => const ControlPress(ControlButton.playPause),
+      RemoteKey.play => const ControlPress(ControlButton.play),
+      RemoteKey.pause => const ControlPress(ControlButton.pause),
+      RemoteKey.stop => const ControlPress(ControlButton.stop),
+      RemoteKey.next => const ControlPress(ControlButton.next),
+      RemoteKey.previous => const ControlPress(ControlButton.previous),
+      RemoteKey.forward when !_player.hasVideo => ControlSkip(_session.profile.skipForwardLength),
+      RemoteKey.rewind when !_player.hasVideo => ControlSkip(-_session.profile.skipBackLength),
       _ => null,
     };
-    if (action == null) {
+    if (request == null) {
       return false;
     }
 
     if (!press.isRepeat) {
-      unawaited(action());
+      unawaited(_session.entrance.press(request));
     }
     return true;
   }

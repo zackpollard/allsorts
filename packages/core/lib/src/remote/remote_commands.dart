@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -7,7 +6,6 @@ import '../accounts/profile.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
-import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../playback/queue_player.dart';
@@ -15,6 +13,8 @@ import '../playback/viewing_settings.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 import '../retry.dart';
+import 'entrance.dart';
+import 'media_controls.dart';
 
 enum RemoteButton { up, down, left, right, select, back, channelUp, channelDown }
 
@@ -65,12 +65,14 @@ class RemoteCommands {
     required JellyfinClient client,
     required ServerEvents events,
     required QueuePlayer player,
+    required Entrance entrance,
     required Library library,
     required Profile profile,
     required Logger logger,
   }) : _client = client,
        _events = events,
        _player = player,
+       _entrance = entrance,
        _library = library,
        _profile = profile,
        _logger = logger;
@@ -109,6 +111,7 @@ class RemoteCommands {
   final JellyfinClient _client;
   final ServerEvents _events;
   final QueuePlayer _player;
+  final Entrance _entrance;
   final Library _library;
   final Profile _profile;
   final Logger _logger;
@@ -181,84 +184,40 @@ class RemoteCommands {
       return;
     }
 
-    switch (request.playCommand) {
-      case PlayCommand.playNext:
-        await _add(request.itemIds, isNext: true);
-      case PlayCommand.playLast:
-        await _add(request.itemIds, isNext: false);
-      case _:
-        await _playNow(request);
-    }
-  }
-
-  Future<void> _playNow(PlayRequest request) async {
-    final asked = _player.ask();
-    final sent = request.itemIds;
-    // Whole libraries can be sent, and the server spells them out.
-    final (ids, wanted) = takeAround(sent, (request.startIndex ?? 0).clamp(0, sent.length - 1));
-    final items = await _library.getItems(ids);
-    if (asked != _player.asked.value) {
-      return;
-    }
-
-    if (items.isEmpty) {
-      screen?.explain(RemoteProblem.notAllowed);
-      return;
-    }
-
-    final found = {for (final item in items) item.id};
-    final before = ids.take(wanted).where(found.contains).length;
-    await _player.playAll(
-      items,
-      start: min(before, items.length - 1),
-      from: (request.startPositionTicks ?? 0).ticks,
-      tracks: TrackChoice(
-        sourceId: request.mediaSourceId,
-        audioIndex: request.audioStreamIndex,
-        subtitleIndex: request.subtitleStreamIndex,
+    final mayPlay = await switch (request.playCommand) {
+      PlayCommand.playNext => _entrance.add(request.itemIds, isNext: true),
+      PlayCommand.playLast => _entrance.add(request.itemIds, isNext: false),
+      _ => _entrance.play(
+        request.itemIds,
+        start: request.startIndex ?? 0,
+        from: (request.startPositionTicks ?? 0).ticks,
+        tracks: TrackChoice(
+          sourceId: request.mediaSourceId,
+          audioIndex: request.audioStreamIndex,
+          subtitleIndex: request.subtitleStreamIndex,
+        ),
       ),
-    );
-  }
-
-  Future<void> _add(List<String> ids, {required bool isNext}) async {
-    final asked = _player.asked.value;
-    final items = await _library.getItems([...ids.take(queueLimit)]);
-    if (items.isEmpty) {
+    };
+    if (!mayPlay) {
       screen?.explain(RemoteProblem.notAllowed);
-      return;
     }
-
-    if (_player.isIdle && _player.director == null) {
-      return asked == _player.asked.value ? _player.playAll(items) : null;
-    }
-
-    isNext ? _player.queue.addNext(items) : _player.queue.add(items);
   }
 
   Future<void> _control(PlaystateRequest request) async {
-    if (_player.isIdle) {
-      return;
-    }
-
-    switch (request.command) {
-      case PlaystateCommand.stop:
-        await _player.stop();
-      case PlaystateCommand.pause:
-        await _player.pause();
-      case PlaystateCommand.unpause:
-        await _player.unpause();
-      case PlaystateCommand.playPause:
-        await _player.togglePause();
-      case PlaystateCommand.seek:
-        await _player.seekTo((request.seekPositionTicks ?? 0).ticks);
-      case PlaystateCommand.nextTrack:
-        await _player.next();
-      case PlaystateCommand.previousTrack:
-        await _player.previous();
-      case PlaystateCommand.rewind:
-        await _player.seekBy(-_profile.skipBackLength);
-      case PlaystateCommand.fastForward:
-        await _player.seekBy(_profile.skipForwardLength);
+    final wish = switch (request.command) {
+      PlaystateCommand.stop => const ControlPress(ControlButton.stop),
+      PlaystateCommand.pause => const ControlPress(ControlButton.pause),
+      PlaystateCommand.unpause => const ControlPress(ControlButton.play),
+      PlaystateCommand.playPause => const ControlPress(ControlButton.playPause),
+      PlaystateCommand.nextTrack => const ControlPress(ControlButton.next),
+      PlaystateCommand.previousTrack => const ControlPress(ControlButton.previous),
+      PlaystateCommand.seek => ControlSeek((request.seekPositionTicks ?? 0).ticks),
+      PlaystateCommand.rewind => ControlSkip(-_profile.skipBackLength),
+      PlaystateCommand.fastForward => ControlSkip(_profile.skipForwardLength),
+      _ => null,
+    };
+    if (wish != null) {
+      await _entrance.press(wish);
     }
   }
 

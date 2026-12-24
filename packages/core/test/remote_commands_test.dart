@@ -52,11 +52,13 @@ class _Context {
     };
     server.answers['POST /Sessions/Capabilities/Full'] = 204;
     final client = server.client();
+    final library = Library(client: client, logger: playing.logger);
     sut = RemoteCommands(
       client: client,
       events: line.events(client),
       player: playing.sut,
-      library: Library(client: client, logger: playing.logger),
+      entrance: Entrance(player: playing.sut, library: library),
+      library: library,
       profile: Profile(client: client, logger: playing.logger),
       logger: playing.logger,
     );
