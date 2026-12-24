@@ -5,6 +5,7 @@ import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/plain_names.dart';
+import 'media_shelves.dart';
 
 /// What someone asked for with their voice, as far as whoever listened made sense of it.
 class MediaWish {
@@ -26,7 +27,7 @@ enum _Fit { same, begins, contains }
 
 /// Finds music and audiobooks by what people say.
 class MediaSearch {
-  MediaSearch({required JellyfinClient client, required Audiobooks books}) : _client = client, _books = books;
+  MediaSearch({required JellyfinClient client, required MediaShelves shelves}) : _client = client, _shelves = shelves;
 
   /// In the order they count in. Where a song and an album fit equally well, it is the song.
   static const kinds = [
@@ -41,7 +42,7 @@ class MediaSearch {
   static final _by = RegExp(r'\s+by\s+', caseSensitive: false);
 
   final JellyfinClient _client;
-  final Audiobooks _books;
+  final MediaShelves _shelves;
 
   /// All that goes by a name, for each of [kinds]. A book is there with its first file.
   Future<List<List<BaseItemDto>>> find(String words) => _find(words, kinds);
@@ -134,9 +135,11 @@ class MediaSearch {
   Future<List<List<BaseItemDto>>> _find(String name, List<BaseItemKind> kinds, {List<String>? artistIds}) =>
       Future.wait([
         for (final kind in kinds)
-          kind == BaseItemKind.audioBook
-              ? _findBooks(name, artistIds: artistIds)
-              : _ask(name, kind, artistIds: artistIds),
+          switch (kind) {
+            BaseItemKind.audioBook => _findBooks(name, artistIds: artistIds),
+            BaseItemKind.musicArtist => _shelves.findArtists(name.trim()),
+            _ => _ask(name, kind, artistIds: artistIds),
+          },
       ]);
 
   /// The server looks for a name anywhere in another one, and does not mind accents and capitals.
@@ -157,7 +160,7 @@ class MediaSearch {
   Future<List<BaseItemDto>> _findBooks(String name, {List<String>? artistIds}) async {
     final wanted = spokenName(name);
     return [
-      for (final book in await _books.getAll())
+      for (final book in await _shelves.getBooks())
         if (spokenName(book.name).contains(wanted) && (artistIds == null || _isBy(book, artistIds))) book.first,
     ].take(mediaSearchLimit).toList();
   }

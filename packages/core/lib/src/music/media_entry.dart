@@ -1,5 +1,6 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/artwork.dart';
 import 'music_facts.dart';
@@ -51,8 +52,8 @@ enum MediaProblem {
   /// Nothing goes by the name that someone said.
   nothingFound,
 
-  /// The server says no, and not why.
-  refused,
+  /// The server says no, or something that makes no sense.
+  failed,
 }
 
 class MediaException implements Exception {
@@ -134,7 +135,8 @@ class MediaPlay {
   final bool isShuffled;
 }
 
-/// What is known of an album, a song and so on without asking the server.
+/// What is known of an album, a song and so on without asking the server. A file of an audiobook goes by the name of
+/// the book.
 class MediaTitle {
   const MediaTitle({
     required this.id,
@@ -150,7 +152,7 @@ class MediaTitle {
   MediaTitle.of(BaseItemDto item, {this.playedAt, this.progress})
     : id = item.id!,
       type = item.type!,
-      name = item.name ?? '',
+      name = item.wholeName ?? item.name ?? '',
       detail = item.artistLine,
       sortName = item.sortName,
       picture = item.poster;

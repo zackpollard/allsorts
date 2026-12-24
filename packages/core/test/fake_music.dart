@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fakes.dart';
 
@@ -8,8 +9,14 @@ import 'fakes.dart';
 class FakeMusic extends FakeServer {
   FakeMusic(Iterable<Map<String, Object?>> items) : items = [...items] {
     answers.addAll({
-      'GET /Items': (request) => _answer(this.items, request.uri.queryParametersAll),
-      'GET /Artists/AlbumArtists': (request) => _answer(_artists, request.uri.queryParametersAll),
+      'GET /Items': (request) => _answer(
+        entries[request.uri.queryParameters['parentId']] ?? this.items,
+        // What is in a playlist does not know about it.
+        {...request.uri.queryParametersAll}
+          ..removeWhere((key, value) => key == 'parentId' && entries.containsKey(value.single)),
+      ),
+      for (final path in ['/Artists', '/Artists/AlbumArtists'])
+        'GET $path': (request) => _answer(_artists, request.uri.queryParametersAll),
       'GET /Genres': (request) => _answer(_genres, request.uri.queryParametersAll),
       'GET /UserViews': {
         'Items': [
@@ -28,12 +35,32 @@ class FakeMusic extends FakeServer {
 
   Iterable<Map<String, Object?>> get _genres => items.where((item) => item['Type'] == 'MusicGenre');
 
+  @override
+  Future<ApiResponse> send(ApiRequest request) {
+    final path = request.uri.path;
+    final found = switch (request.uri.pathSegments) {
+      ['Items', final id] => items.where((item) => item['Id'] == id).firstOrNull,
+      ['Items', final id, 'InstantMix'] => switch (items.where((item) => item['Id'] == id).firstOrNull) {
+        final song? => {
+          'Items': [song, ...items.where((item) => item['Type'] == 'Audio' && item != song).take(9)],
+        },
+        null => null,
+      },
+      _ => null,
+    };
+    if (found != null) {
+      answers.putIfAbsent('GET $path', () => found);
+    }
+    return super.send(request);
+  }
+
   /// Adds a playlist with the songs in it.
   void addPlaylist(Map<String, Object?> playlist, List<Map<String, Object?>> songs) {
     final id = playlist['Id']! as String;
     items.add(playlist);
     entries[id] = songs;
-    answers['GET /Playlists/$id/Items'] = (request) => _answer(entries[id]!, request.uri.queryParametersAll);
+    answers['GET /Playlists/${Uri.encodeComponent(id)}/Items'] = (request) =>
+        _answer(entries[id]!, request.uri.queryParametersAll);
   }
 
   static Map<String, Object?> _answer(Iterable<Map<String, Object?>> items, Map<String, List<String>> query) {
@@ -51,12 +78,13 @@ class FakeMusic extends FakeServer {
     final found = [
       for (final item in items)
         if (_fits(read('ids'), [item['Id']]) &&
-            (types == null || _holds(item, types)) &&
+            _fits(types, [item['Type']]) &&
             _fits(media, [item['MediaType']]) &&
             _fits(genres, item['GenreIds'] as List<Object?>? ?? const []) &&
             _fits(artists.isEmpty ? null : artists, _artistsOf(item)) &&
             (parent == null || parent == 'music' || item['ParentId'] == parent || item['AlbumId'] == parent) &&
-            (!filters.contains('IsFavorite') || _data(item)['IsFavorite'] == true) &&
+            (!(filters.contains('IsFavorite') || query['isFavorite']?.single == 'true') ||
+                _data(item)['IsFavorite'] == true) &&
             (!filters.contains('IsPlayed') || _data(item)['Played'] == true) &&
             (term == null || plainName(item['Name']! as String).contains(term)))
           item,
@@ -71,10 +99,6 @@ class FakeMusic extends FakeServer {
       'TotalRecordCount': found.length,
     };
   }
-
-  /// Artists and genres are asked for by what they hold, which here is always music.
-  static bool _holds(Map<String, Object?> item, Set<String> types) =>
-      types.contains(item['Type']) || item['Type'] == 'MusicGenre' && !types.contains('AudioBook');
 
   static bool _fits(Set<String>? wanted, List<Object?> values) => wanted == null || values.any(wanted.contains);
 

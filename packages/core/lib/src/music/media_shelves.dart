@@ -1,0 +1,186 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../books/audiobooks.dart';
+import '../constants.dart';
+import '../library/library.dart';
+import '../library/library_change.dart';
+import '../library/name_groups.dart';
+import '../library/plain_names.dart';
+import '../once.dart';
+import 'media_entry.dart';
+
+/// The lists of a [MediaTree] that can be long. Their names are part of the IDs in it, which a car keeps.
+enum MediaShelf {
+  albums,
+  artists,
+  genres,
+  playlists,
+  books,
+  favoriteAlbums,
+  favoriteArtists,
+  favoritePlaylists,
+  favoriteSongs;
+
+  /// Whether what someone plays and likes changes nothing in it.
+  bool get _isForEveryone => index <= playlists.index;
+}
+
+/// Everything of a kind, by name. Each list is asked for once and then kept for a while, because someone who looks for
+/// a name comes back to it for every letter.
+class MediaShelves {
+  MediaShelves({required JellyfinClient client, required Library library, required DateTime Function() now})
+    : _client = client,
+      _library = library,
+      _now = now {
+    library.revision.listen((_) => _drop(library.change));
+  }
+
+  final JellyfinClient _client;
+  final Library _library;
+  final DateTime Function() _now;
+  late final _books = _Fresh(Audiobooks(client: _client).getAll, now: _now);
+  late final _libraries = _Fresh(
+    () async => [
+      for (final view in await _library.getViews())
+        if (view.collectionType == CollectionType.music) view.id!,
+    ],
+    now: _now,
+  );
+  late final _titles = {for (final shelf in MediaShelf.values) shelf: _Fresh(() => _load(shelf), now: _now)};
+
+  Future<List<MediaTitle>> get(MediaShelf shelf) => _titles[shelf]!.get();
+
+  Future<List<Audiobook>> getBooks() => _books.get();
+
+  /// The same list cut into parts that fit in one place.
+  Future<List<NameGroup<MediaTitle>>> getGroups(MediaShelf shelf) async =>
+      groupByName(await get(shelf), nameOf: (title) => title.sortName ?? title.name, limit: mediaListLimit);
+
+  /// Someone listened to a book, so it is not where it was.
+  void dropBooks() {
+    _books.drop();
+    _titles[MediaShelf.books]!.drop();
+  }
+
+  void _drop(LibraryChange change) {
+    dropBooks();
+    if (change.isContent) {
+      _libraries.drop();
+    }
+    for (final MapEntry(key: shelf, value: titles) in _titles.entries) {
+      if (change.isContent || !shelf._isForEveryone) {
+        titles.drop();
+      }
+    }
+  }
+
+  Future<List<MediaTitle>> _load(MediaShelf shelf) async => switch (shelf) {
+    MediaShelf.books => [
+      for (final book in await _books.get())
+        MediaTitle.of(book.first, playedAt: book.playedAt, progress: book.progress),
+    ],
+    MediaShelf.genres => await _loadGenres(),
+    MediaShelf.artists => await _loadArtists(isFavorite: false),
+    MediaShelf.favoriteArtists => await _loadArtists(isFavorite: true),
+    MediaShelf.albums => await _loadItems(BaseItemKind.musicAlbum),
+    MediaShelf.playlists => await _loadItems(BaseItemKind.playlist),
+    MediaShelf.favoriteAlbums => await _loadItems(BaseItemKind.musicAlbum, isFavorite: true),
+    MediaShelf.favoritePlaylists => await _loadItems(BaseItemKind.playlist, isFavorite: true),
+    MediaShelf.favoriteSongs => await _loadItems(BaseItemKind.audio, isFavorite: true),
+  };
+
+  Future<List<MediaTitle>> _loadItems(BaseItemKind kind, {bool isFavorite = false}) async {
+    // A song is sorted by its number on the album.
+    final isSong = kind == BaseItemKind.audio;
+    final items = (await _client.library.getItems(
+      recursive: true,
+      includeItemTypes: [kind],
+      // Those of films are kept in the same place.
+      mediaTypes: kind == BaseItemKind.playlist ? const [MediaType.audio] : null,
+      filters: isFavorite ? const [ItemFilter.isFavorite] : null,
+      sortBy: [if (isSong) ItemSortBy.name else ItemSortBy.sortName],
+      fields: isSong ? null : const [ItemFields.sortName],
+      enableUserData: false,
+      enableImageTypes: const [ImageType.primary],
+      imageTypeLimit: 1,
+      enableTotalRecordCount: false,
+      limit: longListLimit,
+    )).items;
+    return [for (final item in items) MediaTitle.of(item)];
+  }
+
+  Future<List<MediaTitle>> _loadArtists({required bool isFavorite}) async {
+    // Guests have no albums here, but may be liked.
+    final get = isFavorite ? _client.artist.getArtists : _client.artist.getAlbumArtists;
+    final artists = await _askLibraries(
+      (id) => get(
+        parentId: id,
+        isFavorite: isFavorite ? true : null,
+        fields: const [ItemFields.sortName],
+        enableUserData: false,
+        enableImageTypes: const [ImageType.primary],
+        imageTypeLimit: 1,
+        enableTotalRecordCount: false,
+        limit: longListLimit,
+      ),
+    );
+    return _sort([for (final artist in artists) MediaTitle.of(artist)]);
+  }
+
+  Future<List<MediaTitle>> _loadGenres() async {
+    final genres = await _askLibraries(
+      (id) => _client.genre.getGenres(parentId: id, enableImages: false, enableTotalRecordCount: false),
+    );
+    return _sort([
+      for (final genre in genres) MediaTitle(id: genre.id!, type: BaseItemKind.musicGenre, name: genre.name ?? ''),
+    ]);
+  }
+
+  /// Those who made music here and whose name holds [words].
+  Future<List<BaseItemDto>> findArtists(String words) => _askLibraries(
+    (id) => _client.artist.getArtists(
+      parentId: id,
+      searchTerm: words,
+      enableImageTypes: const [ImageType.primary],
+      imageTypeLimit: 1,
+      enableTotalRecordCount: false,
+      limit: mediaSearchLimit,
+    ),
+  );
+
+  /// Library by library, because asked for everything, the server leaves out some genres and names the writers of
+  /// audiobooks among the artists.
+  Future<List<BaseItemDto>> _askLibraries(Future<BaseItemDtoQueryResult> Function(String libraryId) ask) async {
+    final answers = await Future.wait((await _libraries.get()).map(ask));
+    final found = {
+      for (final answer in answers)
+        for (final item in answer.items) item.id: item,
+    };
+    return [...found.values];
+  }
+
+  static List<MediaTitle> _sort(List<MediaTitle> titles) =>
+      titles..sort((a, b) => plainName(a.sortName ?? a.name).compareTo(plainName(b.sortName ?? b.name)));
+}
+
+/// An answer that is good for a while.
+class _Fresh<T> {
+  _Fresh(this._ask, {required DateTime Function() now}) : _now = now;
+
+  final Future<T> Function() _ask;
+  final DateTime Function() _now;
+  (Once<T> answer, DateTime askedAt)? _known;
+
+  Future<T> get() {
+    final now = _now();
+    if (_known case (final answer, final askedAt) when now.difference(askedAt) < mediaListLife) {
+      return answer.get();
+    }
+
+    final answer = Once(_ask);
+    _known = (answer, now);
+    return answer.get();
+  }
+
+  void drop() => _known = null;
+}

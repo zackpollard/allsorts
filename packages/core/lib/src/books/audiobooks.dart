@@ -16,7 +16,7 @@ class Audiobook {
   BaseItemDto get first => files.first;
 
   /// The server names the files, and knows the book as their album.
-  String get name => (files.length > 1 ? first.wholeName : null) ?? first.name ?? '';
+  String get name => first.wholeName ?? first.name ?? '';
 
   String get author => first.artistLine;
 

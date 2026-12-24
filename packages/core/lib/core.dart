@@ -79,6 +79,8 @@ export 'src/music/lyrics.dart';
 export 'src/music/media_entry.dart';
 export 'src/music/media_memory.dart';
 export 'src/music/media_search.dart';
+export 'src/music/media_shelves.dart';
+export 'src/music/media_tree.dart';
 export 'src/music/music.dart';
 export 'src/music/music_facts.dart';
 export 'src/music/music_player.dart';

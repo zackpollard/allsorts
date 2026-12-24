@@ -3,12 +3,17 @@ import 'package:test/test.dart';
 
 import 'audiobooks_test.dart' show newBookFile;
 import 'fake_music.dart';
+import 'fakes.dart';
 
 MediaSearch _over(List<Map<String, Object?>> items) {
   final client = FakeMusic(items).client();
   return MediaSearch(
     client: client,
-    books: Audiobooks(client: client),
+    shelves: MediaShelves(
+      client: client,
+      library: Library(client: client, logger: MemoryLogger()),
+      now: () => DateTime.utc(2026),
+    ),
   );
 }
 
