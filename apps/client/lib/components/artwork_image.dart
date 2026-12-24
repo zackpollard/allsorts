@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
 import '../theme.dart';
-import 'room_text.dart';
 import 'server_picture.dart';
 import 'stored_picture.dart';
 
@@ -123,19 +122,20 @@ class _Fallback extends StatelessWidget {
 class _Name extends StatelessWidget {
   const _Name(this.name);
 
-  static const _most = 3.0;
+  static const _most = 3;
 
   final String name;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, room) {
-      final line = measureText('', TextStyles.small, context, (text) => text.preferredLineHeight);
+      // Nothing is measured for it: a page has many pictures, and all of them begin with this.
+      final line = MediaQuery.textScalerOf(context).scale(TextStyles.small.fontSize!) * TextStyles.small.height!;
       return Text(
         name,
         style: TextStyles.small,
         textAlign: TextAlign.center,
-        maxLines: max(1, min(_most, room.maxHeight / line).floor()),
+        maxLines: (room.maxHeight / line).clamp(1, _most).floor(),
         overflow: TextOverflow.ellipsis,
       );
     },
