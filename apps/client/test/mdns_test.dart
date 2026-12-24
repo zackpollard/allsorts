@@ -19,6 +19,28 @@ const _answer =
 Uint8List _hex(String digits) =>
     Uint8List.fromList([for (var i = 0; i < digits.length; i += 2) int.parse(digits.substring(i, i + 2), radix: 16)]);
 
+/// Somebody whose name begins at the last of so many pointers, each of which leads to the one before it. Every one of them adds
+/// the [label], if there is one.
+Uint8List _chain(int pointers, {String? label}) {
+  // The first name is there: an answer begins with 12 bytes, and the record around the chain with 13.
+  var place = 25, next = 26;
+  final chain = [0];
+  for (var i = 0; i < pointers; i++) {
+    final part = [
+      if (label != null) ...[label.length, ...label.codeUnits],
+      0xc0 | place >> 8,
+      place & 0xff,
+    ];
+    place = next;
+    next += part.length;
+    chain.addAll(part);
+  }
+  return writeAnswer([
+    writeRecord('a', 47, chain),
+    writeRecord('one', 12, [0xc0 | place >> 8, place & 0xff]),
+  ]);
+}
+
 void main() {
   test('reads what another program has written', () {
     final records = Mdns.read(_hex(_answer));
@@ -70,6 +92,14 @@ void main() {
     expect(records.single, isA<MdnsService>());
   });
 
+  test('reads a name that is put together from many places', () {
+    const parts = 32;
+
+    final records = Mdns.read(_chain(parts, label: 'a'));
+
+    expect((records.single as MdnsService).service, List.filled(parts, 'a').join('.'));
+  });
+
   test('no question is an answer', () {
     expect(Mdns.read(Mdns.ask('_googlecast._tcp.local')), isEmpty);
   });
@@ -86,6 +116,8 @@ void main() {
           Uint8List.fromList([...pointAt(14), ...writeName('one')]),
         ]),
       ),
+      ('a name that leads from place to place without an end in sight', _chain(1000)),
+      ('more than anybody may say in one go', writeAnswer([for (var i = 0; i < 200; i++) PretendedCast('$i').pointer])),
       ('a name beyond the end', writeAnswer([Uint8List.fromList(pointAt(0x3fff))])),
       ('a name that is too long', writeAnswer([writeRecord(List.filled(9, 'a' * 60).join('.'), 12, writeName('one'))])),
       ('a label of a kind that nobody uses', writeAnswer([writeRecord('a' * 64, 12, writeName('one'))])),

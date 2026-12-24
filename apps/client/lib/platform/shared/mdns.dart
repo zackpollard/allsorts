@@ -64,6 +64,12 @@ abstract final class Mdns {
   static const _longestLabel = 63;
   static const _longestName = 255;
 
+  /// Within one name. That many labels are the most it can have.
+  static const _mostPointers = 127;
+
+  /// With all that belongs to it. Nobody may say more in one go.
+  static const _longestAnswer = 9000;
+
   /// Who is a [service], such as `_http._tcp.local`? Everybody hears the answer, unless it is [toMe].
   static Uint8List ask(String service, {bool toMe = false}) {
     final out = BytesBuilder()..add([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
@@ -80,8 +86,12 @@ abstract final class Mdns {
   }
 
   /// What an answer holds of the kinds above. Anybody can send anything, so all else is nothing at all: questions, noise and
-  /// answers that are cut off or lead in circles.
+  /// answers that are cut off, lead in circles, or are only made to keep this program busy.
   static List<MdnsRecord> read(Uint8List data) {
+    if (data.length > _longestAnswer) {
+      return const [];
+    }
+
     try {
       return _read(_Reader(data)).toList();
     } on FormatException {
@@ -168,7 +178,7 @@ class _Reader {
   /// The end of a name may be that of another one, further up. Only further up, or it would never end.
   String name() {
     final labels = <String>[];
-    var length = 0;
+    var length = 0, pointers = 0;
     var reader = this;
     while (true) {
       final start = reader._at;
@@ -179,7 +189,7 @@ class _Reader {
 
       if (next >= 0xc0) {
         final further = (next & 0x3f) << 8 | reader.bytes(1).single;
-        if (further >= start) {
+        if (further >= start || ++pointers > Mdns._mostPointers) {
           throw const FormatException('Leads nowhere');
         }
 
