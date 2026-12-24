@@ -97,7 +97,7 @@ class _LineMouseState extends State<LineMouse> {
 
   void _onDown(PointerDownEvent event) {
     // It can also be the second half of a double click that brought the line here.
-    final isLeftOver = FrontScreen.notePress(context, isTyping: false);
+    final isLeftOver = FrontScreen.notePress(context, at: event.position, isTyping: false);
     if (_held != null || isLeftOver || event.buttons & kPrimaryButton == 0) {
       return;
     }

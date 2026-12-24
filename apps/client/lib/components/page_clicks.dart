@@ -57,7 +57,7 @@ class _PageClicksState extends State<PageClicks> {
 
   void _onClick(TapUpDetails click) {
     // The second half of the double click that opened this.
-    if (FrontScreen.notePress(context, isTyping: false)) {
+    if (FrontScreen.notePress(context, at: click.globalPosition, isTyping: false)) {
       return;
     }
 

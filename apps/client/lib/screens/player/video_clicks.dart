@@ -48,12 +48,12 @@ class _VideoClicksState extends State<VideoClicks> {
     super.dispose();
   }
 
-  void _onDown(PointerDownEvent _) {
+  void _onDown(PointerDownEvent event) {
     // Some desktops bring the window to the front before they pass the click on, and some after it.
     final state = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     final isForWindow = state != AppLifecycleState.resumed || (_arrival?.isActive ?? false);
     // It can also be the second half of the double click that started the video.
-    _isMeantElsewhere = FrontScreen.notePress(context, isTyping: false) || isForWindow;
+    _isMeantElsewhere = FrontScreen.notePress(context, at: event.position, isTyping: false) || isForWindow;
   }
 
   @override

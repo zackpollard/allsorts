@@ -46,6 +46,9 @@ class Hands {
   bool get isScrolling => _isScrolling;
   bool _isScrolling = false;
 
+  /// Where in the window the last press was, and null when that was a key. For [FrontScreen.notePress].
+  Offset? pressed;
+
   /// What someone marked on the page. There is one place at most.
   final marked = Observable<Marked?>(null);
 

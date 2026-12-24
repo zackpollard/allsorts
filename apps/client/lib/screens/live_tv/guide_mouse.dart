@@ -82,7 +82,7 @@ class _GuideHandState extends State<GuideHand> {
 
   void _onDown(PointerDownEvent event) {
     // It can also be the second half of a double click that brought the guide here.
-    final isLeftOver = FrontScreen.notePress(context, isTyping: false);
+    final isLeftOver = FrontScreen.notePress(context, at: event.position, isTyping: false);
     final isMeant = event.buttons & (kPrimaryButton | kSecondaryButton) != 0;
     if (_down == null && isMeant && !isLeftOver && widget.onPoint(event.localPosition, isClick: true)) {
       _down = event;

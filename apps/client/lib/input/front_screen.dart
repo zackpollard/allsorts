@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import 'hands.dart';
 
 /// Keeps the remote on the screen in front. One behind it may still be loading, or lose what the remote was on. Where
 /// it then wants the remote counts once someone comes back to it, and not before.
@@ -12,11 +13,12 @@ class FrontScreen extends StatefulWidget {
   final GlobalKey<NavigatorState> navigator;
   final Widget child;
 
-  /// Notes that select went down, and returns whether that is left over from a double press, whose first half has
-  /// opened another page already. A menu or a question is no page: they start at what may be pressed quickly. Nor is
-  /// it one when someone was typing before and still is, as with a PIN that has to be entered twice.
-  static bool notePress(BuildContext context, {required bool isTyping}) =>
-      context.findAncestorStateOfType<_FrontScreenState>()?._notePress(isTyping: isTyping) ?? false;
+  /// Notes that select went down, or that a mouse or a finger has pressed something [at] a place of the window. Returns
+  /// whether that is left over from a double press, whose first half has opened another page already. Someone who presses
+  /// elsewhere means what is there. A menu or a question is no page: they start at what may be pressed quickly. Nor is it
+  /// one when someone was typing before and still is, as with a PIN that has to be entered twice.
+  static bool notePress(BuildContext context, {Offset? at, required bool isTyping}) =>
+      context.findAncestorStateOfType<_FrontScreenState>()?._notePress(at, isTyping: isTyping) ?? false;
 
   @override
   State<FrontScreen> createState() => _FrontScreenState();
@@ -25,6 +27,7 @@ class FrontScreen extends StatefulWidget {
 class _FrontScreenState extends State<FrontScreen> {
   /// The press that let someone in counts as well. They get pages of their own, which know nothing of it.
   Timer _lastPress = _startPress();
+  late final Hands? _hands = Hands.of(context);
   ModalRoute<void>? _pressedOn;
   bool _wasTyping = false;
 
@@ -43,8 +46,10 @@ class _FrontScreenState extends State<FrontScreen> {
     super.dispose();
   }
 
-  bool _notePress({required bool isTyping}) {
-    final wasJustPressed = _lastPress.isActive && !(isTyping && _wasTyping);
+  bool _notePress(Offset? place, {required bool isTyping}) {
+    final isInPlace = _areTogether(_hands?.pressed, place);
+    _hands?.pressed = place;
+    final wasJustPressed = _lastPress.isActive && isInPlace && !(isTyping && _wasTyping);
     _lastPress.cancel();
     _lastPress = _startPress();
     _wasTyping = isTyping;
@@ -59,6 +64,10 @@ class _FrontScreenState extends State<FrontScreen> {
     _pressedOn = front;
     return wasJustPressed;
   }
+
+  /// Keys have no place, and are together with other keys.
+  static bool _areTogether(Offset? one, Offset? other) =>
+      one == null || other == null ? one == other : (one - other).distance <= doublePressReach;
 
   void _takeBack() {
     final navigator = widget.navigator.currentState;
