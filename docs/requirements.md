@@ -72,6 +72,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.
 - A player needs some of the video ahead of it, so a jump ends a few seconds before the end of what there is. The clock and the mark show that place at once, and never one further on that they then fall back from. Someone who is closer to the end already stays there.
 - If the recording ends meanwhile, the video plays on to its end.
+- Under a finger the same line can be pulled from the beginning to live, and says in words how far behind that is. Someone who is behind when the programme ends stays where they are, and what was the way to live is gone (PHN-18).
 - Leaving early does not mark it as watched. Playing on to its end does.
 
 **Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live, where the clock goes on from what the mark said. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched. Record the same film once more, and open that one from the start as well.
@@ -82,6 +83,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - "Go to live" is always offered when the picture is behind.
 - When the picture is behind, the end of the time line says how far, like "-0:24", and so it does for the mark while scrubbing. At live it says when the programme ends. A running recording says "Live" there instead.
 - The time line shows the programme that belongs to the picture, also after rewinding into the one before.
+- Under a finger it says in words how far behind the picture is, like "10 min behind live". "Go to live" stands on the picture as a white button for 8 seconds, and after that whenever the controls are there. Pulled beyond live, the line stays at it.
 
 **Check:** open a channel, wait two minutes, rewind to the start and see how far behind live that is, scrub forward, then go to live. Pause for a minute and carry on.
 
@@ -1417,6 +1419,42 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - TVs and computers keep the short fade.
 
 **Check:** on a phone with Android that uses gestures, on one with three buttons, and on an iPhone: open a series, a season and an episode, and go back from each with a slow pull, a quick one, and one that turns round. Let go halfway. Begin to move a title of a playlist and pull. Open a menu and pull. Play a film and pull: the picture does not move. On an iPhone or with three buttons, take the mark of a book at its first page and move it to the right: the book stays. Open the guide from its card, pull it a little from the edge and upwards at once, and let go: the page comes back, and the guide shows what it did before. On an iPhone, scroll a long page with a thumb that starts to the left. Play an album and pull its page down. On Android, scroll down the home page and go back twice: the first leads to the top, the second leaves, and the album is still to be heard. Do some of it with movement switched off in the settings of the device.
+
+### PHN-18: a video, upright and lying
+
+- Held upright, a video stands at the top of the page. Below it are its name, its line, the buttons, and then what else there is: the rest of the queue, or what is on the other channels now. A tap on one of those plays it. All of that stays, and turns dim after 5 seconds without a touch. A touch still does what it is for at once.
+- Where a picture leaves less than 300 points below it, the same things lie over it, and go after 4 seconds. That is what decides, not the kind of device: a phone that is turned, a half-open one and an app beside another one change from one to the other while the video plays on without a jump. What was open stays open.
+- "Full screen" turns a phone, also when its own turning is switched off, and takes the bars of the system away. Whoever then holds the phone that way and turns it upright again is back below, unless turning is off: then the button beside it leads back. Leaving the video gives back everything: how the phone turns, its bars and its brightness. A tablet fills its window and is not turned.
+- There is never more than one white button: Skip intro, Next episode or Go to live. It stands at the lower right of the picture, also while the controls are away.
+- A menu begins below the picture, so that it stays in sight while someone chooses. On a page that is low it comes from the side.
+- Subtitles are smaller on a small picture, but not by as much as it is, and they grow with the texts of the device. They are never under the controls or a button.
+- TVs, and windows that are used with a mouse, keep the bar they have.
+
+**Check:** play an episode upright, let it be until the lower part turns dim, and press −10: it goes back at once. Turn the phone ten times: the video never stops, and the controls are right each time. Do it with a menu open. Press the button for the whole screen, turn the phone along and back. Do it once more with turning switched off on the phone, and go back with the button. Do the same with a phone that opens, half open too, and with the app beside another one. Wait for "Skip intro" with the controls hidden and tap it. Take the largest texts of the device, and subtitles on. Open a channel, tap another one in the list, go back a minute and tap "Go to live".
+
+### PHN-19: fingers on a video
+
+- A tap shows the controls or hides them. It never pauses.
+- Two taps on the left or the right third go back or on by as much as is set for it. Every further tap adds to that, and a sign says how much it is. Two taps in the middle pause.
+- Pulling the line takes everything away but the picture of the place and its time. Pulling sideways on the picture does the same, only finer: all across it is 90 seconds. Back to where it began, nothing happens, and it can be felt.
+- While the picture fills the screen, a pull up or down makes it brighter on the left and the sound louder on the right. "Playback" in the settings switches that off. Where only the keys may change how loud it is, as on an iPhone, there is just the left one.
+- Holding a finger on the picture plays at double speed until it is lifted.
+- Pulling two fingers apart fills the screen, and pushing them together shows all of the picture again.
+- The lock takes all of this away, for a phone in small hands. Any touch then says how it ends: "Hold to unlock". Going back says so as well. What needs an answer, such as a video that fails, unlocks it.
+- What begins at the edge of the screen is for the system: going back, going home, the notices. One finger does one thing, and a second one ends it without a jump.
+- Everything here has a button too, or a key of the device.
+
+**Check:** on a film, tap once and once more. Tap twice on the right, four times on the left, and twice in the middle. Pull the line far and back to where it was. Pull across the picture. Lying, make it dark and quiet, leave the film: the phone is as bright as before. Hold for a while. Pull two fingers apart. Lock it, and give it to someone else for a minute. Pull from each edge, and pull down the notices. Do it with an iPhone too.
+
+### PHN-20: a video in the small window
+
+- Whoever goes to another app or to the home screen while a video plays takes it along in a small window, where the device has one. In it is nothing but the picture and its subtitles. "Playback" in the settings switches that off, and the button for it in the video is there all the same.
+- Coming back, the page is as it was. Only menus are closed, for which the window has no room.
+- A video that is paused is not taken along. Closing the window, switching the screen off, and leaving in any other way pauses, as on a TV.
+- Nobody is asked who they are because of the time a video was in there (PHN-4).
+- Where the device does not let the app do it, the button says so. Where there is no such window, there is no button.
+
+**Check:** play a film with subtitles, go to the home screen and open another app: it plays on in the corner. Come back by the window. Pause and leave: nothing stays. Close the window: the film is paused where it was. Lock the phone while the window is there. Switch it off in the settings and use the button. Forbid it in the settings of Android and press the button.
 
 ### PHN-30: music out of sight, on Android
 
