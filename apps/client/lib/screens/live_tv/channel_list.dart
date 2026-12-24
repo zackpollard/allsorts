@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -10,15 +11,19 @@ import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../play_item.dart';
 import 'channel_dial.dart';
+import 'channel_line.dart';
 import 'live_tv_actions.dart';
 import 'programme_rows.dart';
 
@@ -40,7 +45,7 @@ class ChannelList extends StatefulWidget {
 }
 
 class ChannelListState extends State<ChannelList> {
-  /// About what a screen shows.
+  /// About what a TV shows.
   static const _page = 6;
 
   late final Session _session = SessionScope.of(context);
@@ -87,14 +92,14 @@ class ChannelListState extends State<ChannelList> {
     _stopChannels = _channels.revision.listen((_) => _refresh());
   }
 
-  void _refresh() {
-    setState(() {});
-    _load();
-  }
+  void _refresh() => setState(() {});
 
-  void _load() {
+  /// Everything in sight. A hand can move the list so that the highlight is at either end of it.
+  void _load({required double rowHeight}) {
+    final isByHand = Hands.of(context) != null;
+    final reach = isByHand ? max(_page, MediaQuery.heightOf(context) ~/ rowHeight + 1) : _page;
     final ids = <String>[];
-    for (var index = _row - _page; index <= _row + _page; index++) {
+    for (var index = _row - reach; index <= _row + reach; index++) {
       unawaited(_channels.ensure(index));
       if (_channels[index]?.id case final String id) {
         ids.add(id);
@@ -167,12 +172,16 @@ class ChannelListState extends State<ChannelList> {
       );
     }
 
+    // As much as fits beside each other on a TV takes two lines elsewhere.
+    final isAmple = Room.of(context).isAmple;
+    final extent = isAmple ? _ChannelRow.extent : _ChannelLines.extent;
+    _load(rowHeight: extent * RoomText.growthOf(context));
     return PullToLoad(
       onLoad: () => _channels.renew(),
       child: RowList(
         count: total,
         index: _row,
-        extent: _ChannelRow.extent,
+        extent: extent,
         focusNode: widget.focusNode,
         isAutofocused: true,
         top: Sizes.listTop,
@@ -191,20 +200,62 @@ class ChannelListState extends State<ChannelList> {
 
           final now = _session.liveTv.now();
           final (now: on, :next) = _guide.lookAt(channel.id!, now);
-          return _ChannelRow(
-            channel: channel,
-            now: now,
-            on: on.programme,
-            hasGuide: !on.isLoaded || on.programme != null,
-            next: next,
+          final hasGuide = !on.isLoaded || on.programme != null;
+          final isPlaying = channel.id == _session.watch.channel.value?.id;
+          return _RowGround(
+            name: channel.name,
             isFocused: isFocused,
-            isNarrow: widget.isNarrow,
-            isPlaying: channel.id == _session.watch.channel.value?.id,
+            air: isAmple ? 6 : 2,
+            child: isAmple
+                ? _ChannelRow(
+                    channel: channel,
+                    now: now,
+                    on: on.programme,
+                    hasGuide: hasGuide,
+                    next: next,
+                    isNarrow: widget.isNarrow,
+                    isPlaying: isPlaying,
+                  )
+                : _ChannelLines(
+                    channel: channel,
+                    now: now,
+                    on: on.programme,
+                    hasGuide: hasGuide,
+                    next: next,
+                    isPlaying: isPlaying,
+                  ),
           );
         },
       ),
     );
   }
+}
+
+class _RowGround extends StatelessWidget {
+  const _RowGround({required this.name, required this.isFocused, required this.air, required this.child});
+
+  final String? name;
+  final bool isFocused;
+
+  /// Above and below what is in it.
+  final double air;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: name,
+    selected: isFocused,
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: air),
+      decoration: BoxDecoration(
+        color: isFocused ? Palette.surfaceRaised : Palette.clear,
+        borderRadius: BorderRadius.circular(Sizes.radius),
+        border: Border.all(color: isFocused ? Palette.focus : Palette.clear, width: 3),
+      ),
+      child: child,
+    ),
+  );
 }
 
 class _ChannelRow extends StatelessWidget {
@@ -214,7 +265,6 @@ class _ChannelRow extends StatelessWidget {
     required this.on,
     required this.hasGuide,
     required this.next,
-    required this.isFocused,
     required this.isNarrow,
     required this.isPlaying,
   });
@@ -228,62 +278,43 @@ class _ChannelRow extends StatelessWidget {
   /// Whether to expect to know what is on.
   final bool hasGuide;
   final Programme? next;
-  final bool isFocused;
   final bool isNarrow;
   final bool isPlaying;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: channel.name,
-    selected: isFocused,
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: isFocused ? Palette.surfaceRaised : Palette.clear,
-        borderRadius: BorderRadius.circular(Sizes.radius),
-        border: Border.all(color: isFocused ? Palette.focus : Palette.clear, width: 3),
+  Widget build(BuildContext context) => Row(
+    spacing: 16,
+    children: [
+      SizedBox(
+        width: 50,
+        child: Text(
+          channel.channelNumber ?? '',
+          style: TextStyles.label.copyWith(color: isPlaying ? Palette.accent : null),
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.fade,
+        ),
       ),
-      child: Row(
-        spacing: 16,
-        children: [
-          SizedBox(
-            width: 50,
-            child: Text(
-              channel.channelNumber ?? '',
-              style: TextStyles.label.copyWith(color: isPlaying ? Palette.accent : null),
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.fade,
-            ),
-          ),
-          ChannelLogo(logo: channel.channelLogo, name: '', size: const Size(84, 42)),
-          if (isNarrow)
-            Expanded(child: _nowPlaying(above: channel.name))
-          else ...[
-            Expanded(
-              flex: 5,
-              child: Row(
-                spacing: 8,
-                children: [
-                  Flexible(
-                    child: Text(
-                      channel.name ?? '',
-                      style: TextStyles.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (channel.isFavorite) const Icon(AppIcons.favorite, size: 15, color: Palette.textMuted),
-                ],
+      ChannelLogo(logo: channel.channelLogo, name: '', size: const Size(84, 42)),
+      if (isNarrow)
+        Expanded(child: _nowPlaying(above: channel.name))
+      else ...[
+        Expanded(
+          flex: 5,
+          child: Row(
+            spacing: 8,
+            children: [
+              Flexible(
+                child: Text(channel.name ?? '', style: TextStyles.label, maxLines: 2, overflow: TextOverflow.ellipsis),
               ),
-            ),
-            Expanded(flex: 7, child: _nowPlaying()),
-            Expanded(flex: 6, child: _coming()),
-          ],
-        ],
-      ),
-    ),
+              if (channel.isFavorite) const _Favourite(),
+            ],
+          ),
+        ),
+        Expanded(flex: 7, child: _nowPlaying()),
+        Expanded(flex: 6, child: _coming()),
+      ],
+    ],
   );
 
   Widget _nowPlaying({String? above}) {
@@ -294,20 +325,7 @@ class _ChannelRow extends StatelessWidget {
       spacing: 4,
       children: [
         if (above != null) Text(above, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-        Row(
-          spacing: 10,
-          children: [
-            Flexible(
-              child: Text(
-                on?.name ?? (hasGuide ? '' : t('no_guide')),
-                style: on == null ? TextStyles.small : TextStyles.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (on != null && on.plan != RecordingPlan.none) PlanMark(plan: on.plan),
-          ],
-        ),
+        _OnNow(on: on, hasGuide: hasGuide),
         if (on != null)
           Row(
             spacing: 10,
@@ -326,23 +344,124 @@ class _ChannelRow extends StatelessWidget {
     );
   }
 
-  Widget _coming() {
-    final next = this.next;
-    return next == null
-        ? const SizedBox()
-        : Text.rich(
-            TextSpan(
+  Widget _coming() => switch (next) {
+    null => const SizedBox(),
+    final Programme next => _Next(next, lines: 2),
+  };
+}
+
+/// The same in two halves: what is on, and below that how far it is and what comes next.
+class _ChannelLines extends StatelessWidget {
+  const _ChannelLines({
+    required this.channel,
+    required this.now,
+    required this.on,
+    required this.hasGuide,
+    required this.next,
+    required this.isPlaying,
+  });
+
+  static const extent = 90.0;
+
+  /// With larger texts than this, the name of the channel needs the whole line. The bar still says how long it goes on.
+  static const _mostGrowthForTime = 1.3;
+
+  final BaseItemDto channel;
+  final DateTime now;
+  final Programme? on;
+  final bool hasGuide;
+  final Programme? next;
+  final bool isPlaying;
+
+  @override
+  Widget build(BuildContext context) => ChannelLine(
+    channel: channel,
+    isMarked: isPlaying,
+    spacing: 2,
+    lines: [
+      Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Row(
+              spacing: 8,
               children: [
-                TextSpan(
-                  text: '${formatTime(next.start.toLocal())}   ',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                Flexible(
+                  child: Text(
+                    channel.name ?? '',
+                    style: TextStyles.small,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                TextSpan(text: next.name),
+                if (channel.isFavorite) const _Favourite(),
               ],
             ),
-            style: TextStyles.small,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          );
-  }
+          ),
+          if (on != null && RoomText.growthOf(context) <= _mostGrowthForTime)
+            Text(t('time_left', {'time': formatRuntime(on!.end.difference(now))}), style: TextStyles.small),
+        ],
+      ),
+      _OnNow(on: on, hasGuide: hasGuide),
+      if (on case final Programme on)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: ProgressLine(progress: on.progressAt(now), height: 4),
+        ),
+      if (next case final Programme next) _Next(next, lines: 1),
+    ],
+  );
+}
+
+class _Favourite extends StatelessWidget {
+  const _Favourite();
+
+  @override
+  Widget build(BuildContext context) => const Icon(AppIcons.favorite, size: 15, color: Palette.textMuted);
+}
+
+class _OnNow extends StatelessWidget {
+  const _OnNow({required this.on, required this.hasGuide});
+
+  final Programme? on;
+  final bool hasGuide;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 10,
+    children: [
+      Flexible(
+        child: Text(
+          on?.name ?? (hasGuide ? '' : t('no_guide')),
+          style: on == null ? TextStyles.small : TextStyles.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      if (on case final Programme on when on.plan != RecordingPlan.none) PlanMark(plan: on.plan),
+    ],
+  );
+}
+
+class _Next extends StatelessWidget {
+  const _Next(this.programme, {required this.lines});
+
+  final Programme programme;
+  final int lines;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: '${formatTime(programme.start.toLocal())}   ',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        TextSpan(text: programme.name),
+      ],
+    ),
+    style: TextStyles.small,
+    maxLines: lines,
+    overflow: TextOverflow.ellipsis,
+  );
 }

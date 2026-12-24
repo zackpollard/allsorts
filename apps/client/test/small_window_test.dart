@@ -286,13 +286,14 @@ void main() {
     });
   }
 
-  testWidgets('the list of channels says until when a programme goes, before the next one begins', (tester) async {
+  testWidgets('the list of channels says how long a programme goes on, above the next one', (tester) async {
     final server = LiveTvServer(tester);
     final ctx = await server.open(tab: LiveTvTab.channels, window: _windows.first);
 
-    final until = tester.getRect(find.textContaining('until ').first);
-    final row = find.ancestor(of: find.textContaining('until ').first, matching: find.byType(Row));
-    expect(until.right, lessThanOrEqualTo(tester.getRect(row.first).right));
+    final left = tester.getRect(find.text(t('time_left', {'time': '49m'})).first);
+    expect(left.left, greaterThan(tester.getRect(find.text('Channel 1')).right));
+    expect(left.right, lessThan(_windows.first.width));
+    expect(left.bottom, lessThan(tester.getRect(find.textContaining('Show 1-1')).top));
     await ctx.finish();
   });
 

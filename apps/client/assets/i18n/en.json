@@ -1166,6 +1166,7 @@
   "this_device": "This {device}",
   "thousands_separator": ",",
   "time_am": "{time} am",
+  "time_left": "{time} left",
   "time_pm": "{time} pm",
   "time_zone": "Time zone",
   "title_unknown": "Unknown title",
