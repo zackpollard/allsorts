@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the pinned toolchain. Safe to run again. With "check" only what tool/check.sh needs, with "linux" only what
-# tool/build_linux.sh does, with "android" only what tool/build_android.sh does, and with "macos", on a Mac, only what
-# tool/build_macos.sh does.
+# tool/build_linux.sh does, with "android" only what tool/build_android.sh does, and on a Mac with "macos" or "ios" only
+# what tool/build_macos.sh or tool/build_ios.sh does.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 part=${1:-all}
@@ -23,10 +23,10 @@ if needs check; then
   "$flutter_tizen" --version
 fi
 fetch https://github.com/flutter/flutter.git "$flutter_version" "$flutter_commit" "$OFFICIAL_FLUTTER_ROOT"
-if [ "$part" = macos ]; then
-  "$flutter" --no-version-check precache --macos --no-android --no-ios --no-web
-  exit
-fi
+case $part in
+macos) exec "$flutter" --no-version-check precache --macos --no-android --no-ios --no-web ;;
+ios) exec "$flutter" --no-version-check precache --ios --no-android --no-macos --no-web ;;
+esac
 "$flutter" --version
 if needs linux; then
   "$flutter" precache --linux --no-android --no-ios --no-web
