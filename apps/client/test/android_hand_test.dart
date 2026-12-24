@@ -81,18 +81,16 @@ void main() {
   };
 
   for (final (dart, kotlin) in [
-    ('android_screen_care', 'ScreenCare'),
-    ('android_small_window', 'SmallWindow'),
-    ('android_network', 'Network'),
+    ('shared/surroundings', 'Surroundings'),
+    ('android/android_screen_care', 'ScreenCare'),
+    ('android/android_small_window', 'SmallWindow'),
+    ('android/android_network', 'Network'),
   ]) {
     test('$kotlin.kt answers all that $dart.dart asks', () {
-      final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/android/$dart.dart');
+      final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/$dart.dart');
 
       expect(asked, isNotEmpty);
-      expect(
-        find(r'"(\w+)" ->|call\.method == "(?:\w+)"', '$_host/$kotlin.kt'),
-        containsAll(asked.difference({'describe'})),
-      );
+      expect(find(r'"(\w+)"(?: ->|\) )', '$_host/$kotlin.kt'), containsAll(asked));
     });
   }
 
