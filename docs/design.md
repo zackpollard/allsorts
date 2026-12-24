@@ -958,19 +958,20 @@ The player was tried later that day on the same iPhone, over the network and wit
 
 Not yet checked on iPhones and iPads: everything of the three tables on a real device; HDR, Dolby Vision and Atmos on a screen and a loudspeaker that have them, and AV1; a server that stops answering while a film closes; how quick it is, because the simulated build is one for development; a signature by AltStore or SideStore, and the next one a week later; a backup, and a move to another device; a real keyboard, mouse and trackpad, and whether they are noticed when they come and go; the question about the local network and its refusal, which a simulator does not know; a real call, alarm and headphones; music that is paused with the screen off, which iOS should stop as well; versions before 26.5; a password manager; VoiceOver itself. On the page for signing in the simulator names the wrong places for the people in the list, while fingers find them where they are.
 
-**Twenty minutes with a real iPad**, in the order of what is worth most. Two files come first: the one that everybody gets, and one for development with `DEV_BRIDGE=http://<this PC>:<port>`, which measures itself. Each build throws the file of the last one away, so keep a copy of the first. Then, in Terminal on the Mac, `tool/device/install_ios.sh put <name of the iPad> <file>` with each. On this PC, `bridge.py serve <address of the iPad> <folder>` runs, and `bridge.py signin <folder of a test server>`, both with `BRIDGE_PORT=<port>` where another one than 8787 is used.
+**A real iPad** has two halves: what it can try by itself, without a sound and with nobody there, and what takes hands, eyes and ears.
+
+By itself, in less than 20 minutes, with a build for development. `DEV_BRIDGE=http://<this PC>:<port> tool/build_ios.sh` makes the file, and `tool/device/install_ios.sh put <name of the iPad> <file>` puts it there, in Terminal on the Mac. Then, on this PC, `BRIDGE_PORT=<port> tool/device/measure_ios.py` with the folders of the test servers waits until somebody has opened the app, has allowed the local network and has put the iPad down. It goes through opening the app, pages, scrolling, films of every kind, jumps, subtitles, a channel, a running recording, music out of sight, and leaving and coming back, and writes one table, with heat and memory after each. Every part can be run alone. It ends at the first touch.
+
+With somebody there, and the file that everybody gets, in the order of what is worth most:
 
 | Minutes | What | What says how it went |
 | --- | --- | --- |
-| 3 | Install both, trust the account, open the first one | It opens. The script says until when |
+| 3 | A film in HDR10, one in Dolby Vision and one without, beside the app of a streaming service | By eye: as bright, and the same skin and sky |
+| 2 | A film with speech, from the loudspeakers and over AirPods | By eye and ear: lips and voices |
+| 3 | A podcast in another app, then a film here, a pause, and back out of the film. An alarm in the middle of it. AirPods back into their case | By ear: the podcast goes on only at the end, the film after the alarm and not after the AirPods |
+| 3 | An album with the screen locked, and all buttons there. A pause of two minutes, then Play | By eye |
 | 3 | Wait 20 seconds before allowing the local network. Later turn it off in the settings, look at the page for choosing a server, and turn it on again by the button there | The server is listed, then the page says that it may not look, then it is listed again |
-| 4 | Play a film, a film in HDR and a channel | `bridge.py info`: how each is played, and whether it stands still. By eye: brightness and colours beside another app, and lips |
-| 3 | A podcast, then a film here, a pause, and back out of the film. An alarm in the middle of it. AirPods back into their case | By ear: the podcast goes on only at the end, the film after the alarm and not after the AirPods |
-| 3 | An album with the screen locked, and all buttons there. A pause of two minutes, then Play | By eye. `bridge.py info` gets no answer any more about ten seconds into the pause |
-| 1 | A film, and Home | `bridge.py info` gets no answer after 12 seconds. The server has the place, and its dashboard says that nothing plays there |
-| 3 | `tour.py run <folder of the test server> <table> --times 2 --only open,rows,library,play --launch "ssh <Mac> xcrun devicectl device process launch --terminate-existing --device <iPad> <name of the app>"` | The table: milliseconds until each page is there, and pictures that were left out |
-
-What only somebody who holds it can say: is anything too small, too large or hard to hit; does scrolling feel like that of other apps; is the picture as bright as in the app of a streaming service; does the sound run beside the lips, also over AirPods; is the question about the local network clear; does it get warm.
+| 3 | Home, a library, a film and the guide with the fingers | Whether anything is too small, too large or hard to hit, and whether scrolling feels like that of other apps |
 
 The first version for Windows was tried on the same day, on a gaming PC with Windows 10 22H2 and one screen of 1920 × 1080 at 100 %. It played nothing then.
 

@@ -136,3 +136,4 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Put it on an iPhone or iPad of your own, signed with your Apple Account in Xcode, on that Mac | `tool/device/install_ios.sh`, which explains itself |
 | Do things to an Android device: install, start, press keys, take a picture | `tool/device/android.sh`, which explains itself |
 | Find out how the app does on an Android device, by itself in twenty to thirty minutes, or which keys of its remote arrive | `tool/device/measure_android.py`, which explains itself |
+| The same on an iPad or iPhone, in less than twenty minutes and without a sound | `tool/device/measure_ios.py`, which explains itself |

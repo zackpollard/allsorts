@@ -67,6 +67,7 @@ run test-swift "$root/tool/test_swift.sh"
 run test-release python3 "$root/tool/describe_release_test.py"
 run test-tour python3 "$root/tool/device/tour_test.py"
 run test-measure-android python3 "$root/tool/device/measure_android_test.py"
+run test-measure-ios python3 "$root/tool/device/measure_ios_test.py"
 run test-install-ios python3 "$root/tool/device/install_ios_test.py"
 # The walk through a Chromecast has no packages of its own.
 run analyze-cast-try "$dart" analyze --packages="$root/packages/cast/.dart_tool/package_config.json" "$root/tool/device"
