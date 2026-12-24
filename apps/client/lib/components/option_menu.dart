@@ -6,6 +6,7 @@ import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'edges.dart';
@@ -115,8 +116,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
   bool _hasMoved = false;
   late double _rowHeight;
 
-  /// Whether names go on in another line where they do not fit. Next to a finger none runs past, and large texts seldom
-  /// fit.
+  /// Whether names go on in another line where they do not fit. Under a finger none runs past, because nothing is
+  /// highlighted then, and in a small window or a large size they seldom fit.
   late bool _isWrapping;
 
   /// Where each row begins then, and where the last one ends. Null while all are equally high.
@@ -139,7 +140,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
   void _measure() {
     final growth = RoomText.growthOf(context);
     _rowHeight = widget.rowHeight * growth;
-    _isWrapping = growth > 1 || Room.of(context).isNarrow;
+    final isTouched = ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
+    _isWrapping = growth > 1 || Room.of(context).isNarrow || isTouched;
     _edges = null;
     _measuredWidth = null;
     _scroll.lower = WithinEdges.lowerOf(context);

@@ -1375,7 +1375,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - It stands above the keyboard, and takes another form when the device is turned, with everything in it as it was.
 - What can be done with what a page shows is one white button over the whole line and up to four tiles below it, each with its sign and its word. The last tile is "More" where there is more than that. Texts too large for tiles make full buttons of them, below each other.
 - Where a list would get less than 700 units beside what it belongs to, as with a season, a playlist or the programme of a channel, that stands above it: the picture left, the words right, what can be done below. All of it scrolls away with the list. The page begins at its top.
-- No word is cut in two. What a menu offers goes on in more lines where it does not fit into one.
+- No word is cut in two. What a menu offers goes on in more lines where it does not fit into one, also at the side of a larger page: under a finger nothing is highlighted, so nothing runs past.
 
 **Check:** on a phone held upright, hold a film: its menu comes from below. Pull it down by its list and up again without letting go, then throw it down. Open "More" on a film and "Play on another device" from there, and go back with the arrow. Turn the phone while a menu is open. Sign out and cancel. Open a season and a playlist with some hundred songs, and scroll to the end. Do it again with the largest texts, and with a keyboard. With VoiceOver, open the menu of a film and leave it by "Close", held upright and on its side. On a TV nothing has changed.
 

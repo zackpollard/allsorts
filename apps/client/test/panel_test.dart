@@ -81,6 +81,26 @@ void main() {
     });
   }
 
+  for (final size in const [Size(844, 390), Size(820, 1180)]) {
+    testWidgets('long names can be read to their end on ${size.width.round()} by ${size.height.round()}', (
+      tester,
+    ) async {
+      final ctx = await begin(tester, phone: size);
+      const names = [
+        'English - Dolby Digital Plus - 5.1 - for people who see little, with a second voice that says what happens',
+        'English - Dolby Digital Plus - 5.1 - for people who see little, with a second voice that says who speaks',
+      ];
+      choose(ctx, [for (final (i, name) in names.indexed) Option(value: i, label: name)]).ignore();
+      await ctx.settle();
+
+      for (final name in names) {
+        expect(tester.renderObject<RenderParagraph>(find.text(name)).didExceedMaxLines, isFalse);
+      }
+      expect(tester.getRect(find.text(names[0])).bottom, lessThan(tester.getRect(find.text(names[1])).top));
+      await ctx.finish();
+    });
+  }
+
   group('on a narrow page', () {
     testWidgets('a menu comes from below and is as high as what is in it', (tester) async {
       final ctx = await begin(tester);
