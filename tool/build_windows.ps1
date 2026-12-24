@@ -1,7 +1,8 @@
 # Builds the app for Windows, on Windows:
 #   powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1 [arguments for the build]
 # It lands in apps\client\build\windows: a zip with a folder that runs wherever it is put, and an installer.
-# The only thing that has to be there is Microsoft's Build Tools (or Visual Studio) with "Desktop development with C++".
+# Two things have to be there: Microsoft's Build Tools (or Visual Studio) with "Desktop development with C++", and
+# .toolchain\windows_player, which "tool/build_player.sh windows" makes on Linux.
 # All else is fetched into .toolchain, or into the folder that WINDOWS_TOOLCHAIN names, and nothing is written outside.
 # DEV_BRIDGE=http://127.0.0.1:8787 builds the development version instead: a separate app beside the real one, with
 # settings of its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one.
@@ -9,7 +10,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $client = "$root\apps\client"
 $bundle = "$client\build\windows\x64\runner\Release"
+$player = "$root\.toolchain\windows_player"
 $toolchain = if ($env:WINDOWS_TOOLCHAIN) { $env:WINDOWS_TOOLCHAIN } else { "$root\.toolchain\windows" }
+
+if (-not (Test-Path "$player\version")) { throw "There is no player in $player" }
 
 # Programs say with a number how they ended, which PowerShell passes over.
 function Invoke-Program([string] $program, [string[]] $arguments) {
@@ -91,6 +95,8 @@ try {
   if (Test-Path $bundle) { Remove-Item $bundle -Recurse -Force }
   Invoke-Program $flutter (@('--no-version-check', 'build', 'windows', '--no-pub', '--release', '--target', 'lib/main_windows.dart') + $wishes)
 } finally { Pop-Location }
+Copy-Item "$player\lib\*.dll" $bundle
+Copy-Item "$player\licences" $bundle -Recurse
 
 $out = "$client\build\windows"
 Remove-Item "$out\allsorts-*" -Recurse -Force

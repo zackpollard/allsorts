@@ -42,7 +42,7 @@ class WindowsPlatform extends ComputerPlatform {
   }) async {
     final opening = openMpv(logger);
     final program = File(Platform.resolvedExecutable).parent.path;
-    LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/licences')));
+    LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program\\licences')));
     final computer = Computer(logger, close: closeToOthers, writing: utf8.fuse(AccountSeal(logger)));
     InputMethods().follow();
     final files = await computer.openFolders();

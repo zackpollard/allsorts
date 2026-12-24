@@ -27,7 +27,7 @@ All this comes again with every new version. On macOS 14 and earlier there is a 
 
 ## Trying it on Windows
 
-There is no download for it yet: the app runs on Windows, but plays nothing there so far. `tool/build_windows.ps1` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
+There is no download for it yet. `tool/build_windows.sh` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
 
 1. Download `allsorts-<version>-windows-x64-setup.exe`. The browser may say that hardly anybody downloads this file. Choose to keep it.
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
@@ -76,8 +76,8 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV | `tool/build_android.sh` |
 | Build the app for a Mac, on one with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
-| Build the app for Windows, on one with Microsoft's Build Tools | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
-| The same from Linux, on a PC that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
+| Build the app for Windows from Linux, on a PC with Microsoft's Build Tools that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
+| The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |

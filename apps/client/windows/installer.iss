@@ -42,6 +42,7 @@ RemoveSettings=Do you also want to delete your settings, and sign everyone out o
 [InstallDelete]
 ; Files that this version no longer has.
 Type: filesandordirs; Name: "{app}\data"
+Type: filesandordirs; Name: "{app}\licences"
 Type: files; Name: "{app}\*.dll"
 
 [Files]

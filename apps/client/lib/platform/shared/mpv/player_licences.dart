@@ -12,6 +12,7 @@ Stream<LicenseEntry> readPlayerLicences(Directory folder) async* {
     return;
   }
 
+  final files = folder.listSync();
   for (final line in await sources.readAsLines()) {
     final [name, ...facts] = line.split(' ');
     final licence = File('${folder.path}/$name.txt');
@@ -20,13 +21,13 @@ Stream<LicenseEntry> readPlayerLicences(Directory folder) async* {
       continue;
     }
 
-    final change = File('${folder.path}/player_$name.patch');
+    final change = files.where((file) => file.path.endsWith('player_$name.patch')).firstOrNull;
     yield LicenseEntryWithLineBreaks(
       [name],
       [
         '$name ${facts.first}, ${facts.last}',
-        if (change.existsSync())
-          'Changed for $appName, as ${change.path} says. How it is built is in player.sh beside that.',
+        if (change != null)
+          'Changed for $appName, as ${change.path} says. The scripts beside that are how it was built.',
         await licence.readAsString(),
       ].join('\n\n'),
     );

@@ -21,6 +21,9 @@ import 'video_server.dart';
 /// Pictures and sound go nowhere, at the pace at which someone would see and hear them.
 const _nowhere = {'vo': 'null', 'ao': 'null', 'hwdec': 'no'};
 
+/// How the sound gets out of this computer.
+final _sound = Platform.isWindows ? 'wasapi' : 'alsa';
+
 class _BrokenScreen implements MpvScreen {
   @override
   Future<void> attach(Mpv mpv) async => throw const PlayerException('no graphics');
@@ -55,7 +58,7 @@ void main() {
   group('mpv without an output for sound', () {
     late Mpv mpv;
     Future<PlayerSession> prepare(String name) async {
-      mpv = await open(const {'ao': 'alsa', 'audio-device': 'alsa/missing'});
+      mpv = await open({'ao': _sound, 'audio-device': '$_sound/missing'});
       final sut = MpvPlayer(mpv, screen: NoScreen(), logger: MemoryLogger());
       final session = await sut.open(Uri.file('${videos.path}/$name'));
       addTearDown(session.close);
@@ -79,6 +82,11 @@ void main() {
 
       expect(await ending.timeout(const Duration(seconds: 10)), isA<PlayerEnded>());
     });
+
+    if (!Platform.isLinux) {
+      // Nothing else can be told what it finds.
+      return;
+    }
 
     group('that comes later', () {
       late File outputs;
@@ -179,14 +187,15 @@ void main() {
   group('The mpv that comes with the app', () {
     test('has no part that is under the GPL', () async {
       expect(await (await open()).get('mpv-configuration'), contains('-Dgpl=false'));
-      for (final (name, file) in [
-        ('avcodec', 'libavcodec.so.63'),
-        ('avfilter', 'libavfilter.so.12'),
-        ('avformat', 'libavformat.so.63'),
-        ('avutil', 'libavutil.so.61'),
-        ('swresample', 'libswresample.so.7'),
-        ('swscale', 'libswscale.so.10'),
+      for (final (name, version) in [
+        ('avcodec', 63),
+        ('avfilter', 12),
+        ('avformat', 63),
+        ('avutil', 61),
+        ('swresample', 7),
+        ('swscale', 10),
       ]) {
+        final file = Platform.isWindows ? '$name-$version.dll' : 'lib$name.so.$version';
         final read = DynamicLibrary.open(
           '${folder.path}/$file',
         ).lookupFunction<Pointer<Uint8> Function(), Pointer<Uint8> Function()>('${name}_license');
@@ -204,7 +213,9 @@ void main() {
       // FFmpeg makes Theora and the VP6 of Flash out of these.
       expect(mpv.abilities.codecs.difference(asked), {'vp3', 'vp6'});
       expect(await mpv.get('encoder-list'), '[]');
-      expect((await mpv.get('protocol-list'))!.split(','), isNot(contains(anyOf('rtmp', 'rtsp', 'ftp', 'udp'))));
+      // For Windows, FFmpeg cannot be built with TLS and without UDP.
+      final unasked = ['rtmp', 'rtsp', 'ftp', if (!Platform.isWindows) 'udp'];
+      expect((await mpv.get('protocol-list'))!.split(','), isNot(contains(isIn(unasked))));
     });
   });
 }

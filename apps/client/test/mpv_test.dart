@@ -75,13 +75,13 @@ void main() {
     test('says where to find what was changed in a library', () async {
       File('${home.path}/sources.txt').writeAsStringSync('mpv 0.42.0 abc https://example.com/mpv.tar.gz\n');
       File('${home.path}/mpv.txt').writeAsStringSync('The licence of mpv');
-      File('${home.path}/player_mpv.patch').createSync();
+      final change = File('${home.path}${Platform.pathSeparator}player_mpv.patch')..createSync();
 
       final licence = (await readPlayerLicences(home).toList()).single;
 
       expect(licence.paragraphs.map((paragraph) => paragraph.text), [
         'mpv 0.42.0, https://example.com/mpv.tar.gz',
-        'Changed for Allsorts, as ${home.path}/player_mpv.patch says. How it is built is in player.sh beside that.',
+        'Changed for Allsorts, as ${change.path} says. The scripts beside that are how it was built.',
         'The licence of mpv',
       ]);
     });

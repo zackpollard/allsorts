@@ -16,9 +16,12 @@ run_there() {
 }
 quote() { printf "'%s'" "${1//\'/\'\'}"; }
 
+"$root/tool/build_player.sh" windows
 copy=$root/.toolchain/windows
 copy_code "$copy"
+mkdir -p "$copy/.toolchain"
 rsync -a --delete "$root/tool" "$copy/"
+rsync -a --delete "$root/.toolchain/windows_player" "$copy/.toolchain/"
 code=$(quote "$folder/src")
 run_there "if (Test-Path $code) { Remove-Item $code -Recurse -Force }; New-Item -ItemType Directory -Force $code | Out-Null"
 tar -C "$copy" -czf - . | ssh "$WINDOWS_PC" tar -xzf - -C "$folder/src"

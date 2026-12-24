@@ -79,6 +79,8 @@ for file in "$made"/bin/*.dll; do
 done
 
 cat "$here/player_sources.txt" "$here/windows_player_sources.txt" >/out/licences/sources.txt
+# The LGPL asks to say what was changed, and to hand out the scripts that built it.
+cp "$here"/{player_parts.sh,windows_player.sh,windows_player_mpv.patch} /out/licences/
 # These two use libraries under the Apache licence, which version 3 of the LGPL allows. That one adds to the GPL.
 lgpl3=("$work"/ffmpeg/COPYING.{LGPL,GPL}v3)
 cat "$work/mpv/LICENSE.LGPL" "${lgpl3[@]}" >/out/licences/mpv.txt
