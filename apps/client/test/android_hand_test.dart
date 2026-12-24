@@ -18,6 +18,7 @@ class _Phone {
     _answer('abilities', {'describe': () => throw PlatformException(code: 'failed')});
     _answer('surroundings', {'describe': () => around});
     _answer('screen', {'describe': () => screen, 'getBrightness': () => 0.5, 'getVolume': () => 0.25});
+    _answer('small_window', {'enter': () => true});
   }
 
   final TestDefaultBinaryMessenger _messenger;
@@ -34,6 +35,7 @@ class _Phone {
     'data': '${_home.path}/no_backup',
     'cache': '${_home.path}/cache',
     'hasYouTube': true,
+    'hasSmallWindow': true,
     'isComingBack': false,
   };
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};
@@ -78,6 +80,7 @@ void main() {
 
   for (final (dart, kotlin) in [
     ('android_screen_care', 'ScreenCare'),
+    ('android_small_window', 'SmallWindow'),
   ]) {
     test('$kotlin.kt answers all that $dart.dart asks', () {
       final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/android/$dart.dart');
@@ -162,6 +165,34 @@ void main() {
     phone.screen['hasVolume'] = false;
 
     expect((await phone.load()).screenCare!.volume, isNull);
+  });
+
+  test('offers the picture to a small window, and takes it back', () async {
+    final sut = (await phone.load()).smallWindow!;
+    await sut.offer(const Size(1920, 800));
+    await sut.offer(null);
+
+    expect(phone.asked.map((offer) => offer.$2), [
+      [1920.0, 800.0],
+      null,
+    ]);
+    expect(await sut.enter(), isTrue);
+  });
+
+  test('says when it is in the small window and when it no longer is', () async {
+    final sut = (await phone.load()).smallWindow!;
+    final said = <bool>[];
+    sut.isOn.listen(said.add);
+    await phone.say('small_window', 'change', true);
+    await phone.say('small_window', 'change', false);
+
+    expect(said, [true, false]);
+  });
+
+  test('has no small window where Android has none', () async {
+    phone.description['hasSmallWindow'] = false;
+
+    expect((await phone.load()).smallWindow, isNull);
   });
 
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
+import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
@@ -57,6 +58,17 @@ class MainActivity : FlutterActivity() {
     override fun onConfigurationChanged(now: Configuration) {
         super.onConfigurationChanged(now)
         program.hand?.onChange()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        program.hand?.onLeaving(this)
+    }
+
+    @RequiresApi(26)
+    override fun onPictureInPictureModeChanged(isOn: Boolean, now: Configuration) {
+        super.onPictureInPictureModeChanged(isOn, now)
+        program.hand?.onSmallWindow(isOn)
     }
 
     override fun onStop() {

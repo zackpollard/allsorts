@@ -20,6 +20,7 @@ import 'android_device.dart';
 import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
+import 'android_small_window.dart';
 
 class AndroidPlatform implements ClientPlatform {
   AndroidPlatform._(
@@ -124,7 +125,7 @@ class AndroidPlatform implements ClientPlatform {
   ScreenCare? get screenCare => _hand?.screenCare;
 
   @override
-  SmallWindow? get smallWindow => null;
+  late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? AndroidSmallWindow() : null;
 
   @override
   AppMenus? get menus => null;

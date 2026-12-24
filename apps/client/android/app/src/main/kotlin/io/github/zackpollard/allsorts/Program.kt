@@ -33,7 +33,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
     private val installer = Installer(app, front, messenger)
 
     /** Null on a TV. */
-    val hand = if (isInHand) Hand(app, front, messenger) else null
+    val hand = if (isInHand) Hand(app, front, picture, messenger) else null
 
     init {
         Device(app, front, isComingBack).answerOn(messenger)

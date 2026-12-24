@@ -329,6 +329,7 @@ It is the same file as for TVs. The host finds out once, before Dart begins, wha
 - **Leaving.** On a TV the program ends together with its page, as it always did. On a phone it does so only when somebody has put the app away. When Android takes the page for want of room, the next one shows what the last one did.
 - **What Android draws along the edges is above the app**, with light signs whatever the phone is set to, since the app is always dark. Until Android 9 the buttons of the system get a shade of ours, and later ones have their own. The start screen of Android 12 and newer takes its colour from the theme and shows the icon, so it needs nothing.
 - **The screen of a phone is as quick as it can be**, because some makers give an app 60 pictures a second until it asks for more. While a video plays, the system knows its rate, and changes to it only where nobody sees that.
+- **A video goes on in a small window** when somebody leaves the app, once the player has offered its picture (`SmallWindow.kt`). From Android 12 on the system does that by itself, and lets the window grow out of the place the picture has. Devices with little memory have no such window.
 - **Brightness** is in steps that look alike: half as bright for the eye is a quarter of the light. It goes with the window, so no other app ever has it. Where the device has sound that no app may change, the volume is not offered.
 - **From Android 16 on nothing turns an app on a large screen**, and in a window no version does. `ScreenCare.canTurn` says so before a page offers it.
 

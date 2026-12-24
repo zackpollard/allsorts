@@ -1,6 +1,7 @@
 package io.github.zackpollard.allsorts
 
 import android.app.Activity
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -26,6 +27,12 @@ class Picture {
     private val hide = Runnable { view?.visibility = View.GONE }
     private var view: SurfaceView? = null
     private var hole: FrameLayout.LayoutParams? = null
+
+    /** Where it is in the window, which can be beyond its edges. */
+    val bounds get() = hole?.run { Rect(leftMargin, topMargin, leftMargin + width, topMargin + height) }
+
+    /** Hears whenever that is somewhere else. */
+    var onPlace: () -> Unit = {}
 
     /** Hears of each new surface, and with null before it goes. Nothing may draw on that one once this returns. */
     var onSurface: (Surface?) -> Unit = {}
@@ -79,5 +86,6 @@ class Picture {
             topMargin = top
         }
         view?.layoutParams = hole
+        onPlace()
     }
 }

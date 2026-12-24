@@ -36,6 +36,7 @@
             android:launchMode="singleTask"
             android:taskAffinity=""
             android:configChanges="allKnown"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

@@ -29,6 +29,7 @@ void main() {
       'data': '${home.path}/no_backup',
       'cache': '${home.path}/cache',
       'hasYouTube': true,
+      'hasSmallWindow': true,
       'isComingBack': false,
     };
     messenger.setMockMethodCallHandler(channel, (call) async {

@@ -1,12 +1,14 @@
 package io.github.zackpollard.allsorts
 
+import android.app.Activity
 import android.content.Context
 import io.flutter.plugin.common.BinaryMessenger
 
 /** What there is only on a device that people hold. A TV is not even asked for it. */
-class Hand(app: Context, private val front: Front, messenger: BinaryMessenger) {
+class Hand(app: Context, private val front: Front, picture: Picture, messenger: BinaryMessenger) {
     private val surroundings = Surroundings(app, front, messenger)
     private val screen = ScreenCare(app, front, messenger)
+    private val smallWindow = if (hasSmallWindow(app)) SmallWindow(front, picture, messenger) else null
 
     /** A page has come or gone. */
     fun onPage() = surroundings.tell()
@@ -19,6 +21,10 @@ class Hand(app: Context, private val front: Front, messenger: BinaryMessenger) {
 
     /** Below Android 11, Flutter has just put the bars back to how it knows them. */
     fun onResume() = front.renew()
+
+    fun onLeaving(page: Activity) = smallWindow?.onLeaving(page)
+
+    fun onSmallWindow(isOn: Boolean) = smallWindow?.onChange(isOn)
 
     fun close() = surroundings.close()
 }
