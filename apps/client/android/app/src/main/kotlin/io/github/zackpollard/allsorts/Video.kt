@@ -418,7 +418,7 @@ class Video(
         }
     }
 
-    override fun onPlayerError(error: PlaybackException) = fail(describe(error), isRefusal(error.errorCode))
+    override fun onPlayerError(error: PlaybackException) = fail(describe(error), isRefusal(error.errorCode, error.causes))
 
     override fun onDroppedVideoFrames(time: AnalyticsListener.EventTime, count: Int, over: Long) {
         dropped += count

@@ -1,6 +1,8 @@
 package io.github.zackpollard.allsorts
 
+import android.media.MediaCodec
 import androidx.media3.common.PlaybackException
+import java.io.IOException
 
 /** How much of the device, and of what Android allows one app, may be taken by video that waits to be decoded. */
 private const val DEVICE_SHARE = 24
@@ -15,6 +17,9 @@ private val REFUSALS = setOf(
     PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
 )
+
+private val TAKEN =
+    setOf(MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE, MediaCodec.CodecException.ERROR_RECLAIMED)
 
 /** By itself Media3 takes 140 MB. A TV with 1 GB closes apps that have more than twice that in all. */
 fun chooseBufferBytes(device: Long, app: Long) =
@@ -31,8 +36,16 @@ fun findLoss(picture: Part, sound: Part, isPictureExpected: Boolean) = when {
     else -> null
 }
 
-fun isRefusal(errorCode: Int) = errorCode in REFUSALS
+/** Whether it changes nothing to try the file again, going by where Media3 gave up and what it says was the matter. */
+fun isRefusal(errorCode: Int, causes: List<Throwable>) = errorCode in REFUSALS &&
+    !(errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED && causes.any(::isDecoderTaken))
 
-fun describe(error: PlaybackException) = generateSequence<Throwable>(error) { it.cause }
+/** Another app may have it, or the last film may not have let go of it yet. Android says so in either of these ways. */
+private fun isDecoderTaken(fault: Throwable) =
+    fault is IOException || (fault is MediaCodec.CodecException && (fault.isTransient || fault.errorCode in TAKEN))
+
+val PlaybackException.causes get() = generateSequence<Throwable>(this) { it.cause }.toList()
+
+fun describe(error: PlaybackException) = error.causes
     .mapNotNull { it.message }
     .fold(error.errorCodeName) { all, message -> "$all: $message" }
