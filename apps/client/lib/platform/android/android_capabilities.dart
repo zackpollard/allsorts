@@ -106,13 +106,13 @@ const _levels = {
 
 /// What carries a picture for screens of each kind, whatever else is in there. A second layer of Dolby Vision is not among it:
 /// Media3 finds no decoder for a video with two, and plays the sound of it only.
-const _hdr10 = [
-  VideoRangeType.hdr10,
-  VideoRangeType.hdr10Plus,
-  VideoRangeType.doviWithHDR10,
-  VideoRangeType.doviWithHDR10Plus,
-];
-const _hlg = [VideoRangeType.hlg, VideoRangeType.doviWithHLG];
+const _hdr10 = [VideoRangeType.hdr10, VideoRangeType.hdr10Plus];
+const _hlg = [VideoRangeType.hlg];
+
+/// The same with Dolby Vision, for as long as the file is left as it is. Media3 only goes by the list of a repackaged one to
+/// know that it is in there, and nobody has seen that work yet. So the server takes it out.
+const _dolbyVisionOnHdr10 = [VideoRangeType.doviWithHDR10, VideoRangeType.doviWithHDR10Plus];
+const _dolbyVisionOnHlg = [VideoRangeType.doviWithHLG];
 
 /// The number that Android has for the Dolby Vision that carries no other picture.
 const _dolbyVisionAlone = 0x20;
@@ -241,6 +241,12 @@ VideoSupport? _describeVideo(
       if (isDeep) ...[
         if (screen.contains(VideoRangeType.hdr10)) ..._hdr10,
         if (screen.contains(VideoRangeType.hlg)) ..._hlg,
+      ],
+    ],
+    rangesInFiles: [
+      if (isDeep) ...[
+        if (screen.contains(VideoRangeType.hdr10)) ..._dolbyVisionOnHdr10,
+        if (screen.contains(VideoRangeType.hlg)) ..._dolbyVisionOnHlg,
         if (screen.isNotEmpty) VideoRangeType.doviWithSDR,
         if (codec == 'hevc' && isDolbyVisionShown) VideoRangeType.dovi,
       ],

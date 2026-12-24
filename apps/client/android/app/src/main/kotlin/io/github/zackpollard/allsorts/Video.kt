@@ -379,7 +379,8 @@ class Video(
             return fail("No picture came out of ${failed ?: "the decoder"}", isRefusal = true)
         }
 
-        if (pictures == 0 && counts.queuedInputBufferCount >= FED) {
+        // A file that somebody has packed anew can be the reason itself.
+        if (!isList && pictures == 0 && counts.queuedInputBufferCount >= FED) {
             choice.remember(failed)
         }
 

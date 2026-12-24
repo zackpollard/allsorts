@@ -75,18 +75,14 @@ void main() {
 
       expect((hevc.maxWidth, hevc.maxHeight, hevc.maxBitDepth, hevc.maxLevel), (4096, 2160, 10, 183));
       expect(hevc.profiles, unorderedEquals(['Main', 'Main 10']));
-      expect(
-        hevc.ranges,
-        containsAll([
-          VideoRangeType.sdr,
-          _hdr10,
-          _hlg,
-          _dolbyVision,
-          VideoRangeType.doviWithHDR10,
-          VideoRangeType.doviWithHLG,
-        ]),
-      );
+      expect(hevc.ranges, unorderedEquals([VideoRangeType.sdr, _hdr10, VideoRangeType.hdr10Plus, _hlg]));
       expect(readCapabilities(_newPhilips()).hdr, [_dolbyVision, _hdr10, _hlg]);
+    });
+
+    test('gets Dolby Vision as long as nobody packs it anew, as only the file says that it is one', () {
+      final hevc = videoOf(_newPhilips(), 'hevc')!;
+
+      expect(hevc.rangesInFiles, containsAll([_dolbyVision, VideoRangeType.doviWithHDR10, VideoRangeType.doviWithHLG]));
     });
 
     test('gets no second layer of Dolby Vision, of which Media3 plays only the sound', () {
@@ -99,21 +95,24 @@ void main() {
     test('gets no Dolby Vision in AV1 that has no other picture inside', () {
       final av1 = videoOf(_newPhilips(), 'av1')!;
 
-      expect(av1.ranges, allOf(contains(VideoRangeType.doviWithHDR10), isNot(contains(_dolbyVision))));
+      expect(av1.rangesInFiles, allOf(contains(VideoRangeType.doviWithHDR10), isNot(contains(_dolbyVision))));
     });
 
     test('has the server convert Dolby Vision alone where nothing decodes it', () {
       final facts = _newPhilips();
       (facts['video']! as List<Object?>).removeWhere((decoder) => decoder.toString().contains('[32, 256]'));
 
-      expect(videoOf(facts, 'hevc')!.ranges, isNot(contains(_dolbyVision)));
+      expect(videoOf(facts, 'hevc')!.rangesInFiles, isNot(contains(_dolbyVision)));
     });
   });
 
   test('a screen without HDR gets nothing but ordinary colours, so that the server converts the rest', () {
     final sut = readCapabilities({..._newPhilips(), 'hdr': <String>[]});
 
-    expect({for (final support in sut.video) ...support.ranges}, {VideoRangeType.sdr});
+    expect(
+      {for (final support in sut.video) ...support.ranges.followedBy(support.rangesInFiles)},
+      {VideoRangeType.sdr},
+    );
     expect(sut.hdr, isEmpty);
     expect(videoOf({..._newPhilips(), 'hdr': <String>[]}, 'hevc')!.maxBitDepth, 10);
   });
