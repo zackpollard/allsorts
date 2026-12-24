@@ -209,6 +209,16 @@ void main() {
       expect(ctx.player.isIdle, isFalse);
     });
 
+    _check('says nothing to the server about one that nobody followed', (ctx) async {
+      ctx.server.answers['POST /Sessions/s1/Playing'] = 403;
+      await ctx.player.play(BaseItemDto(ctx.server.answers['GET /Items/e1']! as Map<String, Object?>));
+      await ctx.time.settle();
+
+      await ctx.choose();
+
+      expect(ctx.subscriptions, isEmpty);
+    });
+
     _check('starts a channel there where it is now, however long it was on here', (ctx) async {
       const sources = [
         {'Id': 'e1', 'Container': 'mkv', 'IsInfiniteStream': true, 'SupportsDirectPlay': true},

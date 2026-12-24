@@ -157,10 +157,18 @@ void main() {
     'the panel with the arrows of another device',
     atHome,
     (ctx) async {
+      final session = SessionInfoDto(const {'Id': 's2', 'DeviceName': 'Television in the living room'});
       final device = RemotePlayer(
-        client: ctx.session.client,
+        link: ServerLink(
+          client: ctx.session.client,
+          events: ctx.session.events,
+          userId: ctx.session.account.userId,
+          session: session,
+          steady: () => Duration.zero,
+          logger: ctx.logger,
+        ),
         library: ctx.session.library,
-        session: SessionInfoDto(const {'Id': 's2', 'DeviceName': 'Television in the living room'}),
+        session: session,
         steady: () => Duration.zero,
         logger: ctx.logger,
         onStarted: () {},

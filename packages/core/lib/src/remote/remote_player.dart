@@ -13,15 +13,7 @@ import '../playback/playback_director.dart';
 import '../playback/player.dart';
 import '../ports.dart';
 import 'remote_commands.dart';
-
-enum RemotePlayerProblem {
-  /// The person signed in there may not play it, or may not be controlled from here.
-  notAllowed,
-
-  /// The device is no longer connected to the server.
-  gone,
-  failed,
-}
+import 'remote_link.dart';
 
 /// What another device plays, as far as that is known.
 class RemoteQueue {
@@ -45,7 +37,7 @@ class _Wish {
 /// so that a button does not seem to do nothing.
 class RemotePlayer implements PlaybackDirector {
   RemotePlayer({
-    required JellyfinClient client,
+    required RemoteLink link,
     required Library library,
     required SessionInfoDto session,
     required Duration Function() steady,
@@ -53,7 +45,7 @@ class RemotePlayer implements PlaybackDirector {
     required void Function() onStarted,
     required void Function(RemotePlayerProblem problem) onProblem,
   }) : session = Observable(session),
-       _client = client,
+       _link = link,
        _library = library,
        _steady = steady,
        _logger = logger,
@@ -78,14 +70,14 @@ class RemotePlayer implements PlaybackDirector {
     Place.settings: GeneralCommandType.goToSettings,
   };
 
-  final JellyfinClient _client;
+  final RemoteLink _link;
   final Library _library;
   final Duration Function() _steady;
   final Logger _logger;
   final void Function() _onStarted;
   final void Function(RemotePlayerProblem problem) _onProblem;
 
-  /// What the server knows about the device, with the latest wishes filled in.
+  /// What is known about the device, with the latest wishes filled in.
   final Observable<SessionInfoDto> session;
   final queue = Observable(const RemoteQueue());
 
@@ -145,14 +137,8 @@ class RemotePlayer implements PlaybackDirector {
 
   List<MediaStream> _streams(MediaStreamType type) => [...?item?.mediaStreams.where((stream) => stream.type == type)];
 
-  /// This device in a list of all of them. It gets another ID when its app starts anew.
-  SessionInfoDto? findIn(List<SessionInfoDto> sessions) {
-    final own = session.value;
-    bool isSame(SessionInfoDto other) =>
-        other.deviceId == own.deviceId && other.client == own.client && other.userId == own.userId;
-    final reachable = sessions.where((other) => other.supportsRemoteControl ?? false);
-    return reachable.where((other) => other.id == own.id).firstOrNull ?? reachable.where(isSame).firstOrNull;
-  }
+  /// Hears from now on what the device does.
+  void follow() => _link.follow(onTold: receive, onProblem: _onProblem);
 
   void receive(SessionInfoDto fresh) {
     _told = fresh;
@@ -183,6 +169,7 @@ class RemotePlayer implements PlaybackDirector {
 
   /// Nobody watches this any more.
   void close() {
+    _link.close();
     _gap?.cancel();
     _silence?.cancel();
   }
@@ -253,18 +240,7 @@ class RemotePlayer implements PlaybackDirector {
             0,
           )
         : takeAround(items, start, limit: remoteQueueLimit);
-    final isTaken = await _ask(
-      (api, id) => api.play(
-        sessionId: id,
-        playCommand: PlayCommand.playNow,
-        itemIds: [for (final item in part) item.id!],
-        startIndex: index,
-        startPositionTicks: from.inTicks,
-        mediaSourceId: tracks.sourceId,
-        audioStreamIndex: tracks.audioIndex,
-        subtitleStreamIndex: tracks.subtitleIndex,
-      ),
-    );
+    final isTaken = await _ask(() => _link.play(part, start: index, from: from, tracks: tracks));
     if (isTaken) {
       _sent = part;
       _showStart(part[index], from);
@@ -323,10 +299,7 @@ class RemotePlayer implements PlaybackDirector {
     _put(last.isNegative ? Duration.zero : last);
     _seekUntil = _steady() + remoteAnswerLimit;
     _awaitWord(remoteSilenceLimit);
-    return _ask(
-      (api, id) =>
-          api.sendPlaystateCommand(sessionId: id, command: PlaystateCommand.seek, seekPositionTicks: _place.inTicks),
-    );
+    return _ask(() => _link.seekTo(_place));
   }
 
   Future<void> seekBy(Duration offset) => seekTo(position + offset);
@@ -393,13 +366,7 @@ class RemotePlayer implements PlaybackDirector {
     }
 
     final part = [...items.take(remoteQueueLimit)];
-    final isTaken = await _ask(
-      (api, id) => api.play(
-        sessionId: id,
-        playCommand: isNext ? PlayCommand.playNext : PlayCommand.playLast,
-        itemIds: [for (final item in part) item.id!],
-      ),
-    );
+    final isTaken = await _ask(() => _link.add(part, isNext: isNext));
     if (isTaken && _sent.isNotEmpty) {
       _sent = [..._sent]..insertAll(isNext ? queue.value.index + 1 : _sent.length, part);
       _followQueue();
@@ -426,39 +393,26 @@ class RemotePlayer implements PlaybackDirector {
   Future<void> _control(PlaystateCommand command, {Map<String, Object> expect = const {}}) {
     _start = null;
     _expect(expect);
-    return _ask((api, id) => api.sendPlaystateCommand(sessionId: id, command: command));
+    return _ask(() => _link.control(command));
   }
 
-  /// The server takes arguments only as texts.
   Future<void> _obey(
     GeneralCommandType command, {
     Map<String, Object> arguments = const {},
     Map<String, Object> expect = const {},
   }) {
     _expect(expect);
-    return _ask(
-      (api, id) => api.sendFullGeneralCommand(
-        sessionId: id,
-        body: GeneralCommand.of(
-          name: command,
-          arguments: {for (final MapEntry(:key, :value) in arguments.entries) key: '$value'},
-        ),
-      ),
-    );
+    return _ask(() => _link.obey(command, arguments));
   }
 
-  Future<bool> _ask(Future<void> Function(SessionApi api, String id) request) async {
+  Future<bool> _ask(Future<void> Function() request) async {
     try {
-      await request(_client.session, session.value.id!);
+      await request();
       return true;
-    } on Exception catch (error) {
+    } on RemoteLinkFailed catch (error) {
       _logger.debug('The other device was not told: $error');
       _revert();
-      _onProblem(switch (error) {
-        RequestRejected(statusCode: 404) => RemotePlayerProblem.gone,
-        RequestRejected(statusCode: 400 || 401 || 403) => RemotePlayerProblem.notAllowed,
-        _ => RemotePlayerProblem.failed,
-      });
+      _onProblem(error.problem);
       return false;
     }
   }

@@ -10,7 +10,9 @@ import '../playback/queue_player.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 import '../sync_play/sync_play.dart';
+import 'remote_link.dart';
 import 'remote_player.dart';
+import 'server_link.dart';
 
 class RemoteDeviceNotice {
   const RemoteDeviceNotice(this.problem, {required this.name});
@@ -41,9 +43,6 @@ class RemoteDevices {
        _steady = steady,
        _logger = logger;
 
-  /// The server sends at once what is new, but not more than once a second.
-  static const _messageTimes = '0,1000';
-
   final JellyfinClient _client;
   final ServerEvents _events;
   final QueuePlayer _player;
@@ -58,12 +57,6 @@ class RemoteDevices {
   final _notices = StreamController<RemoteDeviceNotice>.broadcast(sync: true);
   final _started = StreamController<void>.broadcast(sync: true);
   List<void Function()> _stops = const [];
-  Timer? _looks;
-
-  /// Whether the server tells about the device by itself, which it does only for one's own.
-  bool _isTold = false;
-  bool _isLooking = false;
-  Duration? _missingSince;
   int _choices = 0;
 
   Stream<RemoteDeviceNotice> get notices => _notices.stream;
@@ -72,18 +65,9 @@ class RemoteDevices {
   Stream<void> get started => _started.stream;
 
   void start() {
-    final sessions = _events.on(SessionMessageType.sessions).listen(_onSessions);
     // Whoever sends something here wants it to play here. Two devices could pass it back and forth for ever.
     final plays = _events.all.where(_isPlay).listen((_) => release());
-    _stops = [
-      () => unawaited(sessions.cancel()),
-      () => unawaited(plays.cancel()),
-      _events.isConnected.listen((isConnected) {
-        _isTold = false;
-        isConnected && current.value != null ? _listen() : null;
-      }),
-      _syncPlay.group.listen((group) => group == null ? null : release()),
-    ];
+    _stops = [() => unawaited(plays.cancel()), _syncPlay.group.listen((group) => group == null ? null : release())];
   }
 
   static bool _isPlay(ServerEvent event) =>
@@ -122,7 +106,14 @@ class RemoteDevices {
     _drop();
     late final RemotePlayer remote;
     remote = RemotePlayer(
-      client: _client,
+      link: ServerLink(
+        client: _client,
+        events: _events,
+        userId: _userId,
+        session: device,
+        steady: _steady,
+        logger: _logger,
+      ),
       library: _library,
       session: device,
       steady: _steady,
@@ -131,16 +122,11 @@ class RemoteDevices {
       onProblem: (problem) => _onProblem(remote, problem),
     );
     final isHandedOver = !_player.isIdle;
-    if (isHandedOver) {
-      if (!await _handOver(remote) || choice != _choices) {
-        return false;
-      }
-
-      await _player.stop();
-      if (choice != _choices) {
-        return false;
-      }
+    if (isHandedOver && !await _handOver(remote, choice)) {
+      remote.close();
+      return false;
     }
+
     _follow(remote);
     if (isHandedOver) {
       _started.add(null);
@@ -148,10 +134,11 @@ class RemoteDevices {
     return true;
   }
 
-  Future<bool> _handOver(RemotePlayer remote) {
+  /// Returns whether what plays here goes on there now, and [choice] is still the last one.
+  Future<bool> _handOver(RemotePlayer remote, int choice) async {
     final queue = _player.queue.state.value;
     final PlaybackState(:source, :audioIndex, :subtitleIndex, :isLive) = _player.playback.state.value;
-    return remote.play(
+    final isTaken = await remote.play(
       [for (final entry in queue.entries) entry.item],
       start: queue.index,
       // On a channel that is the time since it was turned on here.
@@ -162,15 +149,18 @@ class RemoteDevices {
         subtitleIndex: source == null ? null : subtitleIndex ?? noSubtitles,
       ),
     );
+    if (!isTaken || choice != _choices) {
+      return false;
+    }
+
+    await _player.stop();
+    return choice == _choices;
   }
 
   void _follow(RemotePlayer remote) {
     current.value = remote;
     _player.director = remote;
-    _missingSince = null;
-    _isTold = false;
-    _listen();
-    _looks = Timer.periodic(remoteLookInterval, (_) => _isTold ? null : unawaited(_look()));
+    remote.follow();
   }
 
   /// Everything plays here again. What plays there goes on.
@@ -185,9 +175,7 @@ class RemoteDevices {
       return;
     }
 
-    _looks?.cancel();
     remote.close();
-    _events.send(SessionMessageType.sessionsStop);
     current.value = null;
     if (_player.director == remote) {
       _player.director = null;
@@ -215,52 +203,6 @@ class RemoteDevices {
     await (queue.items.length == 1
         ? _player.play(queue.items.single, from: position, tracks: tracks)
         : _player.playAll(queue.items, start: queue.index, from: position, tracks: tracks));
-  }
-
-  void _listen() => _events.send(SessionMessageType.sessionsStart, _messageTimes);
-
-  void _onSessions(ServerEvent event) {
-    final data = event.data;
-    if (data is List<Object?>) {
-      _isTold = _receive([for (final session in data.whereType<Map<String, Object?>>()) SessionInfoDto(session)]);
-    }
-  }
-
-  bool _receive(List<SessionInfoDto> sessions) {
-    final remote = current.value;
-    final found = remote?.findIn(sessions);
-    if (found == null) {
-      return false;
-    }
-
-    _missingSince = null;
-    remote!.receive(found);
-    return true;
-  }
-
-  /// Asks after a device that the server does not tell about.
-  Future<void> _look() async {
-    final remote = current.value;
-    if (_isLooking || remote == null) {
-      return;
-    }
-
-    _isLooking = true;
-    try {
-      final sessions = await _client.session.getSessions(controllableByUserId: _userId);
-      if (remote != current.value || _receive(sessions)) {
-        return;
-      }
-
-      final since = _missingSince ??= _steady();
-      if (_steady() - since >= remoteAbsenceLimit) {
-        _lose(remote);
-      }
-    } on Exception catch (error) {
-      _logger.debug('Could not ask after the other device: $error');
-    } finally {
-      _isLooking = false;
-    }
   }
 
   void _onProblem(RemotePlayer remote, RemotePlayerProblem problem) =>
