@@ -150,6 +150,21 @@ void main() {
       });
     }
 
+    // It only lists the pieces as they are where it knows at which pictures a video can be cut.
+    for (final piece in [1, 3, 5]) {
+      test('in piece $piece all of it comes, also in more pieces than the server has listed', () async {
+        source
+          ..film = film = FakeFilm(laterLength: 960)
+          ..breakAt = (piece: piece, after: 700);
+        final sut = newFetcher();
+        await want(sut, [order()]);
+        source.breakAt = null;
+        await time.run(sut.retry);
+        await untilItRests();
+        expectFilm();
+      });
+    }
+
     test('it goes on after the app was ended, and ends what the server was doing then', () async {
       source
         ..breakAt = (piece: 3, after: 1000)

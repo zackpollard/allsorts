@@ -219,8 +219,9 @@ class PlainFetcher implements Fetcher {
     // How many pieces before the likely one it looks for the place to go on from. Null while it just goes on.
     var back = made.isEmpty ? null : 0;
     var next = back == null ? 0 : list.findBefore(made.endsAt);
+    var first = next;
     var searches = 0;
-    while (next < list.count && !made.isOver && made.endsAt < list.length - unseenEnd) {
+    while (list.mayHave(next, first: first) && !made.isOver && made.endsAt < list.length - unseenEnd) {
       file
         ..received = made.size
         ..total = _estimate(file.order, made, list);
@@ -244,7 +245,7 @@ class PlainFetcher implements Fetcher {
         case PieceUse.next:
           (back, searches) = (null, 0);
           next++;
-        case PieceUse.known:
+        case PieceUse.known when next < list.count || searches++ < pieceSearchLimit:
           next++;
         case PieceUse.apart when searches++ < pieceSearchLimit:
           back = switch (back) {
@@ -255,7 +256,7 @@ class PlainFetcher implements Fetcher {
           // Among those of the last one the server would not know which are finished.
           list = await _convert(file);
           await made.noteConversion(file.conversion!);
-          next = list.findBefore(made.endsAt, back: back);
+          first = next = list.findBefore(made.endsAt, back: back);
         case _:
           throw const ServerUnreachable('No piece goes on where the last one ended');
       }

@@ -31,9 +31,20 @@ class PieceList {
 
   Duration get length => _pieces.last.end;
 
-  Uri operator [](int index) => _pieces[index].uri;
+  /// Those behind the list are called like those in it.
+  Uri operator [](int index) {
+    final last = _pieces.last.uri;
+    return index < count ? _pieces[index].uri : last.replace(path: last.path.replaceFirst(_number, '$index'));
+  }
 
-  Duration startOf(int index) => _pieces[index].start;
+  static final _number = RegExp(r'\d+(?=\.\w+$)');
+
+  /// When the server begins that is asked for this one first. That is never behind the list.
+  Duration startOf(int index) => _pieces[min(index, count - 1)].start;
+
+  /// Whether there can be one at [index] when the server began at [first]. Only from the start on it needs no more of them
+  /// than it has listed.
+  bool mayHave(int index, {required int first}) => index < count || first > 0;
 
   /// The piece with the last bit before [moment], or [back] pieces before that one.
   int findBefore(Duration moment, {int back = 0}) {

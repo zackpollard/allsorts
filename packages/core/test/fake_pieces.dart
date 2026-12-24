@@ -30,6 +30,7 @@ class FakeFilm {
     this.findSoundLag,
     this.findEarly,
     this.isRandom = false,
+    this.laterLength = pieceLength,
     int seed = 1,
   }) : _seed = seed;
 
@@ -65,6 +66,9 @@ class FakeFilm {
   int _runs = 0;
   final int _seed;
 
+  /// How long its pieces are once the server has begun anew, whatever it lists. It cuts at any key picture then.
+  final int laterLength;
+
   static const pieceLength = 3000;
   static const _pictureLength = 40;
   static const _bitLength = 20;
@@ -85,8 +89,11 @@ class FakeFilm {
     return from * pieceLength <= latest ? from * pieceLength : latest ~/ grid * grid;
   }
 
+  int _startOf(int index, {required int from}) =>
+      _beginOf(from) + (index - from) * (from == 0 ? pieceLength : laterLength);
+
   /// Whether there is anything at [index] when the server began at [from].
-  bool hasPiece(int index, {required int from}) => _beginOf(from) + (index - from) * pieceLength < length;
+  bool hasPiece(int index, {required int from}) => _startOf(index, from: from) < length;
 
   int _lengthOf(int track) => track == _video ? _pictureLength : _bitLength;
 
@@ -97,7 +104,8 @@ class FakeFilm {
     ]);
   }
 
-  bool _isKey(int track, int index) => track == _audio || index % (pieceLength ~/ _pictureLength) == 0;
+  bool _isKey(int track, int index) =>
+      track == _audio || index % (laterLength < pieceLength ? 3 : pieceLength ~/ _pictureLength) == 0;
 
   /// Each third picture is shown after the two that come behind it, which are made from it.
   int _shiftOf(int track, int index) => track == _video && index % 3 == 0 ? 3 * _pictureLength : 0;
@@ -197,8 +205,8 @@ class FakeFilm {
     final isFirst = index == from;
     _runs += isFirst ? 1 : 0;
     final isLate = isFirst && index > 0;
-    final start = _beginOf(from) + (index - from) * pieceLength;
-    final end = min(length, start + pieceLength);
+    final start = _startOf(index, from: from);
+    final end = min(length, _startOf(index + 1, from: from));
     final soundLag = findSoundLag?.call(from) ?? 0;
     final runs = [
       if (isSong)

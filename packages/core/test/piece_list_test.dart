@@ -23,6 +23,15 @@ void main() {
     expect(sut[1], Uri.parse('http://server/Videos/1/hls1/main/1.mp4?a=b'));
   });
 
+  test('goes on behind its last piece once the server has begun anew', () {
+    final sut = newList([6, 4, 5]);
+    expect(sut.mayHave(2, first: 0), isTrue);
+    expect(sut.mayHave(3, first: 0), isFalse);
+    expect(sut.mayHave(3, first: 1), isTrue);
+    expect(sut[13], Uri.parse('http://server/Videos/1/hls1/main/13.mp4?a=b'));
+    expect(sut.startOf(13), const Duration(seconds: 10));
+  });
+
   for (final (what, text) in [
     ('nothing', ''),
     ('words', 'Error processing request.'),
