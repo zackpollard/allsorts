@@ -44,6 +44,9 @@ class VideoServer {
   /// How many pieces there are by now of the video that is still being made.
   int pieces = 3;
 
+  /// Whether it has nothing any more for whoever asks from now on.
+  bool isEmpty = false;
+
   Uri find(String name) => Uri(scheme: scheme, host: _server.address.host, port: _server.port, path: name);
 
   Future<void> close() => _server.close(force: true);
@@ -57,7 +60,7 @@ class VideoServer {
       return;
     }
 
-    if (!file.existsSync()) {
+    if (isEmpty || !file.existsSync()) {
       return _refuse(request);
     }
 

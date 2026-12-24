@@ -1560,7 +1560,8 @@ class Playback {
         return;
       }
 
-      if (volume.value.factor * _loudness < 1) {
+      // A song that began by itself has the volume that was right when it was named.
+      if (isGapless || volume.value.factor * _loudness < 1) {
         await _applyVolume();
       }
       final needsTrack = _hasAllTracks && state.value.audioStreams.length > 1;

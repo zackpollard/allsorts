@@ -107,6 +107,12 @@ final class Video {
   func expect(_ address: URL?, volume: Float) {
     guard let queue = player as? AVQueuePlayer else { return }
 
+    if let next, next.address == address {
+      // What has been fetched of it by now is still good.
+      self.next?.volume = volume
+      return
+    }
+
     if let next {
       queue.remove(next.item)
     }

@@ -1587,11 +1587,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The picture turns together with the device, and keeps its shape.
 - A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
 - One song of an album goes over into the next without a gap, unless the server has to convert it.
-- What someone does in the last seconds of a song counts for the next one as well, also when that has begun by then, such as a pause.
+- What someone does in the last seconds of a song counts for the next one as well, also when that has begun by then: a pause or another volume.
 - What plays next begins without the pages of the app ever standing still, also when the server does not answer.
 - A video whose length nobody knows, such as one that a browser recorded, plays from its beginning.
 
-**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Play a video that `ffmpeg -i <film> -live 1 -f webm pipe:1 > <file>` made. Play an album whose songs run into each other. Pause it just as one of them begins.
+**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Play a video that `ffmpeg -i <film> -live 1 -f webm pipe:1 > <file>` made. Play an album whose songs run into each other. Pause it just as one of them begins. Mute a song from another device for its last 20 seconds and unmute it 5 seconds before its end: the next one can be heard.
 
 ### IOS-11: what the device can play
 

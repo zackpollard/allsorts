@@ -109,11 +109,14 @@ Future<void> _try() async {
       const song = 'song.flac';
 
       /// Plays a song to its end, where the next one begins by itself.
-      Future<void> goOver() async {
+      Future<void> goOver({void Function()? beforeEnd}) async {
         final session = await open(song, hasPicture: false);
         sut.expect((uri: server.find(song), volume: 1));
         await session.play();
-        await session.events.first;
+        final end = session.events.first;
+        await Future<void>.delayed(const Duration(milliseconds: 1800));
+        beforeEnd?.call();
+        await end;
         await session.close();
       }
 
@@ -125,6 +128,17 @@ Future<void> _try() async {
 
       test('leaves no gap, however long the app takes to open it', () async {
         await goOver();
+
+        expect((await openLate()).inMilliseconds, inInclusiveRange(400, 800));
+      });
+
+      test('keeps what it has of that one when it is only to be louder or quieter', () async {
+        await goOver(
+          beforeEnd: () {
+            server.isEmpty = true;
+            sut.expect((uri: server.find(song), volume: 0.5));
+          },
+        );
 
         expect((await openLate()).inMilliseconds, inInclusiveRange(400, 800));
       });

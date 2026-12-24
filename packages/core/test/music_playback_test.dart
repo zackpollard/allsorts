@@ -186,6 +186,30 @@ void main() {
       expect(expected(), ['s2', 's3']);
     });
 
+    test('hears of the same song again when it will be louder', () async {
+      ctx
+        ..addSong(newSong(2, extra: {'NormalizationGain': -6}))
+        ..player.toggleMute();
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      ctx.player.toggleMute();
+      await ctx.goTo(_length - const Duration(seconds: 9));
+      ctx.person.loudness.value = Loudness.off;
+      await ctx.goTo(_length - const Duration(seconds: 8));
+
+      expect(expected(), ['s2', 's2', 's2']);
+      expect(ctx.device.expected.map((song) => song!.volume), [0, closeTo(0.5, 0.01), 1]);
+      expect(ctx.server.to('/Items/s2/PlaybackInfo'), hasLength(1));
+    });
+
+    test('is told how loud a song is that goes on by itself, also at full volume', () async {
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      await ctx.finishSong();
+
+      expect(ctx.device.current.log, ['prepare', 'volume 1.00', 'play']);
+    });
+
     test('is told to pause when someone paused before the next song was open', () async {
       await ctx.goTo(_length - const Duration(seconds: 10));
       ctx.device.onOpen = (_) => ctx.player.togglePause();

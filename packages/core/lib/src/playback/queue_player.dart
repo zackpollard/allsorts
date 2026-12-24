@@ -213,8 +213,8 @@ class QueuePlayer {
   bool _isMusicCut = false;
   int _brokenSongs = 0;
 
-  /// The song that the player goes on with by itself.
-  QueueEntry? _expected;
+  /// The song that the player goes on with by itself, and what its volume was worked out from.
+  ({QueueEntry entry, double volume, Loudness loudness})? _expected;
 
   bool get isIdle => state.value.phase == QueuePhase.idle;
 
@@ -958,15 +958,18 @@ class QueuePlayer {
     final isDue =
         playback.isGapless &&
         _isHeard &&
-        next?.item.type == BaseItemKind.audio &&
+        next != null &&
+        next.item.type == BaseItemKind.audio &&
         director == null &&
         !_isStoppingAfterThis &&
         phase == PlaybackPhase.playing &&
         duration - playback.position.value <= songLookahead;
-    final expected = isDue ? next : null;
+    final expected = isDue
+        ? (entry: next, volume: playback.volume.value.factor, loudness: _person.loudness.value)
+        : null;
     if (expected != _expected) {
       _expected = expected;
-      unawaited(_expect(expected?.item));
+      unawaited(_expect(expected?.entry.item));
     }
   }
 
@@ -978,7 +981,7 @@ class QueuePlayer {
     try {
       final found = await _titles.ask(_describe(song.id!), () => _library.getItem(song.id!));
       final limit = await _getLimit(found);
-      if (_expected?.item == song) {
+      if (_expected?.entry.item == song) {
         await playback.expect(
           found,
           tracks: _findTracks(found, picked: const TrackChoice(), previous: playback.state.value),

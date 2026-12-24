@@ -171,8 +171,8 @@ abstract interface class VideoPlayer {
   void setPictureShape(PictureShape shape);
 
   /// The [next] song begins by itself at the very end of the one that is open now, and goes on when it is opened soon
-  /// after. Null takes that back, also once it has begun, as long as nobody has opened it.
-  /// Only asked of players that are [PlaybackCapabilities.isGapless].
+  /// after. Null takes that back, also once it has begun, as long as nobody has opened it. Naming the same one again only
+  /// changes its volume. Only asked of players that are [PlaybackCapabilities.isGapless].
   void expect(NextSong? next);
 
   /// Nothing follows for now, so the screen may go back to how it was before the first video. Between two of them this is
