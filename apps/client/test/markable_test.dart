@@ -5,6 +5,7 @@ import 'package:client/components/edit_menu.dart';
 import 'package:client/components/markable.dart';
 import 'package:client/components/question.dart';
 import 'package:client/components/reading_page.dart';
+import 'package:client/scope.dart';
 import 'package:client/screens/form_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:flutter/foundation.dart';
@@ -180,6 +181,24 @@ void main() {
     await _copy(ctx);
 
     expect(readClipboard(), 'films');
+    await ctx.finish();
+  });
+
+  testWidgets('is only text where nothing can open over it', (tester) async {
+    final ctx = await _open(tester);
+
+    await tester.pumpWidget(
+      ServicesScope(
+        services: ctx.services,
+        child: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Markable(child: Text('Broken')),
+        ),
+      ),
+    );
+
+    expect(find.text('Broken'), findsOneWidget);
+    expect(find.byType(SelectableRegion), findsNothing);
     await ctx.finish();
   });
 
