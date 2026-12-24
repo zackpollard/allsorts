@@ -788,6 +788,14 @@ class TestContext {
     await choose(page);
   }
 
+  /// Where that is in units of the canvas, of which a TV has a few more than points.
+  Rect placeOf(Finder what) {
+    final place = tester.getRect(what);
+    final scale = MediaQuery.sizeOf(tester.element(what)).width * tester.view.devicePixelRatio;
+    final perPoint = scale / tester.view.physicalSize.width;
+    return Rect.fromPoints(place.topLeft * perPoint, place.bottomRight * perPoint);
+  }
+
   bool isHighlighted(String label) =>
       tester.widgetList<Text>(find.text(label)).any((text) => text.style?.color == Palette.onFocus);
 

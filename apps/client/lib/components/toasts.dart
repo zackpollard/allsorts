@@ -54,13 +54,14 @@ class ToastHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final edges = WithinEdges.of(context);
+    final sides = Room.marginsOf(context);
     return Stack(
       children: [
         child,
         PositionedDirectional(
-          top: 32 + edges.top,
-          end: Room.marginsOf(context).end,
+          top: 32 + WithinEdges.of(context).top,
+          start: sides.start,
+          end: sides.end,
           child: IgnorePointer(
             child: Observe(
               toasts.shown,
