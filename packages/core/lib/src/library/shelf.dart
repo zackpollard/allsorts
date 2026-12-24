@@ -254,14 +254,22 @@ class Shelf {
   }
 }
 
+/// The one thing that someone most likely goes on with, and the row it is the first of. Both null when there is none.
+typedef ShelfLead = ({Shelf? shelf, BaseItemDto? item});
+
 /// Rows under each other. Those that turn out empty are left out.
 class Shelves {
+  static const ShelfLead _noLead = (shelf: null, item: null);
+
   List<Shelf> _all = const [];
   List<void Function()> _stops = const [];
   var _answer = Completer<void>();
 
   /// Null until there is something to show, or nothing to wait for.
   final visible = Observable<List<Shelf>?>(null);
+
+  /// For a page that begins with it. Null while a row may still answer with something that comes before it.
+  final lead = Observable<ShelfLead?>(null);
 
   /// Waits until [visible] is about the rows that came last, and not about those before them.
   Future<void> get answer => _answer.future;
@@ -337,8 +345,30 @@ class Shelves {
     _stops = const [];
   }
 
+  /// Where to look for the [lead]: what was begun, what comes next, and the newest film.
+  static final _leading = <bool Function(Shelf shelf)>[
+    (shelf) => shelf.kind == ShelfKind.continueWatching || shelf.kind == ShelfKind.keepWatching,
+    (shelf) => shelf.kind == ShelfKind.nextUp,
+    (shelf) => shelf.kind == ShelfKind.latest && shelf.view?.collectionType == CollectionType.movies,
+  ];
+
+  ShelfLead? _findLead() {
+    for (final shelf in _leading.expand((isLeading) => _all.where(isLeading))) {
+      switch (shelf.items.value) {
+        case null:
+          return null;
+        case [final first, ...]:
+          return (shelf: shelf, item: first);
+        case _:
+          continue;
+      }
+    }
+    return _noLead;
+  }
+
   /// A row waits for those above it, so that nothing on screen moves down.
   void _update() {
+    lead.value = _findLead();
     final ready = _all.takeWhile((shelf) => shelf.isLazy || shelf.items.value != null).toList();
     // One message says more than the same one in every row that keeps its place.
     final filled = [if (failure == null) ...ready.where((shelf) => shelf.items.value?.isNotEmpty ?? true)];

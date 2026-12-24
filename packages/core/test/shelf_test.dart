@@ -243,6 +243,60 @@ void main() {
     });
   });
 
+  group('what leads all rows', () {
+    const films = BaseItemDto({'Id': 'films', 'CollectionType': 'movies'});
+    const series = BaseItemDto({'Id': 'series', 'CollectionType': 'tvshows'});
+    Shelf rowOf(ShelfKind kind, {List<String> ids = const [], BaseItemDto? view}) =>
+        newShelf('${kind.name} ${view?.id}', () async => [...ids.map(newItem)], kind: kind, view: view);
+
+    Future<ShelfLead?> find(List<Shelf> rows) async {
+      final sut = Shelves()..show(rows);
+      await sut.ensure();
+      return sut.lead.value;
+    }
+
+    test('is what was begun, wherever its row is', () async {
+      for (final kind in [ShelfKind.continueWatching, ShelfKind.keepWatching]) {
+        final begun = rowOf(kind, ids: ['a', 'b']);
+        final lead = await find([
+          rowOf(ShelfKind.nextUp, ids: ['c']),
+          begun,
+        ]);
+
+        expect((lead?.shelf, lead?.item?.id), (begun, 'a'));
+      }
+    });
+
+    test('is the next episode, and after that the newest film', () async {
+      final [begun, next, newSeries, newFilms] = [
+        rowOf(ShelfKind.continueWatching),
+        rowOf(ShelfKind.nextUp, ids: ['c']),
+        rowOf(ShelfKind.latest, ids: ['d'], view: series),
+        rowOf(ShelfKind.latest, ids: ['e'], view: films),
+      ];
+
+      expect((await find([begun, newSeries, newFilms, next]))?.item?.id, 'c');
+      expect((await find([begun, newSeries, newFilms]))?.item?.id, 'e');
+      expect(await find([begun, newSeries]), (shelf: null, item: null));
+      expect(await find(const []), (shelf: null, item: null));
+    });
+
+    test('is not known before everything that would come first has answered', () async {
+      final slow = Completer<List<BaseItemDto>>();
+      final sut = Shelves();
+      expect(sut.lead.value, isNull);
+      final next = rowOf(ShelfKind.nextUp, ids: ['c']);
+      sut.show([next, newShelf('slow', () => slow.future, kind: ShelfKind.continueWatching)]);
+      await next.ensure();
+      expect(sut.lead.value, isNull);
+
+      slow.complete(const []);
+      await sut.ensure();
+
+      expect(sut.lead.value?.item?.id, 'c');
+    });
+  });
+
   group('Shelves', () {
     test('leaves out rows that are empty or fail', () async {
       final sut = Shelves()
