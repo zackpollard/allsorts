@@ -309,6 +309,108 @@ void main() {
     });
   });
 
+  group('sections as high as what is in them', () {
+    /// Those at the top are as high as told here, and the rows below them 160 each.
+    late Map<String, double> top;
+    late int count;
+
+    Future<void> showPage(WidgetTester tester, {bool isLazy = true, bool isRow = false}) async {
+      tester.view
+        ..physicalSize = const Size(400, 500)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Widget named(String name, FocusNode node, {required bool isAutofocused}) => Focus(
+        focusNode: node,
+        autofocus: isAutofocused,
+        child: ListenableBuilder(listenable: node, builder: (_, _) => Text(node.hasFocus ? name.toUpperCase() : name)),
+      );
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SectionColumn(
+            isLazy: isLazy,
+            sections: [
+              for (final MapEntry(key: name, value: height) in top.entries)
+                Section.flowing(
+                  id: name,
+                  isAttached: name.startsWith('+'),
+                  builder: (node, {required isAutofocused}) => Container(
+                    height: height,
+                    alignment: Alignment.topLeft,
+                    child: named(name, node, isAutofocused: isAutofocused),
+                  ),
+                ),
+              for (var index = 0; index < count; index++)
+                Section(
+                  id: 'row$index',
+                  height: 160,
+                  isRow: isRow,
+                  builder: (node, {required isAutofocused}) => named('row$index', node, isAutofocused: isAutofocused),
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double topOf(WidgetTester tester, String name) => tester.getTopLeft(find.text(name)).dy;
+
+    setUp(() {
+      top = {'title': 230, '+buttons': 90};
+      count = 20;
+    });
+
+    for (final isLazy in [false, true]) {
+      testWidgets('come one after the other, ${isLazy ? 'built when needed' : 'built at once'}', (tester) async {
+        await showPage(tester, isLazy: isLazy);
+        expect((topOf(tester, 'TITLE'), topOf(tester, '+buttons'), topOf(tester, 'row0')), (0, 230, 320));
+        expect(find.text('row19', skipOffstage: false), isLazy ? findsNothing : findsOneWidget);
+
+        await press(tester, [down]);
+        expect((highlighted(tester), topOf(tester, 'title')), ('+BUTTONS', 0));
+        await press(tester, [down]);
+        expect((highlighted(tester), topOf(tester, 'ROW0')), ('ROW0', 0));
+        await press(tester, [up]);
+        expect((highlighted(tester), topOf(tester, 'title')), ('+BUTTONS', 0));
+      });
+    }
+
+    testWidgets('leave the rows in their place when they change out of sight', (tester) async {
+      await showPage(tester);
+      await press(tester, [down, down, down]);
+      expect((highlighted(tester), topOf(tester, 'ROW1')), ('ROW1', 0));
+
+      top = {'title': 300, '+buttons': 60, '+tracks': 50};
+      await showPage(tester);
+      expect((highlighted(tester), topOf(tester, 'ROW1')), ('ROW1', 0));
+
+      await press(tester, [up, up]);
+      expect((highlighted(tester), topOf(tester, 'title')), ('+TRACKS', 0));
+    });
+
+    testWidgets('push down what is below while they are in sight', (tester) async {
+      await showPage(tester);
+
+      top['title'] = 260;
+      await showPage(tester);
+
+      expect((topOf(tester, 'TITLE'), topOf(tester, 'row0')), (0, 350));
+    });
+
+    testWidgets('one of many rows only comes into sight, with the next one', (tester) async {
+      await showPage(tester, isRow: true);
+      await press(tester, [down, down]);
+      expect((highlighted(tester), topOf(tester, 'ROW0')), ('ROW0', 500 - 320));
+
+      await press(tester, [down, down]);
+      expect((highlighted(tester), topOf(tester, 'ROW2')), ('ROW2', 500 - 320));
+      await press(tester, [up]);
+
+      expect((highlighted(tester), topOf(tester, 'ROW1')), ('ROW1', 160));
+    });
+  });
+
   testWidgets('takes over from what had the remote before it', (tester) async {
     await tester.pumpWidget(
       RemoteArea(focusNode: node, isAutofocused: true, onPress: (_) => false, child: const SizedBox()),
