@@ -26,7 +26,10 @@ class Hand(app: Context, private val front: Front, picture: Picture, messenger: 
 
     fun onLeaving(page: Activity) = smallWindow?.onLeaving(page)
 
-    fun onSmallWindow(isOn: Boolean) = smallWindow?.onChange(isOn)
+    fun onSmallWindow(isOn: Boolean) {
+        front.renew()
+        smallWindow?.onChange(isOn)
+    }
 
     fun close() {
         surroundings.close()

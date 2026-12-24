@@ -27,6 +27,13 @@ private const val DIMMEST = 0.004f
 /** Eyes see a dark screen that gets a little brighter much better than a bright one. The square is close to what they see. */
 fun lightOf(seen: Double) = (seen * seen).toFloat().coerceIn(DIMMEST, 1f)
 
+/**
+ * What the window asks for. Android gives the whole screen the light of any window that is seen, so while this one is small and in
+ * front of others it asks for none.
+ */
+fun lightFor(seen: Double?, isSmall: Boolean) =
+    if (seen == null || isSmall) LayoutParams.BRIGHTNESS_OVERRIDE_NONE else lightOf(seen)
+
 fun seenOf(light: Float) = sqrt(light.toDouble()).coerceIn(0.0, 1.0)
 
 /** Whether Android turns the app when it asks. From 16 on it does not on what it takes for a tablet, and in a window never. */
@@ -107,10 +114,9 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
         return seenOf(own ?: (Settings.System.getInt(app.contentResolver, Settings.System.SCREEN_BRIGHTNESS, HALF) / FULL.toFloat()))
     }
 
-    /** It goes with the window, so other apps never have it. */
     private fun setBrightness(seen: Double?) = front.want("brightness") {
         it.window.attributes = it.window.attributes.apply {
-            screenBrightness = seen?.let(::lightOf) ?: LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            screenBrightness = lightFor(seen, isSmall = it.isInPictureInPictureMode)
         }
     }
 

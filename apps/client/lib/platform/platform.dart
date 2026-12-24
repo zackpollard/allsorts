@@ -67,7 +67,8 @@ abstract interface class ScreenCare {
   /// How bright it is, from 0 to 1 in steps that look alike.
   Future<double> getBrightness();
 
-  /// For this app alone, and only while it is in sight. Null gives it back to the system.
+  /// While this app is in sight, and not in the small window: a screen has one light for all that is on it. Null gives it
+  /// back to the system.
   Future<void> setBrightness(double? brightness);
 
   /// Null where only the person may change it.

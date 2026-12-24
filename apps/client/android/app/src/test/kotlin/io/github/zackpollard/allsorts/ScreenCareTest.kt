@@ -1,5 +1,6 @@
 package io.github.zackpollard.allsorts
 
+import android.view.WindowManager.LayoutParams
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,6 +22,16 @@ class ScreenCareTest {
 
     @Test
     fun `what lies beyond full is full`() = assertEquals(1f, lightOf(1.2))
+
+    @Test
+    fun `the window wants the light that somebody has set, and none otherwise`() {
+        assertEquals(0.25f, lightFor(0.5, isSmall = false), 0.001f)
+        assertEquals(LayoutParams.BRIGHTNESS_OVERRIDE_NONE, lightFor(null, isSmall = false))
+    }
+
+    @Test
+    fun `in the small window it leaves the light to the app behind it`() =
+        assertEquals(LayoutParams.BRIGHTNESS_OVERRIDE_NONE, lightFor(0.1, isSmall = true))
 
     @Test
     fun `phones turn when they are told to`() {
