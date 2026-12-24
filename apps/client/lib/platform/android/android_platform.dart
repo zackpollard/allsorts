@@ -45,7 +45,8 @@ class AndroidPlatform implements ClientPlatform {
   }
 
   /// A part of what the device has: 40 MB of 1 GB, 80 MB of 2 GB as on a Samsung TV. The least is enough for a picture
-  /// as large as the screen and the cards of a few rows. More than the most would hold what nobody goes back to.
+  /// as large as the screen and the cards of a few rows. More than the most would hold what nobody goes back to. The
+  /// graphics chip needs a third more than this, because Flutter keeps smaller copies of each picture to draw it small.
   static int choosePictureMemory(int memory) => (memory ~/ 24).clamp(40 << 20, 128 << 20);
 
   final AndroidFacts _facts;
