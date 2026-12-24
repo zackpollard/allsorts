@@ -137,7 +137,8 @@ class _ButtonRowState extends State<ButtonRow> {
   bool _hasFocus = false;
   bool _wasReached = false;
 
-  /// Whether the mouse brought the highlight to where it is. The row stays in its place for that, and nothing opens.
+  /// Whether the mouse or a finger brought the highlight to where it is. The row stays in its place for that, and
+  /// nothing opens.
   bool _isPointed = false;
 
   /// Whether the highlight has moved since the last frame.
@@ -151,6 +152,10 @@ class _ButtonRowState extends State<ButtonRow> {
   /// What is open, in a row for navigation.
   static RowAction? _openIn(ButtonRow row) =>
       row.isQuiet ? row.actions.where((action) => action.isOn).firstOrNull : null;
+
+  /// Whether fingers are in use. The row stays where they pulled it then: there is no highlight to follow, and what they
+  /// press is in sight.
+  bool get _isTouched => Hands.of(context)?.hasFinger ?? false;
 
   int get _trailingStart => widget.actions.length - widget.trailing;
 
@@ -194,7 +199,8 @@ class _ButtonRowState extends State<ButtonRow> {
             from: [for (final action in old.actions) action._key],
             to: [for (final action in widget.actions) action._key],
           );
-    if (_index != index || widget.actions.length != count) {
+    final isElsewhere = _index != index || widget.actions.length != count;
+    if (isElsewhere && (isOtherOpen || !_isTouched)) {
       _revealAfterLayout();
     }
   }
@@ -310,7 +316,8 @@ class _ButtonRowState extends State<ButtonRow> {
       return;
     }
 
-    if (_keys.elementAtOrNull(index)?.currentContext case final BuildContext button) {
+    if (_keys.elementAtOrNull(index)?.currentContext case final BuildContext button
+        when !_isTouched || !_isInSight(button)) {
       unawaited(
         Scrollable.of(button).position.ensureVisible(
           button.findRenderObject()!,
@@ -320,6 +327,12 @@ class _ButtonRowState extends State<ButtonRow> {
         ),
       );
     }
+  }
+
+  static bool _isInSight(BuildContext button) {
+    final row = Scrollable.of(button).context.findRenderObject()! as RenderBox;
+    final start = (button.findRenderObject()! as RenderBox).localToGlobal(Offset.zero, ancestor: row).dx;
+    return start >= 0 && start + button.size!.width <= row.size.width;
   }
 
   void _revealAfterLayout() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -335,14 +348,17 @@ class _ButtonRowState extends State<ButtonRow> {
     onPress: _onPress,
     onTab: _onTab,
     onFocusChange: (hasFocus) {
+      final isPointed = _isPointed && hasFocus && Hands.of(context)!.hasMouse;
       setState(() {
         _hasFocus = hasFocus;
-        _wasReached = _wasReached || hasFocus;
+        _wasReached = _wasReached || hasFocus || _isTouched;
         // What the mouse only went over is not where someone was.
-        _index = _isPointed && !hasFocus && _openIn(widget) != null ? _start : _index;
-        _isPointed = _isPointed && hasFocus;
+        _index = _isPointed && !isPointed && _openIn(widget) != null ? _start : _index;
+        _isPointed = isPointed;
       });
-      _revealAfterLayout();
+      if (!_isTouched) {
+        _revealAfterLayout();
+      }
     },
     child: widget.kind == RowKind.tools || !Room.of(context).isNarrow ? _buildLine() : _buildLines(),
   );

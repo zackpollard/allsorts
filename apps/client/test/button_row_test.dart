@@ -6,6 +6,8 @@ import 'package:client/components/room.dart';
 import 'package:client/components/room_text.dart';
 import 'package:client/components/section_column.dart';
 import 'package:client/icons.dart';
+import 'package:client/input/hands.dart';
+import 'package:client/scope.dart';
 import 'package:client/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -456,6 +458,155 @@ void main() {
       expect(find.text('More'), findsNothing);
       expect(tester.getCenter(find.text('About')).dy, tester.getCenter(find.text('Play')).dy);
       expect(tester.getRect(find.text('About')).left, greaterThan(390));
+    });
+  });
+
+  group('that is longer than a phone is wide', () {
+    late TestContext ctx;
+    late ValueNotifier<List<RowAction>> actions;
+
+    /// Eight buttons. Of pages the one that is tapped opens, and tools say something else then.
+    List<RowAction> newActions({int? open, bool isTold = false}) => [
+      for (var i = 0; i < 8; i++)
+        RowAction(
+          id: '$i',
+          label: isTold ? 'Button $i.' : 'Button $i',
+          isOn: i == open,
+          onSelect: () => actions.value = newActions(open: open == null ? null : i, isTold: true),
+        ),
+    ];
+
+    Future<void> show(WidgetTester tester, {int? open}) async {
+      ctx = TestContext(tester, const {});
+      await ctx.begin(isSignedIn: false, phone: const Size(390, 844));
+      actions = ValueNotifier(newActions(open: open));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery.fromView(
+            view: tester.view,
+            child: ServicesScope(
+              services: ctx.services,
+              child: HandsHost(
+                hands: ctx.services.hands,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ValueListenableBuilder(
+                    valueListenable: actions,
+                    builder: (_, actions, _) => ButtonRow(isQuiet: open != null, actions: actions),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    double offset(WidgetTester tester) => tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+
+    Rect placeOf(WidgetTester tester, int button) => tester.getRect(find.textContaining('Button $button'));
+
+    /// Until the third button is in sight, but not in the middle.
+    Future<void> pullAlong(WidgetTester tester) async {
+      await ctx.fingers.pull(const Offset(350, 20), const Offset(30, 20));
+      await tester.pumpAndSettle();
+      expect(placeOf(tester, 2).center.dx, inInclusiveRange(100, 190));
+    }
+
+    for (final (name, open) in [('tools', null), ('pages', 0)]) {
+      testWidgets('$name stay under the finger that taps them', (tester) async {
+        await show(tester, open: open);
+        await pullAlong(tester);
+        final before = offset(tester);
+
+        await ctx.fingers.tap(placeOf(tester, 2).center);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('Button 2.'), findsOneWidget);
+        expect(offset(tester), before);
+        await tester.pumpAndSettle();
+
+        expect(offset(tester), before);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('stays where it is when a button comes in front', (tester) async {
+      await show(tester);
+      await pullAlong(tester);
+      final before = offset(tester);
+
+      actions.value = [newAction('Resume'), ...actions.value];
+      await tester.pumpAndSettle();
+
+      expect(offset(tester), before);
+      await ctx.finish();
+    });
+
+    testWidgets('has what was tapped highlighted and in sight with the next key', (tester) async {
+      await show(tester);
+      await pullAlong(tester);
+      await ctx.fingers.tap(placeOf(tester, 2).center);
+      await tester.pumpAndSettle();
+      await ctx.fingers.pull(const Offset(40, 20), const Offset(380, 20));
+      await tester.pumpAndSettle();
+      expect(placeOf(tester, 2).right, greaterThan(390));
+
+      await press(tester, right);
+
+      expect(highlighted(tester), 'Button 2.');
+      expect(placeOf(tester, 2).right, lessThan(390));
+      await ctx.finish();
+    });
+
+    testWidgets('brings a page that was only half in sight out of the edge once it is open', (tester) async {
+      await show(tester, open: 0);
+      await pullAlong(tester);
+      expect(placeOf(tester, 3).right, greaterThan(390));
+
+      await ctx.fingers.tap(Offset(380, placeOf(tester, 3).center.dy));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Button 3.'), findsOneWidget);
+      expect(placeOf(tester, 3).right, lessThan(390));
+      await ctx.finish();
+    });
+
+    testWidgets('has the page that is open highlighted with the next key, and not one that opened elsewhere', (
+      tester,
+    ) async {
+      await show(tester, open: 0);
+      final opened = <String>[];
+      actions.value = [
+        for (final (index, action) in actions.value.indexed)
+          RowAction(label: action.label, isOn: index == 1, onSelect: () => opened.add(action.label)),
+      ];
+      await tester.pumpAndSettle();
+      await pullAlong(tester);
+      // Twice, because the first one brings the focus along.
+      for (var i = 1; i <= 2; i++) {
+        await ctx.fingers.tap(placeOf(tester, 2).center);
+        await tester.pumpAndSettle();
+      }
+      expect(opened, ['Button 2', 'Button 2']);
+
+      await press(tester, right);
+
+      expect(highlighted(tester), 'Button 1');
+      await ctx.finish();
+    });
+
+    testWidgets('begins at the page that is open, and goes along when another one opens by itself', (tester) async {
+      await show(tester, open: 5);
+      expect(placeOf(tester, 5).right, lessThan(390));
+
+      actions.value = newActions(open: 1);
+      await tester.pumpAndSettle();
+
+      expect(placeOf(tester, 1).left, greaterThan(0));
+      await ctx.finish();
     });
   });
 
