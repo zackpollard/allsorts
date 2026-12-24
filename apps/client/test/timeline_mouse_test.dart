@@ -256,8 +256,12 @@ void main() {
 
   group('on a channel', () {
     /// Ten minutes of the hour are over, and the last two of them can be watched.
-    Future<(TestContext, TestMouse)> watch(WidgetTester tester) async {
+    Future<(TestContext, TestMouse)> watch(
+      WidgetTester tester, {
+      Map<String, Map<String, Object?>> Function(DateTime now)? change,
+    }) async {
       final server = LiveTvServer(tester);
+      server.changed.addAll(change?.call(server.start) ?? const {});
       server.context.platform.relay = FakeRelay();
       final ctx = await server.open(window: _window);
       await ctx.press([enterKey]);
@@ -279,6 +283,41 @@ void main() {
         await mouse.moveTo(placeAt(tester, share));
         expect(hint(tester), 'Live');
       }
+      await ctx.finish();
+    });
+
+    testWidgets('the line stays that of the programme it was taken hold of in', (tester) async {
+      final (ctx, mouse) = await watch(
+        tester,
+        change: (now) {
+          final change = now.subtract(const Duration(minutes: 1)).toUtc().toIso8601String();
+          return {
+            '1-0': {'EndDate': change},
+            '1-1': {'StartDate': change},
+          };
+        },
+      );
+      Duration length() => tester.widget<TimelineTrack>(find.byType(TimelineTrack)).span.length;
+      await ctx.press([for (var i = 0; i < 8; i++) left]);
+      await ctx.settle();
+      await mouse.moveTo(_picture);
+      expect(find.text('Show 1-0'), findsOneWidget);
+
+      final hand = await mouse.hold(placeAt(tester, 0.97));
+      final before = hint(tester);
+      expect(before, isNot('Live'));
+      await hand.moveTo(placeAt(tester, 1));
+      expect(hint(tester), isNot('Live'));
+      await hand.moveTo(placeAt(tester, 0.97));
+      expect(hint(tester), before);
+      expect(length(), const Duration(minutes: 9));
+      await hand.release();
+      expect(ctx.session.player.playback.isAtLive, isFalse);
+      expect(find.text('Show 1-0'), findsOneWidget);
+
+      await mouse.click(find.text('Live'));
+      expect(find.text('Show 1-1'), findsOneWidget);
+      expect(length(), const Duration(minutes: 111));
       await ctx.finish();
     });
 

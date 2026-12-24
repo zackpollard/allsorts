@@ -42,9 +42,20 @@ class _TimelineState extends State<Timeline> {
   late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
   bool _hasFocus = false;
 
+  /// The line is for this one. While a hand holds the mark it stays, however far that goes.
+  late ProgrammeTimes? _programme = widget.programme;
+
   Playback get _playback => widget.player.playback;
 
   Scrubber get _scrubber => widget.scrubber;
+
+  @override
+  void didUpdateWidget(Timeline old) {
+    super.didUpdateWidget(old);
+    if (!_scrubber.isHeld) {
+      _programme = widget.programme;
+    }
+  }
 
   void _drop() {
     _scrubber.confirm();
@@ -69,7 +80,7 @@ class _TimelineState extends State<Timeline> {
         builder: (context) {
           final now = SessionScope.of(context).liveTv.now();
           final target = _scrubber.target.value;
-          final programme = widget.programme;
+          final programme = _programme;
           final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
           final (:text, :isLive) = _describeRest(target);
           final span = TimelineSpan.of(_playback, now: now, programme: programme);
@@ -159,7 +170,7 @@ class _TimelineState extends State<Timeline> {
     final shown = target ?? _playback.position.value;
     final isLive = target == null ? _playback.isAtLive : _scrubber.isAtLive;
     if (_playback.isComingIn && isLive) {
-      return switch (widget.programme) {
+      return switch (_programme) {
         final ProgrammeTimes programme => (text: formatTime(programme.end), isLive: false),
         // The sign for it says so.
         null when _isAtDesk => (text: '', isLive: true),
@@ -179,7 +190,7 @@ class _TimelineState extends State<Timeline> {
     }
 
     return [
-      widget.programme == null ? formatClock(place) : formatTime(now.subtract(_playback.reach.value - place)),
+      _programme == null ? formatClock(place) : formatTime(now.subtract(_playback.reach.value - place)),
       ?_partAt(place) ?? _chapterAt(place)?.name,
     ].join('   ');
   }
