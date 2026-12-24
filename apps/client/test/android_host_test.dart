@@ -58,6 +58,14 @@ void main() {
     expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), contains('android.hardware.touchscreen'));
   });
 
+  test('is put away by Back on the first page and never ended, also where the system does that by itself', () {
+    final page = read('kotlin/io/github/zackpollard/allsorts/MainActivity.kt');
+
+    for (final way in ['popSystemNavigator', 'finishAfterTransition']) {
+      expect(page, matches('override fun $way\\(\\)[^}]*moveTaskToBack\\(true\\)'));
+    }
+  });
+
   test('has nothing copied to the cloud, nor to the next device', () {
     expect(manifest, contains('android:allowBackup="false"'));
     expect(manifest, contains('android:dataExtractionRules="@xml/no_copies"'));

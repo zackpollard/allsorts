@@ -1337,12 +1337,12 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - From the touch on the icon until the first page is there, the screen has the colour of the app, from Android 12 on with its icon. It is never white. Launchers that paint all icons in one colour can do so with this one.
 - The bars of the system stay where they are, and the page goes on below them. What is in them is light, by day and by night.
 - Back on the first page leaves without asking. From Android 13 on, pulling at the edge there shows the home screen behind the app before the finger is lifted, where Android has that. Letting go in time changes nothing.
-- Whoever comes back finds the app as they left it, at once, also when Android has taken its page in the meantime. When it has ended the whole app, that is as on a TV (ATV-1). After somebody has swiped it away it starts from the beginning.
+- Whoever comes back finds the app as they left it, at once, whatever had opened it, and also when Android has taken its page in the meantime. When it has ended the whole app, that is as on a TV (ATV-1). After somebody has swiped it away it starts from the beginning.
 - Nothing about the device starts it anew: turning, folding, half of the screen, a keyboard, another language, larger texts, day and night.
 - A video never makes the screen flicker by changing its rate. Everything else moves as smoothly as the screen can.
 - It asks for no permission.
 
-**Check:** start the app from the home screen, with the phone set to light and to dark. Pull at the left edge on the first page, hold, and go back again; then let go further in. Open a film, leave with a swipe up, and come back. In the developer settings switch on "Don't keep activities" and do that again. Turn the phone during a film, and put the app beside another one. Swipe it away and start it.
+**Check:** start the app from the home screen, with the phone set to light and to dark. Pull at the left edge on the first page, hold, and go back again; then let go further in. Install a new version, press "Open" there, go to a library and back, leave with Back on the first page, and come back: nothing starts anew. Open a film, leave with a swipe up, and come back. In the developer settings switch on "Don't keep activities" and do that again. Turn the phone during a film, and put the app beside another one. Swipe it away and start it.
 
 ### PHN-7: what plays, at the lower edge
 
