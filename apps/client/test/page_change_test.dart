@@ -3,11 +3,14 @@ import 'package:client/components/page_change.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 const _phone = Size(390, 844);
 
@@ -117,6 +120,25 @@ void main() {
     expect(placeOf(tester, 'second').dy, inExclusiveRange(20, 420));
     expect(placeOf(tester, 'first'), Offset.zero);
     await expectThere(ctx);
+  });
+
+  testWidgets('what plays comes from below, and is pulled down', (tester) async {
+    final ctx = TestContext(tester, songAnswers);
+    await ctx.start(phone: _phone);
+    double topOf() => tester.getTopLeft(find.byType(NowPlayingScreen)).dy;
+
+    ctx.session.music.playAll([BaseItemDto(newSong(1))]).ignore();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(topOf(), greaterThan(50));
+    await ctx.settle();
+    expect(topOf(), 0);
+    await ctx.fingers.throwAcross(const Offset(200, 60), const Offset(200, 300));
+    await ctx.settle();
+
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    expect(ctx.session.player.isIdle, isFalse);
+    await ctx.finish();
   });
 
   group('a page fades in at its place', () {

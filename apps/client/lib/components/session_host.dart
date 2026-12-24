@@ -13,6 +13,7 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player_screen.dart';
+import 'page_change.dart';
 import 'toasts.dart';
 import 'volume.dart';
 
@@ -152,7 +153,7 @@ class _SessionHostState extends State<SessionHost> {
       return navigator.popUntil((route) => route == open);
     }
 
-    final route = _listening = screenRoute<void>(const NowPlayingScreen(), hasCorner: false);
+    final route = _listening = screenRoute<void>(const NowPlayingScreen(), hasCorner: false, way: PageWay.below);
     unawaited(navigator.push(route).then((_) => _listening = _listening == route ? null : _listening));
   }
 
