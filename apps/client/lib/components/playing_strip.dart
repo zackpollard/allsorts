@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
@@ -104,7 +105,7 @@ class _PlayingStripState extends State<PlayingStrip> {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-    supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.stylus},
+    supportedDevices: fingers,
     excludeFromSemantics: true,
     onVerticalDragStart: (_) => _pulled = 0,
     onVerticalDragUpdate: (details) => _pulled += details.delta.dy,

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../input/back.dart';
+import '../input/hands.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'page_change.dart';
@@ -28,7 +29,6 @@ class PullBack extends StatefulWidget {
 }
 
 class _PullBackState extends State<PullBack> with WidgetsBindingObserver {
-  static const _fingers = {PointerDeviceKind.touch, PointerDeviceKind.stylus};
   static const _edge = 24.0;
 
   /// From where on it goes back: for a page the part of its way, for the sign the length.
@@ -39,8 +39,8 @@ class _PullBackState extends State<PullBack> with WidgetsBindingObserver {
   /// In units for each second. Of a finger that is quicker, only the direction counts.
   static const _quick = 400.0;
 
-  final _sideways = HorizontalDragGestureRecognizer(supportedDevices: _fingers);
-  final _down = VerticalDragGestureRecognizer(supportedDevices: _fingers);
+  final _sideways = HorizontalDragGestureRecognizer(supportedDevices: fingers);
+  final _down = VerticalDragGestureRecognizer(supportedDevices: fingers);
 
   /// The finger on the glass that may pull. One that comes later does not.
   int? _finger;
