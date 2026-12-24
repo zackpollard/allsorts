@@ -27,9 +27,9 @@
             the device for all that time
 
 Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film. What it
-has no time for is in the table too.
+has no time for is in the table too, and so is what broke it off. Then it ends with an error.
 It only starts when nothing but the start page of the device is on its screen, and stops at once when somebody presses a key
-of its remote. In the end the app is closed, the volume is what it was, and a device that slept goes back to sleep, also when
+of its remote, or when the way to the device was gone for a moment. In the end the app is closed, the volume is what it was, and a device that slept goes back to sleep, also when
 this PC is gone by then. android.sh <address> remove takes the app off again.
 The first server is the one that everything but the films is done with. All of them are test servers, as for tour.py, and a
 device in the network has to reach them at the address of this PC.
@@ -319,8 +319,10 @@ def choose_heavy_films(films):
 
 
 class Evening:
-    def __init__(self, device, folder, servers, times):
+    def __init__(self, device, folder, servers, times, parts):
         self.device, self.folder, self.times = device, folder, times
+        # What is not done yet, or not to its end, and why it never will be.
+        self.ahead, self.broken_off = list(parts), None
         self.servers = [(server, tour.Server(server)) for server in servers]
         self.app = tour.App()
         self.tour = None
@@ -349,12 +351,14 @@ class Evening:
             traceback.print_exc()
             self.wrong.append(f"{what}: {error}")
 
-    def go_through(self, parts):
+    def go_through(self):
         """Each has its time, so that a long one does not take it from the last."""
         began = time.monotonic()
-        for number, part in enumerate(parts, 1):
-            self.until = began + 60 * (sum(PARTS.values()) - sum(PARTS[later] for later in parts[number:]))
+        while self.ahead:
+            part, *later = self.ahead
+            self.until = began + 60 * (sum(PARTS.values()) - sum(PARTS[name] for name in later))
             self.attempt(part, getattr(self, part))
+            self.ahead = later
 
     def in_time(self, what, things):
         """As many of them as there is time for."""
@@ -762,6 +766,8 @@ class Evening:
 
     def sum_up(self):
         lines = [f"# {self.about[0] if self.about else self.device.address}, {time.strftime('%Y-%m-%d %H:%M')}", *(f"- {line}" for line in self.about[1:])]
+        if self.broken_off:
+            lines += ["", "## Broken off", f"- {self.broken_off}", f"- Not done, or not to its end: {', '.join(self.ahead)}"]
         if self.ways:
             lines += ["", "## Ways of drawing", "Milliseconds, except for what is counted: missed by the app, and late in the film.", "", *draw_table([{"": what, **{way: write_number(found.get(what)) for way, found in self.ways.items()}} for what in max(self.ways.values(), key=len)])]
         if self.channels_seen:
@@ -981,16 +987,20 @@ def start(device, package):
 
 def run(options):
     device = reach(options)
-    evening = Evening(device, options.folder, options.servers, options.times)
+    parts = [part for part in PARTS if (part in options.only if options.only else PARTS[part])]
+    evening = Evening(device, options.folder, options.servers, options.times, parts=parts)
     with Loan(device, options.aloud) as loan:
         listening = serve(device, options.folder)
         try:
             with watching(device, loan):
                 start(device, options.package)
-                evening.go_through([part for part in PARTS if (part in options.only if options.only else PARTS[part])])
-        except InUse as error:
+                evening.go_through()
+        except BaseException as error:
+            evening.broken_off = str(error) or type(error).__name__
+            if not isinstance(error, InUse):
+                raise
             loan.give_back("used")
-            print(f"{error}. So this ends here.")
+            sys.exit(f"{error}. So this ends here.")
         finally:
             # First what needs no device, because that may be gone by now.
             listening.terminate()

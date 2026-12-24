@@ -59,6 +59,10 @@ Media type 'video/avc':
 """
 
 
+def fail(error):
+    raise error
+
+
 def new_film(name, video, sound=None, seconds=12):
     sounds = [{"Type": "Audio", "Codec": "aac"}, {"Type": "Audio", "IsDefault": True, **sound}] if sound else []
     return {"Name": name, "RunTimeTicks": seconds * 10**7, "MediaSources": [{"MediaStreams": [{"Type": "Video", **video}, *sounds]}]}
@@ -280,7 +284,7 @@ class Player:
 class Playing(unittest.TestCase):
     def play(self, *shown):
         with tempfile.TemporaryDirectory() as folder:
-            evening = measure.Evening(Player(*shown), pathlib.Path(folder), [], times=1)
+            evening = measure.Evening(Player(*shown), pathlib.Path(folder), [], times=1, parts=())
         evening.app = evening.tour = evening.device
         return evening
 
@@ -406,9 +410,10 @@ class Playing(unittest.TestCase):
             given[name] = (evening.until - now[0]) / 60
             now[0] += minutes * 60
 
+        evening.ahead = ["quick", "slow", "last"]
         evening.quick, evening.slow, evening.last = (lambda: do("quick", 1)), (lambda: do("slow", 99)), (lambda: do("last", 0))
         with mock.patch.object(measure, "PARTS", {"quick": 5, "slow": 10, "left out": 3, "last": 2}), mock.patch.object(time, "monotonic", lambda: now[0]):
-            evening.go_through(["quick", "slow", "last"])
+            evening.go_through()
 
         self.assertEqual(given, {"quick": 8, "slow": 17, "last": -80})
 
@@ -571,11 +576,43 @@ class Leaving(unittest.TestCase):
 
     def run_evening(self, device, part, **options):
         """Returns the table, and whether the bridge was ended."""
-        bridge, evening = mock.Mock(), mock.Mock(**{"sum_up.return_value": "# what it found"})
-        evening.go_through.side_effect = lambda parts: (self.parts.extend(parts), part())
-        with mock.patch.multiple(measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0):
-            measure.run(argparse.Namespace(**{"address": device.address, "folder": self.folder, "servers": [], "times": 1, "package": None, "only": None, "aloud": False} | options))
+        evening = mock.Mock(**{"sum_up.return_value": "# what it found", "go_through.side_effect": part})
+        return self.run_program(device, lambda *_, parts: (self.parts.extend(parts), evening)[1], **options)
+
+    def run_program(self, device, new_evening=measure.Evening, **options):
+        bridge = mock.Mock()
+        with mock.patch.multiple(measure, Device=lambda address: device, Evening=new_evening, serve=lambda *_: bridge, START_SECONDS=0):
+            try:
+                measure.run(argparse.Namespace(**{"address": device.address, "folder": self.folder, "servers": [], "times": 1, "package": None, "only": None, "aloud": False} | options))
+                self.ended = None
+            except SystemExit as end:
+                self.ended = end.code
         return (self.folder / "table.md").read_text(), bridge.terminate.called
+
+    def test_says_in_the_table_that_it_was_broken_off(self):
+        for error, reason in ((measure.InUse("Somebody pressed KEY_LEFT"), "Somebody pressed KEY_LEFT"), (SystemExit("On another server"), "On another server"), (KeyboardInterrupt(), "KeyboardInterrupt")):
+            with self.subTest(reason), mock.patch.multiple(measure.Evening, look=lambda _: None, films=lambda _: fail(error)):
+                with contextlib.suppress(KeyboardInterrupt):
+                    self.run_program(Pretended(self.folder), only={"look", "films", "away"})
+                    self.assertIn(reason, self.ended)
+
+                self.assertIn(f"## Broken off\n- {reason}\n- Not done, or not to its end: films, away\n", (self.folder / "table.md").read_text())
+
+    def test_says_in_the_table_that_the_app_could_not_be_installed(self):
+        device = Pretended(self.folder)
+        device.do = lambda *words: fail(RuntimeError("no room")) if words[0] == "install" else ""
+
+        with self.assertRaisesRegex(RuntimeError, "no room"):
+            self.run_program(device, package="app.apk", only={"next"})
+
+        self.assertIn("## Broken off\n- no room\n- Not done, or not to its end: next\n", (self.folder / "table.md").read_text())
+
+    def test_says_nothing_of_that_when_it_came_to_its_end(self):
+        with mock.patch.object(measure.Evening, "look", lambda _: None):
+            table, _ = self.run_program(Pretended(self.folder), only={"look"})
+
+        self.assertNotIn("Broken off", table)
+        self.assertIsNone(self.ended)
 
     def test_is_quiet_and_puts_everything_back(self):
         device, heard = Pretended(self.folder), []
@@ -614,6 +651,7 @@ class Leaving(unittest.TestCase):
 
         self.assertEqual(self.run_evening(device, lambda: time.sleep(20)), ("# what it found", True))
         self.assertLess(time.monotonic() - began, 10)
+        self.assertIn("Somebody pressed KEY_LEFT", self.ended)
         self.assertIn(f"am force-stop {APP}", device.asked)
         self.assertEqual(measure.read_volume(device.ask("dumpsys audio")), 20)
         self.assertNotIn("input keyevent KEYCODE_SLEEP", device.asked)
@@ -633,6 +671,7 @@ class Leaving(unittest.TestCase):
 
                 self.assertEqual(self.run_evening(device, go), ("# what it found", True))
                 self.assertLess(time.monotonic() - began, 10)
+                self.assertIn("no longer be heard", self.ended)
                 self.assertEqual(measure.read_volume(device.ask("dumpsys audio")), 20)
 
     def test_goes_on_with_a_device_that_never_told_of_its_remote(self):
