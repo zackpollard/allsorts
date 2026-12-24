@@ -257,8 +257,8 @@ abstract interface class Fetcher {
   /// more is stopped and thrown away. What is in here as before just goes on, and one that has failed stays so.
   Future<void> want(List<FetchOrder> orders);
 
-  /// Tries everything at once, whether it waits or has failed.
-  Future<void> retry();
+  /// Tries everything at once, whether it waits or has failed. With [names] only those of them.
+  Future<void> retry({Set<String>? names});
 }
 
 /// The beginning of what a server answers when it is asked for a file.

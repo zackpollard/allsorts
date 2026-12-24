@@ -127,8 +127,8 @@ class Downloads {
   Future<FilePart> read(String name, {required int start, required int end}) async =>
       FilePart(bytes: await _folder.read(name, start, end), start: start, total: _present[name]!);
 
-  /// Tries again at once, such as when someone asks for it or there is another network.
-  Future<void> retry() => _fetcher.retry();
+  /// Tries again at once, such as when someone asks for it or there is another network. See [Fetcher.retry].
+  Future<void> retry({Set<String>? names}) => _fetcher.retry(names: names);
 
   /// Puts [wish] in the place of the same one, or at the end. Throws [NoRoomLeft] when it cannot be kept.
   Future<void> put(String accountId, DownloadWish wish) => _add(() async {

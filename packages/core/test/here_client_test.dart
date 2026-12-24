@@ -67,6 +67,35 @@ void main() {
     });
   });
 
+  // Some proxies say 404 for everything while the server behind them starts again.
+  group('with a 404 in the place of the server', () {
+    Future<void> watch() => ctx.run(
+      () => sut.session.reportPlaybackStopped(
+        body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: const Duration(minutes: 20).inTicks),
+      ),
+    );
+
+    test('what was watched is told once it is back', () async {
+      home.statuses['/Sessions/Playing/Stopped'] = 404;
+      await watch();
+      home.statuses.clear();
+      await ctx.run(ctx.of().refresh);
+      expect(home.marks['ann/s1e1'], containsPair('PlaybackPositionTicks', const Duration(minutes: 20).inTicks));
+    });
+
+    test('a title that is gone there keeps its place here, and has it there when it comes back', () async {
+      final gone = home.items.remove('s1e1')!;
+      home.statuses['/Sessions/Playing/Stopped'] = 404;
+      await watch();
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.of().find('s1e1')?.resumePosition, const Duration(minutes: 20));
+
+      home.items['s1e1'] = gone;
+      await ctx.run(ctx.of().refresh);
+      expect(home.marks['ann/s1e1'], containsPair('PlaybackPositionTicks', const Duration(minutes: 20).inTicks));
+    });
+  });
+
   group('with a server that is slow', () {
     late Completer<void> held;
     setUp(() {

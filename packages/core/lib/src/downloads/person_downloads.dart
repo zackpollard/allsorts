@@ -337,7 +337,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   Future<void> _tell() async {
     final untold = _notes.untold;
-    final told = await NoteTeller(client: _newClient()!, logger: _logger, now: _now).tell(untold);
+    final all = await NoteTeller(client: _newClient()!, logger: _logger, now: _now).tell(untold);
+    final told = {
+      for (final MapEntry(key: id, value: marks) in all.entries)
+        // One that is gone there but still here keeps its note. Nothing else knows it, and the title may come back.
+        if (marks != null || !hasTitle(id)) id: marks,
+    };
     if (told.isEmpty) {
       return;
     }
@@ -389,12 +394,20 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     await _setMarks({for (final MapEntry(key: id, value: item) in found.entries) id: ?item.userData});
     await _notes.forget({
       for (final MapEntry(key: id, value: note) in before.entries)
-        if (note.isTold) id: note,
+        if (note.isTold && found.containsKey(id)) id: note,
     });
-    await _renewFiles({
+    final missing = {
       for (final MapEntry(key: id, value: title) in titles.entries)
         if (!_isHere(title) && found.containsKey(id)) id,
-    });
+    };
+    await _renewFiles(missing);
+    // The server still knows them, so their files may be there again.
+    await _downloads.retry(
+      names: {
+        for (final title in _known.titles.values)
+          if (missing.contains(title.id) && reportOf(title).problem == FetchProblem.gone) _nameOf(title),
+      },
+    );
   }
 
   /// Whether some titles are kept from this person, so that one they cannot see any more is one they should not.

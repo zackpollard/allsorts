@@ -235,6 +235,15 @@ void main() {
       });
     }
 
+    test('is asked for again without the others when someone names it', () async {
+      final sut = newFetcher();
+      await want(sut, [order('film'), order('gone'), order('other')]);
+      source.asked.clear();
+      await timers.run(() => sut.retry(names: {'film', 'gone'}));
+      await pumpEventQueue();
+      expect(source.asked, ['0 /gone']);
+    });
+
     test('waits while the server is only busy', () async {
       source.statuses['/film'] = 503;
       await want(newFetcher(), [order('film')]);

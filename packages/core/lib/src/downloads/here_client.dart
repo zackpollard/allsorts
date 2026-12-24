@@ -153,8 +153,7 @@ class HereClient extends JellyfinClient {
         if (error.statusCode != 404) {
           rethrow;
         }
-        // Gone there, so there is nobody to tell.
-        isTold = true;
+        // Gone there, or a proxy says so while the server starts. Which of them it is turns out when it is told later.
       }
     }
     final item = _here.find(note.id);

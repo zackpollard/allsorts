@@ -634,6 +634,21 @@ void main() {
       expect(ctx.of().find('film'), isNotNull);
     });
 
+    test('a film that was not there for a moment comes as soon as it is', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+        ..source.files.remove('/Items/film/Download');
+      await ctx.take('film');
+      expect(ctx.of().sumUp(wishOf('film')).problem, FetchProblem.gone);
+
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.of().sumUp(wishOf('film')).problem, FetchProblem.gone);
+
+      home.addFile('/Items/film/Download', 100);
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-film.mkv'});
+    });
+
     test('a title that someone may not have any more goes', () async {
       home
         ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
@@ -804,5 +819,5 @@ class _Recorder implements Fetcher {
   Future<void> want(List<FetchOrder> wanted) async => orders.add(wanted);
 
   @override
-  Future<void> retry() async {}
+  Future<void> retry({Set<String>? names}) async {}
 }

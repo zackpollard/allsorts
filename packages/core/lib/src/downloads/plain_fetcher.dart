@@ -74,9 +74,11 @@ class PlainFetcher implements Fetcher {
   }
 
   @override
-  Future<void> retry() async {
+  Future<void> retry({Set<String>? names}) async {
     for (final file in _files.values.where((file) => file.report.problem != null)) {
-      file.beginAnew();
+      if (names?.contains(file.order.name) ?? true) {
+        file.beginAnew();
+      }
     }
     _startNext();
   }
