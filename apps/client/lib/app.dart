@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'components/edges.dart';
 import 'components/hdr_shade.dart';
+import 'components/keyboard_room.dart';
 import 'components/observe.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
@@ -227,13 +228,15 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,
-    child: Navigator(
-      key: _navigator,
-      observers: [
-        if (devBridgeUrl.isNotEmpty) PageObserver(),
-        if (widget.services.mouse case final Mouse mouse) MousePages(mouse),
-      ],
-      onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
+    child: KeyboardRoom(
+      child: Navigator(
+        key: _navigator,
+        observers: [
+          if (devBridgeUrl.isNotEmpty) PageObserver(),
+          if (widget.services.mouse case final Mouse mouse) MousePages(mouse),
+        ],
+        onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
+      ),
     ),
   );
 }
