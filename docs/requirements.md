@@ -1432,6 +1432,33 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** play a playlist, switch the screen off, and leave the phone alone for an hour: it plays from song to song, and the server has all of them as played. Look at the lock screen each time a song changes. Press the heart and Shuffle there, and see both in the app. Swipe the app away while it plays, and go on from the notice; pause, and swipe it away again: the notice goes. Restart the phone and press play in the player of the system, then do it with the button of headphones only. Pause and wait for a quarter of an hour: the dashboard of the server does not show the device any more. Pull out the headphones, take a call, and have a map say where to turn. Sign out: nothing is left. `adb shell dumpsys power` lists the app only while something plays, and on a TV `adb shell dumpsys activity services` never does.
 
+### PHN-16: pages about one thing
+
+- On a page with less room than a TV, what is above the rows is as high as what it says. The name goes on in more lines, and the facts take as many as they need. The name stands in its place from the first moment, whatever the server adds later.
+- Of a story there are three lines, and two of a series or on a low page. A tap on it opens all of it.
+- On a narrow page the white button takes the whole line under the story. It says what it plays and how much of that is left, such as "Resume S2 E3, 24 min left". Below it are up to four quick things with their names, the last of them "More" where there are others. Version, audio and subtitles have a line each, with what is in force, and a tap on one opens the choice.
+- On such a page the seasons of a series are names in a line that scrolls, and the episodes of the open one stand below each other as part of the page. Each has its picture, its name, how long it is or how much of it is left, and the start of its story. A tick says that it was watched, and a bar how far. One that is not out yet says when it comes. The page opens with the season that goes on.
+- Of a long season the page has the episode before the one that goes on and those after it, 24 at first. In place of the others stands "12 earlier episodes" or "38 more episodes", and a tap on that puts them there. What someone saw before is there at once when they come back to a season.
+- The first tap on a season shows it, and a tap on the open one leads to its own page.
+- When the episodes do not come, that is said in their place, with a button to try again. The rest of the page stays.
+- Cast, similar titles and the rest come after the episodes. Nothing of it hides behind a tab.
+- With 600 units or more, a series has its episodes beside each other, as on a TV. A page that is low has its buttons in one line. Where icons are the same, as with genres, their names stay and the line scrolls.
+- The titles of a collection are part of the page and scroll with it. Someone from the cast has their photo beside their name, and what there is to read below that.
+- In a playlist that someone may change, each line has a grip at its end. Pulled by it, the line lies under the finger, the others make room, and near the top or the foot the list goes on by itself. It stays where it is let go. Nothing else on the line moves it.
+
+**Check:** on a phone held upright, open a film that was begun: its white button says how much is left, and plays from there. Open its story, its audio, and "More". Open a series whose next episode is far into a long season: the line right below the seasons offers the earlier ones, and the next one is there without scrolling far. Tap the picture of an episode, come back, and tap its name. Bring the earlier ones and the later ones. Go to another season and back. Scroll to the end. Do it in flight mode with a season that was not open before, and try again without. Pull a song of a playlist from the first page to one far below, and one back to its place. Do all of it on a phone on its side, on a tablet, and with the largest texts. On a TV nothing has changed.
+
+### PHN-17: the sheet of a title
+
+- Holding a title on a narrow page opens a sheet about it, wherever it is: its picture and its name, its year and its length, and how much of it is left. Below that are up to four quick things, such as marking it as watched, and then all else that can be done with it, in lines. "Play" or "Resume" stays in sight at its foot.
+- It is there at once, with what the card says. What only the server knows joins it below.
+- "Details" opens the page of the title. Everything the sheet can do can also be done there.
+- What is on marks itself, such as the heart of a favourite. After something is done the sheet goes away.
+- "Home" is the last line, and leads to the first page from however deep. It is under "More" on the page of a title as well.
+- With more room it is the menu at the side, as on a TV.
+
+**Check:** on a phone, hold a film on the first page, in a library, in a search and in a row on the page of another film. Mark it as watched and hold it again: the tick is on. Hold an episode that was begun: it says how much is left, and "Resume" plays from there. Open a series, a season and an episode, then "More" and "Home". Do it with the largest texts, and on a small phone: "Play" is in sight throughout.
+
 ## On an iPhone or iPad
 
 ### IOS-1: starting and leaving
