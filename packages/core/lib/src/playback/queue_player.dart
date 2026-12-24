@@ -381,12 +381,13 @@ class QueuePlayer {
   Future<void> bringBack(Halfway left) async {
     final request = ask();
     final items = await _library.getItems(left.itemIds);
-    final start = items.indexWhere((item) => item.id == left.itemIds[left.index]);
-    if (request != asked.value || start < 0) {
+    final found = {for (final item in items) item.id};
+    if (request != asked.value || !found.contains(left.itemIds[left.index])) {
       return;
     }
 
-    queue.replace(items, start: start);
+    // The same title may be in there more than once.
+    queue.replace(items, start: left.itemIds.take(left.index).where(found.contains).length);
     await openPaused(from: left.position, tracks: left.tracks);
   }
 

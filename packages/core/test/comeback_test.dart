@@ -46,6 +46,26 @@ void main() {
     expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
   });
 
+  for (final (what, left, found, isAt, playing) in [
+    ('that is lined up twice', ['e1', 'e2', 'e1'], ['e1', 'e2'], 2, 'e1'),
+    ('behind one that was deleted', ['e1', 'e3', 'e2'], ['e2', 'e3'], 1, 'e2'),
+  ]) {
+    test('finds the place of a title $what', () async {
+      final (before, away) = start();
+      await before.sut.playAll([for (final id in left) BaseItemDto(newItem(id))], start: 2);
+      await before.playUpTo(_place);
+      await away.leave();
+      final (ctx, sut) = start();
+      ctx.server.answers['GET /Items'] = {
+        'Items': [for (final id in found) newItem(id)],
+      };
+
+      await sut.startAgain();
+
+      expect((ctx.sut.queue.state.value.index, ctx.playing), (isAt, playing));
+    });
+  }
+
   test('keeps the tracks and the version', () {
     const left = Halfway(
       itemIds: ['e1'],
