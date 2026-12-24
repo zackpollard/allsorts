@@ -6,6 +6,7 @@ import '../input/front_screen.dart';
 import '../input/hands.dart';
 import '../input/reach.dart';
 import '../theme.dart';
+import 'finger_hold.dart';
 
 /// Where on a line a mouse is, from 0 to 1. A hand cannot tell apart what is nearer than [reach].
 typedef LineSpot = ({double share, double reach});
@@ -182,16 +183,18 @@ class _LineMouseState extends State<LineMouse> {
             _point(null);
           }
         },
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _onDown,
-          onPointerMove: _onMove,
-          onPointerUp: _onUp,
-          onPointerCancel: (event) => event.pointer == _held ? _cancel() : null,
-          child: OverlayPortal.overlayChildLayoutBuilder(
-            controller: _hint,
-            overlayChildBuilder: _buildHint,
-            child: widget.child,
+        child: FingerKept(
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _onDown,
+            onPointerMove: _onMove,
+            onPointerUp: _onUp,
+            onPointerCancel: (event) => event.pointer == _held ? _cancel() : null,
+            child: OverlayPortal.overlayChildLayoutBuilder(
+              controller: _hint,
+              overlayChildBuilder: _buildHint,
+              child: widget.child,
+            ),
           ),
         ),
       ),

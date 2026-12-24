@@ -173,13 +173,15 @@ class _GuideHandState extends State<GuideHand> {
         child: FingerHold(
           onHold: _onStay,
           excludeFromSemantics: true,
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: _onDown,
-            onPointerMove: _onMove,
-            onPointerUp: _onUp,
-            onPointerCancel: _onCancel,
-            child: widget.child,
+          child: FingerKept(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _onDown,
+              onPointerMove: _onMove,
+              onPointerUp: _onUp,
+              onPointerCancel: _onCancel,
+              child: widget.child,
+            ),
           ),
         ),
       ),

@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:client/app.dart';
 import 'package:client/components/desk_field.dart';
+import 'package:client/components/line_mouse.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/page_change.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -422,6 +424,48 @@ void main() {
       expect(row.offset, lessThan(400));
       await expectStays(ctx);
     });
+
+    for (final (name, build) in <(String, Widget Function(VoidCallback onMove))>[
+      (
+        'a line',
+        (onMove) => LineMouse(
+          describe: (_, spot) => (share: spot.share, child: const SizedBox()),
+          onHold: (_) => onMove(),
+          onDrop: () {},
+          onCancel: () {},
+          child: const SizedBox(width: 300, height: 48),
+        ),
+      ),
+      (
+        'the guide',
+        (onMove) => GuideHand(
+          onPoint: (_, {isClick = false}) => true,
+          onPress: () {},
+          onHold: () {},
+          onPull: (_) => onMove(),
+          onLetGo: (_) {},
+          child: const SizedBox.expand(),
+        ),
+      ),
+    ]) {
+      testWidgets('$name has the movement for itself', (tester) async {
+        var moves = 0;
+        for (final way in PageWay.values) {
+          final ctx = await open(
+            tester,
+            way: way,
+            child: Center(child: build(() => moves++)),
+          );
+
+          await pull(tester, _middle, const Offset(340, 422));
+          final place = placeOf(tester);
+
+          expect(place, Offset.zero, reason: way.name);
+          expect(moves, greaterThan(3));
+          await expectStays(ctx);
+        }
+      });
+    }
 
     testWidgets('a page that fills the screen has it as well', (tester) async {
       final ctx = await open(tester, hasCorner: false);
