@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks how measure_android.py reads what a device says and which films it picks, and that android.sh keeps to the device
 it was given. Needs no device."""
-import argparse, contextlib, io, itertools, os, pathlib, subprocess, sys, tempfile, time, unittest
+import argparse, contextlib, io, itertools, json, os, pathlib, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
@@ -283,6 +283,30 @@ class Playing(unittest.TestCase):
             evening = measure.Evening(Player(*shown), pathlib.Path(folder), [], times=1)
         evening.app = evening.tour = evening.device
         return evening
+
+    def enter(self, *said, answer=None):
+        """Returns how often it signed in, after the app said these things of itself, one after the other."""
+        evening, now = self.play(), [0]
+        evening.servers = [("folder", mock.Mock(id="here", state={"url": "http://127.0.0.1:18096"}))]
+        evening.device = mock.Mock(host="192.168.1.20")
+        evening.app = mock.Mock(**{"do.side_effect": itertools.chain(said, itertools.repeat(said[-1]))})
+        with mock.patch.multiple(time, monotonic=lambda: now[0], sleep=lambda seconds: now.append(now.pop() + seconds)):
+            with mock.patch.object(measure.bridge, "signin", return_value=json.dumps(answer or {})) as signin, mock.patch.object(measure.tour, "Tour"):
+                evening.enter(0)
+        return signin.call_count
+
+    def test_signs_in_only_where_nobody_is(self):
+        self.assertEqual(self.enter({"server": "here"}), 0)
+        self.assertEqual(self.enter({"server": None}, {"server": "here"}), 1)
+        self.assertEqual(self.enter({"server": "another"}, {"server": "another"}, {"server": "here"}), 1)
+
+    def test_waits_for_an_app_that_shows_nothing_yet(self):
+        self.assertEqual(self.enter({"focus": "null"}, {"focus": "null"}, {"server": "here"}), 0)
+
+    def test_loses_only_one_part_when_it_cannot_sign_in(self):
+        for said, answer in (({"server": None}, {"error": "no"}), ({"server": "another"}, None)):
+            with self.subTest(said), self.assertRaises(RuntimeError):
+                self.enter(said, answer=answer)
 
     def test_skips_what_leads_up_to_a_film(self):
         evening = self.play("intro", "film")

@@ -367,15 +367,17 @@ class Evening:
             raise InUse("The app is no longer on the screen, and if nobody left it, android.sh log says more")
 
     def enter(self, index):
-        """Signs in on one of the servers, for everything that comes next."""
+        """Signs in on one of the servers, for everything that comes next. Nothing is pressed on any other."""
         folder, server = self.servers[index]
         if self.device.host == bridge.THIS_PC:
             self.device.do("reverse", server.state["url"].rsplit(":", 1)[1])
-        if self.app.do("info").get("server") != server.id:
+        # It answers before anything is on the screen, and then does not say where it is.
+        if self.wait_until(lambda now: "server" in now).get("server") != server.id:
             answer = json.loads(bridge.signin(folder))
             if "error" in answer:
-                sys.exit(f"Could not sign in on {server.state['url']}: {answer['error']}")
-            time.sleep(2 * SETTLE_SECONDS)
+                raise RuntimeError(f"could not sign in on {server.state['url']}: {answer['error']}")
+            if self.wait_until(lambda now: now.get("server") == server.id).get("server") != server.id:
+                raise RuntimeError(f"the app did not get to {server.state['url']}")
         self.tour = tour.Tour(server, self.app, 1, None)
         self.tour.check()
 
@@ -434,13 +436,14 @@ class Evening:
         return self.app.rest()
 
     def wait_for_picture(self, number=None):
+        return self.wait_until(lambda now: now.get("phase") in ("playing", "paused") and number in (None, now.get("playing")))
+
+    def wait_until(self, is_so):
+        """What the app says of itself as soon as that is so, or after the longest wait."""
         end = time.monotonic() + MOST_WAITED
-        while True:
-            now = self.app.do("info")
-            is_on = now.get("phase") in ("playing", "paused") and number in (None, now.get("playing"))
-            if is_on or time.monotonic() > end:
-                return now
+        while not is_so(now := self.app.do("info")) and time.monotonic() < end:
             time.sleep(0.2)
+        return now
 
     @property
     def server(self):
