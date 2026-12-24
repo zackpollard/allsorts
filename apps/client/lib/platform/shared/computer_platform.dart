@@ -102,8 +102,8 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   bool get asksBeforeExit => false;
 
-  /// As with the button of the window: that goes at once, and the app does behind it what is left to do. Only on a Mac
-  /// does it go on without one.
+  /// As with the button of the window, or with Cmd+Q on a Mac, where the app goes on without one. The window goes at
+  /// once, and the app does behind it what is left to do.
   @override
   Future<void> exit() => Computer.channel.invokeMethod('close');
 }

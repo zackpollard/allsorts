@@ -18,6 +18,21 @@ void main() {
   Future<void> tell(MethodChannel channel, String name, Object? value) =>
       messenger.handlePlatformMessage(channel.name, channel.codec.encodeMethodCall(MethodCall(name, value)), (_) {});
 
+  test('the program around the app answers all that a computer is asked', () {
+    final asked = {
+      for (final file in ['shared/computer', 'shared/computer_platform', 'shared/input_methods', 'macos/mac_computer'])
+        for (final match in RegExp(
+          r"channel\.invoke\w+(?:<.+>)?\('(\w+)'",
+        ).allMatches(File('lib/platform/$file.dart').readAsStringSync()))
+          match[1],
+    };
+    final answered = RegExp(
+      r'case \("(\w+)"',
+    ).allMatches(File('macos/Runner/Device.swift').readAsStringSync()).map((match) => match[1]);
+
+    expect(answered, unorderedEquals(asked));
+  });
+
   group('MacPlatform', () {
     late List<MethodCall> shown;
     setUp(() {

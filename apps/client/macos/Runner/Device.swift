@@ -34,6 +34,10 @@ final class Device {
     case ("allowInputMethods", let isOn as Bool):
       window.allowsInputMethods = isOn
       return nil
+    case ("close", _):
+      // As with Cmd+Q, once this has its answer.
+      NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0)
+      return nil
     default:
       return FlutterMethodNotImplemented
     }

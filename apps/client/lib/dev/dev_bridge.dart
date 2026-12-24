@@ -129,7 +129,7 @@ class DevBridge {
       case 'opening':
         return _opening;
       case 'leave':
-        Timer(_leaveDelay, () => unawaited(ServicesScope.of(_front).platform.exit()));
+        Timer(_leaveDelay, () => unawaited(ServicesScope.of(rootBoundary.currentContext!).platform.exit()));
       case 'shot':
         await _screenshot(value);
       case 'frames':
