@@ -13,12 +13,16 @@ class EditMenu extends StatefulWidget {
   const EditMenu._({required this.items, required this.anchor, required this.group});
 
   /// See [EditableText.contextMenuBuilder].
-  static Widget of(BuildContext _, EditableTextState text) => _on(
-    text.context,
-    items: text.contextMenuButtonItems,
-    place: text.contextMenuAnchors.primaryAnchor,
-    group: EditableText,
-  );
+  ///
+  /// iOS has one of its own. Whoever chooses to paste there means it, and with any other iOS asks them once more.
+  static Widget of(BuildContext _, EditableTextState text) => SystemContextMenu.isSupported(text.context)
+      ? SystemContextMenu.editableText(editableTextState: text)
+      : _on(
+          text.context,
+          items: text.contextMenuButtonItems,
+          place: text.contextMenuAnchors.primaryAnchor,
+          group: EditableText,
+        );
 
   /// For what is [marked] in text that nobody can change. See [TapRegion.groupId] for the [group].
   static Widget ofMarked(

@@ -231,6 +231,31 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets(
+    'a finger that stays on text gets the menu of iOS',
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    (tester) async {
+      tester.platformDispatcher.supportsShowingSystemContextMenu = true;
+      addTearDown(tester.platformDispatcher.resetSupportsShowingSystemContextMenu);
+      final asked = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          asked.add(call.method);
+          return null;
+        });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final ctx = await _startAtAddress(tester);
+      await ctx.type('films');
+
+      await tester.longPress(find.byType(DeskField));
+      await ctx.settle();
+
+      expect(asked, contains('ContextMenu.showSystemContextMenu'));
+      expect(find.text('Select all'), findsNothing);
+      await ctx.finish();
+    },
+  );
+
   testWidgets('a phone fills in the field that is typed into', variant: _desks, (tester) async {
     String? entered;
     final ctx = await _startWith(
