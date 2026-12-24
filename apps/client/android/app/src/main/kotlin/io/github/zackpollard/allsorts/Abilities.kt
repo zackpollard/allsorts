@@ -54,10 +54,6 @@ fun findReceiver(context: Context) = Receiver {
 
 /** The largest first. */
 private val SIZES = listOf(7680 to 4320, 4096 to 2160, 3840 to 2160, 1920 to 1080, 1280 to 720, 720 to 576)
-private val RATES = listOf(120, 60, 50, 30, 24)
-
-/** Every processor keeps up with a DVD. For anything larger Android has to say so. */
-private const val SMALL_WIDTH = 720
 
 /**
  * Asks Android what this device decodes, what it hands on to a receiver and what its screen shows, and says so again when any
@@ -139,16 +135,10 @@ class Abilities(
         "sizes" to SIZES.map { (width, height) -> listOf(width, height, findRate(decoder, width, height)) },
     )
 
-    /** How many pictures of this size it decodes a second. 0 for none. */
-    private fun findRate(decoder: MediaCodecInfo, width: Int, height: Int): Int {
-        fun can(rate: Int) = decoder.isVideoSizeAndRateSupportedV21(width, height, rate.toDouble())
-        val fastest = RATES.firstOrNull(::can) ?: return 0
-        if (decoder.hardwareAccelerated || width <= SMALL_WIDTH) {
-            return fastest
-        }
-
-        // A processor takes everything, and says apart from that how far it keeps up.
-        val measured = decoder.capabilities?.videoCapabilities?.getAchievableFrameRatesFor(width, height)?.lower ?: return 0
-        return RATES.firstOrNull { it <= minOf(measured, fastest.toDouble()) } ?: 0
-    }
+    private fun findRate(decoder: MediaCodecInfo, width: Int, height: Int) = findRate(
+        width,
+        isChip = decoder.hardwareAccelerated,
+        takes = { decoder.isVideoSizeAndRateSupportedV21(width, height, it.toDouble()) },
+        manages = { decoder.capabilities?.videoCapabilities?.getAchievableFrameRatesFor(width, height)?.lower },
+    )
 }
