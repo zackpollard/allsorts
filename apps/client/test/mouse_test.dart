@@ -194,6 +194,38 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a finger that stays on a card opens its menu, and one that lifts opens the card', (tester) async {
+    final ctx = await openHome(tester);
+    final menu = find.byWidgetPredicate((widget) => widget is OptionList);
+    final place = tester.getCenter(card('Film 4').last);
+
+    final finger = await tester.startGesture(place);
+    await ctx.settle();
+    expect(menu, findsOneWidget);
+    await finger.up();
+    await ctx.settle();
+    expect(menu, findsOneWidget, reason: 'it waits for a choice');
+    await ctx.back();
+
+    await tester.tapAt(place);
+    await ctx.settle();
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a mouse button that is held down is no finger', (tester) async {
+    final ctx = await openHome(tester);
+
+    final button = await tester.startGesture(tester.getCenter(card('Film 4').last), kind: PointerDeviceKind.mouse);
+    await ctx.settle();
+
+    expect(find.byWidgetPredicate((widget) => widget is OptionList), findsNothing);
+    await button.up();
+    await ctx.settle();
+    expect(find.byType(DetailsScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('a double click opens one page', (tester) async {
     final ctx = await openHome(tester);
     await tester.pump(doublePressDelay);

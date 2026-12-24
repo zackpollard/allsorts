@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
@@ -23,12 +24,14 @@ class Pressable extends StatelessWidget {
   /// stays in its place.
   final void Function({required bool isPointed})? onHighlight;
 
-  /// The same as holding select there. For the mouse that is its other button.
+  /// The same as holding select there. For the mouse that is its other button, and for a finger to stay where it is.
   final VoidCallback? onHold;
 
   /// Whether it types something, which goes on from one page to the next.
   final bool isTyping;
   final Widget child;
+
+  static const _fingers = {PointerDeviceKind.touch, PointerDeviceKind.stylus};
 
   /// Going over it leaves someone's typing alone. A click does not.
   void _point(BuildContext context, {bool isClick = false}) {
@@ -49,6 +52,11 @@ class Pressable extends StatelessWidget {
       _point(context, isClick: true);
       onPress!();
     }
+  }
+
+  void _hold(BuildContext context) {
+    _point(context, isClick: true);
+    onHold!();
   }
 
   @override
@@ -73,14 +81,14 @@ class Pressable extends StatelessWidget {
       onHover: (event) => event.delta == Offset.zero ? null : _point(context),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onPress == null ? null : () => _press(context),
-        onSecondaryTap: onHold == null
-            ? null
-            : () {
-                _point(context, isClick: true);
-                onHold!();
-              },
-        child: child,
+        supportedDevices: _fingers,
+        onLongPress: onHold == null ? null : () => _hold(context),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPress == null ? null : () => _press(context),
+          onSecondaryTap: onHold == null ? null : () => _hold(context),
+          child: child,
+        ),
       ),
     );
   }
