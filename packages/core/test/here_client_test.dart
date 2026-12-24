@@ -229,11 +229,28 @@ void main() {
         'PlaybackPositionTicks': const Duration(minutes: 20).inTicks,
         'PlayCount': 1,
         'LastPlayedDate': at.toUtc().toIso8601String(),
-        'Played': false,
       });
       home.requests.clear();
       await ctx.run(ctx.downloads.refresh);
       expect(home.requests.where((request) => request.startsWith('POST')), isEmpty);
+    });
+
+    test('an episode that was seen before and is only looked at stays seen everywhere', () async {
+      home.mark('s1e1', {'Played': true, 'PlayCount': 1, 'LastPlayedDate': '2025-01-01T00:00:00.000Z'});
+      home.isAway = false;
+      await ctx.run(ctx.of().refresh);
+      home.isAway = true;
+      final before = {...home.marks['ann/s1e1']!};
+      await ctx.run(() => sut.session.reportPlaybackStart(body: PlaybackStartInfo.of(itemId: 's1e1')));
+      await ctx.run(
+        () => sut.session.reportPlaybackStopped(
+          body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: const Duration(seconds: 10).inTicks),
+        ),
+      );
+      expect(ctx.of().find('s1e1')?.isPlayed, isTrue);
+      home.isAway = false;
+      await ctx.run(ctx.of().refresh);
+      expect(home.marks['ann/s1e1'], before);
     });
 
     test('what was watched later elsewhere is known here in the end', () async {

@@ -40,20 +40,48 @@ void main() {
         true,
       ),
       ('in a book is always kept', _title('Book'), minute * 99, minute * 99, null),
+      ('on the cover of a book is one as well', _title('Book'), Duration.zero, Duration.zero, null),
       ('in something without a length makes it watched', _title('Movie', length: null), minute, Duration.zero, true),
     ]) {
       test(name, () {
         final note = const WatchNote().moveTo(at.inTicks, item: item, now: _now);
         expect((note.position, note.isPlayed), (place.inTicks, isPlayed));
-        expect(note.at, _now);
+        final counts = place > Duration.zero || isPlayed != null || item.type == BaseItemKind.book;
+        expect(note.at, counts ? _now : null);
       });
     }
 
-    test('makes a film that was seen before unseen, as the server does', () {
-      final note = const WatchNote(isPlayed: true)
-          .begin(item: _title('Movie'), now: _now, isTold: false)
-          .moveTo(const Duration(minutes: 50).inTicks, item: _title('Movie'), now: _now);
-      expect((note.isPlayed, note.plays), (false, 1));
+    group('of a film that was seen before', () {
+      final seen = BaseItemDto({
+        ..._title('Movie').json,
+        'UserData': {'Played': true, 'LastPlayedDate': '2025-01-01T00:00:00.000Z'},
+      });
+      WatchNote watch(Duration until) => const WatchNote()
+          .begin(item: seen, now: _now, isTold: false)
+          .moveTo(until.inTicks, item: seen, now: _now);
+
+      test('leaves it seen, and only counts once it is one', () {
+        final note = watch(minute * 4);
+        expect((note.at, note.isPlayed, note.plays), (null, null, 1));
+        final data = note.applyTo(seen.userData, runtime: seen.runTimeTicks);
+        expect((data.played, data.lastPlayedDate), (true, DateTime.utc(2025)));
+      });
+
+      test('says when that was', () {
+        for (final until in [minute * 50, minute * 95]) {
+          expect(watch(until).at, _now);
+          expect(watch(until).applyTo(seen.userData, runtime: seen.runTimeTicks).played, isTrue);
+        }
+      });
+    });
+
+    test('back at the start of a film is none, and it was still watched', () {
+      final item = _title('Movie');
+      final note = const WatchNote()
+          .begin(item: item, now: _now, isTold: false)
+          .moveTo((minute * 50).inTicks, item: item, now: _now.add(minute * 50))
+          .moveTo(0, item: item, now: _now.add(minute * 51));
+      expect((note.at, note.position), (_now.add(minute * 50), 0));
     });
 
     test('is not needed for a song to count as heard', () {

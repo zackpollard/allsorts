@@ -53,12 +53,22 @@ class WatchNote {
   /// it has unless somebody changes them.
   WatchNote moveTo(int ticks, {required BaseItemDto item, required DateTime now}) {
     final (:place, :isOver) = _judge(item, ticks);
-    return _copyWith(at: now, position: place, isPlayed: isOver ? true : null);
+    // Being at the beginning is no watching yet.
+    final counts = place > 0 || isOver || item.type == BaseItemKind.book;
+    return _copyWith(at: counts ? now : null, position: place, isPlayed: isOver ? true : null);
   }
 
-  /// Someone begins it. A song counts as heard from then on, and a film they saw before as not watched.
-  WatchNote begin({required BaseItemDto item, required DateTime now, required bool isTold}) =>
-      _copyWith(at: now, isPlayed: item.type == BaseItemKind.audio, plays: isTold ? plays : plays + 1);
+  /// Someone begins it. A song counts as heard from then on. What they have seen before stays so, and only counts as
+  /// watched again once they are at a place in it. That is how it is since Jellyfin 12, and before a look at an episode
+  /// was enough to make it unseen.
+  WatchNote begin({required BaseItemDto item, required DateTime now, required bool isTold}) {
+    final isSong = item.type == BaseItemKind.audio;
+    return _copyWith(
+      at: isSong || !item.isPlayed ? now : null,
+      isPlayed: isSong ? true : null,
+      plays: isTold ? plays : plays + 1,
+    );
+  }
 
   WatchNote mark({required bool isPlayed, required DateTime now}) =>
       _copyWith(at: now, position: 0, isPlayed: isPlayed, plays: isPlayed ? null : 0, isForgotten: !isPlayed);
