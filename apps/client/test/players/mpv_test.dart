@@ -73,6 +73,19 @@ void main() {
     expect(double.parse((await mpv.get('video-params/max-cll'))!), 0);
   });
 
+  test('mpv says how many pictures it left out, where the computer is too slow', () async {
+    final sut = MpvPlayer(await open(const {'vo-null-fps': '5'}), screen: NoScreen(), logger: MemoryLogger());
+    final session = await sut.open(Uri.file('${videos.path}/film.mkv'));
+    addTearDown(session.close);
+    await session.prepare();
+    expect((await session.getPictureWork())!.dropped, 0);
+
+    await session.play();
+    await Future<void>.delayed(const Duration(seconds: 2));
+
+    expect((await session.getPictureWork())!.dropped, greaterThan(10));
+  });
+
   group('mpv without an output for sound', () {
     late Mpv mpv;
     Future<PlayerSession> prepare(String name) async {

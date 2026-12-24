@@ -341,12 +341,18 @@ class MpvSession implements PlayerSession {
 
   @override
   Future<PictureWork?> getPictureWork() async {
-    final decoder = switch (await _ask('hwdec-current')) {
+    final [used, ...leftOut] = await ['hwdec-current', 'frame-drop-count', 'decoder-frame-drop-count'].map(_ask).wait;
+    final decoder = switch (used) {
       null || '' => null,
       'no' => PictureDecoder.processor,
       _ => PictureDecoder.graphicsChip,
     };
-    return decoder == null ? null : (decoder: decoder, name: null, dropped: null, screenRate: null);
+    if (decoder == null) {
+      return null;
+    }
+
+    final dropped = leftOut.nonNulls.fold(0, (sum, count) => sum + int.parse(count));
+    return (decoder: decoder, name: null, dropped: dropped, screenRate: null);
   }
 
   @override
