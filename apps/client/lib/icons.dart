@@ -70,6 +70,7 @@ abstract final class AppIcons {
   static const edit = IconData(0xe21a, fontFamily: _family);
   static const password = IconData(0xe47a, fontFamily: _family);
   static const lockOpen = IconData(0xe3b0, fontFamily: _family);
+  static const smallWindow = IconData(0xe4c2, fontFamily: _family);
   static const hidePicture = IconData(0xe30d, fontFamily: _family);
   static const devices = IconData(0xe1cb, fontFamily: _family);
   static const signOutAll = IconData(0xe4b1, fontFamily: _family);

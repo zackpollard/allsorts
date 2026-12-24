@@ -82,6 +82,8 @@ class PlaybackSettings extends StatelessWidget {
               icon: AppIcons.display,
               about: t('screen_follows_about'),
             ),
+          if (platform.smallWindow != null)
+            SettingRow.flag(device.isGoingSmall, label: t('small_window_auto'), icon: AppIcons.smallWindow),
           if (platform.screenCare case final ScreenCare care)
             SettingRow.flag(
               device.hasLevelPulls,
