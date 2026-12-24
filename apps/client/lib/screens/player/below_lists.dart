@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
-import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
@@ -15,6 +14,7 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
+import '../live_tv/channel_line.dart';
 import '../live_tv/live_tv_actions.dart';
 import 'hand_buttons.dart';
 
@@ -288,7 +288,6 @@ class _ChannelRow extends StatelessWidget {
   const _ChannelRow({required this.channel, required this.now, required this.guide});
 
   static const extent = 66.0;
-  static const _logo = Size(46, 28);
 
   final BaseItemDto channel;
   final DateTime now;
@@ -298,40 +297,22 @@ class _ChannelRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final cell = guide.lookAt(channel.id!, now).now;
     final programme = cell.programme;
-    return Row(
-      spacing: 14,
-      children: [
-        SizedBox(
-          width: 36,
-          child: Text(
-            channel.channelNumber ?? '',
-            style: TextStyles.label.copyWith(color: Palette.textMuted),
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
-          ),
+    return ChannelLine(
+      channel: channel,
+      isMarked: false,
+      spacing: 2,
+      lines: [
+        Text(
+          programme?.name ?? (cell.isLoaded ? t('no_guide') : ''),
+          style: TextStyles.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        ChannelLogo(logo: channel.channelLogo, name: '', size: _logo),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
-            children: [
-              Text(
-                programme?.name ?? (cell.isLoaded ? t('no_guide') : ''),
-                style: TextStyles.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                [channel.name ?? '', if (programme != null) formatLeft(programme.end.difference(now))].join(' · '),
-                style: TextStyles.small,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+        Text(
+          [channel.name ?? '', if (programme != null) formatLeft(programme.end.difference(now))].join(' · '),
+          style: TextStyles.small,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
