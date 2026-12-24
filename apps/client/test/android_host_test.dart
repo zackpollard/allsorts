@@ -24,6 +24,14 @@ void main() {
     expect(findAll('(<uses-permission)', manifest), hasLength(6));
   });
 
+  test('has its name in the icon on a TV of any version, and not on a phone', () {
+    bool isNamed(String icon) => read('res/$icon.xml').contains('@string/name_drawn');
+
+    expect(['drawable-television/icon', 'drawable-television/icon_front'].map(isNamed), everyElement(isTrue));
+    expect(['drawable/icon', 'drawable/icon_front'].map(isNamed), everyElement(isFalse));
+    expect(read('res/drawable-television-v26/icon.xml'), contains('@drawable/icon_front'));
+  });
+
   test('has Alexa pause a film before she speaks', () {
     expect(
       manifest,

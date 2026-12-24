@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon of a TV, for Android 7. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <clip-path android:pathData="M112,0H400A112,112 0,0 1,512 112V400A112,112 0,0 1,400 512H112A112,112 0,0 1,0 400V112A112,112 0,0 1,112 0Z"/>
+    <path android:pathData="M0,0H512V512H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="512" android:startColor="#141B2B" android:endColor="#0A0D14"/>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#F4F6FB" android:pathData="M172,142a84,84 0,1 1,168 0a84,84 0,1 1,-168 0z"/>
+    <path android:fillColor="#6FE0CF" android:pathData="M-512 176C-422 136 -346 136 -256 176S-90 216 0 176C90 136 166 136 256 176S422 216 512 176C602 136 678 136 768 176S934 216 1024 176V640H-512Z"/>
+    <path android:fillColor="#3AA99B" android:pathData="M-512 226C-422 186 -346 186 -256 226S-90 266 0 226C90 186 166 186 256 226S422 266 512 226C602 186 678 186 768 226S934 266 1024 226V640H-512Z"/>
+    <path android:fillColor="#1D6A66" android:pathData="M-512 276C-422 236 -346 236 -256 276S-90 316 0 276C90 236 166 236 256 276S422 316 512 276C602 236 678 236 768 276S934 316 1024 276V640H-512Z"/>
+    <group android:translateX="-198.16" android:translateY="193.32" android:scaleX="2.235" android:scaleY="2.235">
+        <path android:fillColor="#F4F6FB" android:pathData="@string/name_drawn"/>
+    </group>
+</vector>
