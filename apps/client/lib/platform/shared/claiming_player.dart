@@ -22,6 +22,10 @@ class ClaimingPlayer implements VideoPlayer {
   /// Whether another app has the sound that this one waits for.
   bool _isLent = false;
 
+  /// Whether the sound is gone until someone plays again. The device goes on telling what becomes of it, but the end of
+  /// a call does not bring back headphones that were pulled out before.
+  bool _isLost = false;
+
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     final session = await _player.open(uri, isGrowing: isGrowing, picture: picture, hasSound: hasSound);
@@ -44,6 +48,7 @@ class ClaimingPlayer implements VideoPlayer {
   Future<SoundClaim> _claim({required bool isVideo}) async {
     final claim = await _sound.claim(isVideo: isVideo);
     _isLent = claim == SoundClaim.lent;
+    _isLost = false;
     return claim;
   }
 
@@ -65,7 +70,12 @@ class ClaimingPlayer implements VideoPlayer {
   }
 
   void _onChange(SoundClaim claim) {
+    if (_isLost) {
+      return;
+    }
+
     _isLent = claim == SoundClaim.lent;
+    _isLost = claim == SoundClaim.lost;
     if (claim == SoundClaim.ours && _open.isEmpty) {
       return _giveBack();
     }

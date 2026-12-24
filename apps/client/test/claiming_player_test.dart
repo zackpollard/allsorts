@@ -140,6 +140,58 @@ void main() {
     expect(events, [isInterrupted(isBrief: true), isInterrupted(isBrief: false)]);
   });
 
+  group('once the sound is lost', () {
+    Future<PlayerSession> lose() async {
+      final session = await open();
+      await session.play();
+      await device.tell('lost');
+      events.clear();
+      return session;
+    }
+
+    test('it waits for someone, also after a call', () async {
+      await lose();
+
+      await device.tell('lent');
+      await device.tell('ours');
+
+      expect(events, isEmpty);
+      expect(player.sessions.single.log, ['play', 'pause']);
+    });
+
+    test('the next one waits as well', () async {
+      await (await lose()).close();
+      await open();
+
+      await device.tell('lent');
+      await device.tell('ours');
+
+      expect(events, isEmpty);
+    });
+
+    test('someone who plays again gets it back after a call', () async {
+      final session = await lose();
+      await session.play();
+
+      await device.tell('lent');
+      await device.tell('ours');
+
+      expect(events, [isInterrupted(isBrief: true), isA<PlayerReleased>()]);
+    });
+
+    test('so does someone who tried to during the call', () async {
+      final session = await lose();
+      await device.tell('lent');
+      device.answer = 'lost';
+      await session.play();
+      events.clear();
+
+      await device.tell('ours');
+
+      expect(events, [isA<PlayerReleased>()]);
+    });
+  });
+
   test('gives up its place once someone pauses during a call', () async {
     final session = await open();
     await session.play();
