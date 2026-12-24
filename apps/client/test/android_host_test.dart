@@ -10,13 +10,23 @@ void main() {
   final manifest = read('AndroidManifest.xml');
   Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
 
-  test('asks for nothing but the network, and leaves out what its libraries would ask for', () {
-    expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), ['android.permission.INTERNET']);
+  test('asks for nothing but the network and what Alexa needs, and leaves out what its libraries would ask for', () {
+    expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
+      'android.permission.INTERNET',
+      'com.amazon.permission.media.session.voicecommandcontrol',
+    ]);
     expect(findAll('<uses-permission android:name="([^"]+)" tools:node="remove"/>', manifest), [
       'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.WAKE_LOCK',
     ]);
-    expect(findAll('(<uses-permission)', manifest), hasLength(3));
+    expect(findAll('(<uses-permission)', manifest), hasLength(4));
+  });
+
+  test('has Alexa pause a film before she speaks', () {
+    expect(
+      manifest,
+      contains('<meta-data android:name="com.amazon.voice.supports_background_media_session" android:value="true"/>'),
+    );
   });
 
   test('asks Android about no other app than those it opens', () {

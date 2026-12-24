@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Lets Alexa's "pause" and "play" get to what plays, on a Fire TV. No other device knows it, and nobody is ever asked. -->
+    <uses-permission android:name="com.amazon.permission.media.session.voicecommandcontrol"/>
     <!-- Media3 asks for these, for what the app does not use. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove"/>
@@ -37,6 +39,8 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- And has her "pause" stop a film at once, instead of letting it go on for a second first. -->
+        <meta-data android:name="com.amazon.voice.supports_background_media_session" android:value="true"/>
         <!-- Flutter wants this. -->
         <meta-data android:name="flutterEmbedding" android:value="2"/>
     </application>
