@@ -62,10 +62,10 @@ class _ZoomHostState extends State<ZoomHost> {
   /// Until it is let go, however long Ctrl stays down. The page must not feel it.
   PhysicalKeyboardKey? _taken;
 
-  bool get _isAtDesk => _services.platform.isAtDesk;
+  bool get _isNear => _services.platform.isNear;
 
   DisplayZoom get _room =>
-      TvCanvas.roomOn(context.size!, isAtDesk: _isAtDesk, textScale: MediaQuery.textScalerOf(context).scale(1));
+      TvCanvas.roomOn(context.size!, isNear: _isNear, textScale: MediaQuery.textScalerOf(context).scale(1));
 
   @override
   void initState() {
@@ -120,7 +120,7 @@ class _ZoomHostState extends State<ZoomHost> {
     builder: (context, level) => Observe(
       _services.platform.windowButtons,
       builder: (context, windowButtons) =>
-          TvCanvas(zoom: level, isAtDesk: _isAtDesk, windowButtons: windowButtons, child: widget.child),
+          TvCanvas(zoom: level, isNear: _isNear, windowButtons: windowButtons, child: widget.child),
     ),
   );
 }

@@ -87,7 +87,7 @@ void main() {
     await ctx.settle();
 
     expect(tester.getRect(find.byType(Placeholder)), rectMoreOrLessEquals(Offset.zero & _phone.flipped));
-    expect(tester.getTopLeft(find.byType(BackArrow)).dx, inExclusiveRange(62, 62 + BackArrow.start));
+    expect(tester.getTopLeft(find.byType(BackArrow)).dx, 62 + BackArrow.start);
     await ctx.finish();
   });
 

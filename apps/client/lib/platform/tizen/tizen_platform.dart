@@ -103,6 +103,9 @@ class TizenPlatform implements ClientPlatform {
   SleepWatch? get sleep => null;
 
   @override
+  bool get isNear => false;
+
+  @override
   bool get isAtDesk => false;
 
   /// From a mouse, or a remote that points, a TV gets clicks and the wheel. It always worked like that here.

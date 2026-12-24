@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  for (final (screen, zoom, isAtDesk, canvas, growth) in const [
+  for (final (screen, zoom, isNear, canvas, growth) in const [
     (Size(1200, 675), 100, false, Size(1280, 720), 1.0),
     (Size(1200, 675), 80, false, Size(1600, 900), 1.25),
     (Size(1200, 675), 125, false, Size(1024, 576), 1.0),
@@ -17,10 +17,17 @@ void main() {
     (Size(1920, 1080), 100, true, Size(1920, 1080), 1.5),
     (Size(1920, 1080), 60, true, Size(3200, 1800), 2.5),
     (Size(1920, 1080), 150, true, Size(1280, 720), 1.0),
-    (Size(800, 600), 100, true, Size(1000, 750), 1.0),
-    (Size(3440, 1440), 300, true, Size(1343.75, 562.5), 1.0),
+    (Size(3440, 1440), 300, true, Size(3440 / 3, 480), 1.0),
+    // Small windows and phones.
+    (Size(800, 600), 100, true, Size(800, 600), 1.0),
+    (Size(390, 844), 100, true, Size(390, 844), 1.0),
+    (Size(844, 390), 110, true, Size(844 / 1.1, 390 / 1.1), 1.0),
+    // More than fits.
+    (Size(390, 844), 150, true, Size(320, 844 * 320 / 390), 1.0),
+    (Size(844, 390), 150, true, Size(844 * 320 / 390, 320), 1.0),
+    (Size(200, 200), 100, true, Size(320, 320), 1.0),
   ]) {
-    final place = isAtDesk ? 'at a desk' : 'across the room';
+    final place = isNear ? 'nearby' : 'across the room';
 
     testWidgets('a screen of ${screen.width} x ${screen.height} $place at $zoom %', (tester) async {
       tester.view
@@ -33,7 +40,7 @@ void main() {
       await tester.pumpWidget(
         TvCanvas(
           zoom: zoom,
-          isAtDesk: isAtDesk,
+          isNear: isNear,
           child: Builder(
             builder: (context) {
               media = MediaQuery.of(context);
@@ -54,7 +61,7 @@ void main() {
   testWidgets('a window that is put away keeps what is in it', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    const child = TvCanvas(isAtDesk: true, child: Placeholder());
+    const child = TvCanvas(isNear: true, child: Placeholder());
     await tester.pumpWidget(child);
     final state = tester.element(find.byType(Placeholder));
 
@@ -66,11 +73,11 @@ void main() {
   });
 
   test('a TV and a window have room for different levels', () {
-    final tv = TvCanvas.roomOn(const Size(1200, 675), isAtDesk: false);
-    final window = TvCanvas.roomOn(const Size(1920, 1080), isAtDesk: true);
+    final tv = TvCanvas.roomOn(const Size(1200, 675), isNear: false);
+    final window = TvCanvas.roomOn(const Size(1920, 1080), isNear: true);
 
     expect(tv.choices(100), [80, 90, 100, 110, 125]);
-    expect(window.choices(100), [DisplayZoom.automatic, 60, 70, 80, 90, 100, 110, 125, 150, 175]);
+    expect(window.choices(100), [DisplayZoom.automatic, ...DisplayZoom.levels]);
   });
 
   for (final (window, textScale, level) in const [
@@ -90,12 +97,12 @@ void main() {
     (Size(2560, 1440), 1.5, 250),
   ]) {
     test('a window of ${window.width} x ${window.height} begins at $level % where texts are $textScale as large', () {
-      expect(TvCanvas.roomOn(window, isAtDesk: true, textScale: textScale).fitting, level);
+      expect(TvCanvas.roomOn(window, isNear: true, textScale: textScale).fitting, level);
     });
   }
 
   test('a TV has nothing that depends on its size', () {
-    expect(TvCanvas.roomOn(const Size(3840, 2160), isAtDesk: false).fitting, isNull);
+    expect(TvCanvas.roomOn(const Size(3840, 2160), isNear: false).fitting, isNull);
   });
 
   testWidgets('until someone chooses, a page is as large as suits the window and what the computer does', (
@@ -111,7 +118,7 @@ void main() {
     await tester.pumpWidget(
       const TvCanvas(
         zoom: DisplayZoom.automatic,
-        isAtDesk: true,
+        isNear: true,
         child: SizedBox.expand(child: Placeholder()),
       ),
     );

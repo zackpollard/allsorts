@@ -60,7 +60,7 @@ void main() {
     expect(pieces['Far']!.fontStyle, FontStyle.italic);
   });
 
-  for (final (name, screen, isAtDesk, heights) in const [
+  for (final (name, screen, isNear, heights) in const [
     ('on a TV they grow, and never get smaller', Size(1280, 720), false, {80: 1.0, 100: 1.0, 125: 1.25}),
     ('in a window they are as large as the picture asks for', Size(1920, 1080), true, {60: 1.5, 100: 1.5, 150: 1.5}),
     ('in a small window they stay readable', Size(1000, 600), true, {60: 0.78, 100: 1.0}),
@@ -79,7 +79,7 @@ void main() {
             textDirection: TextDirection.ltr,
             child: TvCanvas(
               zoom: zoom,
-              isAtDesk: isAtDesk,
+              isNear: isNear,
               child: SubtitleView(text: line, preferences: preferences),
             ),
           ),

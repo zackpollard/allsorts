@@ -74,6 +74,9 @@ class IosPlatform implements ClientPlatform {
 
   /// In a hand is closer still. The words are typed with the keyboard of the system, and Back is on the screen.
   @override
+  bool get isNear => true;
+
+  @override
   bool get isAtDesk => true;
 
   @override

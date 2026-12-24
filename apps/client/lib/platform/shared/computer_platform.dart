@@ -45,6 +45,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   final PlaylistRelay relay = LoopbackRelay();
 
   @override
+  bool get isNear => true;
+
+  @override
   bool get isAtDesk => true;
 
   @override

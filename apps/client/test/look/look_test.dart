@@ -81,6 +81,7 @@ void main() {
     await setScreen(environment['SCREEN'] ?? '1920x1080');
     final look = await LookApp.signIn();
     look.platform
+      ..isNear = isAtDesk
       ..isAtDesk = isAtDesk
       ..followsMouse = isAtDesk
       ..fullScreen = isAtDesk ? FakeFullScreen() : null;

@@ -109,8 +109,8 @@ void main() {
   testWidgets('go no further than there is room for, and say so', (tester) async {
     final ctx = await startAtDesk(tester);
 
-    for (final (key, level) in const [(_plus, 175), (_minus, 60)]) {
-      for (var i = 0; i < 10; i++) {
+    for (final (key, level) in const [(_plus, 300), (_minus, 60)]) {
+      for (var i = 0; i < DisplayZoom.levels.length; i++) {
         await ctx.pressWith([_control], key);
       }
       expect(ctx.zoom, level);

@@ -76,8 +76,11 @@ abstract final class Sizes {
   /// Every TV lays out on the same canvas, so they all look the same.
   static const canvas = Size(1280, 720);
 
-  /// Pages have no room for what belongs together on one that is narrower or lower.
+  /// Pages of a TV have no room for what belongs together on one that is narrower or lower.
   static const smallestCanvas = Size(1000, 562.5);
+
+  /// The same where people are near. Pages take other forms there, down to this.
+  static const smallestNearCanvas = Size(320, 320);
   static const gutter = 56.0;
 
   /// Room the navigation takes on the first screen.

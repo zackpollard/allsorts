@@ -93,15 +93,28 @@ void main() {
     await ctx.start(window: const Size(1920, 1080));
     await ctx.openSettings('Display');
     await ctx.choose('Text and picture size');
-    expect(ctx.choices, ['Automatic', '60%', '70%', '80%', '90%', '100%', '110%', '125%', '150%', '175%']);
-    await ctx.choose('150%');
+    expect(ctx.choices, ['Automatic', for (final level in DisplayZoom.levels) '$level%']);
+    await ctx.choose('250%');
 
-    tester.view.physicalSize = const Size(1200, 700);
+    tester.view.physicalSize = const Size(700, 900);
     await ctx.settle();
-    expect(find.text('150%'), findsOneWidget);
+    expect(find.text('250%'), findsOneWidget);
     await ctx.press([select]);
 
-    expect(ctx.choices, ['Automatic', '60%', '70%', '80%', '90%', '100%', '110%', '150%']);
+    expect(ctx.choices, [
+      'Automatic',
+      '60%',
+      '70%',
+      '80%',
+      '90%',
+      '100%',
+      '110%',
+      '125%',
+      '150%',
+      '175%',
+      '200%',
+      '250%',
+    ]);
     await ctx.finish();
   });
 

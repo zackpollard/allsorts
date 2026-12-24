@@ -80,6 +80,9 @@ abstract interface class ClientPlatform {
   /// Null where the app is out of sight before the device sleeps.
   SleepWatch? get sleep;
 
+  /// Whether people look at it from an arm away, and not from across the room.
+  bool get isNear;
+
   /// Whether people sit right in front of it, with a mouse and a keyboard, and not across the room.
   bool get isAtDesk;
 

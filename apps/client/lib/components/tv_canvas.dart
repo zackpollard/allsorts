@@ -7,22 +7,22 @@ import '../theme.dart';
 import 'edges.dart';
 
 /// Lays everything out on a canvas and scales it to the screen. On a TV the canvas is usually 1280 units wide. Where the
-/// screen is wider than a TV the canvas is too, because pages need the height. At a desk it has as many units as the
-/// screen has points at 100 %, so that a larger window shows more. Unless someone chose a level, a larger window shows it
-/// larger too.
+/// screen is wider than a TV the canvas is too, because pages need the height. Where people are near it has as many units
+/// as the screen has points at 100 %, so that a larger window shows more, and pages take the form that suits it. Unless
+/// someone chose a level, a larger window shows it larger too.
 ///
 /// A smaller canvas makes everything on it larger: texts, pictures and buttons alike.
 class TvCanvas extends StatelessWidget {
   const TvCanvas({
     super.key,
     this.zoom = DisplayZoom.usual,
-    this.isAtDesk = false,
+    this.isNear = false,
     this.windowButtons,
     required this.child,
   });
 
   static const _smallestZoom = 80;
-  static const _smallestDeskZoom = 60;
+  static const _smallestNearZoom = 60;
 
   /// The window that 100 % suits best.
   static const _usualWindow = Size(1280, 800);
@@ -34,8 +34,8 @@ class TvCanvas extends StatelessWidget {
   /// In percent, or [DisplayZoom.automatic]. More than there is room for on the screen comes to as much as there is.
   final int zoom;
 
-  /// See [ClientPlatform.isAtDesk].
-  final bool isAtDesk;
+  /// See [ClientPlatform.isNear].
+  final bool isNear;
 
   /// See [ClientPlatform.windowButtons]. What is on the canvas gets them as [WindowButtons], and what else the system has
   /// in front of the app from [MediaQuery], all in units of the canvas.
@@ -43,16 +43,19 @@ class TvCanvas extends StatelessWidget {
   final Widget child;
 
   /// With [textScale] for how much larger than usual this computer draws texts everywhere.
-  static DisplayZoom roomOn(Size screen, {required bool isAtDesk, double textScale = 1}) => DisplayZoom(
-    smallest: isAtDesk ? _smallestDeskZoom : _smallestZoom,
-    largest: 100 * _fit(Sizes.smallestCanvas, screen) / _usualScale(screen, isAtDesk: isAtDesk),
-    fitting: isAtDesk
+  static DisplayZoom roomOn(Size screen, {required bool isNear, double textScale = 1}) => DisplayZoom(
+    smallest: isNear ? _smallestNearZoom : _smallestZoom,
+    largest:
+        100 *
+        _fit(isNear ? Sizes.smallestNearCanvas : Sizes.smallestCanvas, screen) /
+        _usualScale(screen, isNear: isNear),
+    fitting: isNear
         ? DisplayZoom.nearest(100 * textScale * pow(max(1, _fit(_usualWindow, screen)), _shareOfGrowth))
         : null,
   );
 
-  /// How many points of the screen a unit takes.
-  static double _usualScale(Size screen, {required bool isAtDesk}) => isAtDesk ? 1 : _fit(Sizes.canvas, screen);
+  /// How many points of the screen a unit usually takes.
+  static double _usualScale(Size screen, {required bool isNear}) => isNear ? 1 : _fit(Sizes.canvas, screen);
 
   static double _fit(Size canvas, Size screen) => min(screen.width / canvas.width, screen.height / canvas.height);
 
@@ -70,8 +73,8 @@ class TvCanvas extends StatelessWidget {
       // A window that is put away can have no size at all.
       final screen = constraints.biggest.isEmpty ? Sizes.canvas : constraints.biggest;
       final media = MediaQuery.of(context);
-      final room = roomOn(screen, isAtDesk: isAtDesk, textScale: media.textScaler.scale(1));
-      final scale = _usualScale(screen, isAtDesk: isAtDesk) * room.shown(zoom) / 100;
+      final room = roomOn(screen, isNear: isNear, textScale: media.textScaler.scale(1));
+      final scale = _usualScale(screen, isNear: isNear) * room.shown(zoom) / 100;
       final size = screen / scale;
       return FittedBox(
         fit: BoxFit.fill,

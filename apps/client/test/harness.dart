@@ -345,6 +345,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeSleep? sleep;
 
   @override
+  bool isNear = false;
+
+  @override
   bool isAtDesk = false;
 
   @override
@@ -587,6 +590,7 @@ class TestContext {
   /// The program without a page, as when a car asks a phone for something.
   Future<void> begin({bool isSignedIn = true, Size? window}) async {
     platform
+      ..isNear = window != null
       ..isAtDesk = window != null
       ..followsMouse = window != null
       ..fullScreen = window == null ? null : FakeFullScreen();
