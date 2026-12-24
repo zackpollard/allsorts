@@ -325,6 +325,21 @@ The window is made by a small program in C++ (`apps/client/windows/runner`) with
 - **The settings are also sealed** with the data protection of Windows (DPAPI), because they hold the sign-ins. The rights of a folder count only while this Windows runs. The seal also holds on a disk that was taken out, in a backup, and for another administrator. It does not hold against a program that the same person starts. The price: when an administrator sets a new password for someone, Windows can no longer open it, and that person signs in again. The old file stays beside the new one, because Windows opens it again once the old password is back. Then it only has to get its name back. Where Windows seals nothing, the settings are kept as text, and the report says so. Pictures are not sealed.
 - **No time zone of its own.** Windows has one for all programs, so nobody is asked for one.
 
+**The picture of a video** is on a layer of its own below the app, as on a Mac, because a texture of Flutter never has HDR. Windows puts the two together (`Windows.UI.Composition`, `video_layer.cc`): black at the bottom, then what mpv draws, and the app on top, which leaves a hole. So a film and the menus above it are one window to whoever takes a picture of it.
+
+- **mpv draws by itself**, with its own output for Direct3D 11, into a surface that belongs to no window (`d3d11-output-mode=composition`). HDR, bringing it down to an ordinary screen, and the time of each picture are up to mpv, and nothing is copied. A texture was not built to compare. mpv offers others only OpenGL, which Windows does not have in every driver, so it would go through a translation and a copy, for a picture without HDR.
+- **mpv takes a small change of ours** (`windows_player_mpv.patch`). Without a window it does not know which screen it is on, and takes every one for HDR. Now `wid` names our window, and mpv follows the screen of that. It also says when it has another surface. For this reason the app takes only the player that comes with it.
+- **Flutter has to be see-through, and has no switch for that on Windows.** Its surface belongs to a window, and Windows takes those for opaque. ANGLE, through which Flutter draws, can ask for the right kind, but Flutter does not let anyone tell it. So the runner answers that one request in the place of Windows (`see_through.cc`), only in our own program and for the window of Flutter, and only from the first video on.
+- **This is what to look at with every new Flutter.** It holds for as long as Flutter draws through ANGLE. With Impeller it may not, and then a video would only be heard. The alternatives are a texture, and with it no HDR, or a window with the menus above another one with the video. The two would have to be moved together, and a picture of one would lack the other.
+- **While someone drags the edge of the window** the layer stretches what mpv has drawn. mpv hears of the new size once nothing has changed for a tenth of a second, and not of each one in between.
+- **HDR goes out where Windows sends it to the screen that the window is on.** The runner asks Windows when the window comes to another one and when the screens change, and the app asks the server accordingly from then on. mpv follows on its own, also in the middle of a film.
+- **The graphics chip decodes** H.264, HEVC, AV1, VP9, MPEG-2 and VC-1 where it can (D3D11VA). For the others, and where it cannot, the processor does.
+- **A graphics driver that starts anew** takes the surfaces of both away. mpv does not make new ones, as far as its source says, so films would only be heard until the app is started again. None of this was tried, and neither was whether Flutter comes back.
+
+**The player is loaded late.** Defender looks at every library of a program at every start: about 20 ms for each in a virtual PC, and up to a second for all eleven. The app only waited for that to know what mpv can play. Now it has that as a list (`ownAbilities`), which the tests hold against the real one, and loads mpv 2 seconds after the start or with the first video (`LatePlayer`).
+
+**Sound** goes out through Windows' own mixer (WASAPI, shared), so that other programs are heard too. Passing on Dolby or DTS to a receiver would silence them, and leave the volume to the receiver. It is left out until someone has a receiver to try it with.
+
 **The installer** is made with Inno Setup. Its licence allows this for a free app, and it can be unpacked into a folder without leaving anything elsewhere, which was checked. It asks for no rights, closes a copy that runs, replaces it and writes down what it did for removing it. The others were worse for this: NSIS leaves all of that to us, WiX wants a fee from whoever earns money with it, and needs .NET, Velopack needs .NET, and an MSIX package only installs once it is signed.
 
 **The Microsoft Store** comes later. It wants an account with a proof of identity, the name reserved, an MSIX package with the identity that the Store gives out, and a server that its reviewers can sign in to. Microsoft signs what is in there, so no warning comes, and Smart App Control lets it through. Settings would then lie in the folder of the package, so whoever changes over signs in again, unless we do something about it.
@@ -339,16 +354,16 @@ Films, channels and music play through libmpv. What it does for Linux it can do 
 - **On Linux the picture is a texture of Flutter**, which `video_texture.cc` fills on a thread of its own. mpv draws straight into the memory that Flutter shows, in the size it has on the screen, and nothing is copied. Drawing stops while nobody can see it, and the sound goes on.
 - **The graphics chip decodes** where the driver of the system can (VA-API), and otherwise the processor does. It is the same chip that draws, so this works on Wayland and on X11.
 - **Where the processor also draws**, mpv does it in its quickest way (`apply-profile fast`). In its usual one, a film in 1920 × 1080 left out 128 and 345 of about 550 pictures on four processors, and now it leaves out 0 to 2, for about half of the work. A smaller texture did not help.
-- **HDR is made ordinary by mpv there**, because a texture has no more than ordinary colours. For real HDR the video has to be a surface below the app, as it is on a Mac.
+- **HDR is made ordinary by mpv there**, because a texture has no more than ordinary colours. For real HDR the video has to be a surface below the app, as it is on a Mac and on Windows.
 - **Dolby Vision without another picture inside goes to the server.** Drawn this way, mpv shows it in green and purple.
 - What it can play is what this mpv was built with. It is asked, and nothing is assumed.
-- **We build it ourselves**, because the mpv of most systems is under the GPL, and the app is not. `tool/build_player.sh` makes mpv, FFmpeg and what they need from sources that `tool/toolchain/player_sources.txt` names by version and checksum. A Mac has `tool/build_mac_player.sh` for that. They are separate libraries beside the program, as the LGPL asks, and their licences are in the app. Nothing is in there that the app does not use: no encoders, no scripts, and only the kinds of files that a server is asked for.
+- **We build it ourselves**, because the mpv of most systems is under the GPL, and the app is not. `tool/build_player.sh` makes mpv, FFmpeg and what they need from sources that `tool/toolchain/player_sources.txt` names by version and checksum. A Mac has `tool/build_mac_player.sh` for that. The player for Windows is made on Linux, with a compiler for Windows in a container (`tool/build_player.sh windows`, about five minutes). Windows itself has what encrypts, and what draws and decodes with the graphics chip. A published one would have 126 MB in one library, and ours has 33 in ten. They are separate libraries beside the program, as the LGPL asks, and their licences are in the app. Nothing is in there that the app does not use: no encoders, no scripts, and only the kinds of files that a server is asked for.
 - **It starts on any desktop that has GTK 3 and a graphics driver.** The libraries for sound and for decoding with the graphics chip belong to the system, and some have none. An empty one of ours then takes the place: there is no sound, or the processor decodes.
 - **Where nothing can be heard it plays on in silence**, and `SoundOutput` looks for something to hear it with. On Windows and a Mac mpv notices that by itself. On Linux it does not when the sound service was missing at first, so the app looks for its door and for loudspeakers every two seconds, and only then. mpv is told to try again once something new is there, but not in the last five seconds of a file that has all come in: when it has read all of the sound by then, it waits for more and never ends. A channel never has more than the next few seconds, and there it does no harm. PulseAudio and PipeWire put an output that leads nowhere in the place of the last loudspeaker (`auto_null`), which counts as none.
 - **Sound goes through PulseAudio or ALSA**, and PipeWire answers to the first. The mpv of a PC would also try OpenAL, which ended the whole app where there was no sound: it reports that with a C++ exception, and Flutter's library gets in the way of those.
 - While the app is developed without that build, it plays with the mpv of the PC.
 - What it says goes to our log, up to 30 lines for each video and without the keys in addresses.
-- `tool/test_players.sh` has a real mpv play short videos and checks everything the rest of the app counts on. Any other player can go through the same (`test/players/player_promises.dart`).
+- `tool/test_players.sh` has a real mpv play short videos and checks everything the rest of the app counts on. Any other player can go through the same (`test/players/player_promises.dart`). On Windows that is `flutter test --run-skipped test/players` in `apps/client`, with the videos in `TEST_VIDEOS`, `libmpv-2.dll` in `MPV_LIBRARY` and its folder in `PATH`.
 
 ### The player on Android TV
 
@@ -663,7 +678,7 @@ The player came to it on 24 December 2026, on the same Mac. Its own screen gets 
 
 Not yet checked on the Mac: how bright and how loud it really is; a window that goes to another screen, or to another space; headphones that are really pulled out; real media keys and what macOS shows of them; the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
 
-The first version for Windows was tried on the same day, on a gaming PC with Windows 10 22H2 and one screen of 1920 × 1080 at 100 %. It plays nothing yet.
+The first version for Windows was tried on the same day, on a gaming PC with Windows 10 22H2 and one screen of 1920 × 1080 at 100 %. It played nothing then.
 
 | Check | Result |
 | --- | --- |
@@ -697,7 +712,28 @@ The first version for Windows was tried on the same day, on a gaming PC with Win
 
 In twenty steps along the rows no picture was left out. All of this took longer on Linux, as the table above shows, but on a PC that was busy with other work. So it does not say which is quicker.
 
-Not yet checked on Windows: everything that plays, and with it the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; a real screen at 150 % and several screens; a precise touchpad; a browser that opens; an input method; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
+The version that plays was tried on 24 December 2026, in a virtual Windows 10 (LTSC 2021) with one screen of 1280 × 800. It has no graphics chip: the processor decodes and draws. The gaming PC did not answer that night. So no real graphics chip, no screen with HDR and no loudspeaker has had any of this yet.
+
+| Check | Result |
+| --- | --- |
+| Size | The installer has 19.6 MB, the zip 24.9, and the app 63 once it is unpacked |
+| `test/players` | All 33 promises kept |
+| A film with its controls, a menu, a message, and subtitles as text, ASS and PGS | Right, and see-through where it should be. A picture of the window has all of it |
+| Playing for 14 times, and stopping | Between two of them there are as many handles and threads as before |
+| 60 changes of size in a row | 2.1 seconds. Without the layers 2.4 |
+| Large, put away and back, on a half of the screen, full screen, at 150 %, closed in the middle of a film | Right each time. Closed after 0.2 seconds, without a crash |
+| HDR10, HDR10+, HLG and Dolby Vision 8.1, in HEVC and AV1, on the ordinary screen | In ordinary colours. Skin, sky, grass and greys look like those of the card without HDR, and pure colours are a little softer. Dolby Vision 5 was converted by the server |
+| HDR10 with the screen left out | The surface has 10 bits for each colour, and says that it is HDR10 (PQ, BT.2020, 1000 nits) |
+| A channel, 50 seconds back and live again, and the playback information | Works |
+| From OK to a picture | 0.2 to 0.6 seconds, and 1.3 for the first film after the start |
+| Jumps | 0.1 to 0.4 seconds |
+| Pulling out one of two sound cards, then the other, and putting one in again | It goes over to the second without a word. Then a message comes, and the film goes on. The sound is back within a few seconds |
+| Another output chosen in Windows | Sound from there after 40 ms |
+| The media keys, and what other programs learn of a song and a film | Title, artist, album, picture and place are there. Play, pause, jump and next arrive once. Nothing is left after the app has ended, or was killed |
+| Start until the first page | 340 to 500 ms. When it waited for mpv, 755 to 1395 |
+| The zip in a folder with spaces and an umlaut, started from a folder of false libraries that was also in `PATH` | It plays, with nothing but its own libraries |
+
+Not yet checked on Windows: everything of that on a real PC, and above all HDR on a screen that has it, 4K, what the graphics chip decodes, pictures left out, the load of processor and graphics chip, the way to a screen of another scale or on another graphics chip, a stream or recording of the window by other programs, and a graphics driver that starts anew; the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; a real screen at 150 % and several screens; a precise touchpad; a browser that opens; an input method; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
 
 Nothing at all was tried on Windows 11. What is different there: the title bar in the colour of the page, more ways to arrange windows, and Smart App Control, which the installer meets too.
 
