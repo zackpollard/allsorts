@@ -1,5 +1,6 @@
 Have what VideoToolbox decodes drawn with OpenGL without mpv's own window, which is written in Swift and asks for all of
-Cocoa. The names of loudspeakers need a file that counts as a part of that window too.
+Cocoa. The names of loudspeakers need a file that counts as a part of that window too. And without anything to hear sound
+with, say so. The film would stand still, waiting for an output that does not exist.
 --- a/meson.build
 +++ b/meson.build
 @@ -874,7 +874,8 @@
@@ -23,3 +24,17 @@ Cocoa. The names of loudspeakers need a file that counts as a part of that windo
  )
  features += {'gl-cocoa': gl_cocoa.allowed()}
  if features['gl-cocoa']
+--- a/audio/out/ao_coreaudio.c
++++ b/audio/out/ao_coreaudio.c
+@@ -168,6 +168,11 @@
+     if (!reinit_device(ao))
+         goto coreaudio_error;
+ 
++    if (p->device == kAudioObjectUnknown) {
++        MP_VERBOSE(ao, "there is no output\n");
++        goto coreaudio_error;
++    }
++
+     if (p->change_physical_format)
+         init_physical_format(ao);
+ 
