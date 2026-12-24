@@ -539,8 +539,12 @@ The first version for Linux was tried on 23 December 2026, on screens that exist
 | Picture and sound of a film with flashes and tones | The picture is about 40 ms behind the sound, and a part of that comes from measuring it |
 | The server away in the middle of a 4K film | It plays on for 50 seconds, then says that the server cannot be reached. "Try again" goes on at the same place |
 | Ubuntu 22.04 and Fedora 45 in containers without a player, codecs, a graphics chip or sound | A film plays there, decoded by the processor and without sound |
+| The AppImage in bare containers with Ubuntu 22.04, Debian 12, Fedora 45 and Arch, on Wayland and on X11 | It starts on all four. On Arch, whose driver knows the Intel chip of this PC, that chip decodes H.264 and HEVC in 4K and HDR from inside it as from outside |
+| The AppImage without FUSE, without GTK, without a graphics driver, and on Ubuntu 20.04 | Without FUSE its own opener says so in English, in the terminal only, and `APPIMAGE_EXTRACT_AND_RUN=1` helps. For the others the app says what is missing |
+| A film in 1080p where the processor draws, on four cores | 0 to 4 pictures late in 23 seconds, with 0.6 to 0.9 of a core. Before, 128 to 345 were left out |
+| Media controls on a bus of their own: a film, a channel, a song, an audiobook | What plays is right, and play, pause, seeking, the next one, volume and speed do what they say. The name and the picture are gone after stopping, after closing, and after the app was killed the name is too |
 
-Not yet checked on Linux: GNOME and KDE; a real screen with a real keyboard; several screens; a screen that really stays on; real loudspeakers; graphics chips of AMD and NVIDIA; Dolby Vision 5, which the test server is too slow to convert in 4K.
+Not yet checked on Linux: GNOME and KDE, and with them the media keys and the panels that show what plays; programs that put AppImages into the menu; a real screen with a real keyboard; several screens; a screen that really stays on; real loudspeakers; graphics chips of AMD and NVIDIA; Dolby Vision 5, which the test server is too slow to convert in 4K.
 
 The first version for Android TV was tried on 23 December 2026, in emulators of Android TV 16 and Android 9 with the graphics chip of a PC. It plays nothing yet.
 
