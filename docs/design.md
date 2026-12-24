@@ -165,7 +165,7 @@ On Android a call, another app or pulled out headphones pause the player without
 - Whether to go on is decided where playing is decided: here, or by the group. A group is not paused, because nobody there wished for it. The official web client does the same: a pause that comes from the browser is not passed on, and once it plays again it tells the group that it is ready. The official app for Android TV has no groups. Here the device also asks not to be waited for in the meantime, and does not carry out what the group says, because playing would take the sound from the call.
 - The player of a Samsung TV says neither, so nothing changes there.
 - iOS has other apps go on the moment this one gives the sound back, so there that waits until nothing follows any more (`VideoPlayer.rest`). A film that is paused, or the time between two songs, would otherwise start someone's podcast. Android gives it back with each pause, and its apps wait to be asked.
-- iOS says at the end of a call whether playing may go on, and that only counts for a call that began here. Headphones that are pulled out in between end it: nobody wants to hear the film from the loudspeaker then.
+- iOS says at the end of a call whether playing may go on, and that only counts for a call that began here. Headphones that are pulled out in between end it: nobody wants to hear the film from the loudspeaker then. iOS also tells of calls that come after that. Those count for nothing until someone plays again.
 
 ### The media controls of a device
 

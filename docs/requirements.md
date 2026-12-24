@@ -1326,7 +1326,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The keyboard of the screen comes when someone touches a field. It never hides that field, and nothing changes or corrects a name, an address or a password.
 - Holding a finger on text that is typed brings the menu of iOS itself, with cut, copy, paste and whatever else iOS has there. Pasting this way needs no permission.
 
-**Check:** sign in on a new device with fingers alone, upright and on its side: address, name and password stay in sight while they are typed. Paste the address. Throw a long library and stop it with a finger. Hold a finger on a title: its menu opens and stays when the finger is lifted.
+**Check:** sign in on a new device with fingers alone, upright and on its side: address, name and password stay in sight while they are typed. Paste the address. Throw a long library and stop it with a finger. Hold a finger on a title, and on a programme in the guide: the menu opens and stays when the finger is lifted. Hold one on a photo and on a page of a comic: it comes closer, and nothing turns.
 
 ### IOS-4: a keyboard, a mouse, a trackpad
 
@@ -1349,12 +1349,12 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 - Opening the app leaves music from another app alone. That stops when something plays here, and goes on when nothing follows here any more: at the end, after going back out of a video, after a theme song. It does not start in a pause or between two songs.
 - The switch on the side of an iPhone does not silence a film or a song.
-- A call, an alarm, Siri or another app pauses what plays. It goes on by itself only when iOS says so, and only if nobody paused it in between. When headphones are pulled out or go away it pauses, and waits for someone.
+- A call, an alarm, Siri or another app pauses what plays. It goes on by itself only when iOS says so, and only if nobody paused it in between. When headphones are pulled out or go away it pauses, and waits for someone, also when there is a call after that.
 - Music goes on with the screen off and behind other apps, from one song to the next. A video stops there, and is there again, paused where it was, for whoever comes back.
 - The lock screen, Control Centre, the keys of headphones and the Dynamic Island show and do what DEV-5 says. A film has buttons for jumps there, as far as those of the app go. A song has buttons for the next and the last one. A channel has neither and no line to drag.
 - Music that was paused can be started again from the lock screen.
 
-**Check:** play a podcast in another app, open Allsorts and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked.
+**Check:** play a podcast in another app, open Allsorts and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked.
 
 ### IOS-7: finding servers at home
 
