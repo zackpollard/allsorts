@@ -10,7 +10,8 @@
       --aloud             leaves the volume alone. Otherwise nothing is heard
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
 
-  look      what the device says about itself: its screen, HDR, decoders and where the sound goes
+  look      what the device says about itself: its screen, HDR, decoders, and where sound can go and in which formats.
+            A receiver only counts while it is on. Also whether Flutter draws with Vulkan or with OpenGL
   films     one film of each kind of video and of sound that the servers have. In between it says what is on, for whoever
             looks and listens
   drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
@@ -200,6 +201,21 @@ def read_sound(text):
     return "nothing"
 
 
+def read_outputs(text):
+    """Where sound can go right now, and the formats that each output names by itself, as `dumpsys media.audio_policy` has it."""
+    outputs = {}
+    for part in text.partition("Available output devices")[2].partition("Available input devices")[0].split("AUDIO_DEVICE_OUT_")[1:]:
+        formats = outputs.setdefault(re.match(r"\w+", part)[0].replace("_", " "), {})
+        formats |= dict.fromkeys(name.replace("_", " ") for name in re.findall(r"AUDIO_FORMAT_(\w+)", part) if name != "DEFAULT")
+    return {name: list(formats) for name, formats in outputs.items()}
+
+
+def read_drawer(log):
+    """What Flutter said last about how it draws."""
+    said = re.findall(r"Using the Impeller rendering backend \((\w+)|(opted out of Impeller)", log)
+    return " ".join(said[-1]).strip() if said else None
+
+
 def read_volume(text):
     """How loud films and music are. Nothing while they are muted, or when the device does not say.
 
@@ -370,14 +386,17 @@ class Evening:
         for name, text in said.items():
             (self.folder / f"says-{name}.txt").write_text(text)
         screen, decoders = read_screen(said["display"]), read_decoders(said["media.player"])
+        outputs, drawer = read_outputs(said["media.audio_policy"]), read_drawer(self.device.do("log"))
         (self.folder / "decoders.txt").write_text("\n".join(decoders) + "\n")
         self.about = [
             f"{properties['ro.product.manufacturer']} {properties['ro.product.model']}, chip {properties['ro.board.platform'] or 'not named'}, {int(memory[1]) >> 10} MB",
             f"Android {properties['ro.build.version.release']}, {properties['ro.product.cpu.abilist']}",
             f"screen {screen['mode']}, also {', '.join(mode for mode in screen['modes'] if mode != screen['mode']) or 'nothing else'}, HDR: {', '.join(screen['hdr']) or 'none'}",
             f"{len(decoders)} decoders, in decoders.txt" if decoders else "says nothing about its decoders, which it only does from Android 10 on",
+            f"sound goes to {'; '.join(f'{name} ({', '.join(formats) or 'names no format'})' for name, formats in outputs.items()) or 'nothing that it names'}",
+            f"Flutter draws with {drawer or 'something that it does not name'}",
         ]
-        self.note("look", {**properties, **screen, "decoders": decoders})
+        self.note("look", {**properties, **screen, "decoders": decoders, "outputs": outputs, "drawer": drawer})
         print(*self.about, sep="\n", flush=True)
 
     def drawing(self):
@@ -409,7 +428,7 @@ class Evening:
         for part in (tour.Tour.open, tour.Tour.rows, tour.Tour.library):
             self.check_here()
             self.attempt(f"{way}, {part.__name__}", lambda: part(self.tour))
-        self.note(way, {"drawnBy": re.findall(r"Using the Impeller.*|opted out of Impeller", self.device.do("log"))[-1:]})
+        self.note(way, {"drawer": read_drawer(self.device.do("log"))})
         watched.append(self.attempt(f"{way}, a film", lambda: self.watch_with_controls(way, film, video)) or {})
 
     def list_films(self):

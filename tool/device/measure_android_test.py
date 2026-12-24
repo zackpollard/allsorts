@@ -112,6 +112,53 @@ Output thread 0x2, name AudioOut_1D:
         self.assertEqual(measure.read_sound(said), "E AC3 to HDMI")
         self.assertEqual(measure.read_sound(said.replace("no", "yes")), "nothing")
 
+    def test_lists_what_each_output_names(self):
+        older = """- Available output devices:
+  Device 1:
+  - id:  2
+  - type: AUDIO_DEVICE_OUT_SPEAKER
+  - Profiles:
+  Device 2:
+  - type: AUDIO_DEVICE_OUT_HDMI_ARC
+  - Profiles:
+      Profile 0:
+          - format: AUDIO_FORMAT_PCM_16_BIT
+          - sampling rates:48000
+      Profile 1:
+          - format: AUDIO_FORMAT_E_AC3
+- Available input devices:
+  - type: AUDIO_DEVICE_IN_HDMI
+          - format: AUDIO_FORMAT_AAC
+"""
+        newer = """ Available output devices (2):
+  1. Port ID: 2; "Speaker"; {AUDIO_DEVICE_OUT_SPEAKER, @:}
+   - Profiles (1):
+      1. ""; [dynamic format][dynamic channels][dynamic rates]; AUDIO_FORMAT_DEFAULT (0x0)
+  2. Port ID: 9; "HDMI"; {AUDIO_DEVICE_OUT_HDMI_ARC, @:}
+   - Profiles (3):
+      1. ""; AUDIO_FORMAT_PCM_16_BIT (0x1)
+      2. ""; AUDIO_FORMAT_E_AC3 (0xa000000)
+      3. ""; AUDIO_FORMAT_E_AC3 (0xa000000)
+
+ Available input devices (1):
+  1. Port ID: 8; "Built-In Mic"; {AUDIO_DEVICE_IN_BUILTIN_MIC, @:bottom}
+      1. ""; AUDIO_FORMAT_AAC (0x1)
+"""
+
+        for said in (older, newer):
+            self.assertEqual(measure.read_outputs(said), {"SPEAKER": [], "HDMI ARC": ["PCM 16 BIT", "E AC3"]})
+        self.assertEqual(measure.read_outputs("nothing of the kind"), {})
+
+    def test_reads_what_flutter_draws_with(self):
+        for said, drawer in (
+            ("I flutter : [IMPORTANT:x.cc(105)] Using the Impeller rendering backend (Vulkan).", "Vulkan"),
+            ("Using the Impeller rendering backend (Vulkan).\nUsing the Impeller rendering backend (OpenGLES).", "OpenGLES"),
+            ("Using the Impeller rendering backend (Vulkan).\nopted out of Impeller", "opted out of Impeller"),
+            ("", None),
+        ):
+            with self.subTest(said):
+                self.assertEqual(measure.read_drawer(said), drawer)
+
     def test_reads_how_loud_the_output_in_use_is(self):
         said = """- STREAM_RING:
    Muted: true
