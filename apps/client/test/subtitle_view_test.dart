@@ -60,6 +60,29 @@ void main() {
     expect(pieces['Far']!.fontStyle, FontStyle.italic);
   });
 
+  testWidgets('has all its lines above what is at the bottom, however little room there is', (tester) async {
+    tester.view
+      ..physicalSize = const Size(640, 360)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: SubtitleView(
+          text: SubtitleText(main: SubtitleWords.read('One\nTwo\nThree')),
+          preferences: PersonPreferences(MemoryStore(), 'person'),
+          insets: const EdgeInsets.only(bottom: 230),
+        ),
+      ),
+    );
+
+    final words = tester.getRect(find.byType(RichText));
+    expect(words.height, greaterThan(100));
+    expect(words.top, greaterThan(0));
+    expect(words.bottom, lessThanOrEqualTo(360 - 230));
+  });
+
   for (final (name, screen, isNear, heights) in const [
     ('on a TV they grow, and never get smaller', Size(1280, 720), false, {80: 1.0, 100: 1.0, 125: 1.25}),
     ('in a window they are as large as the picture asks for', Size(1920, 1080), true, {60: 1.5, 100: 1.5, 150: 1.5}),

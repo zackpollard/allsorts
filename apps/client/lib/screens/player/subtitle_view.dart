@@ -53,8 +53,12 @@ class SubtitleView extends StatelessWidget {
                 alignment: Alignment.topCenter,
                 child: _Words(text.top, style: style, background: background, hasColors: hasColors),
               ),
-            Align(
+            // Where there is no room for all lines, as in a low window, they take that of the margin.
+            OverflowBox(
               alignment: Alignment(0, 1 - preferences.subtitleHeight.value / 50),
+              minWidth: 0,
+              minHeight: 0,
+              maxHeight: double.infinity,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 4,
