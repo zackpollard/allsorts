@@ -307,7 +307,7 @@ class _ButtonRowState extends State<ButtonRow> {
   /// [named] keep their name.
   Widget _buildMiddle(int pinned, {int? named}) => RowEnds(
     size: 32,
-    margin: 0,
+    margin: EdgeInsets.zero,
     isLasting: named != null,
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,

@@ -14,12 +14,14 @@ class RowEnds extends StatefulWidget {
   const RowEnds({
     super.key,
     this.size = 44,
-    this.margin = (Sizes.gutter - 44) / 2,
+    this.margin = usualMargin,
     this.extent = 1,
     this.alignment = 0,
     this.isLasting = false,
     required this.child,
   });
+
+  static const usualMargin = EdgeInsets.symmetric(horizontal: (Sizes.gutter - 44) / 2);
 
   /// How far the row takes to fade beside an arrow that stays.
   static const _fade = 24.0;
@@ -28,7 +30,7 @@ class RowEnds extends StatefulWidget {
   final double size;
 
   /// Between an arrow and the end of the row.
-  final double margin;
+  final EdgeInsetsGeometry margin;
 
   /// How wide each thing in the row is. A press ends at the start of one.
   final double extent;
@@ -169,7 +171,7 @@ class _RowEndsState extends State<RowEnds> {
       child: Align(
         alignment: AlignmentDirectional(direction.toDouble(), widget.alignment),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: widget.margin),
+          padding: widget.margin,
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(

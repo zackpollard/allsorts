@@ -62,6 +62,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has them beside the camera of a phone that lies on its side', (tester) async {
+      const phone = Size(844, 390);
+      final ctx = TestContext(tester, const {});
+      await ctx.start(phone: phone, edges: const EdgeInsets.symmetric(horizontal: 59));
+      await ctx.press([down]);
+      final mouse = TestMouse(ctx);
+
+      await mouse.pointAt(inRow());
+      expect(tester.getRect(after).right, lessThan(phone.width - 59));
+      await mouse.click(after);
+      expect(tester.getRect(before).left, greaterThan(59));
+      await ctx.finish();
+    });
+
     testWidgets('builds no other card for that', (tester) async {
       final ctx = TestContext(tester, const {});
       await ctx.start(window: _window);

@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
+import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
 import 'room.dart';
@@ -260,6 +261,7 @@ class _CardRowState extends State<CardRow> {
       height: widget.height,
       child: RowEnds(
         extent: widget.extent,
+        margin: RowEnds.usualMargin.add(WithinEdges.of(context).copyWith(top: 0, bottom: 0)),
         // At the middle of the pictures.
         alignment: -0.2,
         child: Align(
