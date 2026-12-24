@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../components/edges.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
 import '../components/question.dart';
@@ -35,7 +36,7 @@ Future<void> findSubtitles(BuildContext context, BaseItemDto item, MediaSourceIn
       load: () => session.subtitles.find(version, language),
       builder: (context, results) => results.isEmpty
           ? Padding(
-              padding: const EdgeInsets.only(left: 16),
+              padding: EdgeInsets.only(left: 16, bottom: WithinEdges.lowerOf(context)),
               child: Text(t('nothing_found'), style: TextStyles.body),
             )
           : OptionList(

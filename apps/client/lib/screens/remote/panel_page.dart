@@ -17,6 +17,7 @@ class PanelPage<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (heading != null || text != null)
@@ -38,7 +39,7 @@ class PanelPage<T> extends StatelessWidget {
             ],
           ),
         ),
-      Expanded(
+      Flexible(
         child: OptionList(
           isAutofocused: true,
           options: options,

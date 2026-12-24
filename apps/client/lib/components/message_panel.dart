@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'markable.dart';
 import 'pressable.dart';
 import 'room.dart';
+import 'sheet.dart';
 
 /// Says why there is nothing to see, with at most one thing to do about it. The area around it takes the presses.
 class MessagePanel extends StatelessWidget {
@@ -23,7 +24,7 @@ class MessagePanel extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => InMiddle(
     child: Padding(
       padding: Room.marginsOf(context),
       child: Column(

@@ -78,11 +78,7 @@ void main() {
           data: const MediaQueryData(),
           child: Column(
             children: [
-              for (final isFocused in [true, false])
-                SizedBox(
-                  width: panelWidth,
-                  child: newRow(isFocused: isFocused),
-                ),
+              for (final isFocused in [true, false]) SizedBox(width: 460, child: newRow(isFocused: isFocused)),
             ],
           ),
         ),

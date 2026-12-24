@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/remote.dart';
 import 'message_panel.dart';
+import 'sheet.dart';
 import 'spinner.dart';
 
 /// Says why there is nothing to see, and holds the remote meanwhile.
@@ -39,7 +40,7 @@ class LoadingPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const spinner = Center(child: Spinner());
+    const spinner = InMiddle(child: Spinner());
     return focusNode == null
         ? spinner
         : RemoteArea(focusNode: focusNode, isAutofocused: true, onPress: (_) => false, child: spinner);

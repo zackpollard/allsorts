@@ -8,7 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/button_row.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
-import '../components/option_menu.dart';
+import '../components/panel.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/toasts.dart';
@@ -144,7 +144,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
-      end: _hasPanel ? panelWidth : 0,
+      end: _hasPanel ? panelWidthIn(context) : 0,
     ).resolve(reading.value.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr);
   }
 

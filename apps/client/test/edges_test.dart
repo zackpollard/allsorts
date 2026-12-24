@@ -124,7 +124,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final words = tester.getRect(find.byKey(const Key('words')));
-      expect(words.width, panelWidth - 48);
+      expect(words.width, 460 - 48);
       expect(language == TextDirection.ltr ? 1280 - words.right : words.left, 62 + 24);
       expect(words.top, 20 + 44, reason: 'nothing gives way twice');
     });

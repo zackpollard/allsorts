@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/edges.dart';
 import '../../components/option_menu.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
@@ -78,6 +79,7 @@ class _RemotePadState extends State<_RemotePad> {
     onPress: _onPress,
     onHold: _goBackThere,
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -105,6 +107,7 @@ class _RemotePadState extends State<_RemotePad> {
             ),
           ),
         ),
+        SizedBox(height: WithinEdges.lowerOf(context)),
       ],
     ),
   );

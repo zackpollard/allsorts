@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/edges.dart';
 import '../../components/facts_line.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/option_menu.dart';
@@ -63,6 +64,7 @@ class _AboutTitleState extends State<_AboutTitle> {
     super.didChangeDependencies();
     // Another size of the screen shows more or less of the panel.
     MediaQuery.sizeOf(context);
+    _scroll.lower = WithinEdges.lowerOf(context);
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _scrollTo(_offset, duration: Duration.zero) : null);
   }
 
@@ -126,6 +128,7 @@ class _AboutTitleState extends State<_AboutTitle> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: CustomScrollView(
       controller: _scroll,
+      shrinkWrap: true,
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
@@ -134,16 +137,19 @@ class _AboutTitleState extends State<_AboutTitle> {
             child: _Story(item: widget.item),
           ),
         ),
-        SliverFixedExtentList.builder(
-          itemExtent: _rowHeight,
-          itemCount: _credits.length,
-          itemBuilder: (context, index) => Pressable(
-            onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
-            onPress: () => widget.onPerson(_credits[index].item),
-            child: OptionRow(
-              option: _describe(_credits[index]),
-              isFocused: _hasFocus && index == _index,
-              isSelected: false,
+        SliverPadding(
+          padding: EdgeInsets.only(bottom: _scroll.lower),
+          sliver: SliverFixedExtentList.builder(
+            itemExtent: _rowHeight,
+            itemCount: _credits.length,
+            itemBuilder: (context, index) => Pressable(
+              onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
+              onPress: () => widget.onPerson(_credits[index].item),
+              child: OptionRow(
+                option: _describe(_credits[index]),
+                isFocused: _hasFocus && index == _index,
+                isSelected: false,
+              ),
             ),
           ),
         ),

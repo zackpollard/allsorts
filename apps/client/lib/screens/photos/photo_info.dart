@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/edges.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
@@ -63,6 +64,7 @@ class _PhotoInfoState extends State<_PhotoInfo> {
       load: () => SessionScope.of(context).library.getItem(widget.item.id!),
       builder: (context, photo) => SingleChildScrollView(
         controller: _scroll,
+        padding: EdgeInsets.only(bottom: WithinEdges.lowerOf(context)),
         child: _Facts(photo: photo),
       ),
     ),
