@@ -374,6 +374,9 @@ class _Lease implements DownloadFolder {
   Future<void> append(String name, Uint8List bytes) => _do(() => _folder.append(name, bytes));
 
   @override
+  Future<void> cut(String name, int size) => _do(() => _folder.cut(name, size));
+
+  @override
   Future<void> rename(String name, String to) => _do(() => _folder.rename(name, to));
 
   @override

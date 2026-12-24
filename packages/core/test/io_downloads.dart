@@ -51,6 +51,16 @@ class IoFolder implements DownloadFolder {
   Future<void> append(String name, Uint8List bytes) => _file(name).writeAsBytes(bytes, mode: FileMode.append);
 
   @override
+  Future<void> cut(String name, int size) async {
+    final file = await _file(name).open(mode: FileMode.append);
+    try {
+      await file.truncate(size);
+    } finally {
+      await file.close();
+    }
+  }
+
+  @override
   Future<void> rename(String name, String to) => _file(name).rename(_file(to).path);
 
   @override
@@ -100,6 +110,17 @@ class IoSource implements FileSource {
             ? _handOn(response)
             : response,
       );
+    } on IOException catch (error) {
+      throw ServerUnreachable('$error');
+    }
+  }
+
+  @override
+  Future<void> tell(String method, Uri uri, {required String authorization}) async {
+    try {
+      final request = await _http.openUrl(method, uri);
+      request.headers.set(HttpHeaders.authorizationHeader, authorization);
+      await (await request.close()).drain<void>();
     } on IOException catch (error) {
       throw ServerUnreachable('$error');
     }

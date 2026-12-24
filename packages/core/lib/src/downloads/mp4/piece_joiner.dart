@@ -1,0 +1,193 @@
+import 'dart:math';
+
+import '../../constants.dart';
+import 'mp4_fragment.dart';
+import 'track_samples.dart';
+
+/// What to do with a piece.
+enum PieceUse {
+  /// It goes behind what there is.
+  next,
+
+  /// All of it is there already.
+  known,
+
+  /// Something may be missing before it, which only an earlier piece can tell.
+  apart,
+}
+
+/// Finds out where the pieces belong that a server makes of a video, so that they become one again.
+///
+/// As long as it goes on, each piece begins where the last one ended. After a break it begins anew, and what it then says
+/// of time is not quite true: the first pictures follow each other too fast, the sound sets in more than half a second
+/// late, and with some files everything is a picture later than before. So a piece that is there already has to come
+/// first, and its pictures are recognised by how many bytes each has.
+class PieceJoiner {
+  PieceJoiner(List<Mp4Track> tracks) : tracks = [for (final track in tracks) TrackSamples(track)];
+
+  final List<TrackSamples> tracks;
+
+  /// How much later the times of the server are here, by the ID of the track, since it last began.
+  final _shifts = <int, int>{};
+
+  /// The tracks that went on here since then.
+  final _joined = <int>{};
+
+  /// Of the last piece that was looked at.
+  int? _sequence;
+  bool _isAtEnd = false;
+
+  /// Whether the server has begun anew twice and came to an end where this does.
+  bool get isOver => _isOver;
+  bool _isOver = false;
+
+  bool get isEmpty => tracks.every((samples) => samples.isEmpty);
+
+  /// How far it goes, in the time of the video.
+  Duration get endsAt => _lead.endsAt;
+
+  /// The pictures, or the sound where there are none.
+  TrackSamples get _lead => tracks.where((samples) => samples.track.isVideo).firstOrNull ?? tracks.first;
+
+  TrackSamples _samplesOf(SampleRun run) => tracks.firstWhere((samples) => samples.track.id == run.trackId);
+
+  void add(Iterable<SampleRun> runs) {
+    for (final run in runs) {
+      _samplesOf(run).add(run);
+    }
+  }
+
+  /// What to do with [fragment], and what of it is new, by the times here. [isSought] is for the first ones after a break.
+  ({PieceUse use, List<SampleRun> runs}) place(Mp4Fragment fragment, {required bool isSought}) {
+    final isGoingOn = _sequence != null && fragment.sequence == _sequence! + 1;
+    _sequence = fragment.sequence;
+    if (isEmpty) {
+      _shifts.addAll({for (final samples in tracks) samples.track.id: 0});
+      _joined.addAll(_shifts.keys);
+      return (use: PieceUse.next, runs: fragment.runs);
+    }
+
+    if (!isGoingOn) {
+      _isOver = _isAtEnd && !fragment.runs.any(_isBeyond);
+      _isAtEnd = false;
+      _shifts.clear();
+      _joined.clear();
+    }
+    if (!isGoingOn && !isSought) {
+      return _apart;
+    }
+
+    final placed = <SampleRun>[];
+    for (final run in fragment.runs) {
+      final shift = _shifts[run.trackId] ?? _findShift(run);
+      if (shift == null) {
+        return _apart;
+      }
+
+      _shifts[run.trackId] = shift;
+      placed.add(_cut(run, shift));
+    }
+    final lead = _lead;
+    if (!_shifts.containsKey(lead.track.id)) {
+      return _apart;
+    }
+
+    if (!placed.any(_isNews)) {
+      _isAtEnd = placed.any((run) => run.trackId == lead.track.id && _isAtEndOf(lead, run.end));
+      return (use: PieceUse.known, runs: const []);
+    }
+
+    final fresh = [...placed.where((run) => !run.isEmpty)];
+    _isAtEnd = false;
+    return fresh.any(_isTorn) ? _apart : (use: PieceUse.next, runs: [...fresh.map(_join)]);
+  }
+
+  static const ({PieceUse use, List<SampleRun> runs}) _apart = (use: PieceUse.apart, runs: []);
+
+  /// Null when nothing of [run] is here, or not enough to be sure.
+  int? _findShift(SampleRun run) {
+    final samples = _samplesOf(run);
+    if (samples.isEmpty) {
+      return 0;
+    }
+
+    final isVideo = samples.track.isVideo;
+    final overlap = samples.end - run.start;
+    return (isVideo ? _recognise(run, samples) : null) ??
+        (overlap >= samples.unitsOf(isVideo ? pictureOverlap : soundOverlap) ? 0 : null);
+  }
+
+  /// Compares how many bytes each picture has. Those that were converted anew do not have the same.
+  int? _recognise(SampleRun run, TrackSamples samples) {
+    final margin = samples.unitsOf(pictureOverlap);
+    final known = samples.between(run.start - margin, run.end + margin);
+    int? best;
+    for (var from = 0; from < known.length; from++) {
+      final count = min(run.length, known.length - from);
+      final isEnough = count == run.length || count >= alikePictures;
+      if (!isEnough || !_isAlike(run, known, from, count)) {
+        continue;
+      }
+
+      // The first ones of a run are those whose times are wrong.
+      final shift = known[from + count - 1].time - run.timeOf(count - 1);
+      if (shift.abs() <= margin && shift.abs() < (best?.abs() ?? margin + 1)) {
+        best = shift;
+      }
+    }
+    return best;
+  }
+
+  static bool _isAlike(SampleRun run, List<({int time, int size})> known, int from, int count) {
+    for (var i = 0; i < count; i++) {
+      if (run.sizes[i] != known[from + i].size) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// [run] at its time here, without what is here already.
+  SampleRun _cut(SampleRun run, int shift) {
+    final samples = _samplesOf(run);
+    final end = samples.isEmpty ? samples.unitsOf(_lead.endsAt) : samples.end;
+    var time = run.start + shift;
+    var first = 0;
+    while (first < run.length && time + run.durations[first] ~/ 2 < end) {
+      time += run.durations[first++];
+    }
+    return run.from(first, start: time);
+  }
+
+  /// Whether [run] begins after everything of its track.
+  bool _isBeyond(SampleRun run) {
+    final samples = _samplesOf(run);
+    return !samples.isEmpty && (run.start >= samples.end || _isAtEndOf(samples, run.start));
+  }
+
+  static bool _isAtEndOf(TrackSamples samples, int time) =>
+      (samples.end - time).abs() <= samples.runs.last.durations.last ~/ 2;
+
+  /// The last bits of sound are now in one piece and now in the next.
+  bool _isNews(SampleRun run) {
+    final samples = _samplesOf(run);
+    final isStray = !samples.track.isVideo && run.end - run.start < samples.unitsOf(soundOverlap);
+    return !run.isEmpty && !isStray;
+  }
+
+  /// Whether pictures would be missing that others are made from.
+  bool _isTorn(SampleRun run) => _samplesOf(run).track.isVideo && !_joined.contains(run.trackId) && run.keys.first == 0;
+
+  /// The first of a track after a break begin where the last ones end. They are off by half of one at the most.
+  SampleRun _join(SampleRun run) {
+    final samples = _samplesOf(run);
+    final gap = samples.end - run.start;
+    final isFirst = _joined.add(run.trackId);
+    if (!isFirst || samples.isEmpty || gap.abs() > run.durations.first * 3 ~/ 2) {
+      return run;
+    }
+
+    _shifts[run.trackId] = _shifts[run.trackId]! + gap;
+    return run.from(0, start: samples.end);
+  }
+}

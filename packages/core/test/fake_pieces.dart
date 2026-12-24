@@ -1,0 +1,338 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:core/core.dart';
+import 'package:core/src/downloads/mp4/mp4_boxes.dart';
+
+import 'fake_folder.dart';
+
+const _video = 1;
+const _audio = 2;
+
+/// A picture or a bit of sound: when it is shown and decoded in milliseconds, whether it needs no other, what it is.
+typedef Sample = ({int time, int shift, bool isKey, String bytes});
+
+/// A film in pieces of three seconds, with 25 pictures and 50 bits of sound in a second.
+class FakeFilm {
+  FakeFilm({this.pieceCount = 6, this.codec = 'hvc1', this.lostShift, int seed = 1}) : _seed = seed;
+
+  final int pieceCount;
+  final String codec;
+
+  /// What the server says of when the first picture of each piece is shown, when it has lost that.
+  final int? lostShift;
+  final int _seed;
+
+  static const pieceLength = 3000;
+  static const _pictureLength = 40;
+  static const _bitLength = 20;
+
+  /// The first picture is shown so much later than it says, which the head takes back.
+  static const _delay = _pictureLength;
+
+  int get length => pieceCount * pieceLength;
+
+  int _lengthOf(int track) => track == _video ? _pictureLength : _bitLength;
+
+  Uint8List _bytesOf(int track, int index) {
+    final random = Random(_seed * 1000003 + track * 100003 + index);
+    return Uint8List.fromList([
+      for (var left = 6 + random.nextInt(track == _video ? 60 : 4); left > 0; left--) random.nextInt(256),
+    ]);
+  }
+
+  bool _isKey(int track, int index) => track == _audio || index % (pieceLength ~/ _pictureLength) == 0;
+
+  /// Each third picture is shown after the two that come behind it, which are made from it.
+  int _shiftOf(int track, int index) => track == _video && index % 3 == 0 ? 3 * _pictureLength : 0;
+
+  /// All of [track], as a player should find it in the file.
+  List<Sample> samplesOf(int track) => [
+    for (var time = 0, index = 0; time < length; time += _lengthOf(track), index++)
+      (
+        time: time,
+        shift: _shiftOf(track, index),
+        isKey: _isKey(track, index),
+        bytes: base64.encode(_bytesOf(track, index)),
+      ),
+  ];
+
+  late final Uint8List head = Uint8List.fromList([
+    ...writeBox('ftyp', (box) => box.addBytes(utf8.encode('iso5'))),
+    ...writeBox('moov', (moov) {
+      moov
+        ..addBytes(_header('mvhd', [0, 0, 1000, 0, 7]))
+        ..addBytes(_track(_video, 'vide', codec, _delay))
+        ..addBytes(_track(_audio, 'soun', 'mp4a', 0))
+        ..addBytes(
+          writeBox('mvex', (box) {
+            for (final track in [_video, _audio]) {
+              box.addBytes(_header('trex', [track, 1, _lengthOf(track), 0, 0]));
+            }
+          }),
+        );
+    }),
+  ]);
+
+  static Uint8List _header(String type, List<int> values) => writeBox(type, (box) {
+    box
+      ..addVersion(0)
+      ..addAll32(values);
+  });
+
+  static Uint8List _track(int id, String kind, String codec, int delay) => writeBox('trak', (trak) {
+    trak
+      ..addBytes(_header('tkhd', [0, 0, id, 0, 0, 7]))
+      ..addBytes(writeBox('edts', (box) => box.addBytes(_header('elst', [1, 0, delay, 0x10000]))))
+      ..addBytes(
+        writeBox('mdia', (mdia) {
+          mdia
+            ..addBytes(_header('mdhd', [0, 0, 1000, 0, 7]))
+            ..addBytes(
+              writeBox('hdlr', (box) {
+                box
+                  ..addVersion(0)
+                  ..add32(0)
+                  ..addBytes(utf8.encode(kind));
+              }),
+            )
+            ..addBytes(
+              writeBox('minf', (minf) {
+                minf
+                  ..addBytes(_header('dinf', [0]))
+                  ..addBytes(
+                    writeBox('stbl', (stbl) {
+                      stbl
+                        ..addBytes(writeBox('stsd', (box) => box.addBytes(utf8.encode(codec))))
+                        ..addBytes(_header('stts', [0]));
+                    }),
+                  );
+              }),
+            );
+        }),
+      );
+  });
+
+  /// The piece at [index] when the server began at [from], and [sequence] is how many it made since.
+  ///
+  /// After it has begun anew the first pictures follow each other too fast, and the sound sets in late.
+  Uint8List pieceAt(int index, {int from = 0}) {
+    final isFirst = index == from;
+    final isLate = isFirst && index > 0;
+    final start = index * pieceLength;
+    final runs = [
+      for (final track in [_video, _audio])
+        _runOf(track, start, min(length, start + pieceLength), lateBy: isLate ? 660 : 0, squashed: isLate ? 4 : 0),
+    ];
+    final data = runs.expand((run) => run.bytes).toList();
+    Uint8List write(int dataStart) => writeBox('moof', (moof) {
+      moof.addBytes(_header('mfhd', [index - from + 1]));
+      var offset = dataStart;
+      for (final run in runs) {
+        moof.addBytes(
+          writeBox('traf', (traf) {
+            traf
+              ..addBytes(_header('tfhd', [run.track]))
+              ..addBytes(_header('tfdt', [run.start]))
+              ..addBytes(
+                writeBox('trun', (box) {
+                  box
+                    ..addVersion(0, 0xf01)
+                    ..addAll32([run.fields.length ~/ 4, offset, ...run.fields]);
+                }),
+              );
+          }),
+        );
+        offset += run.bytes.length;
+      }
+    });
+    return Uint8List.fromList([
+      ...writeBox('styp', (box) => box.addBytes(utf8.encode('msdh'))),
+      ...write(write(0).length + 8),
+      ...writeBox('mdat', (box) => box.addBytes(data)),
+    ]);
+  }
+
+  ({int track, int start, List<int> fields, List<int> bytes}) _runOf(
+    int track,
+    int start,
+    int end, {
+    required int lateBy,
+    required int squashed,
+  }) {
+    const needsOthers = 0x10000;
+    final from = track == _audio ? start + lateBy : start;
+    final fields = <int>[];
+    final bytes = <int>[];
+    for (var time = from; time < end; time += _lengthOf(track)) {
+      final index = time ~/ _lengthOf(track);
+      final sample = _bytesOf(track, index);
+      final place = index - from ~/ _lengthOf(track);
+      final length = track == _audio || place >= squashed ? _lengthOf(track) : 1;
+      final lost = track == _video && place == 0 && start > 0 ? lostShift : null;
+      fields.addAll([length, sample.length, _isKey(track, index) ? 0 : needsOthers, lost ?? _shiftOf(track, index)]);
+      bytes.addAll(sample);
+    }
+    final missing = track == _video ? squashed * (_pictureLength - 1) : 0;
+    return (track: track, start: from + missing, fields: fields, bytes: bytes);
+  }
+}
+
+/// Makes pieces of a film when it is asked for them, as Jellyfin does: one after the other from where it was asked first,
+/// and anew when it is asked for others or was told that nobody wants more. Under a name that is used again it still has
+/// what it made the last time, which nobody should get.
+class FakeConversions extends FakeSource {
+  FakeConversions(this.film) : super({});
+
+  FakeFilm film;
+
+  /// How far each has come since it began.
+  final _runs = <String, ({int from, int next})>{};
+  final _used = <String>{};
+
+  /// Forgets what it was doing, as when it was started again.
+  void forget() {
+    _runs.clear();
+    _used.clear();
+  }
+
+  /// Under which names it still makes pieces.
+  Iterable<String> get running => _runs.keys;
+
+  /// The numbers of the pieces it was asked for, in their order.
+  final pieces = <int>[];
+
+  /// Breaks off once so much of a piece was sent.
+  ({int piece, int after})? breakAt;
+
+  static final _piece = RegExp(r'^/Videos/1/hls1/main/(-?\d+)\.mp4$');
+
+  @override
+  Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) {
+    final name = uri.queryParameters['PlaySessionId']!;
+    final bytes = switch (uri.path) {
+      '/Videos/1/master.m3u8' => utf8.encode('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?${uri.query}\n'),
+      '/Videos/1/main.m3u8' => utf8.encode(_list(uri.query)),
+      final path => switch (_piece.firstMatch(path)?[1]) {
+        final String number => _make(int.parse(number), name),
+        null => null,
+      },
+    };
+    if (bytes != null) {
+      files[uri.path] = bytes;
+    }
+    cutAfter = uri.path.endsWith('/${breakAt?.piece}.mp4') ? breakAt!.after : null;
+    return super.open(uri, authorization: authorization, start: start);
+  }
+
+  @override
+  Future<void> tell(String method, Uri uri, {required String authorization}) {
+    if (method == 'DELETE' && !isAway) {
+      _runs.remove(uri.queryParameters['playSessionId']);
+    }
+    return super.tell(method, uri, authorization: authorization);
+  }
+
+  String _list(String query) => [
+    '#EXTM3U',
+    '#EXT-X-MAP:URI="hls1/main/-1.mp4?$query"',
+    for (var i = 0; i < film.pieceCount; i++) ...[
+      '#EXTINF:${FakeFilm.pieceLength / 1000}, nodesc',
+      'hls1/main/$i.mp4?$query',
+    ],
+    '#EXT-X-ENDLIST',
+  ].join('\n');
+
+  Uint8List? _make(int number, String name) {
+    if (number < 0) {
+      if (!_runs.containsKey(name)) {
+        _begin(name, 0);
+      }
+      return film.head;
+    }
+
+    pieces.add(number);
+    final run = _runs[name];
+    if (run == null || number < run.from || number > run.next) {
+      _begin(name, number);
+    }
+    final from = _runs[name]!.from;
+    _runs[name] = (from: from, next: max(number + 1, _runs[name]!.next));
+    return film.pieceAt(number, from: from);
+  }
+
+  void _begin(String name, int number) {
+    if (!_used.add(name)) {
+      throw StateError('What it made of $name before is still there');
+    }
+
+    _runs[name] = (from: number, next: number);
+  }
+}
+
+/// What a player finds in a file, by its track.
+Map<int, List<Sample>> readSamples(Uint8List file) {
+  final moov = readBoxes(file).last;
+  return {
+    for (final trak in moov.findAll(['trak'])) (BoxReader(trak.find(['tkhd']))..skip(8)).next(): _read(file, trak),
+  };
+}
+
+List<Sample> _read(Uint8List file, Mp4Box trak) {
+  Mp4Box? find(String type) => trak.findAll(['mdia', 'minf', 'stbl', type]).firstOrNull;
+  List<int> read(String type, {int skip = 0}) {
+    final box = find(type);
+    if (box == null) {
+      return const [];
+    }
+
+    final reader = BoxReader(box)..skip(skip);
+    return reader.nextAll(List.filled(reader.next(), 0));
+  }
+
+  // How often, and what.
+  List<int> unpack(String type) {
+    final box = find(type);
+    if (box == null) {
+      return const [];
+    }
+
+    final reader = BoxReader(box);
+    return [
+      for (var left = reader.next(); left > 0; left--)
+        ...() {
+          final count = reader.next();
+          return List.filled(count, reader.nextSigned());
+        }(),
+    ];
+  }
+
+  final sizes = read('stsz', skip: 4);
+  final durations = unpack('stts');
+  final shifts = unpack('ctts');
+  final keys = read('stss').toSet();
+  final chunks = read('stco');
+  final perChunk = BoxReader(find('stsc')!);
+  final changes = [
+    for (var left = perChunk.next(); left > 0; left--) (perChunk.next(), perChunk.next(), perChunk.next()),
+  ];
+  final samples = <Sample>[];
+  var time = 0;
+  for (final (number, chunk) in chunks.indexed) {
+    final (_, count, _) = changes.lastWhere((change) => change.$1 <= number + 1);
+    var at = chunk;
+    for (var i = 0; i < count; i++) {
+      final index = samples.length;
+      samples.add((
+        time: time,
+        shift: shifts.elementAtOrNull(index) ?? 0,
+        isKey: keys.isEmpty || keys.contains(index + 1),
+        bytes: base64.encode(Uint8List.sublistView(file, at, at + sizes[index])),
+      ));
+      at += sizes[index];
+      time += durations[index];
+    }
+  }
+  return samples;
+}

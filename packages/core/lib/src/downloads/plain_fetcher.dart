@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../playback/growing_list.dart';
 import '../ports.dart';
+import 'mp4/piece_joiner.dart';
+import 'piece_file.dart';
+import 'piece_list.dart';
 
 /// How long to wait after a file could not be had [tries] times in a row.
 Duration fetchPause(int tries) {
@@ -17,7 +22,8 @@ Duration fetchPause(int tries) {
 /// Fetches files for as long as the app runs, for devices that have nothing of their own to do it with.
 ///
 /// What there is of a file that is not whole has a name of its own with the size in it. So it goes on from there after
-/// a restart, unless the server has another file by then. One whose size nobody knows begins again.
+/// a restart, unless the server has another file by then. One whose size nobody knows begins again, unless it comes in
+/// pieces.
 class PlainFetcher implements Fetcher {
   /// [isLineCostly] is for devices that also have a mobile network.
   PlainFetcher({
@@ -65,7 +71,7 @@ class PlainFetcher implements Fetcher {
       for (final order in orders)
         order.name: switch (known[order.name]) {
           final _File file when file.order == order => file,
-          _ => _File(order, received: order.size == null ? 0 : present[partOf(order)] ?? 0),
+          _ => _File(order, received: order.canGoOn ? present[partOf(order)] ?? 0 : 0),
         },
     };
     known.values.where((file) => _files[file.order.name] != file).forEach((file) => file.stop());
@@ -138,39 +144,183 @@ class PlainFetcher implements Fetcher {
 
   /// Returns whether all of it is there. If not, somebody has stopped it.
   Future<bool> _receive(_File file) async {
-    final FetchOrder(:name, :uri, :authorization, :size) = file.order;
-    final part = partOf(file.order);
+    final name = file.order.name;
     if (await _folder.getSize(name) != null) {
       return true;
     }
 
+    await (file.order.isInPieces ? _receivePieces(file) : _receiveWhole(file));
+    if (file.isStopped) {
+      return false;
+    }
+
+    await _folder.rename(partOf(file.order), name);
+    return true;
+  }
+
+  Future<void> _receiveWhole(_File file) async {
+    final FetchOrder(:uri, :size) = file.order;
+    final part = partOf(file.order);
     file.received = await _folder.getSize(part) ?? 0;
     if (size == null || file.received > size) {
       await _begin(file);
     }
     if (size == null || file.received < size) {
-      _checkLine(file);
-      await _checkRoom((size ?? 0) - file.received);
-      final answer = await _source
-          .open(uri, authorization: authorization, start: file.received)
-          .timeout(fetchAnswerLimit, onTimeout: () => throw const ServerUnreachable('No answer'));
+      await _checkWay(file);
+      final answer = await _open(file, uri, start: file.received);
       try {
         await _check(file, answer);
       } on Exception {
-        unawaited(answer.bytes.listen(null).cancel());
+        _refuse(answer);
         rethrow;
       }
       await _write(file, answer.bytes);
     }
-    if (file.isStopped) {
-      return false;
-    }
-
-    if (file.received == 0) {
+    if (file.received == 0 && !file.isStopped) {
       await _folder.write(part, Uint8List(0));
     }
-    await _folder.rename(part, name);
+  }
+
+  /// Has the server make pieces of a video, and fetches these. It may forget at any time what it was doing.
+  Future<void> _receivePieces(_File file) async {
+    final pings = Timer.periodic(
+      conversionPingInterval,
+      (_) => unawaited(_tellOf(file, 'POST', '../../Sessions/Playing/Ping')),
+    );
+    try {
+      while (!await _join(file)) {
+        await _begin(file);
+      }
+    } finally {
+      pings.cancel();
+      _endConversion(file);
+    }
+  }
+
+  /// Puts what is missing behind what there is of a file. Returns false when nothing can go behind it, because the server
+  /// converts in another way by now.
+  Future<bool> _join(_File file) async {
+    final part = partOf(file.order);
+    final recalled = await PieceFile.recall(_folder, part);
+    // The app was ended before it could tell the server.
+    file.conversion ??= recalled?.conversion;
+    var list = await _convert(file);
+    final made = recalled ?? await PieceFile.begin(_folder, part, await _get(file, list.head));
+    await made.noteConversion(file.conversion!);
+    var isSameKind = made.isEmpty;
+    // How many pieces before the likely one it looks for the place to go on from. Null while it just goes on.
+    var back = made.isEmpty ? null : 0;
+    var next = back == null ? 0 : list.findBefore(made.endsAt);
+    var searches = 0;
+    while (next < list.count && !made.isOver && made.endsAt < list.length - unseenEnd) {
+      file
+        ..received = made.size
+        ..total = _estimate(file.order, made, list);
+      _tellNow(file);
+      await _checkWay(file);
+      final piece = await _open(file, list[next]);
+      // Only now does the server have the head that belongs to them.
+      if (!isSameKind && !made.isOf(await _get(file, list.head))) {
+        _refuse(piece);
+        return false;
+      }
+
+      isSameKind = true;
+      final reader = made.read(isSought: back != null);
+      await _write(file, reader.read(piece.bytes));
+      if (file.isStopped) {
+        return true;
+      }
+
+      switch (reader.use) {
+        case PieceUse.next:
+          (back, searches) = (null, 0);
+          next++;
+        case PieceUse.known:
+          next++;
+        case PieceUse.apart when searches++ < pieceSearchLimit:
+          back = switch (back) {
+            null => 0,
+            0 => 1,
+            final int far => 2 * far,
+          };
+          // Among those of the last one the server would not know which are finished.
+          list = await _convert(file);
+          await made.noteConversion(file.conversion!);
+          next = list.findBefore(made.endsAt, back: back);
+        case _:
+          throw const ServerUnreachable('No piece goes on where the last one ended');
+      }
+    }
+    await made.finish();
+    file.received = made.size;
     return true;
+  }
+
+  /// Has the server begin anew, under another name each time.
+  Future<PieceList> _convert(_File file) async {
+    _endConversion(file);
+    final uri = file.order.uri;
+    file.conversion = '${uri.queryParameters['DeviceId']}-${_now().microsecondsSinceEpoch}';
+    final entry = uri.replace(query: '${uri.query}&PlaySessionId=${file.conversion}');
+    final address = findPieceList(await _getText(file, entry), of: entry);
+    return PieceList.read(await _getText(file, address), of: address);
+  }
+
+  /// Otherwise the server would keep all that it has made of the video.
+  void _endConversion(_File file) {
+    unawaited(_tellOf(file, 'DELETE', '../../Videos/ActiveEncodings'));
+    file.conversion = null;
+  }
+
+  Future<void> _tellOf(_File file, String method, String path) async {
+    final FetchOrder(:uri, :authorization) = file.order;
+    final conversion = file.conversion;
+    if (conversion == null) {
+      return;
+    }
+
+    final query = {'deviceId': uri.queryParameters['DeviceId'], 'playSessionId': conversion};
+    try {
+      await _source.tell(method, uri.resolve(path).replace(queryParameters: query), authorization: authorization);
+    } on ServerUnreachable catch (error) {
+      _logger.debug('The server was not told about a conversion: $error');
+    }
+  }
+
+  static int? _estimate(FetchOrder order, PieceFile made, PieceList list) => made.isEmpty
+      ? order.about
+      : max(made.size, made.size * list.length.inMilliseconds ~/ max(1, made.endsAt.inMilliseconds));
+
+  Future<String> _getText(_File file, Uri uri) async => utf8.decode(await _get(file, uri));
+
+  Future<Uint8List> _get(_File file, Uri uri) async {
+    final answer = await _open(file, uri);
+    final bytes = await answer.bytes.toList().timeout(
+      fetchSilenceLimit,
+      onTimeout: () => throw const ServerUnreachable('Nothing more came'),
+    );
+    return Uint8List.fromList([for (final block in bytes) ...block]);
+  }
+
+  Future<FileAnswer> _open(_File file, Uri uri, {int start = 0}) async {
+    final answer = await _source
+        .open(uri, authorization: file.order.authorization, start: start)
+        .timeout(fetchAnswerLimit, onTimeout: () => throw const ServerUnreachable('No answer'));
+    try {
+      _checkStatus(answer.statusCode);
+    } on Exception {
+      _refuse(answer);
+      rethrow;
+    }
+    return answer;
+  }
+
+  static void _refuse(FileAnswer answer) => unawaited(answer.bytes.listen(null).cancel());
+
+  Future<void> _checkWay(_File file) async {
+    _checkLine(file);
+    await _checkRoom((file.total ?? 0) - file.received);
   }
 
   Future<void> _begin(_File file) async {
@@ -178,9 +328,7 @@ class PlainFetcher implements Fetcher {
     file.received = 0;
   }
 
-  /// Whether what comes now is the rest of the file, or all of it.
-  Future<void> _check(_File file, FileAnswer answer) async {
-    final FileAnswer(:statusCode, :start, :total) = answer;
+  static void _checkStatus(int statusCode) {
     switch (statusCode) {
       case 200 || 206:
         break;
@@ -195,6 +343,11 @@ class PlainFetcher implements Fetcher {
       case _:
         throw ServerUnreachable('Status $statusCode');
     }
+  }
+
+  /// Whether what comes now is the rest of the file, or all of it.
+  Future<void> _check(_File file, FileAnswer answer) async {
+    final FileAnswer(:start, :total) = answer;
     final size = file.order.size;
     if (size != null && total != null && total != size) {
       throw const _Trouble(FetchProblem.changed);
@@ -222,7 +375,7 @@ class PlainFetcher implements Fetcher {
             onTimeout: () => throw const ServerUnreachable('Nothing more came'),
           )) {
         block.add(bytes.current);
-        if (file.received + block.length > (file.total ?? double.infinity)) {
+        if (file.received + block.length > (file.limit ?? double.infinity)) {
           block.clear();
           throw const _Trouble(FetchProblem.changed);
         }
@@ -230,8 +383,7 @@ class PlainFetcher implements Fetcher {
         if (block.length >= fetchBlockBytes) {
           await _writeDown(file, block);
           // An answer can outlive the network it began on.
-          _checkLine(file);
-          await _checkRoom((file.total ?? 0) - file.received);
+          await _checkWay(file);
           _tellNow(file);
         }
       }
@@ -239,8 +391,8 @@ class PlainFetcher implements Fetcher {
       unawaited(bytes.cancel());
       await _writeDown(file, block);
     }
-    if (!file.isStopped && file.received != (file.total ?? file.received)) {
-      throw ServerUnreachable('Ended at ${file.received} of ${file.total}');
+    if (!file.isStopped && file.received != (file.limit ?? file.received)) {
+      throw ServerUnreachable('Ended at ${file.received} of ${file.limit}');
     }
   }
 
@@ -299,11 +451,18 @@ class PlainFetcher implements Fetcher {
 }
 
 class _File {
-  _File(this.order, {required this.received}) : total = order.size;
+  _File(this.order, {required this.received}) : total = order.size ?? order.about;
 
   final FetchOrder order;
   int received;
+
+  /// Only a guess for one that comes in pieces.
   int? total;
+
+  int? get limit => order.isInPieces ? null : total;
+
+  /// Under which name the server makes the pieces of it.
+  String? conversion;
 
   /// How often in a row nothing came of it.
   int tries = 0;

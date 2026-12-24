@@ -706,6 +706,27 @@ const fetchReportInterval = Duration(milliseconds: 500);
 const fetchFirstPause = Duration(seconds: 30);
 const fetchLongestPause = Duration(hours: 1);
 
+/// How much of a video has to be there already in the first piece after a break, to find the place to go on from: of the
+/// pictures and of the sound. The first bits of sound that a server converts are silent.
+const pictureOverlap = Duration(seconds: 1);
+const soundOverlap = Duration(milliseconds: 250);
+
+/// So many pictures in a row that have as many bytes as others are the same ones.
+const alikePictures = 8;
+
+/// Jellyfin does not begin to convert closer to the end than this. When it is told to, it begins earlier and leaves out
+/// what comes last.
+const conversionTail = Duration(seconds: 6);
+
+/// How much of a video may be missing at its end that is not worth asking for. No picture is as short.
+const unseenEnd = Duration(milliseconds: 20);
+
+/// The server ends a conversion that nobody has asked about for a minute, also while it still sends a piece of it.
+const conversionPingInterval = Duration(seconds: 30);
+
+/// How many pieces are looked at after a break before that is given up for now. Each time it goes back twice as far.
+const pieceSearchLimit = 12;
+
 /// How wide the pictures are that come along with a title: behind its page, on it, on the card of a chapter, and at most
 /// while seeking.
 const keptBackdropWidth = 1280;

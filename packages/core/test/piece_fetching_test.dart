@@ -1,0 +1,276 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:test/test.dart';
+
+import 'fake_folder.dart';
+import 'fake_pieces.dart';
+import 'fake_time.dart';
+import 'fakes.dart';
+
+void main() {
+  late MemoryFolder folder;
+  late FakeFilm film;
+  late FakeConversions source;
+  late FakeTime time;
+  late MemoryLogger logger;
+  late List<FetchReport> reports;
+  var isCostly = false;
+  var ticks = 0;
+
+  setUp(() {
+    folder = MemoryFolder();
+    film = FakeFilm();
+    source = FakeConversions(film);
+    time = FakeTime();
+    logger = MemoryLogger();
+    reports = [];
+    isCostly = false;
+  });
+
+  PlainFetcher newFetcher() => PlainFetcher(
+    folder: folder,
+    source: source,
+    logger: logger,
+    // A clock never says the same twice.
+    now: () => time.now().add(Duration(microseconds: ticks++)),
+    isLineCostly: () => isCostly,
+  )..reports.listen(reports.add);
+
+  FetchOrder order({String token = 'me', int? about, String host = 'server'}) => FetchOrder(
+    name: 'film',
+    uri: Uri.parse('http://$host/Videos/1/master.m3u8?DeviceId=phone&MediaSourceId=1'),
+    authorization: token,
+    lane: FetchLane.videos,
+    isInPieces: true,
+    about: about,
+  );
+
+  Future<void> want(PlainFetcher sut, List<FetchOrder> orders) async {
+    await time.run(() => sut.want(orders));
+    await pumpEventQueue(times: 500);
+  }
+
+  void expectFilm() {
+    expect(folder.files.keys, ['film']);
+    expect(readSamples(folder.files['film']!), {1: film.samplesOf(1), 2: film.samplesOf(2)});
+    expect(reports.last.phase, FetchPhase.done);
+    expect(source.running, isEmpty);
+    expect(logger.errors, isEmpty);
+  }
+
+  test('makes one file of the pieces, and tells the server that it is over', () async {
+    await want(newFetcher(), [order()]);
+    expectFilm();
+    expect(source.pieces, [0, 1, 2, 3, 4, 5]);
+    expect(source.told.single, startsWith('DELETE /Videos/ActiveEncodings?deviceId=phone&playSessionId=phone-'));
+    expect(reports.last.received, folder.files['film']!.length);
+  });
+
+  test('says how much there will be by how far it is', () async {
+    source
+      ..chunk = fetchBlockBytes
+      ..hold = () => time.pass(fetchReportInterval);
+    await want(newFetcher(), [order(about: 5)]);
+    expect(reports.first.total, 5);
+    final guesses = [for (final report in reports.skip(2)) report.total! / folder.files['film']!.length];
+    expect(guesses, hasLength(film.pieceCount));
+    expect(guesses, everyElement(inInclusiveRange(0.7, 1)));
+  });
+
+  group('after a break', () {
+    final lengths = [for (var i = 0; i < 6; i++) FakeFilm().pieceAt(i).length];
+    for (final (piece, after) in [
+      for (final piece in [0, 1, 3, 5])
+        for (final after in [0, 1, 20, 1500, lengths[piece] - 1]) (piece, after),
+    ]) {
+      test('in piece $piece after $after bytes it goes on', () async {
+        source.breakAt = (piece: piece, after: after);
+        await want(newFetcher(), [order()]);
+        expect(reports.last.problem, FetchProblem.serverAway);
+        expect(source.running, isEmpty);
+
+        source
+          ..breakAt = null
+          ..pieces.clear();
+        await time.pass(fetchFirstPause);
+        await pumpEventQueue();
+        expectFilm();
+        // The one before tells where it goes on.
+        expect(source.pieces.first, piece == 0 ? 0 : piece - 1);
+      });
+    }
+
+    test('it goes on after the app was ended, and ends what the server was doing then', () async {
+      source
+        ..breakAt = (piece: 3, after: 1000)
+        ..isAway = false;
+      await want(newFetcher(), [order()]);
+      final part = folder.files['film.part']!;
+      source.told.clear();
+
+      folder.files['film.part'] = part;
+      source.breakAt = null;
+      await want(newFetcher(), [order()]);
+      expectFilm();
+      expect(source.told, hasLength(2));
+      expect(source.told.toSet(), hasLength(2));
+    });
+
+    test('it goes on with another token and at another address', () async {
+      source.breakAt = (piece: 3, after: 1000);
+      final sut = newFetcher();
+      await want(sut, [order()]);
+
+      source
+        ..breakAt = null
+        ..pieces.clear();
+      await want(sut, [order(token: 'new', host: 'elsewhere')]);
+      expectFilm();
+      expect(source.pieces.first, 2);
+    });
+
+    test('it goes on when the server has forgotten what it was doing', () async {
+      var isFirst = true;
+      source.hold = () {
+        if (isFirst && source.pieces.lastOrNull == 3) {
+          isFirst = false;
+          source.forget();
+        }
+        return null;
+      };
+      await want(newFetcher(), [order()]);
+      expect(isFirst, isFalse);
+      expectFilm();
+      expect(source.told, hasLength(2));
+    });
+
+    test('it begins again when the server converts in another way by now', () async {
+      source.breakAt = (piece: 3, after: 1000);
+      await want(newFetcher(), [order()]);
+
+      film = source.film = FakeFilm(codec: 'avc1', seed: 4);
+      source.breakAt = null;
+      await want(newFetcher(), [order()]);
+      expectFilm();
+    });
+
+    test('it begins again when what is there is no such file', () async {
+      folder.files['film.part'] = bytesOf(500);
+      await want(newFetcher(), [order()]);
+      expectFilm();
+    });
+
+    test('it is given up for now when nothing fits', () async {
+      // It begins anew with every piece.
+      source.hold = () {
+        source.forget();
+        return null;
+      };
+      await want(newFetcher(), [order()]);
+      expect(reports.last.problem, FetchProblem.serverAway);
+      expect(source.pieces.length, inInclusiveRange(pieceSearchLimit, 2 * pieceSearchLimit + 2));
+      expect(folder.files.keys, ['film.part']);
+      expect(source.running, isEmpty);
+    });
+  });
+
+  group('the server', () {
+    test('is told that somebody still wants more, until all is there', () async {
+      source
+        ..chunk = 1000
+        ..hold = () => time.pass(const Duration(seconds: 5));
+      await want(newFetcher(), [order()]);
+      expectFilm();
+      final pings = [...source.told.where((told) => told.startsWith('POST'))];
+      expect(pings, hasLength(greaterThan(5)));
+      expect(pings.toSet().single, startsWith('POST /Sessions/Playing/Ping?deviceId=phone&playSessionId=phone-'));
+
+      final told = [...source.told];
+      await time.pass(conversionPingInterval * 3);
+      expect(source.told, told);
+    });
+
+    test('is told when nobody wants it any more', () async {
+      final held = Completer<void>();
+      source.hold = () => source.pieces.length == 2 ? held.future : null;
+      final sut = newFetcher();
+      await want(sut, [order()]);
+      expect(source.running, hasLength(1));
+      await want(sut, []);
+      held.complete();
+      await pumpEventQueue();
+      expect(source.running, isEmpty);
+      expect(folder.files, isEmpty);
+    });
+
+    test('that cannot be told is no reason to stop', () async {
+      source.hold = () {
+        source.isAway = source.pieces.length == film.pieceCount;
+        return null;
+      };
+      await want(newFetcher(), [order()]);
+      expect(reports.last.phase, FetchPhase.done);
+      expect(logger.errors, isEmpty);
+    });
+
+    for (final (status, problem) in const [
+      (401, FetchProblem.notAllowed),
+      (404, FetchProblem.gone),
+      (500, FetchProblem.serverAway),
+    ]) {
+      for (final path in ['master.m3u8', 'main.m3u8', 'hls1/main/-1.mp4', 'hls1/main/2.mp4']) {
+        test('says $status for $path', () async {
+          source.statuses['/Videos/1/$path'] = status;
+          await want(newFetcher(), [order()]);
+          expect(reports.last.problem, problem);
+          expect(folder.files.containsKey('film'), isFalse);
+          expect(source.running, isEmpty);
+        });
+      }
+    }
+
+    test('says nothing any more', () async {
+      final held = Completer<void>();
+      source.hold = () => source.pieces.length == 2 ? held.future : null;
+      await want(newFetcher(), [order()]);
+      await time.pass(fetchSilenceLimit);
+      expect(reports.last.problem, FetchProblem.serverAway);
+      expect(source.running, isEmpty);
+    });
+  });
+
+  test('waits when the line costs something by now', () async {
+    source.hold = () {
+      isCostly = source.pieces.length == 3;
+      return null;
+    };
+    await want(newFetcher(), [order()]);
+    expect(reports.last.problem, FetchProblem.costlyNetwork);
+    expect(source.pieces, [0, 1, 2]);
+    expect(source.running, isEmpty);
+  });
+
+  test('waits for room, and keeps what there is', () async {
+    folder.space = roomToKeep + 20000;
+    await want(newFetcher(), [order(about: 60000)]);
+    expect(reports.last.problem, FetchProblem.noRoom);
+    expect(source.pieces, isEmpty);
+
+    // It turns out to be larger than was thought.
+    await want(newFetcher(), [order(about: 100)]);
+    expect(reports.last.problem, FetchProblem.noRoom);
+    expect(source.pieces, isNotEmpty);
+
+    folder.space = 2 * roomToKeep;
+    await want(newFetcher(), [order(about: 100)]);
+    expectFilm();
+  });
+
+  test('a file that is there is left alone', () async {
+    folder.files['film'] = bytesOf(10);
+    await want(newFetcher(), [order()]);
+    expect(source.asked, isEmpty);
+    expect(reports.last.phase, FetchPhase.done);
+  });
+}

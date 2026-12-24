@@ -194,6 +194,9 @@ abstract interface class DownloadFolder {
   /// Puts [bytes] at the end of a file, which is made when there is none. Throws [NoRoomLeft].
   Future<void> append(String name, Uint8List bytes);
 
+  /// Takes away what a file has beyond [size].
+  Future<void> cut(String name, int size);
+
   /// Replaces what has the new name.
   Future<void> rename(String name, String to);
 
@@ -230,6 +233,8 @@ class FetchOrder {
     required this.lane,
     this.size,
     this.mayCost = false,
+    this.isInPieces = false,
+    this.about,
   });
 
   /// What it is called in the [DownloadFolder] once all of it is there, and not before.
@@ -246,7 +251,18 @@ class FetchOrder {
   /// Whether it may be fetched where every byte costs something, as on a mobile network.
   final bool mayCost;
 
-  (String, Uri, String, FetchLane, int?, bool) get _facts => (name, uri, authorization, lane, size, mayCost);
+  /// Whether [uri] leads to a stream that the server makes of a video, as a player would get it. What comes of that is
+  /// put together to one file. See [PieceList] and [PieceFile].
+  final bool isInPieces;
+
+  /// How many bytes that will have, as far as anybody can tell before.
+  final int? about;
+
+  /// Whether a part of it is good for something after a break.
+  bool get canGoOn => size != null || isInPieces;
+
+  (String, Uri, String, FetchLane, int?, bool, bool, int?) get _facts =>
+      (name, uri, authorization, lane, size, mayCost, isInPieces, about);
 
   @override
   bool operator ==(Object other) => other is FetchOrder && other._facts == _facts;
@@ -345,6 +361,9 @@ class FileAnswer {
 abstract interface class FileSource {
   /// What there is from [start] on. Throws [ServerUnreachable].
   Future<FileAnswer> open(Uri uri, {required String authorization, required int start});
+
+  /// Tells the server something, and does not care what it says. Throws [ServerUnreachable].
+  Future<void> tell(String method, Uri uri, {required String authorization});
 }
 
 typedef ClientFactory = JellyfinClient Function(ServerRoute route, {String? token});

@@ -68,6 +68,12 @@ class MemoryFolder implements DownloadFolder {
   }
 
   @override
+  Future<void> cut(String name, int size) async {
+    _note('cut $name');
+    files[name] = files[name]!.sublist(0, size);
+  }
+
+  @override
   Future<void> rename(String name, String to) async {
     _note('rename $name');
     files[to] = files.remove(name)!;
@@ -139,6 +145,17 @@ class FakeSource implements FileSource {
       total: isSilent ? null : file.length,
       bytes: _send(file, from),
     );
+  }
+
+  /// `method path?query` of everything it was told.
+  final told = <String>[];
+
+  @override
+  Future<void> tell(String method, Uri uri, {required String authorization}) async {
+    told.add('$method ${uri.path}?${uri.query}');
+    if (isAway) {
+      throw const ServerUnreachable('gone');
+    }
   }
 
   Stream<List<int>> _send(Uint8List file, int from) async* {
