@@ -39,4 +39,5 @@ if [ ! -x "$tester" ]; then
   (cd "$code/apps/client" && "$tester" pub get --offline --enforce-lockfile)
 fi
 cd "$code/apps/client"
-"$tester" test --no-pub --run-skipped test/players "$@"
+# A cache of its own, see tool/check.sh.
+"$tester" test --no-pub --run-skipped --dart-define=TEST_CACHE=players test/players "$@"

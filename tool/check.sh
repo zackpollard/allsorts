@@ -59,7 +59,9 @@ run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 run test-cast bash -c "cd '$root/packages/cast' && '$dart' test"
 # TVs draw with Impeller, which makes something else of letters behind the eye.
-run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller test/styled_view_test.dart"
+# Flutter names its cache of compiled tests by the defines. Runs side by side need one each: a compiler that begins with
+# a cache half written by another can take all memory.
+run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller --dart-define=TEST_CACHE=impeller test/styled_view_test.dart"
 run test-players "$root/tool/test_players.sh"
 run test-tour python3 "$root/tool/device/tour_test.py"
 run test-measure-android python3 "$root/tool/device/measure_android_test.py"
