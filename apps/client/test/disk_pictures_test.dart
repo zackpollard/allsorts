@@ -353,13 +353,17 @@ void main() {
     });
 
     test('try the other address when nobody takes the line at the first', () async {
+      final silent = at('', host: 'localhost').replace(path: '');
+      final here = at('').replace(path: '');
+      final alone = newSut();
+      // Only the silent one is up against the clock. A busy computer can need as long to open a line to itself.
+      await alone.load(here.replace(path: 'before'), serverId: 's');
+      hosts.clear();
       http
         ..connectionTimeout = const Duration(milliseconds: 50)
         ..connectionFactory = (uri, _, _) async => uri.host == 'localhost'
             ? ConnectionTask.fromSocket(Completer<Socket>().future, () {})
-            : Socket.startConnect(uri.host, uri.port);
-      final silent = at('', host: 'localhost').replace(path: '');
-      final here = at('').replace(path: '');
+            : throw StateError('There is a line already');
       var isSilent = false;
       final sut = newSut(
         addresses: KnownAddresses([
@@ -367,7 +371,6 @@ void main() {
           here,
         ], check: (address) async => address == silent && isSilent ? const ServerUnreachable('') : null),
       );
-      final alone = newSut();
 
       await expectLater(alone.load(silent.replace(path: 'a'), serverId: 's'), throwsA(isA<ServerUnreachable>()));
       final picture = sut.load(silent.replace(path: 'b'), serverId: 's');
