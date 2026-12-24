@@ -73,6 +73,18 @@ class _TimelineState extends State<Timeline> {
           final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
           final (:text, :isLive) = _describeRest(target);
           final span = TimelineSpan.of(_playback, now: now, programme: programme);
+          final track = TimelineTrack(
+            span: span,
+            position: _playback.position.value,
+            reach: _playback.isComingIn ? _playback.reach.value : null,
+            target: target,
+            chapters: widget.player.chapters.value,
+            parts: _isAtDesk ? widget.player.parts.value : const [],
+            hasFocus: _hasFocus,
+            bubble: target == null || _scrubber.isHeld
+                ? null
+                : _buildBubble(target, now, previews, isLive: _scrubber.isAtLive),
+          );
           Aim aim(LineSpot spot) => _scrubber.aim(span.placeAt(spot.share), reach: span.length * spot.reach);
           return Row(
             spacing: 18,
@@ -86,36 +98,28 @@ class _TimelineState extends State<Timeline> {
                 ),
               ),
               Expanded(
-                child: LineMouse(
-                  // What someone takes hold of in one video is no place in the next.
-                  key: ValueKey(state.item?.id),
-                  describe: (context, spot) {
-                    final (:place, :isLive) = aim(spot);
-                    return (
-                      share: span.shareOf(place),
-                      // Words alone stay by the pointer at the ends of the line.
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: SeekPreviewImage.width),
-                        child: _buildBubble(place, now, previews, isLive: isLive, rest: previewDelay),
+                // Every place on a line without a length would be the beginning.
+                child: span.length <= Duration.zero
+                    ? track
+                    : LineMouse(
+                        // What someone takes hold of in one video is no place in the next.
+                        key: ValueKey(state.item?.id),
+                        describe: (context, spot) {
+                          final (:place, :isLive) = aim(spot);
+                          return (
+                            share: span.shareOf(place),
+                            // Words alone stay by the pointer at the ends of the line.
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: SeekPreviewImage.width),
+                              child: _buildBubble(place, now, previews, isLive: isLive, rest: previewDelay),
+                            ),
+                          );
+                        },
+                        onHold: (spot) => _scrubber.hold(aim(spot)),
+                        onDrop: _drop,
+                        onCancel: _scrubber.cancel,
+                        child: track,
                       ),
-                    );
-                  },
-                  onHold: (spot) => _scrubber.hold(aim(spot)),
-                  onDrop: _drop,
-                  onCancel: _scrubber.cancel,
-                  child: TimelineTrack(
-                    span: span,
-                    position: _playback.position.value,
-                    reach: _playback.isComingIn ? _playback.reach.value : null,
-                    target: target,
-                    chapters: widget.player.chapters.value,
-                    parts: _isAtDesk ? widget.player.parts.value : const [],
-                    hasFocus: _hasFocus,
-                    bubble: target == null || _scrubber.isHeld
-                        ? null
-                        : _buildBubble(target, now, previews, isLive: _scrubber.isAtLive),
-                  ),
-                ),
               ),
               ConstrainedBox(
                 constraints: _widthOf(82),

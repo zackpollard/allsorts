@@ -178,6 +178,29 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (name, window) in [('at a desk', _window), ('on a TV', null)]) {
+    testWidgets('$name nothing leads away from a place in a video without a known length', (tester) async {
+      final sources = [
+        {...(newFilm(500)['MediaSources']! as List<Object?>).first! as Map<String, Object?>, 'RunTimeTicks': null},
+      ];
+      final film = newFilm(500, extra: {'RunTimeTicks': null, 'MediaSources': sources});
+      final ctx = TestContext(tester, {
+        'POST /Items/m500/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': sources},
+      });
+      await ctx.start(window: window);
+      await ctx.play(film, from: const Duration(minutes: 40));
+      final before = [...jumps(ctx)];
+
+      await tester.tapAt(tester.getCenter(find.byType(TimelineTrack)));
+      await ctx.settle();
+
+      expect(ctx.session.player.canSeek, isTrue);
+      expect(jumps(ctx), before);
+      expect(line, findsNothing);
+      await ctx.finish();
+    });
+  }
+
   testWidgets('a key takes the words away together with the pointer', (tester) async {
     final (ctx, mouse) = await play(tester);
     await mouse.moveTo(placeAt(tester, 0.5));
