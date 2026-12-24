@@ -460,6 +460,8 @@
   "later": "Later",
   "latest_hides_watched": "Leave out what I've watched from what is new",
   "latest_in": "New in {library}",
+  "level_pulls": "Pull up or down on a video for brightness and volume",
+  "level_pulls_light": "Pull up or down on a video for brightness",
   "libraries": "Libraries",
   "libraries_combine": "Combine libraries",
   "libraries_combine_none": "There is nothing to combine",

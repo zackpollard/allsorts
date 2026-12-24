@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -37,7 +39,9 @@ import 'player/offer_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
 import 'player/screen_hold.dart';
+import 'player/seek_bubble.dart';
 import 'player/video_clicks.dart';
+import 'player/video_hand.dart';
 import 'player/video_stage.dart';
 import 'player/video_subtitles.dart';
 import 'player_controls.dart';
@@ -90,6 +94,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Of a picture that fills a narrow page.
   static const _seenOverSheet = 0.4;
 
+  /// How much along the edges of the screen a pull is for the system.
+  static const _systemSides = 24.0;
+  static const _systemEnds = 48.0;
+
   /// Beside what is offered on a picture that does not fill the page.
   static const _offerMargin = 12.0;
 
@@ -118,6 +126,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _hide;
   Timer? _offerEnd;
   Timer? _dimming;
+
+  /// Runs while a tap has only just brought the controls. The next one may still be for the video behind them.
+  Timer? _arrival;
   bool _hasControls = true;
   bool _isDim = false;
   bool _hasInfo = false;
@@ -262,7 +273,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _scrubber.cancel();
     _hold.giveBack();
     _inSight.dispose();
-    for (final timer in [_hide, _offerEnd, _dimming]) {
+    for (final timer in [_hide, _offerEnd, _dimming, _arrival]) {
       timer?.cancel();
     }
     for (final node in [_screen, _timeline, _buttons, _offer, _list]) {
@@ -352,6 +363,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final isScrubbing = target != null;
     if (isScrubbing != _isScrubbing) {
       _isScrubbing = isScrubbing;
+      // The line shows where a pull on the picture leads.
+      _hasControls = _hasControls || isScrubbing && _stage.form == ControlsForm.over;
       _refresh();
       _hideSoon();
     }
@@ -586,14 +599,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
     unawaited(_player.togglePause());
   }
 
-  /// A click on the picture itself.
-  /// The controls came with the mouse. With a finger there is nothing before the tap, so that shows and hides them.
+  /// A click on the picture itself. The controls came with the mouse already.
   void _onClick() {
-    if (_hands!.hasFinger) {
-      _hasControls ? _hideControls() : _showControls(_besideControls);
-    } else if (_isReady && !_isCovered) {
+    if (_isReady && !_isCovered) {
       _select(_hasVolume ? _besideControls : _firstStop);
     }
+  }
+
+  /// With a finger there is nothing before the tap, so that shows and hides them.
+  void _onTap() {
+    if (_hasControls) {
+      _hideControls();
+      return;
+    }
+
+    _arrival?.cancel();
+    _arrival = Timer(kDoubleTapTimeout, _refresh);
+    _showControls(_besideControls);
   }
 
   void _scrub(int direction, RemotePress press) {
@@ -702,7 +724,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   child: _services.platform.buildVideo(context),
                 ),
                 _onPicture([
-                  if (_hands != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
+                  if (_hands != null) _buildHand(),
                   if (_isWaiting(state)) const _Waiting(),
                   if (_hasInfo && _isReady && !_isCovered && !stage.isBelow)
                     PlaybackInfo(playback: _playback, hasControls: _hasControls)
@@ -764,6 +786,43 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildHand() {
+    final page = MediaQuery.sizeOf(context);
+    final picture = _stage.picture;
+    final isOver = _stage.form == ControlsForm.over;
+    // Held upright a hand pulls the picture up and down for other reasons, such as to get to what is below it.
+    final hasLevels = isOver && picture.width > picture.height && _services.preferences.hasLevelPulls.value;
+    final volume = _services.platform.screenCare?.volume;
+    return VideoHand(
+      player: _player,
+      scrubber: _scrubber,
+      isReady: _isReady && !_isCovered,
+      hasControls: _hasControls,
+      onTap: _onTap,
+      brightness: hasLevels ? _hold.brightness : null,
+      loudness: hasLevels && volume != null ? (get: volume.get, set: (level) => unawaited(volume.set(level))) : null,
+      edges: EdgeInsets.fromLTRB(
+        _systemSides,
+        max(0, _systemEnds - picture.top),
+        _systemSides,
+        max(0, _systemEnds - (page.height - picture.bottom)),
+      ),
+      bubble: isOver ? null : _buildBubble,
+      child: VideoClicks(onPress: _onClick, onEnter: _leavePointed),
+    );
+  }
+
+  Widget _buildBubble(Duration place, {required bool isLive}) {
+    Widget bubble({ProgrammeTimes? programme}) =>
+        SeekBubble(player: _player, place: place, isLive: isLive, programme: programme, isForFingers: true);
+    return _live.isOn
+        ? OnChannel(
+            scrubber: _scrubber,
+            builder: (_, moment) => bubble(programme: moment.times),
+          )
+        : bubble();
   }
 
   /// What belongs to the picture goes by the room that has, and not by that of the page.
@@ -877,7 +936,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       [if (_hasVolume) _playback.volume, ?platform.fullScreen?.isOn, _services.preferences.pictureShape],
       builder: (context) => HandControls(
         stage: _stage,
-        isShown: _hasControls || _isCovered,
+        isShown: _isCovered || _hasControls && !(_stage.isBelow && _scrubber.isHeld),
+        isArriving: _arrival?.isActive ?? false,
         isDim: _isDim,
         isCovered: _isCovered,
         caption: caption,

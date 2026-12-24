@@ -115,6 +115,8 @@ class DevicePreferences {
       ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
       maxMusicBitrateCostly = Setting.limit(store, 'max_music_bitrate_costly'),
+      hasLevelPulls = Setting.flag(store, 'level_pulls', initial: true),
+      isGoingSmall = Setting.flag(store, 'small_window', initial: true),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
@@ -133,6 +135,12 @@ class DevicePreferences {
 
   /// The same where every byte costs something, see [NetworkKind.costly]. Null plays the best there too.
   final Setting<int?> maxBitrateCostly;
+
+  /// Whether a finger that goes up or down on a video makes it brighter or louder.
+  final Setting<bool> hasLevelPulls;
+
+  /// Whether a video goes on in a small window when someone leaves the app for another one.
+  final Setting<bool> isGoingSmall;
 
   /// For music, wherever this device is.
   final Setting<int?> maxMusicBitrate;

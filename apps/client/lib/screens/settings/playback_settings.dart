@@ -7,6 +7,7 @@ import '../../components/setting_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import 'device_formats.dart';
 import 'language_row.dart';
@@ -80,6 +81,12 @@ class PlaybackSettings extends StatelessWidget {
               label: t('screen_follows'),
               icon: AppIcons.display,
               about: t('screen_follows_about'),
+            ),
+          if (platform.screenCare case final ScreenCare care)
+            SettingRow.flag(
+              device.hasLevelPulls,
+              label: t(care.volume == null ? 'level_pulls_light' : 'level_pulls'),
+              icon: AppIcons.brightness,
             ),
           SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
         ],

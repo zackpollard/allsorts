@@ -1,13 +1,17 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
 import '../../input/front_screen.dart';
+import '../../input/hands.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
+import 'video_hand.dart';
 
-/// Takes the clicks on the picture of a video, below everything that lies over it.
+/// Takes the clicks of a mouse on the picture of a video, below everything that lies over it. See [VideoHand] for
+/// fingers.
 class VideoClicks extends StatefulWidget {
   const VideoClicks({super.key, required this.onPress, required this.onEnter});
 
@@ -22,6 +26,8 @@ class VideoClicks extends StatefulWidget {
 }
 
 class _VideoClicksState extends State<VideoClicks> {
+  static final _mice = PointerDeviceKind.values.toSet().difference(fingers);
+
   late final AppLifecycleListener _window;
 
   /// Runs while the window has only just come to the front.
@@ -49,6 +55,10 @@ class _VideoClicksState extends State<VideoClicks> {
   }
 
   void _onDown(PointerDownEvent event) {
+    if (fingers.contains(event.kind)) {
+      return;
+    }
+
     // Some desktops bring the window to the front before they pass the click on, and some after it.
     final state = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     final isForWindow = state != AppLifecycleState.resumed || (_arrival?.isActive ?? false);
@@ -64,6 +74,7 @@ class _VideoClicksState extends State<VideoClicks> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
+        supportedDevices: _mice,
         onTap: () => _isMeantElsewhere ? null : widget.onPress(),
         onDoubleTap: ServicesScope.of(context).platform.fullScreen?.toggle,
       ),

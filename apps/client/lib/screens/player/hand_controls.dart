@@ -60,6 +60,7 @@ class HandControls extends StatelessWidget {
     super.key,
     required this.stage,
     required this.isShown,
+    required this.isArriving,
     this.isDim = false,
     this.isCovered = false,
     required this.caption,
@@ -94,6 +95,9 @@ class HandControls extends StatelessWidget {
 
   /// Whether those on the picture are in sight. The others always are.
   final bool isShown;
+
+  /// Whether those have only just come, so that taps still go to the picture behind them.
+  final bool isArriving;
 
   /// Whether nobody has touched what is below the picture for a while, so that it does not shine beside it.
   final bool isDim;
@@ -139,14 +143,20 @@ class HandControls extends StatelessWidget {
       children: [
         Positioned.fromRect(
           rect: stage.picture,
-          child: Fading(isShown: isShown, child: _buildAbove(context)),
+          child: IgnorePointer(
+            ignoring: isArriving,
+            child: Fading(isShown: isShown, child: _buildAbove(context)),
+          ),
         ),
         Positioned.fromRect(rect: stage.rest, child: _buildBelow(context)),
       ],
     ),
-    _ => Fading(
-      isShown: isShown,
-      child: _Over(controls: this),
+    _ => IgnorePointer(
+      ignoring: isArriving,
+      child: Fading(
+        isShown: isShown,
+        child: _Over(controls: this),
+      ),
     ),
   };
 
