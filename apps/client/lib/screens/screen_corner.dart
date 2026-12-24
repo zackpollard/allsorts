@@ -50,7 +50,7 @@ class CornerSpace extends StatelessWidget {
         session.player.isUnnoted,
         builder: (context, isUnnoted) {
           final widths = [
-            if (song != null) MusicSign.width,
+            if (song != null) MusicSign.widthIn(Room.of(context)),
             if (hasPerson && isUnnoted) UnnotedSign.size,
             if (hasPerson) _Person.width,
           ];

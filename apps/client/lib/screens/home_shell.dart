@@ -374,7 +374,8 @@ class _TabsState extends State<_Tabs> {
                   const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
                   Observe(
                     SessionScope.of(context).preferences.hasClock,
-                    builder: (context, isShown) => isShown
+                    // A narrow page has no room for it beside the places.
+                    builder: (context, isShown) => isShown && !Room.of(context).isNarrow
                         ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
                         : const SizedBox.shrink(),
                   ),

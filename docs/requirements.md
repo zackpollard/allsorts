@@ -1275,6 +1275,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - One unit is one point of the screen, at a zoom level of 100 %.
 - With less room, margins and cards are smaller and stand closer together, and large headings give way more than small texts do. The usual text never has less than 16 units, and nothing less than 13. In a library, three posters stand beside each other on a phone held upright, and four on a tablet.
 - Unless a page is wide and not low, the arrow for going back and what is in the corner have a line of their own above it.
+- Beside the places of the first page there is no clock where that is narrow, and music that plays is only its picture there, which opens it.
 - Turning the device, folding it and pulling at a window keep the page, its place, what is highlighted and what was typed.
 
 **Check:** on a phone, upright and on its side, on a tablet, and in a window made as narrow as it gets, go through the home page, a library, a film, a series, the guide, the search and the settings. Nothing is cut off at a side, and what belongs together stands together. Put the app beside another one in every size that the tablet offers. Turn the device in the middle of a long library: the same titles are in sight.
