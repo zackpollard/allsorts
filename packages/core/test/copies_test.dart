@@ -288,6 +288,63 @@ void main() {
     expectCopies(2);
   });
 
+  group('taken again', () {
+    test('a season keeps the copies that are here, though the server would make others by now', () async {
+      home.addSeries(episodes: 3);
+      for (var episode = 1; episode <= 3; episode++) {
+        home.items['s1e$episode']!['MediaSources'] = [wmvOf('s1e$episode', 90000)];
+      }
+      final last = home.items.remove('s1e3')!;
+      await ctx.take('season1', kind: DownloadKind.whole);
+      await pumpEventQueue(times: 600);
+      expectCopies(2);
+      final before = ctx.files;
+
+      home.items['s1e3'] = last;
+      home.source.pieces.clear();
+      ctx.findSound = (account, item, file) => 2;
+      final offer = await look('season1', kind: DownloadKind.whole);
+      expect([for (final title in offer.titles) title.isHere], [true, true, false]);
+      await ctx.run(() => ctx.of().add(offer));
+      await pumpEventQueue(times: 600);
+      expectCopies(3);
+      expect(ctx.files, containsAll(before));
+      expect(home.source.pieces, hasLength(6));
+    });
+
+    test('a film that is here only comes with the sound that someone chooses', () async {
+      await ctx.take('film');
+      await pumpEventQueue(times: 300);
+      final before = ctx.files;
+      ctx.findSound = (account, item, file) => 2;
+      final offer = await look('film');
+      final [file] = offer.titles.single.files;
+      await ctx.run(() => ctx.of().add(offer, file: file.source, audioIndex: 1));
+      expect(ctx.files, before);
+      await ctx.run(() => ctx.of().add(offer, file: file.source, audioIndex: 2));
+      await pumpEventQueue(times: 300);
+      expectCopies(1);
+      expect(ctx.files, isNot(before));
+    });
+
+    test('a film that is here only comes in the version that someone chooses', () async {
+      home.add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+      home.items['film']!['MediaSources'] = [
+        wmvOf('film', 90000),
+        ...home.items['other']!['MediaSources']! as List<Object?>,
+      ];
+      final offer = await look('film');
+      final [larger, other] = offer.titles.single.files;
+      await ctx.run(() => ctx.of().add(offer, file: larger.source));
+      await pumpEventQueue(times: 300);
+      expectCopies(1);
+      await ctx.run(() => ctx.of().add(offer));
+      expectCopies(1);
+      await ctx.run(() => ctx.of().add(offer, file: other.source));
+      expect(ctx.files, {'srv-other.mkv'});
+    });
+  });
+
   group('when the server has changed', () {
     setUp(() async {
       home.source.breakAt = (piece: 3, after: 900);

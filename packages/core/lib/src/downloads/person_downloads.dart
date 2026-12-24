@@ -266,10 +266,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         (
           item: title,
           files: [for (final file in files) answered[file] ?? file],
-          isHere: switch (_known.titles[title.id]) {
-            final BaseItemDto known => _isHere(known),
-            null => false,
-          },
+          isHere: _findSame(title, files) != null,
         ),
     ];
   }
@@ -304,13 +301,27 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         parents: offer.parents,
         mayCost: mayCost,
       ),
+      outdated: {
+        for (final title in titles)
+          if (_isReplacing(title)) _nameOf(title),
+      },
     );
   }
+
+  /// Whether what is here under the name of [title] is another file, which the server had before.
+  bool _isReplacing(BaseItemDto title) => (_known.here[title.id] ?? const []).any(
+    (own) => _nameOf(own) == _nameOf(title) && own.mediaSources.first.size != title.mediaSources.first.size,
+  );
 
   /// Without those that this person may not have, and those that would not play here.
   Future<List<BaseItemDto>> _choose(List<OfferedTitle> titles, {MediaSourceInfo? wanted, int? audioIndex}) async {
     final chosen = <BaseItemDto>[];
     for (final (:item, :files, isHere: _) in titles.where((title) => title.item.canDownload ?? true)) {
+      if (_findSame(item, files, wanted: wanted, audioIndex: audioIndex) case final BaseItemDto here) {
+        chosen.add(here);
+        continue;
+      }
+
       final file =
           files.where((file) => file.canCome && wanted != null && file.source.id == wanted.id).firstOrNull ??
           chooseFile(files);
@@ -323,6 +334,25 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       chosen.add(await _keep(item, copy?.describe(source) ?? source));
     }
     return chosen;
+  }
+
+  /// [item] as it is here, made of one of the [files] that the server has by now. The server may well make another copy of
+  /// that today, such as a smaller one for someone who is not at home. That is no reason to have it again. Null when
+  /// someone chose another version or other sound than that has.
+  BaseItemDto? _findSame(BaseItemDto item, List<TitleFile> files, {MediaSourceInfo? wanted, int? audioIndex}) {
+    bool isSame(BaseItemDto title) {
+      final own = title.mediaSources.first;
+      final file = files
+          .map((file) => file.source)
+          .where((file) => file.id == own.id && file.size == own.size)
+          .firstOrNull;
+      final copy = TitleCopy.of(own);
+      return file != null &&
+          file.id == (wanted?.id ?? file.id) &&
+          (copy == null || audioIndex == null || copy.recount(file, before: own).audioIndex == audioIndex);
+    }
+
+    return _known.here[item.id]?.reversed.where(isSame).firstOrNull;
   }
 
   Future<BaseItemDto> _keep(BaseItemDto item, MediaSourceInfo source) async =>

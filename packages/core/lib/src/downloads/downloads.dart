@@ -142,8 +142,9 @@ class Downloads {
   /// Tries again at once, such as when someone asks for it or there is another network. See [Fetcher.retry].
   Future<void> retry({Set<String>? names}) => _fetcher.retry(names: names);
 
-  /// Puts [wish] in the place of the same one, or at the end. Throws [NoRoomLeft] when it cannot be kept.
-  Future<void> put(String accountId, DownloadWish wish) => _add(() async {
+  /// Puts [wish] in the place of the same one, or at the end. Files that are [outdated] with that are fetched again. Throws
+  /// [NoRoomLeft] when it cannot be kept.
+  Future<void> put(String accountId, DownloadWish wish, {Set<String> outdated = const {}}) => _add(() async {
     if (_accounts.find(accountId) == null) {
       return;
     }
@@ -152,6 +153,7 @@ class Downloads {
     final wishes = _wishes[accountId] ??= [];
     final place = wishes.indexWhere((other) => other.key == wish.key);
     place < 0 ? wishes.add(wish) : wishes[place] = wish;
+    await _deleteHere(outdated);
     await _settle();
   });
 
@@ -172,7 +174,7 @@ class Downloads {
 
     await _writeWish(accountId, changed);
     wishes[place] = changed;
-    await _deleteAll([...outdated.where((name) => _present.remove(name) != null)]);
+    await _deleteHere(outdated);
     await _settle();
   });
 
@@ -211,6 +213,8 @@ class Downloads {
     _reports.removeWhere((name, _) => !named.contains(name));
     return others;
   }
+
+  Future<void> _deleteHere(Set<String> names) => _deleteAll([...names.where((name) => _present.remove(name) != null)]);
 
   Future<void> _deleteAll(List<String> names) async {
     for (final name in names) {

@@ -198,6 +198,16 @@ void main() {
       expect(ctx.files, {'srv-better.mkv'});
     });
 
+    test('puts another file in the place of the one that is here, also under the same name', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 200);
+      final offer = await ctx.run(() => ctx.of().look(BaseItemDto(home.items['film']!), DownloadKind.title));
+      expect((offer.titles.single.isHere, offer.size), (false, 200));
+      await ctx.run(() => ctx.of().add(offer));
+      expect(ctx.file('srv-film.mkv'), bytesOf(200));
+    });
+
     test('does nothing that the server does not allow', () async {
       home
         ..addSeries(episodes: 2)
