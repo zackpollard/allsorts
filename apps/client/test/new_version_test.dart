@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:client/platform/shared/apple_clock.dart';
+import 'package:client/platform/shared/linux_clock.dart';
+import 'package:client/platform/shared/posix_clock.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
@@ -514,6 +518,27 @@ void main() {
       expect(find.textContaining(_news), findsWidgets);
       expect(ctx.isHighlighted('Install'), isTrue);
       await ctx.finish();
+    });
+
+    testWidgets('says in local time when it looked before the app was started', (tester) async {
+      final PosixClock clock = Platform.isMacOS ? AppleClock() : LinuxClock();
+      clock.setTimeZone(timeZones['new_york']);
+      addTearDown(() => clock.setTimeZone(null));
+
+      for (final (newest, words) in [
+        (newRelease('0.2.0'), '0.2.0 is out. Looked on 1 July 2026, 08:00'),
+        (newRelease('0.1.1'), 'This is the newest. Looked on 1 July 2026, 08:00'),
+      ]) {
+        final ctx = TestContext(tester, const {})..releases = FakeReleases();
+        ctx.platform
+          ..versionWay = const VersionTold()
+          ..store.values['new_version'] = jsonEncode({'lookedAt': '2026-07-01T12:00:00Z', 'newest': newest.toJson()});
+        await ctx.start();
+
+        await ctx.openSettings('About Allsorts');
+        expect(find.text(words), findsOneWidget);
+        await ctx.finish();
+      }
     });
 
     testWidgets('says when nobody answers', (tester) async {

@@ -88,10 +88,12 @@ class _AboutPageState extends State<AboutPage> {
     VersionState(isLooking: true) => t('new_version_looking'),
     VersionState(hasFailed: true) => t('new_version_unknown'),
     VersionState(lookedAt: null) => t('new_version_never'),
-    VersionState(newer: null, :final lookedAt?) => t('new_version_newest', {'time': formatDateTime(lookedAt)}),
+    VersionState(newer: null, :final lookedAt?) => t('new_version_newest', {
+      'time': formatDateTime(lookedAt.toLocal()),
+    }),
     VersionState(:final newer?, :final lookedAt?) => t('new_version_out', {
       'version': '${newer.version}',
-      'time': formatDateTime(lookedAt),
+      'time': formatDateTime(lookedAt.toLocal()),
     }),
   };
 }
