@@ -211,7 +211,8 @@ DeviceProfile mapDeviceProfile(
         type: DlnaProfileType.video,
         context: EncodingContext.streaming,
         protocol: MediaStreamProtocol.hls,
-        container: capabilities.segmentFormat.container,
+        // For channels, servers look at no other. The planner has the say about what they then send.
+        container: (isLive ? SegmentFormat.ts : capabilities.segmentFormat).container,
         videoCodec: codecsToConvertTo.join(','),
         audioCodec: preferring(soundToConvertTo, capabilities.segmentAudioCodecs).join(','),
         maxAudioChannels: '$maxAudioChannels',

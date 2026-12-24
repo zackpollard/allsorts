@@ -57,6 +57,25 @@ void main() {
     });
   }
 
+  group('a player that wants its pieces in fMP4', () {
+    const sut = PlaybackCapabilities(
+      containers: ['mp4'],
+      video: [VideoSupport(codec: 'h264')],
+      audioCodecs: ['aac'],
+      segmentFormat: SegmentFormat.fmp4,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac'],
+    );
+
+    for (final (video, isLive, container) in [('a film', false, 'mp4'), ('a channel', true, 'ts')]) {
+      test('gets $video in $container', () {
+        final [profile, _] = mapDeviceProfile(sut, maxBitrate: 8000000, isLive: isLive).transcodingProfiles;
+
+        expect((profile.container, profile.protocol), (container, MediaStreamProtocol.hls));
+      });
+    }
+  });
+
   group('a receiver that decodes', () {
     const passing = PlaybackCapabilities(
       containers: ['mkv'],

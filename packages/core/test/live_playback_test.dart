@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'growing_session_test.dart' show FakeRelay;
-import 'playback_test.dart' show FakePlayer, TestContext;
+import 'playback_test.dart' show FakePlayer, TestContext, testCapabilities;
 
 const _channel = BaseItemDto({
   'Id': 'item1',
@@ -224,6 +224,48 @@ void main() {
     expect(request.allowVideoStreamCopy, isTrue);
     expect(request.deviceProfile!.transcodingProfiles.first.minSegments, 1);
     expect(ctx.player.current.uri.path, '/videos/item1/master.m3u8');
+  });
+
+  group('a channel that the server cuts into TS comes', () {
+    const files = PlaybackCapabilities(
+      containers: ['mp4'],
+      video: [
+        VideoSupport(codec: 'h264'),
+        VideoSupport(codec: 'hevc', maxBitDepth: 10),
+      ],
+      audioCodecs: ['aac'],
+      segmentFormat: SegmentFormat.fmp4,
+      segmentVideoCodecs: ['h264', 'hevc'],
+      segmentAudioCodecs: ['aac'],
+    );
+
+    for (final (name, codec, capabilities, container) in [
+      ('as it is with H.264', 'h264', files, 'ts'),
+      ('in fMP4 with what the player only knows in there', 'hevc', files, 'mp4'),
+      ('as it is with what the server converts anyway', 'mpeg2video', files, 'ts'),
+      ('as it is to every other player', 'hevc', testCapabilities, 'ts'),
+    ]) {
+      test(name, () async {
+        final source = {
+          ...(_opened['MediaSources']! as List).single as Map<String, Object?>,
+          'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token&SegmentContainer=ts',
+          'MediaStreams': [
+            {'Type': 'Video', 'Index': 0, 'Codec': codec},
+          ],
+        };
+        final ctx = TestContext(
+          playbackInfo: {
+            ..._opened,
+            'MediaSources': [source],
+          },
+          capabilities: capabilities,
+        );
+
+        await ctx.sut.start(_channel);
+
+        expect(ctx.player.current.uri.queryParameters['SegmentContainer'], container);
+      });
+    }
   });
 
   test('goes back to the untouched picture when another quality is chosen', () async {

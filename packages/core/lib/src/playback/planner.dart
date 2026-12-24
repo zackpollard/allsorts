@@ -312,11 +312,21 @@ class PlaybackPlanner {
           'allowVideoStreamCopy': false,
           'allowAudioStreamCopy': false,
         },
+        if ((source.isInfiniteStream ?? false) && _mustBeFmp4(source)) 'SegmentContainer': SegmentFormat.fmp4.container,
       }),
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
       source: source,
     );
+  }
+
+  /// Whether a channel that the server would send in TS, as it does with all of them, has to come in fMP4. Players that ask
+  /// for that know nothing but H.264 in TS.
+  bool _mustBeFmp4(MediaSourceInfo channel) {
+    final codec = channel.videoStream?.codec?.toLowerCase();
+    return _capabilities.segmentFormat == SegmentFormat.fmp4 &&
+        codec != 'h264' &&
+        _capabilities.segmentVideoCodecs.contains(codec);
   }
 
   /// Containers can be listed as aliases, such as `mov,mp4,m4a`.
