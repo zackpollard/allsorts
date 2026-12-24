@@ -26,6 +26,7 @@ class ShelfRow extends StatelessWidget {
     required this.onSelect,
     this.onHold,
     this.onPlay,
+    this.playerOf,
     this.onHighlight,
     this.focusNode,
     this.isAutofocused = false,
@@ -61,6 +62,9 @@ class ShelfRow extends StatelessWidget {
 
   /// For the play key. Returns whether it was used.
   final bool Function(BaseItemDto item)? onPlay;
+
+  /// What plays when the picture on a card is pressed. Null for one where that does the same as the rest of it.
+  final VoidCallback? Function(BaseItemDto item)? playerOf;
   final ValueChanged<BaseItemDto>? onHighlight;
   final FocusNode? focusNode;
   final bool isAutofocused;
@@ -162,6 +166,7 @@ class ShelfRow extends StatelessWidget {
             isFocused: isFocused,
             caption: caption,
             artwork: artwork,
+            onPlay: playerOf?.call(item),
             isCountingNew: isCountingNew,
           );
   }

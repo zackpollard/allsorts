@@ -56,10 +56,13 @@ bool openBroadcast(BuildContext context, BaseItemDto item) {
 }
 
 /// For the play key. Returns whether there was something to watch.
-bool playBroadcast(BuildContext context, BaseItemDto item) {
+bool playBroadcast(BuildContext context, BaseItemDto item) =>
+    isBroadcastOn(context, item) && openBroadcast(context, item);
+
+/// Whether it is a channel, or on one right now, for someone who may watch that.
+bool isBroadcastOn(BuildContext context, BaseItemDto item) {
   final programme = item.isProgramme ? Programme.of(item) : null;
-  final isOn = item.isTvChannel || (programme != null && _isOnFor(context, programme));
-  return isOn && _canWatch(context) && openBroadcast(context, item);
+  return item.isTvChannel && _canWatch(context) || programme != null && _isOnFor(context, programme);
 }
 
 bool _canWatch(BuildContext context) => SessionScope.of(context).profile.canPlayMedia;

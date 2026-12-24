@@ -21,7 +21,7 @@ class Pressable extends StatelessWidget {
   final VoidCallback? onPress;
 
   /// Moves the highlight of the area here. When it is [isPointed] at, that is the mouse going over it: then everything
-  /// stays in its place.
+  /// stays in its place. Something that lies in another one, such as the picture on a card, moves it to that.
   final void Function({required bool isPointed})? onHighlight;
 
   /// The same as holding select there. For the mouse that is its other button, and for a finger to stay where it is.
@@ -33,11 +33,12 @@ class Pressable extends StatelessWidget {
 
   /// Going over it leaves someone's typing alone. A click does not.
   void _point(BuildContext context, {bool isClick = false}) {
+    final onHighlight = this.onHighlight ?? context.findAncestorWidgetOfExactType<Pressable>()?.onHighlight;
     if (onHighlight == null) {
       return;
     }
 
-    onHighlight!(isPointed: true);
+    onHighlight(isPointed: true);
     final area = Focus.maybeOf(context, createDependency: false);
     if (area != null && !area.hasPrimaryFocus && (isClick || DeskText.inUse == null)) {
       area.requestFocus();

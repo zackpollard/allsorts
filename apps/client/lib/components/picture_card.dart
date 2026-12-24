@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../input/hands.dart';
 import '../theme.dart';
 import 'focus_frame.dart';
+import 'play_picture.dart';
 import 'room_text.dart';
 import 'running_text.dart';
 
@@ -15,6 +16,7 @@ class PictureCard extends StatelessWidget {
     required this.title,
     required this.isFocused,
     this.detail,
+    this.onPlay,
     this.hasTitle = true,
     this.isRound = false,
   });
@@ -27,6 +29,9 @@ class PictureCard extends StatelessWidget {
   final Widget picture;
   final String title;
   final String? detail;
+
+  /// For a card whose picture plays at once, while the rest of it opens a page.
+  final VoidCallback? onPlay;
 
   /// Whether [title] and [detail] are to be seen, and not only heard.
   final bool hasTitle;
@@ -51,7 +56,10 @@ class PictureCard extends StatelessWidget {
             radius: _radius,
             child: SizedBox.fromSize(
               size: size,
-              child: ClipRRect(borderRadius: BorderRadius.circular(_radius), child: picture),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(_radius),
+                child: onPlay == null ? picture : PlayPicture(name: title, onPlay: onPlay!, child: picture),
+              ),
             ),
           ),
           if (hasTitle) ..._text(isBright: isFocused || Hands.areFingers(context)),

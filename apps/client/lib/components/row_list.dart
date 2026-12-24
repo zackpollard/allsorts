@@ -8,6 +8,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
+import 'play_picture.dart';
 import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
@@ -202,6 +203,7 @@ class PictureRow extends StatelessWidget {
     this.text,
     this.trailing,
     this.beside,
+    this.onPlay,
     this.isLoading = false,
     this.isLifted = false,
   });
@@ -222,6 +224,9 @@ class PictureRow extends StatelessWidget {
 
   /// Takes nearly half of the row.
   final Widget? beside;
+
+  /// See [PictureCard.onPlay].
+  final VoidCallback? onPlay;
   final bool isFocused;
 
   /// While it is being moved.
@@ -244,7 +249,10 @@ class PictureRow extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
-            child: SizedBox.fromSize(size: pictureSize, child: picture),
+            child: SizedBox.fromSize(
+              size: pictureSize,
+              child: onPlay == null ? picture : PlayPicture(name: title, onPlay: onPlay!, child: picture),
+            ),
           ),
           Expanded(
             flex: 5,

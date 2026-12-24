@@ -255,6 +255,12 @@ class _ShelfViewState extends State<_ShelfView> {
     }
   }
 
+  /// What someone goes on with, or is on. Everywhere else they choose first.
+  bool get _playsAtOnce => switch (widget.shelf.kind) {
+    ShelfKind.continueWatching || ShelfKind.keepWatching || ShelfKind.nextUp || ShelfKind.onNow => true,
+    _ => false,
+  };
+
   void _onRetry() => switch (widget.shelf.failure.value) {
     SeerrRefused(reason: Refusal.signedOut) => openRequestsPage(context),
     _ => unawaited(widget.shelf.retry()),
@@ -290,6 +296,7 @@ class _ShelfViewState extends State<_ShelfView> {
     onSelect: widget.onSelect,
     onHold: (item) => unawaited(showItemMenu(context, item)),
     onPlay: (item) => playWithKey(context, item),
+    playerOf: _playsAtOnce ? (item) => pressToPlay(context, item) : null,
     showAll: widget.shelf.kind == ShelfKind.genre ? ShowAll.first : ShowAll.last,
     onShowAll: _showAll,
     onHoldAll: switch (widget.shelf.subject) {

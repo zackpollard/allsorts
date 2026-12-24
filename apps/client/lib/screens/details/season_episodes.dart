@@ -68,6 +68,7 @@ class SeasonEpisodes extends StatelessWidget {
       restartOn: lastPlayed,
       onSelect: onSelect,
       onPlay: (item) => playWithKey(context, item),
+      playerOf: (item) => pressToPlay(context, item),
       onHold: (item) => unawaited(showItemMenu(context, item, pageId: pageId)),
     );
   }

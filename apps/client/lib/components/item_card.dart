@@ -61,6 +61,7 @@ class ItemCard extends StatelessWidget {
     required this.size,
     this.caption = captionAnywhere,
     this.artwork,
+    this.onPlay,
     this.hasTitle = true,
     this.isCountingNew = false,
   });
@@ -80,6 +81,9 @@ class ItemCard extends StatelessWidget {
   /// Picks another picture than the one that goes with [shape].
   final ArtworkPicker? artwork;
 
+  /// See [PictureCard.onPlay].
+  final VoidCallback? onPlay;
+
   Caption _caption(DateTime? now) => now == null
       ? caption(item)
       : (title: item.name ?? '', detail: _join([formatAiring(item, now: now), item.channelName]));
@@ -96,7 +100,19 @@ class ItemCard extends StatelessWidget {
     final minute = now == null ? null : now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
     final isUnaired = item.isMissing && item.isUnaired(ServicesScope.of(context).now());
     return Kept(
-      looks: (item, shape, size, isFocused, hasTitle, isCountingNew, caption, artwork, minute, isUnaired),
+      looks: (
+        item,
+        shape,
+        size,
+        isFocused,
+        hasTitle,
+        isCountingNew,
+        caption,
+        artwork,
+        minute,
+        isUnaired,
+        onPlay != null,
+      ),
       builder: () => _card(caption),
     );
   }
@@ -107,6 +123,7 @@ class ItemCard extends StatelessWidget {
       size: size,
       title: title,
       detail: detail,
+      onPlay: onPlay,
       hasTitle: hasTitle && !_isNamePicture,
       isFocused: isFocused,
       isRound: shape == CardShape.round,

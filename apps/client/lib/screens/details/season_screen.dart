@@ -169,6 +169,7 @@ class _SeasonViewState extends State<_SeasonView> {
         ],
       ].join(' · '),
       text: episode.overview,
+      onPlay: pressToPlay(context, episode),
       isFocused: isFocused,
     );
   }
