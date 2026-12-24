@@ -10,6 +10,7 @@ class MemoryFolder implements DownloadFolder {
   /// What there is room for on this device, with everything that is in the folder.
   int space = 100 * roomToKeep;
   Exception? failure;
+  bool failReads = false;
 
   /// What was done to it, such as `append song.mp3`.
   final log = <String>[];
@@ -42,6 +43,10 @@ class MemoryFolder implements DownloadFolder {
   @override
   Future<Uint8List> read(String name, int start, int end) async {
     _note('read $name');
+    if (failReads) {
+      throw Exception('cannot read');
+    }
+
     final bytes = files[name]!;
     return Uint8List.sublistView(bytes, start, end.clamp(start, bytes.length));
   }

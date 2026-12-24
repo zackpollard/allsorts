@@ -700,3 +700,10 @@ const keptBackdropWidth = 1280;
 const keptPictureWidth = 640;
 const keptCardWidth = 400;
 const keptPreviewWidth = 400;
+
+/// When the server takes something for watched, and up to where it does not count as begun. An audiobook has the same
+/// time at both ends instead, and what is shorter than [shortestWithPlace] is either begun or watched.
+const watchedFrom = 0.05;
+const watchedTo = 0.9;
+const shortestWithPlace = Duration(minutes: 5);
+const heardBookMargin = Duration(minutes: 5);
