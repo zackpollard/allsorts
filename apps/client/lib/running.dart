@@ -83,7 +83,8 @@ class Running with WidgetsBindingObserver {
   void _onHide() {
     if (services.platform.whileHidden != WhileHidden.everything) {
       services.accounts.leave(Absence.outOfSight);
-      // Those that a page shows stay with it. The others are on the disk, and the room is for whatever is in front now.
+      // Those that a page shows stay with it. The room of the others is for whatever is in front now. Most of them are
+      // on the disk, and a `PictureKeeper` gets back what is not.
       PaintingBinding.instance.imageCache.clear();
     }
     _keeper?.hide();

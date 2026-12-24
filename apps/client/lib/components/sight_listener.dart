@@ -10,7 +10,7 @@ import '../platform/platform.dart';
 /// without a word about being seen in between.
 class SightListener {
   /// [onHide] comes once more when a window closes that was out of sight already, as less may go on from then.
-  SightListener(ClientPlatform platform, {required VoidCallback onHide, required VoidCallback onShow})
+  SightListener(ClientPlatform platform, {VoidCallback? onHide, required VoidCallback onShow})
     : _platform = platform,
       _onHide = onHide,
       _onShow = onShow,
@@ -27,7 +27,7 @@ class SightListener {
   static const _unseen = {AppLifecycleState.hidden, AppLifecycleState.paused, AppLifecycleState.detached};
 
   final ClientPlatform _platform;
-  final VoidCallback _onHide;
+  final VoidCallback? _onHide;
   final VoidCallback _onShow;
   late final AppLifecycleListener _lifecycle;
   late final void Function()? _stop;
@@ -41,7 +41,7 @@ class SightListener {
 
   void _hide() {
     _isInSight = false;
-    _onHide();
+    _onHide?.call();
   }
 
   void _show() {

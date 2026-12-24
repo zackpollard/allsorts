@@ -6,6 +6,7 @@ import 'package:client/components/line_mouse.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/components/zoom_box.dart';
 import 'package:client/constants.dart';
+import 'package:client/screens/books/book_picture.dart';
 import 'package:client/screens/books/book_screen.dart';
 import 'package:client/screens/books/comic_page.dart';
 import 'package:client/screens/books/comic_reader.dart';
@@ -533,6 +534,25 @@ void main() {
 
       expect(savedPlaces(ctx, '/Sessions/Playing/Progress').map((ticks) => ticks ~/ ticksPerPage), [3, 4, 5, 4]);
       expect(savedPlaces(ctx, '/Sessions/Playing/Stopped'), [pageTicks(4)]);
+      await ctx.finish();
+    });
+
+    testWidgets('has the pages beside this one ready again for someone who is back in the app', (tester) async {
+      final ctx = await openPages(tester, page: 3);
+      await ctx.settlePictures();
+      final page = tester.widget<Image>(find.byType(Image)).image as BookPicture;
+      final cache = PaintingBinding.instance.imageCache;
+      final beside = [
+        for (final name in [2, 4]) BookPicture(book: page.book, name: name, read: page.read, box: page.box),
+      ];
+      expect(beside.every(cache.containsKey), isTrue);
+
+      hideApp(tester);
+      expect(beside.any(cache.containsKey), isFalse);
+      showApp(tester);
+      await ctx.settlePictures();
+
+      expect(beside.every(cache.containsKey), isTrue);
       await ctx.finish();
     });
 

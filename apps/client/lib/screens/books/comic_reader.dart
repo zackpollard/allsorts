@@ -10,6 +10,7 @@ import '../../components/option_menu.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
 import '../../components/setting_list.dart';
+import '../../components/sight_listener.dart';
 import '../../components/zoom_hint.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -49,6 +50,7 @@ class _ComicReaderState extends State<ComicReader> {
     initial: _reading.comic.isRightToLeft ? ReadingDirection.rightToLeft : ReadingDirection.leftToRight,
   );
   late final List<void Function()> _stops;
+  late final SightListener _sight;
   final _keeper = PictureKeeper();
 
   /// Why pages could not be loaded.
@@ -89,6 +91,7 @@ class _ComicReaderState extends State<ComicReader> {
       _books.preferences.comicView.listen((view) => unawaited(_reading.setView(view))),
       _readingDirection.listen((_) => setState(() {})),
     ];
+    _sight = SightListener(ServicesScope.of(context).platform, onShow: () => _keeper.renew(context));
     _report.moveTo(pageTicks(_place.page));
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? unawaited(_load()) : null);
   }
@@ -99,6 +102,7 @@ class _ComicReaderState extends State<ComicReader> {
     for (final stop in _stops) {
       stop();
     }
+    _sight.dispose();
     _rest?.cancel();
     _retry?.cancel();
     _keeper.dispose();

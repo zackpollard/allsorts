@@ -46,6 +46,9 @@ class PhotoLoader {
     final picture => await _keeper.load(context, picture, limit: pictureLimit),
   };
 
+  /// Has everything at hand again once the app is seen again.
+  void renew(BuildContext context) => _keeper.renew(context);
+
   /// Gives back every picture but those of [items].
   void keepOnly(Iterable<BaseItemDto> items) {
     final wanted = {for (final item in items) ?getPicture(item)};

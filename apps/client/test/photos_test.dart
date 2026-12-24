@@ -594,6 +594,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('beside the one shown are ready again for someone who is back in the app', (tester) async {
+      final ctx = await openLibrary(tester);
+      final pictures = ctx.servePictures();
+      await ctx.press([right, right, select, right]);
+      await ctx.settlePictures();
+      await ctx.settlePictures();
+      hideApp(tester);
+      await ctx.settle();
+      showApp(tester);
+      await ctx.settlePictures();
+      pictures.requests.clear();
+
+      await ctx.press([right]);
+      await ctx.settlePictures();
+
+      expect(shown(tester), 'Photo 3');
+      expect(pictures.requests.map((uri) => uri.pathSegments[1]), isNot(contains('p3')));
+      expect(pictures.requests.map((uri) => uri.pathSegments[1]), isNot(contains('p2')));
+      await ctx.finish();
+    });
+
     testWidgets('are not loaded while the key is held down', (tester) async {
       final ctx = await openLibrary(tester);
       final pictures = ctx.servePictures();

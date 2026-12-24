@@ -12,6 +12,7 @@ import '../../components/option_menu.dart';
 import '../../components/page_clicks.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
+import '../../components/sight_listener.dart';
 import '../../components/spinner.dart';
 import '../../components/stay_awake.dart';
 import '../../components/way_back.dart';
@@ -69,6 +70,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   late final Logger _logger = ServicesScope.of(context).logger;
   late final _loader = PhotoLoader(_session.client, pictureAt: (uri) => pictureAt(context, uri, isKept: false));
   late final List<void Function()> _stops;
+  late final SightListener _sight;
   final _screen = FocusNode();
   final _buttons = FocusNode();
   final _tryAgain = FocusNode();
@@ -130,6 +132,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     super.initState();
     final player = _session.player;
     _stops = [player.state.listen((_) => _onPlayer()), player.playback.state.listen((_) => _onPlayer())];
+    _sight = SightListener(ServicesScope.of(context).platform, onShow: () => _loader.renew(context));
     _hideSoon();
     unawaited(_find());
   }
@@ -140,6 +143,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
     for (final stop in _stops) {
       stop();
     }
+    _sight.dispose();
     _hide?.cancel();
     _next?.cancel();
     _again?.cancel();

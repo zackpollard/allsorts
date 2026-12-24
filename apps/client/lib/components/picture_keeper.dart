@@ -54,6 +54,13 @@ class PictureKeeper {
     return result.future;
   }
 
+  /// For when the app is seen again. What no page showed had to make room, see `Running`.
+  void renew(BuildContext context) {
+    for (final picture in _kept) {
+      unawaited(_load(context, picture));
+    }
+  }
+
   Future<PictureProblem?> _load(BuildContext context, ImageProvider picture) async {
     PictureProblem? problem;
     await precacheImage(
