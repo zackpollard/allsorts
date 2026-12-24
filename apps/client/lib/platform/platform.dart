@@ -24,12 +24,15 @@ enum WhileHidden { nothing, music, everything }
 
 /// What Back does on the first page.
 enum BackAtStart {
-  /// Nothing. People close a window or put the app away.
+  /// Nothing. People close a window or put the app away, and the device has no way back of its own.
   nothing,
 
   /// Closes the app, after a question.
   asks,
   closes,
+
+  /// Leads out of the app, which goes on as it is until someone comes back.
+  hides,
 }
 
 /// The window filling the screen it is on, with nothing around it.

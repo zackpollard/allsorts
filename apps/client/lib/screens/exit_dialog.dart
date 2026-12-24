@@ -15,7 +15,9 @@ Future<void> leaveApp(BuildContext context) async {
     return;
   }
 
-  await services.leave(session);
+  if (back != BackAtStart.hides) {
+    await services.leave(session);
+  }
   await services.platform.exit();
 }
 

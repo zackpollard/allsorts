@@ -573,6 +573,7 @@ extension PretendHand on FakePlatform {
     screenCare = FakeScreenCare()..canTurn.value = !isTablet;
     smallWindow = FakeSmallWindow();
     atHand.value = inHand;
+    backAtStart = BackAtStart.hides;
   }
 }
 

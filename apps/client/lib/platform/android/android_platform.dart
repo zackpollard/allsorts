@@ -174,7 +174,7 @@ class AndroidPlatform implements ClientPlatform {
 
   /// Google wants Back to lead out of every app without a question.
   @override
-  BackAtStart get backAtStart => BackAtStart.closes;
+  BackAtStart get backAtStart => _hand == null ? BackAtStart.closes : BackAtStart.hides;
 
   /// `MainActivity.kt` says what becomes of the app then.
   @override

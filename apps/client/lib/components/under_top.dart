@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+
+import '../constants.dart';
 
 /// Notices when a list on a page has scrolled under what stands at the top of it. Below a row that stays in place, no list
 /// ever does.
@@ -23,12 +27,19 @@ class UnderTop extends StatefulWidget {
   final Widget child;
 
   @override
-  State<UnderTop> createState() => _UnderTopState();
+  State<UnderTop> createState() => UnderTopState();
 }
 
-class _UnderTopState extends State<UnderTop> {
+class UnderTopState extends State<UnderTop> {
   /// The list that is under it. Null while there is none.
   BuildContext? _under;
+
+  /// Leads that list back to its start.
+  void goToTop() {
+    if (_under case final BuildContext list when list.mounted) {
+      unawaited(Scrollable.of(list).position.animateTo(0, duration: scrollDuration, curve: Curves.easeOutCubic));
+    }
+  }
 
   /// A list also gets elsewhere without scrolling: when what is above changes, or another list takes its place.
   bool _onNotification(Notification notification) {

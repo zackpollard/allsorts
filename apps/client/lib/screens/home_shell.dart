@@ -13,12 +13,14 @@ import '../components/observe.dart';
 import '../components/quiet_panel.dart';
 import '../components/room.dart';
 import '../components/tabbed_view.dart';
+import '../components/under_top.dart';
 import '../components/while_in_front.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'exit_dialog.dart';
@@ -128,6 +130,11 @@ class _TabsState extends State<_Tabs> {
   Timer? _change;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
+  late final ClientPlatform _platform = ServicesScope.of(context).platform;
+
+  /// Whether the open tab has scrolled, which is only known where people are near.
+  final _isScrolled = ValueNotifier(false);
+  final _scroll = GlobalKey<UnderTopState>();
   late final List<void Function()> _stops;
 
   int get _homeIndex => _indexOf(_homeId);
@@ -209,14 +216,17 @@ class _TabsState extends State<_Tabs> {
       }),
     ];
     _countWaiting();
-    _places = _session.places.stream.listen(
-      (place) => _open(switch (place) {
+    _places = _session.places.stream.listen((place) {
+      _open(switch (place) {
         Place.search => 0,
         Place.home => _homeIndex,
         Place.discover => _indexOf(_discoverId),
         Place.settings => _tabs.length - 1,
-      }),
-    );
+      });
+      if (place == Place.home) {
+        _scroll.currentState?.goToTop();
+      }
+    });
   }
 
   void _countWaiting() => unawaited(_session.requests.countWaiting());
@@ -228,6 +238,7 @@ class _TabsState extends State<_Tabs> {
       stop();
     }
     _change?.cancel();
+    _isScrolled.dispose();
     _navigation.dispose();
     _content.dispose();
     super.dispose();
@@ -301,6 +312,9 @@ class _TabsState extends State<_Tabs> {
     return true;
   }
 
+  /// Whether Back leads out of the app without a word, once there is nothing left to go back to.
+  bool get _isLeftByBack => _platform.backAtStart == BackAtStart.hides;
+
   void _onBack() {
     // With the mouse or a finger nobody goes to the bar for another page.
     final hasKeys = (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
@@ -308,15 +322,32 @@ class _TabsState extends State<_Tabs> {
       _navigation.requestFocus();
     } else if (_index != _homeIndex) {
       _open(_homeIndex);
+    } else if (_isLeftByBack && _isScrolled.value) {
+      _scroll.currentState!.goToTop();
     } else {
       unawaited(leaveApp(context));
     }
   }
 
+  Widget _follow(Widget tab) => _platform.isNear
+      ? UnderTop(
+          key: _scroll,
+          top: 0,
+          height: double.infinity,
+          onChange: (isScrolled) => _isScrolled.value = isScrolled,
+          child: tab,
+        )
+      : tab;
+
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _isScrolled,
+    builder: (context, isScrolled, child) => PopScope(
+      // The system shows beforehand where this leads, so it has to know.
+      canPop: _isLeftByBack && _index == _homeIndex && !isScrolled,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
+      child: child!,
+    ),
     child: WhileInFront(
       every: waitingLife,
       onTurn: _countWaiting,
@@ -328,7 +359,7 @@ class _TabsState extends State<_Tabs> {
               child: RemoteArea(
                 canFocus: false,
                 onPress: _onContentPress,
-                child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
+                child: _follow(KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content))),
               ),
             ),
             PositionedDirectional(
