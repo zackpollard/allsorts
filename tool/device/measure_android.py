@@ -5,7 +5,7 @@
       --package <file>    installs this first. It has to be a build that listens to this PC:
                           DEV_BRIDGE=http://127.0.0.1:8787 tool/build_android.sh
                           With another port there, this needs BRIDGE_PORT=<port>
-      --only look,films   only these parts: look live films drawing away
+      --only look,films   only these parts: look live films next drawing away
       --times 2           how often it goes through the ways of drawing, there and back
       --aloud             leaves the volume alone. Otherwise nothing is heard
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
@@ -16,6 +16,7 @@
             a recording that is still running: from its beginning, on, and to live
   films     one film of each kind of video and of sound that the servers have. In between it says what is on, for whoever
             looks and listens
+  next      from one film to another in a playlist, five times, with those in 4K and Dolby Vision that the device played itself
   drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
             controls over a moving film. Whichever leaves out the fewest pictures is the one for MainActivity.kt
   away      Home during a film, and coming back, also after Android has ended the app
@@ -28,7 +29,7 @@ this PC is gone by then. android.sh <address> remove takes the app off again.
 The first server is the one that everything but the films is done with. All of them are test servers, as for tour.py, and a
 device in the network has to reach them at the address of this PC.
 """
-import argparse, contextlib, ipaddress, json, os, pathlib, re, signal, statistics, subprocess, sys, threading, time, traceback, urllib.error
+import argparse, contextlib, ipaddress, itertools, json, os, pathlib, re, signal, statistics, subprocess, sys, threading, time, traceback, urllib.error
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 sys.path.append(str(pathlib.Path(__file__).parents[1] / "test_server"))
@@ -52,6 +53,7 @@ BETWEEN_KEYS = 0.8
 TELL_SECONDS = 1
 # A recording that was ended is still written to for a moment.
 END_SECONDS = 3
+NEXT_TIMES = 5
 START_SECONDS = 12
 AWAY_SECONDS = 10
 MOST_WAITED = 30
@@ -251,12 +253,16 @@ def find_rate(stream):
     return stream.get("AverageFrameRate") or stream.get("RealFrameRate") or 24
 
 
+def is_4k(stream):
+    return (stream.get("Width") or 0) > 1920
+
+
 def describe_video(stream):
     """What makes one film another kind than the next, for a decoder and for a screen."""
     return " ".join(filter(None, (
         stream.get("Codec"), stream.get("VideoRangeType", "").replace("Unknown", ""),
         f"profile {stream['DvProfile']}" if stream.get("DvProfile") else "", f"{stream.get('BitDepth') or 8} bit",
-        "4K" if (stream.get("Width") or 0) > 1920 else "",
+        "4K" if is_4k(stream) else "",
     )))
 
 
@@ -285,6 +291,14 @@ def choose_films(films, seen=()):
     return chosen
 
 
+def choose_heavy_films(films):
+    """In a row those that a decoder has the most to do with, for as many times Next as there will be."""
+    if len(films) < 2:
+        raise RuntimeError("needs two films that the device plays as they are")
+    films = sorted(films, key=lambda found: ("DOVI" in found[1].get("VideoRangeType", ""), is_4k(found[1]), found[1].get("BitRate") or 0), reverse=True)
+    return list(itertools.islice(itertools.cycle(films), NEXT_TIMES + 1))
+
+
 class Evening:
     def __init__(self, device, folder, servers, times):
         self.device, self.folder, self.times = device, folder, times
@@ -292,7 +306,9 @@ class Evening:
         self.app = tour.App()
         self.tour = None
         self.ways = {}
-        self.about, self.channels_seen, self.recording_seen, self.films_seen, self.away_seen = [], [], [], [], []
+        self.about, self.channels_seen, self.recording_seen, self.films_seen, self.next_seen, self.away_seen = [], [], [], [], [], []
+        # What the device played as it is, by the number of the server.
+        self.played = {}
         self.left_out, self.wrong = [], []
         self.until = float("inf")
 
@@ -347,11 +363,19 @@ class Evening:
         self.tour.check()
 
     @contextlib.contextmanager
-    def playing(self, film):
+    def playlist(self, kind, items):
+        made = self.server.ask("/Playlists", {"Name": "measure_android.py", "Ids": [item["Id"] for item in items], "UserId": self.tour.person, "MediaType": kind})["Id"]
+        try:
+            yield made
+        finally:
+            self.server.ask(f"/Items/{made}", method="DELETE")
+
+    @contextlib.contextmanager
+    def playing(self, film, playlist=None):
         """Tells how long the film took to come up, without what the server has lead up to it."""
         self.check_here()
         try:
-            yield self.play(film)
+            yield self.play(film, playlist)
         finally:
             self.stop()
             self.tour.forget(film)
@@ -376,9 +400,10 @@ class Evening:
             self.app.do("key", "stop")
             self.app.rest()
 
-    def play(self, film):
+    def play(self, film, playlist=None):
+        """By itself, or as the first of a playlist."""
         self.app.do("go", "home")
-        self.app.do("open", film["Id"])
+        self.app.do("open", playlist or film["Id"])
         self.app.rest()
         self.app.do("key", "select")
         if self.wait_for_picture().get("playing") != film["Id"]:
@@ -386,16 +411,19 @@ class Evening:
         return self.wait_for(film["Id"])
 
     def wait_for(self, number):
-        now = self.wait_for_picture()
+        now = self.wait_for_picture(number)
         if now.get("playing") != number or now["phase"] == "loading":
             raise RuntimeError(f"did not start ({now.get('phase') or 'nothing on'})")
         return self.app.rest()
 
-    def wait_for_picture(self):
+    def wait_for_picture(self, number=None):
         end = time.monotonic() + MOST_WAITED
-        while (now := self.app.do("info")).get("phase") not in ("playing", "paused") and time.monotonic() < end:
+        while True:
+            now = self.app.do("info")
+            is_on = now.get("phase") in ("playing", "paused") and number in (None, now.get("playing"))
+            if is_on or time.monotonic() > end:
+                return now
             time.sleep(0.2)
-        return now
 
     @property
     def server(self):
@@ -576,7 +604,8 @@ class Evening:
         for film, video, sound in self.in_time(f"films of {self.server.state['url']}", chosen):
             about = f"{film['Name']}: {describe_video(video)}, {describe_sound(sound)}"
             self.say(about)
-            self.attempt(about, lambda: self.watch(film, video, sound))
+            if self.attempt(about, lambda: self.watch(film, video, sound)) == "DirectPlay":
+                self.played.setdefault(index, []).append((film, video))
 
     def watch(self, film, video, sound):
         with self.playing(film) as answer:
@@ -593,6 +622,39 @@ class Evening:
             self.device.do("shot", str(self.folder / f"film-{len(self.films_seen) + 1:02}.png"))
         self.films_seen.append(found)
         self.note("film", {**found, "numbers": numbers})
+        return found["played"]
+
+    def next(self):
+        if not self.played:
+            self.enter(0)
+            self.played[0] = [(film, video) for film, video, _ in self.list_films()]
+        index = max(self.played, key=lambda index: sum(is_4k(video) for _, video in self.played[index]))
+        self.enter(index)
+        films = choose_heavy_films(self.played[index])
+        self.say(f"Next, {len(films) - 1} times")
+        try:
+            with self.playlist("Video", [film for film, _ in films]) as playlist, self.playing(films[0][0], playlist):
+                for film, video in self.in_time("times Next", films[1:]):
+                    self.check_here()
+                    self.app.do("key", "next")
+                    self.app.rest()
+                    self.next_seen.append(self.watch_next(film, video))
+        finally:
+            for film, _ in films[1:]:
+                self.tour.forget(film)
+        self.note("next", {"seen": self.next_seen})
+
+    def watch_next(self, film, video):
+        found = {"film": film["Name"], "video": describe_video(video)}
+        try:
+            moving = self.wait_for(film["Id"]).get("moving")
+        except RuntimeError as error:
+            return {**found, "played": str(error), "Next to picture, ms": None, "pictures a second": None}
+        layer = find_film(self.count_pictures()["layers"])
+        return {
+            **found, "played": self.app.do("info").get("method"), "Next to picture, ms": round(moving or 0) or None,
+            "pictures a second": f"{layer['rate']:.1f} of {find_rate(video):.1f}" if layer else None,
+        }
 
     def away(self):
         # It may still be drawn in another way.
@@ -643,6 +705,8 @@ class Evening:
             lines += ["", "## A recording that is still running", "", *draw_table(self.recording_seen)]
         if self.films_seen:
             lines += ["", "## Films", "Late are the pictures of the film that came after a gap.", "", *draw_table(self.films_seen)]
+        if self.next_seen:
+            lines += ["", "## Next, from one film to another", "", *draw_table(self.next_seen)]
         if self.away_seen:
             lines += ["", "## Left with Home", "", *draw_table(self.away_seen)]
         if self.left_out:
@@ -701,7 +765,7 @@ def draw_table(rows):
 
 
 # How many minutes each may take. What one leaves over goes to those after it.
-PARTS = {"look": 1, "live": 3, "films": 11, "drawing": 11, "away": 2}
+PARTS = {"look": 1, "live": 3, "films": 11, "next": 2, "drawing": 9, "away": 2}
 
 
 def serve(device, folder):

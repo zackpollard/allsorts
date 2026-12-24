@@ -210,6 +210,15 @@ class Films(unittest.TestCase):
 
         self.assertEqual(measure.choose_films([film], {"h264 SDR 8 bit", "none"}), [])
 
+    def test_goes_from_one_heavy_film_to_the_next(self):
+        streams = {"small": {"BitRate": 9}, "large": {"Width": 3840, "BitRate": 5}, "larger": {"Width": 3840, "BitRate": 6}, "vision": {"Width": 1920, "VideoRangeType": "DOVI"}}
+
+        chosen = [name for name, _ in measure.choose_heavy_films(list(streams.items()))]
+
+        self.assertEqual(chosen, ["vision", "larger", "large", "small", "vision", "larger"])
+        with self.assertRaisesRegex(RuntimeError, "two films"):
+            measure.choose_heavy_films([("alone", {})])
+
     def test_counts_whole_pictures(self):
         self.assertEqual(measure.find_rate({"AverageFrameRate": 25, "RealFrameRate": 50}), 25)
         self.assertEqual(measure.find_rate({}), 24)
@@ -296,11 +305,26 @@ class Playing(unittest.TestCase):
             with evening.playing({"Id": "film"}):
                 self.fail("It is not on")
 
-        with contextlib.redirect_stdout(None), contextlib.redirect_stderr(None):
+        with contextlib.redirect_stdout(None), contextlib.redirect_stderr(None), mock.patch.object(measure, "MOST_WAITED", 0):
             evening.attempt("film", watch)
 
         self.assertEqual(evening.wrong, ["film: did not start (playing)"])
         self.assertEqual(evening.app.done[-2:], ["stop", "forget film"])
+
+    def test_goes_on_after_a_film_that_does_not_come(self):
+        evening = self.play("a", "b", "stuck", "b")
+        evening.tour.server = mock.Mock(**{"ask.return_value": {"Id": "playlist"}})
+        evening.enter = evening.note = lambda *_: None
+        evening.count_pictures = lambda: {"layers": []}
+        evening.played = {0: [], 2: [({"Id": name, "Name": name}, {"Codec": "hevc", "Width": 3840}) for name in "ab"]}
+
+        with contextlib.redirect_stdout(None), mock.patch.multiple(measure, MOST_WAITED=0, NEXT_TIMES=3):
+            evening.next()
+
+        self.assertEqual([(seen["film"], seen["played"]) for seen in evening.next_seen], [("b", "DirectPlay"), ("a", "did not start (playing)"), ("b", "DirectPlay")])
+        self.assertEqual(evening.app.done, ["home", "playlist", "select", "next", "next", "next", "stop", "forget a", "forget b", "forget a", "forget b"])
+        self.assertEqual(evening.server.ask.call_args_list[0].args[1]["Ids"], ["a", "b", "a", "b"])
+        self.assertEqual(evening.server.ask.call_args, mock.call("/Items/playlist", method="DELETE"))
 
     def test_takes_no_film_for_the_ways_of_drawing_that_is_converted(self):
         def new_choice(name, codec, rate, sound="aac"):
