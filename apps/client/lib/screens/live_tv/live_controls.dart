@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/item_card.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -31,6 +32,11 @@ class LiveControls extends StatefulWidget {
 
   /// Room they take at the bottom of the screen.
   static const height = PlayerControls.height + 56;
+
+  /// The same without the shade above their words, in a room that is low.
+  static const _lowHeight = 214.0;
+
+  static double heightIn(Room room) => room.isLow ? _lowHeight : height;
 
   final Scrubber scrubber;
   final FocusNode timelineNode;

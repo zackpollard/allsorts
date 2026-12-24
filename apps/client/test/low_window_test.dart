@@ -5,6 +5,7 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/digit_pad.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/load_view.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/icons.dart';
 import 'package:client/input/remote.dart';
@@ -21,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'live_tv_server.dart';
 import 'music_server.dart';
 
 /// The smallest that the window gets and one that people have beside other windows, as they open and at the largest
@@ -166,6 +168,27 @@ void main() {
       await ctx.settle();
     },
     page: find.ancestor(of: find.byIcon(AppIcons.arrowDown), matching: find.byType(RemoteArea)).first,
+    what: find.byType(Pressable),
+  );
+
+  check(
+    'why a channel does not play',
+    (tester, window) async {
+      final server = LiveTvServer(tester, answers: const {'POST /Items/c1/PlaybackInfo': 500});
+      server.context.platform.relay = FakeRelay();
+      return server.open(window: window);
+    },
+    (ctx) async {
+      await ctx.press([select]);
+      await ctx.settle(const Duration(seconds: 20));
+      final panel = find.byType(ErrorPanel);
+      final channel = ctx.tester.getRect(find.text('1   Channel 1'));
+      expect(
+        ctx.tester.getRect(find.descendant(of: panel, matching: find.byType(ButtonRow))).overlaps(channel),
+        isFalse,
+      );
+    },
+    page: find.byType(ErrorPanel),
     what: find.byType(Pressable),
   );
 }

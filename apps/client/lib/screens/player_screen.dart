@@ -569,7 +569,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ),
               if (_isCovered)
                 Padding(
-                  padding: EdgeInsets.only(bottom: _live.isOn ? LiveControls.height : 0),
+                  padding: EdgeInsets.only(bottom: _live.isOn ? LiveControls.heightIn(Room.of(context)) : 0),
                   child: _buildCover(state, queue),
                 ),
               // Clicks on the words are for the picture behind them.
