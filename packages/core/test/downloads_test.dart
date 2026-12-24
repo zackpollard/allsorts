@@ -670,6 +670,52 @@ void main() {
       expect(ctx.folder.files, isEmpty);
     });
 
+    group('of someone who does not see every library', () {
+      Map<String, Object?> only(List<String> folders) => {'EnableAllFolders': false, 'EnabledFolders': folders};
+
+      setUp(() async {
+        home
+          ..addSeries(episodes: 3)
+          ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+          ..policy = only(['films', 'shows']);
+        await ctx.take('film');
+        await ctx.take('season1', kind: DownloadKind.whole);
+        await ctx.run(ctx.of().refresh);
+        await ctx.restart();
+        home.requests.clear();
+      });
+
+      test('titles go with their library', () async {
+        home
+          ..policy = only(['films'])
+          ..hidden.addAll(['s1e1', 's1e2', 's1e3']);
+        await ctx.run(ctx.of().refresh);
+        expect(ctx.files, {'srv-film.mkv'});
+        // One question for each library would do, but nobody knows which that is.
+        expect(home.to('GET /UserItems'), hasLength(2));
+      });
+
+      test('a title that is gone stays, and nothing is asked twice', () async {
+        home
+          ..policy = only(['shows', 'films'])
+          ..items.remove('film');
+        await ctx.run(ctx.of().refresh);
+        expect(ctx.files, contains('srv-film.mkv'));
+        expect(home.to('GET /UserItems'), isEmpty);
+      });
+    });
+
+    test('a title goes from someone who sees only some libraries by now', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      await ctx.run(ctx.of().refresh);
+      home
+        ..hidden.add('film')
+        ..policy = {'EnableAllFolders': false};
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.folder.files, isEmpty);
+    });
+
     test('nothing goes because it cannot be asked', () async {
       home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
       await ctx.take('film');

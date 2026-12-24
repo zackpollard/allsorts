@@ -80,6 +80,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
        _newClient = newClient,
        _findCapabilities = findCapabilities,
        _findChoices = findChoices,
+       _store = store,
+       _isKnown = isKnown,
        _logger = logger,
        _now = now,
        _notes = WatchNotes(store: store, accountId: account.id, isKnown: isKnown, now: now);
@@ -89,6 +91,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final JellyfinClient? Function() _newClient;
   final PlaybackCapabilities Function() _findCapabilities;
   final ConversionChoices Function() _findChoices;
+  final KeyValueStore _store;
+  final bool Function() _isKnown;
   final Logger _logger;
   final DateTime Function() _now;
   final WatchNotes _notes;
@@ -381,16 +385,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     final found = {
       for (final item in await finder.getMarks({...titles.keys, ...others.keys})) item.id!: item,
     };
-    final gone = titles.keys.toSet().difference(found.keys.toSet());
-    final forbidden = {
-      ...titles.keys.where((id) => found[id]?.canDownload == false),
-      if (gone.isNotEmpty && await _isLimited()) ...gone,
-    };
-    if (forbidden.isNotEmpty) {
-      _logger.debug('The server no longer allows ${forbidden.length} titles');
-      await removeTitles(forbidden);
-    }
-
+    await _removeForbidden(titles, found);
     await _setMarks({for (final MapEntry(key: id, value: item) in found.entries) id: ?item.userData});
     await _notes.forget({
       for (final MapEntry(key: id, value: note) in before.entries)
@@ -410,8 +405,50 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     );
   }
 
-  /// Whether some titles are kept from this person, so that one they cannot see any more is one they should not.
-  Future<bool> _isLimited() async => (await _newClient()!.user.getCurrentUser()).policy?.hasAgeLimit ?? false;
+  Future<void> _removeForbidden(Map<String, BaseItemDto> titles, Map<String, BaseItemDto> found) async {
+    final policy = (await _newClient()!.user.getCurrentUser()).policy;
+    final limitKey = '${_account.id}/library_limit';
+    final limit = policy?.libraryLimit;
+    final isNew = limit != _store.read(limitKey);
+    final hidden = isNew && limit != null
+        ? await _findHidden([...titles.values.where((title) => found.containsKey(title.id))])
+        : const <String>{};
+    // With a limit by age, nobody says whether what is missing was deleted or is kept from this person.
+    final isMissingKept = policy?.hasAgeLimit ?? false;
+    final forbidden = {
+      for (final id in titles.keys)
+        if (hidden.contains(id) || (found[id] == null ? isMissingKept : found[id]!.canDownload == false)) id,
+    };
+    if (forbidden.isNotEmpty) {
+      _logger.debug('The server no longer allows ${forbidden.length} titles');
+      await removeTitles(forbidden);
+    }
+    if (isNew && _isKnown()) {
+      await _store.write(limitKey, limit);
+    }
+  }
+
+  /// Which of [titles] are in libraries that this person does not see. The server lists them all the same when it is
+  /// asked for their IDs, and only refuses each by itself. An album or a season is in one library as a whole.
+  Future<Set<String>> _findHidden(List<BaseItemDto> titles) async {
+    final together = <String, Set<String>>{};
+    for (final title in titles) {
+      (together[title.albumId ?? title.seasonId ?? title.id!] ??= {}).add(title.id!);
+    }
+    final hidden = <String>{};
+    for (final ids in together.values) {
+      try {
+        await _newClient()!.userData.getItemUserData(itemId: ids.first);
+      } on RequestRejected catch (error) {
+        if (error.statusCode != 404) {
+          rethrow;
+        }
+
+        hidden.addAll(ids);
+      }
+    }
+    return hidden;
+  }
 
   /// The server may have other files by now for what is still to come.
   Future<void> _renewFiles(Set<String> ids) async {

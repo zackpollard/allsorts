@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -9,6 +10,9 @@ extension PolicyFacts on UserPolicy {
   /// Whether some titles are kept from this person.
   bool get hasAgeLimit =>
       maxParentalRating != null || [blockedTags, allowedTags, blockUnratedItems].any((list) => list.isNotEmpty);
+
+  /// Which libraries this person sees, to be compared. Null for someone who sees all of them.
+  String? get libraryLimit => enableAllFolders ?? true ? null : jsonEncode([...enabledFolders]..sort());
 }
 
 /// What the server keeps about the person signed in: what they may do, and the

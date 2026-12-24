@@ -19,6 +19,9 @@ class FakeHome implements ApiTransport {
   /// What each person has watched or marked, by `token/item`.
   final marks = <String, Map<String, Object?>>{};
   final playlists = <String, List<String>>{};
+
+  /// In libraries that nobody here may see. A list by IDs has them all the same.
+  final hidden = <String>{};
   final requests = <String>[];
   final source = FakeSource({});
   bool isAway = false;
@@ -169,7 +172,7 @@ class FakeHome implements ApiTransport {
       case ['Items'] when query.containsKey('parentId'):
         return _list(_where((item) => item['AlbumId'] == query['parentId']), token);
       case ['Items', final id]:
-        return items.containsKey(id) ? _describe(id, token) : null;
+        return items.containsKey(id) && !hidden.contains(id) ? _describe(id, token) : null;
       case ['Playlists', final id, 'Items']:
         final start = int.parse(query['startIndex'] ?? '0');
         return _list(playlists[id]!.skip(start).take(int.parse(query['limit'] ?? '1000')), token);
@@ -208,7 +211,7 @@ class FakeHome implements ApiTransport {
         final now = clock().toUtc().toIso8601String();
         return {'RequestReceptionTime': now, 'ResponseTransmissionTime': now};
       case ['UserItems', final id, 'UserData']:
-        return items.containsKey(id) ? _marksOf(id, token) : null;
+        return items.containsKey(id) && !hidden.contains(id) ? _marksOf(id, token) : null;
       case ['POST', 'UserItems', final id, 'UserData']:
         mark(id, (body! as Map<String, Object?>)..removeWhere((_, value) => value == null), token: token);
         return _marksOf(id, token);

@@ -242,6 +242,92 @@ void main() => withServer('downloads', (find) {
     expect(root.listSync(), isEmpty);
   });
 
+  test('a watched film that is only looked at stays watched once the server is told', () async {
+    final films = await list(BaseItemKind.movie);
+    if (films.isEmpty) {
+      return markTestSkipped('No films on this server');
+    }
+
+    final LiveContext(:client) = find();
+    final film = films.reduce((a, b) => b.runTimeTicks! > a.runTimeTicks! ? b : a);
+    final person = downloads.of(account);
+    await person.add(await person.look(film, DownloadKind.title));
+    await untilHere(() => person.wishes.single);
+    final sut = HereClient(
+      client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
+      here: person,
+      downloads: downloads,
+      logger: find().logger,
+      now: DateTime.now,
+    );
+
+    await keepingMarks([film.id!], () async {
+      final watchedAt = DateTime.utc(2026);
+      await client.userData.updateItemUserData(
+        itemId: film.id!,
+        body: UpdateUserItemDataDto.of(played: true, playCount: 1, playbackPositionTicks: 0, lastPlayedDate: watchedAt),
+      );
+      await downloads.refresh();
+      line.isAway = true;
+      await sut.look();
+      await sut.session.reportPlaybackStart(body: PlaybackStartInfo.of(itemId: film.id!));
+      await sut.session.reportPlaybackStopped(
+        body: PlaybackStopInfo.of(itemId: film.id!, positionTicks: film.runTimeTicks! ~/ 100),
+      );
+      expect(person.find(film.id!)?.isPlayed, isTrue);
+
+      line.isAway = false;
+      await downloads.refresh();
+      final told = await client.userData.getItemUserData(itemId: film.id!);
+      expect((told.played, told.playbackPositionTicks, told.lastPlayedDate), (true, 0, watchedAt));
+    });
+  });
+
+  test('a film goes with its library', () async {
+    final films = await list(BaseItemKind.movie);
+    final LiveContext(:client, :user) = find();
+    if (films.isEmpty || user.policy?.isAdministrator != true) {
+      return markTestSkipped('No films on this server, or nobody who can add people');
+    }
+
+    const name = 'core-live-downloads';
+    final guest = await client.user.createUserByName(
+      body: CreateUserByName.of(name: name, password: name),
+    );
+    try {
+      final signedIn = await client.authentication.authenticateUserByName(
+        body: AuthenticateUserByName.of(username: name, pw: name),
+      );
+      final account = Account(
+        serverId: user.serverId!,
+        serverName: 'Home',
+        userId: guest.id!,
+        userName: name,
+        token: signedIn.accessToken,
+      );
+      await accounts.signIn(account, address: client.baseUrl);
+      final person = downloads.of(account);
+      final film = films.reduce((a, b) => b.runTimeTicks! < a.runTimeTicks! ? b : a);
+      await person.add(await person.look(film, DownloadKind.title));
+      for (var tries = 0; person.titles.isEmpty; tries++) {
+        expect(tries, lessThan(1200));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      await person.refresh();
+      expect(person.titles, hasLength(1));
+
+      await client.user.updateUserPolicy(
+        userId: guest.id!,
+        body: UserPolicy({...guest.policy!.json, 'EnableAllFolders': false, 'EnabledFolders': const <String>[]}),
+      );
+      await person.refresh();
+      expect(person.wishes, isEmpty);
+      expect(root.listSync(), isEmpty);
+    } finally {
+      await client.user.deleteUser(userId: guest.id!);
+    }
+  });
+
   test('a season comes with what its pages need, and marks of it are told later', () async {
     final seasons = await list(BaseItemKind.season);
     if (seasons.isEmpty) {
