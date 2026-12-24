@@ -28,6 +28,15 @@ class QueueEntry {
   int get hashCode => id.hashCode;
 }
 
+extension RepeatOrder on RepeatMode {
+  /// What it is once someone has pressed the button for it.
+  RepeatMode get after => switch (this) {
+    RepeatMode.repeatNone => RepeatMode.repeatAll,
+    RepeatMode.repeatAll => RepeatMode.repeatOne,
+    _ => RepeatMode.repeatNone,
+  };
+}
+
 class QueueState {
   const QueueState({
     this.entries = const [],

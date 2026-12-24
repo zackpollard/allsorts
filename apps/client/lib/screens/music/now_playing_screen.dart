@@ -163,11 +163,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     _queue.state.value.order == PlaybackOrder.shuffle ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle,
   );
 
-  void _changeRepeat() => _queue.setRepeat(switch (_queue.state.value.repeat) {
-    RepeatMode.repeatNone => RepeatMode.repeatAll,
-    RepeatMode.repeatAll => RepeatMode.repeatOne,
-    _ => RepeatMode.repeatNone,
-  });
+  void _changeRepeat() => _queue.setRepeat(_queue.state.value.repeat.after);
 
   Future<void> _showMore() => showItemMenu(
     context,

@@ -37,7 +37,7 @@ List<SettingRow> _rows(RemotePlayer remote) {
           RepeatMode.repeatAll => t('repeat_queue'),
           _ => t('off'),
         },
-        onSelect: (_) => unawaited(remote.setRepeat(_after(repeat))),
+        onSelect: (_) => unawaited(remote.setRepeat(repeat.after)),
       ),
     if (remote.item != null && remote.can(GeneralCommandType.setShuffleQueue))
       SettingRow(
@@ -57,12 +57,6 @@ List<SettingRow> _rows(RemotePlayer remote) {
     ?place(GeneralCommandType.goToSettings, Place.settings, t('remote_settings'), AppIcons.settings),
   ];
 }
-
-RepeatMode _after(RepeatMode repeat) => switch (repeat) {
-  RepeatMode.repeatNone => RepeatMode.repeatAll,
-  RepeatMode.repeatAll => RepeatMode.repeatOne,
-  _ => RepeatMode.repeatNone,
-};
 
 Future<void> _type(BuildContext context, RemotePlayer remote) async {
   final text = await enterText(context, title: t('remote_type'), detail: t('remote_type_help', {'name': remote.name}));

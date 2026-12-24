@@ -120,6 +120,16 @@ void main() {
     expect(_current(sut), 'b');
   });
 
+  test('the button for repeating leads around to where it began', () {
+    var repeat = RepeatMode.repeatNone;
+
+    expect([for (var i = 0; i < 3; i++) repeat = repeat.after], [
+      RepeatMode.repeatAll,
+      RepeatMode.repeatOne,
+      RepeatMode.repeatNone,
+    ]);
+  });
+
   test('the same item twice stays two entries', () {
     final sut = newSut('aa');
 
