@@ -31,6 +31,35 @@ void main() {
     });
   });
 
+  group('count', () {
+    for (final (type, kinds) in [
+      ('movies', 'Movie'),
+      ('tvshows', 'Series'),
+      ('music', 'MusicAlbum'),
+      ('homevideos', 'Photo,Video'),
+    ]) {
+      test('asks how much there is in $type, and for nearly nothing of it', () async {
+        final (sut, server) = newSut({'GET /Items': newPage(const [], total: 1412)});
+
+        expect(await sut.count(BaseItemDto({'Id': 'view', 'CollectionType': type})), 1412);
+
+        final asked = server.requests.single.uri.queryParameters;
+        expect(asked['parentId'], 'view');
+        expect(server.requests.single.uri.queryParametersAll['includeItemTypes']!.join(','), kinds);
+        expect(asked['limit'], '1');
+      });
+    }
+
+    for (final type in ['livetv', null]) {
+      test('asks for nothing where a number says nothing: ${type ?? 'a mix of all kinds'}', () async {
+        final (sut, server) = newSut(const {});
+
+        expect(await sut.count(BaseItemDto({'Id': 'view', 'CollectionType': type})), isNull);
+        expect(server.requests, isEmpty);
+      });
+    }
+  });
+
   group('getSurprise', () {
     const query = ItemQuery(parentId: 'films', kinds: [BaseItemKind.movie], sort: ItemSort.rating);
 

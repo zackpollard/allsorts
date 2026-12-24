@@ -56,6 +56,16 @@ class Library {
     return [...views.items.where((view) => _collections.contains(view.collectionType))];
   }
 
+  /// How much there is in a library of what people look for there. Null where a number says nothing.
+  Future<int?> count(BaseItemDto view) async {
+    final kinds = switch (view.collectionType) {
+      CollectionType.music => const [BaseItemKind.musicAlbum],
+      CollectionType.homevideos => const [BaseItemKind.photo, BaseItemKind.video],
+      _ => ItemQuery.inside(view).kinds,
+    };
+    return kinds.isEmpty ? null : await _source.count(ItemQuery(parentId: view.id, kinds: kinds));
+  }
+
   PagedList<BaseItemDto> list(ItemQuery query) => PagedList(pageSize: pageSize, load: _source.pages(query));
 
   /// The whole list, or the start of it when it is too long to play.

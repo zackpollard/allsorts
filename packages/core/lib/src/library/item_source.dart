@@ -48,9 +48,12 @@ class ItemSource {
   Future<int> findLetter(ItemQuery query, String letter) => placeOfLetter(
     letter,
     isAscending: query.direction == SortOrder.ascending,
-    // Asked for no items at all, the server sends every person it has.
-    count: (names) async => (await _getPage(query, start: 0, limit: 1, names: names)).total,
+    count: (names) => count(query, names: names),
   );
+
+  /// Asked for no items at all, the server sends every person it has.
+  Future<int> count(ItemQuery query, {NameRange? names}) async =>
+      (await _getPage(query, start: 0, limit: 1, names: names)).total;
 
   /// The last episode watched of each series, newest first.
   Future<List<BaseItemDto>> getLastEpisodes({String? libraryId}) async {
