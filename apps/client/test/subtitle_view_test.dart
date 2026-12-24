@@ -1,3 +1,5 @@
+import 'package:client/components/room.dart';
+import 'package:client/components/room_text.dart';
 import 'package:client/components/tv_canvas.dart';
 import 'package:client/screens/player/subtitle_view.dart';
 import 'package:core/core.dart';
@@ -81,6 +83,73 @@ void main() {
     expect(words.height, greaterThan(100));
     expect(words.top, greaterThan(0));
     expect(words.bottom, lessThanOrEqualTo(360 - 230));
+  });
+
+  group('on a picture in the hand', () {
+    /// How large the letters are, and the line they are in.
+    Future<(double, Rect)> drawOn(
+      WidgetTester tester,
+      Size picture, {
+      String words = 'Quiet',
+      bool isSmallerWithPicture = true,
+      TextScaler scaler = TextScaler.noScaling,
+    }) async {
+      tester.view
+        ..physicalSize = picture
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(size: picture, textScaler: scaler),
+            child: SubtitleView(
+              text: SubtitleText(main: SubtitleWords.read(words)),
+              preferences: PersonPreferences(MemoryStore(), 'person'),
+              isSmallerWithPicture: isSmallerWithPicture,
+            ),
+          ),
+        ),
+      );
+      final text = tester.renderObject<RenderBox>(find.byType(RichText));
+      final style = tester.widget<RichText>(find.byType(RichText));
+      final scale = text.getTransformTo(null).entry(0, 0);
+      return (style.textScaler.scale(style.text.style!.fontSize!) * scale, tester.getRect(find.byType(RichText)));
+    }
+
+    testWidgets('they get smaller with it, and less than it does', (tester) async {
+      final sizes = [
+        for (final picture in const [Size(1280, 720), Size(844, 390), Size(390, 219.375), Size(240, 135)])
+          (await drawOn(tester, picture)).$1,
+      ];
+
+      expect(sizes.first, closeTo(32, 0.1));
+      expect(sizes[1], closeTo(22, 1));
+      expect(sizes[2], closeTo(16, 1));
+      expect(sizes[3], closeTo(12, 1));
+      expect((await drawOn(tester, const Size(390, 219.375), isSmallerWithPicture: false)).$1, closeTo(32, 0.1));
+    });
+
+    testWidgets('they use the width that it has', (tester) async {
+      final words = List.filled(12, 'Quiet').join(' ');
+      final (_, line) = await drawOn(tester, const Size(390, 219.375), words: words);
+
+      expect(line.width, greaterThan(300));
+      expect(line.left, greaterThanOrEqualTo(8));
+      expect(line.bottom, lessThan(219.375));
+    });
+
+    testWidgets('they go by what the device says of texts, and not by the page', (tester) async {
+      const narrow = Room(step: RoomStep.narrow);
+      const picture = Size(390, 219.375);
+      final (usual, _) = await drawOn(tester, picture);
+
+      expect((await drawOn(tester, picture, scaler: RoomText.scaler(narrow, growth: 1))).$1, usual);
+      expect(
+        (await drawOn(tester, picture, scaler: RoomText.scaler(narrow, growth: 1.5))).$1,
+        closeTo(usual * 1.5, 0.1),
+      );
+    });
   });
 
   for (final (name, screen, isNear, heights) in const [

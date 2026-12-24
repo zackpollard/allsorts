@@ -4,13 +4,20 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/observe.dart';
+import '../../components/room_text.dart';
 import '../../components/tv_canvas.dart';
 import '../../theme.dart';
 
 /// Draws subtitles the way this person likes them, over the whole canvas. They belong to the picture: on a canvas with
 /// more room than that of a TV they are as large as on one.
 class SubtitleView extends StatelessWidget {
-  const SubtitleView({super.key, required this.text, required this.preferences, this.insets = EdgeInsets.zero});
+  const SubtitleView({
+    super.key,
+    required this.text,
+    required this.preferences,
+    this.insets = EdgeInsets.zero,
+    this.isSmallerWithPicture = false,
+  });
 
   /// Room between the words and the edge of the screen.
   static const _margin = 46.0;
@@ -19,11 +26,27 @@ class SubtitleView extends StatelessWidget {
   static const _sides = 0.156;
   static const _sidesBesideMenu = 40.0;
 
+  /// The width of all lines on a TV, which they keep on a smaller picture as far as it has that.
+  static const _line = 1280 * (1 - 2 * _sides);
+  static const _leastSides = 16.0;
+
+  /// A picture of half the width in the hand is no longer half as far away, so words shrink less than that.
+  static const _shrinking = 0.6;
+
   final SubtitleText text;
   final PersonPreferences preferences;
 
   /// Room taken by whatever else is at the bottom, and by a menu at the side.
   final EdgeInsets insets;
+
+  /// Whether they go by the size of the picture also where that is smaller than a TV, as in the hand. Elsewhere they are
+  /// never smaller than there.
+  final bool isSmallerWithPicture;
+
+  double _scaleOn(Size canvas, BuildContext context) {
+    final wide = min(canvas.width, canvas.height * Sizes.canvas.aspectRatio) / Sizes.canvas.width;
+    return isSmallerWithPicture && wide < 1 ? pow(wide, _shrinking).toDouble() : TvCanvas.growth(context);
+  }
 
   @override
   Widget build(BuildContext context) => ObserveAll(
@@ -40,8 +63,12 @@ class SubtitleView extends StatelessWidget {
       final background = preferences.subtitleBackground.value;
       final hasColors = preferences.subtitleColor.value == SubtitleColor.original;
       final canvas = MediaQuery.sizeOf(context);
-      final scale = TvCanvas.growth(context);
-      final sides = insets.horizontal == 0 ? _sides * canvas.width / scale : _sidesBesideMenu;
+      final scale = _scaleOn(canvas, context);
+      final sides = switch (canvas.width / scale) {
+        _ when insets.horizontal > 0 => _sidesBesideMenu,
+        final wide when scale < 1 => max(_leastSides, (wide - _line) / 2),
+        final wide => _sides * wide,
+      };
       final taken = insets / scale;
       final lines = Padding(
         padding: EdgeInsets.fromLTRB(taken.left + sides, _margin, taken.right + sides, max(taken.bottom, _margin)),
@@ -77,9 +104,16 @@ class SubtitleView extends StatelessWidget {
           ],
         ),
       );
-      return FittedBox(
+      final fitted = FittedBox(
         child: SizedBox.fromSize(size: canvas / scale, child: lines),
       );
+      return isSmallerWithPicture
+          ? MediaQuery(
+              // They are no text of the page. Whoever has large texts there wants them here as well.
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(RoomText.growthOf(context))),
+              child: fitted,
+            )
+          : fitted;
     },
   );
 }
