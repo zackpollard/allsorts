@@ -70,6 +70,6 @@ cp "$folder/code/apps/client/build/android/allsorts.apk" "$package"
 # Android's tools choose the names in these two folders. Libraries bring permissions along, so those count as well.
 content=$(open_package "$package" | grep -vE '^(META-INF|res)/')
 permissions=$(docker run --rm -v "$package:/app.apk:ro" "$android_image" bash -c '"$ANDROID_HOME"/build-tools/*/aapt2 dump permissions /app.apk' |
-  sed -nE "s/^uses-permission: name='(android\..*)'.*/\1/p")
+  sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
 check_content package_android.txt "$content"$'\n'"$permissions"
 sha256sum "$package"
