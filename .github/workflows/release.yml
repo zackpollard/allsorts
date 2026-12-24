@@ -132,5 +132,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cd packages
-          sha256sum allsorts-* | tee ../SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Allsorts ${GITHUB_REF_NAME#v}" allsorts-* ../SHA256SUMS
+          # Everything a second time without the version in its name. So the newest release always has it at the same address,
+          # such as https://github.com/zackpollard/allsorts/releases/latest/download/allsorts.apk
+          for package in "allsorts-${GITHUB_REF_NAME#v}"*; do
+            cp "$package" "allsorts${package#"allsorts-${GITHUB_REF_NAME#v}"}"
+          done
+          sha256sum allsorts* | tee ../SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Allsorts ${GITHUB_REF_NAME#v}" allsorts* ../SHA256SUMS

@@ -2,7 +2,7 @@
 # Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
 # The version is the one in the manifest. They land in .toolchain/release: allsorts-<version>.tpk for Samsung TVs,
 # allsorts-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
-# allsorts-<version>.apk for Android TV. Publishing is a step of its own.
+# allsorts-<version>.apk for Android TV. Publishing is a step of its own: .github/workflows/release.yml.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}

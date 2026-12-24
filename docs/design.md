@@ -837,6 +837,7 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
 - **On Linux** `tool/release.sh` makes the packages for Samsung TVs, Linux and Android TV. It also compares what is inside with a list, and stops when something is missing or new, or names the machine it was built on. It does the same on any PC.
 - **The Mac app** is built on a Mac there, and **the Windows app** on Windows, with a player that was built on Linux before.
 - **The app for iPhones and iPads** is built on a Mac there as well, without a signature. What is inside is compared with a list in the same way.
+- **Every file is there twice**, with its version in the name and without. The second one keeps its address, `/releases/latest/download/allsorts.apk`, so somebody types it on a TV only once. GitHub leads there to the newest release that is not marked as a pre-release.
 - **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
 
 ## Getting it on the TV
