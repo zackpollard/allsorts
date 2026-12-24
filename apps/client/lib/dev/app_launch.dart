@@ -25,13 +25,13 @@ const _startField = 19;
 /// How the names of its first threads begin.
 const _engineThreads = 'io.';
 
-/// `PROC_PIDTBSDINFO`, what macOS tells about a program: how long it is, and where the seconds and microseconds of its
+/// `PROC_PIDTBSDINFO`, what macOS and iOS tell about a program: how long it is, and where the seconds and microseconds of its
 /// start are.
-const _macFacts = (kind: 3, length: 136, seconds: 120, microseconds: 128);
+const _appleFacts = (kind: 3, length: 136, seconds: 120, microseconds: 128);
 
 /// When all this began, by the clock of [Timeline], as far as the device tells.
 Map<LaunchPoint, int> readLaunch() => switch (Platform.operatingSystem) {
-  'macos' => {LaunchPoint.process: ?_readMacStart()},
+  'macos' || 'ios' => {LaunchPoint.process: ?_readAppleStart()},
   'windows' => {LaunchPoint.process: ?_readWindowsStart()},
   _ => _readLinuxStarts(),
 };
@@ -59,13 +59,13 @@ int? readLaunchTime(String? text) => switch (text?.split('/').map(int.tryParse).
   _ => null,
 };
 
-int? _readMacStart() {
+int? _readAppleStart() {
   final ask = cLibrary
       .lookupFunction<
         Int Function(Int, Int, Uint64, Pointer<Uint8>, Int),
         int Function(int, int, int, Pointer<Uint8>, int)
       >('proc_pidinfo');
-  final (:kind, :length, :seconds, :microseconds) = _macFacts;
+  final (:kind, :length, :seconds, :microseconds) = _appleFacts;
   final facts = allocate(length).cast<Uint8>();
   if (ask(pid, kind, 0, facts, length) != length) {
     return null;

@@ -1,0 +1,132 @@
+import 'dart:io';
+
+import 'package:client/platform/ios/ios_platform.dart';
+import 'package:client/platform/platform.dart';
+import 'package:client/platform/shared/computer.dart';
+import 'package:core/core.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+const _surroundings = MethodChannel('client/surroundings');
+
+/// A window of an iPad, whose buttons lie over its corner.
+const _windowed = {
+  'hasPointer': true,
+  'hasKeyboard': true,
+  'windowButtons': [0.0, 0.0, 96.0, 32.0],
+};
+
+void main() {
+  final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+
+  test('the program around the app answers all that a device is asked', () {
+    Set<String?> find(String pattern, List<String> files) => {
+      for (final file in files)
+        for (final match in RegExp(pattern).allMatches(File(file).readAsStringSync())) match[1],
+    };
+    final asked = find(r"channel\s*\.invoke\w+(?:<.+>)?\('(\w+)'", [
+      'lib/platform/shared/computer.dart',
+      'lib/platform/ios/ios_device.dart',
+    ]);
+    final answered = find(r'case \("(\w+)"', ['ios/Runner/Device.swift']);
+
+    // It says where the folders are with everything else.
+    expect(answered, asked.difference({'folders'}));
+  });
+
+  group('IosPlatform', () {
+    late Directory home;
+    late List<MethodCall> calls;
+    late Map<String, Object?> facts;
+    late Map<String, Object?> around;
+
+    setUp(() {
+      home = Directory.systemTemp.createTempSync('ios');
+      calls = [];
+      facts = {
+        'kind': 'iPad',
+        'system': 'iPadOS 26.5',
+        'memory': 8 << 30,
+        'data': '${home.path}/data',
+        'cache': '${home.path}/cache',
+        'isComingBack': true,
+      };
+      around = {'hasPointer': false, 'hasKeyboard': false, 'windowButtons': null};
+      messenger
+        ..setMockMethodCallHandler(Computer.channel, (call) async {
+          calls.add(call);
+          return call.method == 'describe' ? facts : null;
+        })
+        ..setMockMethodCallHandler(_surroundings, (_) async => around);
+      addTearDown(() {
+        messenger
+          ..setMockMethodCallHandler(Computer.channel, null)
+          ..setMockMethodCallHandler(_surroundings, null);
+        home.deleteSync(recursive: true);
+      });
+    });
+
+    Future<IosPlatform> load() => IosPlatform.load(MemoryLogger(), http: HttpClient());
+
+    test('is known by the kind of device, which is all that iOS tells', () async {
+      final sut = await load();
+
+      expect((sut.deviceName, sut.software, sut.isComingBack), ('iPad', 'iPadOS 26.5', true));
+    });
+
+    test('keeps what it knows in the folder that stays on this device', () async {
+      await (await load()).store.write('device_id', 'abc');
+
+      expect(File('${home.path}/data/settings.json').existsSync(), isTrue);
+      expect((await load()).store.read('device_id'), 'abc');
+    });
+
+    test('gives pictures a part of what the device has', () {
+      expect(IosPlatform.choosePictureMemory(1 << 30), 64 << 20);
+      expect(IosPlatform.choosePictureMemory(3 << 30), 128 << 20);
+      expect(IosPlatform.choosePictureMemory(16 << 30), 256 << 20);
+    });
+
+    test('tells what is at hand, also after that has changed', () async {
+      final sut = await load();
+      expect(sut.atHand.value, (touch: true, pointer: false, keyboard: false));
+      expect(sut.windowButtons.value, isNull);
+      final heard = <AtHand>[];
+      sut.atHand.listen(heard.add);
+
+      await messenger.handlePlatformMessage(
+        _surroundings.name,
+        _surroundings.codec.encodeMethodCall(const MethodCall('changed', _windowed)),
+        (_) {},
+      );
+
+      expect(heard, [(touch: true, pointer: true, keyboard: true)]);
+      expect(sut.windowButtons.value, const Rect.fromLTWH(0, 0, 96, 32));
+    });
+
+    test('keeps the screen on, and opens pages in the browser', () async {
+      final sut = await load();
+
+      await sut.keepScreenOn(isOn: true);
+      expect(await sut.otherApps.open(Uri.parse('https://example.org/')), isTrue);
+      expect(await sut.otherApps.open(Uri.parse('tel:123')), isFalse);
+
+      expect(calls.skip(1).map((call) => (call.method, call.arguments)), [
+        ('keepScreenOn', true),
+        ('open', 'https://example.org/'),
+      ]);
+    });
+
+    test('says so as long as there is no player', () async {
+      await expectLater((await load()).player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
+    });
+
+    test('does not close itself, as no app for iOS does', () async {
+      await (await load()).exit();
+
+      expect(calls.map((call) => call.method), ['describe']);
+    });
+  }, skip: Platform.isWindows);
+}

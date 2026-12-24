@@ -1,0 +1,34 @@
+// How the app is built. Flutter writes the version of pubspec.yaml into the first file, and where it is itself.
+#include "Flutter/Generated.xcconfig"
+
+PRODUCT_NAME = Allsorts
+PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.allsorts
+
+// The oldest one that Flutter runs on.
+IPHONEOS_DEPLOYMENT_TARGET = 15.0
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+ARCHS = arm64
+// iPhone and iPad.
+TARGETED_DEVICE_FAMILY = 1,2
+
+INFOPLIST_FILE = Runner/Info.plist
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+LD_RUNPATH_SEARCH_PATHS = @executable_path/Frameworks
+
+// Whoever puts it on a device signs it with an Apple ID of their own. Only the simulator wants a signature right away.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+
+SWIFT_VERSION = 5.0
+SWIFT_COMPILATION_MODE = wholemodule
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+CLANG_ENABLE_MODULES = YES
+CLANG_ENABLE_OBJC_ARC = YES
+GCC_TREAT_WARNINGS_AS_ERRORS = YES
+DEAD_CODE_STRIPPING = YES
+// It would say where on the Mac everything lay that built it.
+GCC_GENERATE_DEBUGGING_SYMBOLS = NO
+// The scripts of Flutter write beside the project.
+ENABLE_USER_SCRIPT_SANDBOXING = NO

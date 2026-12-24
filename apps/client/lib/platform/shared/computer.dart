@@ -12,6 +12,7 @@ import 'folder_lock.dart';
 typedef KeptFiles = ({KeyValueStore store, Directory cache});
 
 /// The computer, reached through the program around the app: `device.cc` on Linux and Windows, `Device.swift` on a Mac.
+/// An iPhone or iPad does a part of the same.
 class Computer implements OtherApps {
   const Computer(this.logger, {this.close = closeToOthers, this.writing = utf8});
 

@@ -1,0 +1,56 @@
+import Flutter
+import UIKit
+
+/// Fills the window with the app. That is see-through, so that the picture of a video can lie below it.
+final class AppController: UIViewController {
+  private let flutter = FlutterViewController()
+  private let device: Device
+  private let surroundings: Surroundings
+
+  init(isComingBack: Bool) {
+    device = Device(flutter.binaryMessenger, isComingBack: isComingBack)
+    surroundings = Surroundings(flutter.binaryMessenger)
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = UIColor(named: "Background")
+    flutter.isViewOpaque = false
+    flutter.view.backgroundColor = .clear
+    flutter.view.frame = view.bounds
+    flutter.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    addChild(flutter)
+    view.addSubview(flutter.view)
+    flutter.didMove(toParent: self)
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    surroundings.windowButtons = findWindowButtons()
+  }
+
+  /// The corner at the top that belongs to the buttons of the window, as on an iPad. The system only says how far things
+  /// have to go aside for them, or down.
+  private func findWindowButtons() -> CGRect? {
+    guard #available(iOS 26, *) else { return nil }
+
+    let edges = view.edgeInsets(for: .safeArea())
+    let beside = view.edgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
+    let below = view.edgeInsets(for: .safeArea(cornerAdaptation: .vertical))
+    if beside.left > edges.left {
+      return CGRect(x: 0, y: 0, width: beside.left, height: below.top)
+    }
+
+    return beside.right > edges.right
+      ? CGRect(x: view.bounds.width - beside.right, y: 0, width: beside.right, height: below.top) : nil
+  }
+
+  // What the app says about the bars of the system.
+  override var childForStatusBarStyle: UIViewController? { flutter }
+  override var childForStatusBarHidden: UIViewController? { flutter }
+  override var childForHomeIndicatorAutoHidden: UIViewController? { flutter }
+  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { flutter.supportedInterfaceOrientations }
+}
