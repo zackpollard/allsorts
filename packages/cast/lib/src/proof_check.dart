@@ -8,9 +8,13 @@ enum ProofFinding {
   /// Its certificate goes back to Google, and it signed for this line.
   genuine,
 
-  /// The same, but the time of a certificate is over, or the clock here is wrong. Google let those of millions of real
-  /// devices run out in March 2025, and its own code looks past that.
+  /// The same, but a certificate that was made for many years has run out. Google let that happen to millions of real
+  /// devices in March 2025, and its own code goes on with them for 15 years.
   outdated,
+
+  /// The same, but a certificate does not count yet, or no longer, and Google's own code does not go on with it either.
+  /// It was only made for a short while, or the clock here is wrong.
+  untimely,
 
   /// Its certificate does not go back to Google.
   unknown,
@@ -30,6 +34,11 @@ const _mostSigners = 5;
 
 /// How much longer the certificate of a line may last. Open Screen allows no more than that either.
 const _lineLimit = Duration(days: 4);
+
+/// What Open Screen goes by when the time of a certificate is over (`GetLongTermGracePeriodDate`): all of them were made
+/// to last longer than [_longLife], that of the device has been over for no more than [_grace], and [_margin] before the
+/// first of them ran out they all counted.
+const _longLife = Duration(days: 5 * 365), _grace = Duration(days: 15 * 365), _margin = Duration(days: 7);
 
 /// Looks whether [proof] shows a real Chromecast, by the rules of Open Screen, which is Google's own code for casting.
 /// [now] is best what a server says, because the clock of a device may be wrong.
@@ -57,8 +66,9 @@ ProofFinding checkProof(DeviceProof proof, {required DateTime now, List<Certific
   }
 }
 
-/// Whether [device] goes back to one of [roots]: [ProofFinding.genuine], [ProofFinding.outdated] or
-/// [ProofFinding.unknown]. The dates of the roots do not count, because Open Screen goes on with them after their time.
+/// Whether [device] goes back to one of [roots]: [ProofFinding.genuine], [ProofFinding.outdated],
+/// [ProofFinding.untimely] or [ProofFinding.unknown]. The dates of the roots do not count, because Open Screen goes on
+/// with them after their time.
 ProofFinding findStanding(
   Certificate device, {
   required List<Certificate> signers,
@@ -77,17 +87,12 @@ ProofFinding findStanding(
           if (other != one && one.isIssuedBy(other)) other,
       ],
   };
-  final ways = [
+  final found = {
     for (final way in _findWays([device], issuers))
-      if (_isAllowed(way)) way,
-  ];
-  if (ways.isEmpty) {
-    return ProofFinding.unknown;
-  }
-
-  // The last is the root.
-  bool isCurrent(List<Certificate> way) => way.sublist(0, way.length - 1).every((one) => one.isCurrent(now));
-  return ways.any(isCurrent) ? ProofFinding.genuine : ProofFinding.outdated;
+      if (_isAllowed(way)) _judgeDates(way.sublist(0, way.length - 1), now),
+  };
+  return const [ProofFinding.genuine, ProofFinding.outdated, ProofFinding.untimely].where(found.contains).firstOrNull ??
+      ProofFinding.unknown;
 }
 
 /// All that [way] can become until it ends with a root, which is not among those that [issuers] tells about.
@@ -106,6 +111,20 @@ Iterable<List<Certificate>> _findWays(List<Certificate> way, Map<Certificate, Li
 }
 
 bool _isAllowed(List<Certificate> way) => way.skip(1).indexed.every((issuer) => issuer.$2.mayIssue(below: issuer.$1));
+
+/// What the dates of [certificates] say, of which the first is that of the device.
+ProofFinding _judgeDates(List<Certificate> certificates, DateTime now) {
+  if (certificates.every((one) => one.isCurrent(now))) {
+    return ProofFinding.genuine;
+  }
+
+  final end = certificates.map((one) => one.until).reduce((first, other) => other.isBefore(first) ? other : first);
+  final isForgiven =
+      now.isAfter(end) &&
+      !now.isAfter(certificates.first.until.add(_grace)) &&
+      certificates.every((one) => one.until.difference(one.from) > _longLife && one.isCurrent(end.subtract(_margin)));
+  return isForgiven ? ProofFinding.outdated : ProofFinding.untimely;
+}
 
 /// Devices that are too old for a question leave it out. Then only a line that was made lately can be theirs.
 bool _isForUs(DeviceProof proof, DateTime now) {

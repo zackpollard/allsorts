@@ -90,11 +90,14 @@ void main() {
       // The second the Chromecasts of the second generation ran out.
       ('chromecast_gen2', DateTime.utc(2025, 3, 9, 16, 44, 39), ProofFinding.genuine),
       ('chromecast_gen2', DateTime.utc(2025, 3, 9, 16, 44, 40), ProofFinding.outdated),
-      ('chromecast_gen2', DateTime.utc(1970), ProofFinding.outdated),
+      ('chromecast_gen2', DateTime.utc(1970), ProofFinding.untimely),
       ('chromecast_audio', inTime, ProofFinding.genuine),
       ('chromecast_audio', _now, ProofFinding.outdated),
       ('vizio', inTime, ProofFinding.genuine),
+      // Those of these two televisions last for a year.
+      ('vizio', _now, ProofFinding.untimely),
       ('fugu', inTime, ProofFinding.genuine),
+      ('fugu', _now, ProofFinding.untimely),
       ('audio_ref_dev_test_chain_3', inTime, ProofFinding.genuine),
       ('unchained', inTime, ProofFinding.unknown),
       ('rsa2048_device_cert', inTime, ProofFinding.unknown),
@@ -321,12 +324,69 @@ void main() {
       expect([for (final one in circle) one.looks], everyElement(lessThanOrEqualTo(5)));
     });
 
-    for (final (what, certificate, signers) in <(String, Uint8List, List<Uint8List>)>[
-      ('the device', newCertificate(until: DateTime.utc(2025)), [newMaker()]),
-      ('the maker', device, [newMaker(until: DateTime.utc(2025))]),
-      ('a device whose time has not come', newCertificate(from: DateTime.utc(2027)), [newMaker()]),
+    const second = Duration(seconds: 1);
+    // As Open Screen has them.
+    const longLife = Duration(days: 5 * 365), grace = Duration(days: 15 * 365);
+    final maker = newMaker(from: DateTime.utc(1980));
+    for (final (what, certificate, signers, expected) in <(String, Uint8List, List<Uint8List>, ProofFinding)>[
+      ('the device has run out', newCertificate(until: DateTime.utc(2025)), [newMaker()], ProofFinding.outdated),
+      ('the maker has run out', device, [newMaker(until: DateTime.utc(2025))], ProofFinding.outdated),
+      (
+        'the device had just more than five years',
+        newCertificate(from: DateTime.utc(2020), until: DateTime.utc(2020).add(longLife + second)),
+        [newMaker()],
+        ProofFinding.outdated,
+      ),
+      (
+        'the device had five years',
+        newCertificate(from: DateTime.utc(2020), until: DateTime.utc(2020).add(longLife)),
+        [newMaker()],
+        ProofFinding.untimely,
+      ),
+      (
+        'the device ran out years ago',
+        newCertificate(from: DateTime.utc(1980), until: _now.subtract(grace)),
+        [maker],
+        ProofFinding.outdated,
+      ),
+      (
+        'the device ran out too long ago',
+        newCertificate(from: DateTime.utc(1980), until: _now.subtract(grace + second)),
+        [maker],
+        ProofFinding.untimely,
+      ),
+      (
+        'the device was only meant for a year',
+        newCertificate(from: DateTime.utc(2023), until: DateTime.utc(2024)),
+        [newMaker()],
+        ProofFinding.untimely,
+      ),
+      (
+        'the device is only meant for a year, and the maker has run out',
+        newCertificate(from: DateTime.utc(2026, 6), until: DateTime.utc(2027, 6)),
+        [newMaker(until: DateTime.utc(2026, 9))],
+        ProofFinding.untimely,
+      ),
+      (
+        'the time of the device has not come',
+        newCertificate(from: DateTime.utc(2027), until: DateTime.utc(2037)),
+        [newMaker()],
+        ProofFinding.untimely,
+      ),
+      (
+        'the time of the device came after that of the maker',
+        newCertificate(from: DateTime.utc(2025)),
+        [newMaker(until: DateTime.utc(2025))],
+        ProofFinding.untimely,
+      ),
+      (
+        'there is a better maker beside one that is too short',
+        device,
+        [newMaker(from: DateTime.utc(2024), until: DateTime.utc(2025)), newMaker(until: DateTime.utc(2025))],
+        ProofFinding.outdated,
+      ),
     ]) {
-      test('is outdated with $what out of time', () => expect(look(certificate, signers), ProofFinding.outdated));
+      test('is ${expected.name} when $what', () => expect(look(certificate, signers), expected));
     }
 
     test('goes on after the time of Google itself', () {
