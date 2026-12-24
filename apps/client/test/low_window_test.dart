@@ -1,0 +1,125 @@
+import 'dart:async';
+
+import 'package:client/app.dart';
+import 'package:client/components/button_row.dart';
+import 'package:client/components/desk_field.dart';
+import 'package:client/components/digit_pad.dart';
+import 'package:client/components/pressable.dart';
+import 'package:client/screens/form_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/pin_screen.dart';
+import 'package:client/screens/settings/approve_device_screen.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
+
+/// The smallest that the window gets and one that people have beside other windows, as they open and at the largest
+/// zoom level each has room for.
+const _looks = [(Size(640, 360), 100), (Size(640, 360), 110), (Size(853, 480), 100), (Size(853, 480), 150)];
+
+/// Pages with everything on them that can be there. That nothing runs over an edge is part of every test.
+void main() {
+  BuildContext home(WidgetTester tester) => tester.element(find.byType(HomeShell));
+
+  /// Everything [what] finds can be clicked, and every word on [page] can be read.
+  void expectWhole(WidgetTester tester, Finder page, Finder what) {
+    final window = Offset.zero & tester.view.physicalSize;
+    final parts = find.descendant(of: page, matching: what);
+    final count = parts.evaluate().length;
+    expect(count, isPositive);
+    expect(parts.hitTestable(), findsNWidgets(count));
+    for (var i = 0; i < count; i++) {
+      final place = tester.getRect(parts.at(i));
+      expect(window.expandToInclude(place), window, reason: '${parts.at(i)} is cut');
+    }
+    final words = find.descendant(of: page, matching: find.byType(RichText));
+    for (var i = 0; i < words.evaluate().length; i++) {
+      expect(tester.getRect(words.at(i)).height, greaterThan(9), reason: 'Smaller than this, nobody can read it');
+    }
+  }
+
+  void check(
+    String name,
+    Future<TestContext> Function(WidgetTester tester, Size window) start,
+    Future<void> Function(TestContext ctx) open, {
+    required Finder page,
+    required Finder what,
+  }) {
+    for (final (window, zoom) in _looks) {
+      testWidgets('$name is whole at ${window.width.round()} × ${window.height.round()} and $zoom %', (tester) async {
+        final ctx = await start(tester, window);
+        ctx.services.zoomOf(ctx.running!.session.value).value = zoom;
+        await ctx.settle();
+
+        await open(ctx);
+
+        await ctx.shoot('${name.replaceAll(' ', '_')}-${window.width.round()}-$zoom');
+        expectWhole(tester, page, what);
+        await ctx.finish();
+      });
+    }
+  }
+
+  Future<TestContext> atHome(WidgetTester tester, Size window) async {
+    final ctx = TestContext(tester, {
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Name': 'Zed',
+        'Policy': {'IsAdministrator': true, 'EnableMediaPlayback': true},
+      },
+      'POST /QuickConnect/Authorize': 404,
+    });
+    await ctx.start(window: window);
+    return ctx;
+  }
+
+  group('a page', () {
+    check(
+      'for a PIN',
+      atHome,
+      (ctx) async {
+        unawaited(enterPin(home(ctx.tester), title: 'PIN for Zed', accepts: (_) => false));
+        await ctx.settle();
+        await ctx.type('1234');
+      },
+      page: find.byType(PinScreen),
+      what: find.byType(Pressable),
+    );
+
+    check(
+      'for signing in another device',
+      atHome,
+      (ctx) async {
+        unawaited(Navigator.of(home(ctx.tester)).push(screenRoute<void>(const ApproveDeviceScreen())));
+        await ctx.settle();
+        await ctx.type('123456');
+        expect(find.byType(DigitPad), findsOneWidget);
+        expect(find.text('For Zed'), findsOneWidget);
+      },
+      page: find.byType(ApproveDeviceScreen),
+      what: find.byType(Pressable),
+    );
+
+    check(
+      'with three lines to fill in',
+      atHome,
+      (ctx) async {
+        final lines = [for (final label in 'Old New Again'.split(' ')) FormLine(label: label, isSecret: true)];
+        unawaited(
+          fillIn(
+            home(ctx.tester),
+            title: 'Change password',
+            lines: lines,
+            check: (_) async => const FormProblem('Those two were not the same', line: 2),
+          ),
+        );
+        await ctx.settle();
+        await ctx.press([enterKey, enterKey, enterKey]);
+        expect(find.text('Those two were not the same'), findsOneWidget);
+      },
+      page: find.byType(AutofillGroup),
+      what: find.byWidgetPredicate((widget) => widget is DeskField || widget is ButtonRow),
+    );
+  });
+}

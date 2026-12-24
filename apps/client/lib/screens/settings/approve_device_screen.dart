@@ -9,6 +9,7 @@ import '../../components/dialog.dart';
 import '../../components/digit_input.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -124,7 +125,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     child: RemoteArea(
       canFocus: false,
       onPress: _onPress,
-      child: Center(
+      child: WholeColumn(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

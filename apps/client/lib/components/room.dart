@@ -141,6 +141,30 @@ class PageColumn extends StatelessWidget {
   );
 }
 
+/// One column in the middle of a page, all of it always in sight: where there is no room for that, it is drawn smaller.
+class WholeColumn extends StatelessWidget {
+  const WholeColumn({super.key, required this.child});
+
+  /// Above and below it.
+  static const _least = 10.0;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: Room.marginsOf(context, top: _least, bottom: _least),
+    child: LayoutBuilder(
+      builder: (context, room) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: room.maxWidth),
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
 class RoomScope extends InheritedWidget {
   const RoomScope({super.key, required this.room, required super.child});
 

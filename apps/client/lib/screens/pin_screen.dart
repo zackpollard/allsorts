@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../app.dart';
 import '../components/digit_input.dart';
+import '../components/room.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../theme.dart';
@@ -45,7 +46,7 @@ class _PinScreenState extends State<PinScreen> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: Center(
+    child: WholeColumn(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
