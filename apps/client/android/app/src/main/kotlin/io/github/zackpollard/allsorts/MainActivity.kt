@@ -45,9 +45,10 @@ class MainActivity : FlutterActivity() {
         sound = Sound(this, engine.dartExecutor.binaryMessenger)
         controls = Controls(this, engine.dartExecutor.binaryMessenger)
         val blind = BlindDecoders(getPreferences(MODE_PRIVATE))
-        abilities = Abilities(this, engine.dartExecutor.binaryMessenger, blind)
+        val receiver = findReceiver(this)
+        abilities = Abilities(this, engine.dartExecutor.binaryMessenger, blind, receiver)
         picture = Picture(this)
-        videos = Videos(this, picture, blind, engine.dartExecutor.binaryMessenger)
+        videos = Videos(this, picture, blind, receiver, engine.dartExecutor.binaryMessenger)
     }
 
     override fun cleanUpFlutterEngine(engine: FlutterEngine) {

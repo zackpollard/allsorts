@@ -25,6 +25,7 @@ class Videos(
     private val activity: Activity,
     private val picture: Picture,
     private val blind: BlindDecoders,
+    private val receiver: Receiver,
     messenger: BinaryMessenger,
 ) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "client/video").also { it.setMethodCallHandler(this) }
@@ -119,6 +120,7 @@ class Videos(
             thread.looper,
             wish,
             blind,
+            receiver,
             onFirstPicture = { main.post(rate::onFirstPicture) },
             tell = { what, about -> main.post { channel.invokeMethod(what, about + ("id" to id)) } },
         ).also {

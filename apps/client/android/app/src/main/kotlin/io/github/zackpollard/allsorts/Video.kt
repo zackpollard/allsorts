@@ -61,14 +61,14 @@ private const val CLOCK_SEARCH_BYTES = 1_500 * TsExtractor.TS_PACKET_SIZE
 /** So often it is looked whether there still is a picture. */
 private const val WATCH_MS = 1_000L
 
+/** And so often whether a receiver takes the sound again that a film waits for. */
+private const val WAITING_MS = 250L
+
 /** What waits to be decoded is enough for a picture. */
 private const val ENOUGH_FOR_PICTURE_MS = 2_000L
 
 /** After so many pieces of a video, every decoder has a picture to show. */
 private const val FED = 24
-
-/** The sound is gone for a moment whenever the device changes where it goes. */
-private const val NO_SOUND_MS = 3_000L
 
 /** What the app wants to be played, as in `VideoPlayer.open` in Dart. */
 class Wish(
@@ -78,6 +78,12 @@ class Wish(
     val hasPicture: Boolean,
     val frameRate: Double?,
 )
+
+/** Media3 only hears that a receiver takes sound again once it has played some, so a film that waits for it has to ask. */
+@OptIn(UnstableApi::class)
+private class TrackChoice(context: Context) : DefaultTrackSelector(context) {
+    fun chooseAgain() = invalidate(null)
+}
 
 /** What came of something that was asked for. */
 interface Answer {
@@ -96,18 +102,25 @@ class Video(
     looper: Looper,
     private val wish: Wish,
     private val blind: BlindDecoders,
+    private val receiver: Receiver,
     private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
 ) : Player.Listener, AnalyticsListener {
     private val clock = Handler(looper)
     private val choice = DecoderChoice(blind)
     private val renderers = Renderers(context, choice)
+    private val trackChoice = TrackChoice(context)
     private val player = newPlayer(looper)
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
+    private val losses = LossWatch()
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
-            clock.postDelayed(this, WATCH_MS)
+            if (losses.isWaiting && !player.currentTracks.isEmpty) {
+                isWhole()
+                trackChoice.chooseAgain()
+            }
+            clock.postDelayed(this, if (losses.isWaiting) WAITING_MS else WATCH_MS)
         }
     }
 
@@ -137,10 +150,9 @@ class Video(
             .setBufferDurationsMs(AHEAD_MS, AHEAD_MS, START_MS, RESTART_MS)
             .setTargetBufferBytes(chooseBufferBytes(device, memory.memoryClass.toLong() shl 20))
             .build()
-        val tracks = DefaultTrackSelector(context)
         // The app draws the subtitles. And what a receiver takes may change while the screen changes its rate.
-        tracks.setParameters(
-            tracks.buildUponParameters()
+        trackChoice.setParameters(
+            trackChoice.buildUponParameters()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                 .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true),
         )
@@ -148,7 +160,7 @@ class Video(
         return ExoPlayer.Builder(context, renderers)
             .setLooper(looper)
             .setLoadControl(load)
-            .setTrackSelector(tracks)
+            .setTrackSelector(trackChoice)
             .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
             .setUsePlatformDiagnostics(false)
             .build()
@@ -348,8 +360,8 @@ class Video(
         }
 
         if (preparing != null) {
-            findLoss(player.currentTracks)?.let { return fail(it, isRefusal = true) }
-            if (!isOver && (isScreenBusy || (!hasShown && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)))) {
+            val isPictureDue = !hasShown && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+            if (!isWhole() || (!isOver && (isScreenBusy || isPictureDue))) {
                 return
             }
         }
@@ -361,10 +373,21 @@ class Video(
         }
     }
 
+    /** Returns false while something is missing, and gives up once that is not worth waiting for. */
+    private fun isWhole(): Boolean {
+        val loss = findLoss(player.currentTracks)
+        val verdict = losses.judge(SystemClock.elapsedRealtime(), loss, isBegun = preparing == null, isScreenBusy)
+        if (loss != null && verdict != Verdict.WAIT) {
+            fail(loss.reason, isRefusal = verdict == Verdict.REFUSE)
+        }
+        return loss == null
+    }
+
     private fun findLoss(tracks: Tracks) = findLoss(
         picture = Part(tracks.containsType(C.TRACK_TYPE_VIDEO), tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)),
         sound = Part(tracks.containsType(C.TRACK_TYPE_AUDIO), tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)),
         isPictureExpected = wish.hasPicture,
+        isKnownToReceiver = sounds.any { receiver.knows(it.getTrackFormat(0)) },
     )
 
     /** Some decoders take a video, and then neither show it nor complain. */
@@ -413,14 +436,10 @@ class Video(
         }
     }
 
+    /** Sound that a receiver takes again can be ready at once, and nothing else would say so. */
     override fun onTracksChanged(tracks: Tracks) {
-        val loss = if (tracks.isEmpty) null else findLoss(tracks)
-        if (loss != null && preparing != null) {
-            return fail(loss, isRefusal = true)
-        }
-
-        if (loss != null) {
-            clock.postDelayed({ findLoss(player.currentTracks)?.let { fail(it, isRefusal = false) } }, NO_SOUND_MS)
+        if (!tracks.isEmpty && isWhole()) {
+            settle()
         }
     }
 

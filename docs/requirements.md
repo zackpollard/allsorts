@@ -962,6 +962,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - The app asks the device what it can play, and so do its settings ("What this TV can play"). There is no list of devices.
 - Sound goes to a soundbar or receiver as it is, for everything that this one takes. When it is switched on or off, that counts for the next film, and the one that plays goes on.
+- A receiver that is away for a moment, as when the screen changes its rate, changes nothing: the film begins with its own sound once it is back.
 - What the device decodes too slowly, and every kind of HDR that its screen does not show, is converted by the server.
 - When a decoder shows no picture, another one or the server takes over within ten seconds. It does not happen again with the next film.
 

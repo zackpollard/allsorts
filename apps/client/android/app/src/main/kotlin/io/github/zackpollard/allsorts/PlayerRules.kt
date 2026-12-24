@@ -29,10 +29,10 @@ fun chooseBufferBytes(device: Long, app: Long) =
 data class Part(val isThere: Boolean, val isPlaying: Boolean)
 
 /** Media3 plays what it can and says nothing of the rest, such as a film without its sound. This says what is missing. */
-fun findLoss(picture: Part, sound: Part, isPictureExpected: Boolean) = when {
-    picture.isThere && !picture.isPlaying -> "The picture cannot be decoded"
-    sound.isThere && !sound.isPlaying -> "The sound cannot be decoded"
-    isPictureExpected && !picture.isThere -> "There is no picture"
+fun findLoss(picture: Part, sound: Part, isPictureExpected: Boolean, isKnownToReceiver: Boolean) = when {
+    picture.isThere && !picture.isPlaying -> Loss("The picture cannot be decoded")
+    isPictureExpected && !picture.isThere -> Loss("There is no picture")
+    sound.isThere && !sound.isPlaying -> Loss("The sound cannot be decoded", mayComeBack = isKnownToReceiver)
     else -> null
 }
 

@@ -13,18 +13,28 @@ class PlayerRulesTest {
     private val plays = Part(isThere = true, isPlaying = true)
     private val silent = Part(isThere = true, isPlaying = false)
 
+    private fun lossOf(picture: Part, sound: Part, isPictureExpected: Boolean = true, isKnownToReceiver: Boolean = false) =
+        findLoss(picture, sound, isPictureExpected, isKnownToReceiver)
+
     @Test
     fun `a film without its sound or its picture is not playing`() {
-        assertNull(findLoss(plays, plays, isPictureExpected = true))
-        assertEquals("The sound cannot be decoded", findLoss(plays, silent, isPictureExpected = true))
-        assertEquals("The picture cannot be decoded", findLoss(silent, plays, isPictureExpected = true))
-        assertEquals("There is no picture", findLoss(none, plays, isPictureExpected = true))
+        assertNull(lossOf(plays, plays))
+        assertEquals(Loss("The sound cannot be decoded"), lossOf(plays, silent))
+        assertEquals(Loss("The picture cannot be decoded"), lossOf(silent, plays))
+        assertEquals(Loss("There is no picture"), lossOf(none, plays))
+    }
+
+    @Test
+    fun `only sound can come back, with the receiver`() {
+        assertEquals(true, lossOf(plays, silent, isKnownToReceiver = true)?.mayComeBack)
+        assertEquals(false, lossOf(silent, silent, isKnownToReceiver = true)?.mayComeBack)
+        assertEquals(false, lossOf(none, silent, isKnownToReceiver = true)?.mayComeBack)
     }
 
     @Test
     fun `what was never there is not missing`() {
-        assertNull("a song", findLoss(none, plays, isPictureExpected = false))
-        assertNull("a silent film", findLoss(plays, none, isPictureExpected = true))
+        assertNull("a song", lossOf(none, plays, isPictureExpected = false))
+        assertNull("a silent film", lossOf(plays, none))
     }
 
     @Test

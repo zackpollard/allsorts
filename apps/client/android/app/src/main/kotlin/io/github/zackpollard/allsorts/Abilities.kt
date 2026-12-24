@@ -1,6 +1,7 @@
 package io.github.zackpollard.allsorts
 
 import android.app.Activity
+import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -10,7 +11,6 @@ import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
@@ -20,7 +20,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-/** The kinds of picture and sound that a server may have, and that some device decodes. */
+/** The kinds of picture that a server may have, and that some device decodes. */
 private val VIDEO = listOf(
     MimeTypes.VIDEO_H264,
     MimeTypes.VIDEO_H265,
@@ -34,20 +34,6 @@ private val VIDEO = listOf(
     MimeTypes.VIDEO_VC1,
     MimeTypes.VIDEO_DOLBY_VISION,
 )
-private val SOUND = listOf(
-    MimeTypes.AUDIO_AAC,
-    MimeTypes.AUDIO_AC3,
-    MimeTypes.AUDIO_E_AC3,
-    MimeTypes.AUDIO_AC4,
-    MimeTypes.AUDIO_DTS,
-    MimeTypes.AUDIO_TRUEHD,
-    MimeTypes.AUDIO_MPEG,
-    MimeTypes.AUDIO_MPEG_L2,
-    MimeTypes.AUDIO_FLAC,
-    MimeTypes.AUDIO_ALAC,
-    MimeTypes.AUDIO_OPUS,
-    MimeTypes.AUDIO_VORBIS,
-)
 
 /** Where sound goes that someone else decodes: a TV, a soundbar or a receiver on a cable. */
 private val CABLES = setOf(
@@ -57,11 +43,18 @@ private val CABLES = setOf(
     AudioDeviceInfo.TYPE_LINE_DIGITAL,
 )
 
+private val movieSound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+
+/** What the receiver takes right now, and nothing where there is none. */
+@OptIn(UnstableApi::class)
+fun findReceiver(context: Context) = Receiver {
+    val taken = AudioCapabilities.getCapabilities(context.applicationContext, movieSound, null)
+    return@Receiver { sound -> taken.isPassthroughPlaybackSupported(sound, movieSound) }
+}
+
 /** The largest first. */
 private val SIZES = listOf(7680 to 4320, 4096 to 2160, 3840 to 2160, 1920 to 1080, 1280 to 720, 720 to 576)
 private val RATES = listOf(120, 60, 50, 30, 24)
-private val CHANNELS = listOf(8, 6, 2)
-private const val SAMPLE_RATE = 48_000
 
 /** Every processor keeps up with a DVD. For anything larger Android has to say so. */
 private const val SMALL_WIDTH = 720
@@ -72,14 +65,18 @@ private const val SMALL_WIDTH = 720
  * the app does, on a thread of its own.
  */
 @OptIn(UnstableApi::class)
-class Abilities(private val activity: Activity, messenger: BinaryMessenger, private val blind: BlindDecoders) {
+class Abilities(
+    private val activity: Activity,
+    messenger: BinaryMessenger,
+    private val blind: BlindDecoders,
+    private val receiver: Receiver,
+) {
     private val channel = MethodChannel(messenger, "client/abilities")
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("abilities").also(HandlerThread::start)
     private val worker = Handler(thread.looper)
     private val displays = activity.getSystemService(DisplayManager::class.java)
-    private val media = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
-    private val receiver = AudioCapabilitiesReceiver(activity.applicationContext, { askAgain() }, media, null)
+    private val outputs = AudioCapabilitiesReceiver(activity.applicationContext, { askAgain() }, movieSound, null)
     private val screens = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = askAgain()
 
@@ -97,14 +94,14 @@ class Abilities(private val activity: Activity, messenger: BinaryMessenger, priv
                 else -> result.notImplemented()
             }
         }
-        receiver.register()
+        outputs.register()
         displays.registerDisplayListener(screens, main)
         blind.onFound = ::askAgain
     }
 
     fun close() {
         channel.setMethodCallHandler(null)
-        receiver.unregister()
+        outputs.unregister()
         displays.unregisterDisplayListener(screens)
         blind.onFound = {}
         thread.quitSafely()
@@ -125,7 +122,7 @@ class Abilities(private val activity: Activity, messenger: BinaryMessenger, priv
         return mapOf(
             "video" to VIDEO.flatMap { type -> decodersOf(type).map(::describe) },
             "sound" to SOUND.filter { decodersOf(it).isNotEmpty() },
-            "passedOn" to findPassedOn(),
+            "passedOn" to receiver.findTaken(),
             "hasCable" to outputs.any { it.type in CABLES },
             "hdr" to activity.screen.findHdr(),
         )
@@ -153,17 +150,5 @@ class Abilities(private val activity: Activity, messenger: BinaryMessenger, priv
         // A processor takes everything, and says apart from that how far it keeps up.
         val measured = decoder.capabilities?.videoCapabilities?.getAchievableFrameRatesFor(width, height)?.lower ?: return 0
         return RATES.firstOrNull { it <= minOf(measured, fastest.toDouble()) } ?: 0
-    }
-
-    /** The most channels of each kind of sound that goes on as it is. */
-    private fun findPassedOn(): Map<String, Int> {
-        val taken = AudioCapabilities.getCapabilities(activity.applicationContext, media, null)
-        return SOUND.mapNotNull { type ->
-            val format = Format.Builder().setSampleMimeType(type).setSampleRate(SAMPLE_RATE)
-            val most = CHANNELS.firstOrNull {
-                taken.isPassthroughPlaybackSupported(format.setChannelCount(it).build(), media)
-            }
-            most?.let { type to it }
-        }.toMap()
     }
 }
