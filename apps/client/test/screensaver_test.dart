@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:client/components/stored_picture.dart';
 import 'package:client/components/toasts.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/screensaver.dart';
@@ -147,7 +148,9 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('does not cover the code someone is typing on their phone', (tester) async {
+  testWidgets('gives someone time to type the code on their phone, and does not leave it there all night', (
+    tester,
+  ) async {
     final ctx = TestContext(
       tester,
       const {
@@ -157,14 +160,17 @@ void main() {
         'GET /QuickConnect/Connect': {'Authenticated': false},
       },
       nearby: [const DiscoveredServer(id: 's1', name: 'Home', address: 'http://10.0.0.2:8096')],
-    );
+    )..platform.screensaverHidesApp = true;
     await ctx.start(isSignedIn: false);
 
     await ctx.press([select]);
-    await ctx.settle(_delay * 2);
-
+    expect(ctx.platform.isScreenKeptOn, isFalse);
+    await ctx.settle(readingLimit - const Duration(seconds: 10));
     expect(find.text('482 913'), findsOneWidget);
     expect(_screensaver, findsNothing);
+    await ctx.settle(const Duration(seconds: 20));
+
+    expect(_screensaver, findsOneWidget);
     await ctx.finish();
   });
 

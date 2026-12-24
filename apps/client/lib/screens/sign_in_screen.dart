@@ -13,6 +13,7 @@ import '../components/option_menu.dart';
 import '../components/qr_view.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
+import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -298,7 +299,10 @@ class _SignInScreenState extends State<SignInScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (_hasCode) ...[
-                    Expanded(flex: 6, child: StayAwake(child: _codePanel())),
+                    Expanded(
+                      flex: 6,
+                      child: StayAwake(limit: readingLimit, child: _codePanel()),
+                    ),
                     const SizedBox(width: 70),
                   ],
                   // Keeps its focus when the code beside it goes away.
