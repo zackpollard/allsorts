@@ -1,4 +1,5 @@
 import 'package:client/components/sight_listener.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
@@ -34,6 +35,35 @@ void main() {
     expect(heard, ['show']);
     sut.dispose();
   });
+
+  testWidgets('hears that someone sees the app again after what showed it was gone', (tester) async {
+    listen();
+    hideApp(tester);
+    tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.detached)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+    expect(heard, ['hide', 'show']);
+    sut.dispose();
+  });
+
+  for (final isKnown in [true, false]) {
+    testWidgets('nobody sees an app that began with nothing to show it${isKnown ? '' : ', as it hears later'}', (
+      tester,
+    ) async {
+      void detach() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+      isKnown ? detach() : null;
+      listen();
+      isKnown ? null : detach();
+      expect(sut.isInSight, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      expect(sut.isInSight, isTrue);
+      expect(heard, isKnown ? ['show'] : ['hide', 'show']);
+      sut.dispose();
+    });
+  }
 
   testWidgets('hears nothing once it is over', (tester) async {
     listen();
