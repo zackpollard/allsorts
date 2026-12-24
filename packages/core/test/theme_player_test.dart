@@ -265,6 +265,24 @@ void main() {
     expect(ctx.player.current.isClosed, isFalse);
   });
 
+  test('a page that was only seen beside the one in front leaves it its theme', () async {
+    final ctx = TestContext();
+    await ctx.show('a', 'series');
+    ctx.waits = [];
+
+    await ctx.show('b', 'film', type: 'Movie');
+    await ctx.leave('b');
+    await ctx.settle();
+
+    expect(ctx.opened, hasLength(1));
+    expect(ctx.player.current.isClosed, isFalse);
+
+    await ctx.leave('a');
+    await ctx.settle();
+
+    expect(ctx.player.current.isClosed, isTrue);
+  });
+
   test('closes before what someone chose opens, and does not come back', () async {
     final ctx = TestContext();
     await ctx.show('page', 'series');

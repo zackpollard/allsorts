@@ -69,8 +69,9 @@ class ThemePlayer {
   int _attempt = 0;
   int _fade = 0;
 
-  /// The page in front, as the object it named itself by.
-  Object? _page;
+  /// The pages in front with their titles, each under the object it named itself by. One that is pulled aside shows the one
+  /// below it as well, and the one that came last counts.
+  final _pages = <Object, BaseItemDto>{};
 
   /// The title whose theme plays or has played. Its other pages do not start it again.
   String? _ownerId;
@@ -83,7 +84,9 @@ class ThemePlayer {
       return;
     }
 
-    _page = page;
+    _pages
+      ..remove(page)
+      ..[page] = item;
     final attempt = ++_attempt;
     await _settling.wait(themeDelay);
     if (attempt != _attempt) {
@@ -110,11 +113,16 @@ class ThemePlayer {
 
   /// Stops softly unless another page of the same title comes to the front.
   Future<void> leave(Object page) async {
-    if (page != _page) {
+    final wasLast = page == _pages.keys.lastOrNull;
+    _pages.remove(page);
+    if (!wasLast) {
       return;
     }
 
-    _page = null;
+    if (_pages.entries.lastOrNull case MapEntry(key: final page, value: final item)) {
+      return show(page, item);
+    }
+
     final attempt = ++_attempt;
     await _settling.wait(themeGrace);
     if (attempt == _attempt) {
