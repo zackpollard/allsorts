@@ -10,7 +10,7 @@
   bridge.py frames                   frame timing since the last command that did something on the screen
   bridge.py texts                    every text in sight
   bridge.py read /proc/loadavg       a file of the TV that the app may read
-  bridge.py info                     memory, focus, whether the app is on screen, where it is and what plays
+  bridge.py info                     memory, pictures kept in it, focus, whether the app is on screen, where it is and what plays
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
   bridge.py go home                  go to home, search, discover or settings
   bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it.

@@ -147,6 +147,7 @@ class DevBridge {
     }
     return {
       'memoryMb': ProcessInfo.currentRss >> 20,
+      'keptPicturesMb': PaintingBinding.instance.imageCache.currentSizeBytes >> 20,
       'focus': '${FocusManager.instance.primaryFocus?.context?.widget}',
       'state': WidgetsBinding.instance.lifecycleState?.name,
       // Behind another app nothing has the highlight.
