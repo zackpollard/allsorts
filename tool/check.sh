@@ -63,6 +63,7 @@ run test-cast bash -c "cd '$root/packages/cast' && '$dart' test"
 # a cache half written by another can take all memory.
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller --dart-define=TEST_CACHE=impeller test/styled_view_test.dart"
 run test-players "$root/tool/test_players.sh"
+run test-release python3 "$root/tool/describe_release_test.py"
 run test-tour python3 "$root/tool/device/tour_test.py"
 run test-measure-android python3 "$root/tool/device/measure_android_test.py"
 # The walk through a Chromecast has no packages of its own.

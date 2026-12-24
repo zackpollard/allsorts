@@ -112,6 +112,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Check everything | `tool/check.sh` |
 | Build the app for Samsung TVs | `tool/build_tizen.sh` |
 | Build the packages for Samsung TVs, Linux and Android TV as for a release | `tool/release.sh` |
+| Say what is new in a version, for the page of the release and for the app | A line or two in [docs/news.md](docs/news.md) |
 | Have GitHub build the packages for every device, and keep them as a draft | `git tag v<version>`, then `git push origin v<version>` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV | `tool/build_android.sh` |

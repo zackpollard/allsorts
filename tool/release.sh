@@ -2,7 +2,8 @@
 # Builds the packages that other people install, from what is on GitHub and nothing else: tool/release.sh [commit]
 # The version is the one in the manifest. They land in .toolchain/release: allsorts-<version>.tpk for Samsung TVs,
 # allsorts-<version>-x86_64.AppImage for Linux, and with ANDROID_KEYS, which tool/build_android.sh explains,
-# allsorts-<version>.apk for Android TV. Publishing is a step of its own: .github/workflows/release.yml.
+# allsorts-<version>.apk for Android TV. newest.json beside them is what the app reads to find out about a new version, see
+# tool/describe_release.py. Publishing is a step of its own: .github/workflows/release.yml.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 commit=${1:-origin/main}
@@ -62,6 +63,7 @@ sha256sum "$package"
 
 if [ -z "${ANDROID_KEYS:-}" ]; then
   echo "Nothing for Android TV, because ANDROID_KEYS is not set"
+  "$folder/code/tool/describe_release.py" "$folder" "$version"
   exit
 fi
 "$folder/code/tool/build_android.sh"
@@ -73,3 +75,4 @@ permissions=$(docker run --rm -v "$package:/app.apk:ro" "$android_image" bash -c
   sed -nE "s/^uses-permission[^:]*: name='([^']+)'.*/\1/p")
 check_content package_android.txt "$content"$'\n'"$permissions"
 sha256sum "$package"
+"$folder/code/tool/describe_release.py" "$folder" "$version"
