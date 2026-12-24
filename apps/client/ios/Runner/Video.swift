@@ -106,11 +106,11 @@ final class Video {
     let center = NotificationCenter.default
     observers = [
       center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) {
-        [unowned self] _ in tellEnd()
+        [weak self] _ in self?.tellEnd()
       },
       center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) {
-        [unowned self] note in
-        fail(Failure(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error))
+        [weak self] note in
+        self?.fail(Failure(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error))
       },
     ]
     clock = Timer.scheduledTimer(withTimeInterval: watchInterval, repeats: true) { [unowned self] _ in
