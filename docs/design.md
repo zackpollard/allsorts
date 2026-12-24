@@ -680,7 +680,15 @@ HDR and live TV were checked the same day, with the whole app and, for the kinds
 | A running recording | Starts at 0:00 within 2 seconds, also from the channel that is on. Jumps take 0.2 to 0.7 seconds, and "Go to live" ends 12 seconds before the end of what there is |
 | A channel | Pauses, goes back to the moment it was opened, and returns to live |
 
-Not yet checked: how surround sound is output; the number and media keys of the real remote; standby and Art Mode; films longer than a few minutes; large libraries; any other TV.
+Long films were checked on 23 December 2026, with 90 minutes of 4K in HDR10 at 26 Mbps from an MKV file.
+
+| Check | Result |
+| --- | --- |
+| Half an hour in one go | The picture stands still once, for 3 seconds, when the Wi-Fi is gone for 17. Memory stays at 61 to 69 MB, and subtitles are where they belong |
+| Paused for 12 minutes | Goes on 0.4 seconds after the key |
+| The end | Closes by itself and counts as seen |
+
+Not yet checked: how surround sound is output; the number and media keys of the real remote; standby and Art Mode; libraries with many thousands of titles; any other TV.
 
 The first version for Linux was tried on 23 December 2026, on screens that exist only in memory.
 
