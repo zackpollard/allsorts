@@ -144,7 +144,7 @@ class _FadeBesideWords extends StatelessWidget {
   );
 }
 
-/// For words across the lower half of the picture.
+/// For words across the lower half of the picture. There, muted ones can be read over a white one as well.
 class _FadeBelowWords extends StatelessWidget {
   const _FadeBelowWords();
 
@@ -154,8 +154,8 @@ class _FadeBelowWords extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0x660A0D13), Palette.clear, Color(0x990A0D13), Palette.background],
-        stops: [0, 0.32, 0.62, 0.96],
+        colors: [Color(0x660A0D13), Palette.clear, Color(0xCC0A0D13), Palette.background],
+        stops: [0, 0.25, 0.5, 0.96],
       ),
     ),
   );
