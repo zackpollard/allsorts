@@ -19,6 +19,8 @@ LD_RUNPATH_SEARCH_PATHS = @executable_path/Frameworks
 // Whoever puts it on a device signs it with an Apple ID of their own. Only the simulator wants a signature right away.
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
+// On a device a signature gives the app its keychain. A simulator takes this for one.
+OTHER_LDFLAGS[sdk=iphonesimulator*] = -sectcreate __TEXT __entitlements $(SRCROOT)/Simulator.entitlements
 
 SWIFT_VERSION = 5.0
 SWIFT_COMPILATION_MODE = wholemodule
