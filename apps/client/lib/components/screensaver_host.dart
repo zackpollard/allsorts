@@ -49,6 +49,9 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
     _sight = SightListener(_services.platform, onHide: _onHide, onShow: _onShow);
     _idle.touch();
+    if (!_sight.isInSight) {
+      _onHide();
+    }
   }
 
   @override

@@ -148,6 +148,19 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('waits for somebody to look when the app begins out of sight', (tester) async {
+    final ctx = TestContext(tester, const {})..platform.setWindow(isThere: false);
+    await ctx.start();
+
+    await ctx.settle(_delay * 2);
+    expect(ctx.services.idle.isIdle.value, isFalse);
+
+    ctx.platform.setWindow(isThere: true);
+    await ctx.settle(_delay + const Duration(seconds: 10));
+    expect(_screensaver, findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('gives someone time to type the code on their phone, and does not leave it there all night', (
     tester,
   ) async {
