@@ -36,13 +36,15 @@ Future<BaseItemDto?> dialChannel(BuildContext context, {String? first}) async {
   }
 
   final choice = dial.open(first);
-  return Navigator.of(context).push(_BoxRoute((_) => _DialScreen(choice: choice)));
+  return Navigator.of(context).push(_BoxRoute((_) => _DialScreen(choice: choice), from: context));
 }
 
 /// Asks for the number of a channel, with digits to tap where [hasNumberSheet] says so. Elsewhere there are keys on
 /// screen for remotes without digits, and nothing where someone has a keyboard. Returns null when they change their mind.
 Future<BaseItemDto?> openNumberSheet(BuildContext context) => Navigator.of(context).push(
-  hasNumberSheet(context) ? OverRoute((_) => const _DialScreen(isSheet: true)) : _BoxRoute((_) => const _DialScreen()),
+  hasNumberSheet(context)
+      ? OverRoute((_) => const _DialScreen(isSheet: true), from: context)
+      : _BoxRoute((_) => const _DialScreen(), from: context),
 );
 
 /// Whether someone taps the number: with a finger, or wherever a sheet has all the page can show.
@@ -53,7 +55,7 @@ bool hasNumberSheet(BuildContext context) => switch (Hands.of(context)) {
 
 /// A box in the corner. It is there as soon as someone types.
 class _BoxRoute extends OverRoute<BaseItemDto> {
-  _BoxRoute(super.builder);
+  _BoxRoute(super.builder, {required super.from});
 
   @override
   Duration get transitionDuration => focusDuration;

@@ -39,7 +39,8 @@ Future<T?> askQuestion<T>(
 );
 
 /// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it.
-Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel) => Navigator.of(context).push<T>(OverRoute(panel));
+Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel) =>
+    Navigator.of(context).push<T>(OverRoute(panel, from: context));
 
 /// A question, with its answers [below]. It stands in the middle of the page. Where that is the size of a phone it is a
 /// [Panel] instead, so that the answers are near a thumb.

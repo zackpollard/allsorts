@@ -4,6 +4,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/quiet_panel.dart';
 import 'package:client/components/setting_list.dart';
+import 'package:client/components/sheet.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/constants.dart';
 import 'package:client/screens/home_shell.dart';
@@ -344,6 +345,57 @@ void main() {
       await ctx.back();
       await ctx.settle();
       expect(find.text('Subtitles'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('what has to stay in sight above it does, also when another one opens from it', (tester) async {
+      final ctx = await begin(tester);
+      final height = ValueNotifier(300.0);
+      addTearDown(height.dispose);
+      late BuildContext page;
+      Navigator.of(pageOf(tester))
+          .push(
+            PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => InSight(
+                height: height,
+                child: Builder(
+                  builder: (context) {
+                    page = context;
+                    return const ColoredBox(color: Palette.text, child: SizedBox.expand());
+                  },
+                ),
+              ),
+            ),
+          )
+          .ignore();
+      await ctx.settle();
+      Future<Color> above() => ctx.brightestIn(const Rect.fromLTRB(0, 60, 390, 290));
+      final untouched = await above();
+
+      showPanel<void>(
+        page,
+        title: 'Size',
+        builder: (_) => SettingList(
+          rows: [
+            SettingRow(
+              label: 'Which',
+              onSelect: (context) => showOptions(context, title: 'Subtitles', options: newOptions(40)),
+            ),
+          ],
+        ),
+      ).ignore();
+      await ctx.settle();
+      await ctx.fingers.tap(tester.getCenter(find.text('Which')));
+      await ctx.settle();
+      expect(sheetIn(tester).top, 300);
+      expect(await above(), untouched);
+
+      height.value = 420;
+      await ctx.settle();
+      expect(sheetIn(tester).top, 420, reason: 'such as after the phone was turned');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await ctx.settle();
+      expect(sheetIn(tester).top, lessThan(300), reason: 'someone who types needs the room');
       await ctx.finish();
     });
 

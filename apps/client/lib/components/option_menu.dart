@@ -71,6 +71,7 @@ Future<T?> showPanel<T>(
       foot: foot == null ? null : Builder(builder: foot),
       child: Builder(builder: builder),
     ),
+    from: context,
   ),
 );
 

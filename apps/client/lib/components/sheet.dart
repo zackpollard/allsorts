@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
@@ -10,12 +11,23 @@ import '../theme.dart';
 import 'edges.dart';
 import 'way_back.dart';
 
+/// How much at the top of a page the sheets over it leave in sight, such as the picture of a video that goes on. It is
+/// the same for those that open from them.
+class InSight extends InheritedNotifier<ValueListenable<double>> {
+  const InSight({super.key, required ValueListenable<double> height, required super.child}) : super(notifier: height);
+
+  static double _heightOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<InSight>()?.notifier!.value ?? 0;
+}
+
 /// A menu or a question, with the page it is about still in sight behind it. What is in it comes and goes by itself. On a
 /// narrow page that is a [SheetPage], and one that opens from another takes its place, with a way back to it.
 class OverRoute<T> extends PageRoute<T> {
-  OverRoute(this.builder);
+  OverRoute(this.builder, {required BuildContext from})
+    : _inSight = from.getInheritedWidgetOfExactType<InSight>()?.notifier;
 
   final WidgetBuilder builder;
+  final ValueListenable<double>? _inSight;
 
   /// Whether another one is in front of it, or behind it.
   bool _isCovered = false;
@@ -50,7 +62,13 @@ class OverRoute<T> extends PageRoute<T> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      builder(context);
+      switch (_inSight) {
+        final ValueListenable<double> height => InSight(
+          height: height,
+          child: Builder(builder: builder),
+        ),
+        null => builder(context),
+      };
 }
 
 /// How an [OverRoute] looks on a narrow page, where a panel at the side would hide all of it: it comes up from below. It
@@ -73,9 +91,12 @@ class SheetPage extends StatelessWidget {
       children: [
         // The one behind it has made it dark already.
         if (!route._isOverOther)
-          FadeTransition(
-            opacity: route.animation!,
-            child: const ColoredBox(color: Palette.scrim),
+          Padding(
+            padding: EdgeInsets.only(top: InSight._heightOf(context)),
+            child: FadeTransition(
+              opacity: route.animation!,
+              child: const ColoredBox(color: Palette.scrim),
+            ),
           ),
         FadeTransition(
           opacity: route._isCovered ? ReverseAnimation(route.secondaryAnimation!) : kAlwaysCompleteAnimation,
@@ -198,7 +219,13 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
     final keyboard = media.viewInsets.bottom;
     // Nothing of the system is there while the keyboard is.
     final lower = keyboard > 0 ? 0.0 : edges.bottom;
-    final highest = max(0.0, min(media.size.height * _most, media.size.height - keyboard - edges.top - _clear));
+    // While someone types there is no room to spare.
+    final above = keyboard > 0 ? 0.0 : InSight._heightOf(context);
+    final highest = [
+      media.size.height * _most,
+      media.size.height - keyboard - edges.top - _clear,
+      media.size.height - above,
+    ].reduce(min).clamp(0.0, double.infinity);
     final foot = widget.foot;
     final sheet = Listener(
       onPointerDown: _onDown,
