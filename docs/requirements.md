@@ -1316,7 +1316,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - While that is asked, no page of the person before can be seen, but what they play goes on: music, a TV that this device controls, and the car. It only ends when somebody else is chosen.
 - A trailer in another app, and pages of the system such as the one for choosing a picture, do not count as time away for the first 15 minutes.
 
-**Check:** sign in two people, one with a PIN, and start the app after each of them was the last one there: it opens with them. Hide it for an hour: nothing is asked. Turn on the first setting, play an album, hide the app for half a minute and for two minutes: the PIN is asked for the second time only, and the music never stops. Turn on both, and hide it for a quarter of an hour: everyone is shown, and one PIN is asked for. Choose the other person instead: the music ends. Remove one of the two: the page with everyone does not come any more.
+**Check:** sign in two people, one with a PIN, and start the app after each of them was the last one there: it opens with them. Hide it for an hour: nothing is asked. Turn on the first setting, play an album, hide the app for half a minute and for two minutes: the PIN is asked for the second time only, and the music never stops. Set another PIN and do that again: the new one is asked for. Turn on both, and hide it for a quarter of an hour: everyone is shown, and one PIN is asked for. Choose the other person instead: the music ends. Remove one of the two: the page with everyone does not come any more.
 
 ### PHN-5: at home, outside, and on mobile data
 

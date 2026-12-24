@@ -140,6 +140,8 @@ class AccountStore {
 
   /// Where servers are or were since the start, also those that nobody uses any more.
   final hosts = <String>{};
+
+  /// With everything that is known of them by now, so this also changes when only their name or their PIN does.
   final active = Observable<Account?>(null);
 
   /// What is open while somebody is [active] all the same, because what they play goes on: in a pocket, on a TV, in a car.
@@ -238,7 +240,7 @@ class AccountStore {
   /// whether it does. While something plays, and shortly after, whoever put it on is taken to be there for much longer.
   bool comeBack(Absence absence, {bool isPlaying = false}) {
     final since = _absences.remove(absence);
-    final person = find(active.value?.id);
+    final person = active.value;
     if (since == null || person == null) {
       return false;
     }
@@ -326,14 +328,12 @@ class AccountStore {
     _store.removeAll('${account.id}/'),
   ]);
 
-  /// Whoever is watching starts over with another sign-in, and leaves without one.
+  /// Whoever is watching leaves without a sign-in.
   Future<void> _setAll(List<Account> accounts) {
     all.value = List.unmodifiable(accounts);
     final known = find(active.value?.id);
-    if (known?.token != active.value?.token) {
-      active.value = (known?.isSignedOut ?? true) ? null : known;
-      question.value = active.value == null ? null : question.value;
-    }
+    active.value = (known?.isSignedOut ?? true) ? null : known;
+    question.value = active.value == null ? null : question.value;
     final servers = {for (final account in accounts) account.serverId};
     _addresses.removeWhere((id, _) => !servers.contains(id));
     return _save();

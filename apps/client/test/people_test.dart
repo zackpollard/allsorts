@@ -379,6 +379,31 @@ void main() {
       await ctx.finish();
     });
 
+    for (final (pin, what) in [(null, 'set'), ('9999', 'changed')]) {
+      testWidgets('a PIN that was $what meanwhile is the one that lets in, and the music goes on', (tester) async {
+        final ctx = await pickUp(tester, pin: pin);
+        if (pin != null) {
+          await ctx.services.accounts.activate(ctx.services.accounts.active.value);
+          await ctx.settle();
+        }
+        await ctx.playSongs(3);
+        final session = ctx.session;
+        await ctx.services.accounts.update(
+          session.account,
+          (known) => known.copyWith(userName: 'Zoe', pin: () => '1234', isPinAlwaysAsked: true),
+        );
+
+        await putAway(ctx, lockedReturnLimit);
+        expect(find.text('PIN for Zoe'), findsOneWidget);
+        await _tapPin(ctx);
+
+        expect(find.byType(NowPlayingScreen), findsOneWidget);
+        expect(ctx.session, session);
+        expect(session.player.playback.state.value.phase, PlaybackPhase.playing);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('where everyone is always shown, somebody else can be chosen, and no page of the last one is seen', (
       tester,
     ) async {

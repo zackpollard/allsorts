@@ -693,6 +693,16 @@ void main() {
 
         expect(open(store).question.value, isNull, reason: 'now they were');
       });
+
+      test('a PIN that is new is the one that is asked for', () async {
+        final sut = open(await newStore());
+        await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234', isPinAlwaysAsked: true));
+        sut.leave(Absence.outOfSight);
+        now = now.add(locked);
+
+        expect(sut.comeBack(Absence.outOfSight), isTrue);
+        expect((sut.active.value?.pin, sut.question.value), ('1234', pin));
+      });
     });
 
     test('keeps the place of someone who signs in again, and clears the PIN they forgot', () async {

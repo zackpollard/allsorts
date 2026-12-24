@@ -118,7 +118,7 @@ Future<void> switchTo(BuildContext context, Account account) async {
 /// Anyone else can go back to where they were.
 Future<void> managePeople(BuildContext context) {
   final accounts = ServicesScope.of(context).accounts;
-  return accounts.find(accounts.active.value?.id)?.pin == null
+  return accounts.active.value?.pin == null
       ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen(), hasPerson: false))
       : accounts.activate(null);
 }

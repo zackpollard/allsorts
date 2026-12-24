@@ -56,10 +56,16 @@ class Running with WidgetsBindingObserver {
     }
     await loadStrings(services.readingOf(account));
     // Someone else may have been chosen meanwhile.
-    if (account != null && account == services.accounts.active.value) {
+    if (account != null && account == services.accounts.active.value && !_isHere(account)) {
       _enter();
     }
   }
+
+  /// Whether what goes on here is theirs already. Another name or PIN ends nothing, another sign-in does.
+  bool _isHere(Account account) => switch (session.value?.account) {
+    final Account here => here.id == account.id && here.token == account.token,
+    null => false,
+  };
 
   void _enter() {
     _stopReading?.call();
