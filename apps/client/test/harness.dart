@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:client/app.dart';
+import 'package:client/components/button_tiles.dart';
 import 'package:client/components/desk_text.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
@@ -14,6 +15,7 @@ import 'package:client/input/hands.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/running.dart';
 import 'package:client/scope.dart';
+import 'package:client/screens/title_sheet.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -987,8 +989,20 @@ class TestContext {
     await settle();
   }
 
-  /// What the open menu offers.
-  List<String> get choices => [for (final option in _menu.options) option.label];
+  /// What the open menu offers. On the sheet of a title, first what is at its foot, and then from the top down.
+  List<String> get choices {
+    final sheet = find.byType(TitleSheet);
+    if (sheet.evaluate().isEmpty) {
+      return [for (final option in _menu.options) option.label];
+    }
+
+    Iterable<T> all<T extends Widget>() => tester.widgetList(find.descendant(of: sheet, matching: find.byType(T)));
+    return [
+      for (final button in all<BroadButton>()) button.label,
+      for (final tile in all<ButtonTile>()) tile.label,
+      for (final row in all<OptionRow>()) row.option.label,
+    ];
+  }
 
   /// Pages can have a list of their own below it.
   OptionList<Object?> get _menu => tester.widget(find.byWidgetPredicate((widget) => widget is OptionList).last);

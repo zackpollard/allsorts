@@ -24,14 +24,32 @@ import 'play_item.dart';
 import 'remote/device_panel.dart';
 import 'requests/request_actions.dart';
 import 'subtitle_files.dart';
+import 'title_sheet.dart';
 
 class ItemAction {
-  const ItemAction({required this.label, required this.icon, required this.onSelect, this.detail});
+  const ItemAction({
+    required this.label,
+    required this.icon,
+    required this.onSelect,
+    this.detail,
+    this.word,
+    this.isOn = false,
+    this.isMain = false,
+  });
 
   final String label;
   final String? detail;
   final IconData icon;
   final FutureOr<void> Function() onSelect;
+
+  /// Says it as short as a button does, for what people do with a title all the time. See [TitleSheet].
+  final String? word;
+
+  /// Whether that is in force.
+  final bool isOn;
+
+  /// Whether it is the one thing that most people want.
+  final bool isMain;
 }
 
 /// What can be done with an item wherever it is shown, for when select is held down on it.
@@ -73,11 +91,13 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
       ItemAction(
         label: t(item.isStarted ? 'read_on' : 'read'),
         icon: AppIcons.book,
+        isMain: true,
         onSelect: () => openBook(context, item),
       ),
       if (item.isStarted)
         ItemAction(
           label: t('read_from_start'),
+          word: t('watch_from_start'),
           icon: AppIcons.replay,
           onSelect: () => openBook(context, item, isFromStart: true),
         ),
@@ -94,11 +114,23 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
     ItemAction(
       label: isResumable ? t('resume_now') : t('play'),
       icon: AppIcons.play,
+      isMain: true,
       onSelect: () => playItem(context, item),
     ),
-    if (isResumable) ItemAction(label: t('play_from_start'), icon: AppIcons.replay, onSelect: () => player.play(item)),
+    if (isResumable)
+      ItemAction(
+        label: t('play_from_start'),
+        word: t('watch_from_start'),
+        icon: AppIcons.replay,
+        onSelect: () => player.play(item),
+      ),
     if (item.isHolder)
-      ItemAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => shuffleItem(context, item)),
+      ItemAction(
+        label: t('shuffle'),
+        word: t('shuffle'),
+        icon: AppIcons.shuffle,
+        onSelect: () => shuffleItem(context, item),
+      ),
     ...queueActions(context, item),
     if (item.isMusic)
       ItemAction(
@@ -128,7 +160,9 @@ ItemAction playedAction(BuildContext context, BaseItemDto item) {
     label: item.isBook
         ? t(item.isPlayed ? 'mark_unfinished' : 'mark_finished')
         : t(item.isPlayed ? 'mark_unwatched' : 'mark_watched'),
+    word: t(item.isBook ? 'finished' : 'watched'),
     icon: item.isPlayed ? AppIcons.watched : AppIcons.check,
+    isOn: item.isPlayed,
     onSelect: () => attempt(context, () => library.setPlayed(item.id!, isPlayed: !item.isPlayed)),
   );
 }
@@ -138,7 +172,9 @@ ItemAction favoriteAction(BuildContext context, BaseItemDto item, {FutureOr<void
   final library = SessionScope.of(context).library;
   return ItemAction(
     label: t(item.isFavorite ? 'favorite_remove' : 'favorite_add'),
+    word: t('favorite'),
     icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+    isOn: item.isFavorite,
     onSelect: onSelect ?? () => attempt(context, () => library.setFavorite(item.id!, isFavorite: !item.isFavorite)),
   );
 }
@@ -339,16 +375,19 @@ Future<void> showItemMenu(
 
   final library = SessionScope.of(context).library;
   final known = itemActions(context, item, special: special, pageId: pageId);
+  // What asked may be gone by the time that more is known, such as a card in a list that has changed.
+  List<ItemAction> find(BaseItemDto item) =>
+      context.mounted ? itemActions(context, item, special: special, pageId: pageId) : known;
+  if (Room.of(context).isNarrow && item.id != pageId) {
+    final choice = await showTitleSheet(context, item, find: find);
+    return context.mounted ? _run(context, choice) : null;
+  }
+
   await showActionMenu(
     context,
     title: item.name ?? '',
     actions: known,
-    complete: item.id == pageId
-        ? null
-        : () async {
-            final full = await library.getItem(item.id!);
-            return context.mounted ? itemActions(context, full, special: special, pageId: pageId) : known;
-          },
+    complete: item.id == pageId ? null : () async => find(await library.getItem(item.id!)),
   );
 }
 
@@ -379,13 +418,16 @@ Future<void> showActionMenu(
     options: list(actions),
     update: complete == null ? null : update(complete),
   );
-  if (choice == null || !context.mounted) {
-    return;
+  if (context.mounted) {
+    await _run(context, choice?.value);
   }
+}
 
+Future<void> _run(BuildContext context, ItemAction? action) async {
+  final logger = ServicesScope.of(context).logger;
   try {
-    await choice.value.onSelect();
+    await action?.onSelect();
   } on Exception catch (error, stack) {
-    logger.error('${choice.value.label} failed', error, stack);
+    logger.error('${action!.label} failed', error, stack);
   }
 }

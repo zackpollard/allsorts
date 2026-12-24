@@ -24,10 +24,14 @@ class Section {
   }) : isFlowing = false;
 
   /// As high as what is in it. Only before those with a height of their own where the column is [SectionColumn.isLazy].
-  const Section.flowing({required this.builder, this.id, this.isAttached = false, this.canFocus = true})
-    : height = 0,
-      isFlowing = true,
-      isRow = false;
+  const Section.flowing({
+    required this.builder,
+    this.id,
+    this.isAttached = false,
+    this.isRow = false,
+    this.canFocus = true,
+  }) : height = 0,
+       isFlowing = true;
 
   /// Nothing when it [isFlowing].
   final double height;
@@ -61,6 +65,7 @@ class SectionColumn extends StatefulWidget {
     this.isAutofocused = true,
     this.peek = 0,
     this.isLazy = false,
+    this.isOpenEnded = false,
   });
 
   final List<Section> sections;
@@ -78,6 +83,9 @@ class SectionColumn extends StatefulWidget {
   /// Builds only the sections near the screen, for when there can be many. Those without a height of their own are always
   /// there.
   final bool isLazy;
+
+  /// Whether down at its end is left to whatever is around it.
+  final bool isOpenEnded;
 
   @override
   State<SectionColumn> createState() => _SectionColumnState();
@@ -275,10 +283,12 @@ class _SectionColumnState extends State<SectionColumn> {
       return false;
     }
 
-    if (target < widget.sections.length) {
-      _reveal(target);
-      _nodes[_id(target)]!.requestFocus();
+    if (target >= widget.sections.length) {
+      return !widget.isOpenEnded;
     }
+
+    _reveal(target);
+    _nodes[_id(target)]!.requestFocus();
     return true;
   }
 
