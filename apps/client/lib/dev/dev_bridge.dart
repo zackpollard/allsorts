@@ -19,6 +19,7 @@ import '../logger.dart';
 import '../scope.dart';
 import '../screens/open_item.dart';
 import 'app_launch.dart';
+import 'heard_keys.dart';
 import 'screen_reader.dart';
 import 'timing.dart';
 
@@ -56,6 +57,7 @@ class DevBridge {
   final ClientLogger _logger;
   final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   final _frames = <FrameTiming>[];
+  final _heard = HeardKeys();
 
   /// What the last command did on the screen, or else the start of the app.
   late Run _last;
@@ -66,6 +68,7 @@ class DevBridge {
     _last = opening;
     _logger.sink = (line) => unawaited(_post('/log', 'text/plain; charset=utf-8', utf8.encode(line)));
     SchedulerBinding.instance.addTimingsCallback(_onFrames);
+    HardwareKeyboard.instance.addHandler(_heard.onKey);
     _opening = _timeOpening(opening, launch);
     unawaited(_follow());
   }
@@ -136,6 +139,8 @@ class DevBridge {
         final frames = [..._frames];
         _frames.clear();
         return summarizeFrames(frames);
+      case 'heard':
+        return {'keys': _heard.take()};
       case 'texts':
         return {'texts': readTexts(rootBoundary.currentContext!)};
       case 'read':
