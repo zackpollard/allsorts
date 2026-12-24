@@ -100,7 +100,6 @@ void main() {
       ..hasTextInput = isAtDesk
       ..hasVolume = isAtDesk && !isPhone
       ..closesOnBack = !isAtDesk
-      ..followsMouse = isAtDesk
       ..fullScreen = isAtDesk && !isPhone ? FakeFullScreen() : null;
     thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     look.platform.atHand.value = isAtDesk ? onDesk : nothingInHand;

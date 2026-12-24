@@ -6,7 +6,7 @@ import '../components/desk_text.dart';
 import '../components/zoom_host.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
-import 'mouse.dart';
+import 'hands.dart';
 
 /// Does what someone chooses in the menus outside of the window, and says what can be chosen.
 class MenuHost extends StatefulWidget {
@@ -39,7 +39,7 @@ class _MenuHostState extends State<MenuHost> {
     MenuChoice.selectAll: SelectAllTextIntent(SelectionChangedCause.toolbar),
   };
 
-  late final Observable<Marked?>? _marked = Mouse.of(context)?.marked;
+  late final Observable<Marked?>? _marked = Hands.of(context)?.marked;
   late void Function() _stopChoosing;
   void Function()? _stopMarking;
   void Function()? _stopFollowing;

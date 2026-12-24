@@ -4,7 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../theme.dart';
 import 'desk_text.dart';
 import 'edit_menu.dart';
@@ -36,10 +36,10 @@ class _MarkableState extends State<Markable> {
   /// Otherwise a click on the text would take the keys away from the page.
   final _noFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
   final _region = GlobalKey<SelectableRegionState>();
-  late final Mouse? _mouse = Mouse.of(context);
+  late final Hands? _hands = Hands.of(context);
 
   /// What is in place of something broken may stand where nothing can open over it.
-  late final bool _isOn = _mouse != null && Overlay.maybeOf(context) != null;
+  late final bool _isOn = _hands != null && Overlay.maybeOf(context) != null;
   Marked? _marked;
 
   @override
@@ -69,14 +69,14 @@ class _MarkableState extends State<Markable> {
   void _keep(Marked? marked) {
     if (_marked != null) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
-      if (_mouse!.marked.value == _marked) {
-        _mouse.marked.value = null;
+      if (_hands!.marked.value == _marked) {
+        _hands.marked.value = null;
       }
     }
     _marked = marked;
     if (marked != null) {
       FocusManager.instance.addEarlyKeyEventHandler(_onKey);
-      _mouse!.marked.value = marked;
+      _hands!.marked.value = marked;
     }
   }
 

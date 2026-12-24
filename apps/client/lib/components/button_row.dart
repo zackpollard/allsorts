@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../i18n.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
@@ -269,7 +269,7 @@ class _ButtonRowState extends State<ButtonRow> {
   @override
   Widget build(BuildContext context) {
     final pinned = min(widget.pinned, widget.actions.length);
-    final hasMouse = Mouse.of(context) != null;
+    final hasMouse = Hands.of(context) != null;
     return RemoteArea(
       focusNode: widget.focusNode,
       isAutofocused: widget.isAutofocused,

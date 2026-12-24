@@ -17,7 +17,7 @@ import '../components/while_in_front.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -301,9 +301,9 @@ class _TabsState extends State<_Tabs> {
   }
 
   void _onBack() {
-    // With the mouse nobody goes to the bar for another page.
-    final isPointing = Mouse.of(context)?.isShown.value ?? false;
-    if (!_navigation.hasFocus && !isPointing) {
+    // With the mouse or a finger nobody goes to the bar for another page.
+    final hasKeys = (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
+    if (!_navigation.hasFocus && hasKeys) {
       _navigation.requestFocus();
     } else if (_index != _homeIndex) {
       _open(_homeIndex);

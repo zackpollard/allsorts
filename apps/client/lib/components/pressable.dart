@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import 'desk_text.dart';
 import 'finger_hold.dart';
 
@@ -59,8 +59,8 @@ class Pressable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mouse = Mouse.of(context);
-    if (mouse == null) {
+    final hands = Hands.of(context);
+    if (hands == null) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onPress == null
@@ -75,7 +75,7 @@ class Pressable extends StatelessWidget {
 
     return MouseRegion(
       cursor: onPress == null ? MouseCursor.defer : SystemMouseCursors.click,
-      onEnter: (_) => mouse.isScrolling ? _point(context) : null,
+      onEnter: (_) => hands.isScrolling ? _point(context) : null,
       onHover: (event) => event.delta == Offset.zero ? null : _point(context),
       child: FingerHold(
         onHold: onHold == null ? null : () => _hold(context),

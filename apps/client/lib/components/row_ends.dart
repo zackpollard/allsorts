@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../icons.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../theme.dart';
 
 /// Arrows at the ends of a row that is longer than the screen. The mouse has to be over it, unless they are [isLasting].
@@ -121,7 +121,7 @@ class _RowEndsState extends State<RowEnds> {
 
   @override
   Widget build(BuildContext context) {
-    if (Mouse.of(context) == null) {
+    if (Hands.of(context) == null) {
       return widget.child;
     }
 

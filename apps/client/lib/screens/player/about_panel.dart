@@ -12,7 +12,7 @@ import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 import '../details/related_sections.dart';
@@ -48,7 +48,7 @@ class _AboutTitleState extends State<_AboutTitle> {
   static const _none = -1;
 
   late final List<Credit> _credits = [...widget.item.castAndCrew, ...widget.item.guestStars];
-  late final _scroll = ListScroll(onHand: Mouse.follow(context, _stayInSight));
+  late final _scroll = ListScroll(onHand: Hands.follow(context, _stayInSight));
   final _text = GlobalKey();
   int _index = _none;
 

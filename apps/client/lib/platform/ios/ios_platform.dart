@@ -111,9 +111,6 @@ class IosPlatform implements ClientPlatform {
   bool get needsScreensaver => false;
 
   @override
-  bool get followsMouse => true;
-
-  @override
   Observable<AtHand> get atHand => _surroundings.atHand;
 
   @override

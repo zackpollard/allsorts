@@ -16,8 +16,8 @@ import 'constants.dart';
 import 'dev/timing.dart';
 import 'i18n.dart';
 import 'input/front_screen.dart';
+import 'input/hands.dart';
 import 'input/menus.dart';
-import 'input/mouse.dart';
 import 'input/scrolling.dart';
 import 'input/shortcuts.dart';
 import 'platform/platform.dart';
@@ -144,8 +144,8 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                         child: ScreensaverHost(
                           session: session,
                           // Inside, because what ends the screensaver does nothing else.
-                          child: MouseHost(
-                            mouse: _services.mouse,
+                          child: HandsHost(
+                            hands: _services.hands,
                             child: ShortcutHost(
                               services: _services,
                               session: session,
@@ -193,7 +193,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         key: _navigator,
         observers: [
           if (devBridgeUrl.isNotEmpty) PageObserver(),
-          if (_services.mouse case final Mouse mouse) MousePages(mouse),
+          if (_services.hands case final Hands hands) HandsOnPages(hands),
         ],
         onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
       ),

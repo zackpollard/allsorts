@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import 'edges.dart';
@@ -64,7 +64,7 @@ class _SectionColumnState extends State<SectionColumn> {
   /// Enough to have the next section ready before the remote gets there.
   static const _readyAhead = ScrollCacheExtent.pixels(450);
 
-  late final _scroll = ListScroll(onHand: Mouse.follow(context, _stayInSight));
+  late final _scroll = ListScroll(onHand: Hands.follow(context, _stayInSight));
 
   /// Rows that were scrolled away remember their place here, for as long as this column is there.
   final _places = PageStorageBucket();

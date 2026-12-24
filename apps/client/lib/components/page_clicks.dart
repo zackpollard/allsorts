@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/front_screen.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/wheel.dart';
 import 'finger_hold.dart';
@@ -50,9 +50,9 @@ class _PageClicksState extends State<PageClicks> {
     super.dispose();
   }
 
-  void _onMove(Mouse mouse) {
+  void _onMove(Hands hands) {
     _rest?.cancel();
-    _rest = Timer(controlsTimeout, () => widget.isBusy ? _onMove(mouse) : mouse.hide());
+    _rest = Timer(controlsTimeout, () => widget.isBusy ? _onMove(hands) : hands.hideMouse());
   }
 
   void _onClick(TapUpDetails click) {
@@ -73,14 +73,14 @@ class _PageClicksState extends State<PageClicks> {
 
   @override
   Widget build(BuildContext context) {
-    final mouse = Mouse.of(context);
-    if (mouse == null) {
+    final hands = Hands.of(context);
+    if (hands == null) {
       return widget.child;
     }
 
     return Listener(
-      onPointerHover: (_) => _onMove(mouse),
-      onPointerDown: (_) => _onMove(mouse),
+      onPointerHover: (_) => _onMove(hands),
+      onPointerDown: (_) => _onMove(hands),
       child: WheelSteps(
         onStep: widget.onTurn,
         child: FingerHold(

@@ -14,8 +14,8 @@ class TestMouse {
 
   WidgetTester get _tester => ctx.tester;
 
-  /// The one a computer has, which would be null on a TV.
-  bool get isShown => ctx.services.mouse!.isShown.value;
+  /// Would fail on a TV, which has none.
+  bool get isShown => ctx.services.hands!.hasMouse;
 
   Offset get place => _pointer.location!;
 

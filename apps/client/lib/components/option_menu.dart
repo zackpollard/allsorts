@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../icons.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
@@ -141,7 +141,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   late final _scroll = HighlightScroll(
     _offsetIn,
     extentOf: () => _rowHeight,
-    onHand: Mouse.follow(context, _stayInSight),
+    onHand: Hands.follow(context, _stayInSight),
   );
   bool _hasFocus = false;
   bool _hasMoved = false;

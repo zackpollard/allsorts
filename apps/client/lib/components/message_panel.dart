@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'markable.dart';
@@ -59,6 +59,6 @@ class MessagePanel extends StatelessWidget {
         child: Text(action, style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.text)),
       ),
     );
-    return Mouse.of(context) == null ? button : Pressable(onPress: () => _select(context), child: button);
+    return Hands.of(context) == null ? button : Pressable(onPress: () => _select(context), child: button);
   }
 }

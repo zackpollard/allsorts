@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import 'edges.dart';
@@ -92,7 +92,7 @@ class _CardRowState extends State<CardRow> {
   /// Whether the remote was ever here. Until then the row stays at its start.
   bool _isUsed = false;
 
-  HighlightScroll _newScroll() => HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
+  HighlightScroll _newScroll() => HighlightScroll(_offsetIn, onHand: Hands.follow(context, _stayInSight));
 
   int _clamp(int index) => index.clamp(0, widget.count == 0 ? 0 : widget.count - 1);
 

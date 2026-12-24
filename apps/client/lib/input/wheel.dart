@@ -2,7 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
-import 'mouse.dart';
+import 'hands.dart';
 
 /// Turns the wheel for something that goes step by step, instead of a list that scrolls.
 class WheelSteps extends StatefulWidget {
@@ -37,7 +37,7 @@ class _WheelStepsState extends State<WheelSteps> {
   }
 
   @override
-  Widget build(BuildContext context) => Mouse.of(context) == null
+  Widget build(BuildContext context) => Hands.of(context) == null
       ? widget.child
       : Listener(
           onPointerSignal: _onSignal,

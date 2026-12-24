@@ -90,7 +90,7 @@ void main() {
 
     testWidgets('has them the other way round where people read from the right', (tester) async {
       final ctx = TestContext(tester, const {});
-      ctx.platform.followsMouse = true;
+      ctx.platform.isNear = true;
       await tester.pumpWidget(
         ServicesScope(
           services: ctx.services,

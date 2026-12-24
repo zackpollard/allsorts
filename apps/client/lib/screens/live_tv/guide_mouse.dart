@@ -7,7 +7,7 @@ import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../icons.dart';
 import '../../input/front_screen.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../theme.dart';
 
 /// Something that moves the guide freely, and lets go of it: the mouse with its button down, or two fingers.
@@ -152,7 +152,7 @@ class _GuideHandState extends State<GuideHand> {
 
   @override
   Widget build(BuildContext context) {
-    if (Mouse.of(context) == null) {
+    if (Hands.of(context) == null) {
       // Across the room, the pointer of a remote only presses.
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -259,7 +259,7 @@ class _GuideWheelState extends State<GuideWheel> {
   }
 
   @override
-  Widget build(BuildContext context) => Mouse.of(context) == null
+  Widget build(BuildContext context) => Hands.of(context) == null
       ? widget.child
       : Listener(
           onPointerSignal: _onSignal,

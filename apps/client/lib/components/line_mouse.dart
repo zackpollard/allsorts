@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../theme.dart';
 
 /// Where on a line a mouse is, from 0 to 1. A hand cannot tell apart what is nearer than [reach].
@@ -49,7 +49,7 @@ class _LineMouseState extends State<LineMouse> {
 
   final _hint = OverlayPortalController();
   final _spot = ValueNotifier<LineSpot?>(null);
-  Mouse? _mouse;
+  Hands? _hands;
   void Function()? _stop;
 
   /// The one that is down.
@@ -59,9 +59,9 @@ class _LineMouseState extends State<LineMouse> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_mouse == null) {
-      _mouse = Mouse.of(context);
-      _stop = _mouse?.isShown.listen((isShown) => isShown || _held != null ? null : _point(null));
+    if (_hands == null) {
+      _hands = Hands.of(context);
+      _stop = _hands?.inUse.listen((hand) => hand == Hand.mouse || _held != null ? null : _point(null));
     }
   }
 
@@ -149,7 +149,7 @@ class _LineMouseState extends State<LineMouse> {
 
   @override
   Widget build(BuildContext context) {
-    if (_mouse == null) {
+    if (_hands == null) {
       // Across the room, the pointer of a remote only presses.
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -167,7 +167,7 @@ class _LineMouseState extends State<LineMouse> {
       onEnter: (event) {
         _isOver = true;
         // It can also come under a pointer that nobody sees.
-        if (_mouse!.isShown.value && _held == null) {
+        if (_hands!.hasMouse && _held == null) {
           _point(_spotAt(event.localPosition));
         }
       },

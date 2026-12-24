@@ -109,9 +109,6 @@ class AndroidPlatform implements ClientPlatform {
   bool get needsScreensaver => _hand == null;
 
   @override
-  bool get followsMouse => _hand != null;
-
-  @override
   late final Observable<AtHand> atHand =
       _hand?.surroundings.atHand ?? Observable(const (touch: false, pointer: false, keyboard: false));
 

@@ -9,7 +9,7 @@ import '../constants.dart';
 import '../dev/timing.dart';
 import '../i18n.dart';
 import '../icons.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import 'button_row.dart';
 import 'edges.dart';
@@ -84,7 +84,7 @@ class ItemGridState extends State<ItemGrid> {
   late final _scroll = HighlightScroll(
     (_) => _index ~/ _columns * _rowExtent,
     extentOf: () => _rowExtent,
-    onHand: Mouse.follow(context, _stayInSight),
+    onHand: Hands.follow(context, _stayInSight),
   );
   late void Function() _stop;
   Key _listKey = UniqueKey();

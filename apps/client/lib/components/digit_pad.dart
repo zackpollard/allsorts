@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
 import '../icons.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../theme.dart';
 import 'observe.dart';
 import 'pressable.dart';
@@ -80,7 +80,7 @@ class _PadKeyState extends State<_PadKey> {
 
   @override
   Widget build(BuildContext context) =>
-      Observe(Mouse.of(context)!.isShown, builder: (_, isShown) => _build(isLit: _isPointed && isShown));
+      Observe(Hands.of(context)!.inUse, builder: (_, hand) => _build(isLit: _isPointed && hand == Hand.mouse));
 
   Widget _build({required bool isLit}) {
     final color = isLit ? Palette.onFocus : Palette.text;

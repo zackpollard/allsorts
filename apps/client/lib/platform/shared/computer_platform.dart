@@ -61,9 +61,6 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get needsScreensaver => fullScreen.isOn.value;
 
   @override
-  bool get followsMouse => true;
-
-  @override
   final Observable<AtHand> atHand = Observable(const (touch: false, pointer: true, keyboard: true));
 
   @override

@@ -21,7 +21,7 @@ import '../../dev/timing.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
@@ -63,7 +63,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late final Guide _guide = _session.guide;
   late final GuideCursor _cursor = GuideCursor(guide: _guide, now: _liveTv.now);
   late final ClientPlatform _platform = ServicesScope.of(context).platform;
-  late final bool _hasMouse = Mouse.of(context) != null;
+  late final bool _hasMouse = Hands.of(context) != null;
   late final AnimationController _motion;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
   late final List<void Function()> _stops;

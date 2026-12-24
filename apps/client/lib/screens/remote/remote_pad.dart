@@ -8,7 +8,7 @@ import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -121,7 +121,7 @@ class _RemotePadState extends State<_RemotePad> {
       ),
       child: Icon(icon, size: 40, color: isPressed ? Palette.onFocus : Palette.text),
     );
-    return Mouse.of(context) == null
+    return Hands.of(context) == null
         ? key
         : Pressable(onPress: () => unawaited(_send(button)), onHold: _goBackThere, child: key);
   }

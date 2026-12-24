@@ -16,7 +16,7 @@ import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -58,7 +58,7 @@ class _PhotoGridState extends State<PhotoGrid> {
   /// Keeps one row in view above the highlighted one.
   late final _scroll = HighlightScroll(
     (_) => (_index ~/ _columns - 1) * _rowExtent,
-    onHand: Mouse.follow(context, _stayInSight),
+    onHand: Hands.follow(context, _stayInSight),
   );
 
   /// The photo that the mouse brought the highlight to. The grid stays where it is for that.

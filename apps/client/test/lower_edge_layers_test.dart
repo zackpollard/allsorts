@@ -247,7 +247,6 @@ void main() {
       final (ctx, _) = await open(tester);
       await ctx.press([down, down]);
       expect(isOnPage(), isFalse);
-      ctx.services.mouse?.hide();
 
       await ctx.back();
       expect((isOnPage(), strip.evaluate().length), (false, 1));

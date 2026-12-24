@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'edges.dart';
@@ -55,7 +55,7 @@ class RowList extends StatefulWidget {
 }
 
 class _RowListState extends State<RowList> {
-  late final _scroll = HighlightScroll(_offsetIn, extentOf: () => _extent, onHand: Mouse.follow(context, _stayInSight));
+  late final _scroll = HighlightScroll(_offsetIn, extentOf: () => _extent, onHand: Hands.follow(context, _stayInSight));
   bool _hasFocus = false;
   late Room _room;
   late double _growth;

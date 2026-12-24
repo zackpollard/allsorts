@@ -8,7 +8,7 @@ import 'components/toasts.dart';
 import 'constants.dart';
 import 'i18n.dart';
 import 'icons.dart';
-import 'input/mouse.dart';
+import 'input/hands.dart';
 import 'platform/platform.dart';
 import 'platform/screen_keeper.dart';
 
@@ -95,7 +95,7 @@ class Services {
   );
   final playerTurns = PlayerTurns();
   late final screen = ScreenKeeper(platform);
-  late final Mouse? mouse = platform.followsMouse ? Mouse() : null;
+  late final Hands? hands = platform.isNear ? Hands(platform.atHand.value) : null;
   final openStreams = OpenStreams();
   final _checking = <String>{};
 

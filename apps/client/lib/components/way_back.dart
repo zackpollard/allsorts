@@ -7,7 +7,7 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/back.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'edges.dart';
@@ -64,8 +64,8 @@ class _BesideState extends State<_Beside> {
   );
 }
 
-/// Keeps Back for something on the page that the keys have to leave first. Someone with the mouse in their hand never
-/// went there, so for them Back leaves the page.
+/// Keeps Back for something on the page that the keys have to leave first. Someone with the mouse or with fingers
+/// never went there, so for them Back leaves the page.
 class BackForKeys extends StatelessWidget {
   const BackForKeys({super.key, required this.isKept, this.isBegun = false, required this.onBack, required this.child});
 
@@ -77,10 +77,10 @@ class BackForKeys extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => switch (Mouse.of(context)) {
-    final Mouse mouse => Observe(
-      mouse.isShown,
-      builder: (context, isShown) => _keep(isKept: isBegun || isKept && !isShown),
+  Widget build(BuildContext context) => switch (Hands.of(context)) {
+    final Hands hands => Observe(
+      hands.inUse,
+      builder: (context, hand) => _keep(isKept: isBegun || isKept && hand == Hand.keys),
     ),
     null => _keep(isKept: isBegun || isKept),
   };
@@ -121,7 +121,7 @@ class _WithWayBackState extends State<WithWayBack> {
 
   @override
   Widget build(BuildContext context) {
-    final Services(:platform, :mouse) = ServicesScope.of(context);
+    final Services(:platform, :hands) = ServicesScope.of(context);
     if (!platform.isNear || !ModalRoute.canPopOf(context)!) {
       return widget.child;
     }
@@ -152,10 +152,10 @@ class _WithWayBackState extends State<WithWayBack> {
             PositionedDirectional(
               top: top + edges.top,
               start: start + edges.start,
-              child: switch (mouse) {
-                final Mouse mouse when widget.isPassing => Observe(
-                  mouse.isShown,
-                  builder: (context, isShown) => isShown ? arrow : const SizedBox.shrink(),
+              child: switch (hands) {
+                final Hands hands when widget.isPassing => Observe(
+                  hands.inUse,
+                  builder: (context, hand) => hand == Hand.keys ? const SizedBox.shrink() : arrow,
                 ),
                 _ => arrow,
               },

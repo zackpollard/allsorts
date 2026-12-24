@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../theme.dart';
 import 'pressable.dart';
 

@@ -1,0 +1,194 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../components/observe.dart';
+import '../platform/platform.dart';
+import '../scope.dart';
+import 'back.dart';
+import 'scrolling.dart';
+import 'shortcuts.dart';
+
+/// Whatever is no mouse and no touchpad. Some helpers for people who cannot touch the screen do not say what they are.
+const fingers = {
+  PointerDeviceKind.touch,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.unknown,
+};
+
+/// What someone uses the app with.
+enum Hand { keys, mouse, finger }
+
+/// What people do an arm away from the screen besides pressing keys, for everything there that goes along with it.
+class Hands {
+  Hands(AtHand atHand)
+    : inUse = Observable(switch (atHand) {
+        (touch: true, pointer: _, keyboard: _) => Hand.finger,
+        (touch: false, pointer: true, keyboard: _) => Hand.mouse,
+        _ => Hand.keys,
+      });
+
+  /// Goes by the last press, because someone can have a keyboard, a mouse and fingers at once. Until the first one, by
+  /// what there is. The pointer of a mouse is on the screen for as long as that is in use.
+  final Observable<Hand> inUse;
+
+  /// Each time the mouse is moved, turned or pressed, and each time a finger comes down.
+  final uses = StreamController<void>.broadcast(sync: true);
+
+  /// Whether the last thing that happened was that the mouse scrolled. Then it points at what comes under it, and
+  /// otherwise only at what it is moved to: a page that opens there has a highlight of its own.
+  bool get isScrolling => _isScrolling;
+  bool _isScrolling = false;
+
+  /// What someone marked on the page. There is one place at most.
+  final marked = Observable<Marked?>(null);
+
+  /// Null across the room, where there are only keys. See [ClientPlatform.isNear].
+  static Hands? of(BuildContext context) => ServicesScope.maybeOf(context)?.hands;
+
+  /// What a highlight does after its list was scrolled by hand, see [ListScroll.onHand]. Nothing where that cannot be.
+  static VoidCallback? follow(BuildContext context, VoidCallback onHand) => of(context) == null ? null : onHand;
+
+  bool get hasMouse => inUse.value == Hand.mouse;
+
+  bool get hasFinger => inUse.value == Hand.finger;
+
+  void useMouse({bool isScrolling = false}) {
+    _isScrolling = isScrolling;
+    inUse.value = Hand.mouse;
+    uses.add(null);
+  }
+
+  void useFinger() {
+    endScroll();
+    inUse.value = Hand.finger;
+    uses.add(null);
+  }
+
+  void useKeys() {
+    endScroll();
+    inUse.value = Hand.keys;
+  }
+
+  /// Takes the pointer off the screen. The mouse brings it back.
+  void hideMouse() => hasMouse ? useKeys() : null;
+
+  void endScroll() => _isScrolling = false;
+}
+
+/// Text that is marked, and can be copied.
+class Marked {
+  const Marked(this.text, {required this.clear});
+
+  final String text;
+  final VoidCallback clear;
+
+  void copy() => unawaited(Clipboard.setData(ClipboardData(text: text)));
+}
+
+/// Sees every page come and go. What was scrolled or marked is then not in front any more.
+class HandsOnPages extends NavigatorObserver {
+  HandsOnPages(this._hands);
+
+  final Hands _hands;
+
+  @override
+  void didChangeTop(Route<Object?> top, Route<Object?>? previous) {
+    _hands.endScroll();
+    _hands.marked.value?.clear();
+  }
+}
+
+/// Notes what someone uses anywhere on the screen, and hides the pointer of the mouse. Its button for going back works
+/// everywhere.
+class HandsHost extends StatefulWidget {
+  const HandsHost({super.key, required this.hands, required this.child});
+
+  /// See [Hands.of].
+  final Hands? hands;
+  final Widget child;
+
+  @override
+  State<HandsHost> createState() => _HandsHostState();
+}
+
+class _HandsHostState extends State<HandsHost> {
+  /// These leave the pointer where it is: the mouse can go back too, and Shift does nothing by itself.
+  static final _others = {LogicalKeyboardKey.escape, LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.shiftRight};
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.hands != null) {
+      HardwareKeyboard.instance.addHandler(_onKey);
+    }
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  bool _onKey(KeyEvent event) {
+    final hands = widget.hands!;
+    if (event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
+      hands.useKeys();
+    } else if (event is KeyDownEvent) {
+      hands.endScroll();
+    }
+    return false;
+  }
+
+  void _onDown(PointerDownEvent event) {
+    if (fingers.contains(event.kind)) {
+      return widget.hands!.useFinger();
+    }
+
+    widget.hands!.useMouse();
+    if (event.buttons & kBackMouseButton != 0) {
+      goBack();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hands = widget.hands;
+    if (hands == null) {
+      return widget.child;
+    }
+
+    return Listener(
+      onPointerDown: _onDown,
+      onPointerMove: (event) => fingers.contains(event.kind) ? null : hands.useMouse(),
+      // Some desktops say that it moved when only the window did. A pen hovers too.
+      onPointerHover: (event) => event.delta == Offset.zero || fingers.contains(event.kind) ? null : hands.useMouse(),
+      onPointerSignal: (event) {
+        hands.useMouse(isScrolling: true);
+        scrollListInUse(event);
+      },
+      onPointerPanZoomUpdate: (_) => hands.useMouse(isScrolling: true),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          // In front of everything else that has a pointer of its own.
+          Positioned.fill(
+            child: Observe(
+              hands.inUse,
+              builder: (context, hand) => MouseRegion(
+                cursor: hand == Hand.keys ? SystemMouseCursors.none : MouseCursor.defer,
+                opaque: false,
+                hitTestBehavior: HitTestBehavior.translucent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

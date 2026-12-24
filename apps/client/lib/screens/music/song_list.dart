@@ -22,7 +22,7 @@ import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -105,7 +105,7 @@ class _SongListState extends State<SongList> {
   late final _scroll = HighlightScroll(
     _offsetIn,
     extentOf: () => _rowHeight,
-    onHand: Mouse.follow(context, _stayInSight),
+    onHand: Hands.follow(context, _stayInSight),
   );
   final _ownHighlight = ValueNotifier(0);
   final _hasFocus = ValueNotifier(false);

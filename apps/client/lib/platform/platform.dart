@@ -148,9 +148,6 @@ abstract interface class ClientPlatform {
   /// Whether the screen is the app's to protect. Read each time, because that changes with a window.
   bool get needsScreensaver;
 
-  /// Whether the highlight goes along with a mouse, and its other buttons do something.
-  bool get followsMouse;
-
   /// What there is of it at the moment. That changes when a keyboard is connected or a mouse is switched off.
   Observable<AtHand> get atHand;
 

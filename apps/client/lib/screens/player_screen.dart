@@ -16,7 +16,7 @@ import '../components/volume.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
-import '../input/mouse.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../input/wheel.dart';
@@ -58,7 +58,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Session _session = SessionScope.of(context);
   late final QueuePlayer _player = _session.player;
   late final Playback _playback = _player.playback;
-  late final Mouse? _mouse = _services.mouse;
+  late final Hands? _hands = _services.hands;
   late final bool _hasVolume = _services.platform.hasVolume;
   late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
   late final PlayerMenu _menu = PlayerMenu(
@@ -185,11 +185,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
-      if (_mouse case final Mouse mouse) mouse.uses.stream.listen((_) => _onMouse()).cancel,
+      if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onMouse()).cancel,
     ];
     _notices = _playback.notices.listen(_onNotice);
     // A key that leads there has hidden the pointer before.
-    _buttons.addListener(() => _isPointed = _buttons.hasFocus && (_mouse?.isShown.value ?? false));
+    _buttons.addListener(() => _isPointed = _buttons.hasFocus && (_hands?.hasMouse ?? false));
     HardwareKeyboard.instance.addHandler(_onAnyKey);
     _hideSoon();
     _settleFocus();
@@ -384,7 +384,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _hideControls() {
     _hasControls = false;
     _isOfferChosen = false;
-    _mouse?.hide();
+    _hands?.hideMouse();
     _refresh();
   }
 
@@ -541,7 +541,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               // Nothing may be painted under this: the video is behind the app.
               _services.platform.buildVideo(context),
-              if (_mouse != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
+              if (_hands != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
               if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
               if (_hasInfo && _isReady && !_isCovered)
                 PlaybackInfo(playback: _playback, hasControls: _hasControls)

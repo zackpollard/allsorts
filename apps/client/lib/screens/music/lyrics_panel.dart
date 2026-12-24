@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/pressable.dart';
 import '../../constants.dart';
-import '../../input/mouse.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -96,7 +96,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
   static const _readStep = 0.4;
 
   late final _clock = LyricsClock(playback: widget.player.playback, lyrics: widget.lyrics);
-  late final _scroll = ListScroll(onHand: Mouse.follow(context, _onHand));
+  late final _scroll = ListScroll(onHand: Hands.follow(context, _onHand));
   Timer? _return;
 
   /// What [_tops] were measured for. 0 when that has to be done again.

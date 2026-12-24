@@ -470,9 +470,6 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool closesOnBack = true;
 
   @override
-  bool followsMouse = false;
-
-  @override
   final Observable<AtHand> atHand = Observable(nothingInHand);
 
   @override
@@ -762,7 +759,6 @@ class TestContext {
       ..hasTextInput = near != null
       ..hasVolume = window != null
       ..closesOnBack = near == null
-      ..followsMouse = near != null
       ..use = phone == null ? DeviceUse.shared : DeviceUse.carried
       ..fullScreen = window == null ? null : FakeFullScreen();
     thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;

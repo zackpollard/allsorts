@@ -138,7 +138,7 @@ void main() {
     await hand.release();
 
     expect(tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels, greaterThan(300));
-    expect(ctx.services.mouse!.marked.value, isNull);
+    expect(ctx.services.hands!.marked.value, isNull);
     await ctx.finish();
   });
 
@@ -147,12 +147,12 @@ void main() {
     final mouse = TestMouse(ctx);
     await mouse.moveTo(tester.getTopLeft(find.text('Story')) + const Offset(3, 10));
     await mouse.press(times: 2);
-    expect(ctx.services.mouse!.marked.value?.text, 'Story');
+    expect(ctx.services.hands!.marked.value?.text, 'Story');
 
     await mouse.moveTo(const Offset(20, 700));
     await mouse.press();
 
-    expect(ctx.services.mouse!.marked.value, isNull);
+    expect(ctx.services.hands!.marked.value, isNull);
     await ctx.finish();
   });
 
@@ -165,11 +165,11 @@ void main() {
     final mouse = TestMouse(ctx);
     await mouse.pointAt(find.text('Really?'));
     await mouse.press(times: 2);
-    expect(ctx.services.mouse!.marked.value?.text, startsWith('Really'));
+    expect(ctx.services.hands!.marked.value?.text, startsWith('Really'));
 
     await ctx.press([enterKey]);
     expect(find.text('Really?'), findsNothing);
-    expect(ctx.services.mouse!.marked.value, isNull);
+    expect(ctx.services.hands!.marked.value, isNull);
     await _copy(ctx);
 
     expect(readClipboard(), 'before');

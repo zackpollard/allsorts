@@ -119,9 +119,6 @@ class TizenPlatform implements ClientPlatform {
 
   /// From a mouse, or a remote that points, a TV gets clicks and the wheel. It always worked like that here.
   @override
-  bool get followsMouse => false;
-
-  @override
   final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
 
   @override
