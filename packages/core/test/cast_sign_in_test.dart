@@ -25,10 +25,7 @@ class _Context {
     server.answers.addAll({
       'POST /QuickConnect/Initiate': () => {'Code': 'code-${++_made}', 'Secret': 'secret-$_made'},
       'POST /QuickConnect/Authorize': true,
-      'POST /Users/AuthenticateWithQuickConnect': () => {
-        'AccessToken': 'cast-token-$_made',
-        'User': {'Id': userId},
-      },
+      'POST /Users/AuthenticateWithQuickConnect': _take,
       'POST /Sessions/Logout': 204,
     });
   }
@@ -44,6 +41,17 @@ class _Context {
     store: store,
     logger: logger,
   );
+
+  Object? _take(ApiRequest request) => {
+    'AccessToken': (request.body! as Map<String, Object?>)['Secret'].toString().replaceFirst('secret', 'cast-token'),
+    'User': {'Id': account.userId},
+  };
+
+  /// The server hears that a device may come in, or that it asks for its token, and nobody hears its answer.
+  void lose(String path) => server.answers['POST $path'] = _gone;
+
+  void answerAgain() =>
+      server.answers.addAll({'POST /QuickConnect/Authorize': true, 'POST /Users/AuthenticateWithQuickConnect': _take});
 
   String? get kept => store.values['${account.id}/cast'];
 
@@ -163,6 +171,67 @@ void main() {
 
       await ctx.sut.end();
       expect((ctx.ended, ctx.kept), ('old-token old-token', null));
+    });
+
+    group('after a failure', () {
+      Future<_Context> failToRenew(String path, {String? own = 'old-token'}) async {
+        final ctx = newContext(own: own)..lose(path);
+        await expectLater(ctx.sut.renew(name: 'Den'), throwsA(same(_gone)));
+        return ctx;
+      }
+
+      for (final path in ['/QuickConnect/Authorize', '/Users/AuthenticateWithQuickConnect']) {
+        test('also ends one that the server made when the answer of $path was lost', () async {
+          final ctx = await failToRenew(path);
+          ctx.answerAgain();
+
+          await ctx.sut.end();
+
+          expect((ctx.ended, ctx.kept, ctx.sut.token), ('cast-token-1', null, 't1'));
+        });
+      }
+
+      test('ends the last one when the server made none', () async {
+        final ctx = await failToRenew('/QuickConnect/Authorize');
+        ctx.server.answers['POST /Users/AuthenticateWithQuickConnect'] = 404;
+
+        await ctx.sut.end();
+
+        expect((ctx.ended, ctx.kept), ('old-token', null));
+      });
+
+      test('ends nothing when there was none before either', () async {
+        final ctx = await failToRenew('/QuickConnect/Authorize', own: null);
+        ctx.server.answers['POST /Users/AuthenticateWithQuickConnect'] = 404;
+
+        await ctx.sut.end();
+        await ctx.sut.end();
+
+        expect((ctx.ended, ctx.kept), ('', null));
+        expect(ctx.server.to('/Users/AuthenticateWithQuickConnect'), hasLength(1));
+      });
+
+      test('looks for it another time while the server cannot be reached', () async {
+        final ctx = await failToRenew('/Users/AuthenticateWithQuickConnect');
+
+        await ctx.sut.end();
+        expect((ctx.ended, ctx.kept), ('', 'old-token'));
+
+        ctx.answerAgain();
+        await ctx.sut.end();
+        expect((ctx.ended, ctx.kept), ('cast-token-1', null));
+      });
+
+      test('ends only the one that was made after it', () async {
+        final ctx = await failToRenew('/QuickConnect/Authorize');
+        ctx.answerAgain();
+        await ctx.sut.renew(name: 'Den');
+
+        await ctx.sut.end();
+        await ctx.sut.end();
+
+        expect((ctx.ended, ctx.kept), ('cast-token-2', null));
+      });
     });
 
     test('also ends one that was still being made', () async {

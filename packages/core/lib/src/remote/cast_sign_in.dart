@@ -29,6 +29,10 @@ class CastSignIn {
 
   /// Known from the start, because the server still has to hear of it when the store has forgotten the person.
   String? _own;
+
+  /// Asks once more for the token of a new one, when the server may have made it without us hearing of that. It has ended
+  /// [_own] then. The server gives such an answer for some minutes.
+  Future<String?> Function()? _askAgain;
   Future<void> _last = Future.value();
 
   /// Below the name of the person, so it goes when they do.
@@ -63,10 +67,17 @@ class CastSignIn {
       return _refuse(error);
     }
 
-    try {
-      await _client.authentication.authorizeQuickConnect(code: pending.code);
+    Future<String?> ask() async {
       final result = await device.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: pending.secret));
       return result.accessToken;
+    }
+
+    try {
+      await _client.authentication.authorizeQuickConnect(code: pending.code);
+      return await ask();
+    } on ServerUnreachable {
+      _askAgain = ask;
+      rethrow;
     } on RequestRejected catch (error) {
       if (error.isUnauthorized) {
         // The server has ended the sign-in of the person, so that is of no use to the device either.
@@ -83,13 +94,14 @@ class CastSignIn {
   }
 
   Future<void> _end() async {
-    final own = _own;
-    if (own == null) {
+    if (_own == null && _askAgain == null) {
       return;
     }
 
     try {
-      await _client.withToken(own).session.reportSessionEnded();
+      if (await _findNewest() case final newest?) {
+        await _client.withToken(newest).session.reportSessionEnded();
+      }
     } on RequestRejected catch (error) {
       _logger.debug('The sign-in of the Chromecast had ended already: $error');
     } on ServerUnreachable catch (error) {
@@ -99,8 +111,18 @@ class CastSignIn {
     await _keep(null);
   }
 
+  Future<String?> _findNewest() async {
+    try {
+      return await _askAgain?.call() ?? _own;
+    } on RequestRejected catch (error) {
+      _logger.debug('The server had made no other sign-in for a Chromecast: $error');
+      return _own;
+    }
+  }
+
   Future<void> _keep(String? token) {
     _own = token;
+    _askAgain = null;
     return _store.write(_key, token);
   }
 

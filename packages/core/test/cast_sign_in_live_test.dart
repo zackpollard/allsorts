@@ -8,11 +8,30 @@ import 'package:test/test.dart';
 import 'fakes.dart';
 import 'live.dart';
 
+/// Loses the answers to one path, which the server has heard all the same.
+class _Holes implements ApiTransport {
+  _Holes(this._inner);
+
+  final ApiTransport _inner;
+  String? lost;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) async {
+    final response = await _inner.send(request);
+    if (lost case final path? when request.uri.path.endsWith(path)) {
+      throw const ServerUnreachable('lost');
+    }
+
+    return response;
+  }
+}
+
 /// Has a real server let a pretended Chromecast in. What is changed there for it is put back.
 void main() => withServer('cast', (find) {
   late JellyfinClient person;
   late Account account;
   late CastSignIn sut;
+  late _Holes transport;
 
   /// Somebody signed in on the phone called [phone], and what a Chromecast gets from there.
   Future<(JellyfinClient, Account)> signIn(String phone, {String? name}) async {
@@ -21,7 +40,7 @@ void main() => withServer('cast', (find) {
     final anonymous = JellyfinClient(
       route: client.route,
       identity: ClientIdentity(client: app, version: version, device: phone, deviceId: 'cast-test-$phone'),
-      transport: client.transport,
+      transport: transport,
     );
     // Lets the phone in the same way, because only the server's owner is known by a password here.
     final pending = await anonymous.authentication.initiateQuickConnect();
@@ -71,6 +90,7 @@ void main() => withServer('cast', (find) {
   }
 
   setUp(() async {
+    transport = _Holes(find().client.transport);
     (person, account) = await signIn('phone', name: 'junior');
     sut = newSignIn(person, account);
   });
@@ -130,6 +150,27 @@ void main() => withServer('cast', (find) {
     await sut.end();
     expect(await greet(second), isNull);
   });
+
+  for (final (what, path) in [
+    ('letting it in', '/QuickConnect/Authorize'),
+    ('its token', '/Users/AuthenticateWithQuickConnect'),
+  ]) {
+    test('one that the server made without us hearing of $what is ended too', () async {
+      Future<int> count() async => (await find().client.device.getDevices()).items
+          .where((device) => device.id!.startsWith('cast-test-phone-cast'))
+          .length;
+      final first = await sut.renew(name: 'Den');
+      final before = await count();
+
+      transport.lost = path;
+      await expectLater(sut.renew(name: 'Den'), throwsA(isA<ServerUnreachable>()));
+      transport.lost = null;
+      expect((await greet(first), await count()), (null, before));
+
+      await sut.end();
+      expect((await count(), sut.token), (before - 1, person.token));
+    });
+  }
 
   test('a sign-in that the server has ended lets nobody in', () async {
     await person.session.reportSessionEnded();
