@@ -11,26 +11,30 @@ void main() {
     const missing = {'LocationType': 'Virtual'};
 
     for (final (name, item, expected) in [
-      ('a film', newItem('Movie', file), 'play watch like playlist collection refresh'),
-      ('an episode', newItem('Episode', file), 'play watch like playlist collection refresh'),
+      ('a film', newItem('Movie', file), 'play watch like playlist collection refresh take'),
+      ('an episode', newItem('Episode', file), 'play watch like playlist collection refresh take'),
       ('an episode without a file', newItem('Episode', missing), 'like collection refresh'),
       // The server does not give series a file either.
-      ('a series', newItem('Series', missing), 'play watch like playlist collection refresh'),
-      ('a season', newItem('Season', missing), 'play watch like playlist collection refresh'),
+      ('a series', newItem('Series', missing), 'play watch like playlist collection refresh take'),
+      ('a season', newItem('Season', missing), 'play watch like playlist collection refresh take'),
       ('a collection', newItem('BoxSet'), 'play watch like playlist collection refresh'),
-      ('a playlist', newItem('Playlist'), 'play like playlist refresh'),
-      ('a song', newItem('Audio'), 'play like playlist refresh'),
-      ('an album', newItem('MusicAlbum'), 'play like playlist collection refresh'),
+      ('a playlist', newItem('Playlist'), 'play like playlist refresh take'),
+      ('a song', newItem('Audio'), 'play like playlist refresh take'),
+      ('an album', newItem('MusicAlbum'), 'play like playlist collection refresh take'),
       ('an artist', newItem('MusicArtist'), 'play like playlist collection refresh'),
       ('a genre', newItem('Genre'), 'play like refresh'),
       ('a person', newItem('Person'), 'play like refresh'),
-      ('a book', newItem('Book'), 'watch like collection refresh'),
+      ('a book', newItem('Book'), 'watch like collection refresh take'),
       ('a photo', newItem('Photo'), 'like refresh'),
       ('a library of films', newItem('CollectionFolder', {'CollectionType': 'movies'}), 'play refresh'),
       ('a library of books', newItem('CollectionFolder', {'CollectionType': 'books'}), 'refresh'),
       ('a channel', newItem('TvChannel'), 'like'),
       ('a programme', newItem('Program'), ''),
-      ('a recording', newItem('Recording', {'Status': 'Completed'}), 'play watch like playlist collection refresh'),
+      (
+        'a recording',
+        newItem('Recording', {'Status': 'Completed'}),
+        'play watch like playlist collection refresh take',
+      ),
       ('a recording being made', newItem('Recording', {'Status': 'InProgress'}), 'play watch like'),
     ]) {
       test('knows what can be done with $name', () {
@@ -41,6 +45,7 @@ void main() {
           if (item.canJoinPlaylist) 'playlist',
           if (item.canJoinCollection) 'collection',
           if (item.canRefresh) 'refresh',
+          if (item.canTakeAlong) 'take',
         ];
 
         expect(abilities.join(' '), expected);

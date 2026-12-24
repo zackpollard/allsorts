@@ -75,6 +75,15 @@ extension ItemAbilities on BaseItemDto {
     _ => type != null && !_libraries.contains(type) && !_broadcasts.contains(type) && !isRecordingNow,
   };
 
+  /// Whether it can be kept on a device. Of a series, that is one season, or the episodes that come next. The server says
+  /// of each title whether this person may, see [BaseItemDto.canDownload].
+  bool get canTakeAlong => switch (type) {
+    BaseItemKind.series || BaseItemKind.season || BaseItemKind.musicAlbum || BaseItemKind.playlist => true,
+    BaseItemKind.trailer => false,
+    BaseItemKind.recording => !isRecordingNow,
+    _ => (_videos.contains(type) && !isMissing) || _songs.contains(type) || type == BaseItemKind.book,
+  };
+
   /// Reading its information again makes sense for whatever is kept in a library.
   bool get canRefresh => type != null && !_broadcasts.contains(type) && !isRecordingNow;
 

@@ -693,3 +693,10 @@ const fetchReportInterval = Duration(milliseconds: 500);
 /// How long to wait before a file is tried again: twice as long each time.
 const fetchFirstPause = Duration(seconds: 30);
 const fetchLongestPause = Duration(hours: 1);
+
+/// How wide the pictures are that come along with a title: behind its page, on it, on the card of a chapter, and at most
+/// while seeking.
+const keptBackdropWidth = 1280;
+const keptPictureWidth = 640;
+const keptCardWidth = 400;
+const keptPreviewWidth = 400;

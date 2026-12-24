@@ -131,6 +131,25 @@ bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
           .every((rate) => isWithin(video.referenceFrameRate, rate.perSecond + _rateMargin));
 }
 
+/// Whether the device plays a whole file by itself, where the server is not there to be asked.
+bool canPlayFile(
+  MediaSourceInfo file,
+  PlaybackCapabilities capabilities, {
+  ConversionChoices choices = const ConversionChoices(),
+}) {
+  final containers = [...?file.container?.toLowerCase().split(',')];
+  final video = file.videoStream;
+  bool isKnown(String container) => video == null
+      ? capabilities.audioContainers.contains(container)
+      : capabilities.containers.contains(container) ||
+            (capabilities.codecsIn[container]?.contains(video.codec?.toLowerCase()) ?? false);
+  final sound = file.audioStreams;
+  return containers.any(isKnown) &&
+      canPlayPicture(file, capabilities, choices: choices) &&
+      (sound.isEmpty || sound.any((track) => canPlaySound(track, capabilities, choices: choices))) &&
+      file.mediaStreams.length <= (capabilities.maxStreams ?? file.mediaStreams.length);
+}
+
 /// Describes a device to the server, which then decides how to deliver a video.
 DeviceProfile mapDeviceProfile(
   PlaybackCapabilities capabilities, {
