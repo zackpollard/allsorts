@@ -643,6 +643,7 @@ The player came to it on 24 December 2026, on the same Mac. Its own screen gets 
 | Check | Result |
 | --- | --- |
 | The promises of a player (`tool/test_players.sh`), with mpv itself | All kept |
+| mpv at the start of the app | It is ready within 7 ms, beside what the app does then anyway. Nothing waits for it |
 | Films as cards in HDR10, HLG and Dolby Vision 8.1 | The layer is in PQ and names 1000 nits, and macOS lets the screen go from 1 to 16 times its white. The colours are at most 1 % off what the cards should have |
 | The screen after a film in HDR | Back to ordinary after 12 seconds |
 | Dolby Vision 5 | Converted by the server, in the right colours |
