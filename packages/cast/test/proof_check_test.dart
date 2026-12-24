@@ -39,6 +39,44 @@ Uint8List _newLine({DateTime? from, DateTime? until}) => newCertificate(
 
 Uint8List _join(List<int> first, List<int> second) => Uint8List.fromList([...first, ...second]);
 
+/// A certificate that counts how often somebody looks whether it signed something, which is what takes time.
+class _Counted implements Certificate {
+  _Counted(this._inner);
+
+  final Certificate _inner;
+  int looks = 0;
+
+  @override
+  Uint8List get issuer => _inner.issuer;
+
+  @override
+  Uint8List get subject => _inner.subject;
+
+  @override
+  DateTime get from => _inner.from;
+
+  @override
+  DateTime get until => _inner.until;
+
+  @override
+  bool get maySign => _inner.maySign;
+
+  @override
+  bool isCurrent(DateTime now) => _inner.isCurrent(now);
+
+  @override
+  bool mayIssue({required int below}) => _inner.mayIssue(below: below);
+
+  @override
+  bool isIssuedBy(Certificate other) => _inner.isIssuedBy(other);
+
+  @override
+  bool hasSigned(Uint8List data, {required Uint8List signature, required Digest digest}) {
+    looks++;
+    return _inner.hasSigned(data, signature: signature, digest: digest);
+  }
+}
+
 void main() {
   group('the published chains', () {
     final inTime = DateTime.utc(2016, 4);
@@ -267,13 +305,20 @@ void main() {
       expect(look(certificate, signers, root: newRoot(below: 1)), ProofFinding.unknown);
     });
 
-    test('ends among those that sign for each other', () {
+    test('ends among those that sign for each other, and looks at each signature once', () {
       final circle = [
         for (var i = 0; i < 5; i++)
-          newCertificate(subject: 'maker', key: makerKey, extensions: [mayIssue(), isFor(0x04)], from: DateTime.utc(i)),
+          _Counted(
+            Certificate.read(newCertificate(subject: 'maker', key: makerKey, extensions: [mayIssue(), isFor(0x04)])),
+          ),
       ];
 
-      expect(look(device, circle), ProofFinding.unknown);
+      expect(
+        findStanding(Certificate.read(device), signers: circle, now: _now, roots: [Certificate.read(newRoot())]),
+        ProofFinding.unknown,
+      );
+      // Each of them for the device and for the four others.
+      expect([for (final one in circle) one.looks], everyElement(lessThanOrEqualTo(5)));
     });
 
     for (final (what, certificate, signers) in <(String, Uint8List, List<Uint8List>)>[

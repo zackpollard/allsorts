@@ -69,34 +69,43 @@ ProofFinding findStanding(
     return ProofFinding.unknown;
   }
 
+  // No signature is looked at twice, because a stranger can send some that all sign for each other to keep us busy.
+  final issuers = {
+    for (final one in [device, ...signers])
+      one: [
+        for (final other in [...roots, ...signers])
+          if (other != one && one.isIssuedBy(other)) other,
+      ],
+  };
   final ways = [
-    for (final way in _findWays(device, signers, roots))
+    for (final way in _findWays([device], issuers))
       if (_isAllowed(way)) way,
   ];
   if (ways.isEmpty) {
     return ProofFinding.unknown;
   }
 
-  bool isCurrent(List<Certificate> way) => way.take(way.length - 1).every((issuer) => issuer.isCurrent(now));
-  return device.isCurrent(now) && ways.any(isCurrent) ? ProofFinding.genuine : ProofFinding.outdated;
+  // The last is the root.
+  bool isCurrent(List<Certificate> way) => way.sublist(0, way.length - 1).every((one) => one.isCurrent(now));
+  return ways.any(isCurrent) ? ProofFinding.genuine : ProofFinding.outdated;
 }
 
-/// All ways from [last] to one of [roots], each with who issued it first.
-Iterable<List<Certificate>> _findWays(Certificate last, List<Certificate> signers, List<Certificate> roots) sync* {
-  for (final root in roots) {
-    if (last.isIssuedBy(root)) {
-      yield [root];
-    }
+/// All that [way] can become until it ends with a root, which is not among those that [issuers] tells about.
+Iterable<List<Certificate>> _findWays(List<Certificate> way, Map<Certificate, List<Certificate>> issuers) sync* {
+  final next = issuers[way.last];
+  if (next == null) {
+    yield way;
+    return;
   }
-  for (final signer in signers) {
-    if (last.isIssuedBy(signer)) {
-      final others = [...signers.where((other) => other != signer)];
-      yield* _findWays(signer, others, roots).map((way) => [signer, ...way]);
+
+  for (final issuer in next) {
+    if (!way.contains(issuer)) {
+      yield* _findWays([...way, issuer], issuers);
     }
   }
 }
 
-bool _isAllowed(List<Certificate> way) => way.indexed.every((issuer) => issuer.$2.mayIssue(below: issuer.$1));
+bool _isAllowed(List<Certificate> way) => way.skip(1).indexed.every((issuer) => issuer.$2.mayIssue(below: issuer.$1));
 
 /// Devices that are too old for a question leave it out. Then only a line that was made lately can be theirs.
 bool _isForUs(DeviceProof proof, DateTime now) {
