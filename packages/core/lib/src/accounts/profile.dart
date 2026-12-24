@@ -5,6 +5,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../observable.dart';
 import '../ports.dart';
 
+extension PolicyFacts on UserPolicy {
+  /// Whether some titles are kept from this person.
+  bool get hasAgeLimit =>
+      maxParentalRating != null || [blockedTags, allowedTags, blockUnratedItems].any((list) => list.isNotEmpty);
+}
+
 /// What the server keeps about the person signed in: what they may do, and the
 /// settings that follow them to every app.
 ///
@@ -46,11 +52,7 @@ class Profile {
   bool get canPlayMedia => policy?.enableMediaPlayback ?? true;
 
   /// Whether some titles are kept from this person. Null until the server has said so.
-  bool? get hasAgeLimit => switch (policy) {
-    null => null,
-    UserPolicy(:final maxParentalRating, :final blockedTags, :final allowedTags, :final blockUnratedItems) =>
-      maxParentalRating != null || [blockedTags, allowedTags, blockUnratedItems].any((list) => list.isNotEmpty),
-  };
+  bool? get hasAgeLimit => policy?.hasAgeLimit;
 
   /// Whether an episode under Continue watching and Next up has its own picture, which can give away
   /// what happens, or that of its series.
