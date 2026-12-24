@@ -895,8 +895,9 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Everything on the screen can be drawn smaller or larger in levels, as in a browser: texts, pictures and buttons alike. The levels are 60, 70, 80, 90, 100, 110, 125, 150, 175, 200, 250 and 300 %. A choice works at once.
 - On a TV, 100 % is a page 1280 units wide, however many pixels the TV has. The level belongs to the person and follows them (PPL-5). It starts at 80 %, because texts have to be readable from the sofa.
 - At a desk, where people sit right in front of the screen, 100 % is one unit for each point of the screen, so that a larger window shows more. The level belongs to the computer, whoever uses it.
-- Until someone chooses a level at a desk, it is "Automatic": 100 % up to a window of 1280 by 800 points, and more in a larger one, but less than the window grows. That is 125 % in one of 1920 by 1080, 150 % in 2560 by 1440 and 200 % in 3840 by 2160. Where the computer is set to draw all texts larger, it is as much larger. A level that someone chose stays the same in every window.
-- The settings show the level and offer only those that make a difference on this screen. A page needs 1000 by 563 units: with fewer, summaries and rows make way for each other. That makes 125 % the highest level on a TV, and in a window it depends on the size.
+- Until someone chooses a level at a desk, it is "Automatic": 100 % up to a window of 1280 by 800 points, and more in a larger one, but less than the window grows. That is 125 % in one of 1920 by 1080, 150 % in 2560 by 1440 and 200 % in 3840 by 2160. Where the device is set to draw all texts larger, it is as much larger (PHN-3). A level that someone chose stays the same in every window.
+- A phone or a tablet begins at "Automatic" too, and that is 100 % there.
+- The settings show the level and offer only those that make a difference on this screen. On a TV a page has at least 1000 by 563 units, because with fewer, summaries and rows make way for each other. That makes 125 % the highest level there. Everywhere else a page gets by with 320 by 320 and takes another form (PHN-1), so the highest level depends on the size of the window or the screen.
 - With a keyboard, Ctrl or Cmd with plus and minus goes a level up or down, and with 0 back to what it was at the beginning, on any device and on every screen, also over a video and in a menu. The level then shows in the corner for a moment. Without Ctrl these keys do what they did, such as typing the number of a channel.
 - What someone chose stays chosen when the window gets too small for it. Everything is then as large as fits, and as chosen once there is room again.
 - Nothing is cut off at any level. With less room fewer cards stand beside each other, and large pictures make way for the words beside them. Buttons that do not fit beside the name of a list go below it. With more room, rows and descriptions get no wider than can be read across.
@@ -1255,11 +1256,44 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DSK-18: a small window
 
 - Nothing is cut off, covers something else or is out of reach in a window as small as 640 by 360 points (DSK-1), whatever is open.
+- A small window has the same form as a phone or a tablet of that size (PHN-1).
 - Where there is no room for the names of all buttons over a video, those further to the right show only their sign. With more room the names are back.
 - The playback information (PLY-15) stands clear of the arrow for going back. In a low window its graphs are beside the facts, so that it ends above the buttons. In the lowest ones there is no room for that, and it waits until the buttons are gone.
 - Subtitles are above the button to skip an intro or the credits, where the window is too narrow for both side by side.
 
 **Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
+
+## On phones and tablets
+
+What is here goes for every phone and tablet, and for a computer where it says a window.
+
+### PHN-1: the room a page has
+
+- A page takes its form from the room it has and never from what it is shown on. Below 600 units across it is narrow, below 1000 it is middle, and from there on it is wide. Below 480 from top to bottom it is low as well. Half of a tablet, a phone, a small window of a computer and a high zoom level (ENV-6) are all the same to it. A TV always has a wide page.
+- One unit is one point of the screen, at a zoom level of 100 %.
+- With less room, margins and cards are smaller and stand closer together, and large headings give way more than small texts do. The usual text never has less than 16 units, and nothing less than 13. In a library, three posters stand beside each other on a phone held upright, and four on a tablet.
+- Unless a page is wide and not low, the arrow for going back and what is in the corner have a line of their own above it.
+- Turning the device, folding it and pulling at a window keep the page, its place, what is highlighted and what was typed.
+
+**Check:** on a phone, upright and on its side, on a tablet, and in a window made as narrow as it gets, go through the home page, a library, a film, a series, the guide, the search and the settings. Nothing is cut off at a side, and what belongs together stands together. Put the app beside another one in every size that the tablet offers. Turn the device in the middle of a long library: the same titles are in sight.
+
+### PHN-2: what the system has on the screen
+
+- Nothing to read or to touch lies under the camera, the round corners, or the bars of the system, whichever way the device is turned. The picture behind a page goes up to the edge.
+- A list goes on below the lower bar, and its last line ends above it. What is highlighted is never under it.
+- On its side, rows reach both ends of the screen and begin clear of the camera.
+- A zoom level makes no difference to how much is kept free.
+
+**Check:** on a phone with a hole for the camera, turn the home page, a library, a film, an album and the settings to the left and to the right, and scroll each to its end. Do it with the bar for gestures and with the three buttons, and at 150 %.
+
+### PHN-3: large texts
+
+- Where the device is set to larger texts, everything grows as with a zoom level for as long as 320 units are left across, which is another 10 to 25 % on a phone held upright. Beyond that the texts grow alone, up to what the device is set to, and lines, rows and cards get as much higher.
+- Only the rows of the guide keep their height, or there would be too few of them. Its texts grow by no more than a tenth.
+- A zoom level that someone chose counts instead of what the device is set to.
+- Nothing is cut off that can be read at the usual size.
+
+**Check:** set the device to its largest texts and go through the pages of PHN-1. Set it back while the app is open: the page follows, at the same place.
 
 ## On an iPhone or iPad
 
@@ -1344,6 +1378,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - With music, it asks for no more than the next song, its picture and what the server has to know.
 
 **Check:** play a film, go to the Home Screen, and look at its place on another device at once. Leave the app out of sight for a night: in Settings > Battery it has no time in the background. Do the same after an album, which has the time of that album there.
+
+## Without the server
+
+What someone has taken along to where the server cannot be reached.
 
 ## When something goes wrong
 
