@@ -163,6 +163,7 @@ class _AlbumViewState extends State<_AlbumView> {
 
   Widget _buildAlbum(FocusNode node, {required bool isAutofocused}) {
     final actions = _actions();
+    final room = Room.of(context);
     return RemoteArea(
       focusNode: node,
       onPress: (_) => false,
@@ -174,7 +175,8 @@ class _AlbumViewState extends State<_AlbumView> {
           Padding(
             padding: EdgeInsetsDirectional.only(start: Room.marginsOf(context).start, top: _top, end: 30),
             child: SizedBox(
-              width: _sideWidth,
+              // The songs need some room as well.
+              width: room.isLow ? min(_sideWidth, MediaQuery.sizeOf(context).width * 0.4) : _sideWidth,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
