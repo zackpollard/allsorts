@@ -63,8 +63,7 @@ interface RateControl {
  */
 class ScreenRate(private val screen: RateControl, private val onSettled: () -> Unit) {
     private val settle = Runnable {
-        isAwaited = false
-        screen.onChange = null
+        stopWaiting()
         onSettled()
     }
     private val goBack = Runnable {
@@ -110,9 +109,22 @@ class ScreenRate(private val screen: RateControl, private val onSettled: () -> U
     }
 
     /** The next film may be as fast. */
-    fun leave() {
+    fun onClosed() {
+        stopWaiting()
         screen.cancel(goBack)
         screen.later(LINGER_MS, goBack)
+    }
+
+    /** The app is over. */
+    fun close() {
+        stopWaiting()
+        screen.cancel(goBack)
+    }
+
+    private fun stopWaiting() {
+        isAwaited = false
+        screen.onChange = null
+        screen.cancel(settle)
     }
 
     private fun settleIn(ms: Long) {

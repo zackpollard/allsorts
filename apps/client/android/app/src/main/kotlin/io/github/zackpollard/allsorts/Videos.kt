@@ -63,7 +63,7 @@ class Videos(
             "close" -> if (shown == id) {
                 shown = null
                 picture.leave()
-                rate.leave()
+                rate.onClosed()
             }
         }
         player.post {
@@ -152,6 +152,7 @@ class Videos(
     fun close() {
         channel.setMethodCallHandler(null)
         picture.onSurface = {}
+        rate.close()
         player.post {
             videos.values.forEach(Video::close)
             videos.clear()

@@ -89,6 +89,32 @@ class ScreenRateTest {
     }
 
     @Test
+    fun `nobody waits any more for a film that was closed before its first picture`() {
+        val screen = newScreen(isLedByPicture = true)
+        val sut = newRate(screen)
+        sut.follow(24f)
+
+        sut.onClosed()
+
+        assertNull(screen.onChange)
+        sut.onFirstPicture()
+        screen.pass(10_000)
+        assertEquals("a theme video has a first picture, too", 0, settled)
+    }
+
+    @Test
+    fun `nothing is left waiting once the app is over`() {
+        val screen = newScreen()
+        val sut = newRate(screen)
+        sut.follow(24f)
+        sut.close()
+
+        assertNull(screen.onChange)
+        screen.pass(10_000)
+        assertEquals(0, settled)
+    }
+
+    @Test
     fun `a film begins at once where nothing changes`() {
         assertFalse("it suits already", newRate(newScreen()).follow(30f))
         assertFalse("nothing suits", newRate(newScreen()).follow(17f))
