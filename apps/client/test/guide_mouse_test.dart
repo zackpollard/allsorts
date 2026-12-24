@@ -179,6 +179,8 @@ void main() {
     final guide = await _Guide.open(tester);
 
     final finger = await tester.startGesture(guide.placeOf(5, 1));
+    // Until it is clear which way it goes.
+    await finger.moveBy(const Offset(0, -kTouchSlop - 1));
     await finger.moveBy(const Offset(0, -2.0 * GuideMetrics.rowHeight));
     await guide.ctx.settle();
     expect(guide.view.row, closeTo(2, 0.01));

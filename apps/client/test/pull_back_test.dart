@@ -141,6 +141,8 @@ void main() {
     onHold: () => tell('hold'),
     onPull: (_) => tell('pull'),
     onLetGo: (_) => tell('let go'),
+    onThrow: (_) => tell('throw'),
+    onCatch: () => false,
     child: const SizedBox.expand(),
   );
 
@@ -338,7 +340,7 @@ void main() {
         expect(told, isEmpty);
         expect(placeOf(tester), Offset.zero);
         await ctx.fingers.pull(_middle, const Offset(200, 200));
-        expect(told.toSet(), {'pull', 'let go'}, reason: 'The next one is its own again');
+        expect(told.toSet(), {'pull', 'throw'}, reason: 'The next one is its own again');
         await expectStays(ctx);
       });
     }
@@ -361,7 +363,7 @@ void main() {
 
       await move(tester, const Offset(18, 400), [for (var i = 0; i < 8; i++) const Offset(4, -14)]);
 
-      expect(told.toSet(), {'pull', 'let go'});
+      expect(told.toSet(), {'pull', 'throw'});
       await expectStays(ctx);
     });
   });

@@ -11,24 +11,40 @@ import '../../input/hands.dart';
 import '../../input/reach.dart';
 import '../../theme.dart';
 
-/// Something that moves the guide freely, and lets go of it: the mouse with its button down, or two fingers.
+/// Something that moves the guide, and lets go of it: the mouse with its button down, a finger, or two on a touchpad.
 class _Pull {
-  _Pull(PointerEvent start) : _tracker = VelocityTracker.withKind(start.kind);
+  _Pull(PointerEvent start, {this.axis}) : _tracker = VelocityTracker.withKind(start.kind);
 
-  /// How long it goes on the way it was moving when it was let go, in seconds.
+  /// How long the guide goes on the way a hand was moving when it let go, in seconds.
   static const _lasting = 0.2;
+
+  /// The same for a finger, which throws it as it throws a list.
+  static const _thrown = 0.5;
 
   final VelocityTracker _tracker;
   Offset _place = Offset.zero;
+
+  /// The only way it goes. Null for the mouse, which goes both ways at once, and for fingers that have not begun.
+  Axis? axis;
+
+  /// What of [by] counts.
+  Offset along(Offset by) => switch (axis) {
+    Axis.horizontal => Offset(by.dx, 0),
+    Axis.vertical => Offset(0, by.dy),
+    null => by,
+  };
 
   void move(Offset by, {required Duration at}) => _tracker.addPosition(at, _place += by);
 
   /// How far it would still go.
   Offset get rest => _tracker.getVelocity().pixelsPerSecond * _lasting;
+
+  Offset get thrown => _tracker.getVelocity().pixelsPerSecond * _thrown;
 }
 
 /// Lets the mouse point at the channels and at what is on them, press there, and pull all of it both ways. A finger does
-/// the same.
+/// the same, but keeps to the way it began, because nobody pulls quite straight. It can also throw the guide, and catch
+/// it again.
 class GuideHand extends StatefulWidget {
   const GuideHand({
     super.key,
@@ -37,6 +53,8 @@ class GuideHand extends StatefulWidget {
     required this.onHold,
     required this.onPull,
     required this.onLetGo,
+    required this.onThrow,
+    required this.onCatch,
     required this.child,
   });
 
@@ -52,6 +70,12 @@ class GuideHand extends StatefulWidget {
 
   /// With how far it would go on.
   final ValueChanged<Offset> onLetGo;
+
+  /// The same for a finger. It also puts back what was caught between two places.
+  final ValueChanged<Offset> onThrow;
+
+  /// Holds what was thrown. Returns false when nothing was moving any more.
+  final bool Function() onCatch;
   final Widget child;
 
   @override
@@ -68,6 +92,9 @@ class _GuideHandState extends State<GuideHand> {
   /// The last that was heard of it since.
   late PointerEvent _last;
   _Pull? _pull;
+
+  /// Whether the finger that is down has caught the guide on its way. Then it means nothing that is there.
+  bool _hasCaught = false;
 
   /// Whether the finger that is down has gone to something else, such as the page that it pulls back from the edge.
   bool _isElsewhere = false;
@@ -91,7 +118,12 @@ class _GuideHandState extends State<GuideHand> {
     // It can also be the second half of a double click that brought the guide here.
     final isLeftOver = FrontScreen.notePress(context, at: event.position, isTyping: false);
     final isMeant = event.buttons & (kPrimaryButton | kSecondaryButton) != 0;
-    if (_down == null && isMeant && !isLeftOver && widget.onPoint(event.localPosition, isClick: true)) {
+    if (_down != null || !isMeant || isLeftOver) {
+      return;
+    }
+
+    _hasCaught = widget.onCatch();
+    if (_hasCaught || widget.onPoint(event.localPosition, isClick: true)) {
       _down = _last = event;
       _isElsewhere = false;
     }
@@ -105,8 +137,9 @@ class _GuideHandState extends State<GuideHand> {
 
     _last = event;
     if (_pull case final pull?) {
-      widget.onPull(event.localDelta);
-      pull.move(event.localDelta, at: event.timeStamp);
+      final by = pull.along(event.localDelta);
+      widget.onPull(by);
+      pull.move(by, at: event.timeStamp);
     } else if (!fingers.contains(event.kind) && _movedFrom(down).distance >= _slack) {
       _take();
     }
@@ -114,12 +147,13 @@ class _GuideHandState extends State<GuideHand> {
 
   Offset _movedFrom(PointerDownEvent down) => _last.localPosition - down.localPosition;
 
-  /// From now on the guide goes along. What was there when the hand came down stays with it. A finger can also mean the
-  /// page or a list, so it comes here only once it is settled that it means the guide.
-  void _take() {
+  /// From now on the guide goes along. What was there when the mouse came down stays with it. A finger can also mean the
+  /// page or a list, so it comes here only once it is settled that it means the guide, and which way. It has gone too far
+  /// by then for the guide to follow at once, and lists do not either.
+  void _take([Axis? axis]) {
     if (_down case final down? when _pull == null) {
-      final by = _movedFrom(down);
-      setState(() => _pull = _Pull(_last)..move(by, at: _last.timeStamp));
+      final by = axis == null ? _movedFrom(down) : Offset.zero;
+      setState(() => _pull = _Pull(_last, axis: axis)..move(by, at: _last.timeStamp));
       widget.onPull(by);
     }
   }
@@ -131,19 +165,25 @@ class _GuideHandState extends State<GuideHand> {
     }
 
     if (_pull case final pull?) {
-      _letGo(pull.rest);
-      _point(event.localPosition);
+      _letGo(pull);
+      if (!fingers.contains(event.kind)) {
+        _point(event.localPosition);
+      }
       return;
     }
 
     _down = null;
+    if (_hasCaught) {
+      widget.onThrow(Offset.zero);
+      return;
+    }
     if (!_isElsewhere && widget.onPoint(event.localPosition, isClick: true)) {
       down!.buttons & kPrimaryButton == 0 ? widget.onHold() : widget.onPress();
     }
   }
 
   void _onStay() {
-    if (_down == null || _pull != null) {
+    if (_down == null || _pull != null || _hasCaught) {
       return;
     }
 
@@ -157,12 +197,16 @@ class _GuideHandState extends State<GuideHand> {
       return;
     }
 
-    _pull == null ? _down = null : _letGo(Offset.zero);
+    final isHeld = _pull != null || _hasCaught;
+    setState(() => _down = _pull = null);
+    if (isHeld) {
+      widget.onThrow(Offset.zero);
+    }
   }
 
-  void _letGo(Offset by) {
+  void _letGo(_Pull pull) {
     setState(() => _down = _pull = null);
-    widget.onLetGo(by);
+    pull.axis == null ? widget.onLetGo(pull.rest) : widget.onThrow(pull.along(pull.thrown));
   }
 
   @override
@@ -190,8 +234,8 @@ class _GuideHandState extends State<GuideHand> {
           child: GestureDetector(
             supportedDevices: fingers,
             excludeFromSemantics: true,
-            onHorizontalDragStart: (_) => _take(),
-            onVerticalDragStart: (_) => _take(),
+            onHorizontalDragStart: (_) => _take(Axis.horizontal),
+            onVerticalDragStart: (_) => _take(Axis.vertical),
             // Also when it turns out to go up or down, and then the guide has it after all.
             onHorizontalDragCancel: () => _isElsewhere = true,
             child: Listener(
@@ -230,10 +274,8 @@ class _GuideWheelState extends State<GuideWheel> {
   double _turned = 0;
   Axis _turnedAlong = Axis.vertical;
 
-  _Pull? _pull;
-
   /// Fingers go up and down, or through time, whichever they began with.
-  Axis? _axis;
+  _Pull? _pull;
 
   @override
   void dispose() {
@@ -269,8 +311,8 @@ class _GuideWheelState extends State<GuideWheel> {
       return;
     }
 
-    _axis ??= dx.abs() > dy.abs() ? Axis.horizontal : Axis.vertical;
-    final by = _axis == Axis.horizontal ? Offset(dx, 0) : Offset(0, dy);
+    pull.axis ??= dx.abs() > dy.abs() ? Axis.horizontal : Axis.vertical;
+    final by = pull.along(event.localPanDelta);
     pull.move(by, at: event.timeStamp);
     widget.onPull(by);
   }
@@ -282,7 +324,6 @@ class _GuideWheelState extends State<GuideWheel> {
     }
 
     _pull = null;
-    _axis = null;
     widget.onLetGo(pull.rest, place: event.position);
   }
 

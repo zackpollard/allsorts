@@ -45,7 +45,7 @@ class GuideView extends StatefulWidget {
   State<GuideView> createState() => _GuideViewState();
 }
 
-class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMixin {
+class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   /// Texts that are kept for each box that fits: some for its name and what is below it, in each of its looks and widths.
   static const _textsPerBox = 10;
 
@@ -54,6 +54,15 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
 
   /// Marks along the time that a hand can go past before more is made ready, to each side.
   static const _sideMargin = 4;
+
+  /// How much of its speed is left of something thrown after a second. The same as with lists on phones.
+  static const _afterSecond = 0.135;
+
+  /// How long that goes on at most, in seconds.
+  static const _longestThrow = 2.6;
+
+  /// What moves by less than this before it stops looks as if it had stopped already.
+  static const _unseen = 12.0;
 
   /// Further than this many screens, moving there would only be a blur.
   static const _farthestMove = 2;
@@ -65,6 +74,11 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late final ClientPlatform _platform = ServicesScope.of(context).platform;
   late final bool _hasMouse = Hands.of(context) != null;
   late final AnimationController _motion;
+
+  /// Runs once from 0 to 1 while the guide goes on after a finger has thrown it.
+  late final AnimationController _throw = AnimationController(vsync: this)..addListener(_onThrown);
+  late GuideWindow _thrownFrom;
+  late GuideWindow _thrownTo;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
   late final List<void Function()> _stops;
   late final Timer _tick;
@@ -153,6 +167,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       stop();
     }
     _motion.dispose();
+    _throw.dispose();
     _view.dispose();
     _mark.dispose();
     _texts?.clear();
@@ -226,6 +241,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   }
 
   void _moveTo(GuideWindow window) {
+    _throw.stop();
     final here = _view.at;
     final isNear =
         (window.row - here.row).abs() <= _farthestMove * _cursor.rows &&
@@ -281,9 +297,10 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   static DateTime _timeAt(double milliseconds) =>
       DateTime.fromMillisecondsSinceEpoch(milliseconds.round(), isUtc: true);
 
-  /// Asks for what is in view, and a little around it. Called again whenever something has arrived.
-  void _load() {
-    final top = _view.rest.row.floor();
+  /// Asks for what is in view, or will be [soon], and a little around it. Called again whenever something has arrived.
+  void _load({GuideWindow? soon}) {
+    final window = soon ?? _view.rest;
+    final top = window.row.floor();
     final last = top + _cursor.rows.ceil() + _margin;
     final ids = <String>[];
     for (var index = max(0, top - _margin); index <= last; index++) {
@@ -296,7 +313,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       return;
     }
 
-    final start = _cursor.place.value.start;
+    final start = _timeAt(window.time);
     unawaited(_guide.load(ids, from: start, to: start.add(_cursor.span + guideStep)));
   }
 
@@ -343,17 +360,25 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   void _goBy(Duration time) => _cursor.moveView(start: _cursor.place.value.start.add(time));
 
   void _onPull(Offset by) {
-    if (_total == 0) {
-      return;
+    if (_total > 0) {
+      _throw.stop();
+      _putAt(_placeAfter(by));
     }
+  }
 
-    final start = _cursor.limit(_timeAt(_view.at.time - by.dx * _perUnit));
-    final at = (
-      row: _cursor.limitTop(_view.at.row - by.dy / GuideMetrics.rowHeight),
-      time: start.millisecondsSinceEpoch.toDouble(),
-    );
+  /// What is first in view after a hand has moved the guide by that much, wherever it ends.
+  GuideWindow _placeAfter(Offset by) =>
+      (row: _view.at.row - by.dy / GuideMetrics.rowHeight, time: _view.at.time - by.dx * _perUnit);
+
+  /// The nearest place that the guide goes to.
+  GuideWindow _limit(GuideWindow window) =>
+      (row: _cursor.limitTop(window.row), time: _cursor.limit(_timeAt(window.time)).millisecondsSinceEpoch.toDouble());
+
+  /// Shows a place between two channels or marks, as long as it is on its way.
+  void _putAt(GuideWindow window) {
+    final at = _limit(window);
     _isPulled = true;
-    _cursor.moveView(top: at.row, start: start);
+    _cursor.moveView(top: at.row, start: _timeAt(at.time));
     _isPulled = false;
     _show(_resting, at: at);
     _cover();
@@ -366,11 +391,67 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       return;
     }
 
-    _cursor.moveView(
-      top: _view.at.row - by.dy / GuideMetrics.rowHeight,
-      start: _timeAt(_view.at.time - by.dx * _perUnit),
-    );
+    final (:row, :time) = _placeAfter(by);
+    _cursor.moveView(top: row, start: _timeAt(time));
     _moveTo(_resting);
+  }
+
+  /// Goes on [by] that much, slower and slower, and ends at a channel and a mark.
+  void _onThrow(Offset by) {
+    if (_total == 0) {
+      return;
+    }
+
+    final (:row, :time) = _placeAfter(by);
+    final step = guideStep.inMilliseconds;
+    _thrownFrom = _view.at;
+    _thrownTo = (row: row.roundToDouble(), time: (time / step).round() * step.toDouble());
+    final way = _wayFrom(_thrownFrom);
+    if (by.distance < _unseen || way < _unseen) {
+      _onLetGo(by);
+      return;
+    }
+
+    // Until the last unit of its way.
+    final seconds = min(_longestThrow, -log(way) / log(_afterSecond));
+    // Where it ends matters more than what it goes past.
+    _load(soon: _limit(_thrownTo));
+    _throw.duration = Duration(milliseconds: (seconds * Duration.millisecondsPerSecond).round());
+    unawaited(_throw.forward(from: 0));
+  }
+
+  /// How far it is from [here] to where a throw ends, in units of the page.
+  double _wayFrom(GuideWindow here) =>
+      max((_thrownTo.row - here.row).abs() * GuideMetrics.rowHeight, (_thrownTo.time - here.time).abs() / _perUnit);
+
+  void _onThrown() {
+    if (_throw.value == 0) {
+      return;
+    }
+
+    final seconds = _throw.duration!.inMilliseconds / Duration.millisecondsPerSecond;
+    final share = (1 - pow(_afterSecond, seconds * _throw.value)) / (1 - pow(_afterSecond, seconds));
+    final (from, to, before) = (_thrownFrom, _thrownTo, _view.at);
+    _putAt((row: from.row + (to.row - from.row) * share, time: from.time + (to.time - from.time) * share));
+    if (_view.at == before && _throw.isAnimating) {
+      // The guide goes no further.
+      _throw.stop();
+      _show(_resting);
+    }
+  }
+
+  /// Holds what a finger has thrown.
+  bool _onCatch() {
+    if (!_throw.isAnimating) {
+      return false;
+    }
+
+    _throw.stop();
+    if (_wayFrom(_view.at) < _unseen) {
+      _show(_resting);
+      return false;
+    }
+    return true;
   }
 
   bool _onPress(RemotePress press) {
@@ -668,6 +749,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
                 onHold: _onHold,
                 onPull: _onPull,
                 onLetGo: _onLetGo,
+                onThrow: _onThrow,
+                onCatch: _onCatch,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
