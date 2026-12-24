@@ -88,6 +88,39 @@ abstract interface class Network {
   Observable<NetworkWay> get way;
 }
 
+/// Something at home that plays what it is told with Google Cast: a Chromecast, a TV, a speaker or a group of speakers. It
+/// says all of this about itself, and nobody has checked it.
+typedef CastNeighbour = ({
+  /// Its own, which stays when it gets another name or address. Two may well have the same name.
+  String id,
+
+  /// What people call it. Never empty.
+  String name,
+
+  /// Such as "Chromecast Ultra". Empty when it does not say.
+  String model,
+
+  /// In numbers. One that only counts in a single network names that too, as in `fe80::1%eth0`.
+  String address,
+
+  /// A group of speakers is at the address of one of them, with a port of its own.
+  int port,
+
+  /// Otherwise there is only sound.
+  bool hasPicture,
+});
+
+/// Looks for Chromecasts and speakers in the networks that this device is in.
+abstract interface class CastSearch {
+  /// All that are there, once more with each change. It looks for as long as somebody listens, and not a moment longer.
+  /// Everybody keeps the place where they were found, and newcomers go to the end.
+  ///
+  /// The first list comes when the search has begun, and is often empty. So there is none while the owner of the device is
+  /// asked whether this app may look around at home. When they say no, or take back their yes later on, a [SearchRefused]
+  /// comes instead. That does not end it: once they allow it after all, there are lists again.
+  Stream<List<CastNeighbour>> search();
+}
+
 /// The other apps of a device.
 abstract interface class OtherApps {
   /// Shows a page of the internet in one of them, which takes the place of this app until someone leaves it. Returns

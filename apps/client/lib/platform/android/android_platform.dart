@@ -148,6 +148,9 @@ class AndroidPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
+  CastSearch? get castSearch => null;
+
+  @override
   Network? get network => _hand?.network;
 
   @override

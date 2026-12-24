@@ -373,6 +373,41 @@ class FakeNetwork implements Network {
   final Observable<NetworkWay> way = Observable(const (kind: NetworkKind.free, id: 'home'));
 }
 
+/// Chromecasts and speakers that come and go as a test says.
+class FakeCastSearch implements CastSearch {
+  final _listeners = <MultiStreamController<List<CastNeighbour>>>{};
+  List<CastNeighbour>? _there;
+  SearchRefused? _refusal;
+
+  bool get isRunning => _listeners.isNotEmpty;
+
+  /// Until then it is as if the owner of the device were still being asked.
+  void show(List<CastNeighbour> there) {
+    _there = there;
+    _refusal = null;
+    _listeners.forEach(_tell);
+  }
+
+  void refuse(SearchRefused refusal) {
+    _refusal = refusal;
+    _listeners.forEach(_tell);
+  }
+
+  @override
+  Stream<List<CastNeighbour>> search() => Stream.multi((listener) {
+    _listeners.add(listener..onCancel = () => _listeners.remove(listener));
+    _tell(listener);
+  });
+
+  void _tell(MultiStreamController<List<CastNeighbour>> listener) {
+    if (_refusal case final SearchRefused refusal) {
+      listener.addError(refusal);
+    } else if (_there case final List<CastNeighbour> there) {
+      listener.add(there);
+    }
+  }
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -481,6 +516,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   ServerDiscovery get discovery => this;
+
+  @override
+  FakeCastSearch? castSearch;
 
   @override
   FakeNetwork? network;

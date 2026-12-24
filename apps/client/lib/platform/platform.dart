@@ -187,6 +187,9 @@ abstract interface class ClientPlatform {
 
   ServerDiscovery get discovery;
 
+  /// Null where nobody would send what plays to yet another device, as on every TV.
+  CastSearch? get castSearch;
+
   /// Null where the app does not ask, because the device usually stays where it is.
   Network? get network;
 

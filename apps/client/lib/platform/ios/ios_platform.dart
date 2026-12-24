@@ -153,6 +153,9 @@ class IosPlatform implements ClientPlatform {
   );
 
   @override
+  CastSearch? get castSearch => null;
+
+  @override
   Network? get network => null;
 
   @override
