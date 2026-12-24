@@ -138,8 +138,9 @@ String describePlace(
   required ProgrammeTimes? programme,
 }) => isLive ? t('live') : [_timeAt(context, player, place, programme), ?_nameAt(context, player, place)].join('   ');
 
-/// `10 min behind live`.
-String describeBehind(Duration behind) => t('behind_live', {'time': formatMinutes(behind)});
+/// `10 min behind live`, or `0:20 behind live` within the first minute.
+String describeBehind(Duration behind) =>
+    t('behind_live', {'time': behind.inMinutes < 1 ? formatClock(behind) : formatMinutes(behind)});
 
 String _timeAt(BuildContext context, QueuePlayer player, Duration place, ProgrammeTimes? programme) => programme == null
     ? formatClock(place)

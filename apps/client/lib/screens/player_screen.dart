@@ -121,6 +121,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Whether the picture has all of a page that has room for more, because someone asked for that.
   bool _isFilled = false;
+
   late final List<void Function()> _stops;
   late final StreamSubscription<PlaybackNotice> _notices;
   Timer? _hide;
@@ -170,7 +171,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       !_live.isPassing;
 
   bool get _isOfferShown =>
-      _isReady && !_isCovered && !_isScrubbing && _player.offer.value != null && (_hasControls || !_isOfferOld);
+      _isReady &&
+      !_isCovered &&
+      !_isScrubbing &&
+      (_player.offer.value != null || _isLiveOffered) &&
+      (_hasControls || !_isOfferOld);
+
+  /// Whoever is behind a broadcast gets the way back to it where it has no place beside the line.
+  bool get _isLiveOffered => !_stage.isBar && _playback.isBehind;
 
   /// Whether there are controls to go to. Below the picture they stay.
   bool get _areControlsOut => _hasControls || _stage.isBelow;
@@ -193,8 +201,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// window that is narrower than a TV.
   EdgeInsets get _subtitleInsets {
     final isNarrow = _services.platform.isNear && MediaQuery.sizeOf(context).width < Sizes.canvas.width;
-    final offerHeight = switch (_isOfferShown ? _player.offer.value : null) {
-      null => 0.0,
+    final offerHeight = switch (_player.offer.value) {
+      _ when !_isOfferShown => 0.0,
       _ when !_stage.isBar => WhiteOffer.height,
       SkipOffer() => isNarrow ? OfferView.skipHeight : 0.0,
       _ => OfferView.cardHeight,
@@ -339,15 +347,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     };
     _lastOffer = offer;
     if (!isSame) {
-      _offerEnd?.cancel();
-      _isOfferOld = false;
-      if (offer is SkipOffer) {
-        _offerEnd = Timer(offerTimeout, () {
-          _isOfferOld = true;
-          _refresh();
-        });
-      }
+      _renewOffer(isPassing: offer is SkipOffer || offer == null && _isLiveOffered);
     }
+    _refresh();
+  }
+
+  /// One that [isPassing] is only in sight for a while. After that it comes with the controls.
+  void _renewOffer({required bool isPassing}) {
+    _offerEnd?.cancel();
+    _isOfferOld = false;
+    if (isPassing) {
+      _offerEnd = Timer(offerTimeout, _ageOffer);
+    }
+  }
+
+  void _ageOffer() {
+    _isOfferOld = true;
     _refresh();
   }
 
@@ -355,6 +370,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _followBroadcast() {
     if (_playback.isBehind != _wasBehind) {
       _wasBehind = _playback.isBehind;
+      if (_player.offer.value == null && _isLiveOffered) {
+        _renewOffer(isPassing: true);
+      }
       _refresh();
     }
   }
@@ -525,7 +543,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else if (_hasControls && _phase == PlaybackPhase.playing) {
       _hideControls();
     } else if (_isOfferShown && !_hasControls) {
-      _player.dismissOffer();
+      _player.offer.value == null ? _ageOffer() : _player.dismissOffer();
     } else {
       _hasInfo = false;
       _refresh();
@@ -777,7 +795,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       left: stage.isBelow ? _offerMargin : Room.sidesOf(context).left,
                       right: stage.isBelow ? _offerMargin : Room.sidesOf(context).right,
                       bottom: _offerInset,
-                      child: _buildOffer(offer: _player.offer.value!),
+                      child: _buildOffer(_player.offer.value),
                     ),
                 ]),
               ],
@@ -852,14 +870,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
         )
       : Positioned.fill(child: child);
 
-  Widget _buildOffer({required Offer offer}) {
+  /// Without one of the player it is the way back to live.
+  Widget _buildOffer(Offer? offer) {
     void accept() => unawaited(_player.acceptOffer());
-    return _stage.isBar
+    return offer != null && _stage.isBar
         ? OfferView(offer: offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer)
         : Align(
             alignment: Alignment.centerRight,
             heightFactor: 1,
-            child: WhiteOffer.of(offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer),
+            child: offer == null
+                ? WhiteOffer(
+                    icon: AppIcons.liveTv,
+                    label: t('go_to_live'),
+                    focusNode: _offer,
+                    onAccept: () => unawaited(_player.catchUp()),
+                  )
+                : WhiteOffer.of(offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer),
           );
   }
 

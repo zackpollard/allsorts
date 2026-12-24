@@ -197,7 +197,7 @@ class HandControls extends StatelessWidget {
         : line,
   );
 
-  /// How far behind a broadcast that is, where one could be at live.
+  /// How far behind a broadcast or a running recording that is, where one could be at live.
   Widget _buildBehind(TextStyle style) => ObserveAll(
     [player.playback.position, player.playback.reach],
     builder: (context) => isReady && player.playback.isBehind
@@ -293,10 +293,8 @@ class _Block extends StatelessWidget {
             runSpacing: 2,
             children: [
               if (caption.detail.isNotEmpty) Text(caption.detail, style: TextStyles.small),
-              if (caption.channel != null)
-                controls._buildBehind(TextStyles.small)
-              else if (controls.isReady)
-                VideoClock.end(playback: controls.player.playback),
+              if (caption.channel == null && controls.isReady) VideoClock.end(playback: controls.player.playback),
+              controls._buildBehind(TextStyles.small),
             ],
           ),
           const SizedBox(height: 10),
@@ -448,7 +446,7 @@ class _OverCaption extends StatelessWidget {
               Flexible(
                 child: Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-            if (channel != null) controls._buildBehind(TextStyles.small),
+            controls._buildBehind(TextStyles.small),
           ],
         ),
       ],

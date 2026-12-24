@@ -63,6 +63,9 @@ Map<String, Object?> newRecording(LiveTvServer server) => {
 /// Two minutes have come in so far.
 class FakeRelay implements PlaylistRelay {
   int pieces = 40;
+
+  /// Whether nothing more is to come.
+  bool isComplete = false;
   int requests = 0;
 
   @override
@@ -74,6 +77,7 @@ class FakeRelay implements PlaylistRelay {
             '#EXTM3U',
             '#EXT-X-TARGETDURATION:3',
             for (var i = 0; i < pieces; i++) ...['#EXTINF:3.0, nodesc', 'x$i.ts?x=1'],
+            if (isComplete) '#EXT-X-ENDLIST',
             '',
           ].join('\n');
   }

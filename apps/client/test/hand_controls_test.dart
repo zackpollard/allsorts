@@ -9,6 +9,7 @@ import 'package:client/icons.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/hand_controls.dart';
+import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/subtitle_timing.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:client/screens/player_controls.dart';
@@ -497,6 +498,48 @@ void main() {
       await ctx.finish();
     });
 
+    for (final phone in const [_upright, _lying]) {
+      testWidgets(
+        'behind live on ${phone.width.round()} the white button leads back, for a while and with the controls',
+        (tester) async {
+          final ctx = await watchChannel(tester, phone: phone);
+          final session = ctx.platform.player.sessions.last..position = const Duration(minutes: 2);
+          final way = find.widgetWithText(WhiteOffer, 'Go to live');
+          await ctx.settle();
+          expect(way, findsNothing);
+
+          session.position = const Duration(minutes: 1);
+          await ctx.settle();
+          expect(way, findsOneWidget);
+          expect(find.textContaining('min behind live'), findsOneWidget);
+          await ctx.settle(const Duration(seconds: 6));
+          expect(find.byType(BackArrow), findsNothing);
+          expect(way, findsOneWidget, reason: 'longer than the controls');
+          await ctx.settle(const Duration(seconds: 4));
+          expect(way, findsNothing);
+
+          await tap(ctx, video);
+          expect(way, findsOneWidget);
+          expectTargets(tester);
+          await tap(ctx, way);
+          ctx.platform.player.sessions.last.position = const Duration(minutes: 2);
+          await ctx.settle();
+
+          expect(ctx.session.player.playback.isAtLive, isTrue);
+          expect(way, findsNothing);
+          await ctx.finish();
+        },
+      );
+    }
+
+    for (final (behind, text) in const [
+      (Duration(seconds: 22), '0:22 behind live'),
+      (Duration(seconds: 60), '1 min behind live'),
+      (Duration(minutes: 90), '1h 30m behind live'),
+    ]) {
+      test('$behind behind live reads $text', () => expect(describeBehind(behind), text));
+    }
+
     testWidgets('one that fails leaves the others in reach', (tester) async {
       final server = LiveTvServer(tester);
       final ctx = server.context;
@@ -514,5 +557,74 @@ void main() {
       expect(phase(ctx), PlaybackPhase.playing);
       await ctx.finish();
     });
+  });
+
+  group('a recording that still runs', () {
+    /// Thirty-five minutes of it are there. The player is at [place].
+    Future<(TestContext, FakeRelay)> watchRecording(
+      WidgetTester tester, {
+      Size phone = _upright,
+      Duration place = const Duration(minutes: 5),
+    }) async {
+      final server = LiveTvServer(tester)..record();
+      final relay = server.context.platform.relay = FakeRelay()..pieces = 700;
+      await server.context.start(phone: phone);
+      await server.context.play(newRecording(server));
+      server.context.platform.player.sessions.last.position = place;
+      await server.context.settle();
+      return (server.context, relay);
+    }
+
+    Playback playback(TestContext ctx) => ctx.session.player.playback;
+
+    testWidgets('is pulled from its beginning to live, and the button leads there as well', (tester) async {
+      final (ctx, _) = await watchRecording(tester);
+      expect(find.text('30 min behind live'), findsOneWidget);
+
+      Future<void> pullTo(double share) async {
+        final line = tester.getRect(find.byType(TimelineTrack));
+        final track = tester.widget<TimelineTrack>(find.byType(TimelineTrack));
+        final from = line.left + line.width * track.span.shareOf(playback(ctx).position.value);
+        await ctx.fingers.pull(Offset(from, line.center.dy), Offset(line.left + line.width * share, line.center.dy));
+        await ctx.settle();
+      }
+
+      await pullTo(1);
+      expect(playback(ctx).isAtLive, isTrue);
+      expect(find.textContaining('behind live'), findsNothing);
+      await pullTo(0);
+      expect(playback(ctx).position.value, lessThan(const Duration(seconds: 10)));
+      await tap(ctx, find.text('Go to live'));
+      await ctx.settle();
+
+      expect(playback(ctx).isAtLive, isTrue);
+      await ctx.finish();
+    });
+
+    for (final phone in const [_upright, _lying]) {
+      testWidgets('that ends while one is behind goes on as a video like any other, on ${phone.width.round()}', (
+        tester,
+      ) async {
+        final (ctx, relay) = await watchRecording(tester, phone: phone);
+        final session = ctx.platform.player.sessions.last;
+        expect(find.text('Go to live'), findsOneWidget);
+        expect(find.textContaining('behind live'), findsOneWidget);
+
+        relay.isComplete = true;
+        for (var i = 0; i < 10; i++) {
+          session.position += const Duration(seconds: 1);
+          await ctx.settle();
+        }
+        ctx.session.player.noteActivity();
+        await tap(ctx, video);
+
+        expect(find.text('Go to live'), findsNothing);
+        expect(find.textContaining('behind live'), findsNothing);
+        expect(find.byType(Timeline), findsOneWidget);
+        expect(ctx.platform.player.sessions, [session], reason: 'nothing was opened anew');
+        expect(phase(ctx), PlaybackPhase.playing);
+        await ctx.finish();
+      });
+    }
   });
 }
