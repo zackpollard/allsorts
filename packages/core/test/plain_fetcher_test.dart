@@ -477,6 +477,33 @@ void main() {
       expect(folder.files, {'film': bytesOf(1000)});
     });
 
+    for (final mayCost in [false, true]) {
+      test('${mayCost ? 'does not stop' : 'stops'} a film that has begun on another one', () async {
+        const pieces = 3;
+        final film = bytesOf(pieces * fetchBlockBytes);
+        source
+          ..files['/film'] = film
+          ..chunk = fetchBlockBytes
+          ..hold = () async => isCostly = (folder.files['film.${film.length}.part']?.length ?? 0) > 0;
+        final sut = newFetcher();
+        await want(sut, [order('film', size: film.length, mayCost: mayCost)]);
+        if (mayCost) {
+          expect(folder.files, {'film': film});
+          return;
+        }
+
+        expect(folder.files.values.single, hasLength(2 * fetchBlockBytes));
+        expect(reports.last.problem, FetchProblem.costlyNetwork);
+
+        source.hold = null;
+        isCostly = false;
+        await timers.run(sut.retry);
+        await pumpEventQueue();
+        expect(folder.files, {'film': film});
+        expect(source.asked.last, '${2 * fetchBlockBytes} /film');
+      });
+    }
+
     test('is used for what may cost something', () async {
       isCostly = true;
       await want(newFetcher(), [order('film', mayCost: true)]);

@@ -138,7 +138,7 @@ class PlainFetcher implements Fetcher {
 
   /// Returns whether all of it is there. If not, somebody has stopped it.
   Future<bool> _receive(_File file) async {
-    final FetchOrder(:name, :uri, :authorization, :size, :mayCost) = file.order;
+    final FetchOrder(:name, :uri, :authorization, :size) = file.order;
     final part = partOf(file.order);
     if (await _folder.getSize(name) != null) {
       return true;
@@ -149,10 +149,7 @@ class PlainFetcher implements Fetcher {
       await _begin(file);
     }
     if (size == null || file.received < size) {
-      if (_isLineCostly() && !mayCost) {
-        throw const _Trouble(FetchProblem.costlyNetwork);
-      }
-
+      _checkLine(file);
       await _checkRoom((size ?? 0) - file.received);
       final answer = await _source
           .open(uri, authorization: authorization, start: file.received)
@@ -232,6 +229,8 @@ class PlainFetcher implements Fetcher {
 
         if (block.length >= fetchBlockBytes) {
           await _writeDown(file, block);
+          // An answer can outlive the network it began on.
+          _checkLine(file);
           await _checkRoom((file.total ?? 0) - file.received);
           _tellNow(file);
         }
@@ -256,6 +255,12 @@ class PlainFetcher implements Fetcher {
     file
       ..received += bytes.length
       ..tries = 0;
+  }
+
+  void _checkLine(_File file) {
+    if (_isLineCostly() && !file.order.mayCost) {
+      throw const _Trouble(FetchProblem.costlyNetwork);
+    }
   }
 
   Future<void> _checkRoom(int needed) async {
