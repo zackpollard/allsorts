@@ -47,7 +47,8 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | --- | --- |
 | Video player | Samsung's public player, drawn into Flutter's window |
 | Supported formats | MPEG-TS segments only, no DTS or TrueHD |
-| Input | Which key means Back. Whether people sit at a desk, and type on a real keyboard. Whether the highlight follows a mouse |
+| Input | Which key means Back. Whether people sit at a desk, and type on a real keyboard. Whether the highlight follows a mouse. What is at hand right now: fingers, a mouse, a keyboard |
+| What the edges hold | Nothing. An iPhone has a notch and a bar at the bottom, and a window on an iPad has buttons in a corner |
 | Full screen | None, it always fills the screen |
 | Lifecycle | Sleep, wake, Art Mode |
 | Storage and device details | Where settings are kept, model and system version |
@@ -78,6 +79,7 @@ A TV gets our own keyboard on the screen, and a desk Flutter's own text field wi
 | Windows | The same. Flutter does not tell Windows what a field is for |
 | Mac | The fields say that they are for a name and a password, which Flutter passes on. macOS can then offer what it has saved. Not tried yet |
 | Android | The same as on a Mac. Not tried yet |
+| iPhone, iPad | The same as on a Mac. Not tried yet. iOS only knows which password belongs to an app that is tied to a website, so whoever uses it will have to look for theirs |
 
 ### A mouse, and the keys of a computer
 
@@ -309,6 +311,22 @@ The window, the menus and whatever else Dart cannot do by itself are in a small 
 **The player is built on the Mac** too, by `tool/build_mac_player.sh`, from the same sources as for Linux. Of what that takes, Xcode has the compiler, and everything else is fetched and checked in the same way: a Mac has no meson, ninja or pkg-config. Every library finds the others beside itself and names no folder of the Mac that it was built on. FFmpeg gets OpenSSL here, because what macOS offers it knows no TLS 1.3. Whom to trust is still up to macOS: our change to FFmpeg asks it about every server, so a certificate that someone added to their Mac counts as well.
 
 To watch it without getting in anyone's way, open the development version with `open -g`: it stays behind, and draws nothing where it is covered.
+
+### iPhone and iPad specifics
+
+What Dart cannot do by itself is in a small program in Swift (`apps/client/ios/Runner`), as on the Mac. It has no storyboard, no CocoaPods, no Swift packages and no plugins. It is built on a Mac with `tool/build_ios.sh`, and runs from iOS 15 on, the oldest that Flutter runs on.
+
+- **Our own controller holds that of Flutter** (`AppController`), which is see-through. Below it lies our colour, the same as on the launch screen, and later the picture of a video on a layer of its own, for the reasons it has one on the Mac.
+- **Without a signature.** The file is built with `--no-codesign`, because AltStore and SideStore sign it with the Apple ID of whoever installs it. Without that word Xcode wants an account and a certificate. So nothing may depend on what only a paid membership allows, such as asking everybody at home at once for servers.
+- **What is kept** is not in the keychain, but in a folder that no backup takes along (`isExcludedFromBackup`). Moving straight from one device to the next may copy it all the same. So the folder has a random name, and only that is in the keychain, for this device alone (`ThisDeviceOnly`). A folder with any other name came from elsewhere and is thrown away (`Folders.swift`). `identifierForVendor` looks made for it, but Apple says that it may change for apps that are not from its store when they are installed again, and that happens every week here. Everybody would be signed out. The keychain can be read from when someone first unlocked the device, so music in the background does not depend on the lock.
+- **Being ended by the system** and being closed by a person look the same to an app that starts. What tells them apart is a note that iOS asks for when the app goes out of sight (`stateRestorationActivity`). It throws the note away when someone closes the app with a finger. The note holds nothing: what was on is in our own store, as on Android.
+- **The edges** come from Flutter (`MediaQuery`). `TvCanvas` turns them into the units of the page, so that zoom levels change nothing about them. `WithinEdges` keeps a page clear of them, and knows when something around it already has. `KeyboardRoom` moves the page up while the keyboard would hide the field, and only as far as it takes, so nothing is laid out anew.
+- **The buttons of a window on an iPad** are in none of these edges. From iOS 26 on it can be asked how far something in a corner has to go aside or down (`cornerAdaptation`), and `AppController` makes a rectangle of the two. Before iOS 26 windows had no such buttons.
+- **What is at hand** is told by the system for keyboards and mice (`GCKeyboard`, `GCMouse`), and again when they come and go. Touch is always there.
+- **Text** has the menu of iOS itself, from iOS 16 on. Our own would make iOS ask before each paste whether it may.
+- **It cannot end itself,** and there is no question before leaving.
+
+**Simulated devices** are driven by `tool/device/ios.sh`, over SSH and without a window on that Mac. Taking pictures and starting things is `simctl`. It has no fingers and no keys, so a small test of Xcode (`tool/device/ios_hands`) runs for as long as it is needed and takes orders through files. It also says what is on the screen, as VoiceOver would hear it. A simulator gives an unsigned app no keychain, so that build has the entitlements for it in a section of its own, where only simulators look.
 
 ### Windows specifics
 
@@ -707,6 +725,24 @@ The player came to it on 24 December 2026, on the same Mac. Its own screen gets 
 
 Not yet checked on the Mac: how bright and how loud it really is; a window that goes to another screen, or to another space; headphones that are really pulled out; real media keys and what macOS shows of them; the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
 
+The first version for iPhone and iPad was tried on 24 December 2026, on a simulated iPhone 17 Pro and a simulated iPad Pro 11-inch (M5) with version 26.5. It plays nothing yet. No real device has seen it.
+
+| Check | Result |
+| --- | --- |
+| Size | The file has 9.4 MB, and the app 21.5 once it is installed |
+| Signing in with fingers, home, a library, a title, the settings, the search, a menu, on both | All right. The keyboard never hid a field |
+| Turning the iPhone to both sides on these pages | Nothing to read or touch is below the notch |
+| The iPad as a window of 375 × 642 points, in full screen again, and on its side | The page begins below the buttons, also when they grow |
+| Arrows, Return, Escape, Cmd+F and typing on a keyboard | All right |
+| A pointer, the other click and a trackpad, on the iPad | The highlight goes along, a menu opens, and lists scroll as in Apple's settings |
+| Home and back, lock and back | The same page |
+| Killing the app during a film | The film is opened again. After closing it with a finger it is not |
+| A warning about memory, and going out of sight | The kept pictures go from 9 MB to none |
+| Installing over the last version, and starting again | Everybody is still signed in. A folder with another name is thrown away |
+| The start, filmed | Nothing white, and no jump of the colour |
+
+Not yet checked on iPhones and iPads: everything of the table on a real device; how quick it is, because the simulated build is one for development; a signature by AltStore or SideStore, and the next one a week later; a backup, and a move to another device; a real keyboard, mouse and trackpad, and whether they are noticed when they come and go; the question about the local network, which a simulator never asks; being stopped by iOS after a while out of sight; versions before 26.5; a password manager; VoiceOver. On the page for signing in the simulator names the wrong places for the people in the list, while fingers find them where they are.
+
 The first version for Windows was tried on the same day, on a gaming PC with Windows 10 22H2 and one screen of 1920 × 1080 at 100 %. It played nothing then.
 
 | Check | Result |
@@ -776,6 +812,7 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
 
 - **On Linux** `tool/release.sh` makes the packages for Samsung TVs, Linux and Android TV. It also compares what is inside with a list, and stops when something is missing or new, or names the machine it was built on. It does the same on any PC.
 - **The Mac app** is built on a Mac there, and **the Windows app** on Windows, with a player that was built on Linux before.
+- **The app for iPhones and iPads** is built on a Mac there as well, without a signature. What is inside is compared with a list in the same way.
 - **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
 
 ## Getting it on the TV

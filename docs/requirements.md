@@ -1200,6 +1200,55 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
 
+## On an iPhone or iPad
+
+### IOS-1: starting and leaving
+
+- From the touch on the icon until the first page is there, the screen has the colour of the app. It is never white.
+- Whoever comes back finds the app as they left it, at once. That goes for another app, the Home Screen, and a screen that was locked.
+- When iOS has ended the app in the meantime, it starts from the beginning, with everybody still signed in. What the same person had on is there again, paused at the same place, as on Android TV (ATV-1). Nothing is there after somebody closed the app with a finger in the list of apps, or once someone else has used it.
+- Out of sight nothing of the app runs, unless music plays.
+- When iOS runs short of memory, or the app goes out of sight, it gives up the pictures it keeps in memory. The page on the screen stays whole.
+- The app has no button to end it. No app on an iPhone or iPad has one.
+
+**Check:** start the app while the device is set to light colours. Open a title, go to the Home Screen, lock and unlock the device, and come back: the title is there. Begin a film, leave, open large games until iOS has ended Allsorts, and start it: the film is there. Do it again, but close Allsorts in the list of apps before: it opens on the home page.
+
+### IOS-2: notch, bars and windows
+
+- Nothing to read or to touch lies under the notch, the bar at the bottom or the round corners, whichever way the device is turned. What only looks nice, such as the picture behind a title, may go up to the edge, and a list scrolls through below the bar.
+- An iPhone turns to every side but upside down, and an iPad to all four.
+- On an iPad the app can have a window of any size that iPadOS allows. Where this window has buttons of its own, the page begins below them, also when they grow under a finger. In full screen that room is there for the page again.
+- Turning the device or pulling at the window keeps the page, its place and what was typed.
+- There is one window of the app, never two.
+
+**Check:** on an iPhone with a notch, turn the home page, a library, a title, the settings, the search and an open menu to the left and to the right: all of it can be read and touched. On an iPad, make the window as small as it gets, pull it larger, and put it beside another app: the arrow at the top left never lies under the buttons of the window. Type half a word in the search and turn the device: it is still there.
+
+### IOS-3: fingers
+
+- A tap is OK. A finger that stays on something opens what holding OK opens on a TV, and lifting it does not press anything as well.
+- Lists follow the finger, and go on by themselves after a throw. A touch stops them, and presses nothing.
+- The keyboard of the screen comes when someone touches a field. It never hides that field, and nothing changes or corrects a name, an address or a password.
+- Holding a finger on text that is typed brings the menu of iOS itself, with cut, copy, paste and whatever else iOS has there. Pasting this way needs no permission.
+
+**Check:** sign in on a new device with fingers alone, upright and on its side: address, name and password stay in sight while they are typed. Paste the address. Throw a long library and stop it with a finger. Hold a finger on a title: its menu opens and stays when the finger is lifted.
+
+### IOS-4: a keyboard, a mouse, a trackpad
+
+- With a keyboard connected, everything can be done with the arrows, Return and Escape, and it has the shortcuts of a Mac (DSK-12), such as Cmd+F for the search. The keyboard of the screen stays away then.
+- With a mouse or trackpad, the highlight goes along with the pointer, a click is a tap, and the other click is a finger that stays. Two fingers on a trackpad scroll in the same direction as in every other app.
+- Both can come and go at any time.
+
+**Check:** connect a keyboard and go from the home page to a title, to its menu and back, and to the search, without touching the screen. Do the same with a trackpad. Take both away: fingers do everything again.
+
+### IOS-5: what stays on the device
+
+- Sign-ins and settings are never copied: neither to iCloud, nor to a computer, nor when somebody moves to a new device. That one begins signed out.
+- They stay when the app is signed again after its 7 days, and when a new version is installed over the old one.
+- The server lists the device as "iPhone" or "iPad", because iOS does not tell apps what their owner calls it.
+- The app asks for one permission, to reach devices on the local network. The question says what for.
+
+**Check:** put the next version over this one, and let AltStore or SideStore sign it again: everybody is still signed in. Move to another device, or restore a backup there: Allsorts begins with its first page.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen
