@@ -35,7 +35,7 @@ tour.py goes through the app with these and compares the times with those of an 
 Build the app with --dart-define=DEV_BRIDGE=http://<this pc>:8787 for it to connect.
 Only the TV and this PC may use the server.
 """
-import http.server, itertools, json, os, pathlib, queue, select, socket, sys, time, urllib.request
+import http.server, itertools, json, os, pathlib, queue, select, socket, subprocess, sys, time, urllib.request
 
 THIS_PC = "127.0.0.1"
 FIRST = "first"
@@ -129,6 +129,18 @@ class Bridge(http.server.BaseHTTPRequestHandler):
                 self.answers.pop(number, None)
                 return self.reply(504, b'{"error": "the TV did not answer"}')
         self.reply(204)
+
+
+def listen(tv, folder):
+    """Serves in a process of its own. Not beside another one: what is said to that reaches whatever device it belongs to."""
+    with socket.socket() as place:
+        place.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            place.bind(("0.0.0.0", PORT))
+        except OSError as error:
+            sys.exit(f"Something else listens at {PORT}, maybe for another device. Choose another with BRIDGE_PORT ({error})")
+    with (folder / "bridge.log").open("a") as log:
+        return subprocess.Popen([sys.executable, pathlib.Path(__file__), "serve", tv, folder / "bridge"], stdout=log, stderr=log, stdin=subprocess.DEVNULL)
 
 
 def ask(path, question):

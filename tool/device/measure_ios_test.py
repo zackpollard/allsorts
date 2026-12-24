@@ -194,7 +194,7 @@ class Ending(unittest.TestCase):
         listening = mock.Mock()
         with (
             mock.patch.multiple(measure.Round, **parts), mock.patch.object(measure.tour.App, "do", do), mock.patch.object(measure.tour, "is_there", lambda: True),
-            mock.patch.object(measure.Hands, "ask", lambda _: next(news, [])), mock.patch.object(measure, "serve", lambda _: listening),
+            mock.patch.object(measure.Hands, "ask", lambda _: next(news, [])), mock.patch.object(measure.bridge, "listen", lambda *_: listening),
             mock.patch.multiple(measure, LOOK_SECONDS=0.01, time=mock.Mock(monotonic=time.monotonic, sleep=lambda seconds: time.sleep(min(seconds, 0.01)))),
         ):
             try:

@@ -28,7 +28,7 @@ Everything it finds goes into the folder: table.md, numbers.jsonl, and pictures 
 a video is a hole. All servers are test servers, as for tour.py. The first one needs channels and music. The device has to reach them at
 the address of this PC.
 """
-import argparse, contextlib, json, os, pathlib, signal, statistics, subprocess, sys, threading, time
+import argparse, contextlib, json, pathlib, signal, statistics, subprocess, sys, threading, time
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import bridge, measure_android, tour
@@ -515,11 +515,6 @@ class Round(measure_android.Evening):
         yield "Was it warm in the hand after the films?"
 
 
-def serve(folder):
-    log = (folder / "bridge.log").open("a")
-    return subprocess.Popen([sys.executable, pathlib.Path(bridge.__file__), "serve", bridge.FIRST, folder / "bridge"], stdout=log, stderr=log, stdin=subprocess.DEVNULL)
-
-
 def close_app(app):
     """By itself, as no Mac may be there any more. One that is out of sight for long hears nothing, and does nothing either."""
     with contextlib.suppress(OSError, RuntimeError):
@@ -529,7 +524,7 @@ def close_app(app):
 def run(options):
     options.folder.mkdir(parents=True, exist_ok=True)
     parts = [part for part in PARTS if not options.only or part in options.only]
-    listening = serve(options.folder)
+    listening = bridge.listen(bridge.FIRST, options.folder)
     try:
         time.sleep(1)
         trial = Round(options.folder, options.servers, options.library, {"start": options.start, "front": options.front}, parts)

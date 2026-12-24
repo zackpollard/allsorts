@@ -190,6 +190,15 @@ class Serving(unittest.TestCase):
         self.assertEqual([json.loads(self.ask(self.HERE, "POST", "/used")[1]) for _ in range(2)], [["touched the screen", "hidden"], []])
 
 
+class Listening(unittest.TestCase):
+    def test_leaves_the_device_of_another_bridge_alone(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(bridge.subprocess, "Popen") as begun, bridge.socket.create_server(("0.0.0.0", 0)) as other:
+            with mock.patch.object(bridge, "PORT", other.getsockname()[1]), self.assertRaisesRegex(SystemExit, "Something else listens"):
+                bridge.listen(bridge.FIRST, pathlib.Path(folder))
+
+        begun.assert_not_called()
+
+
 class Commands(unittest.TestCase):
     def test_the_bridge_takes_each_that_it_explains(self):
         explained = set(re.findall(r"^  bridge\.py (\w+)", bridge.__doc__, re.M)) - {"serve"}
