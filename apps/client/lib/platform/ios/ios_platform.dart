@@ -5,9 +5,12 @@ import 'package:flutter/widgets.dart';
 
 import '../platform.dart';
 import '../shared/apple_clock.dart';
+import '../shared/claiming_player.dart';
 import '../shared/computer_platform.dart';
+import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
+import '../shared/host_controls.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
 import '../shared/mpv/mpv_capabilities.dart';
@@ -56,8 +59,9 @@ class IosPlatform implements ClientPlatform {
   @override
   final DeviceClock clock = AppleClock();
 
+  /// iOS has other apps go on the moment they may.
   @override
-  VideoPlayer get player => const MissingPlayer();
+  final VideoPlayer player = ClaimingPlayer(const MissingPlayer(), DeviceSound(), waitsForRest: true);
 
   @override
   final PlaylistRelay relay = LoopbackRelay();
@@ -114,7 +118,7 @@ class IosPlatform implements ClientPlatform {
   OtherApps get otherApps => _device;
 
   @override
-  MediaControls? get mediaControls => null;
+  final MediaControls mediaControls = HostControls();
 
   @override
   Observable<bool>? get hasSoundOutput => null;

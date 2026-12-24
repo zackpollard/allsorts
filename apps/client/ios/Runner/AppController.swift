@@ -6,10 +6,14 @@ final class AppController: UIViewController {
   private let flutter = FlutterViewController()
   private let device: Device
   private let surroundings: Surroundings
+  /// They only listen to the app.
+  private let helpers: [AnyObject]
 
   init(isComingBack: Bool) {
-    device = Device(flutter.binaryMessenger, isComingBack: isComingBack)
-    surroundings = Surroundings(flutter.binaryMessenger)
+    let messenger = flutter.binaryMessenger
+    device = Device(messenger, isComingBack: isComingBack)
+    surroundings = Surroundings(messenger)
+    helpers = [Sound(messenger), MediaControls(messenger)]
     super.init(nibName: nil, bundle: nil)
   }
 

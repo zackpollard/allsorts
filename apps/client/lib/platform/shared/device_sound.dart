@@ -13,7 +13,7 @@ enum SoundClaim {
   lost,
 }
 
-/// The sound of the device, reached through `Sound.kt` on Android.
+/// The sound of the device, reached through `Sound.kt` on Android and `Sound.swift` on an iPhone or iPad.
 class DeviceSound {
   DeviceSound() {
     _channel.setMethodCallHandler((call) async => _changes.add(_read(call.arguments)));
@@ -26,7 +26,9 @@ class DeviceSound {
   /// What becomes of a claim later. Nothing comes for one that was given back.
   Stream<SoundClaim> get changes => _changes.stream;
 
-  Future<SoundClaim> claim() async => _read(await _channel.invokeMethod<String>('claim'));
+  /// [isVideo] tells music from everything that has a picture.
+  Future<SoundClaim> claim({required bool isVideo}) async =>
+      _read(await _channel.invokeMethod<String>('claim', isVideo));
 
   Future<void> giveBack() => _channel.invokeMethod<void>('giveBack');
 

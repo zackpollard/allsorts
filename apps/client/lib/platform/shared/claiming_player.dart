@@ -8,12 +8,15 @@ import 'device_sound.dart';
 ///
 /// The claim is not that of one player: another may take its place during a call, and has to hear when that is over.
 class ClaimingPlayer implements VideoPlayer {
-  ClaimingPlayer(this._player, this._sound) {
+  /// Usually the sound is given back with each pause. A device where the others go on at that very moment [waitsForRest]:
+  /// there nobody wants to hear them in the middle of a film.
+  ClaimingPlayer(this._player, this._sound, {bool waitsForRest = false}) : _waitsForRest = waitsForRest {
     _sound.changes.listen(_onChange);
   }
 
   final VideoPlayer _player;
   final DeviceSound _sound;
+  final bool _waitsForRest;
   final _open = <_ClaimingSession>{};
 
   /// Whether another app has the sound that this one waits for.
@@ -22,7 +25,7 @@ class ClaimingPlayer implements VideoPlayer {
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     final session = await _player.open(uri, isGrowing: isGrowing, picture: picture, hasSound: hasSound);
-    final claiming = _ClaimingSession(session, this);
+    final claiming = _ClaimingSession(session, this, isVideo: picture != null);
     _open.add(claiming);
     return claiming;
   }
@@ -31,10 +34,15 @@ class ClaimingPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
 
   @override
-  void rest() => _player.rest();
+  void rest() {
+    _player.rest();
+    if (_waitsForRest && _open.isEmpty) {
+      _giveBack();
+    }
+  }
 
-  Future<SoundClaim> _claim() async {
-    final claim = await _sound.claim();
+  Future<SoundClaim> _claim({required bool isVideo}) async {
+    final claim = await _sound.claim(isVideo: isVideo);
     _isLent = claim == SoundClaim.lent;
     return claim;
   }
@@ -44,9 +52,15 @@ class ClaimingPlayer implements VideoPlayer {
     unawaited(_sound.giveBack());
   }
 
+  void _pause() {
+    if (!_waitsForRest) {
+      _giveBack();
+    }
+  }
+
   void _leave(_ClaimingSession session) {
     if (_open.remove(session) && _open.isEmpty && !_isLent) {
-      _giveBack();
+      _pause();
     }
   }
 
@@ -63,12 +77,13 @@ class ClaimingPlayer implements VideoPlayer {
 }
 
 class _ClaimingSession implements PlayerSession {
-  _ClaimingSession(this._session, this._player) {
+  _ClaimingSession(this._session, this._player, {required bool isVideo}) : _isVideo = isVideo {
     _heard = _session.events.listen(_events.add);
   }
 
   final PlayerSession _session;
   final ClaimingPlayer _player;
+  final bool _isVideo;
   final _events = StreamController<PlayerEvent>.broadcast(sync: true);
   late final StreamSubscription<PlayerEvent> _heard;
 
@@ -86,7 +101,7 @@ class _ClaimingSession implements PlayerSession {
   Future<void> play() async {
     _isWanted = _isAsking = true;
     final wish = ++_wish;
-    final claim = await _player._claim();
+    final claim = await _player._claim(isVideo: _isVideo);
     if (wish != _wish) {
       return;
     }
@@ -102,7 +117,7 @@ class _ClaimingSession implements PlayerSession {
   @override
   Future<void> pause() {
     _drop();
-    _player._giveBack();
+    _player._pause();
     return _session.pause();
   }
 

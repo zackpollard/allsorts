@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:client/platform/ios/ios_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/computer.dart';
+import 'package:client/platform/shared/device_sound.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,16 @@ void main() {
 
     // It says where the folders are with everything else.
     expect(answered, asked.difference({'folders'}));
+  });
+
+  test('the program around the app speaks of the sound as the app does', () {
+    final swift = File('ios/Runner/Sound.swift').readAsStringSync();
+    final names = {
+      for (final match in RegExp(r'\? "(\w+)" : "(\w+)"').allMatches(swift)) ...[match[1], match[2]],
+      for (final match in RegExp(r'say\("(\w+)"\)').allMatches(swift)) match[1],
+    };
+
+    expect(names, {for (final claim in SoundClaim.values) claim.name});
   });
 
   group('IosPlatform', () {

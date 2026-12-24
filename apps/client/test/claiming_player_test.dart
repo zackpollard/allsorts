@@ -8,11 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 
-/// Android with its one sound, of which this app asks what `Sound.kt` answers.
-class _FakeAndroid {
-  _FakeAndroid(this._messenger) {
+/// A device with its one sound, of which this app asks what `Sound.kt` and `Sound.swift` answer.
+class _FakeDevice {
+  _FakeDevice(this._messenger) {
     _messenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call.method);
+      isVideo = call.arguments ?? isVideo;
       return call.method == 'claim' ? await answer : null;
     });
   }
@@ -21,6 +22,9 @@ class _FakeAndroid {
 
   final TestDefaultBinaryMessenger _messenger;
   final calls = <String>[];
+
+  /// What it was last told about the claim.
+  Object? isVideo;
   FutureOr<String> answer = 'ours';
 
   Future<void> tell(String claim) => _messenger.handlePlatformMessage(
@@ -44,12 +48,12 @@ class _ToldPlayer extends FakePlayer {
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   final uri = Uri.parse('http://server/video');
-  late _FakeAndroid android;
+  late _FakeDevice device;
   late _ToldPlayer player;
   late ClaimingPlayer sut;
   late List<PlayerEvent> events;
   setUp(() {
-    android = _FakeAndroid(messenger);
+    device = _FakeDevice(messenger);
     player = _ToldPlayer();
     sut = ClaimingPlayer(player, DeviceSound());
     events = [];
@@ -67,11 +71,11 @@ void main() {
   test('asks for the sound right before it plays, and gives it back with a pause and at the end', () async {
     final session = await open();
     await session.prepare();
-    expect(android.calls, isEmpty);
+    expect(device.calls, isEmpty);
 
     await session.play();
     expect(
-      [android.calls, player.sessions.single.log],
+      [device.calls, player.sessions.single.log],
       [
         ['claim'],
         ['play'],
@@ -79,7 +83,7 @@ void main() {
     );
     await session.pause();
     expect(
-      [android.calls, player.sessions.single.log],
+      [device.calls, player.sessions.single.log],
       [
         ['claim', 'giveBack'],
         ['play', 'pause'],
@@ -88,7 +92,7 @@ void main() {
     await session.play();
     await session.close();
 
-    expect(android.calls, ['claim', 'giveBack', 'claim', 'giveBack']);
+    expect(device.calls, ['claim', 'giveBack', 'claim', 'giveBack']);
     expect(events, isEmpty);
   });
 
@@ -97,14 +101,14 @@ void main() {
       final session = await open();
       await session.play();
 
-      await android.tell(claim);
+      await device.tell(claim);
 
       expect(player.sessions.single.log, ['play', 'pause']);
       expect(events, [isInterrupted(isBrief: isBrief)]);
     });
 
     test('does not play while the sound is $claim', () async {
-      android.answer = claim;
+      device.answer = claim;
       final session = await open();
 
       await session.play();
@@ -117,10 +121,10 @@ void main() {
   test('says when it may go on, but does not by itself', () async {
     final session = await open();
     await session.play();
-    await android.tell('lent');
+    await device.tell('lent');
     events.clear();
 
-    await android.tell('ours');
+    await device.tell('ours');
 
     expect(events, [isA<PlayerReleased>()]);
     expect(player.sessions.single.log, ['play', 'pause']);
@@ -129,9 +133,9 @@ void main() {
   test('says when what was lent is lost after all', () async {
     final session = await open();
     await session.play();
-    await android.tell('lent');
+    await device.tell('lent');
 
-    await android.tell('lost');
+    await device.tell('lost');
 
     expect(events, [isInterrupted(isBrief: true), isInterrupted(isBrief: false)]);
   });
@@ -139,23 +143,23 @@ void main() {
   test('gives up its place once someone pauses during a call', () async {
     final session = await open();
     await session.play();
-    await android.tell('lent');
+    await device.tell('lent');
 
     await session.pause();
 
-    expect(android.calls.last, 'giveBack');
+    expect(device.calls.last, 'giveBack');
   });
 
   test('has the next one hear that a call is over', () async {
     final first = await open();
     await first.play();
-    await android.tell('lent');
+    await device.tell('lent');
     await first.close();
-    expect(android.calls, ['claim']);
+    expect(device.calls, ['claim']);
     await open();
     events.clear();
 
-    await android.tell('ours');
+    await device.tell('ours');
 
     expect(events, [isA<PlayerReleased>()]);
   });
@@ -163,12 +167,12 @@ void main() {
   test('gives back what comes after everything was closed', () async {
     final session = await open();
     await session.play();
-    await android.tell('lent');
+    await device.tell('lent');
     await session.close();
 
-    await android.tell('ours');
+    await device.tell('ours');
 
-    expect(android.calls, ['claim', 'giveBack']);
+    expect(device.calls, ['claim', 'giveBack']);
     expect(events, [isInterrupted(isBrief: true)]);
   });
 
@@ -178,7 +182,7 @@ void main() {
   ]) {
     test('does not start when it was $what before the answer came', () async {
       final answer = Completer<String>();
-      android.answer = answer.future;
+      device.answer = answer.future;
       final session = await open();
       final started = session.play();
 
@@ -187,7 +191,7 @@ void main() {
       await started;
 
       expect(player.sessions.single.log, isNot(contains('play')));
-      expect(android.calls.last, 'giveBack');
+      expect(device.calls.last, 'giveBack');
     });
   }
 
@@ -195,10 +199,10 @@ void main() {
     final session = await open();
     await session.play();
     final answer = Completer<String>();
-    android.answer = answer.future;
+    device.answer = answer.future;
     final started = session.play();
 
-    await android.tell('lost');
+    await device.tell('lost');
     answer.complete('ours');
     await started;
 
@@ -213,7 +217,7 @@ void main() {
 
     await expectLater(session.close(), throwsA(isA<PlayerException>()));
 
-    expect(android.calls.last, 'giveBack');
+    expect(device.calls.last, 'giveBack');
   });
 
   test('passes on what is known of the video', () async {
@@ -224,9 +228,53 @@ void main() {
     expect(player.told, (isGrowing: true, picture: picture, hasSound: true));
   });
 
+  for (final (what, picture) in [('film', (aspectRatio: 1.5, frameRate: null)), ('song', null)]) {
+    test('says whether it is for a $what', () async {
+      final session = await sut.open(uri, picture: picture);
+
+      await session.play();
+
+      expect(device.isVideo, picture != null);
+    });
+  }
+
+  group('where the others go on at once', () {
+    setUp(() => sut = ClaimingPlayer(player, DeviceSound(), waitsForRest: true));
+
+    test('keeps the sound for as long as something may follow', () async {
+      final film = await open();
+      await film.play();
+      await film.pause();
+      await film.close();
+      await (await open()).play();
+
+      expect(device.calls, ['claim', 'claim']);
+    });
+
+    test('gives it back once nothing does', () async {
+      final film = await open();
+      await film.play();
+      await film.close();
+
+      sut.rest();
+
+      expect(device.calls, ['claim', 'giveBack']);
+      expect(player.rests, 1);
+    });
+
+    test('keeps it for what is open by then', () async {
+      await (await open()).play();
+
+      sut.rest();
+
+      expect(device.calls, ['claim']);
+    });
+  });
+
   test('passes on that nothing follows', () {
     sut.rest();
 
+    expect(device.calls, isEmpty);
     expect(player.rests, 1);
   });
 
