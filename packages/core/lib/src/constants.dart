@@ -710,3 +710,8 @@ const heardBookMargin = Duration(minutes: 5);
 
 /// How many episodes someone has who always wants the next ones.
 const nextEpisodeCount = 3;
+
+/// How long to wait for the server before a title that is on this device does without it, and how often to look whether
+/// it is back.
+const hereWait = Duration(seconds: 1);
+const hereLookInterval = Duration(seconds: 5);

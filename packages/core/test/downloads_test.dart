@@ -417,6 +417,16 @@ void main() {
       expect(ctx.of().titles, isEmpty);
     });
 
+    test('watched ones finds those, here or elsewhere', () async {
+      expect(ctx.of().watched, isEmpty);
+      home.mark('s1e2', {'Played': true});
+      await ctx.run(ctx.of().refresh);
+      await ctx.run(() => ctx.clientOf().userData.markPlayedItem(itemId: 's1e3'));
+      expect([for (final title in ctx.of().watched) title.id], ['s1e2', 's1e3']);
+      await ctx.run(() => ctx.of().removeTitles({for (final title in ctx.of().watched) title.id!}));
+      expect(ctx.files, {'srv-s1e1.mkv'});
+    });
+
     test('a film that is on its way stops it', () async {
       home
         ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000)
@@ -607,6 +617,11 @@ void main() {
       await ctx.run(ctx.of().refresh);
       expect(ctx.files, {for (var episode = 1; episode <= 5; episode++) 'srv-s1e$episode.mkv'});
       expect([for (final title in ctx.of().watched) title.id], ['s1e1', 's1e2']);
+    });
+
+    test('move on as soon as one is watched here', () async {
+      await ctx.run(() => ctx.clientOf().userData.markPlayedItem(itemId: 's1e1'));
+      expect(ctx.files, contains('srv-s1e4.mkv'));
     });
 
     test('go over into the next season', () async {

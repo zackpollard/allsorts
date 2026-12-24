@@ -305,6 +305,14 @@ class DownloadsContext {
 
   PersonDownloads of([String name = 'ann']) => downloads.of(accounts.find('srv/$name')!);
 
+  HereClient clientOf([String name = 'ann']) => HereClient(
+    client: newClient(accounts.addressesOf('srv')!, token: name),
+    here: of(name),
+    downloads: downloads,
+    logger: logger,
+    now: now,
+  );
+
   /// Runs [body] with the clock of the test, and waits for what it starts.
   Future<T> run<T>(Future<T> Function() body) async {
     final result = await time.run(body);

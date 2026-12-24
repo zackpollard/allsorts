@@ -32,6 +32,7 @@ export 'src/qr_code.dart';
 export 'src/report.dart';
 export 'src/downloads/download_wish.dart';
 export 'src/downloads/downloads.dart';
+export 'src/downloads/here_client.dart';
 export 'src/downloads/person_downloads.dart';
 export 'src/downloads/plain_fetcher.dart';
 export 'src/downloads/title_files.dart';

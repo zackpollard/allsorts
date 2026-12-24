@@ -1,0 +1,338 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fake_home.dart';
+import 'fakes.dart';
+
+void main() {
+  late DownloadsContext ctx;
+  late FakeHome home;
+  late HereClient sut;
+
+  setUp(() async {
+    ctx = await DownloadsContext.start();
+    home = ctx.home..addSeries(episodes: 4);
+    await ctx.open();
+    await ctx.take('s1e1');
+    await ctx.take('s1e2');
+    await ctx.take('season2', kind: DownloadKind.whole);
+    home.requests.clear();
+    sut = ctx.clientOf();
+  });
+
+  Library library() => Library(client: sut, logger: ctx.logger);
+  List<String?> ids(Iterable<BaseItemDto> items) => [for (final item in items) item.id];
+
+  group('with the server in reach', () {
+    test('everything comes from there', () async {
+      home.items['s1e1']!['Overview'] = 'Newer';
+      expect((await ctx.run(() => library().getItem('s1e1'))).overview, 'Newer');
+      expect(ids(await ctx.run(() => library().getEpisodes(seriesId: 'series', seasonId: 'season1'))), [
+        's1e1',
+        's1e2',
+        's1e3',
+        's1e4',
+      ]);
+      expect(sut.isAway.value, isFalse);
+    });
+
+    test('a title that is gone there is still here', () async {
+      home.items.remove('s1e1');
+      expect((await ctx.run(() => library().getItem('s1e1'))).id, 's1e1');
+      home.items.remove('s1e3');
+      await expectLater(ctx.run(() => library().getItem('s1e3')), throwsA(isA<RequestRejected>()));
+    });
+
+    test('someone the server has signed out hears that', () async {
+      home.statuses['/Items/s1e1'] = 401;
+      await expectLater(ctx.run(() => library().getItem('s1e1')), throwsA(isA<RequestRejected>()));
+    });
+
+    test('what is watched is told, and known here as well for later', () async {
+      await ctx.run(
+        () => sut.session.reportPlaybackStopped(
+          body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: const Duration(minutes: 20).inTicks),
+        ),
+      );
+      expect(home.requests, ['POST /Sessions/Playing/Stopped']);
+      expect(ctx.of().find('s1e1')?.resumePosition, const Duration(minutes: 20));
+
+      home.requests.clear();
+      await ctx.run(ctx.of().refresh);
+      expect(home.requests.where((request) => request.contains('UserData')), isEmpty);
+    });
+  });
+
+  group('with a server that is slow', () {
+    late Completer<void> held;
+    setUp(() {
+      held = Completer();
+      home.hold = (_) => held.future;
+    });
+
+    test('a title that is here waits no longer than a second', () async {
+      BaseItemDto? found;
+      unawaited(ctx.time.run(() async => found = await library().getItem('s1e1')));
+      await ctx.time.pass(hereWait - const Duration(milliseconds: 1));
+      expect(found, isNull);
+      await ctx.time.pass(const Duration(milliseconds: 1));
+      expect(found?.id, 's1e1');
+      expect(sut.isAway.value, isFalse);
+    });
+
+    test('a list waits, because here is only some of it', () async {
+      List<BaseItemDto>? found;
+      unawaited(ctx.time.run(() async => found = await library().getEpisodes(seriesId: 'series', seasonId: 'season1')));
+      await ctx.time.pass(const Duration(seconds: 8));
+      expect(found, isNull);
+      held.complete();
+      await ctx.time.settle();
+      expect(found, hasLength(4));
+    });
+
+    test('what is watched is noted here, and told again in case it was not heard', () async {
+      unawaited(ctx.time.run(() => sut.userData.markFavoriteItem(itemId: 's1e1')));
+      await ctx.time.pass(hereWait);
+      expect(ctx.of().find('s1e1')?.isFavorite, isTrue);
+      held.complete();
+      home.hold = null;
+      await ctx.run(ctx.of().refresh);
+      expect(home.marks['ann/s1e1'], containsPair('IsFavorite', true));
+    });
+
+    test('someone who looks for it finds it away, until it answers', () async {
+      bool? isThere;
+      unawaited(ctx.time.run(() async => isThere = await sut.look()));
+      await ctx.time.pass(hereWait);
+      expect((isThere, sut.isAway.value), (false, true));
+      held.complete();
+      await ctx.time.settle();
+      expect(sut.isAway.value, isFalse);
+    });
+  });
+
+  group('without the server', () {
+    setUp(() async {
+      home.isAway = true;
+      expect(await ctx.run(sut.look), isFalse);
+      home.requests.clear();
+    });
+
+    test('a title that is here is known as before, without asking', () async {
+      expect((await ctx.run(() => library().getItem('s1e1'))).seriesId, 'series');
+      expect((await ctx.run(() => library().getItem('series'))).type, BaseItemKind.series);
+      expect(home.requests, isEmpty);
+    });
+
+    test('anything else is still asked for', () async {
+      await expectLater(ctx.run(() => library().getItem('s1e3')), throwsA(isA<ServerUnreachable>()));
+      await expectLater(ctx.run(() => library().getViews()), throwsA(isA<ServerUnreachable>()));
+      expect(home.requests, ['GET /Items/s1e3', 'GET /UserViews']);
+    });
+
+    test('a series has the seasons and episodes that are here', () async {
+      expect(ids(await ctx.run(() => library().getSeasons('series'))), ['season1', 'season2']);
+      expect(ids(await ctx.run(() => library().getEpisodes(seriesId: 'series', seasonId: 'season1'))), [
+        's1e1',
+        's1e2',
+      ]);
+      expect(ids(await ctx.run(() => library().getEpisodes(seriesId: 'series', seasonId: 'season2'))), hasLength(4));
+      await expectLater(ctx.run(() => library().getSeasons('other')), throwsA(isA<ServerUnreachable>()));
+    });
+
+    test('episodes go on in their order', () async {
+      final item = await ctx.run(() => library().getItem('s1e2'));
+      expect(ids(await ctx.run(() => library().getFollowing(item))), ['s2e1', 's2e2', 's2e3', 's2e4']);
+      expect(ids(await ctx.run(() => library().getFollowing(item, limit: 1))), ['s2e1']);
+      final extras = VideoExtras(client: sut, logger: ctx.logger);
+      expect(ids(await ctx.run(() => extras.getEpisodeBefore(item))), ['s1e1']);
+    });
+
+    test('a series goes on where this person was', () async {
+      expect((await ctx.run(() => library().getSeriesNextUp('series')))?.id, 's1e1');
+      await ctx.run(() => library().setPlayed('s1e1', isPlayed: true));
+      expect((await ctx.run(() => library().getSeriesNextUp('series')))?.id, 's1e2');
+      await ctx.run(
+        () => sut.session.reportPlaybackStopped(
+          body: PlaybackStopInfo.of(itemId: 's2e3', positionTicks: const Duration(minutes: 20).inTicks),
+        ),
+      );
+      expect((await ctx.run(() => library().getSeriesNextUp('series')))?.id, 's2e3');
+    });
+
+    test('several titles are found by their IDs, without those that are not here', () async {
+      expect(ids(await ctx.run(() => library().getItems(['s1e2', 's1e3', 's1e1']))), ['s1e2', 's1e1']);
+    });
+
+    test('a filtered list is not answered with everything', () async {
+      expect(ids((await ctx.run(() => sut.library.getItems(parentId: 'season2', startIndex: 1, limit: 2))).items), [
+        's2e2',
+        's2e3',
+      ]);
+      await expectLater(
+        ctx.run(() => sut.library.getItems(parentId: 'season2', searchTerm: 'x')),
+        throwsA(isA<ServerUnreachable>()),
+      );
+    });
+
+    test('marks count here at once, and are told when it is back', () async {
+      final marks = await ctx.run(() => library().setPlayed('s1e1', isPlayed: true));
+      expect(marks.played, isTrue);
+      expect(marks.key, 'key-s1e1');
+      expect((await ctx.run(() => library().getItem('s1e1'))).isPlayed, isTrue);
+      await ctx.run(() => library().setFavorite('s1e2', isFavorite: true));
+      expect(home.marks, isEmpty);
+
+      final heard = <LibraryChange>[];
+      ctx.of().changes.listen(heard.add);
+      home.isAway = false;
+      await ctx.time.pass(hereLookInterval);
+      await ctx.run(() => library().getItem('s1e1'));
+      await ctx.time.settle();
+      expect(sut.isAway.value, isFalse);
+      expect(home.marks['ann/s1e1'], containsPair('Played', true));
+      expect(home.marks['ann/s1e2'], containsPair('IsFavorite', true));
+      expect(heard, isNotEmpty);
+      expect(heard.first.isAbout([ctx.of().find('s1e1')!]), isTrue);
+      expect(ctx.of().find('s1e1')?.isPlayed, isTrue);
+    });
+
+    test('marks of something that is not here cannot be kept', () async {
+      await expectLater(ctx.run(() => library().setPlayed('s1e3', isPlayed: true)), throwsA(isA<ServerUnreachable>()));
+      await expectLater(
+        ctx.run(() => library().setPlayed('season2', isPlayed: true)),
+        throwsA(isA<ServerUnreachable>()),
+      );
+    });
+
+    test('what was watched survives a restart, and is told then', () async {
+      await ctx.run(
+        () => sut.session.reportPlaybackStart(body: PlaybackStartInfo.of(itemId: 's1e1', positionTicks: 0)),
+      );
+      await ctx.run(
+        () => sut.session.reportPlaybackStopped(
+          body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: const Duration(minutes: 20).inTicks),
+        ),
+      );
+      final at = ctx.now();
+      await ctx.time.pass(const Duration(hours: 5));
+      await ctx.restart();
+      expect(ctx.of().find('s1e1')?.resumePosition, const Duration(minutes: 20));
+
+      home.isAway = false;
+      await ctx.run(ctx.downloads.refresh);
+      expect(home.marks['ann/s1e1'], {
+        'PlaybackPositionTicks': const Duration(minutes: 20).inTicks,
+        'PlayCount': 1,
+        'LastPlayedDate': at.toUtc().toIso8601String(),
+        'Played': false,
+      });
+      home.requests.clear();
+      await ctx.run(ctx.downloads.refresh);
+      expect(home.requests.where((request) => request.startsWith('POST')), isEmpty);
+    });
+
+    test('what was watched later elsewhere is known here in the end', () async {
+      await ctx.run(
+        () => sut.session.reportPlaybackStopped(
+          body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: const Duration(minutes: 20).inTicks),
+        ),
+      );
+      await ctx.time.pass(const Duration(hours: 1));
+      home
+        ..mark('s1e1', {
+          'PlaybackPositionTicks': const Duration(minutes: 40).inTicks,
+          'LastPlayedDate': ctx.now().toUtc().toIso8601String(),
+        })
+        ..isAway = false;
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.of().find('s1e1')?.resumePosition, const Duration(minutes: 40));
+      await ctx.restart();
+      expect(ctx.of().find('s1e1')?.resumePosition, const Duration(minutes: 40));
+    });
+
+    test('a video that never started leaves no trace', () async {
+      await expectLater(
+        ctx.run(() => sut.session.reportPlaybackStopped(body: PlaybackStopInfo.of(itemId: 's1e1', failed: true))),
+        throwsA(isA<ServerUnreachable>()),
+      );
+      expect(ctx.of().find('s1e1')?.userData?.lastPlayedDate, isNull);
+    });
+
+    test('it is looked for again, but not all the time', () async {
+      for (var second = 0; second < 12; second++) {
+        await ctx.run(() => library().getItem('s1e1'));
+        await ctx.time.pass(const Duration(seconds: 1));
+      }
+      expect(home.requests, ['GET /GetUtcTime', 'GET /GetUtcTime']);
+    });
+  });
+
+  group('what belongs to a title', () {
+    setUp(() async {
+      home
+        ..add({'Id': 'song', 'Type': 'Audio', 'HasLyrics': true}, bytes: 100)
+        ..source.files['/Audio/song/Lyrics'] = utf8.encode('{"Lyrics": [{"Text": "La"}]}');
+      await ctx.take('song');
+      home.isAway = true;
+    });
+
+    test('is read from here as if the server had sent it', () async {
+      final lyrics = await ctx.run(() => sut.lyric.getLyrics(itemId: 'song'));
+      expect(lyrics.lyrics.single.text, 'La');
+    });
+
+    test('is asked for when it cannot be read', () async {
+      ctx.folder.files['srv-Audio-song-Lyrics'] = utf8.encode('{');
+      await expectLater(ctx.run(() => sut.lyric.getLyrics(itemId: 'song')), throwsA(isA<ServerUnreachable>()));
+      expect(ctx.logger.errors.single, contains('A copy cannot be read'));
+    });
+  });
+
+  group('files', () {
+    test('that are here are read from here, others from the server', () async {
+      final others = FakeFiles({'/Items/other/File': utf8.encode('other')});
+      final files = HereFiles(files: others, here: ctx.of(), downloads: ctx.downloads);
+      final uri = Uri.parse('https://elsewhere/base/Items/series/Images/Primary?tag=p&fillWidth=300');
+      expect(files.isHere(uri), isTrue);
+      final part = await files.read(uri, authorization: '', start: 2, end: 6);
+      expect(part.bytes, home.source.files['/Items/series/Images/Primary']!.sublist(2, 6));
+      expect((part.start, part.total), (2, 10));
+      expect(others.asked, isEmpty);
+
+      final other = Uri.parse('http://home/Items/other/File');
+      expect(files.isHere(other), isFalse);
+      expect((await files.read(other, authorization: '', start: 0, end: 5)).total, 5);
+    });
+
+    test('that are here need no way to the server', () async {
+      final addresses = KnownAddresses([
+        homeAddress,
+        Uri.parse('http://other'),
+      ], check: (_) async => const ServerUnreachable('gone', wasHeard: false));
+      final files = HereFiles(files: FakeFiles(const {}), here: ctx.of(), downloads: ctx.downloads);
+      final file = await RemoteFile.open(
+        files,
+        () => Uri.parse('http://home/Items/series/Images/Primary'),
+        client: ctx.newClient(addresses),
+      );
+      expect(file.length, 10);
+      await expectLater(
+        RemoteFile.open(files, () => Uri.parse('http://home/Items/x/File'), client: ctx.newClient(addresses)),
+        throwsA(isA<ServerUnreachable>()),
+      );
+    });
+  });
+
+  test('someone who has nothing here is never kept from the server', () async {
+    await ctx.run(ctx.of().removeAll);
+    home.isAway = true;
+    await expectLater(ctx.run(() => library().getItem('s1e1')), throwsA(isA<ServerUnreachable>()));
+    home.isAway = false;
+    expect((await ctx.run(() => library().getItem('s1e1'))).id, 's1e1');
+  });
+}
