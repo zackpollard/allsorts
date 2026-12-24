@@ -6,6 +6,7 @@ import '../accounts/profile.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
+import '../music/media_entry.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../playback/queue_player.dart';
@@ -187,7 +188,7 @@ class RemoteCommands {
     final mayPlay = await switch (request.playCommand) {
       PlayCommand.playNext => _entrance.add(request.itemIds, isNext: true),
       PlayCommand.playLast => _entrance.add(request.itemIds, isNext: false),
-      _ => _entrance.play(
+      _ => _entrance.playTitles(
         request.itemIds,
         start: request.startIndex ?? 0,
         from: (request.startPositionTicks ?? 0).ticks,
@@ -320,13 +321,10 @@ class RemoteCommands {
   }
 
   Future<void> _playTrailers(String itemId) async {
-    final asked = _player.ask();
-    final trailers = await _client.library.getLocalTrailers(itemId: itemId);
-    if (asked != _player.asked.value) {
-      return;
+    final hasOne = await _entrance.play(() async => MediaPlay(await _client.library.getLocalTrailers(itemId: itemId)));
+    if (!hasOne) {
+      screen?.explain(RemoteProblem.noTrailer);
     }
-
-    trailers.isEmpty ? screen?.explain(RemoteProblem.noTrailer) : await _player.playAll(trailers);
   }
 
   Future<void> _setLevel(int level) => _setVolume(PlaybackVolume(level: level.clamp(0, PlaybackVolume.highest)));

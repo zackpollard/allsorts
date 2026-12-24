@@ -197,7 +197,7 @@ void main() {
     }
 
     Future<void> ask(TestContext ctx, List<String> ids) async {
-      unawaited(ctx.session.entrance.play(ids));
+      unawaited(ctx.session.entrance.playTitles(ids));
       await ctx.settle();
     }
 

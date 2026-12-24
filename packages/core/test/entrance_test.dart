@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'music_playback_test.dart' show MusicContext, newSong;
@@ -28,7 +29,7 @@ void main() {
   test('plays what it is given from the title and the place asked for', () async {
     final ctx = _Context();
 
-    final mayPlay = await ctx.sut.play(['s1', 's2', 's3'], start: 1, from: _seconds * 40);
+    final mayPlay = await ctx.sut.playTitles(['s1', 's2', 's3'], start: 1, from: _seconds * 40);
 
     expect(mayPlay, isTrue);
     expect(ctx.queued, ['s1', 's2', 's3']);
@@ -47,14 +48,14 @@ void main() {
         ),
       );
 
-    await ctx.sut.play(['s1']);
+    await ctx.sut.playTitles(['s1']);
 
     expect(ctx.place, _seconds * 70);
   });
 
   for (final (what, ask) in <(String, Future<bool> Function(Entrance sut))>[
-    ('playing', (sut) => sut.play(['x1', 'x2'], start: 1)),
-    ('playing an empty list', (sut) => sut.play(const [])),
+    ('playing', (sut) => sut.playTitles(['x1', 'x2'], start: 1)),
+    ('playing an empty list', (sut) => sut.playTitles(const [])),
     ('adding', (sut) => sut.add(['x1'], isNext: false)),
   ]) {
     test('$what says so when there is nothing in it for this person, and leaves on what plays', () async {
@@ -66,6 +67,14 @@ void main() {
       expect((ctx.playing, ctx.player.isMoving), ('s1', true));
     });
   }
+
+  test('mixes what someone wants mixed', () async {
+    final ctx = _Context();
+
+    await ctx.sut.play(() async => MediaPlay(ctx.songs, start: 1, isShuffled: true));
+
+    expect((ctx.playing, ctx.queue.state.value.order), ('s2', PlaybackOrder.shuffle));
+  });
 
   test('adds titles after this one and at the end', () async {
     final ctx = _Context();
@@ -85,7 +94,7 @@ void main() {
 
   test('has a button for everything about what plays', () async {
     final ctx = _Context();
-    await ctx.sut.play(['s1', 's2', 's3']);
+    await ctx.sut.playTitles(['s1', 's2', 's3']);
 
     await ctx.press(const ControlPress(ControlButton.pause));
     expect(ctx.player.isMoving, isFalse);
@@ -129,7 +138,7 @@ void main() {
     final ctx = _Context();
     final slow = Completer<Object?>();
     ctx.server.answers['GET /Items'] = slow;
-    final playing = ctx.sut.play(['s1']);
+    final playing = ctx.sut.playTitles(['s1']);
 
     await ctx.press(const ControlPress(ControlButton.stop));
     slow.complete({

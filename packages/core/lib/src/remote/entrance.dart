@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../constants.dart';
 import '../library/library.dart';
+import '../music/media_entry.dart';
 import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
@@ -16,14 +17,11 @@ class Entrance {
   final QueuePlayer _player;
   final Library _library;
 
-  /// Plays the titles with these [ids] from the one at [start] on, unless something else is asked for before the server
-  /// has said what they are. Without [from], an audiobook goes on where it was left. Returns false when whoever is
-  /// signed in may play none of them.
-  Future<bool> play(List<String> ids, {int start = 0, Duration? from, TrackChoice tracks = const TrackChoice()}) async {
+  /// Plays what [find] comes up with, unless something else is asked for before that. Returns false when there is nothing
+  /// in it for whoever is signed in.
+  Future<bool> play(Future<MediaPlay> Function() find, {TrackChoice tracks = const TrackChoice()}) async {
     final asked = _player.ask();
-    // Whole libraries can be asked for.
-    final (part, wanted) = takeAround(ids, start.clamp(0, max(0, ids.length - 1)));
-    final items = await _library.getItems(part);
+    final MediaPlay(:items, :start, :from, :isShuffled) = await find();
     if (asked != _player.asked.value) {
       return true;
     }
@@ -32,11 +30,24 @@ class Entrance {
       return false;
     }
 
-    final found = {for (final item in items) item.id};
-    final before = part.take(wanted).where(found.contains).length;
-    await _player.playAll(items, start: min(before, items.length - 1), from: from, tracks: tracks);
+    await _player.playAll(items, start: start, from: from, tracks: tracks, isShuffled: isShuffled);
     return true;
   }
+
+  /// The same with the titles that have these [ids], from the one at [start] on.
+  Future<bool> playTitles(
+    List<String> ids, {
+    int start = 0,
+    Duration? from,
+    TrackChoice tracks = const TrackChoice(),
+  }) => play(tracks: tracks, () async {
+    // Whole libraries can be asked for.
+    final (part, wanted) = takeAround(ids, start.clamp(0, max(0, ids.length - 1)));
+    final items = await _library.getItems(part);
+    final found = {for (final item in items) item.id};
+    final before = part.take(wanted).where(found.contains).length;
+    return MediaPlay(items, start: min(before, max(0, items.length - 1)), from: from);
+  });
 
   /// Puts titles behind what plays, or right after it when [isNext]. Where nothing plays, they do. Returns the same as
   /// [play].
