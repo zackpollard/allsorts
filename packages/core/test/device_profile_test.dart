@@ -76,6 +76,38 @@ void main() {
     }
   });
 
+  group('interlaced pictures', () {
+    const without = PlaybackCapabilities(
+      containers: ['mp4'],
+      video: [VideoSupport(codec: 'h264', isInterlacedShown: false)],
+      audioCodecs: ['aac'],
+      segmentFormat: SegmentFormat.ts,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac'],
+    );
+    MediaSourceInfo newVideo({bool? isInterlaced}) => MediaSourceInfo.of(
+      mediaStreams: [MediaStream.of(type: MediaStreamType.video, codec: 'h264', isInterlaced: isInterlaced)],
+    );
+    Iterable<ProfileCondition> findRules(PlaybackCapabilities capabilities) =>
+        mapDeviceProfile(capabilities, maxBitrate: 8000000).codecProfiles
+            .expand((rule) => rule.conditions)
+            .where((rule) => rule.property == ProfileConditionValue.isInterlaced);
+
+    test('are converted where the player would show them as they are', () {
+      final rule = findRules(without).single;
+
+      expect((rule.condition, rule.value, rule.isRequired), (ProfileConditionType.notEquals, 'true', false));
+      expect(canPlayPicture(newVideo(isInterlaced: true), without), isFalse);
+      expect(canPlayPicture(newVideo(isInterlaced: false), without), isTrue);
+      expect(canPlayPicture(newVideo(), without), isTrue);
+    });
+
+    test('are nothing that other players say a word about', () {
+      expect(findRules(_capabilities), isEmpty);
+      expect(canPlayPicture(newVideo(isInterlaced: true), _capabilities), isTrue);
+    });
+  });
+
   group('a receiver that decodes', () {
     const passing = PlaybackCapabilities(
       containers: ['mkv'],

@@ -36,6 +36,7 @@ class VideoSupport {
     this.refusedTagsIn = const {},
     this.profiles = const [],
     this.rates = const [],
+    this.isInterlacedShown = true,
   });
 
   final String codec;
@@ -58,6 +59,10 @@ class VideoSupport {
   /// The variants of the codec that play, by the server's names. Empty for all of them.
   final List<String> profiles;
   final List<RateLimit> rates;
+
+  /// Whether the player makes whole pictures of those that come in halves, as many broadcasts have them. If not, the
+  /// server does.
+  final bool isInterlacedShown;
 }
 
 /// What a device can play. Each platform supplies one; shared code reads it

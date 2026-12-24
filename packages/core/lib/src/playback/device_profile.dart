@@ -124,6 +124,7 @@ bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
       isWithin(video.bitDepth, support.maxBitDepth) &&
       isWithin(video.level, support.maxLevel) &&
       (profile == null || support.profiles.isEmpty || support.profiles.contains(profile)) &&
+      (support.isInterlacedShown || video.isInterlaced != true) &&
       (video.videoRangeType == null ||
           support.ranges.followedBy(support.rangesInFiles).contains(video.videoRangeType)) &&
       support.rates
@@ -264,6 +265,8 @@ DeviceProfile mapDeviceProfile(
                   ProfileConditionValue.videoProfile,
                   support.profiles.join('|'),
                 ),
+              if (!support.isInterlacedShown)
+                condition(ProfileConditionType.notEquals, ProfileConditionValue.isInterlaced, 'true'),
             ],
           ),
         for (final MapEntry(key: container, value: tags) in support.refusedTagsIn.entries)
