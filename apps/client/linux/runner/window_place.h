@@ -9,7 +9,9 @@ class WindowPlace {
   // Puts the window where it was, or else in a size that fits the screen.
   explicit WindowPlace(GtkWindow* window);
 
-  void Save() const;
+  bool was_full_screen() const { return was_full_screen_; }
+
+  void Save(bool is_full_screen) const;
 
  private:
   // These leave a window alone that is not in sight, as one that goes away is told that it is small and in the corner.
@@ -23,6 +25,7 @@ class WindowPlace {
   GdkRectangle area_ = {};
   bool has_position_ = false;
   bool is_maximized_ = false;
+  bool was_full_screen_ = false;
   bool fills_screen_ = false;
 };
 

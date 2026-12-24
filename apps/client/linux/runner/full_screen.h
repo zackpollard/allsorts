@@ -7,15 +7,19 @@
 // the desktop did it.
 class FullScreen {
  public:
-  FullScreen(FlView* view, GtkWindow* window);
+  FullScreen(FlView* view, GtkWindow* window, bool is_on);
   ~FullScreen();
+
+  // Also counts what was asked for once the window is gone, when nothing happens to it any more.
+  bool is_on() const { return is_on_; }
 
  private:
   static void OnCall(FlMethodChannel*, FlMethodCall* call, gpointer self);
-  static gboolean OnState(GtkWidget*, GdkEventWindowState* event, gpointer self);
+  static gboolean OnState(GtkWidget* window, GdkEventWindowState* event, gpointer self);
 
   GtkWindow* window_;
   FlMethodChannel* channel_;
+  bool is_on_;
 };
 
 #endif  // RUNNER_FULL_SCREEN_H_

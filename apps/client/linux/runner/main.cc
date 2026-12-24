@@ -83,7 +83,7 @@ void open_window(GtkApplication* application, App* app) {
   gtk_widget_realize(GTK_WIDGET(view));
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   app->device = std::make_unique<Device>(view, app->window);
-  app->full_screen = std::make_unique<FullScreen>(view, app->window);
+  app->full_screen = std::make_unique<FullScreen>(view, app->window, app->place->was_full_screen());
   app->controls = std::make_unique<MediaControls>(view, app->window);
   // GTK writes numbers the way the desktop does, and mpv does not start where that is with a comma.
   setlocale(LC_NUMERIC, "C");
@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
   g_signal_connect(application, "activate", G_CALLBACK(on_activate), &app);
   int status = g_application_run(G_APPLICATION(application), argc, argv);
   if (app.place != nullptr) {
-    app.place->Save();
+    app.place->Save(app.full_screen->is_on());
     app.controls->Clear();
   }
 

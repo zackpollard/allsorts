@@ -53,6 +53,8 @@ WindowPlace::WindowPlace(GtkWindow* window) {
   if (is_maximized_) {
     gtk_window_maximize(window);
   }
+  // It hears how large it is before it hears why.
+  fills_screen_ = is_maximized_ || was_full_screen_;
 
   g_signal_connect(window, "size-allocate", G_CALLBACK(OnSize), this);
   g_signal_connect(window, "window-state-event", G_CALLBACK(OnState), this);
@@ -72,6 +74,7 @@ void WindowPlace::Load() {
   area_.width = g_key_file_get_integer(file, kGroup, "width", nullptr);
   area_.height = g_key_file_get_integer(file, kGroup, "height", nullptr);
   is_maximized_ = g_key_file_get_boolean(file, kGroup, "is_maximized", nullptr);
+  was_full_screen_ = g_key_file_get_boolean(file, kGroup, "is_full_screen", nullptr);
   has_position_ = g_key_file_has_key(file, kGroup, "x", nullptr) && g_key_file_has_key(file, kGroup, "y", nullptr);
   if (has_position_) {
     area_.x = g_key_file_get_integer(file, kGroup, "x", nullptr);
@@ -79,11 +82,12 @@ void WindowPlace::Load() {
   }
 }
 
-void WindowPlace::Save() const {
+void WindowPlace::Save(bool is_full_screen) const {
   g_autoptr(GKeyFile) file = g_key_file_new();
   g_key_file_set_integer(file, kGroup, "width", area_.width);
   g_key_file_set_integer(file, kGroup, "height", area_.height);
   g_key_file_set_boolean(file, kGroup, "is_maximized", is_maximized_);
+  g_key_file_set_boolean(file, kGroup, "is_full_screen", is_full_screen);
   if (has_position_) {
     g_key_file_set_integer(file, kGroup, "x", area_.x);
     g_key_file_set_integer(file, kGroup, "y", area_.y);
@@ -117,8 +121,15 @@ gboolean WindowPlace::OnState(GtkWidget* window, GdkEventWindowState* event, gpo
     return FALSE;
   }
 
+  // Some desktops say nothing of it in full screen, and then say it again just after they said that this is over.
+  bool is_full_screen = event->new_window_state & GDK_WINDOW_STATE_FULLSCREEN;
+  bool was_full_screen = event->changed_mask & GDK_WINDOW_STATE_FULLSCREEN;
+  if (is_full_screen || (was_full_screen && place->is_maximized_)) {
+    place->fills_screen_ = true;
+    return FALSE;
+  }
+
   place->is_maximized_ = event->new_window_state & GDK_WINDOW_STATE_MAXIMIZED;
-  place->fills_screen_ =
-      event->new_window_state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED);
+  place->fills_screen_ = event->new_window_state & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_TILED);
   return FALSE;
 }
