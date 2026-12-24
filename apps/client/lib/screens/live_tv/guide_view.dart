@@ -521,28 +521,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: ProgrammeBand.height,
-              child: Padding(
-                padding: Room.sidesOf(context),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 30,
-                  children: [
-                    Expanded(
-                      child: _total == 0
-                          ? const SizedBox()
-                          : ObservePart(
-                              _mark,
-                              pick: (_) => (_channel, _cursor.place.value.isOnChannel ? null : _cursor.cell?.programme),
-                              builder: (_, part) => ProgrammeBand(channel: part.$1, programme: part.$2),
-                            ),
-                    ),
-                    ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start)),
-                  ],
-                ),
-              ),
-            ),
+            _head(),
             Expanded(
               child: RemoteArea(
                 focusNode: _grid,
@@ -569,6 +548,37 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     return Kept(
       looks: (day, isAtNow, filter),
       builder: () => ButtonRow(
+  /// What the highlight is on, beside the buttons. With less room than a TV has, the guide needs that for itself.
+  Widget _head() {
+    final buttons = ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start));
+    if (!Room.of(context).isAmple) {
+      return Padding(padding: Room.sidesOf(context), child: buttons);
+    }
+
+    return SizedBox(
+      height: ProgrammeBand.height,
+      child: Padding(
+        padding: Room.sidesOf(context),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 30,
+          children: [
+            Expanded(
+              child: _total == 0
+                  ? const SizedBox()
+                  : ObservePart(
+                      _mark,
+                      pick: (_) => (_channel, _cursor.place.value.isOnChannel ? null : _cursor.cell?.programme),
+                      builder: (_, part) => ProgrammeBand(channel: part.$1, programme: part.$2),
+                    ),
+            ),
+            buttons,
+          ],
+        ),
+      ),
+    );
+  }
+
         focusNode: _bar,
         onPress: _onBarPress,
         actions: [
