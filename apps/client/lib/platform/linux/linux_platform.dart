@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../constants.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
 import '../shared/linux_clock.dart';
@@ -12,6 +13,7 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
+import 'linux_discovery.dart';
 import 'mpv_library.dart';
 import 'sound_outputs.dart';
 import 'video_texture.dart';
@@ -64,6 +66,10 @@ class LinuxPlatform extends ComputerPlatform {
 
   @override
   final PlaybackCapabilities capabilities;
+
+  /// A development version leaves the neighbours alone.
+  @override
+  ServerDiscovery get discovery => devBridgeUrl.isEmpty ? const LinuxDiscovery() : super.discovery;
 
   @override
   Widget buildVideo(BuildContext context) => switch (_player) {

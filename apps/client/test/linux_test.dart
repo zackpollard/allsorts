@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:client/platform/linux/linux_discovery.dart';
 import 'package:client/platform/linux/linux_platform.dart';
 import 'package:client/platform/linux/sound_outputs.dart';
 import 'package:client/platform/shared/lan_cast_search.dart';
@@ -60,6 +61,13 @@ void main() {
 
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
     expect(sut.capabilities.video, isNotEmpty, reason: 'the server is asked all the same');
+  });
+
+  test('finds servers behind a firewall', () async {
+    PretendComputer();
+    final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+    expect(sut.discovery, isA<LinuxDiscovery>());
   });
 
   test('can look for Chromecasts', () async {
