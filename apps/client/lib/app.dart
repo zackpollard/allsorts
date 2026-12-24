@@ -26,6 +26,7 @@ import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/exit_dialog.dart';
 import 'screens/home_shell.dart';
+import 'screens/music/music_strip.dart';
 import 'screens/people_screen.dart';
 import 'screens/screen_corner.dart';
 import 'screens/remote/remote_host.dart';
@@ -202,16 +203,19 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
 /// Screens fade into each other. Sliding whole screens is too much for older TVs.
 ///
-/// Every screen has a corner with what music is playing and who is watching, except those that fill the screen with
-/// something else. The person is left out where they are elsewhere on the screen, or where someone is busy typing.
+/// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that
+/// fill the screen with something else. The person is left out where they are elsewhere on the screen, or where someone is
+/// busy typing.
 Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = true}) => PageRouteBuilder(
   transitionDuration: routeDuration,
   reverseTransitionDuration: routeDuration,
   transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
   pageBuilder: (_, _, _) => hasCorner
       ? WithinEdges.below(
-          child: WithWayBack(
-            child: ScreenCorner(hasPerson: hasPerson, child: screen),
+          child: WithMusicStrip(
+            child: WithWayBack(
+              child: ScreenCorner(hasPerson: hasPerson, child: screen),
+            ),
           ),
         )
       : WithWayBack(isPassing: true, child: screen),

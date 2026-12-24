@@ -1,0 +1,122 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../components/lower_edge.dart';
+import '../../components/observe.dart';
+import '../../components/playing_strip.dart';
+import '../../components/room.dart';
+import '../../components/session_host.dart';
+import '../../components/spinner.dart';
+import '../../i18n.dart';
+import '../../icons.dart';
+import '../../platform/platform.dart';
+import '../../scope.dart';
+import 'cover.dart';
+import 'now_playing_screen.dart';
+
+/// A page with the music that plays at its lower edge, where a thumb gets at it. Everywhere else a small sign of it is in
+/// the corner, see `ScreenCorner`.
+class WithMusicStrip extends StatelessWidget {
+  const WithMusicStrip({super.key, required this.child});
+
+  final Widget child;
+
+  /// Goes by [ClientPlatform.atHand] as well, which can change.
+  static bool isUsedOn(Room room, ClientPlatform platform) =>
+      platform.isNear && (room.isNarrow || platform.atHand.value.touch);
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = ServicesScope.of(context).platform;
+    final music = SessionScope.maybeOf(context)?.music;
+    if (music == null || !platform.isNear) {
+      return child;
+    }
+
+    return ObserveAll(
+      [music.song, music.isFetching, platform.atHand],
+      builder: (context) {
+        final hasMusic = music.song.value != null || music.isFetching.value;
+        return LowerEdge(
+          strip: hasMusic && isUsedOn(Room.of(context), platform) ? const MusicStrip() : null,
+          child: child,
+        );
+      },
+    );
+  }
+}
+
+/// The song that plays, or that is on its way.
+class MusicStrip extends StatelessWidget {
+  const MusicStrip({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final Session(:music, :player) = SessionScope.of(context);
+    return ObserveAll(
+      [music.song, music.isFetching, player.state, player.playback.state, player.queue.state],
+      builder: (context) => switch (music.song.value) {
+        final BaseItemDto song => _buildSong(context, song),
+        null => PlayingStrip(
+          picture: const Center(child: Spinner(size: 24)),
+          title: t('music_loading'),
+          onOpen: null,
+        ),
+      },
+    );
+  }
+
+  Widget _buildSong(BuildContext context, BaseItemDto song) {
+    final session = SessionScope.of(context);
+    final Session(:music, :player) = session;
+    final room = Room.of(context);
+    final isPaused = player.playback.state.value.phase == PlaybackPhase.paused || music.hasFailed;
+    return PlayingStrip(
+      picture: music.isFetching.value
+          ? const Center(child: Spinner(size: 24))
+          : Cover(item: song, size: PlayingStrip.pictureSize),
+      title: song.name ?? '',
+      text: music.hasFailed ? describeMusicFailure(session) : song.artistLine,
+      progress: _Progress(player: player),
+      onOpen: () => SessionHost.showMusic(context),
+      actions: [
+        if (!room.isTight)
+          StripAction(
+            label: t(song.isSong ? 'previous_song' : 'previous'),
+            icon: AppIcons.previous,
+            onSelect: () => unawaited(player.previous()),
+          ),
+        StripAction(
+          label: t(isPaused ? 'play' : 'pause'),
+          icon: isPaused ? AppIcons.play : AppIcons.pause,
+          onSelect: () => unawaited(music.togglePause()),
+        ),
+        StripAction(
+          label: t(song.isSong ? 'next_song' : 'next'),
+          icon: AppIcons.next,
+          onSelect: player.queue.state.value.after == null ? null : () => unawaited(player.next()),
+        ),
+      ],
+    );
+  }
+}
+
+/// Moves twice a second, and nothing else is drawn again for it.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.player});
+
+  final QueuePlayer player;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: ObserveAll(
+      [player.playback.position, player.playback.state],
+      builder: (_) => StripProgress(
+        TimelineSpan(end: player.playback.state.value.duration).shareOf(player.playback.position.value),
+      ),
+    ),
+  );
+}

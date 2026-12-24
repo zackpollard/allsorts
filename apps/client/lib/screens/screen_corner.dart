@@ -15,9 +15,11 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'music/music_sign.dart';
+import 'music/music_strip.dart';
 import 'people_screen.dart';
 import 'unnoted.dart';
 
@@ -45,24 +47,22 @@ class CornerSpace extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final platform = ServicesScope.of(context).platform;
     final hasPerson = context.findAncestorWidgetOfExactType<ScreenCorner>()?.hasPerson ?? false;
-    return Observe(
-      session.music.song,
-      builder: (context, song) => Observe(
-        session.player.isUnnoted,
-        builder: (context, isUnnoted) {
-          final widths = [
-            if (song != null) MusicSign.widthIn(Room.of(context)),
-            if (hasPerson && isUnnoted) UnnotedSign.size,
-            if (hasPerson) _Person.width,
-          ];
-          return switch (widths) {
-            [] => const SizedBox.shrink(),
-            _ when _isBeside => SizedBox(width: widths.fold(0, (sum, width) => sum! + width + ScreenCorner._gap)),
-            _ => const SizedBox(height: 40),
-          };
-        },
-      ),
+    return ObserveAll(
+      [session.music.song, session.player.isUnnoted, platform.atHand],
+      builder: (context) {
+        final widths = [
+          if (session.music.song.value != null && !WithMusicStrip.isUsedOn(room, platform)) MusicSign.width,
+          if (hasPerson && session.player.isUnnoted.value) UnnotedSign.size,
+          if (hasPerson) _Person.width,
+        ];
+        return switch (widths) {
+          [] => const SizedBox.shrink(),
+          _ when _isBeside => SizedBox(width: widths.fold(0, (sum, width) => sum! + width + ScreenCorner._gap)),
+          _ => const SizedBox(height: 40),
+        };
+      },
     );
   }
 }
@@ -90,6 +90,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
   /// Null before someone has signed in.
   late final Session? _session = SessionScope.maybeOf(context);
   late final MusicPlayer? _music = _session?.music;
+  late final ClientPlatform _platform = ServicesScope.of(context).platform;
   late final List<void Function()> _stops;
   final _node = FocusNode();
   final _screenNode = FocusNode();
@@ -100,7 +101,10 @@ class _ScreenCornerState extends State<ScreenCorner> {
   /// Whether a list has scrolled under the corner and taken it along.
   bool _isGone = false;
 
-  bool get _hasSong => _music?.song.value != null;
+  /// Whether the music that plays stands elsewhere on the page, where a thumb gets at it.
+  bool get _hasStrip => WithMusicStrip.isUsedOn(_room, _platform);
+
+  bool get _hasSign => _music?.song.value != null && !_hasStrip;
 
   @override
   void initState() {
@@ -109,6 +113,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
       ?_music?.song.listen(_onSong),
       ?_music?.isFetching.listen((_) => setState(() {})),
       ?_session?.player.isUnnoted.listen((_) => setState(() {})),
+      _platform.atHand.listen((_) => setState(_leaveSign)),
     ];
   }
 
@@ -116,6 +121,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _room = Room.of(context);
+    _leaveSign();
   }
 
   @override
@@ -128,6 +134,9 @@ class _ScreenCornerState extends State<ScreenCorner> {
     super.dispose();
   }
 
+  /// Where the sign has gone, only the person is left to be on.
+  void _leaveSign() => _isOnPerson = _isOnPerson || _hasStrip;
+
   void _onSong(BaseItemDto? song) {
     final isSignGone = song == null && !_isOnPerson;
     if (isSignGone) {
@@ -138,11 +147,11 @@ class _ScreenCornerState extends State<ScreenCorner> {
   }
 
   bool _enter() {
-    if (!_hasSong && !widget.hasPerson) {
+    if (!_hasSign && !widget.hasPerson) {
       return false;
     }
 
-    _isOnPerson = !_hasSong;
+    _isOnPerson = !_hasSign;
     _node.requestFocus();
     return true;
   }
@@ -167,7 +176,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
-      case RemoteKey.left when _isOnPerson && _hasSong:
+      case RemoteKey.left when _isOnPerson && _hasSign:
         setState(() => _isOnPerson = false);
       case RemoteKey.right when widget.hasPerson:
         setState(() => _isOnPerson = true);
@@ -184,7 +193,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
   }
 
   bool _onTab(TabPress press) {
-    final stops = [if (_hasSong) false, if (widget.hasPerson) true];
+    final stops = [if (_hasSign) false, if (widget.hasPerson) true];
     final next = press.from(stops.indexOf(_isOnPerson), count: stops.length);
     if (next != null) {
       _point(isPerson: stops[next]);
@@ -230,14 +239,14 @@ class _ScreenCornerState extends State<ScreenCorner> {
               duration: scrollDuration,
               child: RemoteArea(
                 focusNode: _node,
-                canFocus: song != null || widget.hasPerson,
+                canFocus: _hasSign || widget.hasPerson,
                 onPress: _onPress,
                 onTab: _onTab,
                 onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
                 child: Row(
                   spacing: ScreenCorner._gap,
                   children: [
-                    if (song != null || isFetching)
+                    if ((song != null || isFetching) && !_hasStrip)
                       Pressable(
                         onHighlight: ({required isPointed}) => isPointed ? _point(isPerson: false) : null,
                         onPress: song == null ? null : () => SessionHost.showMusic(context),
