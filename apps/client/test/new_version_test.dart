@@ -1,0 +1,356 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:client/screens/player_screen.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../packages/core/test/fake_releases.dart';
+import 'harness.dart';
+
+const _offer = 'Allsorts 0.2.0 is there';
+const _news = 'Films start sooner, and the guide remembers where you were.';
+
+void main() {
+  late FakeInstaller installer;
+
+  /// An app that has just been opened, with 0.2.0 out.
+  Future<TestContext> open(WidgetTester tester, {VersionWay? way, Size? window}) async {
+    installer = FakeInstaller();
+    final ctx = TestContext(tester, {
+      'GET /Items/Latest': [newFilm(1)],
+    });
+    ctx
+      ..releases = FakeReleases(newRelease('0.2.0', news: _news))
+      ..platform.versionWay = way ?? VersionInstalled(installer)
+      ..platform.otherApps = FakeApps();
+    await ctx.start(window: window);
+    return ctx;
+  }
+
+  /// Nobody touches anything for as long as it takes to be asked something.
+  Future<void> rest(TestContext ctx) => ctx.settle(const Duration(seconds: 20));
+
+  /// The system has had the last word, which otherwise ends the app.
+  Future<void> finishInstalled(TestContext ctx) async {
+    expect(find.text('Installing Allsorts 0.2.0'), findsOneWidget);
+    installer.answer.complete(InstallProblem.declined);
+    await ctx.settle();
+    await ctx.finish();
+  }
+
+  Future<TestContext> openOffered(WidgetTester tester, {VersionWay? way, Size? window}) async {
+    final ctx = await open(tester, way: way, window: window);
+    await rest(ctx);
+    expect(find.text(_offer), findsOneWidget);
+    return ctx;
+  }
+
+  group('a new version is offered', () {
+    testWidgets('once the first page has been there for a while', (tester) async {
+      final ctx = await open(tester);
+      await ctx.settle(const Duration(seconds: 10));
+      expect(ctx.releases!.questions, 0);
+      expect(ctx.platform.store.values, isNot(contains('new_version')));
+
+      await ctx.settle(const Duration(seconds: 10));
+      await ctx.shoot('new_version_offer');
+      expect(ctx.releases!.questions, 1);
+      expect(find.text(_offer), findsOneWidget);
+      expect(find.textContaining(_news), findsOneWidget);
+      expect(ctx.isHighlighted('Install'), isTrue);
+      await ctx.finish();
+    });
+
+    for (final (what, leave) in <(String, Future<void> Function(TestContext))>[
+      ('something plays', (ctx) => ctx.play(newFilm(1, extra: {'MediaType': 'Video'}))),
+      ('somebody is in the settings', (ctx) => ctx.openSettings('Profile')),
+      ('another part of the first page is open', (ctx) => ctx.press([up, right, right, right, right, right, right])),
+      ('nobody is there', (ctx) async => ctx.services.idle.rest()),
+      (
+        'somebody presses something all the time',
+        (ctx) async {
+          for (var i = 0; i < 20; i++) {
+            await ctx.press([up, down]);
+          }
+        },
+      ),
+    ]) {
+      testWidgets('not while $what', (tester) async {
+        final ctx = await open(tester);
+
+        await leave(ctx);
+        if (!what.contains('presses')) {
+          await rest(ctx);
+        }
+
+        expect(ctx.releases!.questions, 0);
+        expect(find.text(_offer), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('not over what somebody has opened while the answer took its time', (tester) async {
+      final ctx = await open(tester);
+      ctx.releases!.held = Completer();
+      await rest(ctx);
+      expect(ctx.releases!.questions, 1);
+
+      await ctx.openSettings('Profile');
+      ctx.releases!.held!.complete();
+      await rest(ctx);
+      expect(find.text(_offer), findsNothing);
+
+      await ctx.back();
+      await ctx.back();
+      await ctx.back();
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
+      expect(ctx.releases!.questions, 1);
+      await ctx.finish();
+    });
+
+    testWidgets('once, for whoever wants it later', (tester) async {
+      final ctx = await openOffered(tester);
+
+      await ctx.press([right, select]);
+      expect(find.text(_offer), findsNothing);
+      await rest(ctx);
+      expect(find.text(_offer), findsNothing);
+      expect(installer.log, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('on a computer, with the page to fetch it from', (tester) async {
+      final ctx = await openOffered(tester, way: const VersionOnPage(), window: const Size(1280, 800));
+      await ctx.shoot('new_version_page');
+
+      await ctx.press([select]);
+      expect(ctx.platform.otherApps!.opened, [Uri.parse('https://github.com/zackpollard/allsorts/releases/latest')]);
+      expect(find.text(_offer), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('on a computer without a browser with the address of that page', (tester) async {
+      final ctx = await openOffered(tester, way: const VersionOnPage(), window: const Size(1280, 800));
+      ctx.platform.otherApps!.canOpen = false;
+
+      await ctx.press([select]);
+      expect(find.text('https://github.com/zackpollard/allsorts/releases/latest'), findsOneWidget);
+      await ctx.press([select]);
+      expect(find.text(_offer), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('nowhere but in the settings where nobody can install it', (tester) async {
+      final ctx = await open(tester, way: const VersionTold());
+      await rest(ctx);
+      expect(find.text(_offer), findsNothing);
+
+      await ctx.press([up, for (var i = 0; i < 12; i++) right, down, for (var i = 0; i < 12; i++) down]);
+      await ctx.shoot('new_version_told');
+      expect(find.text('Version 0.1.1, on Test TV. 0.2.0 is out'), findsOneWidget);
+      await ctx.press([select]);
+      await ctx.shoot('new_version_told_about');
+      expect(find.textContaining('0.2.0 is out. Looked on'), findsOneWidget);
+      expect(find.text(_offer), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('a new version is installed', () {
+    testWidgets('after one word, and with everything said that happens', (tester) async {
+      final ctx = await openOffered(tester);
+      final rest = Completer<void>();
+      ctx.releases!.bytes = () async* {
+        yield List.filled(84, 1);
+        await rest.future;
+        yield List.filled(116, 1);
+      };
+
+      await ctx.press([select]);
+      await ctx.shoot('new_version_loading');
+      expect(find.text('Fetching Allsorts 0.2.0'), findsOneWidget);
+      expect(find.text('42%'), findsOneWidget);
+      expect(ctx.isHighlighted('Carry on meanwhile'), isTrue);
+
+      rest.complete();
+      await ctx.settle();
+      await ctx.shoot('new_version_installing');
+      expect(installer.log, ['keep 200', 'install']);
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('only when asked again by somebody who went on meanwhile', (tester) async {
+      final ctx = await openOffered(tester);
+      final end = Completer<void>();
+      ctx.releases!.bytes = () async* {
+        await end.future;
+        yield List.filled(200, 1);
+      };
+      await ctx.press([select, select]);
+      expect(find.text('Fetching Allsorts 0.2.0'), findsNothing);
+
+      await ctx.openSettings('Profile');
+      end.complete();
+      await rest(ctx);
+      expect(installer.log, ['keep 200']);
+
+      await ctx.back();
+      await ctx.back();
+      await ctx.back();
+      await rest(ctx);
+      await ctx.shoot('new_version_ready');
+      expect(find.text('Allsorts 0.2.0 is ready'), findsOneWidget);
+      await ctx.press([select]);
+      expect(installer.log, ['keep 200', 'install']);
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('once somebody has allowed it, and comes back', (tester) async {
+      final ctx = await openOffered(tester);
+      installer.isOwnerWilling = false;
+
+      await ctx.press([select]);
+      await ctx.shoot('new_version_permit');
+      expect(find.text('Allsorts may not install anything yet'), findsOneWidget);
+      await ctx.press([select]);
+      expect(installer.log, ['ask']);
+
+      hideApp(tester);
+      showApp(tester);
+      await ctx.settle();
+      expect(find.text('Allsorts may not install anything yet'), findsOneWidget);
+
+      hideApp(tester);
+      installer.isOwnerWilling = true;
+      showApp(tester);
+      await ctx.settle();
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('also where the settings lie beside the app, as on a TV', (tester) async {
+      final ctx = await openOffered(tester);
+      installer.isOwnerWilling = false;
+      await ctx.press([select, select]);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      installer.isOwnerWilling = true;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await ctx.settle();
+      await finishInstalled(ctx);
+    });
+
+    testWidgets('soon after somebody opens the app again, which the system has ended for allowing it', (tester) async {
+      final ctx = await open(tester);
+      ctx.platform.store.values['new_version'] = jsonEncode({
+        'askedAt': tester.binding.clock.now().toUtc().toIso8601String(),
+        'newest': ctx.releases!.newest!.toJson(),
+        'wish': {'permitAskedAt': tester.binding.clock.now().toUtc().toIso8601String()},
+      });
+
+      final end = Completer<void>();
+      ctx.releases!.bytes = () async* {
+        await end.future;
+        yield List.filled(200, 1);
+      };
+
+      await ctx.settle(const Duration(seconds: 5));
+      expect(find.text('Fetching Allsorts 0.2.0'), findsOneWidget);
+      expect(ctx.releases!.questions, 0);
+      end.complete();
+      await ctx.settle();
+      await finishInstalled(ctx);
+    });
+
+    for (final (problem, words, answer) in [
+      (InstallProblem.otherKey, 'signed by someone else', 'OK'),
+      (InstallProblem.noRoom, "isn't enough room", 'Try again'),
+      (InstallProblem.declined, 'Nobody said yes', 'Try again'),
+    ]) {
+      testWidgets('or it is said why not: ${problem.name}', (tester) async {
+        final ctx = await openOffered(tester);
+        await ctx.press([select]);
+        installer.answer.complete(problem);
+        await ctx.settle();
+        await ctx.shoot('new_version_${problem.name}');
+
+        expect(find.text("Allsorts 0.2.0 isn't installed"), findsOneWidget);
+        expect(find.textContaining(words), findsOneWidget);
+        expect(ctx.isHighlighted(answer), isTrue);
+
+        await ctx.back();
+        await rest(ctx);
+        expect(find.textContaining('0.2.0'), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('at another try, after the line broke', (tester) async {
+      final ctx = await openOffered(tester);
+      final bytes = ctx.releases!.bytes;
+      ctx.releases!.bytes = () => Stream.error(const ReleasesUnavailable('Gone'));
+      await ctx.press([select]);
+      expect(find.textContaining('The internet went away'), findsOneWidget);
+
+      ctx.releases!.bytes = bytes;
+      await ctx.press([select]);
+      await finishInstalled(ctx);
+    });
+  });
+
+  group('the page about the app', () {
+    testWidgets('looks for a new version when somebody wants to know', (tester) async {
+      final ctx = await open(tester);
+      ctx.releases!.newest = null;
+
+      await ctx.openSettings('About Allsorts');
+      expect(find.text('Not looked yet'), findsOneWidget);
+      expect(ctx.releases!.questions, 0);
+
+      await ctx.press([select]);
+      await ctx.shoot('new_version_about_newest');
+      expect(find.textContaining('This is the newest. Looked on'), findsOneWidget);
+
+      ctx.releases!.newest = newRelease('0.2.0', news: _news);
+      await ctx.press([select]);
+      await ctx.shoot('new_version_about');
+      expect(find.textContaining('0.2.0 is out. Looked on'), findsOneWidget);
+      expect(ctx.isHighlighted('Look for a new version now'), isTrue);
+
+      await ctx.press([down, select]);
+      expect(find.textContaining(_news), findsWidgets);
+      expect(ctx.isHighlighted('Install'), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('says when nobody answers', (tester) async {
+      final ctx = await open(tester);
+      ctx.releases!.problem = const ReleasesUnavailable('No line');
+
+      await ctx.openSettings('About Allsorts');
+      await ctx.press([select]);
+      expect(find.text("GitHub didn't answer. Try again later"), findsOneWidget);
+      await ctx.finish();
+    });
+
+    for (final (what, arrange) in <(String, void Function(TestContext))>[
+      ('came from a shop', (ctx) => ctx.platform.versionWay = null),
+      ('is made for development', (ctx) => ctx.releases = null),
+    ]) {
+      testWidgets('says nothing of new versions in one that $what', (tester) async {
+        final ctx = TestContext(tester, const {})..releases = FakeReleases(newRelease('0.2.0'));
+        arrange(ctx);
+        await ctx.start();
+        await rest(ctx);
+
+        await ctx.openSettings('About Allsorts');
+        expect(find.text('Look for a new version now'), findsNothing);
+        expect(find.byType(PlayerScreen), findsNothing);
+        expect(ctx.releases?.questions ?? 0, 0);
+        await ctx.finish();
+      });
+    }
+  });
+}

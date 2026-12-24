@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
 import '../../components/load_view.dart';
+import '../../components/observe.dart';
 import '../../components/qr_view.dart';
 import '../../components/reading_page.dart';
 import '../../components/setting_list.dart';
@@ -13,22 +15,44 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../licences.dart';
-import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../new_version/new_version_panel.dart';
 import '../send_report.dart';
 import 'settings_page.dart';
 
-class AboutPage extends StatelessWidget {
+class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
 
   @override
-  Widget build(BuildContext context) => SettingsPage(
+  State<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends State<AboutPage> {
+  late final Services _services = ServicesScope.of(context);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_services.versions?.open());
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (_services.versions) {
+    final NewVersions versions => Observe(
+      versions.state,
+      builder: (context, state) => _buildPage([if (state.way != null) ..._newVersionRows(versions, state)]),
+    ),
+    null => _buildPage(const []),
+  };
+
+  Widget _buildPage(List<SettingRow> newVersionRows) => SettingsPage(
     title: appName,
-    detail: _describeDevice(ServicesScope.of(context).platform),
+    detail: _describeDevice(_services),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
     aside: const QrView('https://$sourceAddress', size: 180),
     rows: [
+      ...newVersionRows,
       SettingRow(
         label: t('report_send'),
         detail: () => t('report_send_detail'),
@@ -43,13 +67,49 @@ class AboutPage extends StatelessWidget {
       ),
     ],
   );
+
+  static List<SettingRow> _newVersionRows(NewVersions versions, VersionState state) => [
+    SettingRow(
+      label: t('new_version_look'),
+      detail: () => _describeLook(state),
+      icon: AppIcons.search,
+      onSelect: (_) => unawaited(versions.look()),
+    ),
+    if (state.newer case final Release newer when versions.canHave)
+      SettingRow(
+        label: t('new_version_offer', {'app': appName, 'version': '${newer.version}'}),
+        detail: () => newer.news,
+        icon: AppIcons.star,
+        onSelect: showNewVersion,
+      ),
+  ];
+
+  static String _describeLook(VersionState state) => switch (state) {
+    VersionState(isLooking: true) => t('new_version_looking'),
+    VersionState(hasFailed: true) => t('new_version_unknown'),
+    VersionState(lookedAt: null) => t('new_version_never'),
+    VersionState(newer: null, :final lookedAt?) => t('new_version_newest', {'time': formatDateTime(lookedAt)}),
+    VersionState(:final newer?, :final lookedAt?) => t('new_version_out', {
+      'version': '${newer.version}',
+      'time': formatDateTime(lookedAt),
+    }),
+  };
 }
 
-String _describeDevice(ClientPlatform platform) => [
-  t('about_version', {'version': appVersion, 'name': platform.deviceName}),
-  platform.capabilities.hdr.isEmpty
+/// Which version runs on which device, and that there is a newer one. More than that is said to nobody who did not ask.
+String describeVersion(Services services) {
+  final running = t('about_version', {'version': appVersion, 'name': services.platform.deviceName});
+  return switch (services.versions?.state.value.newer) {
+    final Release newer => t('about_version_out', {'about': running, 'version': '${newer.version}'}),
+    null => running,
+  };
+}
+
+String _describeDevice(Services services) => [
+  describeVersion(services),
+  services.platform.capabilities.hdr.isEmpty
       ? t('no_hdr')
-      : t('about_hdr', {'kinds': platform.capabilities.hdr.map(formatHdr).join(', ')}),
+      : t('about_hdr', {'kinds': services.platform.capabilities.hdr.map(formatHdr).join(', ')}),
 ].join('\n');
 
 class _LicencesPage extends StatelessWidget {

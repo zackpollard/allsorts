@@ -22,8 +22,10 @@ class Services {
     required this.createClient,
     required this.socketConnector,
     required this.files,
+    this.releases,
     ApiTransport? requestsTransport,
   }) : requestsTransport = requestsTransport ?? transport {
+    _lastPress = clock.steady;
     preferences = DevicePreferences(platform.store)..timeZone.listen(_setTimeZone);
     if (preferences.timeZone.value.isNotEmpty) {
       _setTimeZone(preferences.timeZone.value);
@@ -67,6 +69,22 @@ class Services {
   final ClientFactory createClient;
   final ApiSocketConnector socketConnector;
   final FileReader files;
+
+  /// Null in a copy for development, which nobody replaces with a release.
+  final ReleasePage? releases;
+
+  /// Null where nothing is ever asked about new versions.
+  late final NewVersions? versions = switch (releases) {
+    final ReleasePage page => NewVersions(
+      running: appVersion,
+      store: platform.store,
+      page: page,
+      findWay: platform.findVersionWay,
+      now: now,
+      logger: logger,
+    ),
+    null => null,
+  };
   late final clock = AppClock(platform.clock);
   late final connector = ServerConnector(transport, logger);
   late final PictureStore pictures = platform.openPictures(
@@ -78,6 +96,9 @@ class Services {
   late final Mouse? mouse = platform.followsMouse ? Mouse() : null;
   final openStreams = OpenStreams();
   final _checking = <String>{};
+
+  /// Whoever has opened the app has pressed something for that.
+  late Duration _lastPress;
 
   /// Those that someone here is signed in on.
   late Set<String> _servers;
@@ -101,6 +122,8 @@ class Services {
   late final IdleWatch idle;
 
   DateTime now() => clock.now();
+
+  Duration get sinceLastPress => clock.steady - _lastPress;
 
   void _noteSecrets() {
     for (final account in accounts.all.value) {
@@ -136,6 +159,7 @@ class Services {
   /// Someone at the TV pressed something, while [session] was on screen. Returns whether that only told that they are
   /// there: it took the screensaver away, or they have to say who they are first.
   bool noticePress(Session? session) {
+    _lastPress = clock.steady;
     final isPlaying = idle.isHeldBack || (session?.player.isMoving ?? false);
     final isAsking = accounts.comeBack(Absence.idle, isPlaying: isPlaying);
     // Until the next press nobody knows.

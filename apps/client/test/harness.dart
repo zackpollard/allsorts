@@ -22,6 +22,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../../packages/core/test/fake_releases.dart';
 import 'fingers.dart';
 
 /// Answers by `METHOD /path`. Anything else is not found.
@@ -440,6 +441,11 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   Future<void> exit() async => exits++;
+
+  VersionWay? versionWay;
+
+  @override
+  Future<VersionWay?> findVersionWay() async => versionWay;
 }
 
 /// As on a Mac, where the app goes on without its window.
@@ -574,6 +580,9 @@ class TestContext {
   final logger = MemoryLogger();
   final journal = Journal();
   final socket = FakeSocket();
+
+  /// Set before the start, or else nobody hears of new versions.
+  FakeReleases? releases;
   late final services = Services(
     platform: platform,
     logger: logger,
@@ -581,6 +590,7 @@ class TestContext {
     transport: server,
     socketConnector: socket,
     files: server,
+    releases: releases,
     createClient: (route, {token}) => JellyfinClient(
       route: route,
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),

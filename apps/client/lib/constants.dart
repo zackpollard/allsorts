@@ -42,6 +42,12 @@ const runReturn = Duration(milliseconds: 500);
 const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
 
+/// How often the first page looks whether this is a moment for something that nobody asked for.
+const calmTurn = Duration(seconds: 15);
+
+/// How long nobody may have pressed anything for that, so that no press meant for the page answers a question.
+const calmDelay = Duration(seconds: 4);
+
 /// How often the page of a title that is under way asks how it stands.
 const titleRefresh = Duration(seconds: 30);
 

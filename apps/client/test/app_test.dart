@@ -774,6 +774,8 @@ void main() {
       for (final direction in ReadingDirection.values) 'reading_direction_${keyOf(direction)}',
       for (final sort in MusicSort.values)
         if (sort != MusicSort.albumArtist) 'sort_${sort.name}',
+      for (final place in PermitPlace.values) 'new_version_permit_${keyOf(place)}',
+      for (final problem in InstallProblem.values) 'new_version_${keyOf(problem)}',
       'device',
     };
 

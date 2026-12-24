@@ -1003,7 +1003,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ATV-3: what belongs to the device
 
 - Sign-ins and settings are never copied: not to the cloud, and not when somebody moves to a new device. No other app can read them.
-- The app may use the network, and asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about either.
+- The app may use the network and install its own new versions (VER-2), and asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about.
 - What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
@@ -1404,3 +1404,34 @@ What someone has taken along to where the server cannot be reached.
 - A server can be set to take no reports. The client says so.
 
 **Check:** play a film, make another one fail, and send a report from the page that says so. Find the file in the dashboard under Logs: both are in it, and neither the token, the password nor the address of the server. Do the same right after the very first sign-in, with an address typed without its port. Search for something while the server restarts, and again while Seerr is stopped: a report does not have the word. Switch off `AllowClientLogUpload` in the server's `system.xml` and send another one.
+
+## New versions
+
+### VER-1: hearing of one
+
+- The client looks for new versions by itself, about once a day on every device. There is no switch for that, so the README says what is asked, how often, and what GitHub sees.
+- It asks for one small file beside the newest release, without a sign-in, and in the same words from every device: nothing tells one device or person from another, not even the version that runs. Nothing is asked and nothing goes ahead over a way without encryption.
+- That costs nothing at the start. The first question goes out once the home screen has been there for a while, and never while something plays. When nobody answers, nothing is said, and the next question is a day later.
+- A new version is offered once, with what is new in it. "Later" holds until the next version, or for a week. The offer comes on the home screen alone, while nobody presses anything: never over a video, music, another page or the question who is watching.
+- Where the device takes the app only from a computer or a shop, as an iPhone and a Samsung TV do, nothing comes up. A line beside the version in the settings says which one is out.
+- "About Allsorts" says which version runs, when the client last looked and what it found, and has "Look for a new version now".
+- A version for development never asks, and neither does one that a shop has installed.
+
+**Check:** put up a page with a newer version, and open the client five times within an hour: it asks for the file once. Press Later, and open it again: it is quiet. Play a film for a day: nothing is asked and nothing comes up. Do the same without internet. Read what goes over the line: there is nothing of the device, the person or the server in it.
+
+### VER-2: installing one on Android
+
+- "Install" fetches the file in the background and says how far it is. Whoever goes on meanwhile is asked again once it is there.
+- Nothing goes to the system before the free room was looked at, and the size, the checksum, the name of the app, its version and its signature are as they should be.
+- The first time, Android wants the owner to allow it. The client says what to press there, opens that page, and goes on by itself when somebody comes back, also where Android ends the client for that.
+- From Android 12 on, the system does not ask a second time. Before that it does. In both cases nothing is installed without somebody having pressed "Install".
+- Everybody is still signed in after that, and the file is gone. Where Android allows it, the client opens again by itself. Android 10 and newer do not, so it says beforehand that somebody may have to open it.
+- When it does not work, one sentence says why and what helps: no internet, no room, a wrong file, a copy that somebody else has signed, a system that is too old, or a no to the question of the system. It is not tried again by itself. After a loss of power it is offered once more.
+
+**Check:** with an older version, a newer one on a page, and somebody signed in, go all the way: allow it, come back, install, open it: the new version runs and the person is there. Then break the line halfway, fill up the disk, put up a file that was signed with another key and one that is not what the page says, say no when the system asks, and take away the power in the middle: a sentence each time, and the old version goes on working.
+
+### VER-3: on a computer
+
+- The same offer, with "Open the download page" instead of "Install". The client never replaces its own files.
+
+**Check:** press it on Linux, a Mac and Windows: the page of the newest release opens in the browser.

@@ -12,7 +12,7 @@ This is a test version. It has run on one TV so far, The Frame of 2021, and is m
 2. Put the TV in Developer Mode: [how that goes](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ#-how-to-enable-developer-mode-on-your-tv).
 3. Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) on a computer or phone in the same network, pick the TV, pick the file and press Install.
 
-Install the next version the same way, over the old one, and everybody stays signed in.
+Install the next version the same way, over the old one, and everybody stays signed in. Beside the version, the settings say when a new one is out.
 
 **TVs from 2023 on** want to know who installs an app. Nobody has tried Allsorts on one of them yet. This is what others say about their apps:
 
@@ -37,7 +37,9 @@ On a Fire TV, first see whether it can have the app: open Settings, then "My Fir
 3. Open Downloader and type `https://github.com/zackpollard/allsorts/releases/latest/download/allsorts.apk`. It fetches the newest version. The TV asks whether to install it, and may have "Cancel" selected, so go to "Install".
 4. Downloader then offers to delete the file. Do that: the app stays.
 
-That address never changes, so keep it as a favourite in Downloader. For the next version, open the favourite and press Install again. It goes over the old one, and everybody stays signed in.
+You need Downloader only once. The app says when a new version is there. Press Install, and it fetches and installs that itself, over the old one. Many TVs ask once more, as they did with Downloader. Everybody stays signed in. The first time, it opens the page where you allow Allsorts what you allowed Downloader before. Turn it on there and go back.
+
+If that does not work, open the address from step 3 in Downloader again: it always leads to the newest version.
 
 If films do not play from a server with `https`, although the menus work: Android before 10, which is Fire OS 6 and 7, needs a server that allows TLS 1.2 and not only 1.3.
 
@@ -50,7 +52,7 @@ There is no download for it yet. `tool/build_macos.sh` makes it. This is how a d
 3. Open System Settings, Privacy & Security, and scroll down to Security. Beside the line about Allsorts, press Open Anyway, then confirm it with your password or your finger. The button is only there for an hour after step 2.
 4. From macOS 15 on, it also asks whether Allsorts may find devices on your local network. Allow it, or it cannot reach a server in your home.
 
-All this comes again with every new version. On macOS 14 and earlier there is a shorter way for steps 2 and 3: hold Ctrl, click the app, and choose Open, twice if need be.
+The app says when a new version is there, and opens the page to download it from. All this comes again with it. On macOS 14 and earlier there is a shorter way for steps 2 and 3: hold Ctrl, click the app, and choose Open, twice if need be.
 
 ## Trying it on an iPhone or iPad
 
@@ -62,7 +64,7 @@ Apple lets an app from outside its store onto a device only after someone has si
 2. Download `allsorts-<version>.ipa` on the iPhone or iPad and open it with that app.
 3. Open Allsorts. It asks whether it may find devices on your local network. Allow it, or it cannot reach a server in your home.
 
-The signature lasts 7 days. AltStore signs again by itself while the computer is on and in the same network, and SideStore does it on the device. If the 7 days are over, Allsorts no longer opens until it is signed again. Nothing it keeps is lost. With a free Apple ID there can be 3 such apps on a device, and AltStore or SideStore is one of them.
+The signature lasts 7 days. AltStore signs again by itself while the computer is on and in the same network, and SideStore does it on the device. If the 7 days are over, Allsorts no longer opens until it is signed again. Nothing it keeps is lost. Beside the version, the settings say when a new one is out. With a free Apple ID there can be 3 such apps on a device, and AltStore or SideStore is one of them.
 
 ## Trying it on Windows
 
@@ -72,7 +74,7 @@ There is no download for it yet. `tool/build_windows.sh` makes it. This is how a
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
 3. Press Install. It is only for you, so nobody asks for the password of an administrator, and nothing else is installed. Allsorts is in the start menu after that.
 
-Install the next version the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
+The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
 
 If you would rather install nothing, take `allsorts-<version>-windows-x64.zip`, extract all of it to wherever you like, and open `allsorts.exe` in there. The same warning comes once.
 
@@ -88,7 +90,7 @@ There is no download for it yet. `tool/build_linux.sh` makes it. This is how a d
 
 To have it in the menu of your desktop, open the file with [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever). That also finds a place for it and allows it to run.
 
-Put the next version in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/io.github.zackpollard.allsorts`, and pictures it has kept in `~/.cache/io.github.zackpollard.allsorts`. If you used Gear Lever, remove the app there first.
+The app says when a new version is there, and opens the page to download it from. Put it in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/io.github.zackpollard.allsorts`, and pictures it has kept in `~/.cache/io.github.zackpollard.allsorts`. If you used Gear Lever, remove the app there first.
 
 If nothing happens when you open it, open it in a terminal: it says what is missing. "Cannot mount AppImage" means that FUSE is missing: install the package `fuse3`.
 
@@ -96,7 +98,9 @@ If you cannot install that, open a terminal in the folder with the file, and sta
 
 ## When something is wrong
 
-Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which device you have and what happened. The app itself sends nothing to anyone but the servers you sign in to.
+Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which device you have and what happened. The app sends nothing of what you do to anyone but the servers you sign in to.
+
+It asks one other place: about once a day every device looks on this project's page at GitHub whether there is a new version. You cannot switch that off. The question is the same from everybody and has nothing about you, your device or your server in it. GitHub sees the internet address of your home and the time, as every web page does that you open. If you press Install or open the download page, it sees that as well.
 
 ## Licence
 

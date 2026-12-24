@@ -116,4 +116,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   /// once, and the app does behind it what is left to do.
   @override
   Future<void> exit() => Computer.channel.invokeMethod('close');
+
+  @override
+  Future<VersionWay?> findVersionWay() async => const VersionOnPage();
 }

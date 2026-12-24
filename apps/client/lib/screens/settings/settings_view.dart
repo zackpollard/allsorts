@@ -91,7 +91,8 @@ class SettingsView extends StatelessWidget {
             ),
             SettingRow(
               label: '${t('about')} $appName',
-              detail: () => t('about_version', {'version': appVersion, 'name': services.platform.deviceName}),
+              detail: () => describeVersion(services),
+              setting: services.versions?.state,
               icon: AppIcons.star,
               onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const AboutPage())),
             ),

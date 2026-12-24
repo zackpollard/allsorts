@@ -144,4 +144,7 @@ abstract interface class ClientPlatform {
   bool get asksBeforeExit;
 
   Future<void> exit();
+
+  /// What can be done here about a new version of the app. Null where somebody else sees to that, such as a shop.
+  Future<VersionWay?> findVersionWay();
 }

@@ -168,4 +168,8 @@ class TizenPlatform implements ClientPlatform {
 
   @override
   Future<void> exit() => SystemNavigator.pop();
+
+  /// Only a computer puts this app on a TV.
+  @override
+  Future<VersionWay?> findVersionWay() async => const VersionTold();
 }

@@ -16,6 +16,7 @@ import '../shared/video_hole.dart';
 import 'android_capabilities.dart';
 import 'android_controls.dart';
 import 'android_device.dart';
+import 'android_installer.dart';
 import 'android_player.dart';
 
 class AndroidPlatform implements ClientPlatform {
@@ -149,4 +150,7 @@ class AndroidPlatform implements ClientPlatform {
   /// `MainActivity.kt` says what becomes of the app then.
   @override
   Future<void> exit() => SystemNavigator.pop();
+
+  @override
+  Future<VersionWay?> findVersionWay() => AndroidInstaller.findWay();
 }

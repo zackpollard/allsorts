@@ -164,4 +164,8 @@ class IosPlatform implements ClientPlatform {
   /// No app for iOS closes itself. People leave it.
   @override
   Future<void> exit() async {}
+
+  /// Only a computer or a shop puts apps on it.
+  @override
+  Future<VersionWay?> findVersionWay() async => const VersionTold();
 }

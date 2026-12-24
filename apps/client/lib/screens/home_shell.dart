@@ -25,6 +25,7 @@ import 'exit_dialog.dart';
 import 'find_server.dart';
 import 'favorites_view.dart';
 import 'home_view.dart';
+import 'new_version/new_version_host.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
 import 'remote/control_screen.dart';
@@ -318,67 +319,71 @@ class _TabsState extends State<_Tabs> {
     child: WhileInFront(
       every: waitingLife,
       onTurn: _countWaiting,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: RemoteArea(
-              canFocus: false,
-              onPress: _onContentPress,
-              child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
+      child: NewVersionHost(
+        isFree: !widget.areKept && _index == _homeIndex,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: RemoteArea(
+                canFocus: false,
+                onPress: _onContentPress,
+                child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
+              ),
             ),
-          ),
-          PositionedDirectional(
-            top: Room.of(context).barTop,
-            start: Room.marginsOf(context, inset: 20).start,
-            end: Room.marginsOf(context, inset: 20).end,
-            child: Row(
-              children: [
-                // Long rows of libraries end at the clock instead of running under it.
-                Expanded(
-                  child: RemoteArea(
-                    canFocus: false,
-                    // Whoever holds the key to get to the end of the row wants to stop there.
-                    onPress: (press) => press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
-                    child: ButtonRow(
-                      focusNode: _navigation,
-                      isQuiet: true,
-                      isOpenEnded: true,
-                      pinned: _menus.length,
-                      onHighlight: _onHighlight,
-                      onPress: (press) {
-                        if (press.key == RemoteKey.down) {
-                          _open(_highlighted, isTop: true);
-                        }
-                        return press.key == RemoteKey.down;
-                      },
-                      actions: [
-                        ..._menus,
-                        for (final (index, tab) in _tabs.indexed)
-                          RowAction(
-                            id: tab.id,
-                            label: tab.label,
-                            icon: tab.icon,
-                            count: tab.count,
-                            isIconOnly: tab.icon != null,
-                            isOn: index == _index,
-                            onSelect: () => _open(index),
-                          ),
-                      ],
+            PositionedDirectional(
+              top: Room.of(context).barTop,
+              start: Room.marginsOf(context, inset: 20).start,
+              end: Room.marginsOf(context, inset: 20).end,
+              child: Row(
+                children: [
+                  // Long rows of libraries end at the clock instead of running under it.
+                  Expanded(
+                    child: RemoteArea(
+                      canFocus: false,
+                      // Whoever holds the key to get to the end of the row wants to stop there.
+                      onPress: (press) =>
+                          press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
+                      child: ButtonRow(
+                        focusNode: _navigation,
+                        isQuiet: true,
+                        isOpenEnded: true,
+                        pinned: _menus.length,
+                        onHighlight: _onHighlight,
+                        onPress: (press) {
+                          if (press.key == RemoteKey.down) {
+                            _open(_highlighted, isTop: true);
+                          }
+                          return press.key == RemoteKey.down;
+                        },
+                        actions: [
+                          ..._menus,
+                          for (final (index, tab) in _tabs.indexed)
+                            RowAction(
+                              id: tab.id,
+                              label: tab.label,
+                              icon: tab.icon,
+                              count: tab.count,
+                              isIconOnly: tab.icon != null,
+                              isOn: index == _index,
+                              onSelect: () => _open(index),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
-                Observe(
-                  SessionScope.of(context).preferences.hasClock,
-                  builder: (context, isShown) => isShown
-                      ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
-                      : const SizedBox.shrink(),
-                ),
-                const CornerSpace.beside(),
-              ],
+                  const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
+                  Observe(
+                    SessionScope.of(context).preferences.hasClock,
+                    builder: (context, isShown) => isShown
+                        ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
+                        : const SizedBox.shrink(),
+                  ),
+                  const CornerSpace.beside(),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

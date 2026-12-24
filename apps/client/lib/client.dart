@@ -17,6 +17,7 @@ import 'i18n.dart';
 import 'licences.dart';
 import 'logger.dart';
 import 'platform/platform.dart';
+import 'platform/shared/github_releases.dart';
 import 'platform/shared/http_file_reader.dart';
 import 'scope.dart';
 import 'start.dart';
@@ -74,6 +75,7 @@ Services _newServices(ClientPlatform platform, ClientLogger logger, HttpClient h
     requestsTransport: IoTransport(),
     socketConnector: const IoSocketConnector(),
     files: HttpFileReader(),
+    releases: kReleaseMode && devBridgeUrl.isEmpty ? GithubReleases() : null,
     createClient: (route, {token}) => JellyfinClient(
       route: route,
       identity: identity,

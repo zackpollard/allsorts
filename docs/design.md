@@ -296,7 +296,7 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 
 ### Android TV specifics
 
-The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. What plays is a part of its own, see below.
+The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. What plays is a part of its own, see below, and so is what installs new versions, see [there](#new-versions).
 
 - **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide. A build for development takes either from whoever starts it, and with or without Impeller, for `tool/device/measure_android.py`.
 - **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
@@ -910,7 +910,20 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
 - **The app for iPhones and iPads** is built on a Mac there as well, without a signature. What is inside is compared with a list in the same way.
 - **Every file is there twice**, with its version in the name and without. The second one keeps its address, `/releases/latest/download/allsorts.apk`, so somebody types it on a TV only once. GitHub leads there to the newest release that is not marked as a pre-release.
 - **`newest.json` describes the release**, for copies of the app that look for a new version: which one it is, what is new in it, and the size and SHA-256 of every file. What is new comes from `docs/news.md` and is on the page of the release as well. Whoever puts another file into a draft makes `newest.json` anew with `tool/describe_release.py`, because the app installs nothing that it does not describe.
+- **Devices do not ask GitHub's API.** It answers sixty questions an hour for each address without a sign-in, whichever app or device in the house asks them. A file of a release has no such limit, and says in one answer what the app needs to know. GitHub leads to it from an address that stays the same.
 - **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
+
+### New versions
+
+The rules are in `core` (`NewVersions`): which version is newer, when to ask, when to say so, and what has to be right about a file. What is asked is behind one adapter (`GithubReleases`), and what a device can do about a new version behind another: Android installs it, computers open its page, and the others only tell (`VersionWay`).
+
+- **It costs nothing at the start.** Before the home screen has stood for four seconds, nothing is read, made or asked. Then the app looks into its settings whether an installation was under way. It finds out what the device can do and asks its question after fifteen: 16 s after the first picture in three cold starts of an emulator.
+- **The question is the same from everybody.** The adapter leads its own line and closes it, so nothing of the servers gets in. GitHub's answers bring cookies, which it does not keep. It follows where GitHub leads only over `https`.
+- **The address of a file is put together by the app** out of the version, and not read from the answer. Whoever could change the answer could still name only files of this project, and those have to have the signature of the copy that runs.
+- **An app may install others only after its owner has allowed it**, on a page of the settings that each kind of Android has elsewhere. Android 11 ends the app the moment somebody turns it on there, as its code says and an emulator shows. So what somebody wanted is written down before the page opens, and holds for ten minutes.
+- **What a system says about the end is not certain.** It ends the app when it installs the new one, and says nothing when somebody leaves its question open. So after five minutes without a word it counts as a no.
+- **An app that is not in front may not open itself** from Android 10 on. The app tries, because older ones let it, and says beforehand what to do.
+- **Where this has run:** emulators with Android 7.1, 9 and 11, and a TV with 16, from an older copy to a newer one with the same signature, and with somebody signed in who still was afterwards. The first three asked once more, the last did not. The first two opened the app again.
 
 ## Getting it on the TV
 
