@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:client/dev/timing.dart';
 import 'package:client/logger.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/http_file_reader.dart';
 import 'package:client/platform/shared/playlist_relay.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
@@ -15,6 +16,7 @@ import 'package:jellyfin_api/io.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../harness.dart';
+import 'kept_answers.dart';
 
 /// The app as it runs on this PC, with someone signed in on a real test server. `look_test.dart` says what can be chosen.
 class LookApp {
@@ -24,7 +26,8 @@ class LookApp {
     required this.services,
     required this.client,
     required this.password,
-  });
+    required KeptAnswers? kept,
+  }) : _kept = kept;
 
   final LookPlatform platform;
   final ClientLogger logger;
@@ -33,6 +36,7 @@ class LookApp {
   /// Asks the server in the name of whoever is signed in.
   final JellyfinClient client;
   final String password;
+  final KeptAnswers? _kept;
 
   static Future<LookApp> signIn() async {
     final environment = Platform.environment;
@@ -41,7 +45,12 @@ class LookApp {
     final route = OneAddress(baseUrl);
     // The server signs out whoever was there before with the same ID, such as another run at the same time.
     final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
-    final server = TimedTransport(IoTransport());
+    final kept = switch (environment['KEPT']) {
+      final String file => KeptAnswers.open(File(file)),
+      null => null,
+    };
+    final outside = TimedTransport(IoTransport());
+    final server = kept?.over(outside) ?? outside;
     final transport = environment['FOLLOW'] == null ? _AloneTransport(server) : server;
     final person = environment['PERSON'] ?? state['username']! as String;
     final password = environment['PASSWORD'] ?? state['password']! as String;
@@ -49,7 +58,7 @@ class LookApp {
         .authenticateUserByName(
           body: AuthenticateUserByName.of(username: person, pw: password),
         );
-    final platform = LookPlatform();
+    final platform = LookPlatform(kept);
     final logger = _PrintLogger();
     late final Services services;
     services = Services(
@@ -57,7 +66,8 @@ class LookApp {
       logger: logger,
       journal: logger.journal,
       transport: transport,
-      socketConnector: IoSocketConnector(),
+      // Nobody tells an old answer anything new.
+      socketConnector: kept == null ? IoSocketConnector() : FakeSocket(),
       files: HttpFileReader(),
       createClient: (route, {token}) => JellyfinClient(
         route: route,
@@ -90,11 +100,13 @@ class LookApp {
       services: services,
       client: services.createClient(route, token: signedIn.accessToken),
       password: password,
+      kept: kept,
     );
   }
 
   /// The server ends the recording of a channel when the line goes away before it has dealt with the last report.
   Future<void> signOut() async {
+    _kept?.save();
     await Future<void>.delayed(lastReportLimit);
     // Refused when it was signing out that was looked at.
     await client.session.reportSessionEnded().onError<RequestRejected>((_, _) {});
@@ -127,6 +139,19 @@ class _AloneTransport implements ApiTransport {
 }
 
 class LookPlatform extends FakePlatform {
+  LookPlatform(this._kept);
+
+  final KeptAnswers? _kept;
+
+  @override
+  late final FakeDeviceClock clock = _kept == null ? super.clock : HeldClock(_kept.time);
+
+  @override
+  PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf}) {
+    final pictures = super.openPictures(now, addressesOf: addressesOf);
+    return _kept?.picturesOver(pictures) ?? pictures;
+  }
+
   /// Completes when someone leaves the app.
   final left = Completer<void>();
 

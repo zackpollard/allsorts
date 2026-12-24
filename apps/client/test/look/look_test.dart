@@ -55,7 +55,9 @@ const _keys = {
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
-/// `snap:NAME` takes a picture at once, of what is gone a second later. `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
+/// `snap:NAME` takes a picture at once, of what is gone a second later, and `still:NAME` once nothing moves any more.
+/// KEPT=<file> keeps everything the server says in a first run, and draws the same again from it in the next, at the same time of day.
+/// `run:NAME` runs the command in the variable NAME, such as something another device does meanwhile.
 /// The player pretends: it opens anything, shows no picture, and its clock runs. Of a channel it loads the pieces like
 /// a real one, at most LINE megabits a second.
 ///
@@ -111,6 +113,19 @@ void main() {
         case 'shot' || 'snap':
           await wait(name == 'shot' ? 1 : 0);
           await saveScreen('${environment['SHOTS'] ?? '.'}/${rest.first}.png');
+        case 'still':
+          final path = '${environment['SHOTS'] ?? '.'}/${rest.first}.png';
+          await wait(0.5);
+          await saveScreen(path);
+          for (var (before, tries) = (Uint8List(0), 0); tries < 40; tries++) {
+            final now = await File(path).readAsBytes();
+            if (listEquals(before, now)) {
+              break;
+            }
+            before = now;
+            await wait(0.3);
+            await saveScreen(path);
+          }
         case 'wait':
           await wait(double.parse(rest.first));
         case 'open':
