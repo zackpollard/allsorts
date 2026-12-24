@@ -117,6 +117,8 @@ Dependencies point one way: `client` uses `core`, and `core` knows only interfac
 
 Two versions of Flutter build it. The TV app needs `flutter-tizen`, which follows the official Flutter by weeks and leaves out some of its patches. Everything else takes the newest patch of the same 3.50 at once, because those mend hangs on Linux and crashes on Windows. `tool/env.sh` names both. They share one set of lock files, and `tool/check.sh` runs analysis and the client's tests with each. When to go to the next 3.x is up to the TV.
 
+What goes on does so without a page. On a phone the page is the first thing to go, while the music plays on, and a car starts the app without ever showing one. So who is signed in, what plays and the line to the server belong to one object of the program (`Running`, with a `SessionKeeper` for each person), made before the first frame. Pages show what they find there and own nothing that has to outlive them: the first one opens on what plays. Whoever wants something from outside of a page, such as another device, headphones or the lock screen, comes in through one `Entrance` in `core`. Out of sight the same rule holds for all of it: music that may go on there starts at once, and a video waits until someone looks. Pictures that no page shows are let go of then, because the kept ones are a large part of what the app takes, and all of them are on the disk.
+
 The interface is built on Flutter's base widgets, not Material. Flutter 3.50 is moving Material out of the framework, and a TV interface should not look like an Android phone.
 
 Two things about Flutter that cost time to find: whatever asks for its route is built again each time a page opens or closes over it, so that question stands in a small widget of its own beside the rows. And a row that starts beyond its end glides back while someone looks at it, so it starts at its end.
@@ -163,7 +165,7 @@ Android, Linux, Windows and the Mac each show what plays in any app, and pass on
 - All four work out the place by themselves from where it was, when that was and how fast it goes. So they are told only when that would be wrong by a second or more, or when something else changes. `PlayingTitle` stays the same object for as long as it says the same, so an adapter sees at once whether the words, the length or the picture have to go over again.
 - The picture goes over as the bytes of its file, and not as an address. A Mac takes no address at all. On Android and Linux an address is handed on to other programs, which would then ask the server themselves. The addresses of pictures hold no token, but they do say where someone's server is.
 - Channels and running recordings have no length. `waiting` says that it should play but the picture stands still, so that nobody counts on meanwhile.
-- What is asked for goes through `QueuePlayer`, as the keys of the remote do. A media key may reach the window of the app as well as these controls. Each adapter has to see to it that such a press counts once.
+- What is asked for goes through `Entrance`, as the keys of the remote do. A media key may reach the window of the app as well as these controls. Each adapter has to see to it that such a press counts once.
 
 | | What its adapter has to see to |
 | --- | --- |
