@@ -1369,7 +1369,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-9: menus from below
 
 - On a narrow page every menu and every question comes from below and is as high as what is in it, with the page in sight above it. From nine tenths of the page on, it scrolls. What there is to press at its end, such as the answers to a question, stays in sight below what scrolls. With more room menus are at the side, as on a TV, and questions in the middle. On a phone that lies on its side, both are at the side.
-- All answers to a question are in sight. Those that do not fit into one line go below each other, and two to a line where the page is low.
+- All answers to a question are in sight. Those that do not fit into one line go below each other, and two to a line where the page is low. Only where texts are so large that the answers would leave no room for the question, all of it scrolls as one.
 - A finger pulls it down, from anywhere on it. Where it holds a list, that goes to its top first and the menu follows with the same movement, and back. Let go of after a third, or thrown, it closes, and otherwise it returns. A tap beside it and Back close it as well.
 - A menu that opens from another takes its place, with an arrow at its top for the way back. Nothing ever lies over a second one.
 - It stands above the keyboard, and takes another form when the device is turned, with everything in it as it was.

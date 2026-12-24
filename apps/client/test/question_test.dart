@@ -41,9 +41,14 @@ Rect _groundOf(WidgetTester tester, String text) => tester.getRect(
 void main() {
   BuildContext pageOf(WidgetTester tester) => tester.element(find.byType(HomeShell));
 
-  Future<TestContext> begin(WidgetTester tester, {Size phone = _phone, EdgeInsets edges = _edges}) async {
+  Future<TestContext> begin(
+    WidgetTester tester, {
+    Size phone = _phone,
+    EdgeInsets edges = _edges,
+    double textScale = 1,
+  }) async {
     final ctx = TestContext(tester, const {});
-    await ctx.start(phone: phone, edges: edges);
+    await ctx.start(phone: phone, edges: edges, textScale: textScale);
     return ctx;
   }
 
@@ -191,6 +196,38 @@ void main() {
     expect(find.byType(BroadButton), findsNothing);
     await ctx.finish();
   });
+
+  for (final size in const [Size(390, 844), Size(360, 640), Size(320, 568), Size(844, 390), Size(667, 375)]) {
+    for (final textScale in [1.3, 1.6, 2.0, 2.4, 2.8]) {
+      final percent = (textScale * 100).round();
+      testWidgets(
+        'with texts of $percent % every answer is reached on ${size.width.round()} by ${size.height.round()}',
+        (tester) async {
+          final ctx = await begin(tester, phone: size, edges: EdgeInsets.zero, textScale: textScale);
+          int? given;
+          askQuestion(
+            pageOf(tester),
+            title: 'Home does not answer',
+            detail: 'Is it on, and is this device at home?',
+            answers: _answers,
+          ).then((answer) => given = answer).ignore();
+          await ctx.settle();
+          expect(tester.getRect(find.text('Home does not answer')).top, greaterThan(0));
+
+          final from = Offset(size.width - 100, size.height * 0.8);
+          for (var i = 0; i < 8; i++) {
+            await ctx.fingers.pull(from, from - Offset(0, size.height * 0.5));
+            await tester.pumpAndSettle();
+          }
+          expect(tester.getRect(find.text('Cancel')).bottom, lessThan(size.height));
+          await ctx.fingers.tap(tester.getCenter(find.text('Cancel')));
+          await ctx.settle();
+          expect(given, 4);
+          await ctx.finish();
+        },
+      );
+    }
+  }
 
   testWidgets('with more room it stands in the middle, with the margins of the page', (tester) async {
     final ctx = await begin(tester, phone: const Size(700, 1000));
