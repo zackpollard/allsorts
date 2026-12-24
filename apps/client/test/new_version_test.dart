@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../packages/core/test/fake_releases.dart';
 import 'harness.dart';
+import 'music_server.dart';
 
 const _offer = 'Allsorts 0.2.0 is there';
 const _news = 'Films start sooner, and the guide remembers where you were.';
@@ -38,6 +39,16 @@ void main() {
     installer.answer.complete(InstallProblem.declined);
     await ctx.settle();
     await ctx.finish();
+  }
+
+  /// The file does not arrive before what this returns is completed.
+  Completer<void> holdFile(TestContext ctx) {
+    final end = Completer<void>();
+    ctx.releases!.bytes = () async* {
+      await end.future;
+      yield List.filled(200, 1);
+    };
+    return end;
   }
 
   Future<TestContext> openOffered(WidgetTester tester, {VersionWay? way, Size? window}) async {
@@ -184,11 +195,7 @@ void main() {
 
     testWidgets('only when asked again by somebody who went on meanwhile', (tester) async {
       final ctx = await openOffered(tester);
-      final end = Completer<void>();
-      ctx.releases!.bytes = () async* {
-        await end.future;
-        yield List.filled(200, 1);
-      };
+      final end = holdFile(ctx);
       await ctx.press([select, select]);
       expect(find.text('Fetching Allsorts 0.2.0'), findsNothing);
 
@@ -207,6 +214,30 @@ void main() {
       expect(installer.log, ['keep 200', 'install']);
       await finishInstalled(ctx);
     });
+
+    for (final (what, item) in [
+      ('a film', newFilm(1, extra: {'MediaType': 'Video'})),
+      ('music', newSong(1)),
+    ]) {
+      testWidgets('only when asked again after $what that began meanwhile', (tester) async {
+        final ctx = await openOffered(tester);
+        final end = holdFile(ctx);
+        await ctx.press([select]);
+
+        await ctx.play(item);
+        end.complete();
+        await ctx.settle();
+        expect(ctx.session.player.isIdle, isFalse);
+        expect(installer.log, ['keep 200']);
+
+        unawaited(ctx.session.player.stop());
+        await ctx.settle();
+        expect(find.text('Allsorts 0.2.0 is ready'), findsOneWidget);
+        await ctx.press([select]);
+        expect(installer.log, ['keep 200', 'install']);
+        await finishInstalled(ctx);
+      });
+    }
 
     testWidgets('once somebody has allowed it, and comes back', (tester) async {
       final ctx = await openOffered(tester);
@@ -249,12 +280,7 @@ void main() {
         'newest': ctx.releases!.newest!.toJson(),
         'wish': {'permitAskedAt': tester.binding.clock.now().toUtc().toIso8601String()},
       });
-
-      final end = Completer<void>();
-      ctx.releases!.bytes = () async* {
-        await end.future;
-        yield List.filled(200, 1);
-      };
+      final end = holdFile(ctx);
 
       await ctx.settle(const Duration(seconds: 5));
       expect(find.text('Fetching Allsorts 0.2.0'), findsOneWidget);

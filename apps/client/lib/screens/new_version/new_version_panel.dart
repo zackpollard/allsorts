@@ -30,6 +30,7 @@ class _NewVersionPanel extends StatefulWidget {
 class _NewVersionPanelState extends State<_NewVersionPanel> {
   late final Services _services = ServicesScope.of(context);
   late final NewVersions _versions = _services.versions!;
+  late final Session _session = SessionScope.of(context);
   late final bool _wasInterrupted;
   late final AppLifecycleListener _lifecycle;
   late final void Function() _stop;
@@ -41,7 +42,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     // The settings of a TV lie beside the app, which never goes out of sight then.
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(_versions.comeBack()));
     // Whoever said that they want it need not say so again, as long as they are still here.
-    _stop = _versions.step.listen((step) => step is VersionReady && _isInFront ? _finish() : null);
+    _stop = _versions.step.listen((step) => step is VersionReady && _isWaitedFor ? _finish() : null);
     if (_versions.step.value == null) {
       _versions.noteSaid();
     }
@@ -54,7 +55,11 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     super.dispose();
   }
 
-  bool get _isInFront =>
+  /// Whether somebody still looks at this. A film that was sent here meanwhile covers it, and music goes on beneath it:
+  /// both would break off.
+  bool get _isWaitedFor => _isAppInFront && ModalRoute.isCurrentOf(context)! && _session.player.isIdle;
+
+  bool get _isAppInFront =>
       (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) == AppLifecycleState.resumed;
 
   void _install() => unawaited(_versions.install());

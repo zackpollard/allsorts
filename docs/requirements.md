@@ -1422,7 +1422,7 @@ What someone has taken along to where the server cannot be reached.
 
 ### VER-2: installing one on Android
 
-- "Install" fetches the file in the background and says how far it is. Whoever goes on meanwhile is asked again once it is there.
+- "Install" fetches the file in the background and says how far it is. Whoever goes on meanwhile is asked again once it is there, and so is everybody where a film or music has begun by then, also one that somebody sent from their phone.
 - Nothing goes to the system before the free room was looked at, and the size, the checksum, the name of the app, its version and its signature are as they should be.
 - The first time, Android wants the owner to allow it. The client says what to press there, opens that page, and goes on by itself when somebody comes back, also where Android ends the client for that.
 - From Android 12 on, the system does not ask a second time. Before that it does. In both cases nothing is installed without somebody having pressed "Install".
