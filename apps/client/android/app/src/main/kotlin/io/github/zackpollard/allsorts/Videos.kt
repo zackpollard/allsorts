@@ -1,6 +1,6 @@
 package io.github.zackpollard.allsorts
 
-import android.app.Activity
+import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
@@ -22,7 +22,8 @@ private const val LET_GO_MS = 1_000L
  * those of `system_player.dart`.
  */
 class Videos(
-    private val activity: Activity,
+    private val app: Context,
+    private val front: Front,
     private val picture: Picture,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
@@ -32,7 +33,7 @@ class Videos(
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("player", Process.THREAD_PRIORITY_DISPLAY).also(HandlerThread::start)
     private val player = Handler(thread.looper)
-    private val screen = DeviceScreen(activity)
+    private val screen = DeviceScreen(app, front)
     private val rate = ScreenRate(screen, ::onScreenSettled)
 
     /** The one that the picture belongs to. */
@@ -111,7 +112,7 @@ class Videos(
             "countSounds" -> result.success(video.countSounds())
             "chooseSound" -> result.success(video.chooseSound(call.int("ordinal")))
             "describe" -> {
-                val now = activity.screen
+                val now = front.screen
                 result.success(video.describe() + mapOf("screen" to now.findHdr(), "screenRate" to now.refreshRate.toDouble()))
             }
             "close" -> {
@@ -135,7 +136,7 @@ class Videos(
         )
         videos.values.forEach { it.setSurface(null) }
         videos[id] = Video(
-            activity.applicationContext,
+            app,
             thread.looper,
             wish,
             blind,

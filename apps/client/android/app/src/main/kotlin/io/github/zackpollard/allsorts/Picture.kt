@@ -21,29 +21,44 @@ const val LINGER_MS = 1500L
  * gets the pictures as they come out of the decoder, in HDR and in 4K while the app is drawn in less. All of this is for the
  * main thread.
  */
-class Picture(activity: Activity) {
-    private val view = SurfaceView(activity).apply { visibility = View.GONE }
+class Picture {
     private val main = Handler(Looper.getMainLooper())
-    private val hide = Runnable { view.visibility = View.GONE }
+    private val hide = Runnable { view?.visibility = View.GONE }
+    private var view: SurfaceView? = null
+    private var hole: FrameLayout.LayoutParams? = null
 
     /** Hears of each new surface, and with null before it goes. Nothing may draw on that one once this returns. */
     var onSurface: (Surface?) -> Unit = {}
 
-    init {
-        view.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) = onSurface(holder.surface)
+    /** A page that comes later has the picture where the one before had it. That one is not heard any more. */
+    fun putBelow(page: Activity) {
+        val before = view
+        val next = SurfaceView(page)
+        view = next
+        next.visibility = before?.visibility ?: View.GONE
+        next.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) = tell(holder.surface)
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
-            override fun surfaceDestroyed(holder: SurfaceHolder) = onSurface(null)
-        })
-    }
+            override fun surfaceDestroyed(holder: SurfaceHolder) = tell(null)
 
-    fun putBelow(app: ViewGroup) = app.addView(view, 0)
+            private fun tell(surface: Surface?) {
+                if (view === next) {
+                    onSurface(surface)
+                }
+            }
+        })
+        if (before != null) {
+            onSurface(null)
+        }
+        hole?.let(next::setLayoutParams)
+        page.findViewById<ViewGroup>(android.R.id.content).addView(next, 0)
+    }
 
     fun show() {
         main.removeCallbacks(hide)
-        view.visibility = View.VISIBLE
+        view?.visibility = View.VISIBLE
     }
 
     fun leave() {
@@ -53,9 +68,10 @@ class Picture(activity: Activity) {
 
     /** The picture fills this, whatever its own shape is. It may reach past the edges of the screen. */
     fun place(left: Int, top: Int, width: Int, height: Int) {
-        view.layoutParams = FrameLayout.LayoutParams(width, height).apply {
+        hole = FrameLayout.LayoutParams(width, height).apply {
             leftMargin = left
             topMargin = top
         }
+        view?.layoutParams = hole
     }
 }

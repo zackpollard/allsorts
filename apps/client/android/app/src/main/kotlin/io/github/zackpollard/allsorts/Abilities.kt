@@ -1,6 +1,5 @@
 package io.github.zackpollard.allsorts
 
-import android.app.Activity
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.media.AudioManager
@@ -38,8 +37,8 @@ private val movieSound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setCo
 
 /** What the receiver takes right now, and nothing where there is none. */
 @OptIn(UnstableApi::class)
-fun findReceiver(context: Context) = Receiver {
-    val taken = AudioCapabilities.getCapabilities(context.applicationContext, movieSound, null)
+fun findReceiver(app: Context) = Receiver {
+    val taken = AudioCapabilities.getCapabilities(app, movieSound, null)
     return@Receiver { sound -> taken.isPassthroughPlaybackSupported(sound, movieSound) }
 }
 
@@ -53,7 +52,8 @@ private val SIZES = listOf(7680 to 4320, 4096 to 2160, 3840 to 2160, 1920 to 108
  */
 @OptIn(UnstableApi::class)
 class Abilities(
-    private val activity: Activity,
+    private val app: Context,
+    private val front: Front,
     messenger: BinaryMessenger,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
@@ -62,8 +62,8 @@ class Abilities(
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("abilities").also(HandlerThread::start)
     private val worker = Handler(thread.looper)
-    private val displays = activity.getSystemService(DisplayManager::class.java)
-    private val outputs = AudioCapabilitiesReceiver(activity.applicationContext, { askAgain() }, movieSound, null)
+    private val displays = app.getSystemService(DisplayManager::class.java)
+    private val outputs = AudioCapabilitiesReceiver(app, { askAgain() }, movieSound, null)
     private val screens = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = askAgain()
 
@@ -105,14 +105,14 @@ class Abilities(
     }
 
     private fun describe(): Map<String, Any?> {
-        val outputs = activity.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val outputs = app.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         return mapOf(
             "video" to VIDEO.flatMap { type -> decodersOf(type).map(::describe) },
             "sound" to SOUND.filter { decodersOf(it).isNotEmpty() },
             "passedOn" to receiver.findTaken(),
             "hasCable" to outputs.any { isCable(it.type, it.encodings) },
-            "hdr" to activity.screen.findHdr(),
-            "hasScreenRates" to activity.screen.run { mode.toScreenMode().hasOthers(findModes()) },
+            "hdr" to front.screen.findHdr(),
+            "hasScreenRates" to front.screen.run { mode.toScreenMode().hasOthers(findModes()) },
         )
     }
 

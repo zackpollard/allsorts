@@ -1,16 +1,17 @@
 package io.github.zackpollard.allsorts
 
-import android.app.Activity
+import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
+import android.view.Window
 
 /** The rate of the screen that the app is on. All of this is for the main thread. */
-class DeviceScreen(private val activity: Activity) : RateControl {
+class DeviceScreen(app: Context, private val front: Front) : RateControl {
     private val main = Handler(Looper.getMainLooper())
-    private val displays = activity.getSystemService(DisplayManager::class.java)
+    private val displays = app.getSystemService(DisplayManager::class.java)
     private val changes = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = Unit
 
@@ -29,8 +30,8 @@ class DeviceScreen(private val activity: Activity) : RateControl {
             tellSurface()
         }
 
-    override val mode get() = activity.screen.mode.toScreenMode()
-    override val modes get() = activity.screen.findModes()
+    override val mode get() = front.screen.mode.toScreenMode()
+    override val modes get() = front.screen.findModes()
     override val isLedByPicture = Build.VERSION.SDK_INT >= 31
 
     override val mayGoBlack
@@ -46,10 +47,15 @@ class DeviceScreen(private val activity: Activity) : RateControl {
     override fun ask(pictures: Float?, mode: ScreenMode?) {
         this.pictures = pictures
         tellSurface()
-        val id = mode?.id ?: 0
-        val now = activity.window.attributes
-        if (!isLedByPicture && now.preferredDisplayModeId != id) {
-            activity.window.attributes = now.apply { preferredDisplayModeId = id }
+        if (!isLedByPicture) {
+            front.want("mode") { it.window.preferMode(mode?.id ?: 0) }
+        }
+    }
+
+    private fun Window.preferMode(id: Int) {
+        val now = attributes
+        if (now.preferredDisplayModeId != id) {
+            attributes = now.apply { preferredDisplayModeId = id }
         }
     }
 

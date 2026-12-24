@@ -6,7 +6,6 @@ import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.RenderMode
 import io.flutter.embedding.android.TransparencyMode
-import io.flutter.embedding.engine.FlutterEngine
 
 /**
  * How Flutter gets on the screen. As a surface it has a layer of its own above everything, which the chip for the screen puts
@@ -24,13 +23,7 @@ val Context.isForDevelopment get() = packageName != MainActivity::class.java.`pa
 /** The app may be seen through, for the video that lies below it. */
 class MainActivity : FlutterActivity() {
     private var lastPress = 0L
-    private var isComingBack = false
-    private lateinit var sound: Sound
-    private lateinit var controls: Controls
-    private lateinit var abilities: Abilities
-    private lateinit var picture: Picture
-    private lateinit var videos: Videos
-    private lateinit var installer: Installer
+    private lateinit var program: Program
 
     override fun getRenderMode() = if (isAskedTo("texture")) RenderMode.texture else FLUTTER_IS
 
@@ -45,37 +38,24 @@ class MainActivity : FlutterActivity() {
 
     /** Android keeps a state of what it ends out of sight, and of nothing that somebody closed. */
     override fun onCreate(savedInstanceState: Bundle?) {
-        isComingBack = savedInstanceState != null
+        program = Program.begin(this, flutterEngineFlags, isComingBack = savedInstanceState != null)
         super.onCreate(savedInstanceState)
-        picture.putBelow(findViewById(android.R.id.content))
+        program.show(this)
         setFrameworkHandlesBack(true)
     }
 
-    override fun configureFlutterEngine(engine: FlutterEngine) {
-        super.configureFlutterEngine(engine)
-        Device(this, isComingBack).answerOn(engine.dartExecutor.binaryMessenger)
-        sound = Sound(this, engine.dartExecutor.binaryMessenger)
-        controls = Controls(this, engine.dartExecutor.binaryMessenger)
-        val blind = BlindDecoders(getPreferences(MODE_PRIVATE))
-        val receiver = findReceiver(this)
-        abilities = Abilities(this, engine.dartExecutor.binaryMessenger, blind, receiver)
-        picture = Picture(this)
-        videos = Videos(this, picture, blind, receiver, engine.dartExecutor.binaryMessenger)
-        installer = Installer(this, engine.dartExecutor.binaryMessenger)
-    }
+    override fun provideFlutterEngine(context: Context) = program.engine
 
-    override fun cleanUpFlutterEngine(engine: FlutterEngine) {
-        videos.close()
-        abilities.close()
-        super.cleanUpFlutterEngine(engine)
-        controls.end()
-        installer.close()
-    }
+    override fun shouldDestroyEngineWithHost() = false
 
-    /** Out of sight nothing plays, and nobody is left to wait for the end of a call. */
     override fun onStop() {
         super.onStop()
-        sound.giveBack()
+        program.hide(this)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        program.leave(this)
     }
 
     /** Only the app knows whether Back leaves it: it may just put the screensaver away. */

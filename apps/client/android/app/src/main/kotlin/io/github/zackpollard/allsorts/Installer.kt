@@ -1,8 +1,6 @@
 package io.github.zackpollard.allsorts
 
-import android.app.Activity
 import android.app.PendingIntent
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -45,10 +43,10 @@ fun problemOf(status: Int) = when (status) {
 }
 
 /** Puts the version that Dart has fetched in the place of this one. All of it is for a thread of its own. */
-class Installer(private val activity: Activity, messenger: BinaryMessenger) {
-    private val packages = activity.packageManager
+class Installer(private val app: Context, private val front: Front, messenger: BinaryMessenger) {
+    private val packages = app.packageManager
     private val sessions = packages.packageInstaller
-    private val file = findNewVersion(activity)
+    private val file = findNewVersion(app)
 
     init {
         val aside = messenger.makeBackgroundTaskQueue()
@@ -58,7 +56,7 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
                 "isPermitted" -> result.success(isPermitted())
                 "findPermitPlace" -> result.success(findPermitPlace())
                 "openPermitPage" -> result.success(openPermitPage())
-                "getRoom" -> result.success(activity.cacheDir.usableSpace)
+                "getRoom" -> result.success(app.cacheDir.usableSpace)
                 "inspect" -> result.success(inspect())
                 "install" -> install(result)
                 "callBack" -> {
@@ -74,15 +72,15 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
         InstallReceiver.onAnswer = null
     }
 
-    private fun isOnItsOwn() = !activity.isForDevelopment && !isFromShop()
+    private fun isOnItsOwn() = !app.isForDevelopment && !isFromShop()
 
     private fun isFromShop(): Boolean {
         if (Build.VERSION.SDK_INT < 30) {
             @Suppress("DEPRECATION")
-            return isShop(packages.getInstallerPackageName(activity.packageName))
+            return isShop(packages.getInstallerPackageName(app.packageName))
         }
 
-        val source = packages.getInstallSourceInfo(activity.packageName)
+        val source = packages.getInstallSourceInfo(app.packageName)
         val isStore = Build.VERSION.SDK_INT >= 33 && source.packageSource == PackageInstaller.PACKAGE_SOURCE_STORE
         return isStore || isShop(source.installingPackageName)
     }
@@ -91,7 +89,7 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
         packages.canRequestPackageInstalls()
     } else {
         @Suppress("DEPRECATION")
-        Settings.Secure.getInt(activity.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
+        Settings.Secure.getInt(app.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
     }
 
     private val isFireTv get() = packages.hasSystemFeature("amazon.hardware.fire_tv")
@@ -106,26 +104,17 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
 
     /** The first page that this device has, from the one that is meant to the way to it. */
     private fun openPermitPage() = listOfNotNull(
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", activity.packageName, null)),
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", app.packageName, null)),
         Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
         if (isFireTv) Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) else null,
         Intent(Settings.ACTION_SECURITY_SETTINGS),
         Intent(Settings.ACTION_SETTINGS),
-    ).any(::open)
-
-    private fun open(page: Intent) = try {
-        activity.startActivity(page)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
+    ).any(front::open)
 
     /** The newer way to ask for signatures leaves those of a file out on some versions of Android. */
     @Suppress("DEPRECATION")
     private fun inspect(): Map<String, Any> {
-        val own = packages.getPackageInfo(activity.packageName, PackageManager.GET_SIGNATURES)
+        val own = packages.getPackageInfo(app.packageName, PackageManager.GET_SIGNATURES)
         val found: PackageInfo? = packages.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNATURES)
         val minSdk = found?.applicationInfo?.minSdkVersion ?: Int.MAX_VALUE
         return mapOf(
@@ -150,7 +139,7 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
     private fun install(result: MethodChannel.Result) {
         callBack()
         val wish = SessionParams(SessionParams.MODE_FULL_INSTALL)
-        wish.setAppPackageName(activity.packageName)
+        wish.setAppPackageName(app.packageName)
         wish.setSize(file.length())
         if (Build.VERSION.SDK_INT >= 31) {
             wish.setRequireUserAction(SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -162,7 +151,7 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
                 file.inputStream().use { it.copyTo(output) }
                 session.fsync(output)
             }
-            session.commit(InstallReceiver.newAnswer(activity, id).intentSender)
+            session.commit(InstallReceiver.newAnswer(app, id).intentSender)
         }
     }
 
@@ -170,7 +159,7 @@ class Installer(private val activity: Activity, messenger: BinaryMessenger) {
         val status = answer.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         @Suppress("DEPRECATION")
         val question = answer.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && question != null && open(question)) {
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && question != null && front.open(question)) {
             return
         }
 

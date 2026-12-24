@@ -1,8 +1,7 @@
 package io.github.zackpollard.allsorts
 
-import android.app.Activity
 import android.app.ActivityManager
-import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -16,7 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 private val YOUTUBE = listOf("com.google.android.youtube.tv", "com.amazon.firetv.youtube", "com.google.android.youtube")
 
 /** Says what Dart cannot find out, and does what it cannot do. */
-class Device(private val activity: Activity, private val isComingBack: Boolean) {
+class Device(private val app: Context, private val front: Front, private val isComingBack: Boolean) {
     fun answerOn(messenger: BinaryMessenger) =
         MethodChannel(messenger, "client/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -31,41 +30,32 @@ class Device(private val activity: Activity, private val isComingBack: Boolean) 
         }
 
     private fun describe() = mapOf(
-        "givenName" to Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME),
+        "givenName" to Settings.Global.getString(app.contentResolver, Settings.Global.DEVICE_NAME),
         "maker" to Build.MANUFACTURER,
         "model" to Build.MODEL,
         "version" to Build.VERSION.RELEASE,
         "build" to Build.FINGERPRINT,
-        "memory" to ActivityManager.MemoryInfo().also(activity.getSystemService(ActivityManager::class.java)::getMemoryInfo).totalMem,
-        "data" to activity.noBackupFilesDir.path,
-        "cache" to activity.cacheDir.path,
+        "memory" to ActivityManager.MemoryInfo().also(app.getSystemService(ActivityManager::class.java)::getMemoryInfo).totalMem,
+        "data" to app.noBackupFilesDir.path,
+        "cache" to app.cacheDir.path,
         "hasYouTube" to (findYouTube() != null),
         "isComingBack" to isComingBack,
     )
 
     private fun findYouTube() = YOUTUBE.firstOrNull(::isThere)
 
-    private fun isThere(app: String) = try {
-        activity.packageManager.getApplicationInfo(app, 0).enabled
+    private fun isThere(other: String) = try {
+        app.packageManager.getApplicationInfo(other, 0).enabled
     } catch (_: PackageManager.NameNotFoundException) {
         false
     }
 
     /** Only there, and never in a browser: Google allows none on a TV. Returns whether it opened. */
-    private fun open(page: Uri): Boolean {
-        val app = findYouTube() ?: return false
-
-        return try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, page).setPackage(app))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        }
-    }
+    private fun open(page: Uri) = findYouTube()?.let { front.open(Intent(Intent.ACTION_VIEW, page).setPackage(it)) } ?: false
 
     /** Goes with the window: once the app is out of sight, the screen does as it is set. */
-    private fun keepScreenOn(isOn: Boolean) {
+    private fun keepScreenOn(isOn: Boolean) = front.want("on") {
         val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-        if (isOn) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+        if (isOn) it.window.addFlags(flag) else it.window.clearFlags(flag)
     }
 }
