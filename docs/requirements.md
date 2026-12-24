@@ -1096,6 +1096,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A row that is longer than the screen has an arrow at each end where it goes on, while the mouse is over it. Names at the top and buttons that do not all fit have it all the time. A list has a bar at its side at a desk, while it moves and while the mouse is there.
 - A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does, and one that is left with it shows what was opened there, also right after the wheel.
 - A double click on a title opens one page.
+- A picture with a play sign (PHN-10) plays at once when it is clicked, and the name beside or below it opens the page. OK and Enter open the page, as on a TV.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
 - The lines of music and audiobooks, of a book, and of another device that is being controlled take the mouse as the one over a video does (DSK-10): pointing says what is there, a click goes there, a drag goes there once it ends, and Escape in between leaves everything as it was.
 - In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
@@ -1363,6 +1364,29 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A tap beside a menu or a question closes it, on a phone as well.
 
 **Check:** on a phone, open a series from a library, a season, an episode and someone from its cast. Scroll down on each: the arrow stays, and no word runs through it. Hold it: the home page is there, at its top. Begin to move a title of a playlist, and do it again. Turn the phone. On an iPad, make a window small: the arrow is below its buttons.
+
+### PHN-10: fingers
+
+- After a touch nothing is highlighted: no frame, no name that is brighter than the others, and no arrows at the ends of rows. A page never waits for a highlight to say something.
+- A tap opens a card or a line. What someone goes on with, the next episodes, all episodes of a season or series, and what is on TV now have a play sign on their picture. A tap on such a picture plays at once, and one on the name beside or below it opens the page. A screen reader finds two things there.
+- Holding a card, a line or a button does what holding OK does on a TV. It can be felt where the device has something for that, and is never a tap as well. Whoever moves the finger away before that scrolls instead.
+- The first tap on a page counts, however soon it comes. Only when it comes within 0.4 seconds, and in the very place of the tap that opened the page, it is the other half of that and does nothing.
+- A tap that stops a list opens nothing.
+- Whoever pulls a page down that is at its top loads it again. That goes for every list, also one with little in it, apart from the guide. A sign comes down with the finger and is bright once that is far enough. What was there stays until the new version is, and when none comes, a message says why. A menu or a panel does not load anything: pulling is for closing it.
+- Everything to press takes fingers on 48 points each way. Where less than that is drawn, the gaps around it belong to it, and what is closer to the finger counts. Nothing looks different or stands elsewhere for that. The letters beside a long list are the only things smaller than this.
+- At its ends a list gives way as others do on the same device. There is no bar at its side for a finger, and on a phone or a tablet no loudness of our own and no screensaver.
+
+**Check:** on a phone and on a tablet, tap through the home page, a library, a series and a season: nothing is ever framed. Tap the picture of an episode, go back, and tap its name. Throw a library, tap to stop it, and tap again. Hold a title until the menu comes, and lift the finger: the menu is still there. Hold another and slide away. Tap a title and, as soon as its page is there, something else on it. Tap twice quickly in one place: one page opens. Pull the home page, a library and a film down, once a little and once far, and again in flight mode. Tap just below the names at the top, and just beside each button of a film. With TalkBack or VoiceOver, go through a row with play signs.
+
+### PHN-11: a keyboard or a mouse on a tablet
+
+- What someone used last counts, and changes with every press. There is nothing to set. Keyboards, mice and fingers can come, go and take turns while a page is open, and it stays as it is.
+- After a finger, the first key that would move the highlight or press what has it only shows where it is, and that is always something in sight. The next one moves it. Over a video, where nothing is highlighted, the first key does what it is for. Keys for the volume and those of a shortcut do too.
+- A touch takes the highlight away again.
+- A mouse and a touchpad do what they do on a computer (DSK-4), with the pointer, the bars and the arrows that belong to that. The first touch takes them away.
+- Text can be typed on a keyboard and on the screen in turns, in the same field.
+
+**Check:** connect a keyboard and a mouse to a tablet. Open a library with a finger, scroll it a few screens down, and press Down twice: the first time a title in sight is framed, the second time the one below it. Touch the page: the frame is gone. Move the mouse: titles light up under it, and its other button opens the menu. Switch both off in the middle of a page, and go on with fingers. Play a film with a tap, and press the space bar: it pauses. Type half of a name in the search on the keyboard, and the rest on the screen.
 
 ## On an iPhone or iPad
 

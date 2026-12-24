@@ -49,7 +49,7 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | --- | --- |
 | Video player | Samsung's public player, drawn into Flutter's window |
 | Supported formats | MPEG-TS segments only, no DTS or TrueHD |
-| Input | Which key means Back. Whether people sit at a desk, and type on a real keyboard. Whether the highlight follows a mouse. What is at hand right now: fingers, a mouse, a keyboard |
+| Input | Which key means Back. Whether people are near, or across the room. Whether the system has a keyboard for text fields. What is at hand right now: fingers, a mouse, a keyboard |
 | What the edges hold | Nothing. An iPhone has a notch and a bar at the bottom, and a window on an iPad has buttons in a corner |
 | Full screen | None, it always fills the screen |
 | Lifecycle | Sleep, wake, Art Mode |
@@ -99,6 +99,12 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 - The guide has a view and a highlight, and a hand moves each without the other. On a TV the view follows the highlight. How wide half an hour is at a desk comes from a name that has to fit in it, measured in the typeface in use, so nobody has to choose. A TV keeps its two and a half hours. With 300 channels on this Linux PC, busy with other work, 95 of 100 pictures were built in under 7 ms and drawn in under 12 ms, whether the mouse pointed, turned its wheel or dragged.
 - Going over a page builds the two cards it is between and never a row or a page. The tests count that. On this Linux PC, busy with other work, 95 of 100 pictures were built in under 2 ms and drawn in under 9 ms, over the rows of the first page as well as over a library.
 
+**Fingers, a mouse and keys** can all be there at once, and come and go. So nothing is decided by the kind of device, or once at the start. `Hands` goes by the last press, and `Hands.areFingers(context)` builds what depends on it anew, which is little: a highlight is only drawn while no finger is in use, and the area with the focus keeps its place all the same. That is why a key can show it again. Such a key does nothing else, because nobody can know what it would have pressed. A finger touches what it means, so it needs no highlight. That leaves out what a mouse has to have because it is over things before it presses them. On a tablet that is told apart at every press, and on a TV none of it exists: `Hands.of` is null there.
+
+- **Two presses in one place** soon after each other are a double click, and the second is not for the page that has opened meanwhile. Until now any second press was swallowed. That was right for a mouse, which stays where it is, and wrong for thumbs, which are elsewhere already. Now both the time and the place count.
+- **Small things** are pressed from the gap around them (`Reach`). Making them larger would have moved every page on every device, and Flutter only asks a thing about presses that are inside of what is around it. So `Reach` stands above all pages, knows all that is small, and moves a press that is on nothing to the closest of them, if that is really what lies there. It costs one more look for a press in a gap, and none for others.
+- **Pulling down** (`PullToLoad`) belongs to what loads, and not to each page: `LoadView` has it, and so have the lists that load by themselves. The closest one around a list takes the pull, and the frames that only hold such lists have none.
+
 **Full screen** is a small port, and null where the app always fills the screen. On Linux the runner asks the desktop for it, on the screen where the window is. The desktop can also do that itself, so the app goes by what the window says it is, and not by what it asked for.
 
 **How large everything is** until someone chooses goes by the window (`TvCanvas.roomOn`). At one unit for each point, a page gets lost in a full window on a large screen. If it grew along with the window, a large screen would only show the same page larger. So 0.7 of the growth, as a power, goes into the size, and the rest is room for more. It is always one of the levels: while a window is pulled larger, the page then changes size a few times and not with every step, and the pictures on it are not fetched anew each time. With that the usual text is about 6 mm high, from its tallest to its lowest letters, on a 27-inch screen with 2560 by 1440 points and 5 mm on one with 3840 by 2160. A laptop with 1280 by 800 has 4 mm, from closer by. Apps get to know the points of a window and not the inches of the screen, so this is a guess that suits most, and the reason why there is a choice.
@@ -109,7 +115,7 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 
 **Small windows.** A page that is only of use as a whole, such as the digits of a PIN, is in a `WholeColumn`, which scales down what does not fit. The others scroll, or let a picture give way. Buttons over a video measure their names in the typeface and the size in use and leave out as many as it takes. `test/low_window_test.dart` opens what cannot scroll in the smallest window and at the largest zoom level. TVs have none of that: no page there is narrower than 1024 units, and a remote reaches what goes on beyond the edge.
 
-**Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `followsMouse` is false, and the highlight belongs to the remote alone.
+**Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `Hands` is null there, and the highlight belongs to the remote alone.
 
 ## Structure
 
