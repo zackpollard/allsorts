@@ -121,6 +121,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Windows from Linux, on a PC with Microsoft's Build Tools that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
 | The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |
+| Click in the app that was built for a Mac, on that Mac | `tool/test_mac_mouse.sh` |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
 | Drive the app on the TV from the PC | `tool/device/bridge.py`, which explains itself |

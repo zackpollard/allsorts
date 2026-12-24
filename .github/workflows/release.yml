@@ -58,6 +58,7 @@ jobs:
           persist-credentials: false
       - run: tool/setup.sh macos
       - run: tool/build_macos.sh
+      - run: tool/test_mac_mouse.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac

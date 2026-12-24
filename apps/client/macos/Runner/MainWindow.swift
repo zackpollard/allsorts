@@ -36,7 +36,11 @@ final class MainWindow: NSWindow {
     tabbingMode = .disallowed
 
     let messenger = flutter.engine.binaryMessenger
-    contentViewController = stack(video, below: flutter)
+    // In another controller, clicks would stop at the view of Flutter: macOS 26 does not hand them on to its own then.
+    contentViewController = flutter
+    video.frame = flutter.view.bounds
+    video.autoresizingMask = [.width, .height]
+    flutter.view.addSubview(video, positioned: .below, relativeTo: nil)
     initialFirstResponder = flutter.view
     contentMinSize = smallestSize
     place()
@@ -47,18 +51,6 @@ final class MainWindow: NSWindow {
       FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger),
       MediaControls(messenger),
     ]
-  }
-
-  private func stack(_ video: NSView, below app: NSViewController) -> NSViewController {
-    let both = NSViewController()
-    both.view = NSView()
-    both.addChild(app)
-    for view in [video, app.view] {
-      view.frame = both.view.bounds
-      view.autoresizingMask = [.width, .height]
-      both.view.addSubview(view)
-    }
-    return both
   }
 
   /// Where it was, or else in a size that fits the largest screen. The system keeps it on a screen that is there.
