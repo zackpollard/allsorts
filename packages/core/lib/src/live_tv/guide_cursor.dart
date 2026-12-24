@@ -202,12 +202,12 @@ class GuideCursor {
     }
   }
 
-  /// Puts something else in view, from the mark along the time that is next to [start]. Whoever would be left behind
-  /// comes along at the edge.
+  /// Puts something else in view, from the channel nearest to [top] and the mark nearest to [start]. Whoever would be
+  /// left behind comes along at the edge.
   void moveView({double? top, DateTime? start}) {
     final from = limit(_floor((start ?? place.value.start).add(guideStep ~/ 2)));
-    final first = limitTop(top ?? this.top);
-    final highest = first.ceil();
+    final first = limitTop((top ?? this.top).roundToDouble());
+    final highest = first.toInt();
     final int row = min(max(place.value.row, highest), max(highest, (first + rows).floor() - 1));
     final id = _guide.channels.value[row]?.id;
     _wanted = id;

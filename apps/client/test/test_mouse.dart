@@ -17,6 +17,8 @@ class TestMouse {
   /// The one a computer has, which would be null on a TV.
   bool get isShown => ctx.services.mouse!.isShown.value;
 
+  Offset get place => _pointer.location!;
+
   /// What the pointer looks like now.
   MouseCursor get cursor => RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1)!;
 
@@ -70,15 +72,27 @@ class TestMouse {
   }
 
   /// Turns the wheel where it is, one notch at a time.
-  Future<void> scroll(double distance) async {
+  Future<void> scroll(double distance, {Axis axis = Axis.vertical}) async {
     const notch = 53.0;
     for (var left = distance.abs(); left > 0; left -= notch) {
-      final step = left < notch ? left : notch;
-      await _tester.sendEventToBinding(_pointer.scroll(Offset(0, distance.isNegative ? -step : step)));
+      final step = distance.sign * (left < notch ? left : notch);
+      await _tester.sendEventToBinding(_pointer.scroll(axis == Axis.vertical ? Offset(0, step) : Offset(step, 0)));
       await _tester.pump();
     }
     await ctx.settle();
   }
+}
+
+/// Two fingers on a touchpad, with the pointer at [place].
+Future<void> pan(TestContext ctx, Offset place, {required Offset by}) async {
+  final fingers = TestPointer(90, PointerDeviceKind.trackpad);
+  await ctx.tester.sendEventToBinding(fingers.panZoomStart(place));
+  for (var i = 1; i <= 4; i++) {
+    await ctx.tester.sendEventToBinding(fingers.panZoomUpdate(place, pan: by * (i / 4)));
+    await ctx.tester.pump();
+  }
+  await ctx.tester.sendEventToBinding(fingers.panZoomEnd());
+  await ctx.settle();
 }
 
 /// A mouse with its button down.
@@ -88,13 +102,14 @@ class TestHand {
   final TestContext _ctx;
   final TestPointer _pointer;
 
-  Future<void> moveTo(Offset place) async {
-    await _ctx.tester.sendEventToBinding(_pointer.move(place));
+  /// Where it matters how fast that is, [at] says when.
+  Future<void> moveTo(Offset place, {Duration at = Duration.zero}) async {
+    await _ctx.tester.sendEventToBinding(_pointer.move(place, timeStamp: at));
     await _ctx.tester.pump();
   }
 
-  Future<void> release() async {
-    await _ctx.tester.sendEventToBinding(_pointer.up());
+  Future<void> release({Duration at = Duration.zero}) async {
+    await _ctx.tester.sendEventToBinding(_pointer.up(timeStamp: at));
     await _ctx.settle();
   }
 }

@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
+import '../../components/desk_text.dart';
 import '../../components/kept.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
@@ -18,11 +19,13 @@ import '../../dev/timing.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/mouse.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../play_item.dart';
 import 'channel_dial.dart';
+import 'guide_mouse.dart';
 import 'guide_painter.dart';
 import 'guide_settings_panel.dart';
 import 'live_tv_actions.dart';
@@ -46,6 +49,9 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   /// Rows that are asked for above and below what is in view.
   static const _margin = 6;
 
+  /// Marks along the time that a hand can go past before more is made ready, to each side.
+  static const _sideMargin = 4;
+
   /// Further than this many screens, moving there would only be a blur.
   static const _farthestMove = 2;
 
@@ -54,6 +60,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late final Guide _guide = _session.guide;
   late final GuideCursor _cursor = GuideCursor(guide: _guide, now: _liveTv.now);
   late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+  late final bool _hasMouse = Mouse.of(context) != null;
   late final AnimationController _motion;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
   late final List<void Function()> _stops;
@@ -61,6 +68,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late void Function() _stopChannels;
   final _ownNode = FocusNode();
   final _bar = FocusNode();
+  final _gridKey = GlobalKey();
   GuideTexts? _texts;
   late final GuideViewport _view = GuideViewport(_resting);
   late final ValueNotifier<GuideMark> _mark = ValueNotifier(_findMark());
@@ -69,6 +77,9 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   /// Where the view was when it began to move.
   late GuideWindow _from;
   bool _hasFocus = false;
+
+  /// Whether the cursor moves because a hand does, which has the view where it wants it.
+  bool _isPulled = false;
 
   /// Of the channels and what is on them. Null until that is known.
   Size? _size;
@@ -187,17 +198,17 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
 
   void _onPlace() {
     _mark.value = _findMark();
-    if (_resting != _view.rest) {
+    if (_resting != _view.rest && !_isPulled) {
       _moveTo(_resting);
       _load();
     }
   }
 
-  /// Without a way there.
-  void _show(GuideWindow window) {
+  /// Without a way there. While a hand holds it, that is [at] a place that it would not rest at.
+  void _show(GuideWindow window, {GuideWindow? at}) {
     _motion.stop();
-    _from = window;
-    _view.show(window, rest: window);
+    _from = at ?? window;
+    _view.show(_from, rest: window);
   }
 
   void _moveTo(GuideWindow window) {
@@ -212,7 +223,11 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     } else {
       _show(window);
     }
-    if (!_scene.covers(_from) || !_scene.covers(window)) {
+    _cover();
+  }
+
+  void _cover() {
+    if (!_scene.covers(_from) || !_scene.covers(_view.rest)) {
       setState(() => _scene = _newScene());
     }
   }
@@ -224,9 +239,10 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
 
   GuideScene _newScene() {
     final to = _view.rest;
-    final first = (row: min(_from.row, to.row), time: min(_from.time, to.time));
-    final last = (row: max(_from.row, to.row), time: max(_from.time, to.time));
-    DateTime time(double milliseconds) => DateTime.fromMillisecondsSinceEpoch(milliseconds.round(), isUtc: true);
+    // A key moves the view once, and what nobody sees would only take time. A hand moves it a little at a time.
+    final (rows, time) = _hasMouse ? (_margin, _sideMargin * guideStep.inMilliseconds) : (0, 0);
+    final first = (row: min(_from.row, to.row) - rows, time: min(_from.time, to.time) - time);
+    final last = (row: max(_from.row, to.row) + rows, time: max(_from.time, to.time) + time);
     final end = min((last.row + _cursor.rows).ceil(), _total);
     return GuideScene(
       first: first,
@@ -240,13 +256,16 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
             index: index,
             channel: _channels[index],
             cells: switch (_channels[index]?.id) {
-              final String id => _guide.cells(id, from: time(first.time), to: time(last.time).add(_cursor.span)),
+              final String id => _guide.cells(id, from: _timeAt(first.time), to: _timeAt(last.time).add(_cursor.span)),
               null => const [],
             },
           ),
       ],
     );
   }
+
+  static DateTime _timeAt(double milliseconds) =>
+      DateTime.fromMillisecondsSinceEpoch(milliseconds.round(), isUtc: true);
 
   /// Asks for what is in view, and a little around it. Called again whenever something has arrived.
   void _load() {
@@ -265,6 +284,79 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
 
     final start = _cursor.place.value.start;
     unawaited(_guide.load(ids, from: start, to: start.add(_cursor.span + guideStep)));
+  }
+
+  /// How much time one unit of the page is, in milliseconds.
+  double get _perUnit => _cursor.span.inMilliseconds / (_size!.width - GuideMetrics.channelWidth);
+
+  /// Goes to what is at [place], from the first channel in view on. Returns false where there is nothing.
+  bool _pointAt(Offset place, {bool isClick = false}) {
+    final row = (_view.rest.row + place.dy / GuideMetrics.rowHeight).floor();
+    if (!(Offset.zero & _size!).contains(place) || row >= _total) {
+      return false;
+    }
+
+    final along = place.dx - GuideMetrics.channelWidth;
+    _cursor.point(row, time: along < 0 ? null : _timeAt(_view.rest.time + along * _perUnit));
+    if (!_grid.hasPrimaryFocus && (isClick || DeskText.inUse == null)) {
+      _grid.requestFocus();
+    }
+    return true;
+  }
+
+  /// The mouse, at [place] on the screen, points at something else now.
+  void _pointUnder(Offset place) {
+    final grid = _gridKey.currentContext?.findRenderObject() as RenderBox?;
+    if (grid != null) {
+      _pointAt(grid.globalToLocal(place));
+    }
+  }
+
+  void _onStep(Axis axis, int direction, {required Offset place}) {
+    if (_total == 0) {
+      return;
+    }
+
+    switch (axis) {
+      case Axis.vertical:
+        _cursor.moveView(top: _cursor.top + direction);
+      case Axis.horizontal:
+        _goBy(guideStep * direction);
+    }
+    _pointUnder(place);
+  }
+
+  void _goBy(Duration time) => _cursor.moveView(start: _cursor.place.value.start.add(time));
+
+  void _onPull(Offset by) {
+    if (_total == 0) {
+      return;
+    }
+
+    final start = _cursor.limit(_timeAt(_view.at.time - by.dx * _perUnit));
+    final at = (
+      row: _cursor.limitTop(_view.at.row - by.dy / GuideMetrics.rowHeight),
+      time: start.millisecondsSinceEpoch.toDouble(),
+    );
+    _isPulled = true;
+    _cursor.moveView(top: at.row, start: start);
+    _isPulled = false;
+    _show(_resting, at: at);
+    _cover();
+    _load();
+  }
+
+  /// Goes on [by] a little the way it was moving, and to the nearest channel and mark.
+  void _onLetGo(Offset by) {
+    if (_total == 0) {
+      return;
+    }
+
+    _cursor.moveView(
+      top: _view.at.row - by.dy / GuideMetrics.rowHeight,
+      start: _timeAt(_view.at.time - by.dx * _perUnit),
+    );
+    _moveTo(_resting);
   }
 
   bool _onPress(RemotePress press) {
@@ -403,49 +495,57 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     canFocus: false,
     onPress: (_) => false,
     onNumber: (character) => unawaited(_dial(character)),
-    canBeginWithDash: !ServicesScope.of(context).platform.isAtDesk,
+    canBeginWithDash: !_isAtDesk,
     // Time runs from left to right in every language.
     child: Directionality(
       textDirection: TextDirection.ltr,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: ProgrammeBand.height,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 30,
-                children: [
-                  Expanded(
-                    child: _total == 0
-                        ? const SizedBox()
-                        : ObservePart(
-                            _mark,
-                            pick: (_) => (_channel, _cursor.place.value.isOnChannel ? null : _cursor.cell?.programme),
-                            builder: (_, part) => ProgrammeBand(channel: part.$1, programme: part.$2),
-                          ),
-                  ),
-                  ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start)),
-                ],
+      child: GuideWheel(
+        onStep: _onStep,
+        onPull: _onPull,
+        onLetGo: (by, {required place}) {
+          _onLetGo(by);
+          _pointUnder(place);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: ProgrammeBand.height,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 30,
+                  children: [
+                    Expanded(
+                      child: _total == 0
+                          ? const SizedBox()
+                          : ObservePart(
+                              _mark,
+                              pick: (_) => (_channel, _cursor.place.value.isOnChannel ? null : _cursor.cell?.programme),
+                              builder: (_, part) => ProgrammeBand(channel: part.$1, programme: part.$2),
+                            ),
+                    ),
+                    ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start)),
+                  ],
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: RemoteArea(
-              focusNode: _grid,
-              isAutofocused: true,
-              onPress: _onPress,
-              onHold: _onHold,
-              onFocusChange: (hasFocus) {
-                setState(() => _hasFocus = hasFocus);
-                _mark.value = _findMark();
-              },
-              child: _content(),
+            Expanded(
+              child: RemoteArea(
+                focusNode: _grid,
+                isAutofocused: true,
+                onPress: _onPress,
+                onHold: _onHold,
+                onFocusChange: (hasFocus) {
+                  setState(() => _hasFocus = hasFocus);
+                  _mark.value = _findMark();
+                },
+                child: _content(),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -526,12 +626,20 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
           child: LayoutBuilder(
             builder: (context, constraints) {
               _fit(constraints.biggest);
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(width: GuideMetrics.channelWidth, child: _channelColumn()),
-                  Expanded(child: RepaintBoundary(child: _programmes())),
-                ],
+              return GuideHand(
+                key: _gridKey,
+                onPoint: _pointAt,
+                onPress: _select,
+                onHold: _onHold,
+                onPull: _onPull,
+                onLetGo: _onLetGo,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: GuideMetrics.channelWidth, child: _channelColumn()),
+                    Expanded(child: RepaintBoundary(child: _programmes())),
+                  ],
+                ),
               );
             },
           ),
@@ -545,24 +653,62 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       Container(
         width: GuideMetrics.channelWidth,
         padding: const EdgeInsets.only(left: _ChannelCell.inset),
-        child: ObservePart(
-          _mark,
-          pick: (mark) => describeDay(mark.start.toLocal(), today: _liveTv.now()),
-          builder: (_, day) => Text(
-            day,
-            style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+        child: Row(
+          children: [
+            Expanded(
+              child: ObservePart(
+                _mark,
+                pick: (mark) => describeDay(mark.start.toLocal(), today: _liveTv.now()),
+                builder: (_, day) => Text(
+                  day,
+                  style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (_hasMouse) _arrow(isLater: false),
+          ],
         ),
       ),
       Expanded(
-        child: CustomPaint(
-          size: const Size.fromHeight(GuideMetrics.headerHeight),
-          painter: GuideHoursPainter(scene: _scene, view: _view, texts: _texts!),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTapUp: (tap) => _goToMark(tap.localPosition.dx),
+                  child: CustomPaint(
+                    painter: GuideHoursPainter(scene: _scene, view: _view, texts: _texts!),
+                  ),
+                ),
+              ),
+            ),
+            if (_hasMouse) Align(alignment: Alignment.centerRight, child: _arrow(isLater: true)),
+          ],
         ),
       ),
     ],
+  );
+
+  /// Puts the last mark up to there at the beginning.
+  void _goToMark(double place) => _goBy(guideStep * (place * _perUnit ~/ guideStep.inMilliseconds));
+
+  /// Goes on until what was last in view is first, or the other way round.
+  Widget _arrow({required bool isLater}) => ObservePart(
+    _mark,
+    pick: (mark) {
+      final step = guideStep * max(1, _cursor.span.inMinutes ~/ guideStep.inMinutes - 1);
+      final next = _cursor.limit(isLater ? mark.start.add(step) : mark.start.subtract(step));
+      return next == mark.start ? null : next;
+    },
+    builder: (_, next) => GuideArrow(
+      isLater: isLater,
+      onPress: next == null ? null : () => _cursor.moveView(start: next),
+    ),
   );
 
   Widget _programmes() => ObservePart(

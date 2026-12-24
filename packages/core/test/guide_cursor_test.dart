@@ -248,13 +248,13 @@ void main() {
 
     test('stays where a hand put it until the highlight would leave it', () async {
       final sut = await openMany();
-      sut.moveView(top: 4.5);
-      expect((sut.top, sut.place.value.row), (4.5, 5));
+      sut.moveView(top: 4.6);
+      expect((sut.top, sut.place.value.row), (5, 5));
 
       sut
         ..goToRow(9)
         ..moveBy(1);
-      expect((sut.top, sut.place.value.row), (4.5, 10));
+      expect((sut.top, sut.place.value.row), (5, 10));
       sut.moveBy(1);
 
       expect((sut.top, sut.place.value.row), (8, 11));
@@ -266,7 +266,7 @@ void main() {
         ..goToRow(3)
         ..moveView(top: 8);
       expect(sut.place.value.row, 8);
-      sut.moveView(top: 0.5);
+      sut.moveView(top: 1);
       expect(sut.place.value.row, 6);
 
       sut.moveView(top: 100);
@@ -274,7 +274,7 @@ void main() {
       expect((sut.top, sut.place.value.row), (14, 14));
     });
 
-    test('goes to the nearest mark, never before now or past the end', () async {
+    test('goes to the nearest mark in time, never before now or past the end', () async {
       final (ctx: _, :sut) = await open();
       sut.moveView(start: at(13, 16));
       expect((sut.place.value.start, sut.place.value.time, shown(sut)), (at(13, 30), at(13, 30), 'a4'));

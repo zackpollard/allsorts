@@ -1105,6 +1105,17 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** install it on a PC that has never seen it, as someone without the rights of an administrator. Sign in, play a film, and install a newer version meanwhile: the film's place is on the server, and the sign-in is still there. Remove the app and keep the settings, install it again, and then remove it with them: `%LOCALAPPDATA%` and `%LOCALAPPDATA%\Programs` have nothing of it. Press Alt+F4, Alt+Enter, Alt alone, and the Windows key with each arrow. Move the window between a screen at 100 % and one at 150 %. Sign out of Windows while a film plays, and look at its place on another device. Leave the first page open for a minute, and look at the processor time in the Task Manager: it stands still.
 
+### DSK-14: the mouse in the guide
+
+- Pointing at a programme or a channel moves the highlight there, and says above the guide what it is. Nothing else moves. A click does what OK does, and the other button what holding OK does.
+- The wheel goes through the channels, one for each notch. With Shift, or turned sideways, it goes through time in half hours. It does so from everywhere on the page, and what comes under the mouse is highlighted.
+- Dragging moves the guide both ways, together with the mouse. Let go on the way, it goes on a little. It comes to rest at a whole channel and a half hour. Two fingers on a touchpad do the same, in the direction that they began with.
+- An arrow at each end of the times goes on by what is on the screen, less half an hour. They stay where they are, and are faint where the guide ends. A click on a time puts that at the beginning.
+- The arrows of the keyboard go on from the highlight that is on the screen then.
+- On a TV a click on a programme, a channel or a time does the same, and the rest is left to the remote.
+
+**Check:** go over the guide with the mouse, and read what it says. Click on something that is on, on something later, and on a channel. Click with the other button. Turn the wheel, also with Shift and from above the guide, and press Down after it. Drag the guide to tomorrow and thirty channels down, and throw it. Go to the end of the guide with its arrow, and back to now with the other one. With 300 channels, move the mouse quickly in circles over it: the highlight keeps up.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen
