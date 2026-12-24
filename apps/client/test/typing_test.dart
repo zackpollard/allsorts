@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/app.dart';
+import 'package:client/components/desk_field.dart';
 import 'package:client/components/desk_text.dart';
 import 'package:client/components/tv_keyboard.dart';
 import 'package:client/screens/connect_screen.dart';
@@ -216,6 +217,18 @@ void main() {
       expect(find.byType(ConnectScreen), findsOneWidget);
       await ctx.finish();
     });
+  });
+
+  testWidgets('a line of text gets its cursor from everywhere in its box', variant: _desks, (tester) async {
+    final ctx = await _startAtAddress(tester);
+    await ctx.type('films');
+    expect(_read(), 'films|');
+
+    await tester.tapAt(tester.getTopLeft(find.byType(DeskField)) + const Offset(8, 4));
+    await ctx.settle();
+
+    expect(_read(), '|films');
+    await ctx.finish();
   });
 
   testWidgets('a phone fills in the field that is typed into', variant: _desks, (tester) async {

@@ -110,7 +110,8 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
               cursor: SystemMouseCursors.text,
               child: _mouse.buildGestureDetector(
                 behavior: HitTestBehavior.opaque,
-                child: Padding(
+                child: Container(
+                  height: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Stack(alignment: AlignmentDirectional.centerStart, children: [_hint(), _text()]),
                 ),
