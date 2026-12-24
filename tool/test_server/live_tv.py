@@ -75,6 +75,7 @@ CHANNELS = [Channel(*row) for row in [
     ("81", "Terra Firma", "Documentary", "documentary"),
     ("82", "The Archive", "Documentary", "documentary", "576p"),
     ("83", "Workshop", "Documentary", "documentary"),
+    ("84", "Weir", "Documentary", "documentary", "1080i"),
     ("90", "Backbeat", "Music", "music"),
     ("91", "Nocturne", "Music", "music"),
     ("100", "Larder", "Lifestyle", "food"),
@@ -93,6 +94,7 @@ FORMATS = {
     "1080p": ("1920x1080", 25, False, [*H264, "-b:v", "5M"], AAC),
     "720p50": ("1280x720", 50, False, [*H264, "-b:v", "4M"], AAC),
     "576p": ("720x576", 25, False, [*H264, "-b:v", "2M"], AAC),
+    "1080i": ("1920x1080", 25, True, [*H264, "-flags", "+ildct+ilme", "-b:v", "8M"], [*AC3, "-ac", 6]),
     "1080i MPEG-2": ("1920x1080", 25, True, [*MPEG2, "-b:v", "12M"], [*AC3, "-ac", 6]),
     "576i MPEG-2": ("720x576", 25, True, [*MPEG2, "-b:v", "4M"], [*AC3, "-ac", 2]),
 }
