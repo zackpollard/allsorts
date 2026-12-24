@@ -294,6 +294,28 @@ void main() {
   });
 
   group('at the edge', () {
+    for (final way in PageWay.values) {
+      testWidgets('a line has the finger that comes down on it, on a page with the way ${way.name}', (tester) async {
+        var moves = 0;
+        final ctx = await open(
+          tester,
+          way: way,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(padding: const EdgeInsets.only(left: 16), child: newLine(() => moves++)),
+          ),
+        );
+
+        final finger = await pull(tester, const Offset(22, 422), const Offset(222, 422));
+
+        expect(moves, greaterThan(3));
+        expect(placeOf(tester), Offset.zero);
+        expect(sign, findsNothing);
+        await finger.up();
+        await expectStays(ctx);
+      });
+    }
+
     for (final (name, hasCorner) in [('a page that follows', true), ('a page that stays', false)]) {
       testWidgets('the guide has nothing of a finger that pulls $name', (tester) async {
         final told = <String>[];
