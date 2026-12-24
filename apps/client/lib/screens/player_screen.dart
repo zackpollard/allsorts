@@ -7,7 +7,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
 import '../components/load_view.dart';
-import '../components/observe.dart';
 import '../components/panel.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
@@ -26,12 +25,10 @@ import 'live_tv/live_controls.dart';
 import 'live_tv/live_remote.dart';
 import 'player/cover.dart';
 import 'player/offer_view.dart';
-import 'player/pgs_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
-import 'player/styled_view.dart';
-import 'player/subtitle_view.dart';
 import 'player/video_clicks.dart';
+import 'player/video_subtitles.dart';
 import 'player_controls.dart';
 import 'remote/group_badge.dart';
 
@@ -579,44 +576,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               // Clicks on the words are for the picture behind them.
               if (_isReady && !_isCovered && !_isScrubbing)
                 IgnorePointer(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Observe(
-                        _playback.subtitle,
-                        builder: (context, text) =>
-                            SubtitleView(text: text, preferences: _session.preferences, insets: _subtitleInsets),
-                      ),
-                      ObserveAll(
-                        [_playback.subtitlePictures, _services.preferences.pictureShape],
-                        builder: (context) => PgsView(
-                          cue: _playback.subtitlePictures.value,
-                          source: state.source,
-                          shape: _services.preferences.pictureShape.value,
-                          insets: _subtitleInsets,
-                        ),
-                      ),
-                      ObserveAll(
-                        [
-                          _playback.styledSubtitles,
-                          _playback.position,
-                          _playback.subtitleOffset,
-                          _services.preferences.pictureShape,
-                        ],
-                        builder: (context) => switch (_playback.styledSubtitles.value) {
-                          null => const SizedBox.shrink(),
-                          final StyledSubtitles subtitles => StyledView(
-                            subtitles: subtitles,
-                            clock: _playback.clock,
-                            offset: _playback.subtitleOffset.value,
-                            source: state.source,
-                            shape: _services.preferences.pictureShape.value,
-                            insets: _subtitleInsets,
-                          ),
-                        },
-                      ),
-                    ],
-                  ),
+                  child: VideoSubtitles(playback: _playback, insets: _subtitleInsets),
                 ),
               if (_isOfferShown)
                 Positioned(
