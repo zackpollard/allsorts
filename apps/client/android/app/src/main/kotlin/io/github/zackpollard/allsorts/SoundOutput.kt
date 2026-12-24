@@ -74,8 +74,10 @@ class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
 
 /** What turns a video into pictures and sound. */
 @OptIn(UnstableApi::class)
-class Renderers(context: Context, decoders: MediaCodecSelector) : DefaultRenderersFactory(context) {
+class Renderers(context: Context, decoders: MediaCodecSelector, mayWait: () -> Boolean) :
+    DefaultRenderersFactory(context) {
     val sound = SoundOutput(DefaultAudioSink.Builder(context).build())
+    private val chipFirst = ChipFirst(mayWait)
 
     /** What makes the pictures. Media3 itself only tells its name, and some chips have the same one for every kind of video. */
     @Volatile
@@ -88,10 +90,12 @@ class Renderers(context: Context, decoders: MediaCodecSelector) : DefaultRendere
     }
 
     override fun getCodecAdapterFactory() = MediaCodecAdapter.Factory { wanted ->
-        super.getCodecAdapterFactory().createAdapter(wanted).also {
-            if (MimeTypes.isVideo(wanted.codecInfo.mimeType)) {
-                pictureDecoder = wanted.codecInfo
-            }
+        val decoder = wanted.codecInfo
+        val open = { super.getCodecAdapterFactory().createAdapter(wanted) }
+        if (MimeTypes.isVideo(decoder.mimeType)) {
+            chipFirst.open(decoder, open).also { pictureDecoder = decoder }
+        } else {
+            open()
         }
     }
 

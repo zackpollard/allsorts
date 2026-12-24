@@ -35,6 +35,31 @@ class BlindDecoders(private val kept: SharedPreferences) {
     }
 }
 
+/**
+ * When a decoder cannot be opened, Media3 goes on to the next at once. That is right for one that is broken. But when the chip
+ * is only busy and [mayWait] says that it is worth waiting for, no program takes a film in 4K that is far too much for it.
+ */
+class ChipFirst(private val mayWait: () -> Boolean) {
+    /** Why the first of them could not be opened, which is also what Media3 says in the end. */
+    private var failure: Exception? = null
+
+    @OptIn(UnstableApi::class)
+    fun <T> open(decoder: MediaCodecInfo, make: () -> T): T {
+        failure?.let {
+            if (!decoder.hardwareAccelerated && isTaken(it) && mayWait()) {
+                throw it
+            }
+        }
+
+        try {
+            return make().also { failure = null }
+        } catch (error: Exception) {
+            failure = failure ?: error
+            throw error
+        }
+    }
+}
+
 /** The decoders of this device for one video, without those that have failed. */
 @OptIn(UnstableApi::class)
 class DecoderChoice(

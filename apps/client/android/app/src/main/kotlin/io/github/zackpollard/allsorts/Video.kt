@@ -113,6 +113,10 @@ class Video(
     private lateinit var renderers: Renderers
     private lateinit var trackChoice: TrackChoice
     private var player = newPlayer()
+
+    /** The thread that decodes looks at this one too. */
+    @Volatile
+    private var preparing: Answer? = null
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
     private val decoderWait = DecoderWait(chip)
@@ -128,7 +132,6 @@ class Video(
     }
 
     private val isList = wish.uri.path.orEmpty().endsWith(".m3u8")
-    private var preparing: Answer? = null
     private var startMs = 0L
     private val jumps = mutableListOf<Answer>()
     private var surface: Surface? = null
@@ -148,7 +151,9 @@ class Video(
         }
 
     private fun newPlayer(): ExoPlayer {
-        renderers = Renderers(context, choice)
+        renderers = Renderers(context, choice) {
+            preparing != null && decoderWait.mayWait(SystemClock.elapsedRealtime())
+        }
         trackChoice = TrackChoice(context)
         val memory = context.getSystemService(ActivityManager::class.java)
         val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem

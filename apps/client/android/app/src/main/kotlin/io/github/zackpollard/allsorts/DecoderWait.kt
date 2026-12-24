@@ -18,6 +18,7 @@ private val WAITS_MS = listOf(4_000L, 6_000L)
 
 /** What decodes the pictures of one video after the other. */
 class Chip {
+    @Volatile
     private var releasedAt: Long? = null
 
     /** The [decoder] is the one that a video had until now. A program leaves the chip alone. */
@@ -34,7 +35,16 @@ class Chip {
 /** Tells how long to wait for a decoder that is taken, which may be by the video before. */
 class DecoderWait(private val chip: Chip) {
     private var tries = 0
+    private var isWorthIt = false
+
+    /** Whether there will be another wait. Once a video has had one, or could have, that holds until they are used up. */
+    @Synchronized
+    fun mayWait(now: Long): Boolean {
+        isWorthIt = isWorthIt || chip.mayBeTaken(now)
+        return isWorthIt && tries < WAITS_MS.size
+    }
 
     /** Null when waiting is of no use: no video has just let go of the chip, or it was tried often enough. */
-    fun findNext(now: Long) = if (tries > 0 || chip.mayBeTaken(now)) WAITS_MS.getOrNull(tries++) else null
+    @Synchronized
+    fun findNext(now: Long) = if (mayWait(now)) WAITS_MS[tries++] else null
 }

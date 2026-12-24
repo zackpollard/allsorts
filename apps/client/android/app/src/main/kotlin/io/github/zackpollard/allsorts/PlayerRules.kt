@@ -61,9 +61,10 @@ fun isDecoderLost(errorCode: Int, causes: List<Throwable>) =
     errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED && !isDecoderTaken(errorCode, causes)
 
 /** Another app may have it, or the last film may not have let go of it yet. Android says so in any of these ways. */
-fun isDecoderTaken(errorCode: Int, causes: List<Throwable>) = errorCode in DECODER_FAILURES && causes.any {
-    it is IOException || (it is MediaCodec.CodecException && (it.isTransient || it.errorCode in TAKEN))
-}
+fun isTaken(fault: Throwable) =
+    fault is IOException || (fault is MediaCodec.CodecException && (fault.isTransient || fault.errorCode in TAKEN))
+
+fun isDecoderTaken(errorCode: Int, causes: List<Throwable>) = errorCode in DECODER_FAILURES && causes.any(::isTaken)
 
 val PlaybackException.causes get() = generateSequence<Throwable>(this) { it.cause }.toList()
 

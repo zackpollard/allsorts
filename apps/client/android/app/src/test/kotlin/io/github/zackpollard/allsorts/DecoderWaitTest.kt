@@ -1,7 +1,9 @@
 package io.github.zackpollard.allsorts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DecoderWaitTest {
@@ -23,6 +25,17 @@ class DecoderWaitTest {
 
         assertEquals(4_000L, sut.findNext(18_000))
         assertEquals(6_000L, sut.findNext(28_000))
+    }
+
+    @Test
+    fun `once it is said that there will be another wait, there is one`() {
+        chip.onReleased(newDecoder(), 10_000)
+
+        assertTrue(sut.mayWait(18_000))
+        assertEquals(4_000L, sut.findNext(18_001))
+        assertTrue(sut.mayWait(24_000))
+        assertEquals(6_000L, sut.findNext(24_001))
+        assertFalse(sut.mayWait(31_000))
     }
 
     @Test
