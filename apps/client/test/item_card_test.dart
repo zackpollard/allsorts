@@ -1,6 +1,8 @@
+import 'package:client/components/artwork_image.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
+import 'package:client/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -144,5 +146,37 @@ void main() {
     });
 
     expect(captionAnywhere(song), (title: 'Slack Water', detail: 'Low Tide, A Guest'));
+  });
+
+  testWidgets('a name in place of a picture takes as many lines as fit, with every size of texts', (tester) async {
+    Future<double> show({required Size size, required double textScale}) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+            child: Center(
+              child: SizedBox.fromSize(
+                size: size,
+                child: ArtworkImage(
+                  artwork: null,
+                  width: size.width,
+                  name: 'The Extraordinarily Long and Winding Tale of the Clockmaker Who Mislaid October',
+                  icon: AppIcons.movie,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // Two lines are twice as high as one.
+      final line = tester.widget<Text>(find.byType(Text)).style!;
+      return tester.getSize(find.byType(Text)).height / (line.fontSize! * line.height! * textScale);
+    }
+
+    await tester.runAsync(TestContext.loadRealText);
+    expect(await show(size: Sizes.wide, textScale: 1), moreOrLessEquals(3, epsilon: 0.1));
+    expect(await show(size: const Size(200, 112), textScale: 1), moreOrLessEquals(2, epsilon: 0.1));
+    expect(await show(size: const Size(200, 112), textScale: 2), moreOrLessEquals(1, epsilon: 0.1));
   });
 }

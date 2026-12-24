@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
 import '../theme.dart';
+import 'room_text.dart';
 import 'server_picture.dart';
 import 'stored_picture.dart';
 
@@ -89,6 +90,7 @@ class _Fallback extends StatelessWidget {
 
   static const _smallest = 80.0;
   static const _large = 300.0;
+  static const _gap = 8.0;
 
   final double width;
   final String? name;
@@ -107,19 +109,35 @@ class _Fallback extends StatelessWidget {
       padding: EdgeInsets.all(width < _smallest ? 0 : 12),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 8,
+        spacing: _gap,
         children: [
           if (icon != null) Icon(icon, size: _iconSize, color: Palette.textMuted),
-          if (name != null)
-            Text(
-              name!,
-              style: TextStyles.small,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
+          if (name case final String name) Flexible(child: _Name(name)),
         ],
       ),
     ),
+  );
+}
+
+/// In as many lines as there is room for.
+class _Name extends StatelessWidget {
+  const _Name(this.name);
+
+  static const _most = 3.0;
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, room) {
+      final line = measureText('', TextStyles.small, context, (text) => text.preferredLineHeight);
+      return Text(
+        name,
+        style: TextStyles.small,
+        textAlign: TextAlign.center,
+        maxLines: max(1, min(_most, room.maxHeight / line).floor()),
+        overflow: TextOverflow.ellipsis,
+      );
+    },
   );
 }
