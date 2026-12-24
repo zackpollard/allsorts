@@ -26,17 +26,18 @@ Uri findPieceList(String text, {required Uri of}) {
   return entry.isEmpty ? throw const PlayerException('No video in the list') : of.resolve(entry.first);
 }
 
-/// Where the pieces in a list begin, for when nothing else about them matters.
-List<Duration> readPieceStarts(String text) {
-  final starts = <Duration>[];
-  var end = Duration.zero;
-  for (final line in text.split('\n')) {
-    if (line.startsWith(_pieceMark)) {
-      starts.add(end);
-      end += _readLength(line);
+/// The pieces in the list [of] a whole video.
+List<VideoPiece> readPieces(String text, {required Uri of}) {
+  final pieces = <VideoPiece>[];
+  var length = Duration.zero;
+  for (final entry in text.split('\n').map((line) => line.trim())) {
+    if (entry.startsWith(_pieceMark)) {
+      length = _readLength(entry);
+    } else if (entry.isNotEmpty && !entry.startsWith('#')) {
+      pieces.add(VideoPiece(start: pieces.lastOrNull?.end ?? Duration.zero, length: length, uri: of.resolve(entry)));
     }
   }
-  return starts;
+  return pieces;
 }
 
 /// The pieces the server has made so far of a video that is still being made.
