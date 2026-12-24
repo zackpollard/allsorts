@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:client/platform/android/android_player.dart';
 import 'package:client/platform/shared/video_hole.dart';
 import 'package:core/core.dart';
@@ -7,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../harness.dart';
+import 'device_videos.dart';
 import 'player_promises.dart';
 import 'video_server.dart';
 
@@ -16,7 +15,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final sut = AndroidPlayer(MemoryLogger());
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape));
-  final videos = await _fetch(Uri.parse(const String.fromEnvironment('TEST_VIDEOS')));
+  final videos = await fetchVideos();
 
   describePlayer(() async => sut, videos: videos);
 
@@ -89,17 +88,4 @@ Future<void> main() async {
       expect(sut.pictureSize.value, isNull);
     });
   });
-}
-
-/// The videos are made on the PC, which has the encoders for it.
-Future<Directory> _fetch(Uri from) async {
-  final folder = await Directory.systemTemp.createTemp('videos');
-  final http = HttpClient();
-  final list = await (await http.getUrl(from.resolve('list.txt'))).close();
-  final names = await list.transform(systemEncoding.decoder).join();
-  for (final name in names.split('\n').where((name) => name.isNotEmpty)) {
-    final video = await (await http.getUrl(from.resolve(name))).close();
-    await video.pipe(File('${folder.path}/$name').openWrite());
-  }
-  return folder;
 }

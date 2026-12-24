@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 /// Hands out the videos of `tool/make_test_videos.sh`, and misbehaves where a test wants that.
@@ -23,14 +24,16 @@ class VideoServer {
   /// Never answers.
   static const silent = 'silent';
 
+  // The names of films in any kind of file, to be asked for with the ending of that.
+
   /// Ends the connection halfway through a film, and has no more of it after that.
-  static const cut = 'cut.mkv';
+  static const cut = 'cut';
 
   /// Ends the connection halfway through a film, and goes on when it is asked again.
-  static const interrupted = 'interrupted.mkv';
+  static const interrupted = 'interrupted';
 
   /// Falls silent halfway through a film, without ending the connection. What comes before that takes two seconds.
-  static const stalled = 'stalled.mkv';
+  static const stalled = 'stalled';
 
   static final _playlist = ContentType('application', 'vnd.apple.mpegurl');
 
@@ -46,9 +49,10 @@ class VideoServer {
   Future<void> close() => _server.close(force: true);
 
   Future<void> _answer(HttpRequest request) async {
-    final name = request.uri.pathSegments.single;
+    final wanted = request.uri.pathSegments.single;
+    final [name, ...kind] = wanted.split('.');
     final stopsHalfway = const {cut, interrupted, stalled}.contains(name);
-    final file = File('${_files.path}/${stopsHalfway ? 'film.mkv' : name}');
+    final file = File('${_files.path}/${stopsHalfway ? 'film.${kind.single}' : wanted}');
     if (name == silent) {
       return;
     }
@@ -57,29 +61,30 @@ class VideoServer {
       return _refuse(request);
     }
 
-    if (name.endsWith('.m3u8')) {
+    if (kind.lastOrNull == 'm3u8') {
       return _sendList(request, file);
     }
 
-    final range = RegExp(r'bytes=(\d+)-').firstMatch(request.headers.value(HttpHeaders.rangeHeader) ?? '');
+    final range = RegExp(r'bytes=(\d+)-(\d*)').firstMatch(request.headers.value(HttpHeaders.rangeHeader) ?? '');
     final from = range == null ? 0 : int.parse(range[1]!);
     final (length, half) = (file.lengthSync(), file.lengthSync() ~/ 2);
+    final end = min(length, (int.tryParse(range?[2] ?? '') ?? length) + 1);
     if (name == cut && from == half) {
       return _refuse(request);
     }
 
     final response = request.response
       ..statusCode = range == null ? HttpStatus.ok : HttpStatus.partialContent
-      ..contentLength = length - from
+      ..contentLength = end - from
       ..headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
     if (range != null) {
-      response.headers.set(HttpHeaders.contentRangeHeader, 'bytes $from-${length - 1}/$length');
+      response.headers.set(HttpHeaders.contentRangeHeader, 'bytes $from-${end - 1}/$length');
     }
-    if (stopsHalfway && from < half) {
+    if (stopsHalfway && from < half && end > half) {
       return _sendPart(response, file.readAsBytesSync().sublist(from, half), isLast: name == stalled);
     }
 
-    await response.addStream(file.openRead(from));
+    await response.addStream(file.openRead(from, end));
     return response.close();
   }
 

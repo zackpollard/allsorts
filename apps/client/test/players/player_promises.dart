@@ -8,8 +8,8 @@ import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import 'video_server.dart';
 
 /// What the app counts on from every [VideoPlayer], tried on a real one. The [videos] are those of
-/// `tool/make_test_videos.sh`.
-void describePlayer(Future<VideoPlayer> Function() create, {required Directory videos}) {
+/// `tool/make_test_videos.sh`, in files of the [kind] that it was told to make.
+void describePlayer(Future<VideoPlayer> Function() create, {required Directory videos, String kind = 'mkv'}) {
   /// How far apart two pictures are, and what is lost by asking.
   const near = Duration(milliseconds: 60);
 
@@ -62,7 +62,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     const place = Duration(milliseconds: 7320);
 
     test('begins where it was told to, and has nothing left to jump', () async {
-      final session = await open('film.mkv', start: place);
+      final session = await open('film.$kind', start: place);
       expect(await session.getPosition(), isNear(place));
 
       await session.seek(place).timeout(instant);
@@ -71,7 +71,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('goes elsewhere after all', () async {
-      final session = await open('film.mkv', start: place);
+      final session = await open('film.$kind', start: place);
 
       await session.seek(Duration.zero);
 
@@ -79,7 +79,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('says that it is over when told to begin past the end', () async {
-      final session = await open('short.mkv', start: const Duration(minutes: 1));
+      final session = await open('short.$kind', start: const Duration(minutes: 1));
       final ending = session.events.first;
       await session.play();
 
@@ -87,22 +87,22 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('fails where there is no video, which may be better next time', () async {
-      await expectLater(open('missing.mkv'), fails(isRefusal: false));
+      await expectLater(open('missing.$kind'), fails(isRefusal: false));
     });
 
     test('takes nothing from a server that nobody vouches for, as someone may stand between', () async {
       final untrusted = await VideoServer.startUntrusted(videos);
       addTearDown(untrusted.close);
-      final session = await sut.open(untrusted.find('film.mkv'));
+      final session = await sut.open(untrusted.find('film.$kind'));
       addTearDown(session.close);
 
       await expectLater(session.prepare(), fails(isRefusal: false));
     });
 
-    test('refuses what is no video', () => expectLater(open('noise.mkv'), fails(isRefusal: true)));
+    test('refuses what is no video', () => expectLater(open('noise.$kind'), fails(isRefusal: true)));
 
     test('refuses a film whose picture it cannot decode, rather than play the sound of it', () async {
-      await expectLater(open('unknown.mkv'), fails(isRefusal: true));
+      await expectLater(open('unknown.$kind'), fails(isRefusal: true));
     });
 
     test('closes at once while the server does not answer, and the next one plays', () async {
@@ -112,18 +112,18 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
 
       await stuck.close().timeout(instant);
       await failing.timeout(instant);
-      final next = await open('film.mkv').timeout(limit);
+      final next = await open('film.$kind').timeout(limit);
       await next.play();
 
       expect(await measure(next), isNear(const Duration(seconds: 1), by: const Duration(milliseconds: 300)));
     });
 
     test('takes the next video while it closes the last', () async {
-      final last = await open('film.mkv');
+      final last = await open('film.$kind');
       await last.play();
       unawaited(last.close());
 
-      final next = await open('short.mkv');
+      final next = await open('short.$kind');
       final ending = next.events.first;
       await next.play();
 
@@ -133,7 +133,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
 
   group('A player that plays', () {
     test('goes as fast as it is told', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       await session.play();
       await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 200));
 
@@ -144,11 +144,11 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('begins each video at normal speed', () async {
-      final last = await open('film.mkv');
+      final last = await open('film.$kind');
       await last.setSpeed(2);
       await last.close();
 
-      final next = await open('film.mkv');
+      final next = await open('film.$kind');
       await next.play();
       await Future<void>.delayed(const Duration(milliseconds: 500));
 
@@ -156,7 +156,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('stands still while it is paused', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       await session.play();
       await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 200));
 
@@ -167,7 +167,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('jumps to the very place, back and ahead', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       for (final place in const [Duration(milliseconds: 9480), Duration(milliseconds: 3200), Duration(seconds: 16)]) {
         await session.seek(place).timeout(limit);
         expect(await session.getPosition(), isNear(place));
@@ -175,7 +175,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('ends up at the last of several jumps', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       await session.play();
       const last = Duration(seconds: 12);
 
@@ -185,7 +185,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('chooses its sound by the order in the file', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       int? count;
 
       expect(await session.selectAudio((found) => (count = found) - 1), isTrue);
@@ -194,7 +194,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('says once that it is over', () async {
-      final session = await open('short.mkv');
+      final session = await open('short.$kind');
       final events = <PlayerEvent>[];
       session.events.listen(events.add);
       await session.play();
@@ -206,7 +206,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('says that it is over after a jump past the end', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       final ending = session.events.first;
       await session.play();
 
@@ -216,7 +216,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('does not take a connection that broke off for the end', () async {
-      final session = await open(VideoServer.cut, start: const Duration(seconds: 8));
+      final session = await open('${VideoServer.cut}.$kind', start: const Duration(seconds: 8));
       await session.setSpeed(2);
       final ending = session.events.first;
       await session.play();
@@ -225,7 +225,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('goes on to the end when the connection comes back', () async {
-      final session = await open(VideoServer.interrupted, start: const Duration(seconds: 8));
+      final session = await open('${VideoServer.interrupted}.$kind', start: const Duration(seconds: 8));
       await session.setSpeed(2);
       final ending = session.events.first;
       await session.play();
@@ -243,7 +243,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('tells what came in, and what waits to be shown', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       await session.play();
 
       await waitUntil(() async {
@@ -253,7 +253,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('counts nothing while nothing comes in', () async {
-      final session = await open(VideoServer.stalled);
+      final session = await open('${VideoServer.stalled}.$kind');
       await session.play();
       Future<int> count() async => (await session.getArrival()).received ?? 0;
       await waitUntil(() async => await count() > 0);
@@ -266,7 +266,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
       expect(await count() - before, 0);
     });
 
-    for (final (file, isHdr) in [('film.mkv', false), ('hdr.mkv', true)]) {
+    for (final (file, isHdr) in [('film.$kind', false), ('hdr.$kind', true)]) {
       test('says what the screen shows of ${isHdr ? 'a film in HDR' : 'an ordinary film'}', () async {
         final session = await open(file);
         await session.play();
@@ -281,7 +281,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     }
 
     test('never fails where someone only wants to know how it goes, also once it is closed', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       List<Future<Object?>> ask() => [session.getShownRange(), session.getPictureWork(), session.getArrival()];
 
       final before = ask();
@@ -291,7 +291,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
     });
 
     test('refuses everything once it is closed', () async {
-      final session = await open('film.mkv');
+      final session = await open('film.$kind');
       await session.close();
 
       await expectLater(session.play(), throwsA(isA<PlayerException>()));
