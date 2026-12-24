@@ -46,12 +46,16 @@ Uint8List _withDuration(Mp4Box box, int duration) {
 class _TrackIndex {
   _TrackIndex(this._samples, this._perSecond) {
     var time = 0;
+    int? first;
     for (final run in _samples.runs) {
       for (var i = 0; i < run.length; i++) {
-        _shownUntil = max(_shownUntil, time + run.shifts[i] + run.durations[i]);
+        final shownAt = time + run.shifts[i];
+        first = min(first ?? shownAt, shownAt);
+        _shownUntil = max(_shownUntil, shownAt + run.durations[i]);
         time += run.durations[i];
       }
     }
+    _shownFrom = max(first ?? 0, _hidden);
   }
 
   final TrackSamples _samples;
@@ -61,13 +65,15 @@ class _TrackIndex {
 
   /// In the units of the track, where the first sample is decoded at 0.
   int _shownUntil = 0;
+  late final int _shownFrom;
 
-  /// What of it is not shown, because nothing belongs there yet. When that is negative, the track begins later.
+  /// Where the film begins. When that is negative, the track begins later.
   int get _hidden => _samples.track.delay - _samples.start;
 
-  int get _wait => _scale(max(0, -_hidden));
+  /// Said on its own. Players that find nothing at the beginning would show the first picture there, before its sound.
+  int get _wait => _scale(_shownFrom - _hidden);
 
-  int get _shown => _scale(_shownUntil - max(0, _hidden));
+  int get _shown => _scale(_shownUntil - _shownFrom);
 
   int get duration => _wait + _shown;
 
@@ -97,7 +103,7 @@ class _TrackIndex {
     const atNormalSpeed = 1 << 16;
     final edits = [
       if (_wait > 0) [_wait, -1],
-      [_shown, max(0, _hidden)],
+      [_shown, _shownFrom],
     ];
     list
       ..addVersion(0)

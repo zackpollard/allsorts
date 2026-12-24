@@ -78,6 +78,17 @@ void main() {
       expect(moov.findAll(['mvex']), isEmpty);
     });
 
+    // Some players begin with the first picture at once unless they are told to wait.
+    test('waits with the picture for as long as there is only sound', () async {
+      film = FakeFilm(lead: 42);
+      await (await make(6)).finish();
+      expectFilm();
+      final video = readBoxes(folder.files['film']!).last.findAll(['trak']).first;
+      final edits = BoxReader(video.find(['edts', 'elst']));
+      expect(edits.nextAll(List.filled(7, 0)), [2, 42, 0xffffffff, 0x10000, 18000, 40, 0x10000]);
+      expect(BoxReader(video.find(['tkhd'])).nextAll(List.filled(5, 0)).last, 18042);
+    });
+
     test('keeps what the server said of the pictures', () async {
       await (await make(1)).finish();
       final description = readBoxes(folder.files['film']!).last.find(['trak', 'mdia', 'minf', 'stbl', 'stsd']);

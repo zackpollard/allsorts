@@ -16,10 +16,13 @@ typedef Sample = ({int time, int shift, bool isKey, int digest});
 
 /// A film in pieces of three seconds, with 25 pictures and 50 bits of sound in a second.
 class FakeFilm {
-  FakeFilm({this.pieceCount = 6, this.codec = 'hvc1', this.lostShift, int seed = 1}) : _seed = seed;
+  FakeFilm({this.pieceCount = 6, this.codec = 'hvc1', this.lead = 0, this.lostShift, int seed = 1}) : _seed = seed;
 
   final int pieceCount;
   final String codec;
+
+  /// How much earlier than the picture the sound sets in.
+  final int lead;
 
   /// What the server says of when the first picture of each piece is shown, when it has lost that.
   final int? lostShift;
@@ -175,7 +178,7 @@ class FakeFilm {
       fields.addAll([length, sample.length, _isKey(track, index) ? 0 : needsOthers, lost ?? _shiftOf(track, index)]);
       bytes.addAll(sample);
     }
-    final missing = track == _video ? squashed * (_pictureLength - 1) : 0;
+    final missing = track == _video ? lead + squashed * (_pictureLength - 1) : 0;
     return (track: track, start: from + missing, fields: fields, bytes: bytes);
   }
 }
