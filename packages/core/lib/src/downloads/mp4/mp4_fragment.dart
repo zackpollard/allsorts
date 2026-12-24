@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'mp4_boxes.dart';
@@ -200,7 +199,7 @@ Iterable<SampleRun> _readRuns(Mp4Box traf, List<Mp4Track> tracks) sync* {
   for (final box in traf.findAll(['trun'])) {
     final run = _readRun(BoxReader(box), id, start, defaults);
     if (track.isVideo) {
-      _mendFirst(run, delay: track.delay);
+      _mendFirst(run, timescale: track.timescale);
     }
     yield run;
     start = run.end;
@@ -209,42 +208,38 @@ Iterable<SampleRun> _readRuns(Mp4Box traf, List<Mp4Track> tracks) sync* {
 
 /// Puts the first picture where it belongs. When the times of a piece do not quite go on from the last one, ffmpeg forgets
 /// when that picture is shown, and it would flash up too early among those that come before it.
-void _mendFirst(SampleRun run, {required int delay}) {
-  if (run.length < 2) {
-    return;
+///
+/// Each picture is decoded when one that came earlier is shown. So the last time of that kind at which no other picture is
+/// shown is the one that was lost.
+void _mendFirst(SampleRun run, {required int timescale}) {
+  final decodedAt = [run.start];
+  for (final duration in run.durations) {
+    decodedAt.add(decodedAt.last + duration);
   }
-
-  final others = <int>[];
-  var time = run.start;
-  for (var i = 0; i < run.length; i++) {
-    if (i > 0) {
-      others.add(time + run.shifts[i]);
+  final shownAt = [for (var i = 1; i < run.length; i++) decodedAt[i] + run.shifts[i]]..sort();
+  final rounding = timescale * _timeRounding.inMicroseconds ~/ Duration.microsecondsPerSecond;
+  bool isSame(int? time, int other) => time != null && (time - other).abs() <= rounding;
+  var after = shownAt.length;
+  for (var i = run.length - 2; i >= 0; i--) {
+    while (after > 0 && shownAt[after - 1] >= decodedAt[i + 1] - rounding) {
+      after--;
     }
-    time += run.durations[i];
-  }
-  final place = _findFree(others..sort(), earliest: run.start + delay, length: (time - run.start) ~/ run.length);
-  if ((place - run.start - run.shifts.first).abs() > run.durations.first ~/ 2) {
-    run.shifts.first = place - run.start;
+    final isShownNext = isSame(shownAt.elementAtOrNull(after), decodedAt[i + 1]);
+    if (!isShownNext) {
+      return;
+    }
+
+    if (!isSame(after > 0 ? shownAt[after - 1] : null, decodedAt[i])) {
+      if (!isSame(run.start + run.shifts.first, decodedAt[i])) {
+        run.shifts.first = decodedAt[i] - run.start;
+      }
+      return;
+    }
   }
 }
 
-/// Where a picture of this [length] is missing among [others]. At [earliest], unless some come before it that need the ones
-/// before these as well.
-int _findFree(List<int> others, {required int earliest, required int length}) {
-  if (earliest + length ~/ 2 <= others.first) {
-    return earliest;
-  }
-
-  for (var i = 1; i < min(others.length, _mostBefore); i++) {
-    if (others[i] - others[i - 1] > length * 3 ~/ 2) {
-      return others[i - 1] + length;
-    }
-  }
-  return others.first - length;
-}
-
-/// No codec has more pictures than this that are decoded after a key picture and shown before it.
-const _mostBefore = 16;
+/// How far two times can be apart that were the same before they were counted in other units.
+const _timeRounding = Duration(milliseconds: 2);
 
 SampleRun _readRun(BoxReader reader, int trackId, int start, SampleDefaults defaults) {
   final count = reader.next();
