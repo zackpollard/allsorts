@@ -26,6 +26,28 @@ Uri findPieceList(String text, {required Uri of}) {
   return entry.isEmpty ? throw const PlayerException('No video in the list') : of.resolve(entry.first);
 }
 
+/// What the server calls its lists: of the versions of a video, of all its pieces, and of the pieces so far of one that is
+/// still being made.
+const _versionList = 'master.m3u8';
+const _pieceList = 'main.m3u8';
+const _growingPieceList = 'live.m3u8';
+
+/// Where the pieces of the video at [uri] are listed. The server is only asked when it is not that list itself. Throws
+/// [PlayerException].
+Future<Uri> askForPieceList(Uri uri, {required PlaylistRelay relay}) async {
+  final isPieceList = const [_pieceList, _growingPieceList].contains(uri.pathSegments.lastOrNull);
+  return isPieceList ? uri : findPieceList(await relay.read(uri), of: uri);
+}
+
+/// The same without ever asking. What is not a list of versions stays as it is.
+Uri skipVersions(Uri uri, {required bool isGrowing}) {
+  final segments = uri.pathSegments;
+  final list = isGrowing ? _growingPieceList : _pieceList;
+  return segments.lastOrNull == _versionList
+      ? uri.replace(pathSegments: [...segments.take(segments.length - 1), list])
+      : uri;
+}
+
 /// The pieces in the list [of] a whole video.
 List<VideoPiece> readPieces(String text, {required Uri of}) {
   final pieces = <VideoPiece>[];

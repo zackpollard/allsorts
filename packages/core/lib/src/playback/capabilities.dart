@@ -102,6 +102,7 @@ class PlaybackCapabilities {
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
     this.canSeekGrowing = false,
+    this.opensPieceLists = false,
     this.piecesAhead,
     this.room,
     this.maxStreams,
@@ -142,6 +143,10 @@ class PlaybackCapabilities {
   /// Whether the player can move around in a video that is still being made, counting from its first piece.
   /// If not, it is opened again instead.
   final bool canSeekGrowing;
+
+  /// Whether the player is given the list of the pieces of a video, and not the one of its versions. The server lists each
+  /// film in HDR there a second time, converted to ordinary colours, and a player may choose that one.
+  final bool opensPieceLists;
 
   /// How many pieces of a video that is still being made the player loads ahead before it rests, counting them as long
   /// as the longest. Lets us work out how much it has when it does not say so.

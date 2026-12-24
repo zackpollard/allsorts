@@ -196,7 +196,7 @@ class GrowingSession implements PlayerSession {
   /// that wait for the same pieces, the server serves the second by starting all over when someone leaves meanwhile.
   Future<Duration> _findPieces() async {
     try {
-      final list = findPieceList(await _relay.read(_uri), of: _uri);
+      final list = await askForPieceList(_uri, relay: _relay);
       if (!_isClosed) {
         final text = await _relay.read(list, limit: growingWaitLimit);
         if (!_isClosed) {
@@ -462,7 +462,7 @@ class GrowingSession implements PlayerSession {
 
   Future<void> _readList() async {
     _triedAt = _now();
-    final list = _list ??= GrowingList(findPieceList(await _relay.read(_uri), of: _uri));
+    final list = _list ??= GrowingList(await askForPieceList(_uri, relay: _relay));
     final before = list.length;
     final last = _readAt;
     await _readNew(list);

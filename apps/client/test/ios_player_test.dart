@@ -38,19 +38,6 @@ void main() {
     expect(answered, asked);
   });
 
-  for (final (name, path, isGrowing, opened) in [
-    ('a film', '/videos/a/master.m3u8', false, '/videos/a/main.m3u8'),
-    ('what is still being made', '/videos/a/master.m3u8', true, '/videos/a/live.m3u8'),
-    ('a whole file', '/Videos/a/stream.mp4', false, '/Videos/a/stream.mp4'),
-  ]) {
-    test('opens $name as it is, and not what the server would make of it for other screens', () async {
-      await sut.open(Uri.parse('http://server$path?Tag=a%2Fb&ApiKey=secret'), isGrowing: isGrowing);
-
-      final about = calls.single.arguments as Map<Object?, Object?>;
-      expect(about['uri'], 'http://server$opened?Tag=a%2Fb&ApiKey=secret');
-    });
-  }
-
   test('leaves it to iOS where the picture lies, and says what shape it has', () async {
     final session = await sut.open(
       Uri.parse('http://server/a.mp4'),

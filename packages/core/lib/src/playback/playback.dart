@@ -847,7 +847,7 @@ class Playback {
 
   Future<List<Duration>> _readStarts(PlaylistRelay relay, Uri uri) async {
     try {
-      final list = findPieceList(await relay.read(uri), of: uri);
+      final list = await askForPieceList(uri, relay: relay);
       return [for (final piece in readPieces(await relay.read(list), of: list)) piece.start];
     } on Exception catch (error) {
       _logger.debug('Where the pieces begin is not known: $error');

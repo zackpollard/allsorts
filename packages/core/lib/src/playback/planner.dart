@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 import 'device_profile.dart';
+import 'growing_list.dart';
 import 'title_copy.dart';
 import 'titles_here.dart';
 import 'untouched.dart';
@@ -346,15 +347,16 @@ class PlaybackPlanner {
       throw NoPlayableStream(answer.errorCode);
     }
 
+    final uri = _client.resolveWithToken(transcodingUrl, {
+      // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
+      if (source.liveStreamId != null && !isCopyAllowed) ...{
+        'allowVideoStreamCopy': false,
+        'allowAudioStreamCopy': false,
+      },
+      if ((source.isInfiniteStream ?? false) && _mustBeFmp4(source)) 'SegmentContainer': SegmentFormat.fmp4.container,
+    });
     return PlaybackPlan(
-      uri: _client.resolveWithToken(transcodingUrl, {
-        // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
-        if (source.liveStreamId != null && !isCopyAllowed) ...{
-          'allowVideoStreamCopy': false,
-          'allowAudioStreamCopy': false,
-        },
-        if ((source.isInfiniteStream ?? false) && _mustBeFmp4(source)) 'SegmentContainer': SegmentFormat.fmp4.container,
-      }),
+      uri: _capabilities.opensPieceLists ? skipVersions(uri, isGrowing: source.isInfiniteStream ?? false) : uri,
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
       source: source,

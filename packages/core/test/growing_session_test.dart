@@ -92,8 +92,8 @@ class _Context {
   final relay = FakeRelay()..seconds = List.filled(40, 3);
   var now = DateTime.utc(2026);
 
-  GrowingSession session({bool canPlayerSeek = false}) => GrowingSession(
-    uri: Uri.parse('http://server/videos/c1/master.m3u8'),
+  GrowingSession session({bool canPlayerSeek = false, String list = 'master.m3u8'}) => GrowingSession(
+    uri: Uri.parse('http://server/videos/c1/$list'),
     player: player,
     relay: relay,
     now: () => now,
@@ -141,6 +141,16 @@ void main() {
 
       expect(ctx.relay.reads, ['master.m3u8', 'live.m3u8']);
       expect(ctx.player.current.log, contains('prepare'));
+    });
+
+    test('a player that is given the list of the pieces need not ask where it is', () async {
+      made.complete();
+      sut = ctx.session(canPlayerSeek: true, list: 'live.m3u8');
+
+      await sut.prepare();
+
+      expect(ctx.relay.reads, ['live.m3u8']);
+      expect(ctx.player.current.uri.path, '/videos/c1/live.m3u8');
     });
 
     test('a no from the server counts at once', () async {

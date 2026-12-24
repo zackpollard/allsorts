@@ -12,6 +12,7 @@ const publishedCapabilities = PlaybackCapabilities(
   segmentAudioCodecs: ['aac'],
   audioContainers: _songs,
   canSeekGrowing: true,
+  opensPieceLists: true,
   speeds: _speeds,
   pictureShapes: PictureShape.values,
 );
@@ -153,6 +154,7 @@ PlaybackCapabilities readCapabilities(Map<String, List<Object?>> facts) {
     maxAudioChannels: _mostChannels,
     audioContainers: _songs,
     canSeekGrowing: true,
+    opensPieceLists: true,
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: screen,

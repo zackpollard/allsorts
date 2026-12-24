@@ -414,6 +414,34 @@ void main() {
       });
     }
 
+    for (final (what, version, list) in [
+      ('all pieces of a film', {'RunTimeTicks': _length.inTicks}, 'main.m3u8'),
+      ('the pieces so far of a channel', {'IsInfiniteStream': true}, 'live.m3u8'),
+    ]) {
+      test('gives a player that takes no other list that of $what', () async {
+        final ctx = TestContext(
+          playbackInfo: {
+            'MediaSources': [
+              {'Id': 'source1', 'TranscodingUrl': '/videos/item1/master.m3u8?Tag=a', ...version},
+            ],
+          },
+          capabilities: const PlaybackCapabilities(
+            containers: ['mp4'],
+            video: [VideoSupport(codec: 'h264')],
+            audioCodecs: ['aac'],
+            segmentFormat: SegmentFormat.fmp4,
+            segmentVideoCodecs: ['h264'],
+            segmentAudioCodecs: ['aac'],
+            opensPieceLists: true,
+          ),
+        );
+
+        await ctx.sut.start(ctx.item);
+
+        expect('${ctx.player.current.uri}', 'http://server/videos/item1/$list?Tag=a&ApiKey=token');
+      });
+    }
+
     test('goes by what the device can play by now, and leaves alone what plays', () async {
       final ctx = TestContext();
       await ctx.sut.start(ctx.item);
