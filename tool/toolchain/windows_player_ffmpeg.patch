@@ -1,0 +1,15 @@
+Do not ask whoever gave out a certificate whether they have taken it back. That takes the internet, and the certificate of
+a server at home often names nobody to ask, so Windows refused it. Nothing else in the app asks either. Windows still
+checks who gave a certificate out, whom it is for, and until when.
+--- a/libavformat/tls_schannel.c
++++ b/libavformat/tls_schannel.c
+@@ -1154,7 +1154,8 @@
+     } else {
+         if (s->verify)
+             schannel_cred.dwFlags = SCH_CRED_AUTO_CRED_VALIDATION |
+-                                    SCH_CRED_REVOCATION_CHECK_CHAIN;
++                                    SCH_CRED_IGNORE_NO_REVOCATION_CHECK |
++                                    SCH_CRED_IGNORE_REVOCATION_OFFLINE;
+         else
+             schannel_cred.dwFlags = SCH_CRED_MANUAL_CRED_VALIDATION |
+                                     SCH_CRED_IGNORE_NO_REVOCATION_CHECK |

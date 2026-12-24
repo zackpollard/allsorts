@@ -64,6 +64,7 @@ build_cmake spirv-cross -DSPIRV_CROSS_SHARED=ON -DSPIRV_CROSS_STATIC=OFF -DSPIRV
 # libplacebo names Vulkan's types even where it is built without.
 cp -r "$work/vulkan-headers/include/." "$made/include/"
 build_meson libplacebo -Ddemos=false -Ddovi=enabled -Dd3d11=enabled -Dshaderc=enabled
+patch -d "$work/ffmpeg" -p1 <"$here/windows_player_ffmpeg.patch"
 (cd "$work/ffmpeg" && ./configure --prefix="$made" --enable-cross-compile --target-os=mingw32 --arch=x86_64 \
   --cross-prefix=$target- --cc=$target-clang --cxx=$target-clang++ --pkg-config=pkg-config "${ffmpeg_options[@]}" \
   --enable-schannel --enable-d3d11va && make -j "$jobs" install)
@@ -80,7 +81,7 @@ done
 
 cat "$here/player_sources.txt" "$here/windows_player_sources.txt" >/out/licences/sources.txt
 # The LGPL asks to say what was changed, and to hand out the scripts that built it.
-cp "$here"/{player_parts.sh,windows_player.sh,windows_player_mpv.patch} /out/licences/
+cp "$here"/{player_parts.sh,windows_player{.sh,_ffmpeg.patch,_mpv.patch}} /out/licences/
 # These two use libraries under the Apache licence, which version 3 of the LGPL allows. That one adds to the GPL.
 lgpl3=("$work"/ffmpeg/COPYING.{LGPL,GPL}v3)
 cat "$work/mpv/LICENSE.LGPL" "${lgpl3[@]}" >/out/licences/mpv.txt
