@@ -468,7 +468,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool get needsScreensaver => !isNear || (fullScreen?.isOn.value ?? false);
 
   @override
-  bool closesOnBack = true;
+  BackAtStart backAtStart = BackAtStart.asks;
 
   @override
   final Observable<AtHand> atHand = Observable(nothingInHand);
@@ -555,9 +555,6 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   bool? isComingBack;
-
-  @override
-  bool asksBeforeExit = true;
 
   @override
   Future<void> exit() async => exits++;
@@ -759,7 +756,7 @@ class TestContext {
       ..isNear = near != null
       ..hasTextInput = near != null
       ..hasVolume = window != null
-      ..closesOnBack = near == null
+      ..backAtStart = near == null ? platform.backAtStart : BackAtStart.nothing
       ..use = phone == null ? DeviceUse.shared : DeviceUse.carried
       ..fullScreen = window == null ? null : FakeFullScreen();
     thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;

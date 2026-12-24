@@ -7,6 +7,7 @@ import 'package:client/components/item_card.dart';
 import 'package:client/components/qr_view.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -177,7 +178,7 @@ void main() {
 
     testWidgets('closes without a question where the platform wants none', (tester) async {
       final ctx = TestContext(tester, const {});
-      ctx.platform.asksBeforeExit = false;
+      ctx.platform.backAtStart = BackAtStart.closes;
       await ctx.start();
 
       await ctx.back();
@@ -193,7 +194,7 @@ void main() {
       final writing = Completer<void>();
       final ctx = TestContext(tester, const {});
       ctx.platform
-        ..asksBeforeExit = false
+        ..backAtStart = BackAtStart.closes
         ..store.writing = writing.future;
       await ctx.start();
 

@@ -22,6 +22,16 @@ abstract interface class PictureStore {
 /// What goes on while nobody can see the app.
 enum WhileHidden { nothing, music, everything }
 
+/// What Back does on the first page.
+enum BackAtStart {
+  /// Nothing. People close a window or put the app away.
+  nothing,
+
+  /// Closes the app, after a question.
+  asks,
+  closes,
+}
+
 /// The window filling the screen it is on, with nothing around it.
 abstract interface class FullScreen {
   /// Also follows when the desktop does it by itself.
@@ -211,11 +221,7 @@ abstract interface class ClientPlatform {
   /// it. Null where it does not say.
   bool? get isComingBack;
 
-  /// Whether Back on the first screen closes the app. Where it does not, people close a window or put the app away.
-  bool get closesOnBack;
-
-  /// Whether it asks before that.
-  bool get asksBeforeExit;
+  BackAtStart get backAtStart;
 
   Future<void> exit();
 

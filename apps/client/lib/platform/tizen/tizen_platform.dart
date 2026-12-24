@@ -182,10 +182,7 @@ class TizenPlatform implements ClientPlatform {
 
   /// Samsung wants TV apps to, and Back is easily pressed once too often.
   @override
-  bool get closesOnBack => true;
-
-  @override
-  bool get asksBeforeExit => true;
+  BackAtStart get backAtStart => BackAtStart.asks;
 
   @override
   Future<void> exit() => SystemNavigator.pop();

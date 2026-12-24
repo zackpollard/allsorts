@@ -3,13 +3,15 @@ import 'package:flutter/widgets.dart';
 import '../components/question.dart';
 import '../constants.dart';
 import '../i18n.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 
 /// For Back on the first screen. Does nothing where that closes no app.
 Future<void> leaveApp(BuildContext context) async {
   final services = ServicesScope.of(context);
   final session = SessionScope.maybeOf(context);
-  if (!services.platform.closesOnBack || services.platform.asksBeforeExit && !await _isSure(context)) {
+  final back = services.platform.backAtStart;
+  if (back == BackAtStart.nothing || back == BackAtStart.asks && !await _isSure(context)) {
     return;
   }
 

@@ -177,10 +177,7 @@ class IosPlatform implements ClientPlatform {
   bool get isComingBack => _facts.isComingBack;
 
   @override
-  bool get closesOnBack => false;
-
-  @override
-  bool get asksBeforeExit => false;
+  BackAtStart get backAtStart => BackAtStart.nothing;
 
   /// No app for iOS closes itself. People leave it.
   @override

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:client/app.dart';
 import 'package:client/i18n.dart';
 import 'package:client/licences.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
 import 'package:client/running.dart';
 import 'package:client/scope.dart';
@@ -99,7 +100,7 @@ void main() {
       ..isNear = isAtDesk
       ..hasTextInput = isAtDesk
       ..hasVolume = isAtDesk && !isPhone
-      ..closesOnBack = !isAtDesk
+      ..backAtStart = isAtDesk ? BackAtStart.nothing : BackAtStart.asks
       ..fullScreen = isAtDesk && !isPhone ? FakeFullScreen() : null;
     thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     look.platform.atHand.value = isAtDesk ? onDesk : nothingInHand;

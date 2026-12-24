@@ -133,10 +133,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool? get isComingBack => null;
 
   @override
-  bool get closesOnBack => false;
-
-  @override
-  bool get asksBeforeExit => false;
+  BackAtStart get backAtStart => BackAtStart.nothing;
 
   /// As with the button of the window, or with Cmd+Q on a Mac, where the app goes on without one. The window goes at
   /// once, and the app does behind it what is left to do.
