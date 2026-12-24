@@ -857,8 +857,10 @@ class QueuePlayer {
     }
   }
 
-  Future<BitrateLimit> _getLimit({required bool isMusic}) async =>
-      isMusic && !_hasMusicLimit ? (chosen: null, measured: null) : await _connection.getLimit(isMusic: isMusic);
+  Future<BitrateLimit> _getLimit(BaseItemDto item) async =>
+      (item.isHeard && !_hasMusicLimit) || playback.isHere(item.id!)
+      ? (chosen: null, measured: null)
+      : await _connection.getLimit(isMusic: item.isHeard);
 
   bool get _isMusicOn {
     final phase = playback.state.value.phase;
@@ -924,7 +926,7 @@ class QueuePlayer {
     }
 
     final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(entry.item) : null;
-    final limits = _getLimit(isMusic: entry.item.isHeard);
+    final limits = _getLimit(entry.item);
     // What is known of the title is nearly always still true, so both questions go out together.
     unawaited(
       limits.then((limit) {

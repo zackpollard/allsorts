@@ -697,7 +697,10 @@ class Playback {
   /// Whether the server could hand out the video another way. Where it cannot copy the picture it converts it, which is
   /// still better than a jump that leads nowhere.
   bool get _canRepackage =>
-      _plan?.method == PlayMethod.directPlay && !state.value.isGrowing && (_plan?.source.supportsTranscoding ?? true);
+      _plan?.method == PlayMethod.directPlay &&
+      !_plan!.isHere &&
+      !state.value.isGrowing &&
+      (_plan?.source.supportsTranscoding ?? true);
 
   /// Whether a jump in this file is as slow the next time, and the server can help with the picture as it is. One slow
   /// jump is not worth converting the rest of the video for.
@@ -996,6 +999,9 @@ class Playback {
 
   /// See [PlaybackPlanner.findVersion].
   MediaSourceInfo? findVersion(BaseItemDto item) => _planner.findVersion(item);
+
+  /// See [PlaybackPlanner.isHere].
+  bool isHere(String itemId) => _planner.isHere(itemId);
 
   /// See [PlaybackPlanner.findSound].
   int? findSound(MediaSourceInfo version, {int? wished}) => _planner.findSound(version, wished: wished);
@@ -1758,7 +1764,7 @@ class Playback {
   }
 
   /// Whether what plays was opened at an address the server has left since. The player only finds that nothing comes.
-  bool get _isServerElsewhere => _plan != null && _plan!.uri.host != _client.baseUrl.host;
+  bool get _isServerElsewhere => _plan != null && !_plan!.isHere && _plan!.uri.host != _client.baseUrl.host;
 
   /// Remembers what plays in the end, and that a file plays after all once someone insisted on it.
   void _learnRefusal() {

@@ -8,6 +8,7 @@ import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 import 'device_profile.dart';
+import 'titles_here.dart';
 import 'untouched.dart';
 
 /// How far the server may go in converting a video. Playback steps down on failure.
@@ -48,9 +49,18 @@ class PlaybackRequest {
 }
 
 class PlaybackPlan {
-  const PlaybackPlan({required this.uri, required this.method, required this.playSessionId, required this.source});
+  const PlaybackPlan({
+    required this.uri,
+    required this.method,
+    required this.playSessionId,
+    required this.source,
+    this.isHere = false,
+  });
 
   final Uri uri;
+
+  /// Whether that is a file on this device, which the server has no part in.
+  final bool isHere;
   final PlayMethod method;
   final String? playSessionId;
 
@@ -83,10 +93,12 @@ class PlaybackPlanner {
     required PlaybackCapabilities Function() findCapabilities,
     DevicePreferences? device,
     UserPolicy? Function()? findPolicy,
+    TitlesHere? here,
     DateTime Function()? now,
   }) : _client = client,
        _findCapabilities = findCapabilities,
        _device = device,
+       _here = here,
        _findPolicy = findPolicy,
        _early = Beforehand(now: now ?? DateTime.now);
 
@@ -103,6 +115,9 @@ class PlaybackPlanner {
   int? get piecesAhead => _capabilities.piecesAhead;
 
   PlayerRoom? get room => _capabilities.room;
+
+  /// Null where nothing can be taken along.
+  final TitlesHere? _here;
 
   /// Without these there are no limits but those of the device.
   final DevicePreferences? _device;
@@ -144,9 +159,19 @@ class PlaybackPlanner {
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 
-  /// The version to start with where nobody chose one. Null leaves it to the server.
-  MediaSourceInfo? findVersion(BaseItemDto item) =>
-      findUntouchedVersion(item, isShownAsIs: (version) => canPlayPicture(version, _capabilities, choices: _choices));
+  /// Whether a title plays from this device, so that the line to the server does not matter.
+  bool isHere(String itemId) => switch (_here?.findFile(itemId)) {
+    (:final source, uri: _) => canPlayFile(source, _capabilities, choices: _choices),
+    null => false,
+  };
+
+  /// The version to start with where nobody chose one: the one that is on this device, if there is one. Null leaves it
+  /// to the server.
+  MediaSourceInfo? findVersion(BaseItemDto item) {
+    final own = isHere(item.id!) ? _here!.findFile(item.id!)!.source.id : null;
+    return item.mediaSources.where((version) => version.id == own).firstOrNull ??
+        findUntouchedVersion(item, isShownAsIs: (version) => canPlayPicture(version, _capabilities, choices: _choices));
+  }
 
   /// The same for the sound of a version. [wished] goes before the choice of the server.
   int? findSound(MediaSourceInfo version, {int? wished}) =>
@@ -162,7 +187,11 @@ class PlaybackPlanner {
   bool knowsSound(MediaStream audio) => isKnownSound(audio, _capabilities);
 
   /// Has the answer ready for [plan]. The server converts nothing before someone fetches the video.
-  void askBeforehand(PlaybackRequest request) => _early.ask(_describe(request), () => _ask(request)).ignore();
+  void askBeforehand(PlaybackRequest request) {
+    if (_planHere(request) == null) {
+      _early.ask(_describe(request), () => _ask(request)).ignore();
+    }
+  }
 
   _Question _describe(PlaybackRequest request) => (
     server: _client.baseUrl,
@@ -203,7 +232,46 @@ class PlaybackPlanner {
     );
   }
 
+  /// The file itself, when it is on this device and nobody wants it converted.
+  PlaybackPlan? _planHere(PlaybackRequest request) {
+    final here = _here?.findFile(request.itemId);
+    final isWanted =
+        here != null &&
+        here.source.id == request.source.id &&
+        request.delivery == Delivery.original &&
+        (request.isForced || isHere(request.itemId));
+    return isWanted
+        ? PlaybackPlan(
+            uri: here.uri,
+            method: PlayMethod.directPlay,
+            playSessionId: null,
+            source: request.source,
+            isHere: true,
+          )
+        : null;
+  }
+
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
+    final here = _planHere(request);
+    final subtitle = request.source.subtitleStreams.where((track) => track.index == request.subtitleIndex).firstOrNull;
+    final isDrawingWanted = request.areSubtitlesDrawnIn || (subtitle != null && isDrawnIn(subtitle));
+    if (here != null && !isDrawingWanted) {
+      return here;
+    }
+
+    try {
+      return await _planThere(request);
+    } on ServerUnreachable {
+      if (here == null) {
+        rethrow;
+      }
+
+      // Better without the subtitles that only the server can draw than not at all.
+      return here;
+    }
+  }
+
+  Future<PlaybackPlan> _planThere(PlaybackRequest request) async {
     final isOriginal = request.delivery == Delivery.original;
     final isCopyAllowed = request.delivery != Delivery.converted;
     final answer = await _early.take(_describe(request), () => _ask(request));
