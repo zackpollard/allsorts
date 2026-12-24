@@ -66,10 +66,109 @@ void main() {
     });
   }
 
-  test('keeps the tracks and the version', () {
+  group('a film in parts', () {
+    (TestContext, Comeback) startWithParts({bool areListed = false}) {
+      final (ctx, sut) = start();
+      final film = {...newItem('e1', type: 'Movie'), 'PartCount': 3};
+      final parts = [
+        for (final id in ['p2', 'p3']) newItem(id, type: 'Video'),
+      ];
+      final last = newItem('e3', type: 'Movie');
+      ctx.server.answers.addAll({
+        for (final item in [film, ...parts, last]) ...{
+          'GET /Items/${item['Id']}': item,
+          'POST /Items/${item['Id']}/PlaybackInfo': {'PlaySessionId': item['Id'], 'MediaSources': item['MediaSources']},
+        },
+        'GET /Items': {
+          'Items': [film, if (areListed) ...parts, last],
+        },
+        'GET /Videos/e1/AdditionalParts': {'Items': parts},
+      });
+      return (ctx, sut);
+    }
+
+    Future<void> leaveIn(String part) async {
+      final (ctx, sut) = startWithParts();
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e3']) BaseItemDto(newItem(id, type: 'Movie')),
+      ]);
+      await pumpEventQueue();
+      while (ctx.playing != part) {
+        await ctx.finishItem();
+      }
+      await ctx.playUpTo(_place);
+      await sut.leave();
+    }
+
+    for (final areListed in [true, false]) {
+      for (final part in ['e1', 'p2', 'p3']) {
+        test('comes back in $part where the server ${areListed ? 'lists' : 'does not list'} the others', () async {
+          await leaveIn(part);
+
+          final (ctx, sut) = startWithParts(areListed: areListed);
+          await sut.startAgain();
+          await pumpEventQueue();
+
+          expect((ctx.queued, ctx.playing), ('e1 p2 p3 e3', part));
+          expect(ctx.sut.playback.position.value, _place);
+        });
+      }
+    }
+
+    test('has each of them once, also after going back to the first', () async {
+      await leaveIn('p2');
+      final (ctx, sut) = startWithParts();
+      await sut.startAgain();
+
+      await ctx.sut.goTo(ctx.sut.queue.state.value.before);
+      await pumpEventQueue();
+
+      expect((ctx.queued, ctx.playing), ('e1 p2 p3 e3', 'e1'));
+    });
+
+    test('stays away when the part that was on is gone', () async {
+      await leaveIn('p2');
+      final (ctx, sut) = startWithParts();
+      ctx.server.answers['GET /Videos/e1/AdditionalParts'] = {'Items': <Object>[]};
+
+      await sut.startAgain();
+
+      expect(ctx.phase, QueuePhase.idle);
+    });
+  });
+
+  test('brings back what the server leaves out of its lists, such as the second version of a film', () async {
+    final (_, away) = await watch();
+    await away.leave();
+    final (ctx, sut) = start();
+    ctx.server.answers['GET /Items'] = {
+      'Items': [newItem('e1'), newItem('e3')],
+    };
+
+    await sut.startAgain();
+
+    expect((ctx.queued, ctx.playing), ('e1 e2 e3', 'e2'));
+  });
+
+  test('asks once for what was on', () async {
+    final (before, away) = start();
+    await before.sut.playAll([BaseItemDto(newItem('e1'))]);
+    await before.playUpTo(_place);
+    await away.leave();
+    final (ctx, sut) = start();
+
+    await sut.startAgain();
+
+    expect(ctx.playing, 'e1');
+    expect(ctx.server.to('/Items'), isEmpty);
+    expect(ctx.server.to('/Items/e1'), hasLength(1));
+  });
+
+  test('keeps the part, the tracks and the version', () {
     const left = Halfway(
       itemIds: ['e1'],
       index: 0,
+      partId: 'p2',
       position: _place,
       tracks: TrackChoice(sourceId: 'v2', audioIndex: 3, subtitleIndex: -1),
     );
@@ -77,6 +176,7 @@ void main() {
     final read = Halfway.fromJson(left.toJson());
 
     expect(read.toJson(), left.toJson());
+    expect(read.partId, 'p2');
     expect(read.tracks.sourceId, 'v2');
     expect(read.tracks.subtitleIndex, -1);
   });
@@ -189,15 +289,12 @@ void main() {
     expect(store.values, isEmpty);
   });
 
-  for (final (what, answer) in [
-    ('was deleted', {'Items': <Object>[]}),
-    ('cannot be fetched', 500),
-  ]) {
+  for (final (what, answer) in [('was deleted', 404), ('cannot be fetched', 500)]) {
     test('opens nothing when it $what', () async {
       final (_, away) = await watch();
       await away.leave();
       final (ctx, sut) = start();
-      ctx.server.answers['GET /Items'] = answer;
+      ctx.server.answers['GET /Items/e2'] = answer;
 
       await sut.startAgain();
 

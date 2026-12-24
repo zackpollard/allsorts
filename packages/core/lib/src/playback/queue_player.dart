@@ -189,8 +189,8 @@ class QueuePlayer {
   /// The first episode in the queue, as long as the ones before it have not been looked for.
   String? _earliestId;
 
-  /// Entries whose other parts are in the queue already.
-  final _wholeIds = <String>{};
+  /// The film that an entry belongs to, itself included, once the queue has all parts of it.
+  final _films = <String, QueueEntry>{};
 
   /// Someone took up the offer of the next episode, so it needs no announcement.
   bool _isNextChosen = false;
@@ -281,7 +281,7 @@ class QueuePlayer {
     try {
       // The server first has to hear how far the last video was watched.
       await playback.reported;
-      final found = await _titles.ask(_describe(item), () => _library.getItem(item.id!));
+      final found = await _titles.ask(_describe(item.id!), () => _library.getItem(item.id!));
       if (await _connection.getKnownLimit() case final BitrateLimit limit) {
         _askHowToPlay(found, limit: limit, tracks: tracks, previous: previous);
       }
@@ -290,8 +290,7 @@ class QueuePlayer {
     }
   }
 
-  _TitleQuestion _describe(BaseItemDto item) =>
-      (id: item.id!, revision: _library.revision.value, person: _profile.user.value);
+  _TitleQuestion _describe(String id) => (id: id, revision: _library.revision.value, person: _profile.user.value);
 
   void _askHowToPlay(
     BaseItemDto item, {
@@ -358,15 +357,20 @@ class QueuePlayer {
   Halfway? get halfway {
     final PlaybackState(:phase, :source, :audioIndex, :subtitleIndex, :secondSubtitleIndex, :isLive) =
         playback.state.value;
-    final QueueState(:entries, :index, :current) = queue.state.value;
+    final QueueState(:entries, :current) = queue.state.value;
     final isOn = state.value.phase == QueuePhase.open && phase != PlaybackPhase.ended && phase != PlaybackPhase.failed;
-    if (!isOn || isLive || director != null || isUnnoted.value || _isIntro(current)) {
+    if (current == null || !isOn || isLive || director != null || isUnnoted.value || _isIntro(current)) {
       return null;
     }
 
+    final films = [
+      ...{for (final entry in entries) _films[entry.id] ?? entry},
+    ];
+    final film = _films[current.id] ?? current;
     return Halfway(
-      itemIds: [for (final entry in entries) entry.item.id!],
-      index: index,
+      itemIds: [for (final film in films) film.item.id!],
+      index: films.indexOf(film),
+      partId: current == film ? null : current.item.id,
       position: playback.position.value,
       tracks: TrackChoice(
         sourceId: source?.id,
@@ -380,15 +384,28 @@ class QueuePlayer {
   /// Lines up again what was left, and waits for someone to go on. Nothing when it is gone from the server.
   Future<void> bringBack(Halfway left) async {
     final request = ask();
-    final items = await _library.getItems(left.itemIds);
-    final found = {for (final item in items) item.id};
-    if (request != asked.value || !found.contains(left.itemIds[left.index])) {
+    final Halfway(:itemIds, :index, :partId, :position, :tracks) = left;
+    final id = itemIds[index];
+    final (item, others, parts) = await (
+      // By itself, because the server lists no second version of a film.
+      _titles.ask(_describe(id), () => _library.getItem(id)),
+      _library.getItems([...itemIds.where((other) => other != id)]),
+      partId == null ? Future.value(const <BaseItemDto>[]) : _extras.getParts(id),
+    ).wait;
+    final isGone = partId != null && !parts.any((part) => part.id == partId);
+    if (request != asked.value || isGone) {
       return;
     }
 
+    final known = {id: item, for (final other in others) other.id!: other};
     // The same title may be in there more than once.
-    queue.replace(items, start: left.itemIds.take(left.index).where(found.contains).length);
-    await openPaused(from: left.position, tracks: left.tracks);
+    final start = itemIds.take(index).where(known.containsKey).length;
+    queue.replace([for (final id in itemIds) ?known[id]], start: start);
+    if (partId != null) {
+      final added = _lineUpParts(queue.state.value.current!, parts);
+      queue.goTo(added.firstWhere((part) => part.item.id == partId));
+    }
+    await openPaused(from: position, tracks: tracks);
   }
 
   /// Whoever comes back to a film sees where they left it, rather than black. A [director] and a channel start by
@@ -763,7 +780,7 @@ class QueuePlayer {
     parts.value = const [];
     state.value = const QueuePlayerState();
     queue.clear();
-    _wholeIds.clear();
+    _films.clear();
     await playback.stop();
     playback.volume.value = PlaybackVolume(level: _ownLevel);
     if (isIdle) {
@@ -914,7 +931,7 @@ class QueuePlayer {
       }),
     );
     try {
-      final found = await _titles.take(_describe(entry.item), () => _library.getItem(entry.item.id!));
+      final found = await _titles.take(_describe(entry.item.id!), () => _library.getItem(entry.item.id!));
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
       final item = found.type == BaseItemKind.recording
           ? BaseItemDto({...found.json, 'Name': ?entry.item.name})
@@ -1057,16 +1074,26 @@ class QueuePlayer {
   }
 
   Future<void> _addParts(QueueEntry entry, BaseItemDto item) async {
-    if ((item.partCount ?? 1) < 2 || queue.isAdopted || !_wholeIds.add(entry.id)) {
+    if ((item.partCount ?? 1) < 2 || queue.isAdopted || _films.containsKey(entry.id)) {
       return;
     }
 
+    _films[entry.id] = entry;
     final parts = await _extras.getParts(item.id!);
     if (parts.isNotEmpty && queue.state.value.current == entry) {
-      _wholeIds.addAll(queue.addNext(parts).map((part) => part.id));
+      _lineUpParts(entry, parts);
     } else {
-      _wholeIds.remove(entry.id);
+      _films.remove(entry.id);
     }
+  }
+
+  /// Returns the new entries. The [film] has to be the current one.
+  List<QueueEntry> _lineUpParts(QueueEntry film, List<BaseItemDto> parts) {
+    final added = queue.addNext(parts);
+    _films.addAll({
+      for (final entry in [film, ...added]) entry.id: film,
+    });
+    return added;
   }
 
   Future<void> _loadExtras() async {
@@ -1157,7 +1184,7 @@ class QueuePlayer {
 
   NextOffer? _findNextOffer(PlaybackState playing) {
     final next = queue.state.value.next;
-    final isOther = next != null && next != queue.state.value.current && !_wholeIds.contains(next.id);
+    final isOther = next != null && next != queue.state.value.current && !_films.containsKey(next.id);
     if (!isOther || !_person.isNextOffered.value) {
       return null;
     }
@@ -1173,7 +1200,7 @@ class QueuePlayer {
   /// A film goes on after its trailers, and with its second half after the first.
   bool get _isStoppingAfterThis {
     final QueueState(:current, :next) = queue.state.value;
-    final isPart = next != null && (_isIntro(current) || _wholeIds.contains(next.id));
+    final isPart = next != null && (_isIntro(current) || _films.containsKey(next.id));
     return sleep.isAfterThis && !isPart;
   }
 

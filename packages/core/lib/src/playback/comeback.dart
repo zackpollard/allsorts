@@ -9,6 +9,7 @@ class Halfway {
   const Halfway({
     required this.itemIds,
     required this.index,
+    this.partId,
     required this.position,
     this.tracks = const TrackChoice(),
   });
@@ -16,6 +17,7 @@ class Halfway {
   factory Halfway.fromJson(Map<String, Object?> json) => Halfway(
     itemIds: (json['items']! as List<Object?>).cast(),
     index: json['index']! as int,
+    partId: json['part'] as String?,
     position: Duration(milliseconds: json['position']! as int),
     tracks: TrackChoice(
       sourceId: json['source'] as String?,
@@ -25,16 +27,21 @@ class Halfway {
     ),
   );
 
+  /// A film in several files counts once.
   final List<String> itemIds;
 
   /// Which of [itemIds] was on.
   final int index;
+
+  /// The file of it that was on, for a film in several files. Null for the first.
+  final String? partId;
   final Duration position;
   final TrackChoice tracks;
 
   Map<String, Object?> toJson() => {
     'items': itemIds,
     'index': index,
+    'part': ?partId,
     'position': position.inMilliseconds,
     'source': ?tracks.sourceId,
     'audio': ?tracks.audioIndex,
