@@ -21,6 +21,8 @@ final class MediaControls {
   /// Neither is asked for before something plays, so that the start of the app does not wait for them.
   private lazy var center = MPNowPlayingInfoCenter.default()
   private lazy var commands = listen()
+  /// The system keeps them for as long as the app runs, also without this.
+  private var targets: [(command: MPRemoteCommand, target: Any)] = []
   /// All about the title. It only comes when it is another one.
   private var title: [String: Any] = [:]
 
@@ -29,6 +31,13 @@ final class MediaControls {
     channel.setMethodCallHandler { [unowned self] call, result in
       call.method == "show" ? show(call.arguments as! [String: Any]) : clear()
       result(nil)
+    }
+  }
+
+  deinit {
+    clear()
+    for (command, target) in targets {
+      command.removeTarget(target)
     }
   }
 
@@ -119,10 +128,11 @@ final class MediaControls {
 
   /// Nobody says on which thread the system asks.
   private func pass(_ command: MPRemoteCommand, as name: String, value: @escaping (MPRemoteCommandEvent) -> Int64?) {
-    command.addTarget { [unowned self] event in
+    let target = command.addTarget { [channel] event in
       let value = value(event)
-      DispatchQueue.main.async { self.channel.invokeMethod(name, arguments: value) }
+      DispatchQueue.main.async { channel.invokeMethod(name, arguments: value) }
       return .success
     }
+    targets.append((command, target))
   }
 }
