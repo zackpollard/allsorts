@@ -404,6 +404,42 @@ void main() {
       });
     }
 
+    testWidgets('a video that another device asks for waits until the PIN is entered', (tester) async {
+      final ctx = await pickUp(tester, pin: '1234');
+      await _tapPin(ctx);
+      await ctx.playSongs(3);
+      final player = ctx.session.player;
+      await putAway(ctx, lockedReturnLimit);
+      expect(player.isMoving, isTrue);
+
+      unawaited(player.play(BaseItemDto(newFilm(1))));
+      await ctx.settle();
+      expect(find.text('PIN for Zed'), findsOneWidget);
+      expect(player.playback.state.value.phase, isNot(anyOf(PlaybackPhase.loading, PlaybackPhase.playing)));
+      await _tapPin(ctx);
+
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(player.playback.state.value.phase, PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('a film that was on when the phone was put away stays paused behind the PIN', (tester) async {
+      final ctx = await pickUp(tester, pin: '1234');
+      await _tapPin(ctx);
+      await ctx.play(newFilm(1));
+      await ctx.settle();
+      final player = ctx.session.player;
+
+      await putAway(ctx, lockedReturnLimit);
+      expect(find.text('PIN for Zed'), findsOneWidget);
+      expect(player.isMoving, isFalse);
+      await _tapPin(ctx);
+
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(player.playback.state.value.phase, PlaybackPhase.paused);
+      await ctx.finish();
+    });
+
     testWidgets('where everyone is always shown, somebody else can be chosen, and no page of the last one is seen', (
       tester,
     ) async {

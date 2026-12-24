@@ -10,15 +10,17 @@ import 'scope.dart';
 /// Keeps going what belongs to whoever is watching, wherever they are in the app and also without a page of it: what
 /// plays, the line to the server, and what others ask for from there.
 class SessionKeeper {
-  SessionKeeper(this._session, {required Services services, required bool Function() isInSight})
+  SessionKeeper(this._session, {required Services services, required bool Function() isSeen})
     : _services = services,
-      _isInSight = isInSight,
+      _isSeen = isSeen,
       // Now rather than when a page asks for it, because it has to hear of the first song already.
       _music = _session.music;
 
   final Session _session;
   final Services _services;
-  final bool Function() _isInSight;
+
+  /// Whether anybody can see a page of this session, or of what it plays.
+  final bool Function() _isSeen;
   late final QueuePlayer _player = _session.player;
   final MusicPlayer _music;
   late final List<void Function()> _stops;
@@ -113,7 +115,7 @@ class SessionKeeper {
     await suspended;
   }
 
-  /// Someone sees the app again.
+  /// Someone sees what is here again.
   void show() {
     if (_session.isOver) {
       return;
@@ -127,23 +129,23 @@ class SessionKeeper {
   /// The device has slept. Out of sight there is only something to do where something goes on.
   void wake() {
     _isAsleep = false;
-    if (_isInSight() || _goesOn) {
+    if (_isSeen() || _goesOn) {
       show();
     }
   }
 
   void _resume() {
     _isLeaving = false;
-    _player.resume(isSeen: _isInSight());
+    _player.resume(isSeen: _isSeen());
     _follow();
     _session.controls?.start();
     _session.events.open();
   }
 
-  /// Something may be asked for while nobody sees the app. Music has all it needs back then. A video waits until someone
-  /// looks, also one that comes after music.
+  /// Something may be asked for while nobody sees the app, or while it asks who is there. Music has all it needs back
+  /// then. A video waits until someone looks, also one that comes after music.
   void _keepUnseen() {
-    if (_isInSight() || _isAsleep || !_player.isMoving || _session.isOver) {
+    if (_isSeen() || _isAsleep || !_player.isMoving || _session.isOver) {
       return;
     }
 

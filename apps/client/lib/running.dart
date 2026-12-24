@@ -19,6 +19,7 @@ class Running with WidgetsBindingObserver {
     _enter();
     _stops = [
       services.accounts.active.listen((_) => unawaited(_changePerson())),
+      services.accounts.question.listen((_) => _isSeen ? _keeper?.show() : null),
       if (services.platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _onSleep, onWake: _onWake),
     ];
     _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
@@ -34,6 +35,9 @@ class Running with WidgetsBindingObserver {
   late final AppLifecycleListener _exit;
   late final List<void Function()> _stops;
   void Function()? _stopReading;
+
+  /// Whether what somebody asks for can be shown. While it is asked who they are, no page of theirs can be.
+  bool get _isSeen => _sight.isInSight && services.accounts.question.value == null;
 
   /// Ends everything here, as if the program was over.
   void close() {
@@ -76,9 +80,7 @@ class Running with WidgetsBindingObserver {
         : Session(account: account, client: services.clientOf(account), services: services);
     final wishes = next?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
-    _keeper = next == null
-        ? null
-        : (SessionKeeper(next, services: services, isInSight: () => _sight.isInSight)..start());
+    _keeper = next == null ? null : (SessionKeeper(next, services: services, isSeen: () => _isSeen)..start());
     session.value = next;
   }
 
@@ -105,7 +107,9 @@ class Running with WidgetsBindingObserver {
     services.accounts
       ..lookAround()
       ..comeBack(Absence.outOfSight);
-    _keeper?.show();
+    if (_isSeen) {
+      _keeper?.show();
+    }
   }
 
   Future<void> _onSleep() async => await _keeper?.sleep();
