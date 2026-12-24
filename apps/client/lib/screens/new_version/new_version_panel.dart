@@ -149,7 +149,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     VersionInstalling(:final release) => QuestionPanel(
       title: t('new_version_installing', _names(release)),
       detail: t('new_version_closes', {'app': appName}),
-      below: const Spinner(),
+      below: const Center(heightFactor: 1, child: Spinner()),
     ),
     VersionFailed(:final release, :final problem) => _ask(
       t('new_version_missing', _names(release)),
@@ -165,6 +165,6 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
   Widget _ask(String title, {required String detail, required List<RowAction> actions}) => QuestionPanel(
     title: title,
     detail: detail,
-    below: ButtonRow(isAutofocused: true, actions: actions),
+    below: ButtonRow(kind: RowKind.choices, isAutofocused: true, actions: actions),
   );
 }

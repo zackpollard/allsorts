@@ -1,13 +1,15 @@
 import 'package:flutter/widgets.dart';
 
-import '../constants.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'markable.dart';
+import 'panel.dart';
+import 'room.dart';
+import 'sheet.dart';
 import 'way_back.dart';
 
 /// Asks something over whatever is on screen. Returns null when dismissed. With [onBack], Back is an answer too,
-/// and null means that the app itself took the question away.
+/// and null means that the app itself took the question away. The remote starts on the first answer.
 Future<T?> askQuestion<T>(
   BuildContext context, {
   required String title,
@@ -23,6 +25,7 @@ Future<T?> askQuestion<T>(
       title: title,
       detail: detail,
       below: ButtonRow(
+        kind: RowKind.choices,
         isAutofocused: true,
         actions: [
           for (final (label, value) in answers)
@@ -34,16 +37,10 @@ Future<T?> askQuestion<T>(
 );
 
 /// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it.
-Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel) => Navigator.of(context).push<T>(
-  PageRouteBuilder(
-    opaque: false,
-    transitionDuration: routeDuration,
-    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-    pageBuilder: (context, _, _) => panel(context),
-  ),
-);
+Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel) => Navigator.of(context).push<T>(OverRoute(panel));
 
-/// A question, with its answers [below].
+/// A question, with its answers [below]. It stands in the middle of the page. Where that is the size of a phone it is a
+/// [Panel] instead, so that the answers are near a thumb.
 class QuestionPanel extends StatelessWidget {
   const QuestionPanel({super.key, required this.title, required this.below, this.detail});
 
@@ -55,12 +52,27 @@ class QuestionPanel extends StatelessWidget {
   final Widget below;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context) => Room.of(context).isTight
+      ? Panel(
+          title: title,
+          foot: below,
+          child: switch (detail) {
+            final String detail => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Markable(child: Text(detail, style: TextStyles.body)),
+            ),
+            null => const SizedBox.shrink(),
+          },
+        )
+      : FadeTransition(opacity: ModalRoute.of(context)!.animation!, child: _buildInMiddle(context));
+
+  Widget _buildInMiddle(BuildContext context) => ColoredBox(
     color: Palette.scrim,
     child: Beside(
       child: Center(
         child: Container(
           width: _width,
+          margin: Room.marginsOf(context),
           padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 40),
           decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(_radius)),
           child: Column(

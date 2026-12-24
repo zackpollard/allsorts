@@ -1,0 +1,176 @@
+import 'package:client/components/button_tiles.dart';
+import 'package:client/components/dialog.dart';
+import 'package:client/components/load_view.dart';
+import 'package:client/components/message_panel.dart';
+import 'package:client/components/option_menu.dart';
+import 'package:client/components/question.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fingers.dart';
+import 'harness.dart';
+
+const _phone = Size(390, 844);
+const _edges = EdgeInsets.only(top: 47, bottom: 34);
+
+/// The ground of what stands around [text].
+Rect _groundOf(WidgetTester tester, String text) => tester.getRect(
+  find
+      .ancestor(
+        of: find.text(text),
+        matching: find.byWidgetPredicate(
+          (widget) => switch (widget) {
+            ColoredBox(:final color) ||
+            DecoratedBox(decoration: BoxDecoration(:final Color color)) => color == Palette.surface,
+            _ => false,
+          },
+        ),
+      )
+      .first,
+);
+
+void main() {
+  BuildContext pageOf(WidgetTester tester) => tester.element(find.byType(HomeShell));
+
+  Future<TestContext> begin(WidgetTester tester, {Size phone = _phone, EdgeInsets edges = _edges}) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(phone: phone, edges: edges);
+    return ctx;
+  }
+
+  testWidgets('on a phone a question comes from below, with its answers at its foot', (tester) async {
+    final ctx = await begin(tester);
+    final answer = confirm(pageOf(tester), question: 'Sign out?', yes: 'Sign out', detail: 'Only on this device.');
+    await ctx.settle();
+
+    final sheet = _groundOf(tester, 'Sign out?');
+    expect((sheet.left, sheet.right, sheet.bottom), (0, 390, 844));
+    expect(sheet.height, lessThan(300));
+    final [yes, no] = [
+      for (final button in find.byType(BroadButton).evaluate()) tester.getRect(find.byWidget(button.widget)),
+    ];
+    expect((yes.left, no.right, yes.height, yes.width), (16, 374, 52, no.width));
+    expect((yes.bottom, no.bottom), (844 - 34 - 12, 844 - 34 - 12));
+    expect(
+      [for (final button in tester.widgetList<BroadButton>(find.byType(BroadButton))) button.isFocused],
+      [true, false],
+    );
+    expectTargets(tester);
+
+    await ctx.fingers.tap(yes.center);
+    await ctx.settle();
+    expect(await answer, isTrue);
+    expect(find.text('Sign out?'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('pulled down, left with Back or by a tap beside it, it is answered with no', (tester) async {
+    final ctx = await begin(tester);
+    Future<void> tapBeside() async {
+      await ctx.fingers.tap(const Offset(200, 120));
+      await ctx.settleMessages();
+    }
+
+    for (final leave in [
+      () => ctx.fingers.throwAcross(const Offset(200, 720), const Offset(200, 830)),
+      ctx.back,
+      tapBeside,
+    ]) {
+      final answer = confirm(pageOf(tester), question: 'Sure?', yes: 'Yes', detail: 'It cannot be undone.');
+      final other = answer.then((isSure) => isSure ? 'yes' : 'no');
+      await ctx.settle();
+
+      await leave();
+      await ctx.settle();
+      expect(await other, 'no');
+      expect(find.text('Sure?'), findsNothing);
+    }
+    await ctx.finish();
+  });
+
+  testWidgets('where Back is an answer too, pulling it down is the same one', (tester) async {
+    final ctx = await begin(tester);
+    final answer = askQuestion(
+      pageOf(tester),
+      title: 'Still there?',
+      answers: const [('Go on', 1), ('Stop', 2)],
+      onBack: 3,
+    );
+    await ctx.settle();
+
+    await ctx.fingers.throwAcross(const Offset(200, 710), const Offset(200, 830));
+    await ctx.settle();
+
+    expect(await answer, 3);
+    expect(find.text('Still there?'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a long explanation scrolls, and the answers stay in sight', (tester) async {
+    final ctx = await begin(tester);
+    tell(pageOf(tester), title: 'What is new', detail: List.filled(80, 'A line of what is new.').join('\n')).ignore();
+    await ctx.settle();
+    final sheet = _groundOf(tester, 'What is new');
+    expect(sheet.height, closeTo(844 * 0.9, 0.01));
+    final before = tester.getRect(find.byType(BroadButton));
+    final text = tester.getTopLeft(find.textContaining('A line')).dy;
+
+    await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 300));
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(find.textContaining('A line')).dy, lessThan(text - 200));
+    expect(tester.getRect(find.byType(BroadButton)), before);
+    await ctx.finish();
+  });
+
+  testWidgets('on a phone that lies on its side it is at the side', (tester) async {
+    final ctx = await begin(tester, phone: const Size(844, 390), edges: const EdgeInsets.fromLTRB(59, 0, 59, 21));
+    confirm(pageOf(tester), question: 'Sign out?', yes: 'Sign out').ignore();
+    await ctx.settle();
+
+    expect(_groundOf(tester, 'Sign out?'), const Rect.fromLTRB(844 - 400 - 59, 0, 844, 390));
+    expect(tester.getRect(find.text('Sign out').last).bottom, lessThanOrEqualTo(390 - 21));
+    await ctx.finish();
+  });
+
+  testWidgets('with more room it stands in the middle, with the margins of the page', (tester) async {
+    final ctx = await begin(tester, phone: const Size(700, 1000));
+    confirm(pageOf(tester), question: 'Sign out?', yes: 'Sign out').ignore();
+    await ctx.settle();
+
+    for (final (size, width) in [(const Size(700, 1000), 700 - 2 * 32), (const Size(1180, 820), 820)]) {
+      tester.view.physicalSize = size;
+      await ctx.settle();
+
+      final ground = _groundOf(tester, 'Sign out?');
+      expect(ground.width, width);
+      expect(ground.center.dx, size.width / 2);
+      expect(ground.center.dy, closeTo(size.height / 2, 30));
+      expect(find.byType(BroadButton), findsNothing);
+    }
+    await ctx.finish();
+  });
+
+  testWidgets('a sheet is no higher than a message in it, and has room for what can be done', (tester) async {
+    final ctx = await begin(tester);
+    for (final message in [
+      const MessagePanel(message: 'Nothing here'),
+      ErrorPanel(message: 'Nothing here', onRetry: () {}),
+    ]) {
+      showPanel<void>(pageOf(tester), title: 'Subtitles', builder: (_) => message).ignore();
+      await ctx.settle();
+
+      final sheet = _groundOf(tester, 'Nothing here');
+      expect(sheet.bottom, 844);
+      expect(sheet.height, lessThan(360));
+      if (message is ErrorPanel) {
+        expect(tester.getRect(find.byType(BroadButton)).bottom, lessThanOrEqualTo(844 - 34));
+      }
+      await ctx.back();
+      await ctx.settle();
+    }
+    await ctx.finish();
+  });
+}

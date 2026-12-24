@@ -16,6 +16,7 @@ import 'markable.dart';
 import 'pull_to_load.dart';
 import 'quiet_panel.dart';
 import 'room.dart';
+import 'sheet.dart';
 
 /// Loads something, shows it, and loads it again whenever [reloadOn] changes.
 /// What is on screen stays there until the new version arrives. While the server cannot be reached,
@@ -198,26 +199,30 @@ class ErrorPanel extends StatelessWidget {
   final FocusNode? focusNode;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 20,
-      children: [
-        if (!Room.of(context).isLow) const Icon(AppIcons.error, size: 52, color: Palette.textMuted),
-        Markable(
-          child: Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
-        ),
-        ButtonRow(
-          focusNode: focusNode,
-          isAutofocused: true,
-          actions: [
-            RowAction(label: t('try_again'), onSelect: onRetry),
-            ...otherActions,
-            if (isOdd && SessionScope.maybeOf(context) != null)
-              RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),
-          ],
-        ),
-      ],
+  Widget build(BuildContext context) => InMiddle(
+    child: Padding(
+      padding: Room.marginsOf(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 20,
+        children: [
+          if (!Room.of(context).isLow) const Icon(AppIcons.error, size: 52, color: Palette.textMuted),
+          Markable(
+            child: Text(message, style: TextStyles.heading, textAlign: TextAlign.center),
+          ),
+          ButtonRow(
+            kind: RowKind.choices,
+            focusNode: focusNode,
+            isAutofocused: true,
+            actions: [
+              RowAction(label: t('try_again'), onSelect: onRetry),
+              ...otherActions,
+              if (isOdd && SessionScope.maybeOf(context) != null)
+                RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }

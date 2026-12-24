@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import 'question.dart';
+import 'room.dart';
 import 'spinner.dart';
 
 /// Asks before doing something. Leaving with Back counts as no.
@@ -34,18 +35,21 @@ Future<T> holdWhile<T>(BuildContext context, Future<T> work, {String? text, T Fu
     opaque: false,
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
-    pageBuilder: (_, _, _) => PopScope(
+    pageBuilder: (context, _, _) => PopScope(
       canPop: onBack != null,
       child: ColoredBox(
         color: text == null ? Palette.clear : Palette.scrim,
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 26,
-            children: [
-              const Spinner(),
-              if (text != null) Text(text, style: TextStyles.heading),
-            ],
+          child: Padding(
+            padding: Room.marginsOf(context),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 26,
+              children: [
+                const Spinner(),
+                if (text != null) Text(text, style: TextStyles.heading, textAlign: TextAlign.center),
+              ],
+            ),
           ),
         ),
       ),
