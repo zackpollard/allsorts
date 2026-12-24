@@ -1,12 +1,16 @@
 import 'package:client/components/card_row.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/option_menu.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 import 'home_rows_test.dart' show newLibraries;
+import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
 const _tablet = Size(1180, 820);
@@ -16,6 +20,7 @@ const _window = Size(1280, 800);
 void main() {
   final card = find.byType(ItemCard);
   final page = find.byType(DetailsScreen, skipOffstage: false);
+  final menu = find.byType(OptionRow);
 
   Finder film(String name) => find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name);
 
@@ -114,6 +119,88 @@ void main() {
       await ctx.settle();
 
       expect(ctx.platform.player.sessions, hasLength(1));
+      await ctx.finish();
+    });
+  });
+
+  group('a finger that stays', () {
+    /// What the device was asked to make felt.
+    List<Object?> feel(WidgetTester tester) {
+      final felt = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            felt.add(call.arguments);
+          }
+          return null;
+        });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      return felt;
+    }
+
+    testWidgets('opens the menu with a buzz, and presses nothing when it is lifted', (tester) async {
+      final felt = feel(tester);
+      final ctx = await openHome(tester);
+
+      final finger = await tester.startGesture(tester.getCenter(card.hitTestable().first));
+      await ctx.settle(holdDelay * 2);
+      expect((menu.evaluate().isEmpty, felt.length), (false, 1));
+      await finger.up();
+      await ctx.settle();
+
+      expect(menu, findsWidgets);
+      expect(page, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('chooses nothing in that menu when it slides away over it', (tester) async {
+      final ctx = await openHome(tester);
+      final finger = await tester.startGesture(tester.getCenter(card.hitTestable().first));
+      await ctx.settle(holdDelay * 2);
+      final open = menu.evaluate().length;
+
+      await finger.moveTo(tester.getCenter(menu.last));
+      await tester.pump();
+      await finger.up();
+      await ctx.settle();
+
+      expect(menu.evaluate().length, open);
+      expect(page, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('and slides away before that scrolls, and opens nothing', (tester) async {
+      final felt = feel(tester);
+      final ctx = await openHome(tester);
+      final place = tester.getCenter(card.hitTestable().last);
+
+      final finger = await tester.startGesture(place);
+      await tester.pump(const Duration(milliseconds: 200));
+      for (var i = 1; i <= 5; i++) {
+        await finger.moveBy(const Offset(0, -20));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await ctx.settle(holdDelay * 2);
+      await finger.up();
+      await ctx.settle();
+
+      expect((menu.evaluate().length, page.evaluate().length, felt.length), (0, 0, 0));
+      await ctx.finish();
+    });
+
+    testWidgets('a mouse holds nothing, and has its other button for that', (tester) async {
+      final ctx = await openHome(tester, phone: null, window: _window);
+      final mouse = TestMouse(ctx);
+      final hand = await mouse.hold(tester.getCenter(film('Film 2').hitTestable().first));
+      await ctx.settle(holdDelay * 2);
+      expect(menu, findsNothing);
+      await hand.release();
+      expect(page, findsOneWidget);
+      await ctx.back();
+
+      await mouse.click(film('Film 2').hitTestable().first, button: kSecondaryButton);
+
+      expect(menu, findsWidgets);
       await ctx.finish();
     });
   });
