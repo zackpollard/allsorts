@@ -173,13 +173,17 @@ class PlaybackPlanner {
 
   /// Whether a title plays from this device, so that the line to the server does not matter.
   bool isHere(String itemId) => switch (_here?.findFile(itemId)) {
-    (:final source, uri: _) => TitleCopy.of(source) != null || canPlayFile(source, _capabilities, choices: _choices),
+    (:final source, uri: _) => _isPlayable(source),
     null => false,
   };
 
-  /// The copy of [version] that is on this device. Null when there is none, or when that is the file itself.
-  TitleCopy? findCopy(String itemId, MediaSourceInfo version) {
-    final own = _here?.findFile(itemId)?.source;
+  bool _isPlayable(MediaSourceInfo own) =>
+      TitleCopy.of(own) != null || canPlayFile(own, _capabilities, choices: _choices);
+
+  /// The copy of [version] that is on this device, with the sound of the track with [audioIndex] if there are several.
+  /// Null when there is none, or when that is the file itself.
+  TitleCopy? findCopy(String itemId, MediaSourceInfo version, {int? audioIndex}) {
+    final own = _here?.findFile(itemId, version: version.id, audioIndex: audioIndex)?.source;
     return own != null && _isSameFile(own, version) ? TitleCopy.of(own) : null;
   }
 
@@ -275,12 +279,12 @@ class PlaybackPlanner {
 
   /// The file itself, when it is on this device and nobody wants it converted.
   PlaybackPlan? _planHere(PlaybackRequest request) {
-    final here = _here?.findFile(request.itemId);
+    final here = _here?.findFile(request.itemId, version: request.source.id, audioIndex: request.audioIndex);
     final isWanted =
         here != null &&
         _isSameFile(here.source, request.source) &&
         request.delivery == Delivery.original &&
-        (request.isForced || isHere(request.itemId));
+        (request.isForced || _isPlayable(here.source));
     return isWanted
         ? PlaybackPlan(
             uri: here.uri,
@@ -302,7 +306,7 @@ class PlaybackPlanner {
   /// Whether [request] is for the sound of a track that is not in the copy here, or that does not play from the file here.
   bool _isSoundMissing(PlaybackRequest request) {
     final PlaybackRequest(:itemId, :source, :audioIndex) = request;
-    final copy = findCopy(itemId, source);
+    final copy = findCopy(itemId, source, audioIndex: audioIndex);
     if (audioIndex == null || copy != null) {
       return audioIndex != null && (copy?.audioIndex ?? audioIndex) != audioIndex;
     }

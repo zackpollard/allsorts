@@ -510,6 +510,24 @@ void main() {
       expect(sut.player.state.value.failure, isNull);
     });
 
+    test('plays with the sound that was chosen when there is another copy with that', () async {
+      home.add({'Id': 'list', 'Type': 'Playlist'});
+      home.playlists['list'] = ['film'];
+      final offer = await ctx.run(() => ctx.of().look(BaseItemDto(home.items['list']!), DownloadKind.whole));
+      await ctx.run(() => ctx.of().add(offer, audioIndex: 2));
+      await pumpEventQueue(times: 300);
+      expect(ctx.files.where((name) => name.contains('-film-')), hasLength(2));
+
+      await goAway();
+      await sut.play('film');
+      final otherUri = sut.uri;
+      expect((otherUri.scheme, otherUri == copyUri, state().audioIndex), ('file', false, 2));
+      await ctx.run(() => sut.player.playback.selectAudio(1));
+      expect((sut.uri, state().audioIndex), (copyUri, 1));
+      await ctx.run(() => sut.player.playback.selectAudio(2));
+      expect((sut.uri, state().audioIndex), (otherUri, 2));
+    });
+
     test('that does not play is left to the server, and that says nothing about the file', () async {
       sut.device.failures.add(FakePlayer.refusal);
       await sut.play('film');

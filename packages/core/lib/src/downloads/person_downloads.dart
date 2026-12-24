@@ -73,6 +73,13 @@ class DownloadOffer {
 /// How far something is that someone wants: titles that are here, and bytes.
 typedef DownloadProgress = ({int here, int count, int received, int total, FetchPhase phase, FetchProblem? problem});
 
+/// Titles as they are meant to come, those of which there are files here, and what they belong to, by their IDs.
+typedef _Known = ({
+  Map<String, BaseItemDto> titles,
+  Map<String, List<BaseItemDto>> here,
+  Map<String, BaseItemDto> others,
+});
+
 /// The order of episodes.
 int byNumber(BaseItemDto a, BaseItemDto b) {
   final seasons = (a.parentIndexNumber ?? 0).compareTo(b.parentIndexNumber ?? 0);
@@ -121,7 +128,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<void>? _refreshing;
 
   /// Everything known by its ID, for as long as [Downloads.revision] stays the same.
-  ({int revision, Map<String, BaseItemDto> titles, Map<String, BaseItemDto> others})? _index;
+  ({int revision, _Known known})? _index;
 
   /// What the server knows better since it was asked or told, for lists to load again.
   Stream<LibraryChange> get changes => _changes.stream;
@@ -129,27 +136,33 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// Oldest first.
   List<DownloadWish> get wishes => _downloads.wishesOf(_account.id);
 
-  ({Map<String, BaseItemDto> titles, Map<String, BaseItemDto> others}) get _known {
+  _Known get _known {
     final revision = _downloads.revision.value;
-    if (_index case final known? when known.revision == revision) {
-      return (titles: known.titles, others: known.others);
+    if (_index case final index? when index.revision == revision) {
+      return index.known;
     }
 
     final titles = <String, BaseItemDto>{};
+    final here = <String, List<BaseItemDto>>{};
     final others = <String, BaseItemDto>{};
     for (final wish in wishes) {
       for (final title in wish.titles) {
         // The same one may be wanted twice, once with a file that is not here yet.
-        if (!titles.containsKey(title.id) || _isHere(title)) {
+        final isHere = _isHere(title);
+        if (!titles.containsKey(title.id) || isHere) {
           titles[title.id!] = title;
+        }
+        if (isHere) {
+          (here[title.id!] ??= []).add(title);
         }
       }
       for (final other in [?wish.holder, ...wish.parents]) {
         others[other.id!] = other;
       }
     }
-    _index = (revision: revision, titles: titles, others: others);
-    return (titles: titles, others: others);
+    final known = (titles: titles, here: here, others: others);
+    _index = (revision: revision, known: known);
+    return known;
   }
 
   String _nameOf(BaseItemDto title) => nameOfFile(title, serverId: _account.serverId);
@@ -501,7 +514,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       a.indexed.every((entry) => identical(entry.$2.json, b[entry.$1].json));
 
   Future<void> _renew() async {
-    final (:titles, :others) = _known;
+    final (:titles, here: _, :others) = _known;
     final finder = _newFinder();
     final before = {for (final id in titles.keys) id: ?_notes[id]};
     final found = {
@@ -652,8 +665,16 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   @override
-  ({MediaSourceInfo source, Uri uri})? findFile(String itemId) {
-    final title = _known.titles[itemId];
+  ({MediaSourceInfo source, Uri uri})? findFile(String itemId, {String? version, int? audioIndex}) {
+    bool isHeard(MediaSourceInfo file) => switch (TitleCopy.of(file)) {
+      final TitleCopy copy when audioIndex != null => copy.audioIndex == audioIndex,
+      _ => true,
+    };
+    // The one that somebody wanted last goes first, as in what is known of the title.
+    final titles = [
+      ...?_known.here[itemId]?.reversed.where((title) => version == null || title.mediaSources.first.id == version),
+    ];
+    final title = titles.where((title) => isHeard(title.mediaSources.first)).firstOrNull ?? titles.firstOrNull;
     final uri = title == null ? null : _downloads.locate(_nameOf(title));
     return uri == null ? null : (source: title!.mediaSources.first, uri: uri);
   }
