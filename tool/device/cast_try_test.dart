@@ -26,6 +26,9 @@ const _unseen = {'PlaybackPositionTicks': 0, 'Played': false};
 const _google = 'CC1AD845';
 const _jellyfin = 'F007D354';
 
+/// The servers are at 127.0.0.1, where nobody finds them who takes the address of the device for the one of this PC.
+final _address = InternetAddress('127.0.0.2');
+
 /// Films run this much faster than their time.
 const _speed = 10;
 const _pace = Pace(
@@ -103,6 +106,7 @@ void main() {
         .writeAsStringSync(jsonEncode({'url': server.address, 'username': 'someone', 'password': 'something'}));
     newPage = () => PretendedJellyfinPage(speed: _speed);
     device = await PretendedDevice.start(
+      address: _address,
       pages: {
         _google: () => PretendedGooglePage(speed: _speed),
         _jellyfin: () => newPage(),
@@ -113,7 +117,7 @@ void main() {
   });
 
   Walk newWalk({List<String> only = const ['films'], AndroidTv? android, Pace pace = _pace}) => Walk(
-    address: InternetAddress.loopbackIPv4,
+    address: _address,
     port: device.port,
     folder: Directory('${scratch.path}/found'),
     servers: [scratch.path],
@@ -233,7 +237,7 @@ void main() {
 
     expect(await walk.run(), isFalse);
 
-    expect(readTable(), contains('Nobody answers at 127.0.0.1'));
+    expect(readTable(), contains('Nobody answers at 127.0.0.2'));
   });
 
   test('ends when it is told to, and still leaves everything as it was', () async {
@@ -268,7 +272,7 @@ void main() {
 
   test('ends as a command too, when somebody presses Ctrl-C', () async {
     final command = await Process.start(Platform.resolvedExecutable, [
-      ...['../../tool/device/cast_try.dart', '127.0.0.1', '${scratch.path}/found', scratch.path],
+      ...['../../tool/device/cast_try.dart', _address.address, '${scratch.path}/found', scratch.path],
       ...['--only', 'films', '--port', '${device.port}'],
     ]);
     addTearDown(() => command.kill(ProcessSignal.sigkill));
@@ -283,7 +287,7 @@ void main() {
 
   group('somebody uses the device', () {
     test('already, so nothing is changed', () async {
-      final line = await openCastLine(InternetAddress.loopbackIPv4, port: device.port);
+      final line = await openCastLine(_address, port: device.port);
       addTearDown(line.cut);
       await CastDevice(line).launch(_google);
       device.asked.clear();
@@ -340,7 +344,7 @@ void main() {
     setUp(() {
       final script = File('${scratch.path}/android.sh')..writeAsStringSync(_android);
       Process.runSync('chmod', ['+x', script.path]);
-      android = AndroidTv('127.0.0.1', script.path);
+      android = AndroidTv(_address.address, script.path);
       show('the.home');
     });
 
@@ -357,9 +361,9 @@ void main() {
       }
       expect(rows.last[2], contains('in front: our.app, then our.app, afterwards our.app'));
       final asked = File('${scratch.path}/told').readAsLinesSync();
-      expect(asked.first, '127.0.0.1 connect');
-      expect(asked, contains('127.0.0.1 stop'));
-      expect(asked.last, '127.0.0.1 key sleep');
+      expect(asked.first, '127.0.0.2 connect');
+      expect(asked, contains('127.0.0.2 stop'));
+      expect(asked.last, '127.0.0.2 key sleep');
     });
 
     test('leaves a TV alone that shows something', () async {

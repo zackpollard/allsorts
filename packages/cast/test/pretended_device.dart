@@ -50,6 +50,7 @@ class PretendedDevice {
   }
 
   static Future<PretendedDevice> start({
+    InternetAddress? address,
     int port = 0,
     Map<String, PretendedPage Function()> pages = const {},
     Duration patience = const Duration(seconds: 10),
@@ -57,7 +58,7 @@ class PretendedDevice {
     final context = SecurityContext()
       ..useCertificateChainBytes(utf8.encode(_certificate))
       ..usePrivateKeyBytes(utf8.encode(_key));
-    final server = await SecureServerSocket.bind(InternetAddress.loopbackIPv4, port, context);
+    final server = await SecureServerSocket.bind(address ?? InternetAddress.loopbackIPv4, port, context);
     return PretendedDevice._(server, pages, patience);
   }
 

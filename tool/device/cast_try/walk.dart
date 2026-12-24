@@ -112,16 +112,19 @@ class Walk {
     tell(line);
   }
 
-  /// What the device calls this PC.
+  /// What the device calls this PC. A socket does not say: its address is that of the other side.
   Future<InternetAddress> _findUs() async {
     try {
-      final probe = await Socket.connect(address, port, timeout: openLimit);
-      final here = probe.address;
-      probe.destroy();
-      return here;
+      (await Socket.connect(address, port, timeout: openLimit)).destroy();
     } on SocketException catch (error) {
       throw Stopped('Nobody answers at ${address.address}: ${error.message}');
     }
+
+    final route = await Process.run('ip', ['-json', 'route', 'get', address.address]);
+    return switch (route.exitCode == 0 ? jsonDecode('${route.stdout}') : null) {
+      [{'prefsrc': final String here}] => InternetAddress(here),
+      _ => throw Stopped('No address of this PC that ${address.address} can reach: ${route.stdout}${route.stderr}'),
+    };
   }
 
   /// One line of the table. Whatever goes wrong in it, the next one is tried all the same.
