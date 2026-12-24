@@ -18,9 +18,12 @@ import 'live_graphs.dart';
 
 /// What is played and what the server does to it, for people who want to know why.
 class PlaybackInfo extends StatefulWidget {
-  const PlaybackInfo({super.key, required this.playback});
+  const PlaybackInfo({super.key, required this.playback, required this.hasControls});
 
   final Playback playback;
+
+  /// Whether the controls are in sight.
+  final bool hasControls;
 
   @override
   State<PlaybackInfo> createState() => _PlaybackInfoState();
@@ -35,8 +38,12 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   static const _graphsWidth = 344.0;
   static const _graphLabelWidth = 84.0;
 
-  /// Above the controls of a low window it is drawn smaller, down to this.
+  /// Above the controls of a low window it is drawn smaller, down to this. Where not even that much is free, it takes the
+  /// whole height once the controls are gone, because nobody could read it otherwise.
   static const _leastHeight = 160.0;
+
+  /// With the graphs beside them the facts need this much, and are drawn smaller where there is less.
+  static const _leastWidth = 800.0;
   static const _space = 8.0;
 
   late final VideoExtras _extras = VideoExtras(
@@ -132,8 +139,15 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     final room = Room.of(context);
     final arrow = BackArrow.placeIn(room);
     final left = arrow.start + BackArrow.size + _space;
+    final available = screen.width - left - room.margin;
+    final height = screen.height - arrow.top - _space;
+    final aboveControls = height - LiveControls.height;
+    if (isLow && widget.hasControls && aboveControls < _leastHeight) {
+      return const SizedBox.shrink();
+    }
+
     final panel = Container(
-      width: min(isLow ? _width + _graphsWidth : _width, screen.width - left - room.margin),
+      width: isLow ? max(_leastWidth, min(_width + _graphsWidth, available)) : min(_width, available),
       padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
       decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
       child: isLow
@@ -154,7 +168,8 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
         child: isLow
             ? ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: max(_leastHeight, screen.height - LiveControls.height - arrow.top - _space),
+                  maxWidth: available,
+                  maxHeight: aboveControls < _leastHeight ? height : aboveControls,
                 ),
                 child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: panel),
               )

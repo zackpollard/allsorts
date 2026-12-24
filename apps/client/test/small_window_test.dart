@@ -173,67 +173,80 @@ void main() {
     });
   });
 
-  testWidgets('what is played stands clear of the controls over a channel, and of the way back', (tester) async {
-    // As much as there can be to say.
-    const source = {
-      'Id': 'source1',
-      'LiveStreamId': 'tuner1',
-      'IsInfiniteStream': true,
-      'TranscodingUrl': '/videos/c1/master.m3u8',
-      'Container': 'ts',
-      'Bitrate': 30384000,
-      'MediaStreams': [
-        {'Type': 'Video', 'Index': 0, 'Codec': 'hevc', 'Width': 3840, 'Height': 2160, 'VideoRangeType': 'HLG'},
-        {'Type': 'Audio', 'Index': 1, 'Codec': 'ac3', 'ChannelLayout': '5.1', 'SampleRate': 48000, 'BitRate': 384000},
-      ],
-    };
-    final server = LiveTvServer(
+  for (final window in _windows.take(2)) {
+    final hasRoom = window != _windows.first;
+    testWidgets('what is played ${hasRoom ? 'stands clear of' : 'waits for'} the controls over a channel at $window', (
       tester,
-      answers: const {
-        'POST /Items/c1/PlaybackInfo': {
-          'PlaySessionId': 'p',
-          'MediaSources': [source],
-        },
-        'GET /Sessions': [
-          {
-            'DeviceId': 'test',
-            'TranscodingInfo': {
-              'IsVideoDirect': false,
-              'IsAudioDirect': false,
-              'VideoCodec': 'h264',
-              'AudioCodec': 'aac',
-              'Width': 1920,
-              'Height': 1080,
-              'Bitrate': 8000000,
-              'TranscodeReasons': ['VideoRangeTypeNotSupported', 'AudioChannelsNotSupported', 'DirectPlayError'],
-            },
-          },
+    ) async {
+      // As much as there can be to say.
+      const source = {
+        'Id': 'source1',
+        'LiveStreamId': 'tuner1',
+        'IsInfiniteStream': true,
+        'TranscodingUrl': '/videos/c1/master.m3u8',
+        'Container': 'ts',
+        'Bitrate': 30384000,
+        'MediaStreams': [
+          {'Type': 'Video', 'Index': 0, 'Codec': 'hevc', 'Width': 3840, 'Height': 2160, 'VideoRangeType': 'HLG'},
+          {'Type': 'Audio', 'Index': 1, 'Codec': 'ac3', 'ChannelLayout': '5.1', 'SampleRate': 48000, 'BitRate': 384000},
         ],
-      },
-    );
-    final ctx = server.context..platform.relay = FakeRelay();
-    await server.open(window: _windows[1]);
-    final mouse = TestMouse(ctx);
-    await ctx.press([select]);
-    await mouse.pointAt(find.byIcon(AppIcons.more));
-    await mouse.press();
-    await ctx.choose('Playback information');
-    ctx.platform.player.sessions.last
-      ..shown = (range: VideoRangeType.sdr, isConverted: true)
-      ..work = (decoder: PictureDecoder.graphicsChip, name: 'vaapi', dropped: 3, screenRate: 60)
-      ..arrival = const Arrival(received: 1000000, buffered: Duration(seconds: 8));
-    await ctx.settle(infoRefresh);
-    await mouse.moveTo(const Offset(400, 300));
+      };
+      final server = LiveTvServer(
+        tester,
+        answers: const {
+          'POST /Items/c1/PlaybackInfo': {
+            'PlaySessionId': 'p',
+            'MediaSources': [source],
+          },
+          'GET /Sessions': [
+            {
+              'DeviceId': 'test',
+              'TranscodingInfo': {
+                'IsVideoDirect': false,
+                'IsAudioDirect': false,
+                'VideoCodec': 'h264',
+                'AudioCodec': 'aac',
+                'Width': 1920,
+                'Height': 1080,
+                'Bitrate': 8000000,
+                'TranscodeReasons': ['VideoRangeTypeNotSupported', 'AudioChannelsNotSupported', 'DirectPlayError'],
+              },
+            },
+          ],
+        },
+      );
+      final ctx = server.context..platform.relay = FakeRelay();
+      await server.open(window: window);
+      final mouse = TestMouse(ctx);
+      await ctx.press([select]);
+      await mouse.pointAt(find.byIcon(AppIcons.more));
+      await mouse.press();
+      await ctx.choose('Playback information');
+      ctx.platform.player.sessions.last
+        ..shown = (range: VideoRangeType.sdr, isConverted: true)
+        ..work = (decoder: PictureDecoder.graphicsChip, name: 'vaapi', dropped: 3, screenRate: 60)
+        ..arrival = const Arrival(received: 1000000, buffered: Duration(seconds: 8));
+      await ctx.settle(infoRefresh);
+      await mouse.moveTo(const Offset(400, 300));
 
-    Rect boxOf(Finder what) => tester.getRect(what);
-    final info = boxOf(find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(DecoratedBox)).first);
-    expect(find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(LiveGraph)), findsNWidgets(3));
-    expect(find.text('On screen'), findsOneWidget);
-    expect(info.overlaps(boxOf(find.byType(BackArrow))), isFalse);
-    expect(info.bottom, lessThan(boxOf(find.text('1   Channel 1')).top));
-    expect(info.right, lessThan(_windows[1].width));
-    await ctx.finish();
-  });
+      Rect boxOf(Finder what) => tester.getRect(what);
+      final box = find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(DecoratedBox));
+      if (hasRoom) {
+        expect(boxOf(box.first).overlaps(boxOf(find.byType(BackArrow))), isFalse);
+        expect(boxOf(box.first).bottom, lessThan(boxOf(find.text('1   Channel 1')).top));
+      } else {
+        expect(box, findsNothing);
+      }
+
+      await ctx.settle(const Duration(seconds: 10));
+      expect(find.byType(BackArrow), findsNothing);
+      expect(find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(LiveGraph)), findsNWidgets(3));
+      expect(Rect.fromLTWH(0, 0, window.width, window.height).expandToInclude(boxOf(box.first)).size, window);
+      final word = find.descendant(of: box, matching: find.byType(Text)).first;
+      expect(boxOf(word).height, greaterThan(9), reason: 'Smaller than this, nobody can read it');
+      await ctx.finish();
+    });
+  }
 
   for (final (window, isClear) in [(_windows[1], true), (const Size(1280, 720), false)]) {
     testWidgets('a long subtitle ${isClear ? 'makes way for' : 'stays beside'} the button to skip at $window', (

@@ -543,7 +543,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               if (_mouse != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
               if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
               if (_hasInfo && _isReady && !_isCovered)
-                PlaybackInfo(playback: _playback)
+                PlaybackInfo(playback: _playback, hasControls: _hasControls)
               else
                 GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
               if (_isCovered) const ColoredBox(color: Palette.scrim),
