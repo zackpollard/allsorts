@@ -1,6 +1,10 @@
 import 'dart:math';
 
+import '../../constants.dart';
 import 'mp4_fragment.dart';
+
+/// When a sample is decoded, how much later it is shown, and how many bytes it has.
+typedef KnownSample = ({int time, int shift, int size});
 
 /// Everything of one track that is in a file, one after the other.
 class TrackSamples {
@@ -22,8 +26,9 @@ class TrackSamples {
 
   int unitsOf(Duration time) => time.inMicroseconds * track.timescale ~/ Duration.microsecondsPerSecond;
 
-  /// Puts [run] behind the others. The last of them lasts until then.
+  /// Puts [run] behind the others, and in the place of those that are there from then on. The last of them lasts until then.
   void add(SampleRun run) {
+    _endAt(run.start - run.durations.first ~/ 2);
     if (runs.lastOrNull?.durations case final durations?) {
       durations.last = max(0, durations.last + run.start - _end);
     }
@@ -31,9 +36,32 @@ class TrackSamples {
     _end = run.end;
   }
 
+  /// Leaves out what begins after [time].
+  void _endAt(int time) {
+    while (runs.isNotEmpty && runs.last.timeOf(runs.last.length - 1) > time) {
+      final last = runs.removeLast();
+      final count = [for (var i = 0; i < last.length; i++) last.timeOf(i)].where((begin) => begin <= time).length;
+      if (count > 0) {
+        runs.add(last.until(count));
+      }
+      _end = runs.lastOrNull?.end ?? 0;
+    }
+  }
+
+  /// Whether [run] can take the place of all that is there from then on: no picture stays that is made from one that goes.
+  bool canEndBefore(SampleRun run) {
+    final half = run.durations.first ~/ 2;
+    final shownFrom = [for (var i = 0; i < run.length; i++) run.timeOf(i) + run.shifts[i]].reduce(min);
+    return between(run.start - unitsOf(pictureOverlap), _end).every((sample) {
+      final isGone = sample.time > run.start - half;
+      final isShownLater = sample.time + sample.shift > shownFrom - half;
+      return isGone == isShownLater;
+    });
+  }
+
   /// Those that begin at [from] or later, and at [to] at the latest.
-  List<({int time, int size})> between(int from, int to) {
-    final found = <({int time, int size})>[];
+  List<KnownSample> between(int from, int to) {
+    final found = <KnownSample>[];
     for (final (index, run) in runs.indexed) {
       final next = index + 1 < runs.length ? runs[index + 1].start : _end;
       if (next <= from || run.start > to) {
@@ -43,7 +71,7 @@ class TrackSamples {
       var time = run.start;
       for (var i = 0; i < run.length; i++) {
         if (time >= from && time <= to) {
-          found.add((time: time, size: run.sizes[i]));
+          found.add((time: time, shift: run.shifts[i], size: run.sizes[i]));
         }
         time += run.durations[i];
       }

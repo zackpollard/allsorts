@@ -22,6 +22,9 @@ enum PieceUse {
 /// of time is not quite true: the first pictures follow each other too fast, the sound sets in more than half a second
 /// late, and with some files everything is a picture later than before. So a piece that is there already has to come
 /// first, and its pictures are recognised by how many bytes each has.
+///
+/// Pictures that the server converts are others each time, and so are the places where it begins a group of them. Such a
+/// group has to be there from its first picture on, so it takes the place of what is there from then on.
 class PieceJoiner {
   PieceJoiner(List<Mp4Track> tracks) : tracks = [for (final track in tracks) TrackSamples(track)];
 
@@ -32,6 +35,9 @@ class PieceJoiner {
 
   /// The tracks that went on here since then.
   final _joined = <int>{};
+
+  /// Whether the pictures are not those from before the break.
+  bool _isRemade = false;
 
   /// Of the last piece that was looked at.
   int? _sequence;
@@ -85,7 +91,7 @@ class PieceJoiner {
       }
 
       _shifts[run.trackId] = shift;
-      placed.add(_cut(run, shift));
+      placed.add(_fit(run, shift));
     }
     final lead = _lead;
     if (!_shifts.containsKey(lead.track.id)) {
@@ -113,8 +119,36 @@ class PieceJoiner {
 
     final isVideo = samples.track.isVideo;
     final overlap = samples.end - run.start;
-    return (isVideo ? _recognise(run, samples) : null) ??
-        (overlap >= samples.unitsOf(isVideo ? pictureOverlap : soundOverlap) ? 0 : null);
+    final known = isVideo ? _recognise(run, samples) : null;
+    if (isVideo) {
+      _isRemade = known == null;
+    }
+    return known ?? (overlap >= samples.unitsOf(isVideo ? pictureOverlap : soundOverlap) ? 0 : null);
+  }
+
+  /// What of [run] goes behind what is here already.
+  SampleRun _fit(SampleRun run, int shift) {
+    final rest = _cut(run, shift);
+    final isVideo = _samplesOf(run).track.isVideo;
+    if (!isVideo || !_isRemade || _joined.contains(run.trackId) || !(rest.isEmpty || _isTorn(rest))) {
+      return rest;
+    }
+
+    return _findSeam(run.from(0, start: run.start + shift)) ?? rest;
+  }
+
+  /// The first group of pictures in [run] that can take the place of what is there from then on.
+  SampleRun? _findSeam(SampleRun run) {
+    final samples = _samplesOf(run);
+    for (var i = 0; i < run.length; i++) {
+      if (run.keys[i] == 1) {
+        final group = run.from(i, start: run.timeOf(i));
+        if (samples.canEndBefore(group)) {
+          return group;
+        }
+      }
+    }
+    return null;
   }
 
   /// Compares how many bytes each picture has. Those that were converted anew do not have the same.
@@ -138,7 +172,7 @@ class PieceJoiner {
     return best;
   }
 
-  static bool _isAlike(SampleRun run, List<({int time, int size})> known, int from, int count) {
+  static bool _isAlike(SampleRun run, List<KnownSample> known, int from, int count) {
     for (var i = 0; i < count; i++) {
       if (run.sizes[i] != known[from + i].size) {
         return false;

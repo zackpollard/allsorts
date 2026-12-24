@@ -14,9 +14,12 @@ const _audio = 2;
 /// and what its bytes add up to.
 typedef Sample = ({int time, int shift, bool isKey, int digest});
 
+typedef _Run = ({int track, int start, List<int> fields, List<int> bytes});
+
 /// A film in pieces of three seconds, with 25 pictures and 50 bits of sound in a second.
 class FakeFilm {
-  FakeFilm({this.pieceCount = 6, this.codec = 'hvc1', this.lead = 0, this.lostShift, int seed = 1}) : _seed = seed;
+  FakeFilm({this.pieceCount = 6, this.codec = 'hvc1', this.lead = 0, this.lostShift, this.findEarly, int seed = 1})
+    : _seed = seed;
 
   final int pieceCount;
   final String codec;
@@ -26,6 +29,10 @@ class FakeFilm {
 
   /// What the server says of when the first picture of each piece is shown, when it has lost that.
   final int? lostShift;
+
+  /// Of a picture that is converted: how much earlier than it was asked for the server begins, by the piece. Its pictures
+  /// are others each time, and so are the places where its pieces begin.
+  final int Function(int from)? findEarly;
   final int _seed;
 
   static const pieceLength = 3000;
@@ -39,8 +46,8 @@ class FakeFilm {
 
   int _lengthOf(int track) => track == _video ? _pictureLength : _bitLength;
 
-  Uint8List _bytesOf(int track, int index) {
-    final random = Random(_seed * 1000003 + track * 100003 + index);
+  Uint8List _bytesOf(int track, int index, {int from = 0}) {
+    final random = Random(_seed * 1000003 + track * 100003 + index + from * 10007);
     return Uint8List.fromList([
       for (var left = 6 + random.nextInt(track == _video ? 60 : 4); left > 0; left--) random.nextInt(256),
     ]);
@@ -50,6 +57,20 @@ class FakeFilm {
 
   /// Each third picture is shown after the two that come behind it, which are made from it.
   int _shiftOf(int track, int index) => track == _video && index % 3 == 0 ? 3 * _pictureLength : 0;
+
+  /// The pictures of a converted film when the server began at [from].
+  List<Sample> remadeFrom(int from) {
+    final start = from * pieceLength - (from == 0 ? 0 : findEarly!(from));
+    return [
+      for (var time = start; time < length; time += _pictureLength)
+        (
+          time: time,
+          shift: _shiftOf(_video, (time - start) ~/ _pictureLength),
+          isKey: _isKey(_video, (time - start) ~/ _pictureLength),
+          digest: Object.hashAll(_bytesOf(_video, time ~/ _pictureLength, from: from)),
+        ),
+    ];
+  }
 
   /// All of [track], as a player should find it in the file.
   List<Sample> samplesOf(int track) => [
@@ -125,9 +146,13 @@ class FakeFilm {
     final isFirst = index == from;
     final isLate = isFirst && index > 0;
     final start = index * pieceLength;
+    final end = min(length, start + pieceLength);
     final runs = [
-      for (final track in [_video, _audio])
-        _runOf(track, start, min(length, start + pieceLength), lateBy: isLate ? 660 : 0, squashed: isLate ? 4 : 0),
+      if (from > 0 && findEarly != null)
+        _remadeRun(index, from)
+      else
+        _runOf(_video, start, end, lateBy: 0, squashed: isLate ? 4 : 0),
+      _runOf(_audio, start, end, lateBy: isLate ? 660 : 0, squashed: 0),
     ];
     final data = runs.expand((run) => run.bytes).toList();
     Uint8List write(int dataStart) => writeBox('moof', (moof) {
@@ -158,14 +183,23 @@ class FakeFilm {
     ]);
   }
 
-  ({int track, int start, List<int> fields, List<int> bytes}) _runOf(
-    int track,
-    int start,
-    int end, {
-    required int lateBy,
-    required int squashed,
-  }) {
-    const needsOthers = 0x10000;
+  _Run _remadeRun(int index, int from) {
+    final start = index * pieceLength - findEarly!(from);
+    final end = index == pieceCount - 1 ? length : start + pieceLength;
+    final samples = remadeFrom(from).where((sample) => sample.time >= start && sample.time < end);
+    final fields = <int>[];
+    final bytes = <int>[];
+    for (final sample in samples) {
+      final own = _bytesOf(_video, sample.time ~/ _pictureLength, from: from);
+      fields.addAll([_pictureLength, own.length, sample.isKey ? 0 : _needsOthers, sample.shift]);
+      bytes.addAll(own);
+    }
+    return (track: _video, start: start + lead, fields: fields, bytes: bytes);
+  }
+
+  static const _needsOthers = 0x10000;
+
+  _Run _runOf(int track, int start, int end, {required int lateBy, required int squashed}) {
     final from = track == _audio ? start + lateBy : start;
     final fields = <int>[];
     final bytes = <int>[];
@@ -175,7 +209,7 @@ class FakeFilm {
       final place = index - from ~/ _lengthOf(track);
       final length = track == _audio || place >= squashed ? _lengthOf(track) : 1;
       final lost = track == _video && place == 0 && start > 0 ? lostShift : null;
-      fields.addAll([length, sample.length, _isKey(track, index) ? 0 : needsOthers, lost ?? _shiftOf(track, index)]);
+      fields.addAll([length, sample.length, _isKey(track, index) ? 0 : _needsOthers, lost ?? _shiftOf(track, index)]);
       bytes.addAll(sample);
     }
     final missing = track == _video ? lead + squashed * (_pictureLength - 1) : 0;

@@ -127,6 +127,17 @@ class SampleRun {
   /// When the one at [index] is decoded.
   int timeOf(int index) => durations.take(index).fold(start, (sum, duration) => sum + duration);
 
+  /// Those before the one at [end].
+  SampleRun until(int end) => SampleRun(
+    trackId: trackId,
+    start: start,
+    offset: offset,
+    sizes: Uint32List.sublistView(sizes, 0, end),
+    durations: Uint32List.sublistView(durations, 0, end),
+    shifts: Int32List.sublistView(shifts, 0, end),
+    keys: Uint8List.sublistView(keys, 0, end),
+  );
+
   /// Those from [first] on, which begin at another time and may lie somewhere else.
   SampleRun from(int first, {required int start, int moved = 0}) => SampleRun(
     trackId: trackId,

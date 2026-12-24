@@ -141,6 +141,46 @@ void main() {
       expectFilm();
     });
 
+    group('a picture that is converted anew', () {
+      /// That it goes over from one conversion to another between two groups of pictures, at [seam] milliseconds.
+      void expectSeam(int seam, {required int from}) {
+        final tracks = readSamples(folder.files['film']!);
+        final before = film.remadeFrom(0).where((sample) => sample.time < seam);
+        final after = film.remadeFrom(from).where((sample) => sample.time >= seam);
+        expect(after.first.isKey, isTrue);
+        expect(tracks, {
+          1: [...before, ...after],
+          2: film.samplesOf(2),
+        });
+      }
+
+      test('takes the place of what there was from its first group on', () async {
+        film = FakeFilm(findEarly: (from) => 240);
+        await goOn(await make(3), from: 2);
+        expectSeam(2 * 3000 - 240, from: 2);
+      });
+
+      test('does so in the next group when it would take away what others are made from', () async {
+        // Its first group begins in the middle of three pictures that belong together, and is the only one that does.
+        film = FakeFilm(findEarly: (from) => 280);
+        final sut = await make(3);
+        expect(await put(sut, film.pieceAt(2, from: 2), isSought: true), PieceUse.known);
+        expect(await put(sut, film.pieceAt(3, from: 2), isSought: true), PieceUse.apart);
+        await goOn(sut, from: 0);
+        expectSeam(3 * 3000, from: 0);
+      });
+
+      test('is the same one after the app was ended', () async {
+        film = FakeFilm(findEarly: (from) => 240);
+        final sut = await make(3);
+        expect(await put(sut, film.pieceAt(2, from: 2), isSought: true), PieceUse.next);
+        final again = (await PieceFile.recall(folder, 'film'))!;
+        expect(again.endsAt, sut.endsAt);
+        await goOn(again, from: 1);
+        expectSeam(1 * 3000 - 240, from: 1);
+      });
+    });
+
     test('it goes on wherever the app was ended', () async {
       await make(3);
       final whole = folder.files['film']!;
@@ -191,7 +231,8 @@ void main() {
       final sut = await make(3);
       final other = FakeFilm(seed: 2);
       expect(await put(sut, other.pieceAt(2, from: 0)), PieceUse.apart);
-      expect(await put(sut, other.pieceAt(2, from: 1), isSought: true), PieceUse.known);
+      expect(await put(sut, other.pieceAt(2, from: 1), isSought: true), PieceUse.next);
+      expect(sut.endsAt, const Duration(seconds: 9));
       expect(await put(sut, other.pieceAt(3, from: 1), isSought: true), PieceUse.next);
       expect(sut.endsAt, const Duration(seconds: 12));
     });
