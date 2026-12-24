@@ -1,0 +1,68 @@
+Drawing into a window of someone else (--d3d11-output-mode=composition), mpv does not know which display that is on, and
+takes every one for HDR. With this, --wid names the window, and mpv follows its display as it does for a window of its own.
+It also tells whoever watches display-swapchain that there is another one.
+--- a/player/command.c
++++ b/player/command.c
+@@ -4948,7 +4948,7 @@
+       "video-format", "video-codec", "video-bitrate", "dwidth", "dheight",
+       "width", "height", "container-fps", "aspect", "aspect-name", "vo-configured", "current-vo",
+       "video-dec-params", "osd-dimensions", "hwdec", "hwdec-current", "hwdec-interop",
+-      "window-id", "track-list", "current-tracks"),
++      "window-id", "display-swapchain", "track-list", "current-tracks"),
+     E(MPV_EVENT_AUDIO_RECONFIG, "audio-format", "audio-codec", "audio-bitrate",
+       "samplerate", "channels", "audio", "volume", "volume-gain", "mute",
+       "current-ao", "audio-codec-name", "audio-params", "track-list", "current-tracks",
+--- a/video/out/d3d11/context.c
++++ b/video/out/d3d11/context.c
+@@ -181,12 +181,22 @@
+     return resize(ctx);
+ }
+ 
++// The window that is on the display: with composition the one named by --wid, in
++// which someone else shows the swapchain.
++static HWND display_window(struct ra_swapchain *sw)
++{
++    return sw->ctx->opts.composition ? (HWND)(intptr_t)sw->ctx->vo->opts->WinID
++                                     : vo_w32_hwnd(sw->ctx->vo);
++}
++
+ static int d3d11_color_depth(struct ra_swapchain *sw)
+ {
+     struct priv *p = sw->priv;
+ 
+     DXGI_OUTPUT_DESC1 desc1;
+-    if (!mp_dxgi_output_desc_from_swapchain(&p->dxgi_ctx, p->swapchain, &desc1))
++    if (!(sw->ctx->opts.composition
++            ? mp_dxgi_output_desc_from_hwnd(&p->dxgi_ctx, display_window(sw), &desc1)
++            : mp_dxgi_output_desc_from_swapchain(&p->dxgi_ctx, p->swapchain, &desc1)))
+         desc1.BitsPerColor = 0;
+ 
+     DXGI_SWAP_CHAIN_DESC desc;
+@@ -211,13 +221,10 @@
+ 
+ static struct pl_color_space d3d11_target_color_space(struct ra_swapchain *sw)
+ {
+-    if (sw->ctx->opts.composition)
+-        return (struct pl_color_space){0};
+-
+     struct priv *p = sw->priv;
+ 
+     DXGI_OUTPUT_DESC1 desc;
+-    if (mp_dxgi_output_desc_from_hwnd(&p->dxgi_ctx, vo_w32_hwnd(sw->ctx->vo), &desc))
++    if (mp_dxgi_output_desc_from_hwnd(&p->dxgi_ctx, display_window(sw), &desc))
+         return mp_dxgi_desc_to_color_space(&desc);
+ 
+     return (struct pl_color_space){0};
+@@ -225,11 +232,8 @@
+ 
+ static float d3d11_target_ref_luma(struct ra_swapchain *sw)
+ {
+-    if (sw->ctx->opts.composition)
+-        return 0;
+-
+     struct priv *p = sw->priv;
+-    return mp_dxgi_sdr_white_level_from_hwnd(&p->dxgi_ctx, vo_w32_hwnd(sw->ctx->vo));
++    return mp_dxgi_sdr_white_level_from_hwnd(&p->dxgi_ctx, display_window(sw));
+ }
+ 
+ static bool d3d11_start_frame(struct ra_swapchain *sw, struct ra_fbo *out_fbo)

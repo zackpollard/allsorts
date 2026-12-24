@@ -26,7 +26,7 @@ bundle=$(echo "$root"/apps/client/build/linux/*/release/bundle)
 cp -r "$root/.toolchain/player/lib" "$bundle/"
 cp -r "$root/.toolchain/player/licences" "$bundle/share/"
 # The LGPL asks to say what was changed, and to hand out the scripts that built it.
-cp "$root"/tool/toolchain/player{.sh,_mpv.patch} "$bundle/share/licences/"
+cp "$root"/tool/toolchain/player{.sh,_parts.sh,_mpv.patch} "$bundle/share/licences/"
 
 version=$(sed -nE 's/^version: ([^+ ]+).*/\1/p' "$root/apps/client/pubspec.yaml")
 folder=$root/apps/client/build/linux

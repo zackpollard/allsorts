@@ -1,0 +1,14 @@
+# What the player of the app for Windows has besides the files in tool/toolchain/player_sources.txt. Built from both by
+# tool/toolchain/windows_player.sh, which says how. The compiler is only needed to build it.
+# name version sha256 address
+zlib 1.4 4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz
+freetype 2.15.0 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5 https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz
+fribidi 1.0.18 1de5e8073d035388b71d0b2d452b1da1f8caeea8a7702997b401fe1b6250727f https://github.com/fribidi/fribidi/releases/download/v1.0.18/fribidi-1.0.18.tar.xz
+harfbuzz 15.2.0 e2ec49090744383cdbe7df808c1cedaafba06a97be8dc4211fe546ba585f12cb https://github.com/harfbuzz/harfbuzz/releases/download/15.2.0/harfbuzz-15.2.0.tar.xz
+spirv-cross 1.4.370.0 b18cbcbc564ba21853e2d77956de949157cf70cf50928a7f97a5287e70494093 https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
+shaderc 2026.5 3fc77a44b18ab866009575675fb0cfd0c2953677d78d78e99b787f898c8b0d4b https://github.com/google/shaderc/archive/refs/tags/v2026.5.tar.gz
+glslang d1af4663be4a 74806a9792383a064bff66be49fa205aaef241a13b4fb517ccb3a41b0a089413 https://github.com/KhronosGroup/glslang/archive/d1af4663be4afac702c852479b233a93272165b9.tar.gz
+spirv-headers fb1379425b16 392a1bdee677e72186fa1bebca50231bc66a3c266ea3288a8aec5f2ff61e0074 https://github.com/KhronosGroup/SPIRV-Headers/archive/fb1379425b16e58dcbdda7be0f8604a7f5cdce78.tar.gz
+spirv-tools bae21b0eccf2 a8dc95612d2d8f75b3b5a71030043f3bfb72e5038c446d6ca49a997b50482521 https://github.com/KhronosGroup/SPIRV-Tools/archive/bae21b0eccf2959ae63addd37723403a30eb1070.tar.gz
+vulkan-headers 1.4.370.0 e5c30210ffe513138552c12f5e3cc98224c9982df6ed93a4b7c76e7a8524ac1e https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.370.0.tar.gz
+llvm-mingw 20261215 7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz

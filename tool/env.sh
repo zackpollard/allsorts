@@ -15,6 +15,7 @@ flutter=$OFFICIAL_FLUTTER_ROOT/bin/flutter
 tizen_image=${TIZEN_IMAGE:-tizen-build}
 linux_image=${LINUX_IMAGE:-allsorts-linux-build}
 player_image=${PLAYER_IMAGE:-allsorts-linux-build-player}
+windows_player_image=${WINDOWS_PLAYER_IMAGE:-allsorts-windows-build-player}
 android_image=${ANDROID_IMAGE:-allsorts-android-build}
 
 # Brings the code of the app, as it is right now, into a folder of its own. Every Flutter leaves notes beside the code

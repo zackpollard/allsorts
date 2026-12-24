@@ -3,6 +3,7 @@
 # had under the LGPL, and of that only what the app uses: nothing that writes video, no scripts, no window of its own.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+source "$here/player_parts.sh"
 work=$(mktemp -d)
 made=$work/made
 export PKG_CONFIG_PATH=$made/lib/pkgconfig PATH=$work/bin:$PATH CXXFLAGS=-O2
@@ -11,22 +12,7 @@ printf '__asm__(".symver %s,%s@GLIBC_2.2.5");\n' hypot hypot hypotf hypotf >"$wo
 export CFLAGS="-O2 -I/usr/include/libdrm -include $work/older.h"
 jobs=${JOBS:-$(nproc)}
 
-# Everything the app asks a server for, in lib/platform/shared/mpv/mpv_capabilities.dart. FFmpeg knows hundreds more, for
-# games and cameras, and each one is a way in for a file that means harm.
-files=matroska,mov,mpegts,avi,mpegps,flv,asf,ogg,wtv,rm,hls,mp3,flac,aac,wav,aiff,ape,wv,tta,ac3,eac3,dts,dtshd,truehd
-video=h264,hevc,av1,libdav1d,vp9,vp8,mpeg2video,mpeg1video,mpeg4,msmpeg4v2,msmpeg4v3,vc1,wmv3,wmv2,wmv1,h263,flv,vp6f
-video+=,theora,mjpeg,dvvideo,prores,rv40,rv30
-sound=aac,aac_latm,ac3,eac3,dca,truehd,mlp,flac,alac,opus,vorbis,mp3float,mp2float,mp1float,wmav1,wmav2,wmapro
-sound+=,wmalossless,ape,wavpack,tta,cook,pcm_s16le,pcm_s24le,pcm_s32le,pcm_s16be,pcm_s24be,pcm_f32le,pcm_u8,pcm_bluray
-sound+=,pcm_dvd,pcm_alaw,pcm_mulaw
-
-while read -r name _ sum address; do
-  [[ $name != \#* ]] || continue
-  curl -fsSL --retry 3 -o "$work/$name.tar" "$address"
-  echo "$sum  $work/$name.tar" | sha256sum -c -
-  mkdir "$work/$name"
-  tar xf "$work/$name.tar" -C "$work/$name" --strip-components 1
-done <"$here/player_sources.txt"
+fetch_sources "$here/player_sources.txt" "$work"
 mkdir "$work/bin"
 ln -s "$work/meson/meson.py" "$work/bin/meson"
 
@@ -41,12 +27,8 @@ build_meson dav1d --default-library static -Denable_tools=false -Denable_tests=f
 (cd "$work/libass" && ./configure --prefix="$made" --disable-shared --with-pic --disable-fontconfig \
   --disable-require-system-font-provider && make -j "$jobs" install)
 build_meson libplacebo -Ddemos=false -Ddovi=enabled
-(cd "$work/ffmpeg" && ./configure --prefix="$made" --enable-shared --disable-static --disable-autodetect \
-  --disable-programs --disable-doc --disable-debug --disable-avdevice --disable-encoders --disable-muxers \
-  --disable-demuxers --enable-demuxer="$files" --disable-decoders --enable-decoder="$video,$sound" \
-  --disable-filters --enable-filter=bwdif --disable-protocols --enable-protocol=file,http,https,tcp,tls \
-  --enable-gnutls --enable-libdav1d --enable-zlib --enable-libdrm --enable-vaapi --enable-ffnvcodec --enable-nvdec \
-  && make -j "$jobs" install)
+(cd "$work/ffmpeg" && ./configure --prefix="$made" "${ffmpeg_options[@]}" --enable-gnutls --enable-libdrm \
+  --enable-vaapi --enable-ffnvcodec --enable-nvdec && make -j "$jobs" install)
 patch -d "$work/mpv" -p1 <"$here/player_mpv.patch"
 build_meson mpv -Dgpl=false -Dcplayer=false -Dlibmpv=true -Dbuild-date=false -Dgl=enabled -Dplain-gl=enabled \
   -Degl=enabled -Dvaapi=enabled -Dvaapi-drm=enabled -Dcuda-hwaccel=enabled -Dcuda-interop=enabled -Dpulse=enabled \
