@@ -24,6 +24,23 @@ Install the next version the same way, over the old one, and everybody stays sig
 
 **TVs up to 2020** cannot run it, because Samsung blocks what it is made with there. A stick or box with Android TV or Fire TV, plugged into such a TV, is a way around that.
 
+## Trying it on a Fire TV or Android TV
+
+There is no download for it yet. `tool/build_android.sh` makes it. This is how a download will go. It is for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on. It has run on one TV so far, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
+
+On a Fire TV, first see whether it can have the app: open Settings, then "My Fire TV" (on a TV with Fire TV built in, "Device & Software"), then "About". "Software Version" has to say "Fire OS" and 6 or more. If it says "OS" without "Fire", the device takes apps from Amazon's shop alone.
+
+1. Install the app "Downloader" from the app store of the TV.
+2. Allow Downloader to install apps.
+   - **Fire TV:** in "About", press OK on the name of the device seven times. Go back once and open "Developer Options", then "Install unknown apps", and turn on Downloader.
+   - **Android TV and Google TV:** open Settings, "Apps", "Security & Restrictions", "Unknown sources", and turn on Downloader. On older ones "Security & Restrictions" is in "Device Preferences".
+3. Open Downloader and type `https://github.com/zackpollard/allsorts/releases/latest/download/allsorts.apk`. It fetches the newest version. Press Install.
+4. Downloader then offers to delete the file. Do that: the app stays.
+
+That address never changes, so keep it as a favourite in Downloader. For the next version, open the favourite and press Install again. It goes over the old one, and everybody stays signed in.
+
+If films do not play from a server with `https`, although the menus work: Android before 10, which is Fire OS 6 and 7, needs a server that allows TLS 1.2 and not only 1.3.
+
 ## Trying it on a Mac
 
 There is no download for it yet. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
