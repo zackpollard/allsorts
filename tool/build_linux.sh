@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the app for Linux, in a container, so that it runs from Ubuntu 22.04 and Debian 12 on, whatever this PC has.
-# Extra arguments go to the build. It lands in apps/client/build/linux as a folder that runs wherever it is put.
+# Extra arguments go to the build. It lands in apps/client/build/linux: a folder that runs wherever it is put, and the same
+# in one file, an AppImage, to hand out.
 # DEV_BRIDGE=http://127.0.0.1:8787 builds the development version: a separate app beside the real one, with settings of
 # its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one.
 set -euo pipefail
@@ -21,10 +22,16 @@ docker run --rm --user "$(id -u):$(id -g)" \
     "$flutter" pub get --enforce-lockfile
     "$flutter" build linux --no-pub --release --target lib/main_linux.dart "$@"' build "$flutter" "$@"
 rsync -a --delete "$copy/apps/client/build/linux" "$root/apps/client/build/" --include='/linux/' --include='/linux/*/' --include='/linux/*/release/' --include='/linux/*/release/bundle/***' --exclude='*'
-for bundle in "$root"/apps/client/build/linux/*/release/bundle; do
-  cp -r "$root/.toolchain/player/lib" "$bundle/"
-  cp -r "$root/.toolchain/player/licences" "$bundle/share/"
-  # The LGPL asks to say what was changed, and to hand out the scripts that built it.
-  cp "$root"/tool/toolchain/player{.sh,_mpv.patch} "$bundle/share/licences/"
-  du -sh --apparent-size "$bundle"
-done
+bundle=$(echo "$root"/apps/client/build/linux/*/release/bundle)
+cp -r "$root/.toolchain/player/lib" "$bundle/"
+cp -r "$root/.toolchain/player/licences" "$bundle/share/"
+# The LGPL asks to say what was changed, and to hand out the scripts that built it.
+cp "$root"/tool/toolchain/player{.sh,_mpv.patch} "$bundle/share/licences/"
+
+version=$(sed -nE 's/^version: ([^+ ]+).*/\1/p' "$root/apps/client/pubspec.yaml")
+folder=$root/apps/client/build/linux
+file=allsorts-$version${suffix:+-$suffix}-x86_64.AppImage
+rm -f "$folder"/*.AppImage
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/allsorts:ro" -v "$folder:/out" "$linux_image" \
+  bash /allsorts/tool/toolchain/appimage.sh "/allsorts/${bundle#"$root/"}" "$version" "/out/$file"
+du -sh --apparent-size "$bundle" "$folder/$file"

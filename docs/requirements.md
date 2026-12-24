@@ -1140,6 +1140,18 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** open the description of a film with a click, mark two paragraphs from the middle of one to the middle of the next, press Ctrl+C and paste them into another program. Press Down: the page moves. Copy the version from "About" with only the mouse. Mark something, click on a button, and see that it did what it does. Ask for the wrong address of a server, and copy what the app says about it while the cursor is still in the field.
 
+### DSK-17: one file for Linux
+
+- Allsorts for Linux is one file, an AppImage, for PCs with a 64-bit processor from Intel or AMD. It opens from any folder. Nothing is installed, and nobody needs the password of an administrator.
+- It runs on Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these. The system has to have GTK 3 and a graphics driver, as nearly every desktop does.
+- Where it cannot run it says so in plain words, on the screen and in the terminal, and which package helps: the system is too old, or lacks GTK 3 or a graphics driver. Without FUSE, which opens such files, only the terminal says something. The README says what helps then.
+- It starts as quickly as the same app in a folder, and the graphics chip decodes as it does there.
+- Programs that put such files into the menu of the desktop find its name, icon and version in it. The window belongs to that entry.
+- The next version takes the place of the file, and everybody stays signed in. Whoever removes the file and two folders, which the README names, has nothing of it left.
+- About has the licences of everything in the file, also of what opens it.
+
+**Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then again with `--appimage-extract-and-run`. Remove it as the README says, and search the home folder for `allsorts`.
+
 ## When something goes wrong
 
 ### ERR-1: never an empty screen

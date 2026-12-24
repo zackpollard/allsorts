@@ -39,6 +39,20 @@ If you would rather install nothing, take `allsorts-<version>-windows-x64.zip`, 
 
 On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store.
 
+## Trying it on Linux
+
+There is no download for it yet. `tool/build_linux.sh` makes it. This is how a download will go. It is for PCs with a 64-bit processor from Intel or AMD, and for Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these.
+
+1. Download `allsorts-<version>-x86_64.AppImage`, and put it where it can stay, such as a folder `Applications` in your home.
+2. Allow it to run: click it with the other button, choose Properties, and switch on "Executable as Program" or "Is executable". In a terminal that is `chmod +x allsorts-*.AppImage`.
+3. Open it. Nothing is installed, and nobody asks for a password.
+
+To have it in the menu of your desktop, open the file with [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever). That also finds a place for it and allows it to run.
+
+Put the next version in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/io.github.zackpollard.allsorts`, and pictures it has kept in `~/.cache/io.github.zackpollard.allsorts`. If you used Gear Lever, remove the app there first.
+
+If nothing happens when you open it, open it in a terminal: it says what is missing. "Cannot mount AppImage" means that FUSE is missing. Install the package `fuse3`, or start the app with `--appimage-extract-and-run`, which takes a little longer each time.
+
 ## When something is wrong
 
 Settings, About Allsorts, Send a report puts what the app did on your own Jellyfin server, without passwords or addresses. Attach that file to an [issue](https://github.com/zackpollard/allsorts/issues) and say which device you have and what happened. The app itself sends nothing to anyone but the servers you sign in to.
@@ -57,7 +71,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Check everything | `tool/check.sh` |
 | Build the app for Samsung TVs | `tool/build_tizen.sh` |
 | Build the packages for a release | `tool/release.sh` |
-| Build the app for Linux, with a player of its own | `tool/build_linux.sh` |
+| Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV, which cannot play anything yet | `tool/build_android.sh` |
 | Build the app for a Mac, on one with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Build the app for Windows, on one with Microsoft's Build Tools | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
