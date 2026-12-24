@@ -15,7 +15,6 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
-import '../input/tab_keys.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'screen_corner.dart';
@@ -247,39 +246,37 @@ class _SearchViewState extends State<SearchView> {
     ),
   );
 
-  Widget _belowField() => TabKeys(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
-          child: Row(
-            spacing: 18,
-            children: [
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _widestField),
-                  child: DeskField(
-                    controller: _text,
-                    label: t('search'),
-                    hint: t('search'),
-                    focusNode: widget.focusNode,
-                    onChanged: _onChanged,
-                    onDone: () => unawaited(_findNow()),
-                  ),
+  Widget _belowField() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+        child: Row(
+          spacing: 18,
+          children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _widestField),
+                child: DeskField(
+                  controller: _text,
+                  label: t('search'),
+                  hint: t('search'),
+                  focusNode: widget.focusNode,
+                  onChanged: _onChanged,
+                  onDone: () => unawaited(_findNow()),
                 ),
               ),
-              if (widget.library case final BaseItemDto library) ...[
-                Flexible(child: _placeChoice(library)),
-                const CornerSpace.beside(),
-              ],
+            ),
+            if (widget.library case final BaseItemDto library) ...[
+              Flexible(child: _placeChoice(library)),
+              const CornerSpace.beside(),
             ],
-          ),
+          ],
         ),
-        const SizedBox(height: 18),
-        Expanded(child: ClipRect(child: _panel())),
-      ],
-    ),
+      ),
+      const SizedBox(height: 18),
+      Expanded(child: ClipRect(child: _panel())),
+    ],
   );
 
   Widget _besideKeyboard() => Row(

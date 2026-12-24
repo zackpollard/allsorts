@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import 'highlight_scroll.dart';
 
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
@@ -226,6 +227,25 @@ class _SectionColumnState extends State<SectionColumn> {
     return true;
   }
 
+  bool _onTab(TabPress press) {
+    if (!press.isEntering && widget.sections.isNotEmpty && goAmongTabStops(_nodes[_id(_index)]!, press)) {
+      return true;
+    }
+
+    final open = [
+      for (final (index, section) in widget.sections.indexed)
+        if (section.canFocus) index,
+    ];
+    final next = press.from(open.indexOf(_index), count: open.length);
+    if (next == null) {
+      return false;
+    }
+
+    _reveal(open[next]);
+    enterTabStop(_nodes[_id(open[next])]!, press);
+    return true;
+  }
+
   void _reveal(int index) {
     var anchor = index;
     while (anchor > 0 && widget.sections[anchor].isAttached) {
@@ -261,6 +281,7 @@ class _SectionColumnState extends State<SectionColumn> {
     focusNode: _node,
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
+    onTab: _onTab,
     child: PageStorage(
       bucket: _places,
       child: LayoutBuilder(

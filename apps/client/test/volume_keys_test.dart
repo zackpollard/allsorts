@@ -1,3 +1,4 @@
+import 'package:client/components/button_row.dart';
 import 'package:client/constants.dart';
 import 'package:client/input/remote.dart';
 import 'package:client/screens/live_tv/channel_list.dart';
@@ -103,8 +104,11 @@ void main() {
 
       await ctx.press([_tab]);
       expect(isOnLine(tester), isTrue);
-      await ctx.press([_tab]);
-      expect(isOnLine(tester), isFalse);
+      final buttons = tester.widget<ButtonRow>(find.byType(ButtonRow)).actions;
+      for (final _ in buttons) {
+        await ctx.press([_tab]);
+        expect(isOnLine(tester), isFalse);
+      }
       await ctx.press([_tab]);
       expect(isOnLine(tester), isTrue);
       await ctx.back();

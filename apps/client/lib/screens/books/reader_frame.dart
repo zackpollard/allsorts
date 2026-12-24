@@ -15,6 +15,7 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
+import '../../input/tab_stops.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../unnoted.dart';
@@ -133,6 +134,17 @@ class _ReaderFrameState extends State<ReaderFrame> {
     return true;
   }
 
+  bool _onPageTab(TabPress _) {
+    _show();
+    return true;
+  }
+
+  /// Goes round here, because the page behind them has nothing to press.
+  bool _onControlsTab(TabPress press) {
+    enterTabStop(_buttons.hasFocus ? _bar : _buttons, press);
+    return true;
+  }
+
   /// 1 for keys that go on in this book, -1 for keys that go back. On a screen that is mirrored, so are the keys.
   int? _directionOf(RemoteKey key) => switch (key) {
     RemoteKey.right ||
@@ -212,6 +224,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
           focusNode: _page,
           isAutofocused: true,
           onPress: _onPagePress,
+          onTab: _onPageTab,
           onHold: widget.onHold,
           child: PageClicks(
             onPress: (press) => _hasControls ? _hide() : _onPagePress(press),
@@ -224,6 +237,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
         if (_hasControls)
           RemoteArea(
             onPress: _onControlsPress,
+            onTab: _onControlsTab,
             canFocus: false,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

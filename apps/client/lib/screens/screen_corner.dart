@@ -12,6 +12,7 @@ import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'music/music_sign.dart';
@@ -202,6 +203,15 @@ class _ScreenCornerState extends State<ScreenCorner> {
     return true;
   }
 
+  bool _onTab(TabPress press) {
+    final stops = [if (_hasSong) false, if (widget.hasPerson) true];
+    final next = press.from(stops.indexOf(_isOnPerson), count: stops.length);
+    if (next != null) {
+      _point(isPerson: stops[next]);
+    }
+    return next != null;
+  }
+
   void _point({required bool isPerson}) {
     if (isPerson != _isOnPerson) {
       setState(() => _isOnPerson = isPerson);
@@ -240,6 +250,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
                 focusNode: _node,
                 canFocus: song != null || widget.hasPerson,
                 onPress: _onPress,
+                onTab: _onTab,
                 onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
                 child: Row(
                   spacing: ScreenCorner._gap,

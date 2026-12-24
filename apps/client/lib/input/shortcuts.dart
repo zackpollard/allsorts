@@ -8,6 +8,7 @@ import '../components/desk_text.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'tab_stops.dart';
 
 /// Whether a key that goes down now belongs to a shortcut, and not to what has focus. With Alt, a key can also type
 /// what is third on it.
@@ -55,11 +56,23 @@ class _ShortcutHostState extends State<ShortcutHost> {
   }
 
   KeyEventResult _onKey(KeyEvent event) {
+    if (DeskText.isComposing) {
+      return KeyEventResult.ignored;
+    }
+
+    if (event is! KeyUpEvent && _isTab(event)) {
+      goToTabStop(isForward: !HardwareKeyboard.instance.isShiftPressed);
+      return KeyEventResult.handled;
+    }
+
     // One press counts once, however long it lasts.
-    final action = event is KeyDownEvent && !DeskText.isComposing ? _findAction(event) : null;
+    final action = event is KeyDownEvent ? _findAction(event) : null;
     action?.call();
     return action == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
+
+  bool _isTab(KeyEvent event) =>
+      event.logicalKey == LogicalKeyboardKey.tab && !isShortcut(event) && widget.services.platform.isAtDesk;
 
   /// As in a browser, and in the server's own page there.
   VoidCallback? _findAction(KeyDownEvent event) {

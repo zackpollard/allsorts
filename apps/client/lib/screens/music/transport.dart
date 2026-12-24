@@ -12,6 +12,7 @@ import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../input/remote.dart';
+import '../../input/tab_stops.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 
@@ -242,6 +243,14 @@ class _TransportRowState extends State<TransportRow> {
     return true;
   }
 
+  bool _onTab(TabPress press) {
+    final next = press.from(_index, count: widget.buttons.length);
+    if (next != null) {
+      _highlight(next);
+    }
+    return next != null;
+  }
+
   void _highlight(int index) => setState(() => _index = index.clamp(0, widget.buttons.length - 1));
 
   @override
@@ -249,6 +258,7 @@ class _TransportRowState extends State<TransportRow> {
     focusNode: widget.focusNode,
     isAutofocused: true,
     onPress: _onPress,
+    onTab: _onTab,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,

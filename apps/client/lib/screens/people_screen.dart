@@ -16,6 +16,7 @@ import '../components/pressable.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'connect_screen.dart';
@@ -142,6 +143,9 @@ class _PeopleScreenState extends State<PeopleScreen> {
   /// Whether the highlight is on the button of the person for that menu.
   bool _isOnMore = false;
 
+  /// How often Tab has moved the highlight.
+  int _tabs = 0;
+
   @override
   void dispose() {
     _people.dispose();
@@ -255,6 +259,22 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
+  /// Stops at each person and at their button, and at last where someone is added.
+  bool _onTab(TabPress press) {
+    final stop = 2 * _index + (_isOnMore ? 1 : 0);
+    final next = press.from(stop, count: 2 * _accounts.all.value.length + 1);
+    if (next == null) {
+      return false;
+    }
+
+    setState(() {
+      _index = next ~/ 2;
+      _isOnMore = next.isOdd;
+      _tabs++;
+    });
+    return true;
+  }
+
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.down when _people.hasFocus && _index < _accounts.all.value.length:
@@ -290,10 +310,12 @@ class _PeopleScreenState extends State<PeopleScreen> {
                 extent: _PersonCard.extent,
                 height: _PersonCard.height + (_hasMenus ? _MoreButton.height : 0),
                 initialIndex: index,
+                restartOn: _tabs,
                 isCentred: true,
                 isAutofocused: true,
                 focusNode: _people,
                 onHighlight: _highlight,
+                onTab: _onTab,
                 onSelect: (index) => _select(accounts.elementAtOrNull(index)),
                 onHold: _hasMenus ? (index) => _hold(accounts.elementAtOrNull(index)) : null,
                 builder: (context, index, {required isFocused}) => _card(accounts, index, isFocused: isFocused),

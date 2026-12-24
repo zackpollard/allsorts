@@ -1003,7 +1003,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DSK-5: typing
 
 - Wherever something is typed there is a text field, and no keyboard on the screen. It has a cursor, marking with Shift or the mouse, copy, paste and undo with the usual keys, and a menu for those under the other button of the mouse. Letters of every language come in the way the computer types them, and while someone chooses words all keys belong to that.
-- Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab and Shift+Tab go through the fields and buttons of the page.
+- Enter goes on, and never types anything. Esc goes back. Up, down, and left or right from the end of the text lead to what is around the field. Tab goes to the next one (DSK-15).
 - Passwords are hidden. The eye at the end of the field shows one, and hides it again. Input methods for other scripts stay out of passwords, PINs and codes: they would show them in a window of their own, and make other letters of them.
 - A new password is chosen on one page, with the old one above it and the new one once more below. What is wrong stands beside the line it is about, with the cursor in that line, and the rest stays. The page only goes once the password is changed. An empty new one is never taken, because Enter alone would lead there: "Remove password" is for that.
 - Whoever is not in the list types name and password on one page. Until the password is right, the question comes back at once with the reason, and the name is still there.
@@ -1036,7 +1036,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Space and K pause and go on, and J and L jump back and ahead, over a video and wherever music plays. M turns the sound off and on, and says so. F is full screen (DSK-7). Ctrl+F (Cmd+F on a Mac) opens the search from everywhere but a video.
 - At a desk, up and down make a video louder and quieter, also a channel. + and - do the same wherever something plays. A sign says how loud it is, and holding the key goes on.
-- Up and down are for the buttons over a video as soon as those have the highlight. At a desk it only goes there with Tab, or with Enter, which also pauses a film. Tab goes on from the timeline to the buttons and to an offer such as "Skip intro", and Shift+Tab goes back. The mouse, Space and jumping bring the controls without it.
+- Up and down are for the buttons over a video as soon as those have the highlight. At a desk it only goes there with Tab, or with Enter, which also pauses a film. Tab goes on from the timeline along the buttons and to an offer such as "Skip intro", and Shift+Tab goes back. The mouse, Space and jumping bring the controls without it.
 - They work on every keyboard, also on one at a TV, but there how loud it is belongs to the TV. Digits stay channel numbers, and so does a dash after one of them.
 - They never start or open what is highlighted, and do nothing while someone types.
 - On the page for another device they are for that device, and among photos they are for the slideshow.
@@ -1116,6 +1116,17 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - On a TV a click on a programme, a channel or a time does the same, and the rest is left to the remote.
 
 **Check:** go over the guide with the mouse, and read what it says. Click on something that is on, on something later, and on a channel. Click with the other button. Turn the wheel, also with Shift and from above the guide, and press Down after it. Drag the guide to tomorrow and thirty channels down, and throw it. Go to the end of the guide with its arrow, and back to now with the other one. With 300 channels, move the mouse quickly in circles over it: the highlight keeps up.
+
+### DSK-15: Tab
+
+- Tab goes to the next thing on the page that can be pressed, and Shift+Tab to the one before. After the last comes the first. Held down, it goes on. The highlight is always in sight.
+- It stops at every button, and at every line of a menu and of the settings. A row of titles, a grid, a longer list, the guide and the timeline of a video are one stop each, where the arrows go on. In a row that leads to other pages, only the open one is a stop: going through a page never opens another.
+- Over a photo, a book and a video, it brings the buttons first and then goes round them.
+- In front of a page, such as in a menu or a question, it stays there.
+- The arrow at the top left is only for the mouse, because Escape does the same (DSK-6). The slider for the sound is as well, because + and - do the same (DSK-8).
+- On a TV with a keyboard, Tab does nothing.
+
+**Check:** with only Tab and Enter, get from the first page into a library, to a film, to its description, its cast and its menu, and to the person in the corner. Do the same backwards with Shift+Tab. Go through the settings, "Who's watching?", an album with its songs, the search, the guide, a photo, a book and a film that plays: each comes round to where it began.
 
 ## When something goes wrong
 

@@ -7,6 +7,7 @@ import '../components/desk_text.dart';
 import '../constants.dart';
 import 'front_screen.dart';
 import 'shortcuts.dart';
+import 'tab_stops.dart';
 
 /// Every key our screens react to, whatever remote or keyboard it came from. Where the language is
 /// read from right to left the screen is mirrored, and so are left and right: right always goes on.
@@ -123,6 +124,7 @@ class RemoteArea extends StatefulWidget {
     this.onCharacter,
     this.onErase,
     this.onNumber,
+    this.onTab,
     this.canBeginWithDash = true,
   });
 
@@ -148,6 +150,10 @@ class RemoteArea extends StatefulWidget {
 
   /// The digits of a remote, and the dash or point between them, which always comes as a dash.
   final ValueChanged<String>? onNumber;
+
+  /// Goes on inside, for an area with several things that Tab stops at. Returns whether there was one more. Without this
+  /// the area is one stop, however much there is in it.
+  final bool Function(TabPress press)? onTab;
 
   /// At a desk the dash is also the key for quieter, and no number begins with one.
   final bool canBeginWithDash;

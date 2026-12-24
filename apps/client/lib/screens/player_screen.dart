@@ -17,6 +17,7 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import '../input/wheel.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -328,14 +329,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Tab goes round what the arrows reach.
-  void _goOn(int direction) {
-    if (!_isReady || _isCovered) {
-      return;
+  bool _onTab(TabPress press) {
+    if (_isReady && !_isCovered) {
+      final places = [_firstStop, if (_player.canSeek) _buttons, if (_isOfferShown) _offer];
+      final next = press.from(places.indexWhere((place) => place.hasFocus), count: places.length);
+      final place = places[next ?? (press.isForward ? 0 : places.length - 1)];
+      _goTo(place);
+      enterTabStop(place, press);
     }
-
-    final places = [_firstStop, if (_player.canSeek) _buttons, if (_isOfferShown) _offer];
-    final index = places.indexWhere((place) => place.hasFocus);
-    _goTo(places[(index < 0 && direction < 0 ? direction : index + direction) % places.length]);
+    return true;
   }
 
   void _hideControls() {
@@ -475,17 +477,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {
-      if (_isAtDesk) ...{
-        const SingleActivator(LogicalKeyboardKey.tab): () => _goOn(1),
-        const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _goOn(-1),
-      },
-    },
-    child: _buildScreen(context),
-  );
-
-  Widget _buildScreen(BuildContext context) {
+  Widget build(BuildContext context) {
     final state = _playback.state.value;
     final queue = _player.state.value;
     final offer = _player.offer.value;
@@ -498,6 +490,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         isAutofocused: true,
         takesLetters: true,
         onPress: _onPress,
+        onTab: _onTab,
         onNumber: _live.isOn ? _live.onNumber : null,
         canBeginWithDash: !_isAtDesk,
         child: WheelSteps(

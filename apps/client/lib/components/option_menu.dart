@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../icons.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'highlight.dart';
@@ -177,6 +178,14 @@ class _OptionListState<T> extends State<OptionList<T>> {
     return true;
   }
 
+  bool _onTab(TabPress press) {
+    final next = press.from(_index, count: widget.options.length);
+    if (next != null) {
+      _highlight(next);
+    }
+    return next != null;
+  }
+
   void _highlight(int index, {bool isPointed = false}) {
     _hasMoved = true;
     if (isPointed && index == _index) {
@@ -204,6 +213,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
       focusNode: widget.focusNode,
       isAutofocused: widget.isAutofocused,
       onPress: _onPress,
+      onTab: _onTab,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       child: ListView.builder(
         controller: _scroll,

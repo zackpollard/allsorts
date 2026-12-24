@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
@@ -23,6 +24,7 @@ class CardRow extends StatefulWidget {
     this.onPlay,
     this.onHighlight,
     this.onFocusChange,
+    this.onTab,
     this.focusNode,
     this.isAutofocused = false,
     this.initialIndex = 0,
@@ -53,6 +55,9 @@ class CardRow extends StatefulWidget {
   /// Called for the highlighted card whenever the row has focus.
   final ValueChanged<int>? onHighlight;
   final ValueChanged<bool>? onFocusChange;
+
+  /// See [RemoteArea.onTab].
+  final bool Function(TabPress press)? onTab;
   final FocusNode? focusNode;
   final bool isAutofocused;
 
@@ -243,6 +248,7 @@ class _CardRowState extends State<CardRow> {
     onPress: _onPress,
     onHold: widget.onHold == null ? null : () => widget.onHold!(_index),
     onFocusChange: _onFocusChange,
+    onTab: widget.onTab,
     child: SizedBox(
       height: widget.height,
       child: RowEnds(

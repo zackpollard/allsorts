@@ -20,6 +20,7 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
+import '../../input/tab_stops.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'photo_controls.dart';
@@ -575,6 +576,16 @@ class _PhotoViewerState extends State<PhotoViewer> {
     return true;
   }
 
+  /// The buttons are all there is to stop at.
+  bool _onTab(TabPress press) {
+    if (_overlay == _Overlay.buttons) {
+      enterTabStop(_buttons, press);
+    } else if (_item != null && !(_zoom?.isClose ?? false)) {
+      _showButtons();
+    }
+    return true;
+  }
+
   void _onClick(RemotePress press) =>
       _overlay == _Overlay.buttons && press.key == RemoteKey.select ? _hideOverlay() : _onPress(press);
 
@@ -612,6 +623,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
           isAutofocused: true,
           takesLetters: true,
           onPress: _onPress,
+          onTab: _onTab,
           onHold: _zoomCloser,
           child: ColoredBox(
             color: photoBackground,

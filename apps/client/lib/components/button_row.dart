@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
+import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'highlight.dart';
 import 'pressable.dart';
@@ -186,6 +187,33 @@ class _ButtonRowState extends State<ButtonRow> {
     return true;
   }
 
+  bool _onTab(TabPress press) {
+    if (_openIn(widget) != null) {
+      return _onTabAmongPages(press);
+    }
+
+    final next = press.from(_index, count: widget.actions.length);
+    if (next != null) {
+      _highlight(next);
+    }
+    return next != null;
+  }
+
+  /// Whoever goes through a page with Tab does not want to open all the others. So only the one that is open is a stop,
+  /// after what stays in place.
+  bool _onTabAmongPages(TabPress press) {
+    final isOnOther = _index >= widget.pinned && _index != _start;
+    if (isOnOther && press.isForward && !press.isEntering) {
+      return widget.onPress?.call(const RemotePress(RemoteKey.down, isRepeat: false)) ?? false;
+    }
+
+    final next = press.from(min(_index, widget.pinned), count: widget.pinned + 1);
+    if (next != null) {
+      _highlight(next < widget.pinned ? next : _start);
+    }
+    return next != null;
+  }
+
   void _highlight(int index) {
     _isPointed = false;
     setState(() => _index = index);
@@ -241,6 +269,7 @@ class _ButtonRowState extends State<ButtonRow> {
       focusNode: widget.focusNode,
       isAutofocused: widget.isAutofocused,
       onPress: _onPress,
+      onTab: _onTab,
       onFocusChange: (hasFocus) {
         setState(() {
           _hasFocus = hasFocus;

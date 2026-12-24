@@ -79,6 +79,8 @@ class PhotoControls extends StatelessWidget {
               ButtonRow(
                 focusNode: focusNode,
                 actions: actions,
+                // Tab goes along them without a press for the row.
+                onHighlight: (_) => onPress(),
                 onPress: (_) {
                   onPress();
                   return false;
