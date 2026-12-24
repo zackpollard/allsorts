@@ -24,9 +24,6 @@ private const val HALF = 128
 /** Below this some screens are off, and nobody finds the way back. */
 private const val DIMMEST = 0.004f
 
-/** Behind the buttons of Android, where it has no shade of its own for them yet. */
-private const val SHADE = 0x66000000
-
 /** Eyes see a dark screen that gets a little brighter much better than a bright one. The square is close to what they see. */
 fun lightOf(seen: Double) = (seen * seen).toFloat().coerceIn(DIMMEST, 1f)
 
@@ -86,19 +83,21 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
         if (isOn) bars.show(all) else bars.hide(all)
     }
 
-    /** Below the bars and beside the camera as well, however the device is held. */
+    /**
+     * Below the bars and beside the camera as well, however the device is held. Before Android 11 Flutter does not say where the
+     * camera is, so a page that lies keeps clear of it there. Flutter also takes the buttons of Android for a keyboard then, until
+     * it is asked again in a window that has a height.
+     */
     @Suppress("DEPRECATION") // Android 15 and newer do without the colours.
     private fun Activity.fillScreen() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = if (Build.VERSION.SDK_INT < 29) SHADE else Color.TRANSPARENT
-        if (Build.VERSION.SDK_INT >= 28) {
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT < 30) {
+            window.decorView.post(window.decorView::requestApplyInsets)
+        } else {
             window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT < 30) {
-                    LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                } else {
-                    LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                }
+                layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
         }
     }
