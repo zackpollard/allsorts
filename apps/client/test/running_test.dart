@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
@@ -16,11 +17,17 @@ import 'music_server.dart';
 
 final _other = Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Ann', token: 't2');
 
-/// Plays the first of three songs, with or [withoutPage].
+/// Plays the first of three songs, on a page or [withoutPage] through the one way in that is left then.
 Future<TestContext> _listen(WidgetTester tester, {bool withoutPage = false}) async {
   final ctx = TestContext(tester, MusicServer(songs: 3).all());
-  await (withoutPage ? ctx.begin() : ctx.start());
-  await ctx.playSongs(3);
+  if (withoutPage) {
+    await ctx.begin();
+    unawaited(ctx.session.entrance.playTitles(['s1', 's2', 's3']));
+    await ctx.settle();
+  } else {
+    await ctx.start();
+    await ctx.playSongs(3);
+  }
   return ctx;
 }
 
@@ -64,6 +71,21 @@ void main() {
       expect(_playing(ctx), 's2');
       expect(ctx.server.to('/Sessions/Playing').map((request) => (request.body! as Map)['ItemId']), ['s1', 's2']);
       expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('no list loads again because the server says that a song was played', (tester) async {
+      final ctx = await _listen(tester, withoutPage: true);
+      final before = ctx.session.library.revision.value;
+
+      ctx.socket.emit(SessionMessageType.userDataChanged, {
+        'UserDataList': [
+          {'ItemId': 's1'},
+        ],
+      });
+      await ctx.settle(refreshDelay * 2);
+
+      expect(ctx.session.library.revision.value, before);
       await ctx.finish();
     });
 
@@ -152,7 +174,10 @@ void main() {
       await ctx.back();
       expect(find.byType(NowPlayingScreen), findsNothing);
       expect(find.byType(HomeShell), findsOneWidget);
-      expect(ctx.session.player.isMoving, isTrue);
+
+      await ctx.finishSong();
+      expect(_playing(ctx), 's2');
+      expect(find.byType(NowPlayingScreen), findsNothing);
       await ctx.finish();
     });
 

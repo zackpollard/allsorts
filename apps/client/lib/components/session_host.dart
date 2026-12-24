@@ -156,8 +156,9 @@ class _SessionHostState extends State<SessionHost> {
     unawaited(navigator.push(route).then((_) => _listening = _listening == route ? null : _listening));
   }
 
-  /// There may be other screens in front of it by now, which stay.
+  /// There may be other screens in front of it by now, which stay. A video that comes instead covers it first.
   void _hideMusic() {
+    _follow();
     final route = _listening;
     _listening = null;
     if (route == null || !route.isActive) {

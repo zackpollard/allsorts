@@ -12,13 +12,15 @@ import 'scope.dart';
 class SessionKeeper {
   SessionKeeper(this._session, {required Services services, required bool Function() isInSight})
     : _services = services,
-      _isInSight = isInSight;
+      _isInSight = isInSight,
+      // Now rather than when a page asks for it, because it has to hear of the first song already.
+      _music = _session.music;
 
   final Session _session;
   final Services _services;
   final bool Function() _isInSight;
   late final QueuePlayer _player = _session.player;
-  late final MusicPlayer _music = _session.music;
+  final MusicPlayer _music;
   late final List<void Function()> _stops;
   Timer? _ticker;
   Timer? _refresh;

@@ -20,6 +20,7 @@ import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/play_item.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
@@ -127,6 +128,24 @@ void main() {
 
     expect(find.byType(NowPlayingScreen), findsNothing);
     expect(find.byType(ScreenCorner), findsWidgets);
+    await ctx.finish();
+  });
+
+  testWidgets('stays behind a film that comes after the music until that covers it', (tester) async {
+    final ctx = await _listen(tester);
+    final page = ModalRoute.of(tester.element(find.byType(NowPlayingScreen)))!;
+
+    unawaited(ctx.session.player.play(BaseItemDto(newFilm(1))));
+    await tester.pump();
+    await tester.pump(routeDuration ~/ 2);
+
+    expect(find.byType(PlayerScreen), findsOneWidget);
+    expect(page.animation!.isCompleted, isTrue);
+    await ctx.settle();
+    await ctx.session.player.stop();
+    await ctx.settle();
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.byType(NowPlayingScreen), findsNothing);
     await ctx.finish();
   });
 

@@ -101,6 +101,10 @@ class MusicServer {
     List<Map<String, Object?>> some(int total, Map<String, Object?> Function(int number) build) => [
       for (var i = start; i < min(start + limit, total); i++) build(i + 1),
     ];
+    if (request.uri.queryParametersAll['ids'] case final List<String> ids) {
+      return newPage([for (final id in ids) newSong(int.parse(id.substring(1)))]);
+    }
+
     return switch (asked['includeItemTypes']) {
       'Audio' => newPage(some(songs, newSong), total: songs),
       'MusicAlbum' when asked['excludeItemIds'] == 'al1' => newPage([newAlbum(2)]),
