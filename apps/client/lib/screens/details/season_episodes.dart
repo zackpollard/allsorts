@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -56,15 +57,13 @@ class SeasonEpisodes extends StatelessWidget {
 
   Widget _row(BuildContext context, List<BaseItemDto>? episodes) {
     final now = ServicesScope.of(context).now();
-    final current =
-        lastPlayed?.placeIn(episodes ?? const []) ?? episodes?.indexWhere((episode) => episode.id == currentId) ?? 0;
     return ShelfRow(
       title: t('episodes'),
       items: episodes,
       shape: CardShape.wide,
       caption: (episode) => captionEpisode(episode, now),
       focusNode: focusNode,
-      initialIndex: current < 0 ? 0 : current,
+      initialIndex: findCurrent(episodes ?? const [], currentId: currentId, lastPlayed: lastPlayed),
       restartOn: lastPlayed,
       onSelect: onSelect,
       onPlay: (item) => playWithKey(context, item),
@@ -73,6 +72,11 @@ class SeasonEpisodes extends StatelessWidget {
     );
   }
 }
+
+/// Which of [episodes] someone means to watch: what comes after the one that was [lastPlayed] here, or else the one with
+/// [currentId]. The first one when that is in another season.
+int findCurrent(List<BaseItemDto> episodes, {required String? currentId, required LastPlayed? lastPlayed}) =>
+    max(0, lastPlayed?.placeIn(episodes) ?? episodes.indexWhere((episode) => episode.id == currentId));
 
 /// Like any episode of its series, or when it comes out if there is nothing to watch yet.
 Caption captionEpisode(BaseItemDto episode, DateTime now) => episode.isMissing

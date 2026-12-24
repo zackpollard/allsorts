@@ -16,6 +16,7 @@ import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -26,6 +27,7 @@ import 'details/details_page.dart';
 import 'details/page_choice.dart';
 import 'details/related_sections.dart';
 import 'details/season_episodes.dart';
+import 'details/season_rows.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
@@ -121,6 +123,9 @@ class _DetailsViewState extends State<_DetailsView> {
   bool _hasRelated = false;
   int _request = 0;
   Timer? _retry;
+
+  /// Turning a phone changes what is around the page, but not the page.
+  final _page = GlobalKey();
 
   /// Null leaves the choice to what was chosen for the series, or else to the server, which knows this person's languages.
   int? _audioIndex;
@@ -480,8 +485,26 @@ class _DetailsViewState extends State<_DetailsView> {
     return false;
   }
 
-  /// With [more] at the end, for the seasons that are not here.
-  List<Section> _seasonSections({required RowAction? more}) {
+  /// A finger, and on a narrow page the mouse, first shows what is in a season, and opens it when it is on show. For the
+  /// keys that happens on the way, see [_onSeason].
+  void _selectSeason(int index) {
+    final season = _related.seasons[index];
+    final isTab = switch (Hands.of(context)?.inUse.value) {
+      Hand.finger => true,
+      Hand.mouse => Room.of(context).isNarrow,
+      Hand.keys || null => false,
+    };
+    if (!isTab || index == _shownSeason.place) {
+      return openItem(context, season);
+    }
+
+    _seasonChange?.cancel();
+    setState(() => _seasonId = season.id);
+  }
+
+  /// With [more] at the end, for the seasons that are not here. The [episodes] of the one on show follow, or a row of
+  /// them.
+  List<Section> _seasonSections({required RowAction? more, required List<Section>? episodes}) {
     final (id: seasonId, :place) = _shownSeason;
     final seriesId = _isSeries ? _item.id : _item.seriesId;
     if (seriesId == null || (seasonId == null && more == null)) {
@@ -507,14 +530,16 @@ class _DetailsViewState extends State<_DetailsView> {
                   label: season.name ?? '',
                   icon: season.isPlayed ? AppIcons.check : null,
                   isOn: index == place,
-                  onSelect: () => openItem(context, season),
+                  onSelect: () => _selectSeason(index),
                 ),
               ?more,
             ],
           ),
         ),
       ),
-      if (seasonId != null)
+      if (episodes != null)
+        ...episodes
+      else if (seasonId != null)
         Section(
           id: 'episodes',
           height: SeasonEpisodes.heightOf(context),
@@ -536,7 +561,7 @@ class _DetailsViewState extends State<_DetailsView> {
 
   void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
 
-  List<Section> _sections({required RowAction? moreSeasons}) {
+  List<Section> _sections({required RowAction? moreSeasons, required List<Section>? episodes}) {
     final castAndCrew = _item.castAndCrew;
     final guests = _item.guestStars;
     return [
@@ -567,7 +592,7 @@ class _DetailsViewState extends State<_DetailsView> {
           // As with episodes, Back leads out of the series in one step.
           onSelect: (volume) => volume.id == _item.id ? null : openItem(context, volume, isReplacing: true),
         ),
-      ..._seasonSections(more: moreSeasons),
+      ..._seasonSections(more: moreSeasons, episodes: episodes),
       if (castAndCrew.isNotEmpty)
         creditSection(context, id: 'cast', title: t(_item.isBook ? 'people' : 'cast_and_crew'), credits: castAndCrew),
       if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
@@ -616,7 +641,23 @@ class _DetailsViewState extends State<_DetailsView> {
   }
 
   @override
-  Widget build(BuildContext context) => PreparedStart(
+  Widget build(BuildContext context) {
+    final seasonId = _shownSeason.id;
+    return _isSeries && seasonId != null && Room.of(context).isNarrow
+        ? SeasonRows(
+            seriesId: _item.id!,
+            seasonId: seasonId,
+            currentId: widget.details.nextUp?.id,
+            lastPlayed: _lastPlayed,
+            onSelect: (episode) => openItem(context, episode),
+            builder: (_, episodes) => _buildPage(episodes),
+          )
+        : _buildPage(null);
+  }
+
+  /// With the [episodes] of the season on show under each other, where a row of them would show only one at a time.
+  Widget _buildPage(List<Section>? episodes) => PreparedStart(
+    key: _page,
     item: _next?.item,
     from: _next?.position ?? Duration.zero,
     tracks: _tracksFor(_next?.item),
@@ -625,7 +666,7 @@ class _DetailsViewState extends State<_DetailsView> {
       isReady: _hasRelated,
       about: [for (final season in _related.seasons) season.id].join(' '),
       builder: (_, {seasons, required actions}) {
-        final sections = _sections(moreSeasons: seasons);
+        final sections = _sections(moreSeasons: seasons, episodes: episodes);
         return MissingAround(
           item: _item,
           isReady: _hasRelated,

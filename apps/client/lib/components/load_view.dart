@@ -27,6 +27,7 @@ class LoadView<T> extends StatefulWidget {
     super.key,
     required this.load,
     required this.builder,
+    this.about,
     this.reloadOn,
     this.update,
     this.interval,
@@ -38,6 +39,10 @@ class LoadView<T> extends StatefulWidget {
 
   final Future<T> Function() load;
   final Widget Function(BuildContext context, T data) builder;
+
+  /// What [load] is about, for a view that goes from one thing to another. What was loaded for each of them is there at
+  /// once when it comes back to that, and loaded again.
+  final Object? about;
   final Observable<int>? reloadOn;
 
   /// What is known at once when [reloadOn] changes, for the time until it has been loaded again.
@@ -69,6 +74,8 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   late final _LoadViewState<Object?>? _around = context.findAncestorStateOfType();
   final _inside = <_LoadViewState<Object?>>{};
 
+  /// What was loaded for each [LoadView.about], as long as nothing has changed.
+  final _known = <Object?, T>{};
   T? _data;
   bool _isLoaded = false;
   Exception? _error;
@@ -97,7 +104,19 @@ class _LoadViewState<T> extends State<LoadView<T>> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(LoadView<T> old) {
+    super.didUpdateWidget(old);
+    if (old.about != widget.about) {
+      _isLoaded = _known.containsKey(widget.about);
+      _data = _known[widget.about];
+      _error = null;
+      _load();
+    }
+  }
+
   void _onChange() {
+    _known.clear();
     if (widget.update case final update? when _isLoaded) {
       setState(() => _data = update(_data as T));
     }
@@ -112,6 +131,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
       if (attempt == _attempt) {
         mark(Moment.content);
         setState(() {
+          _known[widget.about] = data;
           _data = data;
           _isLoaded = true;
           _error = null;

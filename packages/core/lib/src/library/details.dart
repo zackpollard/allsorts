@@ -103,6 +103,15 @@ int findSeason(List<BaseItemDto> seasons, BaseItemDto episode) {
   return place >= 0 || number == null ? place : seasons.indexWhere((season) => season.indexNumber == number);
 }
 
+/// Which of [count] episodes under each other are there at first: from the one before the [current] one, so that nobody has
+/// to pass all that were watched, to where there would be too many. [end] is the first one after them.
+({int first, int end}) foldAround(int current, {required int count}) {
+  final before = current - 1;
+  final first = before < fewestFolded ? 0 : before;
+  final end = first + episodesAtOnce;
+  return (first: first, end: count - end < fewestFolded ? count : end);
+}
+
 /// Loads what the page about one item shows.
 class DetailsLoader {
   DetailsLoader({

@@ -56,6 +56,10 @@ const musicShelfLimit = 30;
 const nextUpLimit = 24;
 const genreShelfLimit = 12;
 
+/// How many episodes a page shows under each other before the rest is asked for, and how few are not worth hiding.
+const episodesAtOnce = 24;
+const fewestFolded = 3;
+
 /// How many of the episodes watched last tell when each series was.
 const watchedEpisodeLimit = 200;
 const upcomingEpisodeLimit = 100;

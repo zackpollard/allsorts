@@ -218,6 +218,20 @@ void main() {
     }
   });
 
+  group('foldAround', () {
+    for (final (name, current, count, first, end) in [
+      ('shows all of a short list', 5, 6, 4, 6),
+      ('begins at the start when that is near', 3, 12, 0, 12),
+      ('begins right before the current one when more came before it', 4, 12, 3, 12),
+      ('ends where there would be too many', 0, 100, 0, episodesAtOnce),
+      ('hides no few at the end', 0, episodesAtOnce + fewestFolded - 1, 0, episodesAtOnce + fewestFolded - 1),
+      ('hides something at both ends', 50, 100, 49, 49 + episodesAtOnce),
+      ('has nothing to show of nothing', 0, 0, 0, 0),
+    ]) {
+      test(name, () => expect(foldAround(current, count: count), (first: first, end: end)));
+    }
+  });
+
   test('tracks puts what is in the file first, then forced and default ones', () {
     const item = BaseItemDto({
       'Id': 'm1',
