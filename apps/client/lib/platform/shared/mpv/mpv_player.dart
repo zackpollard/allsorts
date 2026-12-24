@@ -199,6 +199,9 @@ class MpvSession implements PlayerSession {
   bool _isJumpKnown = false;
   bool _isJumping = false;
 
+  /// Whether mpv has left for another place and has nothing of it to show yet.
+  bool _isOnItsWay = false;
+
   Map<String, Object?>? _picture;
   String? _lastWord;
 
@@ -388,7 +391,9 @@ class MpvSession implements PlayerSession {
     switch (event) {
       case MpvJumped():
         _isJumping = _isJumpKnown;
+        _isOnItsWay = true;
       case MpvLanded():
+        _isOnItsWay = false;
         if (!_ready.isCompleted) {
           _ready.complete();
         }
@@ -414,7 +419,8 @@ class MpvSession implements PlayerSession {
         _receivedBefore = _received;
         _speedAge.reset();
         _speed = double.tryParse(value ?? '') ?? 0;
-      case MpvChanged(name: 'demuxer-cache-time', :final value):
+      // Once all there is was shown, mpv may forget how far that went, a moment before it says that this is the end.
+      case MpvChanged(name: 'demuxer-cache-time', :final value) when value != null || _isOnItsWay:
         _loaded = _readDuration(value);
       case MpvChanged(name: 'duration', :final value):
         _length = _readDuration(value);
