@@ -5,21 +5,17 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
-import '../../components/button_tiles.dart';
 import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
-import '../../components/option_menu.dart';
-import '../../components/panel.dart';
-import '../../components/pressable.dart';
 import '../../components/question.dart';
 import '../../components/room.dart';
 import '../../components/server_picture.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
-import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../action_sheet.dart';
 import '../item_menu.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_texts.dart';
@@ -56,11 +52,6 @@ class _ProgrammeSheetState extends State<ProgrammeSheet> {
   /// Since when there is a recording to watch.
   DateTime? _recordedSince;
 
-  /// The one thing to do about it now, if there is one.
-  ItemAction? _main;
-  final _list = FocusNode();
-  final _foot = FocusNode();
-
   @override
   void initState() {
     super.initState();
@@ -71,8 +62,6 @@ class _ProgrammeSheetState extends State<ProgrammeSheet> {
   @override
   void dispose() {
     _stop();
-    _list.dispose();
-    _foot.dispose();
     super.dispose();
   }
 
@@ -100,67 +89,12 @@ class _ProgrammeSheetState extends State<ProgrammeSheet> {
     }
   }
 
-  /// The button at the foot comes after the list, for whoever goes on with a keyboard.
-  bool _onPress(RemotePress press) {
-    switch (press.key) {
-      case RemoteKey.down when _list.hasFocus:
-        _foot.requestFocus();
-      case RemoteKey.up when _foot.hasFocus:
-        _list.requestFocus();
-      case RemoteKey.select when _foot.hasFocus && !press.isRepeat:
-        Navigator.of(context).pop(_main);
-      case _:
-        return false;
-    }
-    return true;
-  }
-
   @override
   Widget build(BuildContext context) => EveryMinute(
-    builder: (context, _) {
-      final now = _liveTv.now();
-      final actions = programmeActions(widget.page, _programme, recordedSince: _recordedSince);
-      final main = _main = hasMainAction(widget.page, _programme) ? actions.first : null;
-      return RemoteArea(
-        canFocus: false,
-        onPress: _onPress,
-        child: Panel(
-          title: null,
-          foot: main == null
-              ? null
-              : Focus(
-                  focusNode: _foot,
-                  child: Pressable(
-                    onPress: () => Navigator.of(context).pop(main),
-                    child: BroadButton(
-                      icon: Icon(main.icon),
-                      label: _programme.isOnAt(now) ? t('watch_it_live') : main.label,
-                      isFocused: true,
-                    ),
-                  ),
-                ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Heading(programme: _programme, item: _item, now: now),
-              Flexible(
-                child: OptionList(
-                  focusNode: _list,
-                  isAutofocused: true,
-                  options: [
-                    for (final action in actions)
-                      if (action != main)
-                        Option(value: action, label: action.label, detail: action.detail, icon: action.icon),
-                  ],
-                  onSelect: (option) => Navigator.of(context).pop(option.value),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
+    builder: (context, _) => ActionSheet(
+      heading: _Heading(programme: _programme, item: _item, now: _liveTv.now()),
+      actions: programmeActions(widget.page, _programme, watch: t('watch_it_live'), recordedSince: _recordedSince),
+    ),
   );
 }
 

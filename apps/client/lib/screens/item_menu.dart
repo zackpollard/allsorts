@@ -13,6 +13,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../input/back.dart';
 import '../scope.dart';
+import 'action_sheet.dart';
 import 'attempt.dart';
 import 'books/book_screen.dart';
 import 'details/media_info_page.dart';
@@ -42,7 +43,7 @@ class ItemAction {
   final IconData icon;
   final FutureOr<void> Function() onSelect;
 
-  /// Says it as short as a button does, for what people do with a title all the time. See [TitleSheet].
+  /// Says it as short as a button does, for what people do with a title all the time. See [ActionSheet].
   final String? word;
 
   /// Whether that is in force.

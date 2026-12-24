@@ -1,3 +1,4 @@
+import 'package:client/components/button_tiles.dart';
 import 'package:client/components/channel_logo.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/i18n.dart';
@@ -113,6 +114,25 @@ void main() {
       expect(inSheet(t('record')), findsNothing);
       await tap(ctx, inSheet(t('open_details')));
       expect(find.byType(ProgrammeScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has the recording at its foot for who may record and not watch', (tester) async {
+      server = LiveTvServer(
+        tester,
+        answers: {
+          'GET /Users/Me': {
+            'Id': 'u1',
+            'Policy': {'EnableLiveTvAccess': true, 'EnableLiveTvManagement': true, 'EnableMediaPlayback': false},
+          },
+        },
+      );
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
+
+      await tapAt(ctx, 2, now);
+      expect(inSheet(t('watch_it_live')), findsNothing);
+      expect(ctx.choices.first, t('record'));
+      expect(tester.widget<BroadButton>(find.byType(BroadButton)).label, t('record'));
       await ctx.finish();
     });
 

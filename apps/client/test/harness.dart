@@ -17,7 +17,7 @@ import 'package:client/input/hands.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/running.dart';
 import 'package:client/scope.dart';
-import 'package:client/screens/title_sheet.dart';
+import 'package:client/screens/action_sheet.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -1014,9 +1014,9 @@ class TestContext {
     await settle();
   }
 
-  /// What the open menu offers. On the sheet of a title, first what is at its foot, and then from the top down.
+  /// What the open menu offers. On a sheet, first what is at its foot, and then from the top down.
   List<String> get choices {
-    final sheet = find.byType(TitleSheet);
+    final sheet = find.byType(ActionSheet);
     if (sheet.evaluate().isEmpty) {
       return [for (final option in _menu.options) option.label];
     }

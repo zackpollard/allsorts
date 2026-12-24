@@ -148,17 +148,18 @@ Future<void> watchFromStart(BuildContext context, Programme programme) {
 
 /// What can be done with a programme, wherever it is shown. A page about it leaves out the way to itself.
 ///
-/// The first one is what most people want with it as long as it [hasMainAction]. A recording is there [recordedSince].
+/// [watch] says in other words that it shows what is on. A recording is there [recordedSince].
 List<ItemAction> programmeActions(
   BuildContext context,
   Programme programme, {
   bool isOwnPage = false,
+  String? watch,
   DateTime? recordedSince,
 }) {
   final isOn = _isOnFor(context, programme);
   final isRecording = programme.isRecordingAt(SessionScope.of(context).liveTv.now());
   return [
-    if (isOn) _watchAction(context, programme, label: isRecording ? t('watch_live') : t('watch')),
+    if (isOn) _watchAction(context, programme, label: watch ?? t(isRecording ? 'watch_live' : 'watch'), isMain: true),
     if (isOn && isRecording) _fromStartAction(context, programme, since: recordedSince),
     ...recordingItemActions(context, programme),
     if (!isOwnPage)
@@ -178,8 +179,8 @@ List<ItemAction> runningActions(BuildContext context, Programme programme) => [
   if (_isOnFor(context, programme)) _watchAction(context, programme, label: t('watch_live')),
 ];
 
-ItemAction _watchAction(BuildContext context, Programme programme, {required String label}) =>
-    ItemAction(label: label, icon: AppIcons.play, onSelect: () => _watchChannelOf(context, programme));
+ItemAction _watchAction(BuildContext context, Programme programme, {required String label, bool isMain = false}) =>
+    ItemAction(label: label, icon: AppIcons.play, isMain: isMain, onSelect: () => _watchChannelOf(context, programme));
 
 ItemAction _fromStartAction(BuildContext context, Programme programme, {DateTime? since}) => ItemAction(
   label: t('watch_from_start'),
@@ -187,13 +188,6 @@ ItemAction _fromStartAction(BuildContext context, Programme programme, {DateTime
   detail: since == null ? null : t('recorded_since', {'time': formatTime(since.toLocal())}),
   onSelect: () => watchFromStart(context, programme),
 );
-
-/// Whether it can be watched, or else recorded and is not yet.
-bool hasMainAction(BuildContext context, Programme programme) {
-  final liveTv = SessionScope.of(context).liveTv;
-  final recording = recordingActions(programme, now: liveTv.now(), canRecord: liveTv.canRecord);
-  return _isOnFor(context, programme) || recording.firstOrNull == RecordingAction.record;
-}
 
 /// What can be done about the recording of a programme. Nothing, for those who may not.
 List<ItemAction> recordingItemActions(BuildContext context, Programme programme) {
@@ -211,6 +205,7 @@ ItemAction _recordingAction(BuildContext context, RecordingAction action, Progra
     RecordingAction.record => ItemAction(
       label: t('record'),
       icon: AppIcons.record,
+      isMain: !_isOnFor(context, programme),
       onSelect: () => attempt(
         context,
         () => liveTv.record(programme.id),
