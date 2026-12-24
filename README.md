@@ -56,7 +56,7 @@ The app says when a new version is there, and opens the page to download it from
 
 ## Trying it on an iPhone or iPad
 
-There is no download for it yet. `tool/build_ios.sh` makes it, but it plays nothing so far, and has only run on simulated devices. This is how a download will go. It is for iOS 15 and iPadOS 15 or later.
+There is no download for it yet. `tool/build_ios.sh` makes it, but it has only run on simulated devices so far. This is how a download will go. It is for iOS 15 and iPadOS 15 or later.
 
 Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
 

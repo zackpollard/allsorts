@@ -355,7 +355,7 @@ To watch it without getting in anyone's way, open the development version with `
 
 What Dart cannot do by itself is in a small program in Swift (`apps/client/ios/Runner`), as on the Mac. It has no storyboard, no CocoaPods, no Swift packages and no plugins. It is built on a Mac with `tool/build_ios.sh`, and runs from iOS 15 on, the oldest that Flutter runs on.
 
-- **Our own controller holds that of Flutter** (`AppController`), which is see-through. Below it lies our colour, the same as on the launch screen, and later the picture of a video on a layer of its own, for the reasons it has one on the Mac.
+- **Our own controller holds that of Flutter** (`AppController`), which is see-through. Below it lies our colour, the same as on the launch screen, and the picture of a video on a layer of its own, for the reasons it has one on the Mac.
 - **Without a signature.** The file is built with `--no-codesign`, because AltStore and SideStore sign it with the Apple ID of whoever installs it. Without that word Xcode wants an account and a certificate. So nothing may depend on what only a paid membership allows, such as asking everybody at home at once for servers.
 - **What is kept** is not in the keychain, but in a folder that no backup takes along (`isExcludedFromBackup`). Moving straight from one device to the next may copy it all the same. So the folder has a random name, and only that is in the keychain, for this device alone (`ThisDeviceOnly`). A folder with any other name came from elsewhere and is thrown away (`Folders.swift`). `identifierForVendor` looks made for it, but Apple says that it may change for apps that are not from its store when they are installed again, and that happens every week here. Everybody would be signed out. The keychain can be read from when someone first unlocked the device, so music in the background does not depend on the lock.
 - **Being ended by the system** and being closed by a person look the same to an app that starts. What tells them apart is a note that iOS asks for when the app goes out of sight (`stateRestorationActivity`). It throws the note away when someone closes the app with a finger. The note holds nothing: what was on is in our own store, as on Android.
@@ -473,6 +473,30 @@ Films, channels and music play through Media3, Google's own player, with the dec
 - **The screen shows as many pictures a second as the film has** (`ScreenRate.kt`), or a multiple of that, so that all of them stay equally long. How many there are says the server, because Media3 did not know it for our files. From Android 12 on the surface is told, and Android looks for the mode and does what the person has set ("Match content frame rate"). Before that Android has no such setting, only Fire TV has one of its own (["Match Original Frame Rate"](https://www.aftvnews.com/explanation-of-the-new-frame-rate-matching-feature-on-the-amazon-fire-tv/)), and the window asks for the mode. So the app has one too (`DevicePreferences.isScreenFollowing`), which counts on all versions, and is shown where the screen has another rate at the size it has now (`PlaybackCapabilities.hasScreenRates`). The player still hears how many pictures there are, because it waits longer for the next one of a slideshow (`choosePatienceMs`). Many TVs are black while they change, so the film waits: until 2 seconds after the change, or 1.5 seconds when none comes. Theme videos change nothing. Between two films in a row nothing changes, however long it takes: the player is told when nothing follows (`VideoPlayer.rest`), and only then does the screen go back.
 - **The two permissions that Media3 brings along are left out**: it needs neither, and people would see them in the store.
 - `tool/test_android_player.sh` has the real player keep the same promises as the one on a computer, on a device or in an emulator.
+
+### The player on iPhone and iPad
+
+Films, channels and music play through AVPlayer, Apple's own player (`Video.swift`). Its picture lies on a layer below the app (`PictureView.swift`), so HDR and Dolby Vision reach the screen as they are. The half in Dart is the one of Android (`SystemPlayer`), and both programs around the app answer the same questions.
+
+- **The server repackages most films.** AVPlayer reads MP4 and MOV and nothing else. An MKV comes as a list of pieces in MP4 with the picture and the sound untouched, so it costs the server next to nothing.
+- **AVPlayer gets the list of the film itself, not the one that names its versions** (`findPieces`). For a film in HDR the server names a second version there, converted to ordinary colours. On a screen without HDR AVPlayer takes that one, and the server converts a film in 4K that the device could play by itself. That took 20 seconds instead of one.
+- **It goes by the name of the app** (`videoAgent`). The server tells streams apart by who asks. Under Apple's own name it would make each of them twice, once for the player and once for our reading of the list.
+- **It says little about failing**, so the app looks for itself.
+  - AVPlayer plays the sound of a film whose picture it cannot decode, and the picture without the sound. So before a film begins it is looked at whether each of the two has a decoder. A DTS or MP3 track in an MP4 it does not even list, so it is told whether the server has found any sound.
+  - H.264 with 10 bits or finer colours it claims to decode, and shows nothing. The app names only the kinds that work, and where no picture comes for 6 seconds although one should, the server converts the film.
+  - When a file stops coming, AVPlayer asks for the rest once a second for ever. After 10 seconds without anything this is a failure. For pieces the rest of the app decides, because the server may have to make them first.
+- **It begins where it is told to** without fetching the beginning, and every jump ends at the very picture that was asked for. The time line of the app waits until a finger rests before it jumps, so quick and rough jumps are not needed.
+- **What is still being made** is played from the list of the server, which only grows. AVPlayer starts such a list near its end unless it is told a place before it has read anything. It begins with a single piece. When that runs out it would wait until it has several, 5 seconds or so, so the app has it go on as soon as there is anything. It needs no list of our own (`PlaylistRelay`), so nothing on the device has to be reached again after the app was asleep.
+- **Channels come in TS, and in MP4 when their picture is HEVC.** AVPlayer knows HEVC in MP4 only. The server looks for something in TS when it tunes in, whatever it is asked for, but takes the other kind of piece in the address.
+- **An interlaced picture is converted by the server** (`VideoSupport.isInterlacedShown`). AVPlayer shows the lines of both halves at once, as combs. The server knows of most channels whether they are interlaced once it has tuned in, and makes 25 or 30 pictures a second of them.
+- **What the device can play is asked of the device** (`Abilities.swift`, `ios_capabilities.dart`).
+  - AVPlayer says of a codec whether it knows it, and VideoToolbox whether there is a chip for it. HEVC and AV1 count when both say yes. Without a chip, a device of Apple is not fit for a film in them.
+  - HDR10, HLG and Dolby Vision 8 are asked for in any case, because AVPlayer makes ordinary colours of them where the screen has no HDR. Dolby Vision 5 is only asked for when the screen shows Dolby Vision, because its colours are of a kind of their own. Dolby Vision with a second layer (7) is not asked for, and the server takes that layer out.
+  - Dolby Digital Plus stays as it is, with Atmos in it. DTS, TrueHD, VC-1 and MPEG-2 are nothing to AVPlayer.
+  - It is asked anew when another screen comes or goes.
+- **The sound of the device** belongs to `Sound.swift`, as on Android to its audio focus. The player never touches it.
+- **In a simulator it is mute**, so that no Mac makes a sound for a test. That is decided in one place, in `Video.swift`.
+- `tool/test_ios_player.sh` has the real player keep the same promises as the others, on a simulated iPhone.
 
 ### Subtitles
 
@@ -792,7 +816,7 @@ The player came to it on 24 December 2026, on the same Mac. Its own screen gets 
 
 Not yet checked on the Mac: how bright and how loud it really is; a window that goes to another screen, or to another space; headphones that are really pulled out; real media keys and what macOS shows of them; the place of a film when the Mac sleeps; a real sleep, and logging out; a real input method and a password manager; the browser; the question about the local network; macOS 12 to 15 and other Macs; opening a download. What macOS asks then is described after Apple's own help.
 
-The first version for iPhone and iPad was tried on 24 December 2026, on a simulated iPhone 17 Pro and a simulated iPad Pro 11-inch (M5) with version 26.5. It plays nothing yet. No real device has seen it.
+The first version for iPhone and iPad was tried on 24 December 2026, on a simulated iPhone 17 Pro and a simulated iPad Pro 11-inch (M5) with version 26.5. It played nothing then. No real device has seen it.
 
 | Check | Result |
 | --- | --- |
@@ -822,7 +846,24 @@ The manners of the app were tried later that day on the simulated iPhone, with a
 | Larger texts of iOS, up to the third of the five sizes for accessibility | The app follows, also while it runs. Once out of several times it did so only after a new start, and nobody knows why. On the page for choosing a server a line runs out of the screen |
 | What a screen reader gets on home, a title, the settings and over a film | Everything has a name, in order. Cards, rows and buttons said it twice, which is put right |
 
-Not yet checked on iPhones and iPads: everything of the two tables on a real device; how quick it is, because the simulated build is one for development; a signature by AltStore or SideStore, and the next one a week later; a backup, and a move to another device; a real keyboard, mouse and trackpad, and whether they are noticed when they come and go; the question about the local network and its refusal, which a simulator does not know; a real call, alarm and headphones; music that is paused with the screen off, which iOS should stop as well; versions before 26.5; a password manager; VoiceOver itself. On the page for signing in the simulator names the wrong places for the people in the list, while fingers find them where they are.
+The player was tried later that day on the same iPhone, over the network and with a server on a PC that was busy with other things. How long the server takes says little about one at home, and a simulator says little about a device.
+
+| Check | Result |
+| --- | --- |
+| `tool/test_ios_player.sh`, the promises that every player of ours keeps | 35 of 36 passed at once. The last one, a line that is cut in the middle, was put right and passed then |
+| From pressing play to a moving picture, films that the server repackages, in H.264, HDR10, HLG and Dolby Vision 8.1 | 0.4 to 0.9 s. The first film after a start took 2.4 s |
+| The same with an MP4, which comes as it is | 0.6 s |
+| Films with DTS, TrueHD, VC-1 and Dolby Vision 5, which the server converts | 1.0, 2.9, 6.3 and 24 s. The last is in 4K |
+| Jumps in a film | 72 to 120 ms, to the very picture |
+| Sound tracks, in an MKV and in an MP4 | The one that was chosen, and the film goes on where it was |
+| Styled subtitles and pictures of Blu-ray discs, upright and turned | Where they belong on the picture |
+| A channel | 6 to 15 s until it plays. Most of that is the server, which tunes in and then makes the first piece |
+| Winding a channel back, and back to live | 67 ms, and 340 ms |
+| An interlaced channel | Converted, and no combs |
+| Ten channels one after the other | Every one came, one of them only after more than 30 s, and the app took 313 MB at the end |
+| A recording that still runs | From its beginning, to the newest place in 410 ms and back in 460 ms |
+
+Not yet checked on iPhones and iPads: everything of the three tables on a real device; HDR, Dolby Vision and Atmos on a screen and a loudspeaker that have them, and AV1; a server that stops answering while a film closes; how quick it is, because the simulated build is one for development; a signature by AltStore or SideStore, and the next one a week later; a backup, and a move to another device; a real keyboard, mouse and trackpad, and whether they are noticed when they come and go; the question about the local network and its refusal, which a simulator does not know; a real call, alarm and headphones; music that is paused with the screen off, which iOS should stop as well; versions before 26.5; a password manager; VoiceOver itself. On the page for signing in the simulator names the wrong places for the people in the list, while fingers find them where they are.
 
 **Twenty minutes with a real iPad**, in the order of what is worth most. Two files come first: the one that everybody gets, and one for development with `DEV_BRIDGE=http://<this PC>:<port>`, which measures itself. Each build throws the file of the last one away, so keep a copy of the first. Then, in Terminal on the Mac, `tool/device/install_ios.sh put <name of the iPad> <file>` with each. On this PC, `bridge.py serve <address of the iPad> <folder>` runs, and `bridge.py signin <folder of a test server>`, both with `BRIDGE_PORT=<port>` where another one than 8787 is used.
 

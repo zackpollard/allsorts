@@ -1382,6 +1382,24 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** play a film, go to the Home Screen, and look at its place on another device at once. Leave the app out of sight for a night: in Settings > Battery it has no time in the background. Do the same after an album, which has the time of that album there.
 
+### IOS-10: playing
+
+- Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
+- The picture turns together with the device, and keeps its shape.
+- A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
+- What plays next begins without the pages of the app ever standing still, also when the server does not answer.
+
+**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning.
+
+### IOS-11: what the device can play
+
+- The app asks the device what it can play, and so do its settings ("What this iPhone can play"). There is no list of devices.
+- HDR and Dolby Vision reach a screen that shows them as they are. On any other screen their colours look right.
+- Interlaced channels show no combs.
+- What the device does not decode is converted by the server.
+
+**Check:** compare "What this iPhone can play" with what Apple says about the device. Play the test cards of HDR10, HLG and Dolby Vision 5, 7, 8.1 and 8.4 on an iPhone with HDR and on one without. Play films with DTS, TrueHD and Dolby Digital Plus. Watch a news ticker on an interlaced channel.
+
 ## Without the server
 
 What someone has taken along to where the server cannot be reached.
