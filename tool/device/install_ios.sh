@@ -4,8 +4,10 @@
 # has to run again after that. What the app keeps on the device stays.
 #   install_ios.sh devices                     what Xcode knows, and which of it can be reached
 #   install_ios.sh put <device> [package.ipa]  signs, installs and opens it. By itself it takes the one that
-#                                              tool/build_ios.sh made last. <device> is a name, or how one begins
-# TEAM=<ten letters> is for an account with more than one team.
+#                                              tool/build_ios.sh made last. <device> is a name, how one begins, or
+#                                              what "devices" has in front of it
+# By itself it only signs with the free team that belongs to a person alone, and never in the name of a company.
+# TEAM=<ten letters> is for any other team.
 # Run it in Terminal on that Mac. Over ssh the key to sign with is locked. macOS may ask whether codesign may use it.
 # Apple then knows the device, and an app that is named after both the app and the team. If there was no certificate for
 # this in the keychain, there is one now.
@@ -45,16 +47,17 @@ PYTHON
   rm "$work/devices.json"
 }
 
-# Xcode writes the teams of its account down among its settings.
+# Xcode writes the teams of its accounts down among its settings.
 find_team() {
-  local teams
+  local teams own
   teams=$(defaults export com.apple.dt.Xcode - | /usr/bin/python3 -c '
 import plistlib, sys
 
 def find(value):
     if isinstance(value, dict):
         if "teamID" in value:
-            yield value["teamID"], value.get("teamName", "")
+            is_free = value.get("isFreeProvisioningTeam", value.get("teamType") == "Personal Team")
+            yield value["teamID"], "own" if is_free else "other", value.get("teamName", "")
         value = list(value.values())
     if isinstance(value, list):
         for each in value:
@@ -62,11 +65,13 @@ def find(value):
 
 settings = plistlib.loads(sys.stdin.buffer.read())
 for team in sorted(set(find([value for key, value in settings.items() if key.startswith("IDEProvisioningTeam")]))):
-    print(*team)
+    print(*team, sep="\t")
 ')
   [[ -n $teams ]] || fail "Xcode has no Apple Account yet. Add one in its settings, at Apple Accounts"
-  (($(wc -l <<<"$teams") == 1)) || fail "There is more than one team. Say which, as in TEAM=${teams%% *}:"$'\n'"$teams"
-  echo "${teams%% *}"
+  own=$(awk -F '\t' '$2 == "own"' <<<"$teams")
+  [[ -n $own ]] || fail "None of these is the free team of a person. If it shall be one of them, say which with TEAM=:"$'\n'"$teams"
+  (($(wc -l <<<"$own") == 1)) || fail "There is more than one team. Say which with TEAM=:"$'\n'"$own"
+  cut -f 1 <<<"$own"
 }
 
 # Signs the app with everything that Xcode gave the empty one: its name, its certificate, its profile and its rights.
@@ -89,7 +94,7 @@ sign() {
 put() {
   local wanted=$1 package=$2 found reached udid name what team app identifier
   [[ -f $package ]] || fail "There is no package. tool/build_ios.sh makes one"
-  found=$(list_devices | awk -F '\t' -v wanted="$wanted" 'index(tolower($3), tolower(wanted)) == 1')
+  found=$(list_devices | awk -F '\t' -v wanted="$wanted" '$2 == wanted || index(tolower($3), tolower(wanted)) == 1')
   [[ -n $found ]] || fail "Xcode knows no such device. Plug it in, and say there that this Mac is trusted"
   (($(wc -l <<<"$found") == 1)) || fail "Which of these?"$'\n'"$found"
   IFS=$'\t' read -r reached udid name what <<<"$found"
