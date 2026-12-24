@@ -189,4 +189,18 @@ void main() {
     expect(find.byType(RawScrollbar), findsNothing);
     await ctx.finish();
   });
+
+  for (final (name, phone, isStretched) in const [
+    ('in a hand gives way at its ends, as elsewhere on such a device', Size(390, 844), true),
+    ('across the room lights up there', null, false),
+  ]) {
+    testWidgets('a list $name', (tester) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(phone: phone);
+
+      expect(find.byType(StretchingOverscrollIndicator), isStretched ? findsWidgets : findsNothing);
+      expect(find.byType(GlowingOverscrollIndicator), isStretched ? findsNothing : findsWidgets);
+      await ctx.finish();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
 }

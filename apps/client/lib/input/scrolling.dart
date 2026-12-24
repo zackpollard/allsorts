@@ -17,6 +17,13 @@ class ListBehavior extends ScrollBehavior {
   /// Null across the room, where there are no bars.
   final Hands? hands;
 
+  /// An arm away the end of a list gives way, as elsewhere on such a device, instead of lighting up.
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) =>
+      hands != null && getPlatform(context) == TargetPlatform.android
+      ? StretchingOverscrollIndicator(axisDirection: details.direction, child: child)
+      : super.buildOverscrollIndicator(context, child, details);
+
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) =>
       hands != null && axisDirectionToAxis(details.direction) == Axis.vertical
