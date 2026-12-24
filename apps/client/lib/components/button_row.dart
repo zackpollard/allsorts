@@ -11,6 +11,7 @@ import '../input/tab_stops.dart';
 import '../theme.dart';
 import 'highlight.dart';
 import 'pressable.dart';
+import 'room_text.dart';
 import 'row_ends.dart';
 
 class RowAction {
@@ -387,17 +388,8 @@ class _Button extends StatelessWidget {
         2 * _paddingOf(action, isNameless: isNameless);
   }
 
-  static double _measureText(String text, BuildContext around) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: DefaultTextStyle.of(around).style.merge(TextStyles.label)),
-      textScaler: MediaQuery.textScalerOf(around),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
+  static double _measureText(String text, BuildContext around) =>
+      measureText(text, TextStyles.label, around, (text) => text.width);
 
   @override
   Widget build(BuildContext context) {

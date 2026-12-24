@@ -2,6 +2,32 @@ import 'package:flutter/widgets.dart';
 
 import 'room.dart';
 
+/// What [read] finds out about [text] when it is drawn as a [Text] with this [style] in what is [around], in no more than
+/// so many [lines].
+T measureText<T>(
+  String text,
+  TextStyle style,
+  BuildContext around,
+  T Function(TextPainter text) read, {
+  double width = double.infinity,
+  int? lines,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(
+        around,
+      ).style.merge(style).copyWith(fontWeight: MediaQuery.boldTextOf(around) ? FontWeight.bold : null),
+    ),
+    textScaler: MediaQuery.textScalerOf(around),
+    textDirection: Directionality.of(around),
+    maxLines: lines,
+  )..layout(maxWidth: width);
+  final found = read(painter);
+  painter.dispose();
+  return found;
+}
+
 /// Draws the texts of a TV as large as suits the [room]. Every text is given the size it has on a TV, and large ones give
 /// way more than small ones.
 class RoomText extends TextScaler {
