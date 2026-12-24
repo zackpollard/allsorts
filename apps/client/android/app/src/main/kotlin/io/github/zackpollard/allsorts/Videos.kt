@@ -32,7 +32,8 @@ class Videos(
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("player", Process.THREAD_PRIORITY_DISPLAY).also(HandlerThread::start)
     private val player = Handler(thread.looper)
-    private val rate = ScreenRate(activity, ::onScreenSettled)
+    private val screen = DeviceScreen(activity)
+    private val rate = ScreenRate(screen, ::onScreenSettled)
 
     /** The one that the picture belongs to. */
     private var shown: Int? = null
@@ -92,9 +93,8 @@ class Videos(
             "countSounds" -> result.success(video.countSounds())
             "chooseSound" -> result.success(video.chooseSound(call.int("ordinal")))
             "describe" -> {
-                val screen = activity.screen
-                val rate = screen.refreshRate.toDouble()
-                result.success(video.describe() + mapOf("screen" to screen.findHdr(), "screenRate" to rate))
+                val now = activity.screen
+                result.success(video.describe() + mapOf("screen" to now.findHdr(), "screenRate" to now.refreshRate.toDouble()))
             }
             "close" -> {
                 val end = video.describe()
@@ -136,7 +136,7 @@ class Videos(
 
     /** Once this returns, Android takes the last surface away, and whatever still draws on it fails. */
     private fun changeSurface(next: Surface?) {
-        rate.setSurface(next)
+        screen.surface = next
         val isDone = CountDownLatch(1)
         player.post {
             surface = next
