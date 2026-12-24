@@ -1030,9 +1030,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Sound goes to a soundbar or receiver as it is, for everything that this one takes. When it is switched on or off, that counts for the next film, and the one that plays goes on.
 - A receiver that is away for a moment, as when the screen changes its rate, changes nothing: the film begins with its own sound once it is back.
 - What the device decodes too slowly, and every kind of HDR that its screen does not show, is converted by the server.
+- A broadcast in halves (1080i, 576i) is shown in whole pictures, without combs at edges that move.
 - When a decoder shows no picture, another one or the server takes over within ten seconds. It does not happen again with the next film.
 
-**Check:** compare "What this TV can play" with what its maker says. Play the test cards of HDR10, HDR10+, HLG and Dolby Vision 5, 7, 8.1, 8.4 and 10.1. With a receiver, play a film with Dolby and one with DTS, and see on the receiver what arrives. Switch it off in the middle, and on again.
+**Check:** compare "What this TV can play" with what its maker says. Play the test cards of HDR10, HDR10+, HLG and Dolby Vision 5, 7, 8.1, 8.4 and 10.1. Watch a channel in 1080i with something in it that moves sideways. With a receiver, play a film with Dolby and one with DTS, and see on the receiver what arrives. Switch it off in the middle, and on again.
 
 ### ATV-7: evenly moving pictures
 

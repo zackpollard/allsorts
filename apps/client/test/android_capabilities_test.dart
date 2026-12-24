@@ -117,6 +117,24 @@ void main() {
     expect(videoOf({..._newPhilips(), 'hdr': <String>[]}, 'hevc')!.maxBitDepth, 10);
   });
 
+  for (final (what, isChip, type, codec, isShown) in [
+    ('a chip gets channels in halves as they are', true, 'video/avc', 'h264', true),
+    ('a program does not make whole pictures of them, so that the server does', false, 'video/avc', 'h264', false),
+    ('a program does it for the MPEG-2 of older channels', false, 'video/mpeg2', 'mpeg2video', true),
+  ]) {
+    test(what, () {
+      final decoder = {..._newDecoder(type), 'isChip': isChip};
+
+      expect(
+        videoOf({
+          ..._newPhilips(),
+          'video': [decoder],
+        }, codec)!.isInterlacedShown,
+        isShown,
+      );
+    });
+  }
+
   test('reads the numbers of each codec by its own table', () {
     Map<String, Object?> facts(String type) => {
       ..._newPhilips(),

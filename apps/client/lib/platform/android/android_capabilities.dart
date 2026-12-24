@@ -104,6 +104,10 @@ const _levels = {
   'hevc': [30, 60, 63, 90, 93, 120, 123, 150, 153, 156, 180, 183, 186],
 };
 
+/// Android cannot be asked whether a decoder makes whole pictures of those that come in halves. Chips in TVs are taken to do
+/// it, because broadcasts need it. Of the programs that Google wrote, only the one for this does.
+const _wholeFromHalves = {'mpeg2video'};
+
 /// What carries a picture for screens of each kind, whatever else is in there. A second layer of Dolby Vision is not among it:
 /// Media3 finds no decoder for a video with two, and plays the sound of it only.
 const _hdr10 = [VideoRangeType.hdr10, VideoRangeType.hdr10Plus];
@@ -253,6 +257,7 @@ VideoSupport? _describeVideo(
     ],
     profiles: {for (final number in best.profiles) ...?_profiles[codec]?[number]}.toList(),
     rates: rates,
+    isInterlacedShown: best.isChip || _wholeFromHalves.contains(codec),
   );
 }
 
@@ -266,6 +271,7 @@ int? _readLevel(String codec, int android) {
 class _Decoder {
   _Decoder(Map<Object?, Object?> facts)
     : type = facts['type']! as String,
+      isChip = facts['isChip']! as bool,
       profiles = {for (final entry in facts['profiles']! as List<Object?>) (entry! as List<Object?>).first! as int},
       highestLevel = (facts['profiles']! as List<Object?>).fold(
         0,
@@ -278,6 +284,7 @@ class _Decoder {
       ];
 
   final String type;
+  final bool isChip;
   final Set<int> profiles;
   final int highestLevel;
 
