@@ -116,6 +116,7 @@ class ButtonRow extends StatefulWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.isQuiet = false,
+    this.inset,
     this.isOpenEnded = false,
     this.pinned = 0,
     this.trailing = 0,
@@ -130,6 +131,9 @@ class ButtonRow extends StatefulWidget {
 
   /// Without a background until focused, for navigation.
   final bool isQuiet;
+
+  /// Beside each name, where that is not up to the page.
+  final double? inset;
 
   /// Whether left and right at the ends are left to whatever is around the row.
   final bool isOpenEnded;
@@ -597,10 +601,12 @@ class _ButtonRowState extends State<ButtonRow> {
   double get _gap => widget.isQuiet ? 4 : 14;
 
   /// Beside each name. Those without a ground begin in one line with the rest of the page, also where its margin is small.
-  double get _inset => switch (Room.of(context)) {
-    Room(isNarrow: true, :final margin) when widget.isQuiet => margin,
-    _ => 20,
-  };
+  double get _inset =>
+      widget.inset ??
+      switch (Room.of(context)) {
+        Room(isNarrow: true, :final margin) when widget.isQuiet => margin,
+        _ => 20,
+      };
 
   Widget _line(List<Widget> children) => Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: children);
 

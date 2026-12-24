@@ -322,7 +322,7 @@ class _Over extends StatelessWidget {
   const _Over({required this.controls});
 
   /// Around the signs on the buttons: those with names, and those without.
-  static const _nameInset = 20.0;
+  static const _nameInset = 12.0;
   static const _signInset = 11.0;
 
   final HandControls controls;
@@ -393,7 +393,12 @@ class _Over extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: ButtonRow(focusNode: controls.buttonsNode, actions: controls.actions, isQuiet: true),
+                      child: ButtonRow(
+                        focusNode: controls.buttonsNode,
+                        actions: controls.actions,
+                        isQuiet: true,
+                        inset: _nameInset,
+                      ),
                     ),
                     if (controls.isReady) VideoClock.end(playback: controls.player.playback),
                     for (final tool in lowerTools) HandButton.tool(tool, size: 48),

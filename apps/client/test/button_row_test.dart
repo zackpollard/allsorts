@@ -574,7 +574,13 @@ void main() {
   });
 
   group('in one line an arm away', () {
-    Future<TestContext> show(WidgetTester tester, List<RowAction> actions, {Size? phone, Size? window}) async {
+    Future<TestContext> show(
+      WidgetTester tester,
+      List<RowAction> actions, {
+      Size? phone,
+      Size? window,
+      double? inset,
+    }) async {
       final ctx = TestContext(tester, const {});
       await ctx.begin(isSignedIn: false, phone: phone, window: window);
       final size = phone ?? window!;
@@ -592,7 +598,7 @@ void main() {
                   child: TypefaceScope(
                     child: Align(
                       alignment: Alignment.topLeft,
-                      child: ButtonRow(kind: RowKind.actions, actions: actions),
+                      child: ButtonRow(kind: RowKind.actions, actions: actions, inset: inset),
                     ),
                   ),
                 ),
@@ -634,6 +640,12 @@ void main() {
 
       await show(tester, newActions(), phone: const Size(700, 1180));
       expect(names(tester), ['Resume  42 min left', 'From the start', 'Watched']);
+    });
+
+    testWidgets('closer together more of them keep their names', (tester) async {
+      await show(tester, newActions(), phone: const Size(700, 1180), inset: 12);
+
+      expect(names(tester), ['Resume  42 min left', 'From the start', 'Watched', 'Favourite']);
     });
 
     testWidgets('names stay where the icons are the same, but not for a mouse', (tester) async {
