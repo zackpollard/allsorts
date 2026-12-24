@@ -153,6 +153,11 @@ HRESULT VideoLayer::PutTogether() {
 }
 
 void VideoLayer::ShowApp() {
+  // Any program may send this message to a window.
+  if (target_ == nullptr) {
+    return;
+  }
+
   // Before there is anything of the app on them, the layers would cover it.
   if (SUCCEEDED(show_surface(compositor_.Get(), see_through_surface().Get(), app_picture_.Get()))) {
     target_->put_Root(layers_.Get());
