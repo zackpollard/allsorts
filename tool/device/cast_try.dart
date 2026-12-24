@@ -1,0 +1,99 @@
+/// Walks a Chromecast through all that the app would ask of it, in a good hour, and says how it went.
+///
+///     cast_try.sh <address of the device> <folder for what it finds> <folder with server.json>...
+///         --only line,google   only these parts: line google films tracks away channel app
+///         --away 30            minutes that it leaves a film alone
+///         --rest 20            seconds of rest between two films
+///         --android            the device lets adb in. Then there is a picture of every film, it only starts when nothing
+///                              but the start page is on, and a device that slept goes back to sleep
+///         --page F007D354      the page that plays, if not the one that the server names
+///         --port 8009
+///
+///     line      the line, the proof that the device is a real one, and how loud it is
+///     google    an MP4 on Google's own page, to tell a fault of the device from one of Jellyfin's page
+///     films     Jellyfin's page with one film of each kind, from the start and from the tenth minute
+///     tracks    pausing, a jump, another sound, subtitles as text and as pictures, the next episode, an album
+///     away      the line cut and joined again, and a film left alone
+///     channel   live TV
+///     app       our own app open on the device when all this begins, and what is there afterwards. Only with --android, and
+///               with the app of `APP` on it
+///
+/// Everything goes into the folder: table.md, all that the device said in said.txt, its proof, and the pictures.
+/// It searches for nothing and only speaks to this one address. All servers are test servers, which the device has to reach
+/// at the address of this PC. Whatever hangs is given up on. It stops as soon as somebody uses the device. In the end the
+/// device is as loud as before with nothing of ours on it, and the servers know as much about the films as before.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import '../../packages/cast/lib/cast.dart';
+import 'cast_try/android_tv.dart';
+import 'cast_try/pace.dart';
+import 'cast_try/walk.dart';
+
+/// Null when nobody can make sense of it.
+Walk? readArguments(List<String> arguments) {
+  final (plain, named) = (<String>[], <String, String>{});
+  for (var i = 0; i < arguments.length; i++) {
+    final word = arguments[i];
+    if (!word.startsWith('--')) {
+      plain.add(word);
+    } else if (word == '--android') {
+      named[word] = '';
+    } else if (++i < arguments.length) {
+      named[word] = arguments[i];
+    } else {
+      return null;
+    }
+  }
+  int? readNumber(String name, int usual) => int.tryParse(named.remove(name) ?? '$usual');
+  final (away, rest, port) = (readNumber('--away', 30), readNumber('--rest', 20), readNumber('--port', castPort));
+  final (page, hasAndroid) = (named.remove('--page'), named.remove('--android') != null);
+  final only = named.remove('--only')?.split(',') ?? parts;
+  final address = InternetAddress.tryParse(plain.firstOrNull ?? '');
+  final isClear = plain.length > 2 && only.every(parts.contains) && named.isEmpty;
+  if (!isClear || address == null || away == null || rest == null || port == null) {
+    return null;
+  }
+
+  final script = File.fromUri(Platform.script).parent.uri.resolve('android.sh').toFilePath();
+  return Walk(
+    address: address,
+    folder: Directory(plain[1]),
+    servers: plain.sublist(2),
+    only: parts.where(only.contains).toList(),
+    port: port,
+    page: page,
+    android: hasAndroid ? AndroidTv(address.address, script) : null,
+    pace: Pace(
+      away: Duration(minutes: away),
+      rest: Duration(seconds: rest),
+    ),
+  );
+}
+
+Future<void> main(List<String> arguments) async {
+  final walk = readArguments(arguments);
+  if (walk == null) {
+    final about = File.fromUri(Platform.script).readAsLinesSync().takeWhile((line) => line.startsWith('///'));
+    stderr.writeln(about.map((line) => line.replaceFirst(RegExp('^/// ?'), '')).join('\n'));
+    exit(2);
+  }
+
+  final isDone = Completer<bool>();
+  runZonedGuarded(
+    () async {
+      for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
+        signal.watch().listen((_) => walk.stop('Told to'));
+      }
+      isDone.complete(await walk.run());
+    },
+    (error, trace) {
+      stderr.writeln('$error\n$trace');
+      walk.stop('$error');
+    },
+  );
+  // Whatever was given up on may still wait for something.
+  exit(await isDone.future ? 0 : 1);
+}

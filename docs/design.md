@@ -472,7 +472,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 ### Chromecasts
 
-The app does not cast yet. There is the line to a device, which no real one has seen so far.
+The app does not cast yet. There is the line to a device, and a walk that shows what a real one makes of it.
 
 `packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`).
 
@@ -481,6 +481,8 @@ The app does not cast yet. There is the line to a device, which no real one has 
 - **Leaving is only a cut.** A goodbye to the page would end it, and what plays there is to play on.
 - **A status without a list of pages** says nothing about them. Devices leave it out while a page is on its way.
 - **The certificate of the line proves nothing**, because every device makes its own. `askForProof` asks for something signed that goes back to Google. So far that is only read, and nothing depends on it.
+
+`tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. It has only been through pretended devices on this PC, one of which reads and writes with Google's own library. No real device has seen it yet.
 
 ## Server support
 

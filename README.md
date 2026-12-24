@@ -126,6 +126,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
 | Drive the app on the TV from the PC | `tool/device/bridge.py`, which explains itself |
 | Time the app, and compare with before a change | `tool/device/tour.py`, which explains itself |
+| Find out what a Chromecast makes of us | `tool/device/cast_try.sh`, which explains itself |
 | Do things to a simulated iPhone or iPad: install, start, fingers and keys, take a picture, read what is there and the log | `tool/device/ios.sh`, which explains itself |
 | Put it on an iPhone or iPad of your own, signed with your Apple Account in Xcode, on that Mac | `tool/device/install_ios.sh`, which explains itself |
 | Do things to an Android device: install, start, press keys, take a picture | `tool/device/android.sh`, which explains itself |
