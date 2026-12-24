@@ -104,4 +104,180 @@ class FileTooLarge implements Exception {
   const FileTooLarge();
 }
 
+/// Where the app keeps what someone takes along, out of sight of other apps. Names have no folders in them.
+///
+/// Anything but [read] and [write] works on files of any size, so none of it may hold a whole file.
+abstract interface class DownloadFolder {
+  /// Everything in it, by name, with how many bytes each has. Files come and go meanwhile, which is no reason to fail.
+  Future<Map<String, int>> list();
+
+  /// How many bytes one file has, or null when there is none.
+  Future<int?> getSize(String name);
+
+  /// How many bytes there is still room for on this device.
+  Future<int> getRoom();
+
+  /// The bytes from [start] up to [end], or up to the end of the file when that comes first.
+  Future<Uint8List> read(String name, int start, int end);
+
+  /// Puts a small file there, or in the place of another. Whatever happens meanwhile, one of the two is there whole.
+  /// Throws [NoRoomLeft].
+  Future<void> write(String name, Uint8List bytes);
+
+  /// Puts [bytes] at the end of a file, which is made when there is none. Throws [NoRoomLeft].
+  Future<void> append(String name, Uint8List bytes);
+
+  /// Replaces what has the new name.
+  Future<void> rename(String name, String to);
+
+  /// Nothing happens when there is no such file.
+  Future<void> delete(String name);
+
+  /// For players and whatever else opens files by itself.
+  Uri locate(String name);
+}
+
+class NoRoomLeft implements Exception {
+  const NoRoomLeft();
+}
+
+/// What is fetched at the same time: one large file, or a few small ones.
+enum FetchLane {
+  videos(atOnce: 1),
+  songs(atOnce: 3),
+
+  /// Pictures, subtitles and whatever else belongs to a title.
+  extras(atOnce: 3);
+
+  const FetchLane({required this.atOnce});
+
+  final int atOnce;
+}
+
+/// One file to fetch.
+class FetchOrder {
+  const FetchOrder({
+    required this.name,
+    required this.uri,
+    required this.authorization,
+    required this.lane,
+    this.size,
+    this.mayCost = false,
+  });
+
+  /// What it is called in the [DownloadFolder] once all of it is there, and not before.
+  final String name;
+  final Uri uri;
+
+  /// The header that goes with the question.
+  final String authorization;
+  final FetchLane lane;
+
+  /// How many bytes the server says it has. A file of another size is another file.
+  final int? size;
+
+  /// Whether it may be fetched where every byte costs something, as on a mobile network.
+  final bool mayCost;
+
+  (String, Uri, String, FetchLane, int?, bool) get _facts => (name, uri, authorization, lane, size, mayCost);
+
+  @override
+  bool operator ==(Object other) => other is FetchOrder && other._facts == _facts;
+
+  @override
+  int get hashCode => _facts.hashCode;
+}
+
+enum FetchPhase { waiting, running, done, failed }
+
+/// Why a file is not on its way. The first four may pass, and then it goes on by itself.
+enum FetchProblem {
+  noNetwork,
+
+  /// Only one where every byte costs something.
+  costlyNetwork,
+
+  /// Not without going below [roomToKeep].
+  noRoom,
+  serverAway,
+
+  /// The server does not let this person have it, or does not know them any more.
+  notAllowed,
+
+  /// The server no longer has it.
+  gone,
+
+  /// The server has another file in its place by now.
+  changed;
+
+  bool get mayPass => index <= serverAway.index;
+}
+
+/// How it stands with one file.
+class FetchReport {
+  const FetchReport({required this.name, required this.phase, this.received = 0, this.total, this.problem});
+
+  final String name;
+  final FetchPhase phase;
+  final int received;
+
+  /// Null as long as nobody has said it.
+  final int? total;
+
+  /// Null while it runs, once it is there, and while it only waits for its turn.
+  final FetchProblem? problem;
+
+  (String, FetchPhase, int, int?, FetchProblem?) get _facts => (name, phase, received, total, problem);
+
+  @override
+  bool operator ==(Object other) => other is FetchReport && other._facts == _facts;
+
+  @override
+  int get hashCode => _facts.hashCode;
+
+  @override
+  String toString() => '$name: ${phase.name} $received/$total ${problem?.name}';
+}
+
+/// Fetches files in the background, on phones also while the app is out of sight or has been ended.
+///
+/// It goes on by itself after whatever may pass, from where it was, with pauses that grow as in [fetchPause]. It never
+/// puts anything under the name of an order before that is whole, and leaves [roomToKeep] free.
+abstract interface class Fetcher {
+  /// How it stands with a file, whenever that changes. A few times a second at most for each.
+  Stream<FetchReport> get reports;
+
+  /// What has become of everything that was ordered last, also by an app that was ended meanwhile.
+  Future<List<FetchReport>> recall();
+
+  /// All that is to be fetched, in this order as far as [FetchLane.atOnce] lets it. What is under way and not in here any
+  /// more is stopped and thrown away. What is in here as before just goes on, and one that has failed stays so.
+  Future<void> want(List<FetchOrder> orders);
+
+  /// Tries everything at once, whether it waits or has failed.
+  Future<void> retry();
+}
+
+/// The beginning of what a server answers when it is asked for a file.
+class FileAnswer {
+  const FileAnswer({required this.statusCode, this.start = 0, this.total, this.bytes = const Stream.empty()});
+
+  final int statusCode;
+
+  /// Where in the file [bytes] begin.
+  final int start;
+
+  /// Length of the whole file. Null when the server does not say.
+  final int? total;
+
+  /// Nothing for any status but 200 and 206.
+  final Stream<List<int>> bytes;
+}
+
+/// Fetches files of any length from the server.
+abstract interface class FileSource {
+  /// What there is from [start] on. Throws [ServerUnreachable].
+  Future<FileAnswer> open(Uri uri, {required String authorization, required int start});
+}
+
 typedef ClientFactory = JellyfinClient Function(ServerRoute route, {String? token});

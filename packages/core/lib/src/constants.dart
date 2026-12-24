@@ -672,3 +672,24 @@ const mediaRecentsRest = Duration(seconds: 30);
 
 /// How often the place in what plays is written down, for the case that the device ends the app.
 const mediaPlaceInterval = Duration(seconds: 30);
+
+/// How many bytes always stay free on a device that things are taken along on. Below that, phones begin to complain.
+const roomToKeep = 1000 * 1000 * 1000;
+
+/// What the name of a file ends in as long as it is not whole.
+const unfinishedEnding = '.part';
+
+/// How much of a file is held before it is written down. That much is lost when the app is ended.
+const fetchBlockBytes = 1024 * 1024;
+
+/// How long a server may say nothing at all before a file counts as broken off. The first word takes longer, because
+/// some subtitles have to be taken out of a long film first.
+const fetchSilenceLimit = Duration(seconds: 30);
+const fetchAnswerLimit = Duration(minutes: 3);
+
+/// How often to say how much of a file is there.
+const fetchReportInterval = Duration(milliseconds: 500);
+
+/// How long to wait before a file is tried again: twice as long each time.
+const fetchFirstPause = Duration(seconds: 30);
+const fetchLongestPause = Duration(hours: 1);

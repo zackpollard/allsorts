@@ -30,6 +30,7 @@ export 'src/ports.dart';
 export 'src/preferences.dart';
 export 'src/qr_code.dart';
 export 'src/report.dart';
+export 'src/downloads/plain_fetcher.dart';
 export 'src/language/language.dart';
 export 'src/language/language_codes.dart';
 export 'src/language/plural_form.dart';

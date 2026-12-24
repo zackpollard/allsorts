@@ -1,0 +1,159 @@
+import 'dart:typed_data';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+/// Keeps files in memory.
+class MemoryFolder implements DownloadFolder {
+  final files = <String, Uint8List>{};
+
+  /// What there is room for on this device, with everything that is in the folder.
+  int space = 100 * roomToKeep;
+  Exception? failure;
+
+  /// What was done to it, such as `append song.mp3`.
+  final log = <String>[];
+
+  int get _used => files.values.fold(0, (sum, bytes) => sum + bytes.length);
+
+  void _note(String what) {
+    if (failure case final Exception failure) {
+      throw failure;
+    }
+
+    log.add(what);
+  }
+
+  @override
+  Future<Map<String, int>> list() async {
+    _note('list');
+    return {for (final MapEntry(:key, :value) in files.entries) key: value.length};
+  }
+
+  @override
+  Future<int?> getSize(String name) async {
+    _note('size $name');
+    return files[name]?.length;
+  }
+
+  @override
+  Future<int> getRoom() async => space - _used;
+
+  @override
+  Future<Uint8List> read(String name, int start, int end) async {
+    _note('read $name');
+    final bytes = files[name]!;
+    return Uint8List.sublistView(bytes, start, end.clamp(start, bytes.length));
+  }
+
+  @override
+  Future<void> write(String name, Uint8List bytes) async {
+    _note('write $name');
+    files[name] = bytes;
+  }
+
+  @override
+  Future<void> append(String name, Uint8List bytes) async {
+    _note('append $name');
+    if (_used + bytes.length > space) {
+      throw const NoRoomLeft();
+    }
+
+    files[name] = Uint8List.fromList([...?files[name], ...bytes]);
+  }
+
+  @override
+  Future<void> rename(String name, String to) async {
+    _note('rename $name');
+    files[to] = files.remove(name)!;
+  }
+
+  @override
+  Future<void> delete(String name) async {
+    _note('delete $name');
+    files.remove(name);
+  }
+
+  @override
+  Uri locate(String name) => Uri.file('/kept/$name');
+}
+
+/// A server with files, by the path they are asked for with.
+class FakeSource implements FileSource {
+  FakeSource(this.files);
+
+  final Map<String, Uint8List> files;
+
+  /// `start path` of every question.
+  final asked = <String>[];
+
+  /// The status for a path, instead of the file.
+  final statuses = <String, int>{};
+
+  /// Breaks off once it has sent so many bytes.
+  int? cutAfter;
+
+  /// Sends all of a file whatever it is asked for.
+  bool isWhole = false;
+
+  /// Does not say how long files are.
+  bool isSilent = false;
+  bool isAway = false;
+
+  /// How much comes at a time.
+  int chunk = 100;
+
+  /// What each piece waits for.
+  Future<void>? Function()? hold;
+  int openNow = 0;
+
+  /// The most at the same time so far.
+  int busiest = 0;
+
+  @override
+  Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) async {
+    asked.add('$start ${uri.path}');
+    if (isAway) {
+      throw const ServerUnreachable('gone');
+    }
+
+    final file = files[uri.path];
+    final status = statuses[uri.path] ?? (file == null ? 404 : 200);
+    if (status != 200) {
+      return FileAnswer(statusCode: status);
+    }
+
+    final from = isWhole ? 0 : start;
+    if (from > file!.length || (from == file.length && from > 0)) {
+      return FileAnswer(statusCode: 416, total: file.length);
+    }
+
+    return FileAnswer(
+      statusCode: from == 0 ? 200 : 206,
+      start: from,
+      total: isSilent ? null : file.length,
+      bytes: _send(file, from),
+    );
+  }
+
+  Stream<List<int>> _send(Uint8List file, int from) async* {
+    openNow++;
+    busiest = openNow > busiest ? openNow : busiest;
+    try {
+      final end = cutAfter == null ? file.length : (from + cutAfter!).clamp(0, file.length);
+      for (var at = from; at < end; at += chunk) {
+        await hold?.call();
+        yield file.sublist(at, (at + chunk).clamp(at, end));
+      }
+      if (end < file.length) {
+        throw const ServerUnreachable('cut');
+      }
+    } finally {
+      openNow--;
+    }
+  }
+}
+
+/// Bytes that tell where they are from.
+Uint8List bytesOf(int length, {int seed = 0}) =>
+    Uint8List.fromList([for (var i = 0; i < length; i++) (i * 7 + i ~/ 251 + seed) % 256]);
