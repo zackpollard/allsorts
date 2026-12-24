@@ -470,6 +470,24 @@ void main() {
       expect(ctx.of().titles, isEmpty);
     });
 
+    test('everything takes along what becomes whole while the rest goes', () async {
+      final whole = Completer<void>();
+      final gone = Completer<void>();
+      ctx.folder.hold = (what) => what == 'rename' ? whole.future : gone.future;
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
+      await ctx.take('film');
+      expect(ctx.folder.log.last, 'rename srv-film.mkv.1000.part');
+      await ctx.run(() async {
+        final removed = ctx.of().removeAll();
+        await ctx.time.settle();
+        whole.complete();
+        await ctx.time.settle();
+        gone.complete();
+        await removed;
+      });
+      expect(ctx.folder.files, isEmpty);
+    });
+
     test('watched ones finds those, here or elsewhere', () async {
       expect(ctx.of().watched, isEmpty);
       home.mark('s1e2', {'Played': true});

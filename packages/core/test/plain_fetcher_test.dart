@@ -403,7 +403,7 @@ void main() {
 
     test('are thrown away also when they were just about to be done', () async {
       final held = Completer<void>();
-      folder.hold = held.future;
+      folder.hold = (what) => what == 'rename' ? held.future : null;
       final sut = newFetcher();
       await want(sut, [order('film')]);
       expect(folder.log, contains('rename film.1000.part'));
@@ -416,7 +416,7 @@ void main() {
 
     test('are not taken for the next one of that name then', () async {
       final held = Completer<void>();
-      folder.hold = held.future;
+      folder.hold = (what) => what == 'rename' ? held.future : null;
       final sut = newFetcher();
       await want(sut, [order('film')]);
       source.files['/film'] = bytesOf(1200);

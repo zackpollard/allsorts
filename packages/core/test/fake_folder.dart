@@ -12,8 +12,8 @@ class MemoryFolder implements DownloadFolder {
   Exception? failure;
   bool failReads = false;
 
-  /// What a file waits for before it gets another name.
-  Future<void>? hold;
+  /// What a file waits for before it gets another name or goes.
+  Future<void>? Function(String what)? hold;
 
   /// What was done to it, such as `append song.mp3`.
   final log = <String>[];
@@ -79,13 +79,14 @@ class MemoryFolder implements DownloadFolder {
   @override
   Future<void> rename(String name, String to) async {
     _note('rename $name');
-    await hold;
+    await hold?.call('rename');
     files[to] = files.remove(name)!;
   }
 
   @override
   Future<void> delete(String name) async {
     _note('delete $name');
+    await hold?.call('delete');
     files.remove(name);
   }
 

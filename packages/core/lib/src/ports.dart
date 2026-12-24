@@ -334,7 +334,8 @@ abstract interface class Fetcher {
   Future<List<FetchReport>> recall();
 
   /// All that is to be fetched, in this order as far as [FetchLane.atOnce] lets it. What is under way and not in here any
-  /// more is stopped and thrown away. What is in here as before just goes on, and one that has failed stays so.
+  /// more is stopped and thrown away, and nothing is reported of it once this has returned. What is in here as before just
+  /// goes on, and one that has failed stays so.
   Future<void> want(List<FetchOrder> orders);
 
   /// Tries everything at once, whether it waits or has failed. With [names] only those of them.

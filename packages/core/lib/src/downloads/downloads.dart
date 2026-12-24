@@ -187,17 +187,29 @@ class Downloads {
         for (final wish in wishes) _nameOfWish(accountId, wish),
       ...orders.keys,
     };
-    // Those that are not whole are the business of who fetches them.
-    final unnamed = _present.keys.where((name) => !named.contains(name) && !name.endsWith(unfinishedEnding)).toList();
-    _reports.removeWhere((name, _) => !named.contains(name));
     // Nothing plays from a file that is about to go.
-    unnamed.forEach(_present.remove);
+    final unnamed = _forgetOthers(named);
     revision.value++;
     // What is not wanted any more makes room for the rest.
-    for (final name in unnamed) {
+    await _deleteAll(unnamed);
+    await _fetcher.want([...orders.entries.where((entry) => !isHere(entry.key)).map((entry) => entry.value).nonNulls]);
+    // Some may have become whole before they were stopped.
+    await _deleteAll(_forgetOthers(named));
+  }
+
+  /// Which files are here that are not [named]. From then on they are not. Those that are not whole are the business of
+  /// who fetches them.
+  List<String> _forgetOthers(Set<String> named) {
+    final others = _present.keys.where((name) => !named.contains(name) && !name.endsWith(unfinishedEnding)).toList();
+    others.forEach(_present.remove);
+    _reports.removeWhere((name, _) => !named.contains(name));
+    return others;
+  }
+
+  Future<void> _deleteAll(List<String> names) async {
+    for (final name in names) {
       await _folder.delete(name);
     }
-    await _fetcher.want([...orders.entries.where((entry) => !isHere(entry.key)).map((entry) => entry.value).nonNulls]);
   }
 
   /// Every file that belongs to a wish, by its name. In the order of the wishes, whoever they are from. Null for what
