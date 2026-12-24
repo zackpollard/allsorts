@@ -158,6 +158,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('may be out of bounds for the app, and then the way leads to the settings', (tester) async {
+      var opened = 0;
+      final ctx = await _startSignedOut(tester, {'GET /System/Info/Public': _silence});
+      ctx.platform.refusal = SearchRefused(openSettings: () async => opened++);
+
+      await ctx.press([select]);
+      expect(find.textContaining('keeps Allsorts from your home network'), findsOneWidget);
+      await ctx.shoot('server_out_of_bounds');
+      await ctx.press([right, select]);
+
+      expect((opened, ctx.serverAddress), (1, 'http://server'));
+      await ctx.finish();
+    });
+
     testWidgets('is found from the first screen by whoever is signed in', (tester) async {
       final ctx = TestContext(
         tester,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../shared/computer.dart';
 
 /// What an iPhone or iPad says about itself.
@@ -34,4 +36,11 @@ class IosDevice extends Computer {
 
   Future<IosFacts> describe() async =>
       IosFacts.of((await Computer.channel.invokeMapMethod<String, Object?>('describe'))!);
+
+  /// Whether iOS keeps this app from a [neighbour] at home, because its owner has said no.
+  Future<bool> isKeptFrom(InternetAddress neighbour) async =>
+      (await Computer.channel.invokeMethod<bool>('isKeptFrom', neighbour.address))!;
+
+  /// Shows what this app may do, for its owner to change.
+  Future<void> openSettings() => Computer.channel.invokeMethod('openSettings');
 }

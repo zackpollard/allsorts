@@ -8,17 +8,17 @@ import 'package:core/core.dart';
 class LanDiscovery implements ServerDiscovery {
   const LanDiscovery({
     Duration interval = const Duration(seconds: 2),
-    Future<RawDatagramSocket> Function() bind = _bind,
+    Future<RawDatagramSocket> Function() bind = LanDiscovery.bind,
   }) : _interval = interval,
        _open = bind;
 
-  static const _port = 7359;
-  static const _question = 'who is JellyfinServer?';
+  static const port = 7359;
+  static final question = utf8.encode('who is JellyfinServer?');
   static const _attempts = 3;
   final Duration _interval;
   final Future<RawDatagramSocket> Function() _open;
 
-  static Future<RawDatagramSocket> _bind() => RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+  static Future<RawDatagramSocket> bind() => RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
 
   @override
   Stream<DiscoveredServer> search() async* {
@@ -45,7 +45,7 @@ class LanDiscovery implements ServerDiscovery {
     try {
       socket
         ..broadcastEnabled = true
-        ..send(utf8.encode(_question), InternetAddress('255.255.255.255'), _port);
+        ..send(question, InternetAddress('255.255.255.255'), port);
       await for (final event in socket) {
         final datagram = event == RawSocketEvent.read ? socket.receive() : null;
         if (datagram != null) {

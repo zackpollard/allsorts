@@ -34,6 +34,13 @@ class _Typed extends _Choice {
   const _Typed();
 }
 
+/// Letting the app look around at home, where the device does not.
+class _Allowed extends _Choice {
+  const _Allowed(this.refusal);
+
+  final SearchRefused refusal;
+}
+
 /// Offers servers in use, servers found nearby, and typing an address.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -50,6 +57,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   late StreamSubscription<DiscoveredServer> _search;
   Timer? _again;
   bool _isSearching = true;
+  SearchRefused? _refusal;
   bool _isConnecting = false;
   String? _message;
   String _lastTyped = '';
@@ -71,11 +79,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// Goes on until there is a server. A Mac lets no question out before its owner has allowed that, which can take a
   /// while, and a server or the network may still be on its way.
   void _look() {
+    SearchRefused? refusal;
     _search = _services.platform.discovery.search().listen(
       (server) => setState(() => _servers[server.id] = server),
+      onError: (Object error, StackTrace stack) =>
+          error is SearchRefused ? refusal = error : _services.logger.error('Could not look for servers', error, stack),
       onDone: () {
-        if (_isSearching) {
-          setState(() => _isSearching = false);
+        if (_isSearching || (refusal == null) != (_refusal == null)) {
+          setState(() {
+            _isSearching = false;
+            _refusal = refusal;
+          });
         }
         if (_servers.isEmpty) {
           _again = Timer(searchAgainDelay, _look);
@@ -101,6 +115,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
           _lastTyped = typed;
           await _connect(typed);
         }
+      case _Allowed(:final refusal):
+        await refusal.openSettings();
     }
   }
 
@@ -166,6 +182,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         detail: server.address,
                         icon: AppIcons.server,
                       ),
+                    if (_refusal case final SearchRefused refusal)
+                      Option(
+                        value: _Allowed(refusal),
+                        label: t('open_settings'),
+                        detail: t('open_settings_detail', {'app': appName}),
+                        icon: AppIcons.settings,
+                      ),
                     Option(
                       value: const _Typed(),
                       label: t('connect_enter_address'),
@@ -189,6 +212,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
     if (_isSearching) {
       return t('connect_searching');
+    }
+
+    if (_refusal != null) {
+      return t('connect_refused', {'app': appName});
     }
 
     return _servers.isEmpty ? t('connect_none_found') : '';

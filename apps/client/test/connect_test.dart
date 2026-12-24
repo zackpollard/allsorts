@@ -64,6 +64,43 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('where the device keeps the app from the network, it says so and leads to the settings', (tester) async {
+    var opened = 0;
+    final ctx = TestContext(tester, const {});
+    ctx.platform.refusal = SearchRefused(openSettings: () async => opened++);
+    await ctx.start(isSignedIn: false);
+    expect(find.text('This TV keeps Allsorts from your home network'), findsOneWidget);
+    expect(find.text(_nobody), findsNothing);
+    await ctx.shoot('connect_refused');
+
+    await ctx.press([select]);
+    expect(opened, 1);
+    // Whoever has been to the settings comes back.
+    hideApp(tester);
+    ctx.platform
+      ..refusal = null
+      ..nearby = [_home];
+    showApp(tester);
+    await ctx.settle();
+
+    expect(find.text('Living room'), findsOneWidget);
+    expect(find.text('Open the settings'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('nothing is drawn either while the device goes on refusing', (tester) async {
+    final ctx = TestContext(tester, const {});
+    ctx.platform.refusal = SearchRefused(openSettings: () async {});
+    await ctx.start(isSignedIn: false);
+    final before = ctx.platform.searches;
+
+    await tester.binding.delayed(const Duration(minutes: 1));
+
+    expect(ctx.platform.searches, greaterThan(before));
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await ctx.finish();
+  });
+
   testWidgets('a server that answers again is listed once', (tester) async {
     final ctx = await given(tester, nearby: [_home]);
 

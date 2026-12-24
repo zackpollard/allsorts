@@ -309,6 +309,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   /// Who answers a search that begins from now on.
   List<DiscoveredServer> nearby;
+
+  /// Set where the device does not let the app look for them.
+  SearchRefused? refusal;
   int searches = 0;
   int exits = 0;
 
@@ -402,6 +405,10 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   @override
   Stream<DiscoveredServer> search() async* {
     searches++;
+    if (refusal case final SearchRefused refusal) {
+      throw refusal;
+    }
+
     for (final server in nearby) {
       yield server;
     }

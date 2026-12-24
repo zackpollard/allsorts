@@ -54,7 +54,17 @@ class DiscoveredServer {
 
 /// Finds servers on the local network.
 abstract interface class ServerDiscovery {
+  /// Ends with [SearchRefused] where the device does not let this app do so.
   Stream<DiscoveredServer> search();
+}
+
+/// Whoever owns the device has said no when it asked whether this app may look around at home. It cannot reach a server
+/// there by its address either.
+class SearchRefused implements Exception {
+  const SearchRefused({required this.openSettings});
+
+  /// Shows where to change that.
+  final Future<void> Function() openSettings;
 }
 
 /// The other apps of a device.

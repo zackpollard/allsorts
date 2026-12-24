@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../constants.dart';
 import '../platform.dart';
 import '../shared/apple_clock.dart';
 import '../shared/claiming_player.dart';
@@ -11,9 +12,9 @@ import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_controls.dart';
-import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
 import '../shared/mpv/mpv_capabilities.dart';
+import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
 import 'ios_device.dart';
 import 'surroundings.dart';
@@ -110,9 +111,14 @@ class IosPlatform implements ClientPlatform {
     required KnownAddresses? Function(String serverId) addressesOf,
   }) => DiskPictures(Directory('${_facts.cache}/pictures'), http: _http, now: now, addressesOf: addressesOf);
 
-  /// Only Apple's word for each app lets it ask everyone at home at once.
+  /// Only Apple's word for each app lets it ask everyone at home at once. A development build asks nobody but the device
+  /// it runs on, and a simulated one the Mac around it.
   @override
-  ServerDiscovery get discovery => const NoDiscovery();
+  ServerDiscovery get discovery => NeighbourSearch(
+    findOwn: devBridgeUrl.isEmpty ? NeighbourSearch.findOwnAddresses : () async => [InternetAddress.loopbackIPv4],
+    isRefused: _device.isKeptFrom,
+    openSettings: _device.openSettings,
+  );
 
   @override
   OtherApps get otherApps => _device;

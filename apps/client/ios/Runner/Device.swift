@@ -25,6 +25,10 @@ final class Device {
       result(nil)
     case ("open", let page as String):
       open(page, result)
+    case ("openSettings", _):
+      open(UIApplication.openSettingsURLString, result)
+    case ("isKeptFrom", let neighbour as String):
+      HomeAccess.isDenied(to: neighbour) { result($0) }
     default:
       result(FlutterMethodNotImplemented)
     }
