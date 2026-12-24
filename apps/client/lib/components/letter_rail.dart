@@ -1,8 +1,35 @@
 import 'package:flutter/widgets.dart';
 
 import '../input/remote.dart';
+import '../input/scrolling.dart';
+import '../scope.dart';
 import '../theme.dart';
+import 'edges.dart';
 import 'pressable.dart';
+
+/// A long list with the alphabet beside it, in the margin of the page.
+class WithLetters extends StatelessWidget {
+  const WithLetters({super.key, required this.letters, required this.child});
+
+  /// Null while there are none.
+  final LetterRail? letters;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(child: child),
+      if (letters case final LetterRail letters)
+        PositionedDirectional(
+          top: 0,
+          bottom: 20 + WithinEdges.lowerOf(context),
+          // The bar of the list is outside of them.
+          end: ServicesScope.of(context).platform.isAtDesk ? ListBehavior.barRoom : 4,
+          child: letters,
+        ),
+    ],
+  );
+}
 
 /// The alphabet down the side of a long list. A letter that is [selected] cuts the list down to its names, until it is
 /// chosen again.

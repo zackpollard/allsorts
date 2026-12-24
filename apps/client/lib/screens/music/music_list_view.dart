@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
-import '../../components/edges.dart';
 import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/letter_rail.dart';
@@ -238,19 +237,7 @@ class _MusicListViewState extends State<MusicListView> {
             child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         Observe(_items.revision, builder: (_, _) => _bar()),
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(child: _content()),
-              PositionedDirectional(
-                top: 0,
-                bottom: 20 + WithinEdges.lowerOf(context),
-                end: 4,
-                child: Observe(_items.revision, builder: (_, _) => _letters()),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: _withLetters(_content())),
       ],
     ),
   );
@@ -275,9 +262,15 @@ class _MusicListViewState extends State<MusicListView> {
     );
   }
 
-  Widget _letters() => _hasLetters
-      ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
-      : const SizedBox();
+  Widget _withLetters(Widget list) => Observe(
+    _items.revision,
+    builder: (_, _) => WithLetters(
+      letters: _hasLetters
+          ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
+          : null,
+      child: list,
+    ),
+  );
 
   Widget _content() {
     final emptyMessage = _isNarrowed ? t('list_no_match') : null;

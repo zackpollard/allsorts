@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
-import '../components/edges.dart';
 import '../components/item_card.dart';
 import '../components/item_grid.dart';
 import '../components/letter_rail.dart';
@@ -18,7 +17,6 @@ import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
-import '../input/scrolling.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'attempt.dart';
@@ -329,40 +327,34 @@ class _ItemListViewState extends State<ItemListView> {
         ),
         const SizedBox(height: 14),
         Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ItemGrid(
-                  key: _grid,
-                  items: _items,
-                  shape: _shape,
-                  hasTitles: _hasTitles.value,
-                  focusNode: _gridNode,
-                  isAutofocused: true,
-                  emptyMessage: _emptyMessage,
-                  emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
-                  onHighlight: (item) => _highlighted.value = item,
-                  onSelect: (item) => openItem(context, item),
-                  onHold: (item) => unawaited(showItemMenu(context, item)),
-                  onPlay: (item) => playWithKey(context, item),
-                ),
-              ),
-              PositionedDirectional(
-                top: 0,
-                bottom: 20 + WithinEdges.lowerOf(context),
-                // The bar of the list is outside of it.
-                end: ServicesScope.of(context).platform.isAtDesk ? ListBehavior.barRoom : 4,
-                child: Observe(
-                  _items.revision,
-                  builder: (_, _) => _hasLetters
-                      ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
-                      : const SizedBox(),
-                ),
-              ),
-            ],
+          child: _withLetters(
+            ItemGrid(
+              key: _grid,
+              items: _items,
+              shape: _shape,
+              hasTitles: _hasTitles.value,
+              focusNode: _gridNode,
+              isAutofocused: true,
+              emptyMessage: _emptyMessage,
+              emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
+              onHighlight: (item) => _highlighted.value = item,
+              onSelect: (item) => openItem(context, item),
+              onHold: (item) => unawaited(showItemMenu(context, item)),
+              onPlay: (item) => playWithKey(context, item),
+            ),
           ),
         ),
       ],
+    ),
+  );
+
+  Widget _withLetters(Widget list) => Observe(
+    _items.revision,
+    builder: (_, _) => WithLetters(
+      letters: _hasLetters
+          ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
+          : null,
+      child: list,
     ),
   );
 
