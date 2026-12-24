@@ -152,7 +152,12 @@ void main() {
     expect(find.text('Waiting for everyone  ·  Ada, Zed'), findsOneWidget);
 
     await update(ctx, 'StateUpdate', {'State': 'Paused', 'Reason': 'Pause'});
-    expect(find.text('Paused  ·  Ada, Zed'), findsOneWidget);
+    final badge = find.text('Paused  ·  Ada, Zed');
+    expect(badge, findsOneWidget);
+
+    setDevice(tester, edges: const EdgeInsets.only(top: 100));
+    await ctx.settle();
+    expect(tester.getRect(badge).top, greaterThan(100));
     await ctx.finish();
   });
 

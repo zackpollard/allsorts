@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
 import '../../components/button_row.dart';
+import '../../components/edges.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
@@ -130,11 +131,13 @@ class LiveRemote {
 
   Future<void> _showGuide(BuildContext context) => Navigator.of(context).push(
     screenRoute<void>(
-      ColoredBox(
-        color: Palette.background,
-        child: Padding(
-          padding: EdgeInsets.only(top: Room.of(context).titleTop),
-          child: _WithFocus(builder: (node) => GuideView(focusNode: node)),
+      WithinEdges.below(
+        child: ColoredBox(
+          color: Palette.background,
+          child: Padding(
+            padding: EdgeInsets.only(top: Room.of(context).titleTop),
+            child: _WithFocus(builder: (node) => GuideView(focusNode: node)),
+          ),
         ),
       ),
       // The video goes on behind it, with a menu of its own.

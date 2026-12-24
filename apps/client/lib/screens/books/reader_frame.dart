@@ -251,7 +251,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
   );
 
   Widget _buildTitle() => Container(
-    padding: Room.marginsOf(context).copyWith(top: 28, bottom: 60),
+    padding: Room.marginsOf(context, top: 28).copyWith(bottom: 60),
     decoration: const BoxDecoration(gradient: _fromTop),
     child: Row(
       children: [
@@ -283,7 +283,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
   );
 
   Widget _buildControls() => Container(
-    padding: Room.marginsOf(context).copyWith(top: 80, bottom: 28),
+    padding: Room.marginsOf(context, bottom: 28).copyWith(top: 80),
     decoration: const BoxDecoration(gradient: _fromBottom),
     child: Column(
       mainAxisSize: MainAxisSize.min,

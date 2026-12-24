@@ -119,7 +119,7 @@ class _DialScreenState extends State<_DialScreen> {
     child: Align(
       alignment: AlignmentDirectional.topEnd,
       child: Padding(
-        padding: Room.marginsOf(context).copyWith(top: 40, bottom: 40),
+        padding: Room.marginsOf(context, top: 40, bottom: 40),
         child: RemoteArea(
           isAutofocused: !_hasKeys,
           canFocus: !_hasKeys,

@@ -30,7 +30,7 @@ class GroupBadge extends StatelessWidget {
               alignment: Alignment.topLeft,
               child: Container(
                 constraints: const BoxConstraints(maxWidth: _width),
-                margin: EdgeInsets.only(left: Room.sidesOf(context).left, top: 32),
+                margin: Room.sidesOf(context, top: 32),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
                 child: Row(

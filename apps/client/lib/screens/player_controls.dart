@@ -96,7 +96,7 @@ class PlayerControls extends StatelessWidget {
             Listener(
               behavior: HitTestBehavior.opaque,
               child: Padding(
-                padding: Room.marginsOf(context).copyWith(bottom: 34),
+                padding: Room.marginsOf(context, bottom: 34),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

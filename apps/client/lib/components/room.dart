@@ -91,16 +91,22 @@ class Room {
   static Room of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<RoomScope>()?.room ?? const Room();
 
   /// What a page keeps free at its sides: the margin, and beyond it what the system has there. Something with an [inset]
-  /// of its own, such as a row that is lit up a little further than its words go, takes that much less.
-  static EdgeInsetsDirectional marginsOf(BuildContext context, {double inset = 0}) {
+  /// of its own, such as a row that is lit up a little further than its words go, takes that much less. What fills the
+  /// screen says how much it keeps free at the [top] and the [bottom], and gets more where the system has more there.
+  static EdgeInsetsDirectional marginsOf(BuildContext context, {double inset = 0, double? top, double? bottom}) {
     final edges = WithinEdges.of(context);
     final margin = max(0.0, of(context).margin - inset);
-    return EdgeInsetsDirectional.only(start: margin + edges.start, end: margin + edges.end);
+    return EdgeInsetsDirectional.only(
+      start: margin + edges.start,
+      top: top == null ? 0 : max(top, edges.top),
+      end: margin + edges.end,
+      bottom: bottom == null ? 0 : max(bottom, edges.bottom),
+    );
   }
 
   /// The same for where time runs from left to right, whatever people read.
-  static EdgeInsets sidesOf(BuildContext context, {double inset = 0}) =>
-      marginsOf(context, inset: inset).resolve(Directionality.of(context));
+  static EdgeInsets sidesOf(BuildContext context, {double inset = 0, double? top, double? bottom}) =>
+      marginsOf(context, inset: inset, top: top, bottom: bottom).resolve(Directionality.of(context));
 
   /// Where the screen is folded or has a gap, in units of the canvas, so that nothing should lie across it. Null on almost
   /// every one.

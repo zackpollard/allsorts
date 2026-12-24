@@ -300,7 +300,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   double get _gap => _isLow ? 8 : 18;
 
-  double get _bottom => _isLow ? 10 : 22;
+  EdgeInsets get _margins => Room.sidesOf(context, top: 44, bottom: _isLow ? 10 : 22);
 
   /// In a wide window the buttons are in the middle, and the volume has room beside them.
   double get _volumeRoom =>
@@ -318,7 +318,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         children: [
           CoverGlow(artwork: _song.poster),
           Padding(
-            padding: Room.sidesOf(context).copyWith(top: 44, bottom: _bottom),
+            padding: _margins,
             child: Column(
               children: [
                 Expanded(
@@ -344,14 +344,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           if (ServicesScope.of(context).platform.isAtDesk)
             // In line with the buttons.
             Positioned(
-              right: Room.sidesOf(context).right,
-              bottom: _bottom + 42,
+              right: _margins.right,
+              bottom: _margins.bottom + 42,
               child: VolumeControl(player: _player),
             ),
           if (_offer case final SleepOffer offer)
             Positioned(
-              top: 44,
-              right: Room.sidesOf(context).right,
+              top: _margins.top,
+              right: _margins.right,
               child: OfferView(
                 offer: offer,
                 focusNode: _offerNode,
@@ -379,7 +379,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             size: _coverSize(
               430,
               canvas: canvas,
-              room: max(canvas.width / 4, canvas.width - Room.sidesOf(context).horizontal - 60 - _titleWidth),
+              room: max(canvas.width / 4, canvas.width - _margins.horizontal - 60 - _titleWidth),
             ),
           ),
           Flexible(

@@ -16,13 +16,14 @@ import 'package:client/screens/music/cover.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/music/music_settings.dart';
-import 'package:client/screens/screen_corner.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/play_item.dart';
+import 'package:client/screens/player/offer_view.dart';
 import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/screen_corner.dart';
 import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
@@ -198,6 +199,20 @@ void main() {
     sleep.stopIn(const Duration(seconds: 2));
     await ctx.settle(const Duration(seconds: 4));
     expect(find.byType(NowPlayingScreen), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('keeps clear of what a tablet has at the top and the bottom', (tester) async {
+    const edges = EdgeInsets.only(top: 80, bottom: 70);
+    final ctx = TestContext(tester, MusicServer(songs: 1).all());
+    await ctx.start(phone: const Size(820, 1180), edges: edges);
+    await ctx.playSongs(1);
+    ctx.session.player.sleep.stopIn(const Duration(seconds: 58));
+    await ctx.settle();
+
+    expect(tester.getRect(find.byType(OfferView)).top, edges.top);
+    expect(tester.getRect(find.byType(TransportRow)).bottom, 1180 - edges.bottom);
+    expect(tester.getRect(find.byType(VolumeControl)).bottom, lessThan(1180 - edges.bottom));
     await ctx.finish();
   });
 

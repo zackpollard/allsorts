@@ -7,6 +7,7 @@ import 'package:client/screens/live_tv/live_controls.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -324,6 +325,17 @@ void main() {
 
       expect(opened(ctx, 2), 1);
       expect(find.text(t('channels_all')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('begins below what the device has at the top', (tester) async {
+      final ctx = await openGuide(tester);
+      final before = tester.getRect(find.text(t('channels_all'))).top;
+
+      setDevice(tester, edges: const EdgeInsets.only(top: 100));
+      await ctx.settle();
+
+      expect(tester.getRect(find.text(t('channels_all'))).top, before + 100);
       await ctx.finish();
     });
 

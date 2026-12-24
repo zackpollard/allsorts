@@ -231,6 +231,22 @@ void main() {
       expect(await marginsWith(12), const EdgeInsetsDirectional.only(start: 8 + 66, end: 8 + 33));
       expect(await marginsWith(30), const EdgeInsetsDirectional.only(start: 66, end: 33));
     });
+
+    testWidgets('makes the top and the bottom of a page that fills the screen larger where it needs more', (
+      tester,
+    ) async {
+      const media = MediaQueryData(viewPadding: EdgeInsets.only(top: 47, bottom: 34));
+      Future<EdgeInsetsDirectional> marginsWith({double? top, double? bottom}) => readOn(
+        tester,
+        const Size(390, 844),
+        (context) => Room.marginsOf(context, top: top, bottom: bottom),
+        media: media,
+      );
+
+      expect(await marginsWith(top: 40, bottom: 40), const EdgeInsetsDirectional.fromSTEB(16, 47, 16, 40));
+      expect(await marginsWith(top: 60, bottom: 0), const EdgeInsetsDirectional.fromSTEB(16, 60, 16, 34));
+      expect(await marginsWith(), const EdgeInsetsDirectional.symmetric(horizontal: 16));
+    });
   });
 
   group('a screen that folds', () {

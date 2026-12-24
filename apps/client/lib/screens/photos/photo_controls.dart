@@ -41,7 +41,7 @@ class PhotoControls extends StatelessWidget {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
-        padding: Room.marginsOf(context).copyWith(top: 70, bottom: 30),
+        padding: Room.marginsOf(context, bottom: 30).copyWith(top: 70),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
