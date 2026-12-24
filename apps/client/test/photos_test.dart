@@ -740,6 +740,43 @@ void main() {
       await ctx.finish();
     });
 
+    for (final hidesApp in [true, false]) {
+      testWidgets(
+        '${hidesApp ? 'keeps the screen on' : 'leaves the screen to the device'} where the screensaver of the '
+        'device ${hidesApp ? 'hides' : 'does not hide'} the app',
+        (tester) async {
+          final ctx = await openLibrary(tester)
+            ..platform.screensaverHidesApp = hidesApp
+            ..servePictures();
+          await ctx.press([up, select]);
+          await ctx.settlePictures();
+          expect(ctx.platform.isScreenKeptOn, hidesApp);
+
+          await ctx.press([playPause]);
+          expect(ctx.platform.isScreenKeptOn, isFalse);
+          await ctx.finish();
+        },
+      );
+    }
+
+    testWidgets('keeps the screen on through a video and after it', (tester) async {
+      final ctx = await openLibrary(tester)
+        ..platform.screensaverHidesApp = true
+        ..servePictures();
+      await ctx.press([up, select]);
+      await ctx.settlePictures();
+      await ctx.press([right, right, right]);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(ctx.platform.isScreenKeptOn, isTrue);
+
+      await endVideo(ctx);
+      await watch(ctx, const Duration(seconds: 1));
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(ctx.platform.isScreenKeptOn, isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('asks nobody for their PIN while it is running', (tester) async {
       final ctx = await startShow(tester, server: PhotoServer(photos: 3));
       final accounts = ctx.services.accounts;

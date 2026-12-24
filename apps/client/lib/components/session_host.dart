@@ -259,18 +259,22 @@ class _SessionHostState extends State<SessionHost> {
     }
 
     // Where the device may not protect the screen, this app has to, also for those who want no screensaver.
-    _awake = (isVideo: isVideo, end: isVideo ? _idle.stayAwake() : _idle.protect(musicRestDelay));
+    final end = isVideo ? _idle.stayAwake() : _idle.protect(musicRestDelay);
+    final endScreen = _services.screen.keepOn();
+    _awake = (
+      isVideo: isVideo,
+      end: () {
+        end();
+        endScreen();
+      },
+    );
     before?.end();
-    if (before == null) {
-      unawaited(_platform.keepScreenOn(isOn: true));
-    }
   }
 
   void _rest() {
     if (_awake case (isVideo: _, :final end)) {
       _awake = null;
       end();
-      unawaited(_platform.keepScreenOn(isOn: false));
     }
   }
 

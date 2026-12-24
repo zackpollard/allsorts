@@ -116,8 +116,8 @@ abstract interface class ClientPlatform {
   Widget buildVideo(BuildContext context);
 
   /// Called with true when a video starts to move, and with false once it no longer does. Between the two, the device
-  /// must neither darken the screen nor put something of its own over it. The same goes for music where
-  /// [screensaverHidesApp].
+  /// must neither darken the screen nor put something of its own over it. The same goes for music and for a slideshow
+  /// where [screensaverHidesApp].
   Future<void> keepScreenOn({required bool isOn});
 
   /// Whether the screensaver of the device puts the app out of sight, and so ends what [whileHidden] does not let go on.

@@ -10,6 +10,7 @@ import 'i18n.dart';
 import 'icons.dart';
 import 'input/mouse.dart';
 import 'platform/platform.dart';
+import 'platform/screen_keeper.dart';
 
 /// What the whole app shares, whoever is signed in.
 class Services {
@@ -72,6 +73,7 @@ class Services {
     addressesOf: (serverId) => accounts.addressesOf(serverId),
   );
   final playerTurns = PlayerTurns();
+  late final screen = ScreenKeeper(platform);
   late final Mouse? mouse = platform.followsMouse ? Mouse() : null;
   final openStreams = OpenStreams();
   final _checking = <String>{};

@@ -953,10 +953,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### ATV-4: the screen
 
-- While a video or music plays, the screen stays on and the screensaver of the TV stays away, because it would end both. When either is paused, the TV does as it is set.
+- While a video, music or a slideshow runs, the screen stays on and the screensaver of the TV stays away, because it would end them. When they are paused, the TV does as it is set.
 - While music plays, what is on becomes small on black and moves after five minutes on every page (MUS-5), also for someone who has turned the screensaver of the app off.
 
-**Check:** `adb shell settings put system screen_off_timeout 60000`. Play a film for two minutes, and then an album with the screensaver of the app turned off, on the home page: both go on. Pause: the screensaver of the TV comes after a minute.
+**Check:** `adb shell settings put system screen_off_timeout 60000`. Play a film for two minutes, and then an album with the screensaver of the app turned off, on the home page: both go on. So does a slideshow of photos. Pause: the screensaver of the TV comes after a minute.
 
 ### ATV-5: playing
 

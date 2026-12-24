@@ -1,4 +1,3 @@
-import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../scope.dart';
@@ -17,7 +16,7 @@ class StayAwake extends StatefulWidget {
 }
 
 class _StayAwakeState extends State<StayAwake> {
-  late final IdleWatch _idle = ServicesScope.of(context).idle;
+  late final Services _services = ServicesScope.of(context);
   void Function()? _stop;
 
   @override
@@ -35,12 +34,25 @@ class _StayAwakeState extends State<StayAwake> {
   void _apply() {
     if (widget.isActive && (ModalRoute.isCurrentOf(context) ?? true)) {
       _stop ??= switch (widget.limit) {
-        null => _idle.stayAwake(),
-        final limit => _idle.leaveTime(limit),
+        null => _stayAwake(),
+        final limit => _services.idle.leaveTime(limit),
       };
     } else {
       _end();
     }
+  }
+
+  /// The screensaver of the device would come as well, where it takes the place of the app.
+  void Function() _stayAwake() {
+    final ends = [
+      _services.idle.stayAwake(),
+      if (_services.platform.screensaverHidesApp) _services.screen.keepOn(), //
+    ];
+    return () {
+      for (final end in ends) {
+        end();
+      }
+    };
   }
 
   void _end() {
