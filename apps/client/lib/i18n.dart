@@ -7,7 +7,7 @@ import 'package:flutter/widgets.dart';
 const fallbackLanguage = 'en';
 
 /// What the texts call the device this runs on.
-enum DeviceKind { tv, computer, other }
+enum DeviceKind { tv, computer, phone, tablet, other }
 
 /// Said once by whoever starts the app, before any text is read.
 DeviceKind thisDevice = DeviceKind.other;
@@ -73,8 +73,9 @@ Future<void> loadStrings([ReadingPreferences? person]) async {
 Future<Map<String, String>> _load(String name) async =>
     _files[(name, thisDevice)] ??= _wordForDevice(_decode(await rootBundle.load('assets/i18n/$name.json')));
 
-/// A text can have a wording of its own for a TV or a computer, as `key_on_tv` or `key_on_computer`. Most only need the
-/// word for the device, which is `{device}` in every text. Done here, so that [t] has nothing to choose.
+/// A text can have a wording of its own for a kind of device, as `key_on_tv` or `key_on_computer`. Without one it is
+/// written for fingers. Most only need the word for the device, which is `{device}` in every text. Done here, so that [t]
+/// has nothing to choose.
 Map<String, String> _wordForDevice(Map<String, String> texts) {
   final ending = '_on_${thisDevice.name}';
   final word = texts['device$ending'] ?? texts['device'] ?? _english['device'];

@@ -197,6 +197,8 @@
   "device_idle": "Nothing is playing there",
   "device_not_allowed": "{name} isn't allowed to do that",
   "device_on_computer": "computer",
+  "device_on_phone": "phone",
+  "device_on_tablet": "tablet",
   "device_on_tv": "TV",
   "devices_none": "No other device can play anything right now. Open Jellyfin on the one you want to use, and it appears here.",
   "died_on": "Died {date}",

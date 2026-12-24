@@ -520,6 +520,17 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   Future<VersionWay?> findVersionWay() async => versionWay;
 }
 
+extension PretendHand on FakePlatform {
+  /// A phone or a tablet, by the size of its [screen].
+  void takeInHand(Size screen) {
+    final isTablet = screen.shortestSide >= 600;
+    thisDevice = isTablet ? DeviceKind.tablet : DeviceKind.phone;
+    screenCare = FakeScreenCare()..canTurn.value = !isTablet;
+    smallWindow = FakeSmallWindow();
+    atHand.value = inHand;
+  }
+}
+
 /// As on a Mac, where the app goes on without its window.
 extension PretendWindow on FakePlatform {
   void setWindow({required bool isThere}) {
@@ -700,17 +711,11 @@ class TestContext {
       ..isNear = near != null
       ..isAtDesk = near != null
       ..followsMouse = near != null
-      ..fullScreen = window == null ? null : FakeFullScreen()
-      ..screenCare = phone == null ? null : FakeScreenCare()
-      ..smallWindow = phone == null ? null : FakeSmallWindow();
+      ..fullScreen = window == null ? null : FakeFullScreen();
+    thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;
     if (phone != null) {
-      platform.atHand.value = inHand;
+      platform.takeInHand(phone);
     }
-    thisDevice = switch (near) {
-      null => DeviceKind.tv,
-      _ when phone != null => DeviceKind.other,
-      _ => DeviceKind.computer,
-    };
     tester.view
       ..physicalSize = near ?? const Size(1920, 1080)
       ..devicePixelRatio = near == null ? 1.6 : 1;
