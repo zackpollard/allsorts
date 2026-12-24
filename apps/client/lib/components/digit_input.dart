@@ -96,19 +96,23 @@ class DigitInput extends StatelessWidget {
     );
   }
 
+  /// Smaller where a page is too narrow for so many beside each other.
   Widget _cells({required bool isTyped}) => Directionality(
     textDirection: TextDirection.ltr,
-    child: ListenableBuilder(
-      listenable: Listenable.merge([controller, focusNode]),
-      builder: (context, _) {
-        final digits = controller.text.characters;
-        final next = isTyped && (focusNode?.hasFocus ?? true) ? digits.length : null;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: spacing,
-          children: [for (var i = 0; i < length; i++) cell(digits.elementAtOrNull(i), isNext: i == next)],
-        );
-      },
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([controller, focusNode]),
+        builder: (context, _) {
+          final digits = controller.text.characters;
+          final next = isTyped && (focusNode?.hasFocus ?? true) ? digits.length : null;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: spacing,
+            children: [for (var i = 0; i < length; i++) cell(digits.elementAtOrNull(i), isNext: i == next)],
+          );
+        },
+      ),
     ),
   );
 
