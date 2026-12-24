@@ -5,13 +5,15 @@
       --package <file>    installs this first. It has to be a build that listens to this PC:
                           DEV_BRIDGE=http://127.0.0.1:8787 tool/build_android.sh
                           With another port there, this needs BRIDGE_PORT=<port>
-      --only look,films   only these parts: look films drawing away
+      --only look,films   only these parts: look live films drawing away
       --times 2           how often it goes through the ways of drawing, there and back
       --aloud             leaves the volume alone. Otherwise nothing is heard
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
 
   look      what the device says about itself: its screen, HDR, decoders, and where sound can go and in which formats.
             A receiver only counts while it is on. Also whether Flutter draws with Vulkan or with OpenGL
+  live      a channel of each kind that tool/test_server/live_tv.py sends, among them those whose pictures come in halves, and
+            a recording that is still running: from its beginning, on, and to live
   films     one film of each kind of video and of sound that the servers have. In between it says what is on, for whoever
             looks and listens
   drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
@@ -29,7 +31,8 @@ device in the network has to reach them at the address of this PC.
 import argparse, contextlib, ipaddress, json, os, pathlib, re, signal, statistics, subprocess, sys, threading, time, traceback, urllib.error
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
-import bridge, tour
+sys.path.append(str(pathlib.Path(__file__).parents[1] / "test_server"))
+import bridge, live_tv, tour
 
 TOOL = pathlib.Path(__file__).with_name("android.sh")
 APP = os.environ.get("APP", "io.github.zackpollard.allsorts.dev")
@@ -47,6 +50,8 @@ WATCH_SECONDS = 5
 BETWEEN_KEYS = 0.8
 # Half a second after a change the server tells everybody. Jellyfin 12.4 crashes when somebody leaves at that very moment.
 TELL_SECONDS = 1
+# A recording that was ended is still written to for a moment.
+END_SECONDS = 3
 START_SECONDS = 12
 AWAY_SECONDS = 10
 MOST_WAITED = 30
@@ -287,7 +292,8 @@ class Evening:
         self.app = tour.App()
         self.tour = None
         self.ways = {}
-        self.about, self.films_seen, self.away_seen, self.left_out, self.wrong = [], [], [], [], []
+        self.about, self.channels_seen, self.recording_seen, self.films_seen, self.away_seen = [], [], [], [], []
+        self.left_out, self.wrong = [], []
         self.until = float("inf")
 
     def note(self, what, found):
@@ -347,23 +353,41 @@ class Evening:
         try:
             yield self.play(film)
         finally:
-            # For somebody who wants the device it is closed already.
-            if not isinstance(sys.exc_info()[1], InUse):
-                self.app.do("key", "stop")
-                self.app.rest()
+            self.stop()
             self.tour.forget(film)
             time.sleep(TELL_SECONDS)
+
+    @contextlib.contextmanager
+    def tuned(self, number):
+        """Channels and recordings are on as soon as they are opened."""
+        self.check_here()
+        try:
+            self.app.do("go", "home")
+            self.app.do("open", number)
+            self.app.rest()
+            yield self.wait_for(number)
+        finally:
+            self.stop()
+            time.sleep(TELL_SECONDS)
+
+    def stop(self):
+        # For somebody who wants the device it is closed already.
+        if not isinstance(sys.exc_info()[1], InUse):
+            self.app.do("key", "stop")
+            self.app.rest()
 
     def play(self, film):
         self.app.do("go", "home")
         self.app.do("open", film["Id"])
         self.app.rest()
         self.app.do("key", "select")
-        now = self.wait_for_picture()
-        if now.get("playing") != film["Id"]:
+        if self.wait_for_picture().get("playing") != film["Id"]:
             self.app.do("key", "next")
-            now = self.wait_for_picture()
-        if now.get("playing") != film["Id"] or now["phase"] == "loading":
+        return self.wait_for(film["Id"])
+
+    def wait_for(self, number):
+        now = self.wait_for_picture()
+        if now.get("playing") != number or now["phase"] == "loading":
             raise RuntimeError(f"did not start ({now.get('phase') or 'nothing on'})")
         return self.app.rest()
 
@@ -398,6 +422,73 @@ class Evening:
         ]
         self.note("look", {**properties, **screen, "decoders": decoders, "outputs": outputs, "drawer": drawer})
         print(*self.about, sep="\n", flush=True)
+
+    def live(self):
+        self.enter(0)
+        channels = self.server.ask("/LiveTv/Channels", userId=self.tour.person)["Items"]
+        if not channels:
+            raise RuntimeError("the first server has no channels")
+        # Meanwhile the recording gets long enough to go back in.
+        with self.recording() as find_recording:
+            for channel, kind in self.in_time("channels", choose_channels(channels)):
+                about = f"channel {channel['Number']}, {channel['Name']}: {kind}"
+                self.say(about)
+                self.attempt(about, lambda: self.watch_channel(channel, kind))
+            self.say("a recording that is still running")
+            self.attempt("a recording that is still running", lambda: self.watch_recording(find_recording()))
+
+    @contextlib.contextmanager
+    def recording(self):
+        """Records what nobody else does and what goes on for longest, and leaves nothing of it."""
+        on_now = self.server.ask("/LiveTv/Programs", userId=self.tour.person, isAiring="true")["Items"]
+        show = max((show for show in on_now if "TimerId" not in show), key=lambda show: show["EndDate"])["Id"]
+        self.server.ask("/LiveTv/Timers", self.server.ask("/LiveTv/Timers/Defaults", programId=show))
+        timer = next(timer["Id"] for timer in self.server.ask("/LiveTv/Timers")["Items"] if timer["ProgramId"] == show)
+
+        def find():
+            running = self.server.ask("/LiveTv/Recordings", userId=self.tour.person, isInProgress="true")["Items"]
+            return next((recording["Id"] for recording in running if recording.get("TimerId") == timer), None)
+
+        try:
+            yield find
+        finally:
+            recording = find()
+            self.server.ask(f"/LiveTv/Timers/{timer}", method="DELETE")
+            time.sleep(END_SECONDS)
+            if recording:
+                self.server.ask(f"/Items/{recording}", method="DELETE")
+
+    def watch_channel(self, channel, kind):
+        with self.tuned(channel["Id"]) as answer:
+            time.sleep(SETTLE_SECONDS)
+            numbers = self.count_pictures()
+            session = next(session for session in self.server.ask("/Sessions") if (session.get("NowPlayingItem") or {}).get("Id") == channel["Id"])
+            video = next(stream for stream in session["NowPlayingItem"]["MediaStreams"] if stream["Type"] == "Video")
+            layer = find_film(numbers["layers"])
+            found = {
+                "channel": f"{channel['Number']} {channel['Name']}", "kind": kind,
+                # The app only knows that the server had to do something with it, and that may be nothing more than another wrapping.
+                "picture": "as it was sent" if (session.get("TranscodingInfo") or {}).get("IsVideoDirect", True) else "converted",
+                "OK to picture, ms": round(answer.get("moving") or 0) or None,
+                "pictures a second": f"{layer['rate']:.1f} of {find_rate(video):.1f}" if layer else None,
+            }
+            self.device.do("shot", str(self.folder / f"channel-{channel['Number']}.png"))
+        self.channels_seen.append(found)
+        self.note("channel", {**found, "numbers": numbers})
+
+    def watch_recording(self, recording):
+        with self.tuned(recording) as answer:
+            for what, *keys in (("opened",), ("Right", "key", "right"), ("Right, held until live", "hold", "right 30")):
+                if keys:
+                    self.app.do(*keys)
+                    self.app.rest()
+                now = self.wait_for_picture()
+                self.recording_seen.append({
+                    "": what, "OK to picture, ms": None if keys else round(answer.get("moving") or 0) or None,
+                    "then": now.get("phase"), "at, s": round((now.get("position") or 0) / 1000, 1), "the bar says": " ".join(now.get("highlight") or []),
+                })
+                time.sleep(SETTLE_SECONDS)
+        self.note("recording", {"seen": self.recording_seen})
 
     def drawing(self):
         self.enter(0)
@@ -546,6 +637,10 @@ class Evening:
         lines = [f"# {self.about[0] if self.about else self.device.address}, {time.strftime('%Y-%m-%d %H:%M')}", *(f"- {line}" for line in self.about[1:])]
         if self.ways:
             lines += ["", "## Ways of drawing", "Milliseconds, except for what is counted: missed by the app, and late in the film.", "", *draw_table([{"": what, **{way: write_number(found.get(what)) for way, found in self.ways.items()}} for what in max(self.ways.values(), key=len)])]
+        if self.channels_seen:
+            lines += ["", "## Channels", "Of a picture in halves the device may make one or two.", "", *draw_table(self.channels_seen)]
+        if self.recording_seen:
+            lines += ["", "## A recording that is still running", "", *draw_table(self.recording_seen)]
         if self.films_seen:
             lines += ["", "## Films", "Late are the pictures of the film that came after a gap.", "", *draw_table(self.films_seen)]
         if self.away_seen:
@@ -564,12 +659,29 @@ class Evening:
         sounds = [found["film"] for found in self.films_seen if not found["sound out"].startswith(("PCM", "nothing"))]
         if sounds:
             yield f"Was there sound, and did the receiver name it, with: {', '.join(sounds)}?"
+        halves = [found["channel"] for found in self.channels_seen if is_in_halves(found["kind"]) and found["picture"] != "converted"]
+        if halves:
+            yield f"Did whatever moves fast have straight edges without combs, and the right speed, on: {', '.join(halves)}?"
         if self.films_seen:
             yield "Did lips and voices go together?"
             yield "Did slow movements in a film run evenly, and did the screen go black for a moment when one began?"
         if self.ways:
             yield "Did the menus feel different between the four ways of drawing?"
         yield "Is anything cut off at the edges of the screen? In a long library all letters at the right have to be there."
+
+
+def is_in_halves(kind):
+    """Whether each picture is sent as every other line, and then the lines between them."""
+    return live_tv.FORMATS[kind][2]
+
+
+def choose_channels(channels):
+    """One of each kind that live_tv.py sends, those in halves first."""
+    kinds, chosen = {channel.number: channel.format for channel in live_tv.CHANNELS if channel.number}, {}
+    for channel in channels:
+        if kind := kinds.get(channel.get("Number")):
+            chosen.setdefault(kind, channel)
+    return sorted(((channel, kind) for kind, channel in chosen.items()), key=lambda found: not is_in_halves(found[1]))
 
 
 def find_middles(rows):
@@ -589,7 +701,7 @@ def draw_table(rows):
 
 
 # How many minutes each may take. What one leaves over goes to those after it.
-PARTS = {"look": 1, "films": 13, "drawing": 12, "away": 2}
+PARTS = {"look": 1, "live": 3, "films": 11, "drawing": 11, "away": 2}
 
 
 def serve(device, folder):

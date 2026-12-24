@@ -220,6 +220,17 @@ class Films(unittest.TestCase):
         self.assertEqual(measure.describe_video(stream), "hevc DOVIWithHDR10 profile 8 10 bit 4K")
 
 
+class Channels(unittest.TestCase):
+    def test_takes_one_of_each_kind_and_those_in_halves_first(self):
+        channels = [{"Name": channel.name} | ({"Number": channel.number} if channel.number else {}) for channel in measure.live_tv.CHANNELS]
+
+        chosen = measure.choose_channels([{"Name": "Not from here", "Number": "5000"}, *channels])
+
+        self.assertEqual([kind for _, kind in chosen][:2], ["576i MPEG-2", "1080i MPEG-2"])
+        self.assertEqual({kind for _, kind in chosen}, set(measure.live_tv.FORMATS))
+        self.assertEqual([channel["Name"] for channel, kind in chosen if kind == "1080p"], ["Harbour One"])
+
+
 class Table(unittest.TestCase):
     def test_takes_the_middle_of_what_there_is(self):
         self.assertEqual(measure.find_middles([{"a": 1, "b": None}, {"a": 4, "b": 2}, {}]), {"a": 2.5, "b": 2})
@@ -367,6 +378,38 @@ class Playing(unittest.TestCase):
 
         with mock.patch.object(measure, "MOST_WAITED", 0), self.assertRaisesRegex(RuntimeError, "loading"):
             evening.play({"Id": "film"})
+
+    def test_records_what_nobody_else_does_and_leaves_nothing_of_it(self):
+        asked = []
+
+        def ask(path, body=None, method=None, **query):
+            asked.append((method, path, query.get("programId") or body))
+            return {
+                "/LiveTv/Programs": {"Items": [{"Id": "short", "EndDate": "11:00"}, {"Id": "long", "EndDate": "12:00"}, {"Id": "taken", "EndDate": "13:00", "TimerId": "theirs"}]},
+                "/LiveTv/Timers/Defaults": "a timer for it",
+                "/LiveTv/Timers": {"Items": [{"Id": "theirs", "ProgramId": "taken"}, {"Id": "ours", "ProgramId": "long"}]},
+                "/LiveTv/Recordings": {"Items": [{"Id": "their recording", "TimerId": "theirs"}, {"Id": "our recording", "TimerId": "ours"}]},
+            }.get(path)
+
+        evening = self.play()
+        evening.tour = mock.Mock(**{"server.ask": ask})
+        with mock.patch.object(measure, "END_SECONDS", 0), self.assertRaises(measure.InUse), evening.recording() as find:
+            self.assertEqual(find(), "our recording")
+            raise measure.InUse
+
+        self.assertIn((None, "/LiveTv/Timers/Defaults", "long"), asked)
+        self.assertIn((None, "/LiveTv/Timers", "a timer for it"), asked)
+        self.assertEqual([path for method, path, _ in asked if method == "DELETE"], ["/LiveTv/Timers/ours", "/Items/our recording"])
+
+    def test_asks_about_combs_only_where_the_device_had_to_do_with_them(self):
+        evening = self.play()
+        evening.channels_seen = [
+            {"channel": "7 a", "kind": "576i MPEG-2", "picture": "converted"},
+            {"channel": "8 b", "kind": "1080i MPEG-2", "picture": "as it was sent"},
+            {"channel": "1 c", "kind": "1080p", "picture": "as it was sent"},
+        ]
+
+        self.assertTrue(next(evening.ask_people()).endswith("on: 8 b?"))
 
     def test_ends_when_somebody_wants_the_device(self):
         evening = self.play("film")
