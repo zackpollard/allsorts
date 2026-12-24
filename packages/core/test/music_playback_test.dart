@@ -186,6 +186,33 @@ void main() {
       expect(expected(), ['s2', 's3']);
     });
 
+    test('is told to pause when someone paused before the next song was open', () async {
+      await ctx.goTo(_length - const Duration(seconds: 10));
+      ctx.device.onOpen = (_) => ctx.player.togglePause();
+
+      await ctx.finishSong();
+
+      expect(ctx.player.playback.state.value.phase, PlaybackPhase.paused);
+      expect(ctx.device.current.log.last, 'pause');
+      expect(ctx.device.current.log, isNot(contains('play')));
+    });
+
+    test('is silent at once when someone pauses while the server is still asked about the next song', () async {
+      await ctx.goTo(_length - const Duration(seconds: 10));
+      final song = ctx.server.answers['GET /Items/s2'];
+      final answer = Completer<Object?>();
+      ctx.server.answers['GET /Items/s2'] = answer;
+
+      await ctx.finishSong();
+      await ctx.player.togglePause();
+
+      expect(ctx.device.sessions, hasLength(1));
+      expect(expected(), ['s2', null]);
+      answer.complete(song);
+      await pumpEventQueue();
+      expect(ctx.device.current.log, isNot(contains('play')));
+    });
+
     test('hears that nothing follows any more once it is to stop after this song', () async {
       await ctx.goTo(_length - const Duration(seconds: 10));
 

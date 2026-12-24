@@ -600,6 +600,10 @@ class Playback {
         // Else the player would go on by itself once the device lets it.
         await _command((session) => session.pause());
       }
+      if (_session == null && isGapless) {
+        // The next song may be heard already, long before the server has said enough to open it.
+        _player.expect(null);
+      }
       return;
     }
 
@@ -1703,9 +1707,11 @@ class Playback {
         await session.seek(_openedAt);
       }
     }
-    // Play and pause may be pressed while the player is still busy with the last one.
-    for (var isPlaying = false; isPlaying == _isPauseWanted && !isStale(); isPlaying = !isPlaying) {
-      await (isPlaying ? session.pause() : session.play());
+    // Play and pause may be pressed while the player is still busy with the last one. Null, because a song may have begun
+    // by itself.
+    for (bool? isStill = isGapless ? null : true; isStill != _isPauseWanted && !isStale();) {
+      isStill = _isPauseWanted;
+      await (isStill ? session.pause() : session.play());
     }
   }
 

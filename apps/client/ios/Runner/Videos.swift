@@ -36,8 +36,11 @@ final class Videos {
     }
 
     if method == "expect" {
-      last.flatMap { videos[$0] }?.expect(
-        (about["uri"] as? String).flatMap { URL(string: $0) }, volume: Float(about["volume"] as? Double ?? 1))
+      let address = (about["uri"] as? String).flatMap { URL(string: $0) }
+      if address == nil {
+        drop(successor)
+      }
+      last.flatMap { videos[$0] }?.expect(address, volume: Float(about["volume"] as? Double ?? 1))
       return result(nil)
     }
 
