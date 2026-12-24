@@ -386,7 +386,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A queue has room for 300 titles. Of a longer playlist the first ones play, of a book in more files those around the place someone is at, and Shuffle picks from all of it.
 - Playlists begin with those used last on this device, because the server does not know which those were. Books begin with those someone has begun, and say how far they are. A book has Go on and From the start above its chapters or files.
 - Whoever has written audiobooks only is not among the artists.
-- An entry that a car has kept still works after the app or the device was started again.
+- An entry that a car has kept still works after the app or the device was started again. A book that is on this device goes on without the server.
 - There is never an empty list. One sentence says that nobody is signed in, that the server cannot be reached, or that nothing is there. An answer that takes longer than eight seconds counts as a server that cannot be reached.
 
 **Check:** with a library of thousands of albums, artists and songs, walk through every place to its end, choose something on every level and read the names while the car stands. Do it with a small library, with one without books or playlists, and with an artist who only sings along on the albums of others. End the app, start it again and choose something from a list that is still on the screen. Hear half of a book in several files on another device and choose it at Home. Switch the server off: Home still shows what was heard last, and every other place says why it is empty.
@@ -395,7 +395,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 - Someone says the name of a song, an album, an artist, a playlist or a book, in this order where a name is that of several. What is called exactly that comes before what only begins with it, and that before what has it somewhere. Of several songs with the same name, the favourite plays, or else the one heard most.
 - "Home by Someone" finds the song or album of that artist. "Stand by Me" is a name all the same.
-- Accents, capitals, signs and a "the" in front make no difference.
+- Accents, capitals, signs and a "the" in front make no difference. "Simon and Garfunkel" finds "Simon & Garfunkel", and "dont stop" finds "Don't Stop".
 - A song goes on with others like it, an artist plays mixed, an album and a playlist in their order, and a book where it was left.
 - When nothing goes by that name, it says so. It never plays something else instead.
 - "Play" and nothing more goes on with what was on last, at its place. Where this device knows of nothing, it is the album, playlist or book heard last on any device, and else the whole library mixed.
@@ -411,21 +411,22 @@ Some players cannot move around in a stream that is still growing. The platform 
 - It is the file as it is on the server, never a converted one. With several versions the first one that this device plays by itself is taken, unless someone chooses another. When it plays none of them, that is said before anything is fetched. Of a season or an album those are left out, and it says how many.
 - Its subtitles come along, its pictures, chapters, seek pictures and lyrics, and all that its page says, also about the season, series, album or artist it belongs to. Pictures of people do not.
 - Videos come one after another and songs three at a time, in the order they were asked for. What broke off goes on from the same byte, also after the app was ended or the device was started again. It only begins again when the server has another file by now.
-- Without a word it uses networks that cost nothing by the byte. The others have to be allowed, for each title or season by itself.
+- Without a word it uses networks that cost nothing by the byte. The others have to be allowed, for each title or season by itself. What is under way stops when the device changes over to one.
 - 1 GB always stays free on the device. When there is no room it waits, and goes on once there is.
-- When the server is away or the line breaks, it tries again after half a minute, then after twice as long each time, up to an hour, and at once when someone asks for it or there is another network. When the server refuses or no longer has the file, it says so and stops trying.
+- When the server is away or the line breaks, it tries again after half a minute, then after twice as long each time, up to an hour, and at once when someone asks for it or there is another network. When the server refuses or no longer has the file, it says so and stops trying. A file that is missing is asked for once more whenever the app comes into view, as long as the server lists the title.
 - Two people on one device who want the same title share the file. Each sees only their own, and the file goes with the last of them. Whoever signs out takes theirs along. When the server ends a sign-in, everything stays until that person is back.
 - One title can be taken away, a season, everything, or all that was watched. An episode that someone took away does not come back with the next three. Nothing is left behind that belongs to nobody.
-- A title that is gone on the server stays here. One that this person may not see or download any more goes as soon as the server has said so.
+- A title that is gone on the server stays here, with the place someone is at. One that this person may not see or download any more goes as soon as the server has said so, also when a whole library was taken from them.
 
-**Check:** take a film along and pull the network out in the middle, then end the app in the middle, then restart the device: each time it goes on where it was, and the film plays to its end. Take a season, an album of several hundred songs, a playlist and a book. Fill the device up to 2 GB and take a long film. Take the same film as two people and remove it as one of them. Choose the next three episodes of a series, watch one here and one on a TV: two more come. Take the right to download away from someone in the dashboard and open the app as them.
+**Check:** take a film along and pull the network out in the middle, then end the app in the middle, then restart the device: each time it goes on where it was, and the film plays to its end. Take a season, an album of several hundred songs, a playlist and a book. Fill the device up to 2 GB and take a long film. Take the same film as two people and remove it as one of them. Choose the next three episodes of a series, watch one here and one on a TV: two more come. Take the right to download away from someone in the dashboard and open the app as them. Do the same with the library a film is from.
 
 ### OFF-2: watched here, told later
 
-- A title that is on this device plays from it, also when the server is there, with its subtitles, chapters and seek pictures. It starts without waiting for the server.
+- A title that is on this device plays from it, also when the server is there, with its subtitles, chapters and seek pictures. It starts without waiting for the server, and without the trailers that would come first when the server does not name them within a second. When the server has another file by now, the one that is here plays as it came, with its own tracks.
 - Where someone stopped, what they have watched and what they marked as a favourite is written down here at once, and shown everywhere on this device. The server hears of it at once when it is there, and otherwise as soon as it is back, with the day and time it happened.
 - When the same title was watched elsewhere meanwhile, the later one holds, in both directions. A clock of the device that is wrong changes nothing about that.
-- None of it is lost when the app is ended or the device is started again before the server is back.
+- A film or episode that was watched before and is only looked at stays watched.
+- None of it is lost when the app is ended, the device is started again or the title is taken away before the server is back.
 - A server that says nothing for a second counts as away for what is here. Nobody has to choose between "online" and "offline".
 
 **Check:** switch the network off, watch half of a film, a whole episode and mark a song. End the app, start it, and switch the network on: a TV goes on at the same place, and the dashboard has the right times. Switch it off again, watch a quarter of a film here, then half of it on a TV, and switch it on: both go on in the middle. Do it the other way round. Set the clock of the device back by a day and do it once more.

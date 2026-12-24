@@ -163,7 +163,7 @@ class MediaSearch {
     ];
   }
 
-  /// Without what may stand behind an apostrophe. Every name that has the whole word has the rest of it too.
+  /// Without what may stand behind an apostrophe. Every name that has the whole word also has what is left.
   static String _longestWord(String said) => spokenName(said)
       .split(' ')
       .where((word) => word != 'and')
