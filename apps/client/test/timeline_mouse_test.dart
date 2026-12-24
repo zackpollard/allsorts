@@ -18,6 +18,15 @@ import 'test_mouse.dart';
 const _window = Size(1280, 800);
 const _picture = Offset(640, 300);
 
+/// A picture for each minute of the film, on a sheet of its own.
+const _previews = {
+  'Trickplay': {
+    'source500': {
+      '320': {'Width': 320, 'Height': 180, 'TileWidth': 1, 'TileHeight': 1, 'ThumbnailCount': 100, 'Interval': 60000},
+    },
+  },
+};
+
 void main() {
   final line = find.byType(LineMouse);
 
@@ -220,20 +229,7 @@ void main() {
     tester,
   ) async {
     final pictures = TestContext(tester, const {}).servePictures();
-    final (ctx, mouse) = await play(tester, {
-      'Trickplay': {
-        'source500': {
-          '320': {
-            'Width': 320,
-            'Height': 180,
-            'TileWidth': 1,
-            'TileHeight': 1,
-            'ThumbnailCount': 100,
-            'Interval': 60000,
-          },
-        },
-      },
-    });
+    final (ctx, mouse) = await play(tester, _previews);
     await mouse.moveTo(placeAt(tester, 0.1));
     expect(find.byType(SeekPreviewImage), findsOneWidget);
     await ctx.settlePictures();
@@ -251,6 +247,24 @@ void main() {
     expect(built, 0);
     expect(hint(tester), '59:00');
     expect([for (final request in pictures.requests) request.pathSegments.last], ['59.jpg']);
+    await ctx.finish();
+  });
+
+  testWidgets('a place that the mouse comes back to has its own picture again', (tester) async {
+    TestContext(tester, const {}).servePictures();
+    final (ctx, mouse) = await play(tester, _previews);
+    CustomPainter? drawn() => tester
+        .widget<CustomPaint>(find.descendant(of: find.byType(SeekPreviewImage), matching: find.byType(CustomPaint)))
+        .painter;
+
+    for (final share in [0.1, 0.6]) {
+      await mouse.moveTo(placeAt(tester, share));
+      await ctx.settlePictures();
+    }
+    final other = drawn()!;
+    await mouse.moveTo(placeAt(tester, 0.1));
+
+    expect(drawn()!.shouldRepaint(other), isTrue);
     await ctx.finish();
   });
 

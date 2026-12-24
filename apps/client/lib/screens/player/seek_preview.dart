@@ -80,7 +80,8 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
     _stream = null;
     _rest?.cancel();
     _number = preview.sheet;
-    widget.rest == Duration.zero ? _fetch() : _rest = Timer(widget.rest, _fetch);
+    // A sheet that is still in memory arrives at once, and then nothing else says that there is something new.
+    widget.rest == Duration.zero ? _fetch() : _rest = Timer(widget.rest, () => setState(_fetch));
   }
 
   void _fetch() =>
