@@ -22,7 +22,7 @@ class Toast {
   final Duration duration;
 }
 
-/// Short messages in the corner, whichever screen is open. They never take the remote.
+/// Short messages, whichever screen is open. They never take the remote.
 class Toasts {
   Toasts({required bool Function() isQuiet}) : _isQuiet = isQuiet;
 
@@ -32,6 +32,22 @@ class Toasts {
   final bool Function() _isQuiet;
 
   final shown = Observable<List<Toast>>(const []);
+
+  /// How much stands at the foot of the page in front, see [setFoot].
+  final foot = Observable<double?>(null);
+  final _feet = <Object, double?>{};
+
+  /// Messages at the foot of the screen stand above what a page has there. Of the pages that are there [height] is null
+  /// for those that are covered, and the one that came last is in front.
+  void setFoot(Object page, double? height) {
+    _feet[page] = height;
+    foot.value = _feet.values.nonNulls.lastOrNull;
+  }
+
+  void removeFoot(Object page) {
+    _feet.remove(page);
+    foot.value = _feet.values.nonNulls.lastOrNull;
+  }
 
   void show(Toast toast) {
     if (_isQuiet()) {
@@ -46,6 +62,7 @@ class Toasts {
   void remove(Toast toast) => shown.value = [...shown.value.where((other) => other != toast)];
 }
 
+/// Shows them in the corner, and in a small room above what stands at the foot.
 class ToastHost extends StatelessWidget {
   const ToastHost({super.key, required this.toasts, required this.child});
 
@@ -55,23 +72,31 @@ class ToastHost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sides = Room.marginsOf(context);
+    final edges = WithinEdges.of(context);
+    final isAtFoot = Room.of(context).isTight;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Stack(
       children: [
         child,
-        PositionedDirectional(
-          top: 32 + WithinEdges.of(context).top,
-          start: sides.start,
-          end: sides.end,
-          child: IgnorePointer(
-            child: Observe(
-              toasts.shown,
-              builder: (context, shown) => Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 12,
-                children: [
-                  for (final toast in shown)
-                    _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
-                ],
+        Observe(
+          toasts.foot,
+          builder: (context, foot) => PositionedDirectional(
+            top: isAtFoot ? null : 32 + edges.top,
+            bottom: isAtFoot ? 12 + max(foot ?? edges.bottom, keyboard) : null,
+            start: sides.start,
+            end: sides.end,
+            child: IgnorePointer(
+              child: Observe(
+                toasts.shown,
+                builder: (context, shown) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 12,
+                  children: [
+                    for (final toast in shown)
+                      _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
+                  ],
+                ),
               ),
             ),
           ),
