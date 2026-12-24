@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:core/src/downloads/mp4/mp4_boxes.dart';
+import 'package:core/src/downloads/mp4/mp4_fragment.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
@@ -29,7 +30,7 @@ class _Line implements ApiTransport {
       isAway ? Future.error(const ServerUnreachable('away', wasHeard: false)) : _transport.send(request);
 }
 
-/// How many pictures or pieces of sound are in each track of an MP4, and how long that is.
+/// How many pictures or pieces of sound are in each track of an MP4, and when that is over.
 Future<List<({int count, double seconds})>> _readTracks(File file) async {
   final own = await file.open();
   try {
@@ -40,8 +41,10 @@ Future<List<({int count, double seconds})>> _readTracks(File file) async {
       final size = head.getUint32(0) == 1 ? head.getUint64(8) : head.getUint32(0);
       if (String.fromCharCodes(Uint8List.sublistView(head, 4, 8)) == 'moov') {
         await own.setPosition(at);
+        final index = readBoxes(await own.read(size)).single;
+        final perSecond = readTimescale(index.find(['mvhd']));
         return [
-          ...readBoxes(await own.read(size)).single.findAll(['trak']).map(_readTrack),
+          for (final track in index.findAll(['trak'])) _readTrack(track, perSecond),
         ];
       }
 
@@ -52,13 +55,11 @@ Future<List<({int count, double seconds})>> _readTracks(File file) async {
   }
 }
 
-({int count, double seconds}) _readTrack(Mp4Box trak) {
+({int count, double seconds}) _readTrack(Mp4Box trak, int perSecond) {
   final sizes = BoxReader(trak.find(['mdia', 'minf', 'stbl', 'stsz']))..skip(4);
-  final head = BoxReader(trak.find(['mdia', 'mdhd']));
-  // When it was made, and when it was changed.
-  head.skip(head.version == 0 ? 8 : 16);
-  final scale = head.next();
-  return (count: sizes.next(), seconds: head.nextTime() / scale);
+  // When it was made and changed, its number, and an empty field.
+  final head = BoxReader(trak.find(['tkhd']))..skip(16);
+  return (count: sizes.next(), seconds: head.nextTime() / perSecond);
 }
 
 /// Takes titles along from a real server, watches them, and tells it later. What it marked there is put back.
@@ -450,7 +451,7 @@ void main() => withServer('downloads', (find) {
     if (Platform.environment['TITLES'] case final String names) {
       final found = await find().client.library.getItems(
         recursive: true,
-        includeItemTypes: [BaseItemKind.movie, BaseItemKind.season, BaseItemKind.audio],
+        includeItemTypes: [BaseItemKind.movie, BaseItemKind.video, BaseItemKind.season, BaseItemKind.audio],
       );
       return [...found.items.where((item) => names.split('|').any(item.name!.startsWith))];
     }
