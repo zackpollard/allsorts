@@ -413,16 +413,21 @@ def configure(data, tuner):
         sys.exit(f"Expected {len(CHANNELS)} channels with programmes")
 
 
-shared = argparse.ArgumentParser(add_help=False)
-shared.add_argument("--port", type=int, default=18190, help="the port of the tuner, not of the Jellyfin server")
-shared.add_argument("--address", help="where the tuner listens; found by asking Docker if left out")
-parser = argparse.ArgumentParser(description="Live TV for a test server made by start.py.")
-commands = parser.add_subparsers(dest="command", required=True)
-commands.add_parser("serve", parents=[shared])
-commands.add_parser("configure", parents=[shared]).add_argument("data", type=pathlib.Path)
-options = parser.parse_args()
-address = options.address or subprocess.check_output(["docker", "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"], text=True).strip()
-if options.command == "serve":
-    serve(address, options.port)
-else:
-    configure(options.data.resolve(), f"http://{address}:{options.port}")
+def main():
+    shared = argparse.ArgumentParser(add_help=False)
+    shared.add_argument("--port", type=int, default=18190, help="the port of the tuner, not of the Jellyfin server")
+    shared.add_argument("--address", help="where the tuner listens; found by asking Docker if left out")
+    parser = argparse.ArgumentParser(description="Live TV for a test server made by start.py.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("serve", parents=[shared])
+    commands.add_parser("configure", parents=[shared]).add_argument("data", type=pathlib.Path)
+    options = parser.parse_args()
+    address = options.address or subprocess.check_output(["docker", "network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"], text=True).strip()
+    if options.command == "serve":
+        serve(address, options.port)
+    else:
+        configure(options.data.resolve(), f"http://{address}:{options.port}")
+
+
+if __name__ == "__main__":
+    main()
