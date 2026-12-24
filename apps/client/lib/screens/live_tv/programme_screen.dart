@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
 import '../../components/load_view.dart';
@@ -104,12 +103,7 @@ class _ProgrammePageState extends State<_ProgrammePage> {
         heading: (node) => _heading(programme, node),
         actions: [
           if (programme != null)
-            for (final action in programmeActions(context, programme, isOwnPage: true))
-              RowAction(
-                label: action.label,
-                icon: action.icon,
-                onSelect: () => unawaited(Future.sync(action.onSelect)),
-              ),
+            for (final action in programmeActions(context, programme, isOwnPage: true)) action.toButton(),
         ],
         sections: [
           if (cast.isNotEmpty) creditSection(context, id: 'cast', title: t('cast_and_crew'), credits: cast),

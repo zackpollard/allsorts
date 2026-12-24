@@ -50,6 +50,15 @@ class ItemAction {
 
   /// Whether it is the one thing that most people want.
   final bool isMain;
+
+  RowAction toButton() => RowAction(
+    label: label,
+    word: word,
+    icon: icon,
+    isOn: isOn,
+    isMain: isMain,
+    onSelect: () => unawaited(Future.sync(onSelect)),
+  );
 }
 
 /// What can be done with an item wherever it is shown, for when select is held down on it.

@@ -246,7 +246,7 @@ List<ItemAction> channelActions(BuildContext context, BaseItemDto channel, {bool
   final library = SessionScope.of(context).library;
   return [
     if (_canWatch(context))
-      ItemAction(label: t('watch'), icon: AppIcons.play, onSelect: () => watchChannel(context, channel)),
+      ItemAction(label: t('watch'), icon: AppIcons.play, isMain: true, onSelect: () => watchChannel(context, channel)),
     ItemAction(
       label: channel.isFavorite ? t('favorite_remove') : t('favorite_add'),
       icon: channel.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,

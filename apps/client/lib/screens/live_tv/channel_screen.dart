@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
@@ -13,7 +12,6 @@ import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/split_page.dart';
 import '../../i18n.dart';
-import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'live_tv_actions.dart';
@@ -99,16 +97,7 @@ class _ChannelPageState extends State<_ChannelPage> {
       facts: '',
       isAutofocused: true,
       actionsNode: _actions,
-      actions: [
-        for (final action in channelActions(context, channel, isOwnPage: true))
-          RowAction(
-            label: action.label,
-            icon: action.icon,
-            // Whoever may not watch has none.
-            isMain: action.icon == AppIcons.play,
-            onSelect: () => unawaited(Future.sync(action.onSelect)),
-          ),
-      ],
+      actions: [for (final action in channelActions(context, channel, isOwnPage: true)) action.toButton()],
       rowsNode: _rows,
       instead: switch (_coming.total) {
         null when _coming.failure == null => const Center(child: Spinner()),
