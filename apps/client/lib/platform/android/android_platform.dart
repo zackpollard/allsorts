@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../platform.dart';
+import '../shared/claiming_player.dart';
+import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
@@ -15,8 +17,6 @@ import 'android_capabilities.dart';
 import 'android_controls.dart';
 import 'android_device.dart';
 import 'android_player.dart';
-import 'android_sound.dart';
-import 'claiming_player.dart';
 
 class AndroidPlatform implements ClientPlatform {
   AndroidPlatform._(
@@ -66,7 +66,7 @@ class AndroidPlatform implements ClientPlatform {
   final DeviceClock clock = LinuxClock();
 
   @override
-  late final VideoPlayer player = ClaimingPlayer(_videos, AndroidSound());
+  late final VideoPlayer player = ClaimingPlayer(_videos, DeviceSound());
 
   @override
   final PlaylistRelay relay = LoopbackRelay();

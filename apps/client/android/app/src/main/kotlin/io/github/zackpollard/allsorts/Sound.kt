@@ -22,7 +22,7 @@ private val HEADPHONES = setOf(
     AudioDeviceInfo.TYPE_BLE_HEADSET,
 )
 
-/** Asks for the sound of the device, and says when another app has it. The names are those of `android_sound.dart`. */
+/** Asks for the sound of the device, and says when another app has it. The names are those of `device_sound.dart`. */
 class Sound(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "client/sound")
     private val audio = context.getSystemService(AudioManager::class.java)

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:client/platform/android/android_sound.dart';
-import 'package:client/platform/android/claiming_player.dart';
+import 'package:client/platform/shared/claiming_player.dart';
+import 'package:client/platform/shared/device_sound.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +51,7 @@ void main() {
   setUp(() {
     android = _FakeAndroid(messenger);
     player = _ToldPlayer();
-    sut = ClaimingPlayer(player, AndroidSound());
+    sut = ClaimingPlayer(player, DeviceSound());
     events = [];
   });
 

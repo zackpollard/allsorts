@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
-/// How it stands with the claim of this app to the sound of the device. Android gives that to one app at a time.
+/// How it stands with the claim of this app to the sound of the device, which goes to one app at a time.
 enum SoundClaim {
   ours,
 
@@ -13,9 +13,9 @@ enum SoundClaim {
   lost,
 }
 
-/// The sound of the device, reached through `Sound.kt`.
-class AndroidSound {
-  AndroidSound() {
+/// The sound of the device, reached through `Sound.kt` on Android.
+class DeviceSound {
+  DeviceSound() {
     _channel.setMethodCallHandler((call) async => _changes.add(_read(call.arguments)));
   }
 

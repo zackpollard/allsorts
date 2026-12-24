@@ -2,10 +2,9 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 
-import 'android_sound.dart';
+import 'device_sound.dart';
 
-/// Has [_player] play only while this app has the sound of the device. Android leaves it to every app to be quiet for
-/// the others.
+/// Has [_player] play only while this app has the sound of the device. It is up to every app to be quiet for the others.
 ///
 /// The claim is not that of one player: another may take its place during a call, and has to hear when that is over.
 class ClaimingPlayer implements VideoPlayer {
@@ -14,7 +13,7 @@ class ClaimingPlayer implements VideoPlayer {
   }
 
   final VideoPlayer _player;
-  final AndroidSound _sound;
+  final DeviceSound _sound;
   final _open = <_ClaimingSession>{};
 
   /// Whether another app has the sound that this one waits for.
