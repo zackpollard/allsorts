@@ -5,19 +5,20 @@
       --package <file>    installs this first. It has to be a build that listens to this PC:
                           DEV_BRIDGE=http://127.0.0.1:8787 tool/build_android.sh
                           With another port there, this needs BRIDGE_PORT=<port>
-      --only look,films   only these parts: look drawing films away
+      --only look,films   only these parts: look films drawing away
       --times 2           how often it goes through the ways of drawing, there and back
       --aloud             leaves the volume alone. Otherwise nothing is heard
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
 
   look      what the device says about itself: its screen, HDR, decoders and where the sound goes
-  drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
-            controls over a moving film. Whichever leaves out the fewest pictures is the one for MainActivity.kt
   films     one film of each kind of video and of sound that the servers have. In between it says what is on, for whoever
             looks and listens
+  drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
+            controls over a moving film. Whichever leaves out the fewest pictures is the one for MainActivity.kt
   away      Home during a film, and coming back, also after Android has ended the app
 
-Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film.
+Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film. What it
+has no time for is in the table too.
 It only starts when nothing but the start page of the device is on its screen, and stops at once when somebody presses a key
 of its remote. In the end the app is closed, the volume is what it was, and a device that slept goes back to sleep, also when
 this PC is gone by then. android.sh <address> remove takes the app off again.
@@ -270,7 +271,8 @@ class Evening:
         self.app = tour.App()
         self.tour = None
         self.ways = {}
-        self.about, self.films_seen, self.away_seen, self.wrong = [], [], [], []
+        self.about, self.films_seen, self.away_seen, self.left_out, self.wrong = [], [], [], [], []
+        self.until = float("inf")
 
     def note(self, what, found):
         with (self.folder / "numbers.jsonl").open("a") as file:
@@ -289,6 +291,21 @@ class Evening:
             self.say(f"{what} went wrong: {error!r}")
             traceback.print_exc()
             self.wrong.append(f"{what}: {error}")
+
+    def go_through(self, parts):
+        """Each has its time, so that a long one does not take it from the last."""
+        began = time.monotonic()
+        for number, part in enumerate(parts, 1):
+            self.until = began + 60 * (sum(PARTS.values()) - sum(PARTS[later] for later in parts[number:]))
+            self.attempt(part, getattr(self, part))
+
+    def in_time(self, what, things):
+        """As many of them as there is time for."""
+        for number, thing in enumerate(things):
+            if time.monotonic() > self.until:
+                self.left_out.append(f"{len(things) - number} of {len(things)} {what}")
+                return
+            yield thing
 
     def check_here(self):
         if self.device.find_front() != APP:
@@ -371,12 +388,12 @@ class Evening:
         self.say(f"The film is {film['Name']}: {describe_video(video)}")
         ways = list(WAYS)
         notes, watched = {way: tour.Notes() for way in ways}, {way: [] for way in ways}
+        # There and back, because whatever else the device does is not the same all the time.
+        turns = [way for turn in range(self.times) for way in ways[::-1 if turn % 2 else 1]]
         try:
-            for turn in range(self.times):
-                # There and back, because whatever else the device does is not the same all the time.
-                for way in ways[::-1 if turn % 2 else 1]:
-                    self.say(f"Flutter as a {way}")
-                    self.attempt(way, lambda: self.draw(way, notes[way], watched[way], film, video))
+            for way in self.in_time("turns of drawing", turns):
+                self.say(f"Flutter as a {way}")
+                self.attempt(way, lambda: self.draw(way, notes[way], watched[way], film, video))
         finally:
             # Also what came before somebody wanted the device.
             for way in ways:
@@ -445,7 +462,8 @@ class Evening:
     def watch_all(self, index):
         self.enter(index)
         found = self.server.ask("/Items", userId=self.tour.person, includeItemTypes="Movie,Episode,Video", recursive="true", sortBy="SortName", fields="MediaSources", limit=1000)["Items"]
-        for film, video, sound in choose_films(found, {found[kind] for found in self.films_seen for kind in ("video", "sound")}):
+        chosen = choose_films(found, {found[kind] for found in self.films_seen for kind in ("video", "sound")})
+        for film, video, sound in self.in_time(f"films of {self.server.state['url']}", chosen):
             about = f"{film['Name']}: {describe_video(video)}, {describe_sound(sound)}"
             self.say(about)
             self.attempt(about, lambda: self.watch(film, video, sound))
@@ -467,6 +485,8 @@ class Evening:
         self.note("film", {**found, "numbers": numbers})
 
     def away(self):
+        # It may still be drawn in another way.
+        self.device.do("start")
         self.enter(0)
         film = max((film for film, *_ in self.list_easy_films()), key=lambda film: film["RunTimeTicks"])
         for is_ended in (False, True):
@@ -511,6 +531,8 @@ class Evening:
             lines += ["", "## Films", "Late are the pictures of the film that came after a gap.", "", *draw_table(self.films_seen)]
         if self.away_seen:
             lines += ["", "## Left with Home", "", *draw_table(self.away_seen)]
+        if self.left_out:
+            lines += ["", "## What there was no time for", *(f"- {line}" for line in self.left_out)]
         if self.wrong:
             lines += ["", "## What went wrong", *(f"- {line}" for line in self.wrong)]
         lines += ["", "## What only eyes and ears can tell", *(f"{number}. {question}" for number, question in enumerate(self.ask_people(), 1))]
@@ -547,7 +569,8 @@ def draw_table(rows):
     return ["| " + " | ".join(line) + " |" for line in lines]
 
 
-PARTS = ("look", "drawing", "films", "away")
+# How many minutes each may take. What one leaves over goes to those after it.
+PARTS = {"look": 1, "films": 13, "drawing": 12, "away": 2}
 
 
 def serve(device, folder):
@@ -676,9 +699,7 @@ def run(options):
                     device.do("install", str(options.package))
                 device.do("start")
                 time.sleep(START_SECONDS)
-                for part in PARTS:
-                    if not options.only or part in options.only:
-                        evening.attempt(part, getattr(evening, part))
+                evening.go_through([part for part in PARTS if not options.only or part in options.only])
         except InUse as error:
             loan.give_back("used")
             print(f"{error}. So this ends here.")

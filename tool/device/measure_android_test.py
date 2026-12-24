@@ -186,7 +186,7 @@ class Table(unittest.TestCase):
 class Player:
     """An app that shows one thing after the other, and a server that is told what it knew."""
 
-    person = None
+    person, address = None, "192.168.1.20"
 
     def __init__(self, *shown):
         self.shown, self.done, self.phase = list(shown), [], "playing"
@@ -293,6 +293,27 @@ class Playing(unittest.TestCase):
 
         self.assertEqual((asked, evening.wrong), ([0, 1], ["films of one: away", "films of two: away"]))
 
+    def test_gives_the_time_that_is_left_over_to_the_next(self):
+        evening, now, given = self.play(), [0], {}
+
+        def do(name, minutes):
+            given[name] = (evening.until - now[0]) / 60
+            now[0] += minutes * 60
+
+        evening.quick, evening.slow, evening.last = (lambda: do("quick", 1)), (lambda: do("slow", 99)), (lambda: do("last", 0))
+        with mock.patch.object(measure, "PARTS", {"quick": 5, "slow": 10, "left out": 3, "last": 2}), mock.patch.object(time, "monotonic", lambda: now[0]):
+            evening.go_through(["quick", "slow", "last"])
+
+        self.assertEqual(given, {"quick": 8, "slow": 17, "last": -80})
+
+    def test_begins_nothing_when_its_time_is_over(self):
+        evening = self.play()
+
+        self.assertEqual(list(evening.in_time("films", "abc")), ["a", "b", "c"])
+        evening.until = time.monotonic() - 1
+        self.assertEqual(list(evening.in_time("films", "abc")), [])
+        self.assertIn("- 3 of 3 films", evening.sum_up())
+
     def test_says_which_film_never_got_further(self):
         evening = self.play("film")
         evening.app.phase = "loading"
@@ -374,8 +395,8 @@ class Leaving(unittest.TestCase):
     def run_evening(self, device, part, **options):
         """Returns the table, and whether the bridge was ended."""
         bridge, evening = mock.Mock(), mock.Mock(**{"sum_up.return_value": "# what it found"})
-        evening.attempt.side_effect = lambda *_: part()
-        with mock.patch.multiple(measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0, PARTS=("look",)):
+        evening.go_through.side_effect = lambda parts: part()
+        with mock.patch.multiple(measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0):
             measure.run(argparse.Namespace(**{"address": device.address, "folder": self.folder, "servers": [], "times": 1, "package": None, "only": None, "aloud": False} | options))
         return (self.folder / "table.md").read_text(), bridge.terminate.called
 
