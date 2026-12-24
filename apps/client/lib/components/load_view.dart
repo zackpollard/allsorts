@@ -13,6 +13,7 @@ import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'markable.dart';
+import 'panel.dart';
 import 'pull_to_load.dart';
 import 'quiet_panel.dart';
 import 'room.dart';
@@ -208,7 +209,7 @@ class ErrorPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InMiddle(
     child: Padding(
-      padding: Room.marginsOf(context),
+      padding: Room.of(context).isAmple || Panel.isAside(context) ? EdgeInsets.zero : Room.marginsOf(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 20,

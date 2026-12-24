@@ -25,6 +25,10 @@ class Panel extends StatefulWidget {
   final Widget? foot;
   final Widget child;
 
+  /// Whether what is there [context] stands in one at the side, which keeps it clear of its own sides.
+  static bool isAside(BuildContext context) =>
+      !Room.of(context).isNarrow && context.findAncestorWidgetOfExactType<Panel>() != null;
+
   @override
   State<Panel> createState() => _PanelState();
 }

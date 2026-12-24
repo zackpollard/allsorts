@@ -247,6 +247,39 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('what went wrong has all the width of a panel, and keeps clear of the sides of a small page', (
+    tester,
+  ) async {
+    final message = List.filled(20, 'It went wrong.').join(' ');
+    double widthOf() => tester.getSize(find.text(message)).width;
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    showPanel<void>(
+      pageOf(tester),
+      title: 'Subtitles',
+      builder: (_) => ErrorPanel(message: message, onRetry: () {}),
+    ).ignore();
+    await ctx.settle();
+    expect(widthOf(), 460 - 2 * 24);
+    await ctx.finish();
+
+    for (final (size, width) in const [
+      (Size(844, 390), 400.0 - 2 * 16),
+      (Size(700, 1000), 460.0 - 2 * 24),
+      (Size(390, 844), 390.0 - 2 * 8 - 2 * 16),
+    ]) {
+      final ctx = await begin(tester, phone: size, edges: EdgeInsets.zero);
+      showPanel<void>(
+        pageOf(tester),
+        title: 'Subtitles',
+        builder: (_) => ErrorPanel(message: message, onRetry: () {}),
+      ).ignore();
+      await ctx.settle();
+      expect(widthOf(), width, reason: '$size');
+      await ctx.finish();
+    }
+  });
+
   testWidgets('a sheet is no higher than a message in it, and has room for what can be done', (tester) async {
     final ctx = await begin(tester);
     for (final message in [
