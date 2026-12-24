@@ -261,6 +261,32 @@ class Run {
   static double _round(int microseconds) => (microseconds / 100).round() / 10;
 }
 
+/// How evenly the screen moved, in milliseconds. The number after each name is how many of a hundred frames were no slower.
+Map<String, Object> summarizeFrames(List<FrameTiming> frames) {
+  const rest = 500;
+  double ms(Duration duration) => duration.inMicroseconds / 1000;
+  String at(List<double> sorted, double q) => sorted[((sorted.length - 1) * q).round()].toStringAsFixed(1);
+  final starts = [for (final frame in frames) frame.at(FramePhase.vsyncStart) / 1000];
+  final gaps = [for (var i = 1; i < starts.length; i++) starts[i] - starts[i - 1]].where((gap) => gap < rest).toList()
+    ..sort();
+  if (gaps.isEmpty) {
+    return {'frames': frames.length};
+  }
+
+  final build = [for (final frame in frames) ms(frame.buildDuration)]..sort();
+  final raster = [for (final frame in frames) ms(frame.rasterDuration)]..sort();
+  return {
+    'frames': frames.length,
+    'gap50': at(gaps, .5),
+    'gap95': at(gaps, .95),
+    'gap99': at(gaps, .99),
+    'build95': at(build, .95),
+    'raster95': at(raster, .95),
+    // Beyond three frames the screen was at rest between two movements.
+    'dropped': gaps.where((gap) => gap > gaps.first * 1.5 && gap < gaps.first * 3.5).length,
+  };
+}
+
 extension on FrameTiming {
   int at(FramePhase phase) => timestampInMicroseconds(phase);
 }

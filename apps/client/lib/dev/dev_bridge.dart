@@ -133,7 +133,9 @@ class DevBridge {
       case 'shot':
         await _screenshot(value);
       case 'frames':
-        return _summarizeFrames();
+        final frames = [..._frames];
+        _frames.clear();
+        return summarizeFrames(frames);
       case 'texts':
         return {'texts': readTexts(rootBoundary.currentContext!)};
       case 'read':
@@ -266,32 +268,6 @@ class DevBridge {
     HardwareKeyboard.instance.handleKeyEvent(event);
     // ignore: deprecated_member_use
     ServicesBinding.instance.keyEventManager.keyMessageHandler?.call(KeyMessage([event], null));
-  }
-
-  Map<String, Object?> _summarizeFrames() {
-    final frames = [..._frames];
-    _frames.clear();
-    if (frames.length < 2) {
-      return {'frames': frames.length};
-    }
-
-    double ms(Duration duration) => duration.inMicroseconds / 1000;
-    String at(List<double> sorted, double q) => sorted[((sorted.length - 1) * q).round()].toStringAsFixed(1);
-    final starts = [for (final frame in frames) frame.timestampInMicroseconds(ui.FramePhase.vsyncStart) / 1000];
-    final gaps = [for (var i = 1; i < starts.length; i++) starts[i] - starts[i - 1]].where((gap) => gap < 500).toList()
-      ..sort();
-    final build = [for (final frame in frames) ms(frame.buildDuration)]..sort();
-    final raster = [for (final frame in frames) ms(frame.rasterDuration)]..sort();
-    return {
-      'frames': frames.length,
-      'gap50': at(gaps, .5),
-      'gap95': at(gaps, .95),
-      'gap99': at(gaps, .99),
-      'build95': at(build, .95),
-      'raster95': at(raster, .95),
-      // Beyond three frames the screen was at rest between two movements.
-      'dropped': gaps.where((gap) => gap > gaps.first * 1.5 && gap < gaps.first * 3.5).length,
-    };
   }
 
   Future<void> _screenshot(String name) async {

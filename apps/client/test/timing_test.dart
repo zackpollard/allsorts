@@ -32,6 +32,30 @@ class _SlowTransport implements ApiTransport {
 }
 
 void main() {
+  group('summarizeFrames', () {
+    test('says how evenly the screen moved', () {
+      expect(summarizeFrames(_framesAt([0, 1, 2, 4])), {
+        'frames': 4,
+        'gap50': '16.7',
+        'gap95': '33.3',
+        'gap99': '33.3',
+        'build95': '5.0',
+        'raster95': '5.0',
+        'dropped': 1,
+      });
+    });
+
+    for (final (name, beats) in [
+      ('nothing', <int>[]),
+      ('one frame', [0]),
+      ('frames far apart', [0, 100, 200]),
+    ]) {
+      test('only counts $name, which is no movement', () {
+        expect(summarizeFrames(_framesAt(beats)), {'frames': beats.length});
+      });
+    }
+  });
+
   group('a run', () {
     test('counts what is drawn from the press to the end of the frame that shows it', () {
       final run = Run(start: 1000)
