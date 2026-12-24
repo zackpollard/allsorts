@@ -305,11 +305,11 @@ void main() {
   });
 
   group('as a command', () {
-    Future<Process> start() async {
+    Future<Process> start({Map<String, String>? environment}) async {
       final command = await Process.start(Platform.resolvedExecutable, [
         ...['../../tool/device/cast_try.dart', _address.address, '${scratch.path}/found', scratch.path],
         ...['--only', 'films', '--port', '${device.port}'],
-      ]);
+      ], environment: environment);
       addTearDown(() => command.kill(ProcessSignal.sigkill));
       return command;
     }
@@ -323,6 +323,16 @@ void main() {
       expect(readTable(), contains('**Stopped before its end.** Told to'));
       expect(device.page, isNull);
       expect(server.tokens, isEmpty);
+    });
+
+    test('ends when this PC does not know where the device would find it', () async {
+      final ip = File('${scratch.path}/ip')..writeAsStringSync('#!/bin/sh\necho No way there >&2\nexit 2\n');
+      Process.runSync('chmod', ['+x', ip.path]);
+
+      expect(await (await start(environment: {'PATH': scratch.path})).exitCode, 1);
+
+      expect(readTable(), contains('No address of this PC that 127.0.0.2 can reach: No way there'));
+      expect(device.asked, isEmpty);
     });
 
     test('ends when it cannot write anything down', () async {
