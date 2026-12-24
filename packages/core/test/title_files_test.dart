@@ -67,9 +67,14 @@ void main() {
       ('a picture that is too large', _file('a', 'mkv', [_video('h264', width: 7680), _audio('aac')]), false),
       ('sound it does not know', _file('a', 'mkv', [_video('h264'), _audio('dts')]), false),
       (
-        'sound it knows beside some it does not',
-        _file('a', 'mkv', [_video('h264'), _audio('dts'), _audio('aac')]),
+        'sound it knows before some it does not',
+        _file('a', 'mkv', [_video('h264'), _audio('aac'), _audio('dts')]),
         true,
+      ),
+      (
+        'sound it knows only behind some it does not',
+        _file('a', 'mkv', [_video('h264'), _audio('dts'), _audio('aac')]),
+        false,
       ),
       ('more channels than it plays', _file('a', 'mkv', [_video('h264'), _audio('aac', channels: 8)]), false),
       ('no sound at all', _file('a', 'mkv', [_video('h264')]), true),

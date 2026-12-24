@@ -220,7 +220,10 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// one title. Otherwise the one that plays is enough.
   Future<List<OfferedTitle>> _offer(List<BaseItemDto> titles, {bool isEachFile = false}) async {
     final (capabilities, choices) = (_findCapabilities(), _findChoices());
-    final listed = {for (final title in titles) title: listFiles(title, capabilities, choices: choices)};
+    final listed = {
+      for (final title in titles)
+        title: listFiles(title, capabilities, choices: choices, findSound: (file) => _findSound(title, file)),
+    };
     bool isAsked(List<TitleFile> files, TitleFile file) =>
         !file.canPlay && (isEachFile || !files.any((other) => other.canPlay));
     final asked = [
@@ -235,7 +238,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         for (final (:title, :file) in asked.skip(answered.length).take(copiesAskedAtOnce))
           maker!
               .ask(title, file.source, audioIndex: _findSound(title, file.source))
-              .then((answer) => answered[file] = file.withAnswer(answer)),
+              .then(
+                (answer) =>
+                    answered[file] = answer.copy == null && canPlayFile(file.source, capabilities, choices: choices)
+                    // It has other tracks that can be heard.
+                    ? TitleFile(file.source, canPlay: true)
+                    : file.withAnswer(answer),
+              ),
       ]);
     }
     return [

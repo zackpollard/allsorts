@@ -114,6 +114,58 @@ void main() {
     });
   });
 
+  group('a film with sound that does not play here', () {
+    void addSound(List<Map<String, Object?>> tracks) {
+      final file = {
+        ...wmvOf('film', 90000),
+        'Container': 'mkv',
+        'MediaStreams': [
+          {'Type': 'Video', 'Codec': 'h264', 'Index': 0, 'BitRate': 1000},
+          for (final (index, track) in tracks.indexed)
+            {'Type': 'Audio', 'Index': index + 1, 'Channels': 6, 'Language': 'eng', ...track},
+        ],
+      };
+      home.items['film']!['MediaSources'] = [file];
+      home.addFile('/Items/film/Download', 90000);
+    }
+
+    test('comes as a copy when that is the sound it begins with', () async {
+      addSound([
+        {'Codec': 'dts'},
+        {'Codec': 'aac', 'Language': 'deu'},
+      ]);
+      await ctx.take('film');
+      await pumpEventQueue(times: 300);
+      expectCopies(1);
+      expect(TitleCopy.of(ctx.of().findFile('film')!.source)?.audioIndex, 1);
+    });
+
+    test('comes as it is when it begins with another track', () async {
+      addSound([
+        {'Codec': 'dts'},
+        {'Codec': 'aac'},
+      ]);
+      expect((await look('film')).copyCount, 0);
+
+      addSound([
+        {'Codec': 'dts'},
+        {'Codec': 'aac', 'Language': 'deu'},
+      ]);
+      ctx.findSound = (account, item, file) => 2;
+      expect((await look('film')).copyCount, 0);
+    });
+
+    test('comes as it is where nobody converts that sound, for its other tracks', () async {
+      home.policy = {'EnableAudioPlaybackTranscoding': false};
+      addSound([
+        {'Codec': 'dts'},
+        {'Codec': 'aac', 'Language': 'deu'},
+      ]);
+      await ctx.take('film');
+      expect(ctx.files, {'srv-film.mkv'});
+    });
+  });
+
   group('among several files', () {
     test('one that plays goes first, and nothing else is asked for a season', () async {
       home.addSeries(episodes: 1);

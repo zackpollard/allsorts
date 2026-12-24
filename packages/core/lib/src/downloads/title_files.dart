@@ -24,7 +24,7 @@ class TitleFile {
 
   final MediaSourceInfo source;
 
-  /// Whether this device plays it as it is.
+  /// Whether this device plays it as it is, with the sound it begins with.
   final bool canPlay;
 
   /// What comes along instead where it does not.
@@ -46,17 +46,27 @@ class TitleFile {
       TitleFile(source, canPlay: canPlay, copy: answer.copy, sounds: answer.sounds, refusal: answer.refusal);
 }
 
-/// The files of a title, in the order of the server.
+/// The files of a title, in the order of the server. [findSound] is for the track that a file begins with, where null is
+/// for what the server decides.
 List<TitleFile> listFiles(
   BaseItemDto item,
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
+  int? Function(MediaSourceInfo file)? findSound,
 }) => item.type == BaseItemKind.book
     // The server tells of the one file of a book only by its path.
     ? [TitleFile(MediaSourceInfo.of(id: item.id), canPlay: true)]
     : [
         for (final source in item.mediaSources)
-          TitleFile(source, canPlay: canPlayFile(source, capabilities, choices: choices)),
+          TitleFile(
+            source,
+            canPlay:
+                canPlayFile(source, capabilities, choices: choices) &&
+                switch (findFirstSound(source, capabilities, choices: choices, wished: findSound?.call(source))) {
+                  final MediaStream sound => canPlaySound(sound, capabilities, choices: choices),
+                  null => true,
+                },
+          ),
       ];
 
 /// The first that plays here as it is. Where none does, the first copy that has the picture of its file, or any. Null when

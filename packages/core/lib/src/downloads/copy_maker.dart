@@ -55,7 +55,7 @@ class CopyMaker {
     }
 
     final isVideo = file.videoStream != null;
-    final sound = _findSound(file, capabilities, wished: audioIndex);
+    final sound = findFirstSound(file, capabilities, choices: _choices, wished: audioIndex);
     final isSoundKept = sound == null || _isSoundKept(sound, capabilities);
     if (!_isAllowed(isVideo: isVideo, isSoundKept: isSoundKept)) {
       return (copy: null, sounds: const <int>[], refusal: CopyRefusal.notAllowed);
@@ -92,23 +92,6 @@ class CopyMaker {
   bool _isSoundKept(MediaStream sound, PlaybackCapabilities capabilities) =>
       canPlaySound(sound, capabilities, choices: _choices) &&
       capabilities.segmentAudioCodecs.contains(sound.codec?.toLowerCase());
-
-  MediaStream? _findSound(MediaSourceInfo file, PlaybackCapabilities capabilities, {int? wished}) {
-    final tracks = file.audioStreams;
-    MediaStream? find(int? index) => tracks.where((track) => track.index == index).firstOrNull;
-    final given = find(wished) ?? find(file.defaultAudioStreamIndex) ?? tracks.firstOrNull;
-    if (wished != null && given?.index == wished) {
-      return given;
-    }
-
-    final untouched = findUntouchedSound(
-      file,
-      givenIndex: given?.index,
-      isPlayedAsIs: (track) => canPlaySound(track, capabilities, choices: _choices),
-      maxChannels: findMaxChannels(capabilities, _choices),
-    );
-    return find(untouched) ?? given;
-  }
 
   /// Without the right to convert pictures the server also hands out no pieces of one that stays as it is. Without that
   /// for sound it puts in what the device cannot play.
@@ -212,6 +195,29 @@ class CopyMaker {
             sizeOf(soundRate),
     };
   }
+}
+
+/// The track that a video begins with here: the one that is [wished], or that of the server unless another needs less work.
+MediaStream? findFirstSound(
+  MediaSourceInfo file,
+  PlaybackCapabilities capabilities, {
+  required ConversionChoices choices,
+  int? wished,
+}) {
+  final tracks = file.audioStreams;
+  MediaStream? find(int? index) => tracks.where((track) => track.index == index).firstOrNull;
+  final given = find(wished) ?? find(file.defaultAudioStreamIndex) ?? tracks.firstOrNull;
+  if (wished != null && given?.index == wished) {
+    return given;
+  }
+
+  final untouched = findUntouchedSound(
+    file,
+    givenIndex: given?.index,
+    isPlayedAsIs: (track) => canPlaySound(track, capabilities, choices: choices),
+    maxChannels: findMaxChannels(capabilities, choices),
+  );
+  return find(untouched) ?? given;
 }
 
 /// What this device plays of what a server puts into an MP4 that is a whole file in the end. Null when it plays none.
