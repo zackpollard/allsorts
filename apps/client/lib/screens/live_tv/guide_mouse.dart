@@ -64,6 +64,13 @@ class _GuideHandState extends State<GuideHand> {
   _Pull? _pull;
   bool _isOver = false;
 
+  @override
+  void dispose() {
+    // The mouse still tells of what it does with a button that went down here.
+    _down = _pull = null;
+    super.dispose();
+  }
+
   void _point(Offset place) {
     final isOver = widget.onPoint(place);
     if (isOver != _isOver) {
@@ -184,6 +191,13 @@ class _GuideWheelState extends State<GuideWheel> {
   /// Fingers go up and down, or through time, whichever they began with.
   Axis? _axis;
 
+  @override
+  void dispose() {
+    // As with the mouse.
+    _pull = null;
+    super.dispose();
+  }
+
   void _onSignal(PointerSignalEvent event) {
     if (event is PointerScrollEvent) {
       GestureBinding.instance.pointerSignalResolver.register(event, (event) => _turn(event as PointerScrollEvent));
@@ -205,22 +219,27 @@ class _GuideWheelState extends State<GuideWheel> {
   }
 
   void _onFingers(PointerPanZoomUpdateEvent event) {
+    final pull = _pull;
     final Offset(:dx, :dy) = event.localPanDelta;
-    if (dx == 0 && dy == 0) {
+    if (pull == null || dx == 0 && dy == 0) {
       return;
     }
 
     _axis ??= dx.abs() > dy.abs() ? Axis.horizontal : Axis.vertical;
     final by = _axis == Axis.horizontal ? Offset(dx, 0) : Offset(0, dy);
-    _pull?.move(by, at: event.timeStamp);
+    pull.move(by, at: event.timeStamp);
     widget.onPull(by);
   }
 
   void _onLift(PointerPanZoomEndEvent event) {
-    final by = _pull?.rest ?? Offset.zero;
+    final pull = _pull;
+    if (pull == null) {
+      return;
+    }
+
     _pull = null;
     _axis = null;
-    widget.onLetGo(by, place: event.position);
+    widget.onLetGo(pull.rest, place: event.position);
   }
 
   @override

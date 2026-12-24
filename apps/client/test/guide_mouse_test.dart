@@ -271,6 +271,34 @@ void main() {
     await guide.ctx.finish();
   });
 
+  testWidgets('a pull ends with the page', (tester) async {
+    final guide = await _Guide.open(tester);
+    final hand = await guide.mouse.hold(guide.placeOf(9, 2));
+    await hand.moveTo(guide.mouse.place - const Offset(0, 100));
+
+    await guide.ctx.back();
+    expect(find.byType(GuideView), findsNothing);
+    await hand.moveTo(guide.mouse.place - const Offset(0, 200));
+    await hand.release();
+
+    await guide.ctx.finish();
+  });
+
+  testWidgets('so do two fingers', (tester) async {
+    final guide = await _Guide.open(tester);
+    final fingers = TestPointer(90, PointerDeviceKind.trackpad);
+    final place = guide.placeOf(5, 1);
+    await tester.sendEventToBinding(fingers.panZoomStart(place));
+    await tester.sendEventToBinding(fingers.panZoomUpdate(place, pan: const Offset(0, -50)));
+
+    await guide.ctx.back();
+    expect(find.byType(GuideView), findsNothing);
+    await tester.sendEventToBinding(fingers.panZoomUpdate(place, pan: const Offset(0, -90)));
+    await tester.sendEventToBinding(fingers.panZoomEnd());
+
+    await guide.ctx.finish();
+  });
+
   testWidgets('its arrows go through time, and stay where they are', (tester) async {
     final guide = await _Guide.open(tester);
     final start = guide.start;
