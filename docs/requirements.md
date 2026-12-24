@@ -375,6 +375,33 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** leave the screen of what is playing alone for ten minutes, with a song that has lyrics.
 
+## In the car
+
+### CAR-1: what is there to choose
+
+- Four places: Home, Library, Playlists and Books. Below each there are at most three levels, and no list has more than 200 entries, because cars cut longer ones off without a word.
+- Home plays with one touch, whatever is chosen: everything mixed, the favourites mixed, or a mix that starts from the song heard last, then what was on last at its place, the books someone has begun, and the albums and playlists heard last. It is there at once, from what the device remembers, and corrected when the server has answered.
+- What has an order plays when it is chosen: an album, a playlist, a book. What is a heap opens, with Shuffle on top: an artist, a genre, the favourites. A song from a playlist takes the list along. A playlist opens with Shuffle and In order above its songs, and an artist or a genre with its albums, the newest first.
+- A list of up to 200 names is one list. A longer one is cut by letter, and a letter with more than 200 names once more, such as "Sa – Sh". Below a letter an artist or a genre plays at once, because another level would be one too many. The favourites are cut by letter from 50 of a kind on.
+- A queue has room for 300 titles. Of a longer playlist the first ones play, of a book in more files those around the place someone is at, and Shuffle picks from all of it.
+- Playlists begin with those used last on this device, because the server does not know which those were. Books begin with those someone has begun, and say how far they are. A book has Go on and From the start above its chapters or files.
+- Whoever has written audiobooks only is not among the artists.
+- An entry that a car has kept still works after the app or the device was started again.
+- There is never an empty list. One sentence says that nobody is signed in, that the server cannot be reached, or that nothing is there. An answer that takes longer than eight seconds counts as a server that cannot be reached.
+
+**Check:** with a library of thousands of albums, artists and songs, walk through every place to its end, choose something on every level and read the names while the car stands. Do it with a small library, with one without books or playlists, and with an artist who only sings along on the albums of others. End the app, start it again and choose something from a list that is still on the screen. Hear half of a book in several files on another device and choose it at Home. Switch the server off: Home still shows what was heard last, and every other place says why it is empty.
+
+### CAR-2: asking for something
+
+- Someone says the name of a song, an album, an artist, a playlist or a book, in this order where a name is that of several. What is called exactly that comes before what only begins with it, and that before what has it somewhere. Of several songs with the same name, the favourite plays, or else the one heard most.
+- "Home by Someone" finds the song or album of that artist. "Stand by Me" is a name all the same.
+- Accents, capitals, signs and a "the" in front make no difference.
+- A song goes on with others like it, an artist plays mixed, an album and a playlist in their order, and a book where it was left.
+- When nothing goes by that name, it says so. It never plays something else instead.
+- "Play" and nothing more goes on with what was on last, at its place. Where this device knows of nothing, it is the album, playlist or book heard last on any device, and else the whole library mixed.
+
+**Check:** ask for each of the five kinds, for a song by its artist, for a name with an accent without saying it, and for a name that is both a song and an album. Ask for something that is not there. Pause a song in the middle, end the app and say "play".
+
 ## People
 
 ### PPL-1: switch between people

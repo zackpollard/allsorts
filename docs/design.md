@@ -172,6 +172,14 @@ Android, Linux, Windows and the Mac each show what plays in any app, and pass on
 | Windows (`SystemMediaTransportControls`, `media_controls.cc`) | The picture goes over as a stream in memory. Its time line is to be told anew every 5 seconds, which the adapter does with a timer of its own. Windows says on a thread of its own what was pressed, so that goes through the messages of the window. It has nothing for the speed and the volume. A media key gets here only when the window in front did not take it, so it counts once. Nothing of this is loaded before something plays, and nothing is left of an app that was killed |
 | Mac (`MPNowPlayingInfoCenter`, `MediaControls.swift`) | The picture becomes an image. A channel is marked as live. The distances of its two buttons for that are given beforehand, from `skipForward` and `skipBack`. macOS shows them in the place of those for the next and the last title, so only a video has them. It has nothing for the volume. The app takes part only once something plays, so its start does not wait for that. With no title and nothing to press, it is not shown any more |
 
+### What a car sees
+
+A car draws music by itself. It asks the app for places and for what is in them, and says what someone chose. `MediaTree` in `core` answers that without a word of any system's, so that Android Auto and CarPlay can share it: `tabs`, `open` for a place, `play` for an entry, `search` and `playWish` for what someone said. It hands out what to play, from where and how, and does not play it. Whoever asked passes that on to `QueuePlayer`, so there is still one way to play.
+
+Every entry has an ID that is a path, such as `playlist/<id>` or `play/playlist/<id>/<place>/<song>`, and says all there is to know about it. A car keeps IDs for days and the app may be ended at any time, so nothing about them is remembered. Letters are IDs by how their names begin, and lead to the group where such names are by now. All names of a long list come in one answer and are cut here: 2,000 albums take 0.3 s and 250 KB once, instead of a question for every letter, and the list is good for five minutes. The lists of artists and genres are asked for library by library. Asked for all of them, the server leaves out genres and names the writers of audiobooks among the artists, and to leave those out itself it took 5 s for 400 artists.
+
+`MediaMemory` keeps for each person what was on last, with its place every 30 s, the playlists started here, and what the server said was heard last. Home in a car stands on that, so it does not wait for the server.
+
 ### Samsung specifics
 
 Measured on the Frame unless a source is named.
