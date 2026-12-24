@@ -116,7 +116,8 @@ put() {
   xcrun devicectl device install app --quiet --device "$udid" "$app"
   echo "It opens until $(security cms -D -i "$app/embedded.mobileprovision" | plutil -extract ExpirationDate raw -)"
   xcrun devicectl device process launch --quiet --terminate-existing --device "$udid" "$identifier" ||
-    fail "It is there, but did not open. On the device: Settings, General, VPN & Device Management, trust the account"
+    fail "It is there, but did not open. Unlock the device and open it there. Only if it then says that the developer is not"\
+" trusted: Settings, General, VPN & Device Management, trust the account"
 }
 
 mkdir -p "$work"

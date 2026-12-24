@@ -22,7 +22,7 @@ if name == "defaults":
 elif name == "xcrun" and words[:3] == ["devicectl", "list", "devices"]:
     shutil.copy(here / "devices.json", words[-1])
 elif name == "xcrun" and "launch" in words:
-    sys.exit((here / "is_untrusted").exists())
+    sys.exit((here / "is_shut").exists())
 elif name == "xcodebuild":
     signer = pathlib.Path(words[words.index("-derivedDataPath") + 1], "Build/Products/Debug-iphoneos/Signer.app")
     signer.mkdir(parents=True, exist_ok=True)
@@ -144,13 +144,13 @@ class Installing(unittest.TestCase):
                 self.assertIn(reason, said)
                 self.assertTrue(all(words[:3] == ["devicectl", "list", "devices"] for words in self.read_asked("xcrun")))
 
-    def test_says_what_to_do_when_the_device_does_not_trust_it_yet(self):
-        (self.tools / "is_untrusted").touch()
+    def test_says_what_to_do_when_it_does_not_open(self):
+        (self.tools / "is_shut").touch()
 
         code, said = self.put()
 
         self.assertEqual(code, 1)
-        self.assertIn("It is there, but did not open", said)
+        self.assertRegex(said, "It is there, but did not open. Unlock the device.* Only if .* not trusted: Settings")
 
 
 if __name__ == "__main__":
