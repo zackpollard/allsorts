@@ -5,8 +5,24 @@ import Security
 /// it, so the folder has a name that only this device knows, and what was made on another one is thrown away. Files can be
 /// read from when someone first unlocked the device after its start, as iOS has it for every app.
 enum Folders {
+  #if DEVELOPMENT
+    /// Whether the app was opened with `-apart`, for a test that runs by itself on somebody's own device. It then has a
+    /// place of its own, and whoever signed in and what they chose is out of its reach.
+    static let isApart = ProcessInfo.processInfo.arguments.contains("-apart")
+  #endif
+
   static func find() throws -> (data: URL, cache: URL) {
     let files = FileManager.default
+    #if DEVELOPMENT
+      let apart = files.temporaryDirectory.appendingPathComponent("apart")
+      if isApart {
+        try files.createDirectory(at: apart, withIntermediateDirectories: true)
+        return (apart, apart)
+      }
+
+      // The test is over once somebody opens the app themselves.
+      try? files.removeItem(at: apart)
+    #endif
     let everything = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent("devices")
     try files.createDirectory(at: everything, withIntermediateDirectories: true)

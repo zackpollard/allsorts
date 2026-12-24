@@ -16,7 +16,8 @@
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed
   bridge.py go home                  go to home, search, discover or settings
   bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it.
-                                     Everyone else who is signed in is removed
+                                     Everyone else who is signed in is removed. Not on a real iPhone or iPad, where that
+                                     may be its owner: there it only does so when the app was opened with -apart
   bridge.py drag 50 80 50 20 150     a finger from one place to another, in hundredths of the screen across and down, in that many
                                      milliseconds. It lets go there, so whatever is under it flies on
   bridge.py jump 90                  goes to that second of what plays, or to "live", and says how long that took

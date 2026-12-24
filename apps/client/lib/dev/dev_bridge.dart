@@ -37,6 +37,9 @@ class DevBridge {
   /// Long enough for the answer to a command to get there first.
   static const _leaveDelay = Duration(milliseconds: 500);
 
+  /// How long an app with a place of its own waits for the next command.
+  static const _patience = Duration(minutes: 2);
+
   /// No finger of a person has this number.
   static const _finger = 1 << 20;
 
@@ -69,6 +72,10 @@ class DevBridge {
   /// Lets the screen go off again.
   Timer? _sleep;
 
+  /// Whether the app was opened with `-apart`, and what ends it then.
+  bool _isApart = false;
+  Timer? _end;
+
   /// What the last command did on the screen, or else the start of the app.
   late Run _last;
   late final Future<Map<String, Object>> _opening;
@@ -95,12 +102,23 @@ class DevBridge {
     }
   }
 
+  /// Whoever opens the app next wants to be where they were, and not in what is left of a test.
+  void _endWithoutMore() {
+    _end?.cancel();
+    if (_isApart) {
+      _end = Timer(_patience, () => unawaited(ThisDevice.close()));
+    }
+  }
+
   Future<void> _follow() async {
+    _isApart = (await ThisDevice.describe())['isApart'] == true;
+    _endWithoutMore();
     while (true) {
       try {
         final response = await (await _client.getUrl(_base.resolve('/next'))).close();
         final body = await response.transform(utf8.decoder).join();
         if (response.statusCode == HttpStatus.ok) {
+          _endWithoutMore();
           final command = jsonDecode(body) as Map<String, Object?>;
           final result = await _try(command['name']! as String, command['value'] as String? ?? '');
           await _post('/done/${command['id']}', 'application/json', utf8.encode(jsonEncode(result)));
@@ -307,6 +325,9 @@ class DevBridge {
   /// Someone on a test server, who is watching from then on. With `isAlone` everyone else is removed, so that the app
   /// opens on the home screen.
   Future<void> _signIn(Map<String, Object?> person) async {
+    if (person['isAlone'] == true) {
+      await ThisDevice.checkMayForget();
+    }
     final services = ServicesScope.of(_front);
     final server = await services.connector.connect(person['url']! as String);
     final account = await SignIn(

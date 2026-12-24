@@ -84,8 +84,19 @@ void main() {
     expect(swift['Development.swift'], contains('"client/development"'));
   }, skip: script.existsSync() ? null : 'This copy of the code has no scripts.');
 
+  const channel = MethodChannel('client/development');
+
+  test('nobody is removed where somebody may have signed in for themselves', () async {
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await ThisDevice.checkMayForget();
+
+    for (final (mayForget, outcome) in [(true, completes), (false, throwsStateError)]) {
+      messenger.setMockMethodCallHandler(channel, (_) async => {'mayForget': mayForget});
+      await expectLater(ThisDevice.checkMayForget(), outcome, reason: '$mayForget');
+    }
+  });
+
   test('asks a device for what only an iPhone or iPad tells', () async {
-    const channel = MethodChannel('client/development');
     expect(await ThisDevice.describe(), isEmpty);
     await ThisDevice.hide();
 

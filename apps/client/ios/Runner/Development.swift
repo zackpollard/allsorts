@@ -38,6 +38,7 @@
         "heat": Self.name(process.thermalState), "savesPower": process.isLowPowerModeEnabled,
         "battery": Int((UIDevice.current.batteryLevel * 100).rounded()), "memoryMb": findMemory() >> 20,
         "memoryLeftMb": os_proc_available_memory() >> 20, "screenRate": screen.maximumFramesPerSecond,
+        "isApart": Folders.isApart, "mayForget": Folders.isApart || Self.isSimulated,
       ]
       if #available(iOS 16, *) {
         // How much brighter than white anything may be, now and at most. More than 1 while HDR is shown.
@@ -46,6 +47,12 @@
       }
       return facts
     }
+
+    #if targetEnvironment(simulator)
+      private static let isSimulated = true
+    #else
+      private static let isSimulated = false
+    #endif
 
     /// What iOS counts when it ends apps that take too much.
     private func findMemory() -> UInt64 {

@@ -14,6 +14,13 @@ abstract final class ThisDevice {
   /// Ends the app where no app does that.
   static Future<void> close() => _ask(() => _channel.invokeMethod<void>('close'));
 
+  /// Fails where somebody may have signed in for themselves: on a real device, unless the app was opened with `-apart`.
+  static Future<void> checkMayForget() async {
+    if ((await describe())['mayForget'] == false) {
+      throw StateError('Somebody may be signed in here for themselves. Open the app with -apart');
+    }
+  }
+
   static Future<T?> _ask<T>(Future<T?> Function() ask) async {
     try {
       return await ask();

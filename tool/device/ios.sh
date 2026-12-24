@@ -2,7 +2,7 @@
 # Does things to a simulated iPhone or iPad on a Mac with Xcode, without a window of it on that Mac and without a sound.
 #   ios.sh iphone boot             starts it, and makes it first where there is none. "ipad" is the other one
 #   ios.sh iphone install          the build for development: DEV_BRIDGE=... tool/build_ios.sh simulator
-#   ios.sh iphone start            starts the app anew
+#   ios.sh iphone start [words]    starts the app anew. With -apart it has a place of its own, as if it was just installed
 #   ios.sh iphone stop
 #   ios.sh iphone remove           takes the app off, with everything it keeps there
 #   ios.sh iphone shot <file.png>  what is on its screen
@@ -130,7 +130,7 @@ fi
 case $what in
   boot) simctl bootstatus "$device" -b ;;
   install) simctl install "$device" "$code/apps/client/build/ios/simulator/Allsorts ($suffix).app" ;;
-  start) simctl launch --terminate-running-process "$device" "$app" ;;
+  start) simctl launch --terminate-running-process "$device" "$app" "$@" ;;
   stop) simctl terminate "$device" "$app" ;;
   remove) simctl uninstall "$device" "$app" ;;
   shot)
