@@ -302,7 +302,7 @@ The window is made by a small program in C++ (`apps/client/linux/runner`), which
 
 ### Android TV specifics
 
-The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself, over one channel. What plays is a part of its own, see below, and so is what installs new versions, see [there](#new-versions).
+The host is a small program in Kotlin (`apps/client/android`) with one page that Flutter fills. It answers what Dart cannot find out or do by itself. What plays is a part of its own, see below, and so is what installs new versions, see [there](#new-versions). The same file runs on [phones and tablets](#android-on-phones-and-tablets).
 
 - **Flutter lies see-through above the place where the video will be**, the same "hole" as on the Samsung. It can be a surface of its own, which the chip for the screen puts together with the video, or a texture in the window, which takes one layer less. `FLUTTER_IS` in `MainActivity.kt` is the switch. In the emulator neither was quicker, so a real device has to decide. A build for development takes either from whoever starts it, and with or without Impeller, for `tool/device/measure_android.py`.
 - **Android repeats a held key every 50 ms.** Everything that goes by how long a key is held was made for one every 100, so the host lets every other one through.
@@ -320,6 +320,12 @@ The host is a small program in Kotlin (`apps/client/android`) with one page that
 - **One file for 32 and 64 bits**, 37 MB. Each half alone would be about 18, but hardly anybody knows which one their TV needs, and many TVs with a 64-bit chip run a 32-bit Android.
 - **It runs from Android 7.1 on.** Each version of the app counts higher than the last for Android as well: 1.2.3 is 10203.
 - **It is built in a container** from exact versions of Flutter, Gradle, its plugins and Google's tools. What Gradle fetches for that, about 500 parts, is in `gradle/verification-metadata.xml` with checksums, and anything else stops the build.
+
+### Android on phones and tablets
+
+It is the same file as for TVs. The host finds out once, before Dart begins, what it runs on (`Kind.kt`) and says so to `main`. Without a touchscreen it is a TV, unless it is a computer. A tablet begins at 600 points for the shorter side, as for Android itself, and what folds is a phone. On a TV nothing of what follows is even made (`Hand.kt`).
+
+- **There are two halves.** Whatever needs no page belongs to the process (`Program.kt`): the engine with the app in it, the players, the sound, the media session. A page (`MainActivity.kt`) borrows the engine and brings the window. So the app can go on without a page, and does not start anew with the next one. What something wants of the window is asked for in one place (`Front.kt`): the screen that stays on, a rate, a brightness. A page that comes later gets all of it as well.
 
 ### Mac specifics
 

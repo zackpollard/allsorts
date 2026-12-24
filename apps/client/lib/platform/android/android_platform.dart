@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../i18n.dart';
 import '../platform.dart';
 import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
@@ -16,6 +17,7 @@ import '../shared/video_hole.dart';
 import 'android_capabilities.dart';
 import 'android_controls.dart';
 import 'android_device.dart';
+import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
 
@@ -25,9 +27,11 @@ class AndroidPlatform implements ClientPlatform {
     required this.store,
     required AndroidFacts facts,
     required AndroidAbilities abilities,
+    required AndroidHand? hand,
     required HttpClient http,
   }) : _facts = facts,
        _abilities = abilities,
+       _hand = hand,
        _http = http,
        _videos = AndroidPlayer(logger);
 
@@ -38,11 +42,12 @@ class AndroidPlatform implements ClientPlatform {
   static const _device = AndroidDevice();
 
   /// [http] fetches the pictures.
-  static Future<AndroidPlatform> load(Logger logger, {required HttpClient http}) async {
+  static Future<AndroidPlatform> load(Logger logger, {required HttpClient http, required DeviceKind kind}) async {
     final asked = AndroidAbilities.ask(logger);
+    final hand = kind == DeviceKind.tv ? null : AndroidHand.look();
     final facts = await _device.describe();
     final store = await FileStore.open(Directory(facts.data));
-    return AndroidPlatform._(logger, store: store, facts: facts, abilities: await asked, http: http);
+    return AndroidPlatform._(logger, store: store, facts: facts, abilities: await asked, hand: await hand, http: http);
   }
 
   /// A part of what the device has: 40 MB of 1 GB, 80 MB of 2 GB as on a Samsung TV. The least is enough for a picture
@@ -52,6 +57,9 @@ class AndroidPlatform implements ClientPlatform {
 
   final AndroidFacts _facts;
   final AndroidAbilities _abilities;
+
+  /// Null on a TV.
+  final AndroidHand? _hand;
   final HttpClient _http;
   final AndroidPlayer _videos;
 
@@ -74,38 +82,40 @@ class AndroidPlatform implements ClientPlatform {
   final PlaylistRelay relay = LoopbackRelay();
 
   @override
-  DeviceUse get use => DeviceUse.shared;
+  DeviceUse get use => _hand == null ? DeviceUse.shared : DeviceUse.carried;
 
   /// As on other TVs, music rests while the app is away. Android would only let it go on with a notice that stays.
   @override
   WhileHidden get whileHidden => WhileHidden.nothing;
 
   @override
-  Observable<bool>? get hasWindow => null;
+  Observable<bool>? get hasWindow => _hand?.surroundings.hasPage;
 
   @override
   SleepWatch? get sleep => null;
 
   @override
-  bool get isNear => false;
+  bool get isNear => _hand != null;
 
   @override
-  bool get hasTextInput => false;
+  bool get hasTextInput => _hand != null;
 
   @override
   bool get hasVolume => false;
 
+  /// What people hold goes dark by itself.
   @override
-  bool get needsScreensaver => true;
+  bool get needsScreensaver => _hand == null;
 
   @override
-  bool get followsMouse => false;
+  bool get followsMouse => _hand != null;
 
   @override
-  final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
+  late final Observable<AtHand> atHand =
+      _hand?.surroundings.atHand ?? Observable(const (touch: false, pointer: false, keyboard: false));
 
   @override
-  final Observable<Rect?> windowButtons = Observable(null);
+  late final Observable<Rect?> windowButtons = _hand?.surroundings.windowButtons ?? Observable(null);
 
   @override
   FullScreen? get fullScreen => null;

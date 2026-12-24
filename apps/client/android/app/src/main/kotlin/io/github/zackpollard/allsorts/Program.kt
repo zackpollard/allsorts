@@ -13,10 +13,14 @@ private const val PREFERENCES = "MainActivity"
  * is one per process. A page borrows the engine and brings the window.
  */
 class Program private constructor(private val app: Context, flags: List<String>, isComingBack: Boolean) {
+    private val kind = findKind(app)
+    private val isInHand = kind != Kind.TV
     val front = Front(app)
     val picture = Picture()
     val engine: FlutterEngine = FlutterEngineGroup(app, flags.toTypedArray())
-        .createAndRunEngine(FlutterEngineGroup.Options(app).setAutomaticallyRegisterPlugins(false))
+        .createAndRunEngine(
+            FlutterEngineGroup.Options(app).setAutomaticallyRegisterPlugins(false).setDartEntrypointArgs(listOf(kind.word)),
+        )
     private val messenger = engine.dartExecutor.binaryMessenger
     private val sound = Sound(app, messenger)
     private val controls = Controls(app, messenger)
@@ -26,6 +30,9 @@ class Program private constructor(private val app: Context, flags: List<String>,
     private val videos = Videos(app, front, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
 
+    /** Null on a TV. */
+    val hand = if (isInHand) Hand(app, front, messenger) else null
+
     init {
         Device(app, front, isComingBack).answerOn(messenger)
     }
@@ -34,6 +41,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
     fun show(page: Activity) {
         picture.putBelow(page)
         front.take(page)
+        hand?.onPage()
     }
 
     /** Out of sight nothing plays, and nobody is left to wait for the end of a call. */
@@ -55,6 +63,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
 
     private fun end() {
         now = null
+        hand?.close()
         videos.close()
         abilities.close()
         controls.end()

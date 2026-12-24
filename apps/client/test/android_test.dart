@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -47,7 +48,7 @@ void main() {
     home.deleteSync(recursive: true);
   });
 
-  Future<AndroidPlatform> load() => AndroidPlatform.load(MemoryLogger(), http: HttpClient());
+  Future<AndroidPlatform> load() => AndroidPlatform.load(MemoryLogger(), http: HttpClient(), kind: DeviceKind.tv);
 
   test('keeps what it knows where the system never copies it from', () async {
     final sut = await load();
@@ -116,6 +117,15 @@ void main() {
       expect((await load()).isComingBack, isComingBack);
     });
   }
+
+  test('asks a TV for nothing that only a device in a hand has', () async {
+    final sut = await load();
+
+    expect([sut.screenCare, sut.smallWindow, sut.network, sut.hasWindow], everyElement(isNull));
+    expect(sut.isNear, isFalse);
+    expect(sut.use, DeviceUse.shared);
+    expect(sut.atHand.value, (touch: false, pointer: false, keyboard: false));
+  });
 
   test('asks for the sound of the device before it plays', () async {
     const videos = MethodChannel('client/video');

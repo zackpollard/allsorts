@@ -13,11 +13,11 @@ import '../shared/file_store.dart';
 import '../shared/host_controls.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/surroundings.dart';
 import '../shared/video_hole.dart';
 import 'ios_capabilities.dart';
 import 'ios_device.dart';
 import 'ios_player.dart';
-import 'surroundings.dart';
 
 class IosPlatform implements ClientPlatform {
   IosPlatform._({
