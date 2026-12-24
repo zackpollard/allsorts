@@ -106,7 +106,7 @@ class NewVersions {
   late final _opening = Once(_open);
   Future<void>? _looking;
 
-  /// Whether the last try ended with the app, such as when the TV was switched off.
+  /// Whether nobody saw the last try to its end, such as when the TV was switched off.
   bool get wasInterrupted => _wasInterrupted;
   bool _wasInterrupted = false;
 
@@ -146,6 +146,13 @@ class NewVersions {
 
     if (isResumed && step.value != null) {
       return true;
+    }
+
+    // Whoever was to allow it went away without a word, such as when somebody else is watching now.
+    if (step.value is VersionWaiting) {
+      step.value = null;
+      _wasInterrupted = true;
+      _note(_notes.value.copyWith(wish: () => null));
     }
 
     if (step.value == null && !_isWithin(versionLookInterval, _notes.value.askedAt)) {

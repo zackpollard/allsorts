@@ -349,6 +349,26 @@ void main() {
       await finishInstalled(ctx);
     });
 
+    testWidgets('only when asked again, after somebody else came while nobody had allowed it', (tester) async {
+      final ctx = await openOffered(tester);
+      installer.isOwnerWilling = false;
+      await ctx.press([select]);
+      expect(find.text('Allsorts may not install anything yet'), findsOneWidget);
+
+      final accounts = ctx.services.accounts;
+      final account = accounts.active.value;
+      await accounts.activate(null);
+      await ctx.settle();
+      await accounts.activate(account);
+      await ctx.settle();
+      expect(find.text('Allsorts may not install anything yet'), findsNothing);
+
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
+      expect(find.textContaining("Last time it didn't get finished"), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('soon after somebody opens the app again, which the system has ended for allowing it', (tester) async {
       final ctx = await open(tester);
       ctx.platform.store.values['new_version'] = jsonEncode({

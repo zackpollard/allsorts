@@ -399,6 +399,26 @@ void main() {
       expect(sut.step.value, isA<VersionReady>());
     });
 
+    withTime('only when asked again, after whoever was to allow it went away without a word', () async {
+      installer.isOwnerWilling = false;
+      final sut = await startOffered();
+      await sut.install();
+      expect(sut.step.value, isA<VersionWaiting>());
+
+      expect(await sut.turn(), isTrue);
+      expect(sut.step.value, isNull);
+      expect(sut.wasInterrupted, isTrue);
+      expect(sut.isUnderWay, isFalse);
+
+      // From then on everything is as always.
+      sut.noteSaid();
+      await sut.dismiss();
+      expect(await sut.turn(), isFalse);
+      page.newest = newRelease('0.3.0');
+      await time.pass(_day);
+      expect(await sut.turn(), isTrue);
+    });
+
     withTime('by itself after the system ended the app for allowing it', () async {
       installer.isOwnerWilling = false;
       final before = await startOffered();
