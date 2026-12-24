@@ -2,11 +2,13 @@
 #include <unistd.h>
 
 #include <clocale>
+#include <cstdlib>
 #include <memory>
 
 #include "device.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "full_screen.h"
+#include "graphics.h"
 #include "video_texture.h"
 #include "window_place.h"
 
@@ -16,6 +18,9 @@ namespace {
 constexpr unsigned kCloseSeconds = 5;
 constexpr int kSmallestWidth = 640;
 constexpr int kSmallestHeight = 360;
+constexpr char kNoDriver[] = APPLICATION_NAME
+    " needs a graphics driver, and this computer has none. Install the package libegl1 (Ubuntu, Debian), "
+    "mesa-libEGL (Fedora) or mesa (Arch), and open " APPLICATION_NAME " again.";
 
 struct App {
   GtkWindow* window = nullptr;
@@ -44,6 +49,13 @@ void open_window(GtkApplication* application, App* app) {
   g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", TRUE, nullptr);
   g_autofree gchar* program = g_file_read_link("/proc/self/exe", nullptr);
   g_autofree gchar* folder = g_path_get_dirname(program);
+  if (!find_driver(folder)) {
+    g_printerr("%s\n", kNoDriver);
+    gtk_dialog_run(GTK_DIALOG(
+        gtk_message_dialog_new(nullptr, GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", kNoDriver)));
+    _exit(EXIT_FAILURE);
+  }
+
   g_autofree gchar* icons = g_build_filename(folder, "share", "icons", nullptr);
   gtk_icon_theme_append_search_path(gtk_icon_theme_get_default(), icons);
 
@@ -54,6 +66,11 @@ void open_window(GtkApplication* application, App* app) {
   g_signal_connect(app->window, "delete-event", G_CALLBACK(on_close), app);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  EGLDisplay display = find_display();
+  if (eglInitialize(display, nullptr, nullptr) && is_processor(find_device(display))) {
+    // Flutter's newer way of drawing is made for graphics chips. A processor is faster with the older one.
+    fl_dart_project_set_enable_impeller(project, FALSE);
+  }
   FlView* view = fl_view_new(project);
   gtk_widget_set_size_request(GTK_WIDGET(view), kSmallestWidth, kSmallestHeight);
   gtk_widget_show(GTK_WIDGET(view));

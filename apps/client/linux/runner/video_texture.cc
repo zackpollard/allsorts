@@ -2,12 +2,12 @@
 
 #include <dlfcn.h>
 #include <fcntl.h>
-#include <gdk/gdkwayland.h>
-#include <gdk/gdkx.h>
 
 #include <cstring>
 #include <memory>
 #include <type_traits>
+
+#include "graphics.h"
 
 #ifndef EGL_DRM_RENDER_NODE_FILE_EXT
 #define EGL_DRM_RENDER_NODE_FILE_EXT 0x3377
@@ -48,24 +48,10 @@ gboolean on_answer(gpointer data) {
 
 void* find_function(void*, const char* name) { return reinterpret_cast<void*>(eglGetProcAddress(name)); }
 
-// The same display that Flutter draws on, because it asks in the same way.
-EGLDisplay find_display() {
-  GdkDisplay* display = gdk_display_get_default();
-  return GDK_IS_WAYLAND_DISPLAY(display)
-             ? eglGetPlatformDisplayEXT(EGL_PLATFORM_WAYLAND_EXT, gdk_wayland_display_get_wl_display(display), nullptr)
-             : eglGetPlatformDisplayEXT(EGL_PLATFORM_X11_EXT, gdk_x11_display_get_xdisplay(display), nullptr);
-}
-
 // The file of the graphics chip that draws, which is also the one to decode with. It works in the same way on Wayland and
 // on X11. Returns -1 when there is none, and then the processor decodes.
-int open_chip(EGLDisplay display) {
-  EGLAttrib device = 0;
-  if (!epoxy_has_egl_extension(EGL_NO_DISPLAY, "EGL_EXT_device_query") ||
-      !eglQueryDisplayAttribEXT(display, EGL_DEVICE_EXT, &device)) {
-    return -1;
-  }
-
-  const char* file = eglQueryDeviceStringEXT(reinterpret_cast<EGLDeviceEXT>(device), EGL_DRM_RENDER_NODE_FILE_EXT);
+int open_chip(EGLDeviceEXT device) {
+  const char* file = device == nullptr ? nullptr : eglQueryDeviceStringEXT(device, EGL_DRM_RENDER_NODE_FILE_EXT);
   return file == nullptr ? -1 : open(file, O_RDWR | O_CLOEXEC);
 }
 
@@ -148,7 +134,8 @@ std::string VideoTexture::Load() {
     *function = reinterpret_cast<std::remove_reference_t<decltype(*function)>>(dlsym(library, name));
     return *function != nullptr;
   };
-  bool has_all = find(&library_.create, "mpv_render_context_create") &&
+  bool has_all = find(&library_.command, "mpv_command_string") &&
+                 find(&library_.create, "mpv_render_context_create") &&
                  find(&library_.on_update, "mpv_render_context_set_update_callback") &&
                  find(&library_.update, "mpv_render_context_update") &&
                  find(&library_.render, "mpv_render_context_render") && find(&library_.describe, "mpv_error_string");
@@ -195,7 +182,12 @@ std::string VideoTexture::StartDrawing(mpv_handle* player) {
   }
 
   mpv_opengl_init_params functions = {find_function, nullptr};
-  mpv_opengl_drm_params_v2 chip = {-1, -1, -1, nullptr, open_chip(display_)};
+  EGLDeviceEXT device = find_device(display_);
+  if (is_processor(device)) {
+    // The finer points of drawing cost it more than decoding does, and then pictures are left out.
+    library_.command(player, "apply-profile fast");
+  }
+  mpv_opengl_drm_params_v2 chip = {-1, -1, -1, nullptr, open_chip(device)};
   mpv_render_param params[] = {{MPV_RENDER_PARAM_API_TYPE, const_cast<char*>(MPV_RENDER_API_TYPE_OPENGL)},
                                {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &functions},
                                {MPV_RENDER_PARAM_DRM_DISPLAY_V2, &chip},

@@ -1071,7 +1071,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### DSK-11: films, channels and music on a computer
 
-- Everything plays that plays on a TV, and more: the original file goes out untouched for nearly all kinds of video and sound. The graphics chip decodes where it can, and otherwise the processor does. The playback information says which.
+- Everything plays that plays on a TV, and more: the original file goes out untouched for nearly all kinds of video and sound. The graphics chip decodes where it can, and otherwise the processor does. The playback information says which. On Linux a film in 1920 × 1080 also runs smoothly where no driver knows the graphics chip, on four processors of a current PC.
 - Nothing else has to be installed, no player and no codecs. The licences of what comes with the app are in About, each with where its source is and what was changed in it.
 - HDR is shown in normal brightness for now, in the right colours. The playback information says so for a video in HDR, and only then. About says it for this version, in the same words.
 - Nothing pauses by itself, whatever other programs do.

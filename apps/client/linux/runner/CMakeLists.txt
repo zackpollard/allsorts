@@ -20,6 +20,7 @@ add_executable(${BINARY_NAME}
   "main.cc"
   "device.cc"
   "full_screen.cc"
+  "graphics.cc"
   "screen_keeper.cc"
   "video_texture.cc"
   "window_place.cc"
@@ -30,6 +31,7 @@ add_executable(${BINARY_NAME}
 apply_standard_settings(${BINARY_NAME})
 target_compile_definitions(${BINARY_NAME} PRIVATE
   APPLICATION_ID="${APPLICATION_ID}" APPLICATION_NAME="${APPLICATION_NAME}")
-target_link_libraries(${BINARY_NAME} PRIVATE flutter PkgConfig::GTK PkgConfig::EPOXY PkgConfig::WAYLAND)
+target_link_libraries(${BINARY_NAME} PRIVATE flutter PkgConfig::GTK PkgConfig::EPOXY PkgConfig::WAYLAND
+  ${CMAKE_DL_LIBS})
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}"
   "${CMAKE_SOURCE_DIR}/../../../third_party/mpv")

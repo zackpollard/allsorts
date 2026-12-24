@@ -48,6 +48,7 @@ class VideoTexture {
 
   // libmpv belongs to lib/. By the time something is drawn it is loaded, and these are its functions.
   struct Library {
+    decltype(&mpv_command_string) command;
     decltype(&mpv_render_context_create) create;
     decltype(&mpv_render_context_set_update_callback) on_update;
     decltype(&mpv_render_context_update) update;

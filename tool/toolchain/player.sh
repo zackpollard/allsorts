@@ -77,6 +77,17 @@ make_stand_in libva-drm.so.2 '^vaGetDisplayDRM$'
 make_stand_in libpulse.so.0 '^pa_'
 make_stand_in libasound.so.2 '^snd_'
 
+# Flutter draws through this one, and Debian and Ubuntu leave it out of what a graphics driver needs. Ours has the driver
+# find each function. A copy of the real one would not do: its parts only get along with others of the same version.
+{
+  echo 'void* eglGetProcAddress(const char*);'
+  grep -ohP 'GL_APIENTRY \Kgl\w+' /usr/include/GLES3/gl32.h | sort -u | while read -r name; do
+    echo "static void* find_$name(void) { return eglGetProcAddress(\"$name\"); }"
+    echo "void $name(void) __attribute__((ifunc(\"find_$name\")));"
+  done
+} >"$work/gles.c"
+gcc -O2 -s -shared -fPIC -Wl,-soname,libGLESv2.so.2 -o /out/lib/stand-ins/libGLESv2.so.2 "$work/gles.c" -lEGL
+
 cp "$here/player_sources.txt" /out/licences/sources.txt
 cp "$work/mpv/LICENSE.LGPL" /out/licences/mpv.txt
 cp "$work/ffmpeg/COPYING.LGPLv2.1" /out/licences/ffmpeg.txt
