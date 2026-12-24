@@ -169,6 +169,9 @@ class FakePlayer implements VideoPlayer {
   ExpectedPicture? picture;
   bool? hasSound;
   PictureShape shape = PictureShape.fit;
+
+  /// How often it was told that nothing follows.
+  int rests = 0;
   ShownRange? shown;
 
   FakeSession get current => sessions.last;
@@ -180,6 +183,9 @@ class FakePlayer implements VideoPlayer {
 
   @override
   void setPictureShape(PictureShape shape) => this.shape = shape;
+
+  @override
+  void rest() => rests++;
 
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {

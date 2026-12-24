@@ -31,6 +31,9 @@ class ClaimingPlayer implements VideoPlayer {
   @override
   void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
 
+  @override
+  void rest() => _player.rest();
+
   Future<SoundClaim> _claim() async {
     final claim = await _sound.claim();
     _isLent = claim == SoundClaim.lent;

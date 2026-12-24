@@ -224,6 +224,12 @@ void main() {
     expect(player.told, (isGrowing: true, picture: picture, hasSound: true));
   });
 
+  test('passes on that nothing follows', () {
+    sut.rest();
+
+    expect(player.rests, 1);
+  });
+
   test('passes on what the player says', () async {
     await open();
 

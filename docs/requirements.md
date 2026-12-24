@@ -972,10 +972,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - The screen goes along with a film: 24 pictures a second are shown as 24, and not as 60 of which some stay longer. The app never changes the size of the picture for it.
 - From Android 12 on it does what the TV is set to for this.
-- The film begins once the screen is there again, never while it is black. Between two episodes it does not change.
+- The film begins once the screen is there again, never while it is black. Between two episodes it does not change, also while the next one is announced, nor between two channels. It goes back about two seconds after the last one.
 - The video behind a page and a trailer in there change nothing.
 
-**Check:** on a TV that says what it receives, play a film with 24 pictures a second and a broadcast with 25: the TV shows 24 (or 23.976) and 50. See the very beginning of both. Go from one episode to the next. Leave the film: after two seconds the TV is back at 60. From Android 12 on, turn it off in the settings of the TV: nothing changes any more.
+**Check:** on a TV that says what it receives, play a film with 24 pictures a second and a broadcast with 25: the TV shows 24 (or 23.976) and 50. See the very beginning of both. Let one episode run into the next: the TV stays at 24. Leave the film: after two seconds the TV is back at 60. From Android 12 on, turn it off in the settings of the TV: nothing changes any more.
 
 ## On a computer
 

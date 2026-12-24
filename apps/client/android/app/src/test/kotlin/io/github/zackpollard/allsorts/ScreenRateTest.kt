@@ -89,6 +89,42 @@ class ScreenRateTest {
     }
 
     @Test
+    fun `between two films nothing changes, however long that takes`() {
+        val screen = newScreen()
+        val sut = newRate(screen)
+        sut.follow(24f)
+        screen.mode = cinema
+        screen.pass(2_000)
+
+        sut.onClosed()
+        screen.pass(60_000)
+
+        assertEquals(24f to cinema, screen.asked)
+        assertFalse(sut.follow(24f))
+    }
+
+    @Test
+    fun `the screen goes back a moment after the last film, unless there is another one`() {
+        val screen = newScreen()
+        val sut = newRate(screen)
+        sut.follow(24f)
+        sut.onClosed()
+        assertTrue(sut.isHeld)
+
+        sut.rest()
+        screen.pass(1_400)
+        sut.follow(50f)
+        screen.pass(10_000)
+        assertEquals(50f to fifty, screen.asked)
+
+        sut.onClosed()
+        sut.rest()
+        screen.pass(1_500)
+        assertEquals(null to null, screen.asked)
+        assertFalse(sut.isHeld)
+    }
+
+    @Test
     fun `nobody waits any more for a film that was closed before its first picture`() {
         val screen = newScreen(isLedByPicture = true)
         val sut = newRate(screen)

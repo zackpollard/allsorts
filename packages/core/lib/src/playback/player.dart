@@ -157,6 +157,10 @@ abstract interface class VideoPlayer {
 
   /// Holds for the video that plays now and all that follow.
   void setPictureShape(PictureShape shape);
+
+  /// Nothing follows for now, so the screen may go back to how it was before the first video. Between two of them this is
+  /// not called, however long that takes.
+  void rest();
 }
 
 /// The device has one player, so opening and closing it wait for each other. Everyone who uses the

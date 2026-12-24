@@ -560,6 +560,32 @@ void main() {
       expect(ctx.playing, 'e2');
     });
 
+    test('lets the screen of the video rest once nothing follows, not between two episodes', () async {
+      final ctx = TestContext();
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e2']) BaseItemDto(newItem(id)),
+      ]);
+      await ctx.finishItem();
+      expect(ctx.phase, QueuePhase.upNext);
+      await ctx.wait(upNextCountdown);
+      expect((ctx.playing, ctx.player.rests), ('e2', 0));
+
+      await ctx.sut.stop();
+
+      expect(ctx.player.rests, 1);
+    });
+
+    test('lets no screen rest for something that starts while the last one stops', () async {
+      final ctx = TestContext();
+      await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);
+
+      final stopping = ctx.sut.stop();
+      await ctx.sut.playAll([BaseItemDto(newItem('e3'))]);
+      await stopping;
+
+      expect((ctx.playing, ctx.player.rests), ('e3', 0));
+    });
+
     test('is over after the last one', () async {
       final ctx = TestContext(type: 'Movie');
       await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));

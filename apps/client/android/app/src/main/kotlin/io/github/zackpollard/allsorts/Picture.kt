@@ -11,8 +11,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 
 /**
- * How long the picture stays once a video is over. When the next one comes within that, a TV that shows HDR or has changed its
- * rate does not go black in between.
+ * How long the picture and the rate of the screen stay once nothing follows. When someone begins another video within that, a
+ * TV that shows HDR or has changed its rate does not go black in between.
  */
 const val LINGER_MS = 1500L
 

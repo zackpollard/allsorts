@@ -14,4 +14,7 @@ class MissingPlayer implements VideoPlayer {
 
   @override
   void setPictureShape(PictureShape shape) {}
+
+  @override
+  void rest() {}
 }

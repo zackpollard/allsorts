@@ -1034,6 +1034,9 @@ class Playback {
   /// How a picture that is not as wide as the screen is shown, now and in the videos that follow.
   void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
 
+  /// Whoever plays one thing after another says that this was the last.
+  void rest() => _player.rest();
+
   /// How someone chose to have this video played. Null when nobody did, and when it does not play that way.
   Delivery? get chosenDelivery {
     // The file itself cannot get smaller.

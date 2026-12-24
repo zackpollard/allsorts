@@ -66,6 +66,9 @@ class _ClockPlayer implements VideoPlayer {
   @override
   void setPictureShape(PictureShape shape) {}
 
+  @override
+  void rest() {}
+
   Future<void> _wait(Duration duration) async => duration > Duration.zero ? await Future<void>.delayed(duration) : null;
 }
 

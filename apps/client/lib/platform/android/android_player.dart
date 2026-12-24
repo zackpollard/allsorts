@@ -37,6 +37,9 @@ class AndroidPlayer with WidgetsBindingObserver implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
+  void rest() => _channel.invokeMethod<void>('rest').ignore();
+
+  @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     mark(Moment.answered);
     _pictureSize.value = null;

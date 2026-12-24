@@ -765,6 +765,9 @@ class QueuePlayer {
     _wholeIds.clear();
     await playback.stop();
     playback.volume.value = PlaybackVolume(level: _ownLevel);
+    if (isIdle) {
+      playback.rest();
+    }
   }
 
   LastPlayed? _findLastPlayed() {

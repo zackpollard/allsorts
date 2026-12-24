@@ -52,18 +52,27 @@ class Videos(
             return result.success(null)
         }
 
+        if (call.method == "rest") {
+            rest()
+            return result.success(null)
+        }
+
         val id = call.int("id")
         var isScreenBusy = false
         when (call.method) {
             "open" -> {
                 shown = id
                 picture.show()
-                isScreenBusy = call.argument<Double>("frameRate")?.let { rate.follow(it.toFloat()) } ?: false
+                val pictures = call.argument<Double>("frameRate")
+                if (pictures == null) rate.rest() else isScreenBusy = rate.follow(pictures.toFloat())
             }
             "close" -> if (shown == id) {
                 shown = null
-                picture.leave()
                 rate.onClosed()
+                // Android would forget the rate together with the picture.
+                if (!rate.isHeld) {
+                    picture.leave()
+                }
             }
         }
         player.post {
@@ -72,6 +81,14 @@ class Videos(
             } catch (error: RuntimeException) {
                 result.error("failed", "$error", null)
             }
+        }
+    }
+
+    /** What is open by now has said itself what it needs of the screen. */
+    private fun rest() {
+        if (shown == null) {
+            rate.rest()
+            picture.leave()
         }
     }
 

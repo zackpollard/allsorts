@@ -72,12 +72,17 @@ class ScreenRate(private val screen: RateControl, private val onSettled: () -> U
     }
     private var pictures: Float? = null
 
+    /** Whether the screen stays as a film needed it, also when that one is over. */
+    var isHeld = false
+        private set
+
     /** Whether the screen was told to change and has not yet. */
     private var isAwaited = false
 
     /** Returns whether the screen changes for it. */
     fun follow(rate: Float): Boolean {
         screen.cancel(goBack)
+        isHeld = true
         pictures = rate
         val now = screen.mode
         val mode = if (now.findTurns(rate) == null) chooseMode(screen.modes, now, rate) else now
@@ -108,9 +113,12 @@ class ScreenRate(private val screen: RateControl, private val onSettled: () -> U
         }
     }
 
-    /** The next film may be as fast. */
-    fun onClosed() {
-        stopWaiting()
+    /** The next film may be as fast, so nothing changes before [rest]. */
+    fun onClosed() = stopWaiting()
+
+    /** No film follows for now. */
+    fun rest() {
+        isHeld = false
         screen.cancel(goBack)
         screen.later(LINGER_MS, goBack)
     }

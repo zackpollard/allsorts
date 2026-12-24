@@ -13,7 +13,7 @@ import 'harness.dart';
 class _FakeMedia3 {
   _FakeMedia3(this._messenger) {
     _messenger.setMockMethodCallHandler(_channel, (call) async {
-      final about = call.arguments as Map<Object?, Object?>;
+      final about = call.arguments as Map<Object?, Object?>? ?? const {};
       calls.add((call.method, about));
       return await answers[call.method]?.call();
     });
@@ -130,6 +130,15 @@ void main() {
       expect(media3.asked, ['open', 'prepare', 'close']);
       answer.complete();
     });
+  });
+
+  test('says when nothing follows, after the last film is closed', () async {
+    final session = await open();
+    await session.close();
+
+    sut.rest();
+
+    expect(media3.asked, ['open', 'prepare', 'close', 'rest']);
   });
 
   group('shows the picture', () {
