@@ -13,6 +13,7 @@ import '../components/focus_frame.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/pressable.dart';
+import '../components/room.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -295,6 +296,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     builder: (context, accounts) {
       final index = _index.clamp(0, accounts.length);
       final person = accounts.elementAtOrNull(index);
+      final faceSize = _PersonCard.sizeIn(Room.of(context));
       return ColoredBox(
         color: Palette.background,
         child: RemoteArea(
@@ -304,11 +306,11 @@ class _PeopleScreenState extends State<PeopleScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(t('people_title'), style: TextStyles.display),
-              const SizedBox(height: 54),
+              const Flexible(child: SizedBox(height: 54)),
               CardRow(
                 count: accounts.length + 1,
-                extent: _PersonCard.extent,
-                height: _PersonCard.height + (_hasMenus ? _MoreButton.height : 0),
+                extent: faceSize + _PersonCard.gap,
+                height: faceSize + _PersonCard.wordsHeight + (_hasMenus ? _MoreButton.height : 0),
                 initialIndex: index,
                 restartOn: _tabs,
                 isCentred: true,
@@ -398,28 +400,30 @@ class _MoreButton extends StatelessWidget {
 class _PersonCard extends StatelessWidget {
   const _PersonCard({required this.account, required this.hasServer, required this.isFocused});
 
-  static const _size = 150.0;
-  static const extent = _size + 44;
-  static const height = _size + 80;
+  static const gap = 44.0;
+  static const wordsHeight = 80.0;
 
   final Account? account;
   final bool hasServer;
   final bool isFocused;
 
+  static double sizeIn(Room room) => room.isLow ? 120 : 150;
+
   @override
   Widget build(BuildContext context) {
+    final size = sizeIn(Room.of(context));
     final account = this.account;
     final detail = (account?.isSignedOut ?? false) ? t('signed_out') : (hasServer ? account?.serverName : null);
     return Semantics(
       button: true,
       child: SizedBox(
-        width: _size,
+        width: size,
         child: Column(
           children: [
             FocusFrame(
               isFocused: isFocused,
-              radius: _size / 2,
-              child: account == null ? const _AddCircle(size: _size) : Avatar(account: account, size: _size),
+              radius: size / 2,
+              child: account == null ? _AddCircle(size: size) : Avatar(account: account, size: size),
             ),
             const SizedBox(height: 18),
             Row(

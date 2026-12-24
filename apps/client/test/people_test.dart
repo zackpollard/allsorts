@@ -28,8 +28,8 @@ import 'harness.dart';
 import 'live_tv_server.dart' show newChannel;
 import 'test_mouse.dart';
 
-Account _newAccount(String id, String name, {String? pin}) =>
-    Account(serverId: 's1', serverName: 'Home', userId: id, userName: name, token: 'token-$id', pin: pin);
+Account _newAccount(String id, String name, {String? pin, String server = 's1'}) =>
+    Account(serverId: server, serverName: 'Home', userId: id, userName: name, token: 'token-$id', pin: pin);
 
 Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool isAskingWho = true, Size? window}) async {
   final ctx = TestContext(tester, const {'GET /Users/Me': <String, Object?>{}, 'POST /Sessions/Logout': 204});
@@ -61,6 +61,18 @@ void main() {
 
     expect(ctx.services.accounts.active.value?.userName, 'Zed');
     expect(find.byType(HomeShell), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('several people fit the smallest window, with their menus', (tester) async {
+    const window = Size(640, 360);
+    final ctx = await _start(tester, [
+      _newAccount('u1', 'Zed'),
+      _newAccount('u2', 'Ann', server: 's2'),
+    ], window: window);
+
+    expect(tester.getRect(find.text("Who's watching?")).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(find.byIcon(AppIcons.more)).bottom, lessThan(window.height));
     await ctx.finish();
   });
 
