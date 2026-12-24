@@ -42,13 +42,20 @@ T withTexts<T>(List<String> texts, T Function(Pointer<Pointer<Uint8>> texts) use
 /// Lends [text] to [use] the way C writes it, as bytes that end with a zero.
 T withText<T>(String text, T Function(Pointer<Uint8> text) use) {
   final bytes = utf8.encode(text);
-  final copy = allocate(bytes.length + 1).cast<Uint8>();
-  copy.asTypedList(bytes.length + 1)
-    ..setAll(0, bytes)
-    ..last = 0;
-  try {
+  return withBytes(bytes.length + 1, (copy) {
+    copy.asTypedList(bytes.length + 1)
+      ..setAll(0, bytes)
+      ..last = 0;
     return use(copy);
+  });
+}
+
+/// Lends [size] bytes to [use], with whatever was in them before.
+T withBytes<T>(int size, T Function(Pointer<Uint8> bytes) use) {
+  final memory = allocate(size);
+  try {
+    return use(memory.cast());
   } finally {
-    _release(copy.cast());
+    _release(memory);
   }
 }

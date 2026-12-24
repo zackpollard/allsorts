@@ -121,6 +121,16 @@ abstract interface class CastSearch {
   Stream<List<CastNeighbour>> search();
 }
 
+/// What the system of a device knows about the ways to others.
+abstract interface class Ways {
+  /// The numbers that [name] stands for here, the best first. None when nobody knows it.
+  Future<List<String>> lookUp(String name);
+
+  /// Which of its own addresses this device speaks from [towards] another one, which is given in numbers. The other one
+  /// can answer there. Null when no way leads to it, or the system does not say.
+  String? findOwn({required String towards});
+}
+
 /// The other apps of a device.
 abstract interface class OtherApps {
   /// Shows a page of the internet in one of them, which takes the place of this app until someone leaves it. Returns

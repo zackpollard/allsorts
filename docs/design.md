@@ -540,7 +540,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 ### Chromecasts
 
-The app does not cast yet. There is the line to a device, and a walk that shows what a real one makes of it.
+The app does not cast yet. There is the line to a device, a walk that shows what a real one makes of it, and what a device needs to get at the server.
 
 `packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`).
 
@@ -549,6 +549,10 @@ The app does not cast yet. There is the line to a device, and a walk that shows 
 - **Leaving is only a cut.** A goodbye to the page would end it, and what plays there is to play on.
 - **A status without a list of pages** says nothing about them. Devices leave it out while a page is on its way.
 - **The certificate of the line proves nothing**, because every device makes its own. `askForProof` asks for something signed that goes back to Google. So far that is only read, and nothing depends on it.
+- **Where the server is** (`CastAddress`): a name with a certificate stays. Any other name goes out as numbers, because Chromecasts ask Google for names, which knows none of those at home. What means this computer itself becomes the address that this computer has towards the device.
+  - Of several, such as those of Docker and of a tunnel, the system says which one leads there: `SystemWays` names the device for a socket, sends nothing, and reads where the system put its own end. Dart does not tell that end. Where the device is only known by an address of its own network (`fe80::`), the way out to the internet has to do.
+  - No address goes out before the server with the right ID has answered at it. Where none answers, the name stays, because what stands before the server may listen to nothing else.
+  - A server that answers only its own computer has no address for a device. That is known before anything starts on the TV.
 
 `tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. It has only been through pretended devices on this PC, one of which reads and writes with Google's own library. No real device has seen it yet.
 
