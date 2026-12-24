@@ -41,7 +41,7 @@ void main() {
   });
 
   testWidgets('a song keeps the screen on where the screensaver of the device would end it', (tester) async {
-    final ctx = TestContext(tester, {'GET /Items/m1': _song})..platform.screensaverEndsMusic = true;
+    final ctx = TestContext(tester, {'GET /Items/m1': _song})..platform.screensaverHidesApp = true;
     await ctx.start();
 
     await ctx.play(_song);
@@ -64,10 +64,10 @@ void main() {
     await ctx.finish();
   });
 
-  for (final (endsMusic, rests) in [(true, true), (false, false)]) {
+  for (final (hidesApp, rests) in [(true, true), (false, false)]) {
     testWidgets('without a screensaver, music on another page ${rests ? 'gets' : 'does not get'} small on black where '
-        'the device ${endsMusic ? 'may not protect' : 'protects'} the screen', (tester) async {
-      final ctx = TestContext(tester, {'GET /Items/m1': _song})..platform.screensaverEndsMusic = endsMusic;
+        'the device ${hidesApp ? 'may not protect' : 'protects'} the screen', (tester) async {
+      final ctx = TestContext(tester, {'GET /Items/m1': _song})..platform.screensaverHidesApp = hidesApp;
       await ctx.start();
       ctx.services.preferences.screensaver.value = ScreensaverKind.off;
       await ctx.play(_song);

@@ -249,7 +249,7 @@ class _SessionHostState extends State<SessionHost> {
   /// A paused film does not hold the screensaver back, because that is when a picture burns in.
   void _stayAwake() {
     final isVideo = _player.hasVideo;
-    if (!_player.isMoving || !(isVideo || _platform.screensaverEndsMusic)) {
+    if (!_player.isMoving || !(isVideo || _platform.screensaverHidesApp)) {
       return _rest();
     }
 

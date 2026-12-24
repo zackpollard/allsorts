@@ -94,7 +94,7 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   /// Music needs no screen, so that goes dark as at any other time.
   @override
-  bool get screensaverEndsMusic => false;
+  bool get screensaverHidesApp => false;
 
   @override
   bool? get isComingBack => null;

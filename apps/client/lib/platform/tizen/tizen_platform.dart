@@ -148,7 +148,7 @@ class TizenPlatform implements ClientPlatform {
   Future<void> keepScreenOn({required bool isOn}) async {}
 
   @override
-  bool get screensaverEndsMusic => false;
+  bool get screensaverHidesApp => false;
 
   @override
   bool? get isComingBack => null;

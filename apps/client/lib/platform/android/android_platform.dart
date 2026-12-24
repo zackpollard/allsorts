@@ -127,7 +127,7 @@ class AndroidPlatform implements ClientPlatform {
 
   /// It is another page in front of this app, as if somebody had left.
   @override
-  bool get screensaverEndsMusic => true;
+  bool get screensaverHidesApp => true;
 
   @override
   bool get isComingBack => _facts.isComingBack;
