@@ -8,6 +8,9 @@
       --only look,films   only these parts: look live films next drawing away music
       --times 2           how often it goes through the ways of drawing, there and back
       --aloud             leaves the volume alone. Otherwise nothing is heard
+  measure_android.py keys <address> <folder> [--package <file>]
+                          tells what becomes of each key that somebody presses on the remote. One that the app has no
+                          name for has a number there: 0x11, and then the one of Android in eight digits
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
 
   look      what the device says about itself: its screen, HDR, decoders, and where sound can go and in which formats.
@@ -31,7 +34,7 @@ this PC is gone by then. android.sh <address> remove takes the app off again.
 The first server is the one that everything but the films is done with. All of them are test servers, as for tour.py, and a
 device in the network has to reach them at the address of this PC.
 """
-import argparse, contextlib, ipaddress, itertools, json, os, pathlib, re, signal, statistics, subprocess, sys, threading, time, traceback, urllib.error
+import argparse, contextlib, ipaddress, itertools, json, os, pathlib, queue, re, signal, statistics, subprocess, sys, threading, time, traceback, urllib.error
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 sys.path.append(str(pathlib.Path(__file__).parents[1] / "test_server"))
@@ -64,6 +67,9 @@ MOST_WAITED = 30
 # Between two of them a picture was left out.
 LATE = 1.5
 LISTEN_SECONDS = 10
+# How long a key takes to do what it does, and how long nobody presses one before that is the end.
+KEY_SECONDS = 1.5
+LAST_KEY_SECONDS = 60
 LEAVE_SECONDS = 30
 
 
@@ -87,17 +93,19 @@ class Device:
 
     def open(self, line, *how):
         """Goes on beside everything else, and reads there what is written to it here."""
-        serial = self.address if self.host == bridge.THIS_PC or ":" in self.address else f"{self.address}:5555"
+        serial = f"{self.address}:5555" if self.ip and ":" not in self.address else self.address
         return subprocess.Popen(["adb", "-s", serial, "shell", *how, line], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
 
     @property
+    def ip(self):
+        """Nothing for a device on a cable, and for an emulator."""
+        with contextlib.suppress(ValueError):
+            return ipaddress.ip_address(self.address.split(":")[0])
+
+    @property
     def host(self):
-        """Where it is in the network. A device on a cable, and an emulator, are reached through this PC."""
-        name = self.address.split(":")[0]
-        try:
-            return str(ipaddress.ip_address(name))
-        except ValueError:
-            return bridge.THIS_PC
+        """Where its questions come from. Without a way of its own to this PC, that is this PC."""
+        return str(self.ip) if self.ip and not self.ip.is_loopback else bridge.THIS_PC
 
     def find_front(self):
         """The app on its screen, or None while it sleeps or shows a screensaver."""
@@ -925,22 +933,31 @@ def watching(device, loan):
         signal.signal(signal.SIGUSR1, before)
 
 
-def run(options):
+def reach(options):
     device = Device(options.address)
     options.folder.mkdir(parents=True, exist_ok=True)
-    if device.host != bridge.THIS_PC:
+    if device.ip:
         print(device.do("connect").strip())
     device.check_free()
+    return device
+
+
+def start(device, package):
+    device.do("key", "wake")
+    if package:
+        device.do("install", str(package))
+    device.do("start")
+    time.sleep(START_SECONDS)
+
+
+def run(options):
+    device = reach(options)
     evening = Evening(device, options.folder, options.servers, options.times)
     with Loan(device, options.aloud) as loan:
         listening = serve(device, options.folder)
         try:
             with watching(device, loan):
-                device.do("key", "wake")
-                if options.package:
-                    device.do("install", str(options.package))
-                device.do("start")
-                time.sleep(START_SECONDS)
+                start(device, options.package)
                 evening.go_through([part for part in PARTS if (part in options.only if options.only else PARTS[part])])
         except InUse as error:
             loan.give_back("used")
@@ -951,6 +968,35 @@ def run(options):
             table = evening.sum_up()
             (options.folder / "table.md").write_text(table)
             print("", table, sep="\n")
+
+
+def try_keys(options):
+    """The device tells the name of the key, the app what it heard, and the screen whether something else came up."""
+    device, app, pressed, found = reach(options), tour.App(), queue.Queue(), []
+    with Loan(device, is_aloud=False) as loan:
+        listening = serve(device, options.folder)
+        try:
+            with hearing(device, pressed.put):
+                start(device, options.package)
+                app.do("heard")
+                print(f"Press each key once, but not the one that turns it off, and wait for its line. {LAST_KEY_SECONDS} seconds after the last one this ends.")
+                with contextlib.suppress(queue.Empty):
+                    while True:
+                        found.append(follow_key(device, app, pressed.get(timeout=LAST_KEY_SECONDS)))
+                        print("  ".join(found[-1].values()), flush=True)
+        finally:
+            listening.terminate()
+            loan.give_back("used")
+            if found:
+                (options.folder / "keys.md").write_text("\n".join(draw_table(found)) + "\n")
+
+
+def follow_key(device, app, key):
+    time.sleep(KEY_SECONDS)
+    front = device.find_front()
+    if front != APP:
+        device.ask(f"am start -n {APP}/io.github.zackpollard.allsorts.MainActivity")
+    return {"key": key, "the app heard": ", ".join(app.do("heard")["keys"]) or "nothing", "on the screen": "the app" if front == APP else front or "nothing"}
 
 
 def write_numbers(options):
@@ -970,6 +1016,11 @@ def main():
     runs.add_argument("--times", type=int, default=2)
     runs.add_argument("--aloud", action="store_true")
     runs.set_defaults(do=run)
+    keys = commands.add_parser("keys")
+    keys.add_argument("address")
+    keys.add_argument("folder", type=pathlib.Path)
+    keys.add_argument("--package", type=pathlib.Path)
+    keys.set_defaults(do=try_keys)
     numbers = commands.add_parser("numbers")
     numbers.add_argument("address")
     numbers.add_argument("file", type=pathlib.Path)

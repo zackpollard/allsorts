@@ -496,7 +496,7 @@ esac
 class Pretended:
     """A device with the shell of this PC, and with programs that only write down what they were asked for."""
 
-    address, host, wakefulness = "192.168.1.20", "192.168.1.20", "Asleep"
+    address, ip, wakefulness = "192.168.1.20", "192.168.1.20", "Asleep"
 
     def __init__(self, folder, keys="add device 1: /dev/input/event0\n"):
         self.folder, self.opened = folder, []
@@ -615,6 +615,39 @@ class Leaving(unittest.TestCase):
             self.run_evening(Pretended(self.folder, ""), lambda: None)
 
         self.assertIn("does not say when a key", said.getvalue())
+
+
+class Keys(unittest.TestCase):
+    def test_tells_what_became_of_each(self):
+        folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        device = Pretended(folder, "add device 1: /dev/input/event0\nevent0: EV_KEY KEY_PROGRAM DOWN\nevent0: EV_KEY KEY_PROGRAM UP\nevent0: EV_KEY 0246 DOWN\n")
+        device.find_front = mock.Mock(side_effect=[APP, "com.example.guide"])
+        app = mock.Mock(**{"do.side_effect": [{"keys": ["Go Back"]}, {"keys": ["Guide"]}, {"keys": []}]})
+        self.enterContext(contextlib.redirect_stdout(None))
+
+        with mock.patch.multiple(measure, Device=lambda address: device, serve=mock.Mock(), START_SECONDS=0, KEY_SECONDS=0, LAST_KEY_SECONDS=0.5), mock.patch.object(measure.tour, "App", lambda: app):
+            measure.try_keys(argparse.Namespace(address=device.address, folder=folder, package=None))
+
+        self.assertEqual((folder / "keys.md").read_text().splitlines()[2:], ["| KEY_PROGRAM | Guide | the app |", "| 0246 | nothing | com.example.guide |"])
+        self.assertIn(f"am force-stop {APP}", device.asked)
+        self.assertEqual(len([line for line in device.asked if line.startswith("am start")]), 1)
+        self.assertNotIn("input keyevent KEYCODE_SLEEP", device.asked)
+
+
+class Ways(unittest.TestCase):
+    def test_knows_how_to_reach_a_device_and_how_it_reaches_this_pc(self):
+        for address, serial, host in (
+            ("192.168.1.20", "192.168.1.20:5555", "192.168.1.20"),
+            ("192.168.1.20:4000", "192.168.1.20:4000", "192.168.1.20"),
+            # A device of another home, at the end of a way that begins on this PC.
+            ("127.0.9.3", "127.0.9.3:5555", "127.0.0.1"),
+            ("emulator-5554", "emulator-5554", "127.0.0.1"),
+        ):
+            with self.subTest(address), mock.patch.object(subprocess, "Popen") as opened:
+                device = measure.Device(address)
+                device.open("date")
+
+                self.assertEqual((opened.call_args.args[0][2], device.host), (serial, host))
 
 
 class Tool(unittest.TestCase):
