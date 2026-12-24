@@ -9,6 +9,13 @@ final class FullScreen: NSObject, NSWindowDelegate {
   /// The way there and back takes a moment, in which the system hears nothing else.
   private var isOnTheWay = false
   private var wanted: Bool?
+  /// Since the window was opened, nobody has been in it. So it may still have to fill the screen as it did before.
+  private var isNew = true
+  /// Whether the window fills the screen when it is opened again, also after the app has ended.
+  private var isKept: Bool {
+    get { UserDefaults.standard.bool(forKey: "isFullScreen") }
+    set { UserDefaults.standard.set(newValue, forKey: "isFullScreen") }
+  }
 
   init(_ messenger: FlutterBinaryMessenger, window: NSWindow) {
     self.window = window
@@ -16,7 +23,10 @@ final class FullScreen: NSObject, NSWindowDelegate {
     super.init()
     window.delegate = self
     channel.setMethodCallHandler { [unowned self] call, result in
-      wanted = call.arguments as? Bool
+      let isOn = call.arguments as! Bool
+      wanted = isOn
+      // Also without a window: a video that ends takes away the full screen that it brought.
+      isKept = isOn
       go()
       result(nil)
     }
@@ -33,6 +43,10 @@ final class FullScreen: NSObject, NSWindowDelegate {
 
   private func leave(to isOn: Bool) {
     isOnTheWay = true
+    // A window that is closed gives up its space as well, but nobody asked for that.
+    if window.isVisible {
+      isKept = isOn
+    }
     channel.invokeMethod("isOn", arguments: isOn)
   }
 
@@ -43,6 +57,19 @@ final class FullScreen: NSObject, NSWindowDelegate {
       go()
     }
   }
+
+  /// Not before the window has the keys, because a space of its own takes the screen from whatever someone does.
+  func windowDidBecomeKey(_ notification: Notification) {
+    guard isNew else { return }
+
+    isNew = false
+    if isKept {
+      wanted = true
+      go()
+    }
+  }
+
+  func windowWillClose(_ notification: Notification) { isNew = true }
 
   func windowWillEnterFullScreen(_ notification: Notification) { leave(to: true) }
 
