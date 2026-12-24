@@ -78,7 +78,8 @@ enum RowKind {
   /// tiles below it, as many as fit, and the rest is under More.
   actions,
 
-  /// Answers to a question, the most likely one first. All are in sight everywhere.
+  /// Answers to a question, the most likely one first. All are in sight, also where they do not fit into one line. Only
+  /// across the room the remote brings along what does not.
   choices,
 }
 
@@ -144,7 +145,7 @@ class _ButtonRowState extends State<ButtonRow> {
   /// Whether the highlight has moved since the last frame.
   bool _isMoving = false;
 
-  /// Where they lie on a page that is too narrow for one line.
+  /// Where they lie on a page that is too narrow for one line. Null while they are in one.
   _Places? _places;
 
   List<GlobalKey> _newKeys() => [for (final _ in widget.actions) GlobalKey()];
@@ -360,8 +361,15 @@ class _ButtonRowState extends State<ButtonRow> {
         _revealAfterLayout();
       }
     },
-    child: widget.kind == RowKind.tools || !Room.of(context).isNarrow ? _buildLine() : _buildLines(),
+    child: _hasLines ? _buildLines() : _buildLine(),
   );
+
+  /// Whether there may be more than one line of them.
+  bool get _hasLines => switch (widget.kind) {
+    RowKind.tools => false,
+    RowKind.actions => Room.of(context).isNarrow,
+    RowKind.choices => Room.of(context).isNarrow || Hands.of(context) != null,
+  };
 
   Widget _buildLine() {
     _places = null;
@@ -383,9 +391,13 @@ class _ButtonRowState extends State<ButtonRow> {
     ]);
   }
 
-  /// More than one line of them, on a narrow page.
+  /// Several lines of them, where one is too short.
   Widget _buildLines() => LayoutBuilder(
     builder: (context, room) {
+      if (!Room.of(context).isNarrow && _findExcess(room.maxWidth) <= 0) {
+        return _buildLine();
+      }
+
       final places = _places = widget.kind == RowKind.actions
           ? _placeActions(room.maxWidth)
           : _placeChoices(room.maxWidth);
@@ -435,21 +447,26 @@ class _ButtonRowState extends State<ButtonRow> {
     );
   }
 
-  /// Beside each other as long as all answers can be read there.
+  /// Beside each other as long as all answers can be read there, and below each other on a page that is high. Any other has
+  /// two of them in a line before that, because it has no height to give away.
   _Places _placeChoices(double width) {
-    final all = [for (var index = 0; index < widget.actions.length; index++) index];
-    final isOneLine = BroadButton.canHold(
+    final Room(:isNarrow, :isLow) = Room.of(context);
+    final count = widget.actions.length;
+    bool canHold(int perLine, {int lines = 1}) => BroadButton.canHold(
       [for (final action in widget.actions) action._words],
-      wide: (width - BroadButton.gap * (all.length - 1)) / max(1, all.length),
+      wide: (width - BroadButton.gap * (perLine - 1)) / max(1, perLine),
+      lines: lines,
       around: context,
     );
-    return _Places(
-      isOneLine
-          ? [all]
-          : [
-              for (final index in all) [index],
-            ],
-    );
+    final perLine = switch (count) {
+      _ when canHold(count) => count,
+      > 2 when (isLow || !isNarrow) && canHold(2, lines: 2) => 2,
+      _ => 1,
+    };
+    return _Places([
+      for (var first = 0; first < count; first += perLine)
+        [for (var index = first; index < min(first + perLine, count); index++) index],
+    ]);
   }
 
   Widget _placed(int index) {
@@ -493,13 +510,18 @@ class _ButtonRowState extends State<ButtonRow> {
     ),
   );
 
-  /// Up to which button there is room for the names.
-  int _countNames(int pinned, double room) {
-    var excess = _gap * (_trailingStart - pinned - 1) - room;
-    for (var index = pinned; index < _trailingStart; index++) {
+  /// How much longer than the [room] the line is from the button [first] on.
+  double _findExcess(double room, {int first = 0}) {
+    var excess = _gap * (_trailingStart - first - 1) - room;
+    for (var index = first; index < _trailingStart; index++) {
       excess += _Button.measure(widget.actions[index], context, inset: _inset);
     }
+    return excess;
+  }
 
+  /// Up to which button there is room for the names.
+  int _countNames(int pinned, double room) {
+    var excess = _findExcess(room, first: pinned);
     var named = _trailingStart;
     while (excess > 0 && named > pinned) {
       named--;
@@ -537,7 +559,7 @@ class _ButtonRowState extends State<ButtonRow> {
   }
 }
 
-/// Which buttons lie in which line of a narrow page.
+/// Which buttons lie in which line, where there are several.
 class _Places {
   const _Places(this.lines, {this.underMore = const [], this.hasTiles = false});
 

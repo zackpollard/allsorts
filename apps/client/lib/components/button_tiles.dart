@@ -79,9 +79,9 @@ class BroadButton extends StatelessWidget {
   /// Whether its name stands in its middle. Several below each other are easier to read from one line on.
   final bool isCentered;
 
-  /// Whether all [labels] fit into one line on buttons without an icon that are so [wide].
-  static bool canHold(Iterable<String> labels, {required double wide, required BuildContext around}) =>
-      _canHold(labels, TextStyles.label, wide: wide - _padding.horizontal, lines: 1, around: around);
+  /// Whether all [labels] fit into so many [lines] on buttons without an icon that are so [wide].
+  static bool canHold(Iterable<String> labels, {required double wide, int lines = 1, required BuildContext around}) =>
+      _canHold(labels, TextStyles.label, wide: wide - _padding.horizontal, lines: lines, around: around);
 
   @override
   Widget build(BuildContext context) {

@@ -3,6 +3,7 @@ import 'package:client/components/dialog.dart';
 import 'package:client/components/load_view.dart';
 import 'package:client/components/message_panel.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/pressable.dart';
 import 'package:client/components/question.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/theme.dart';
@@ -14,6 +15,12 @@ import 'harness.dart';
 
 const _phone = Size(390, 844);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
+
+/// What an iPhone asks when a server does not answer.
+const _answers = [('Try again', 1), ('Open the settings', 2), ('Enter another address', 3), ('Cancel', 4)];
+
+Rect _buttonOf(WidgetTester tester, String answer) =>
+    tester.getRect(find.ancestor(of: find.text(answer), matching: find.byType(Pressable)).first);
 
 /// The ground of what stands around [text].
 Rect _groundOf(WidgetTester tester, String text) => tester.getRect(
@@ -132,6 +139,56 @@ void main() {
 
     expect(_groundOf(tester, 'Sign out?'), const Rect.fromLTRB(844 - 400 - 59, 0, 844, 390));
     expect(tester.getRect(find.text('Sign out').last).bottom, lessThanOrEqualTo(390 - 21));
+    await ctx.finish();
+  });
+
+  for (final (size, edges, count) in [
+    (const Size(844, 390), const EdgeInsets.fromLTRB(59, 0, 59, 21), 4),
+    (const Size(844, 390), const EdgeInsets.fromLTRB(59, 0, 59, 21), 3),
+    (const Size(667, 375), EdgeInsets.zero, 4),
+    (const Size(568, 320), EdgeInsets.zero, 4),
+    (const Size(700, 1000), EdgeInsets.zero, 4),
+  ]) {
+    testWidgets('$count answers are all in sight on ${size.width.round()} by ${size.height.round()}', (tester) async {
+      final ctx = await begin(tester, phone: size, edges: edges);
+      final answers = _answers.sublist(_answers.length - count);
+      int? given;
+      askQuestion(
+        pageOf(tester),
+        title: 'Home does not answer',
+        detail: 'The app may not look around in this network. Allow it in the settings of this phone.',
+        answers: answers,
+      ).then((answer) => given = answer).ignore();
+      await ctx.settle();
+
+      final screen = edges.deflateRect(Offset.zero & size);
+      for (final (label, _) in answers) {
+        expect(screen.expandToInclude(_buttonOf(tester, label)), screen, reason: label);
+      }
+      expect(
+        tester.getRect(find.textContaining('The app may')).bottom,
+        lessThan(_buttonOf(tester, answers.first.$1).top),
+      );
+      expectTargets(tester);
+      await ctx.fingers.tap(tester.getCenter(find.text('Cancel')));
+      await ctx.settle();
+      expect(given, 4);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('across the room the answers stay in one line, and come along with the remote', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    askQuestion(
+      pageOf(tester),
+      title: 'Home does not answer',
+      answers: const [..._answers, ('Look for it at every address there was', 5)],
+    ).ignore();
+    await ctx.settle();
+
+    expect({for (final (label, _) in _answers) _buttonOf(tester, label).top}, hasLength(1));
+    expect(find.byType(BroadButton), findsNothing);
     await ctx.finish();
   });
 
