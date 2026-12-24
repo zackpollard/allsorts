@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks how measure_android.py reads what a device says and which films it picks, and that android.sh keeps to the device
 it was given. Needs no device."""
-import argparse, contextlib, io, os, pathlib, subprocess, sys, tempfile, time, unittest
+import argparse, contextlib, io, itertools, os, pathlib, subprocess, sys, tempfile, time, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
@@ -435,6 +435,33 @@ class Playing(unittest.TestCase):
 
         self.assertTrue(next(evening.ask_people()).endswith("on: 8 b?"))
 
+    def test_says_how_long_music_stayed(self):
+        for wakefulness, phase, said in (
+            ("Awake", "playing", "After 20 min the app was still on the screen and played."),
+            ("Dreaming", "playing", "After 0 min the device was dreaming."),
+            ("Awake", None, "After 0 min the music was gone."),
+        ):
+            with self.subTest(said):
+                evening, now = self.play("song"), [0]
+                evening.device.wakefulness, evening.app.phase = wakefulness, phase
+                with mock.patch.multiple(time, monotonic=lambda: now[0], sleep=lambda seconds: now.append(now.pop() + seconds)):
+                    self.assertEqual(evening.listen(), said)
+
+    def test_waits_for_the_next_song(self):
+        evening, now, phases = self.play("song"), [0], itertools.chain(["loading"], itertools.repeat("playing"))
+        evening.device.wakefulness = "Awake"
+
+        with mock.patch.multiple(time, monotonic=lambda: now[0], sleep=lambda seconds: now.append(now.pop() + seconds)):
+            with mock.patch.object(Player, "phase", property(lambda _: next(phases)), create=True):
+                self.assertTrue(evening.listen().startswith("After 20 min"))
+
+    def test_says_when_music_shows_nothing_of_the_screensaver(self):
+        evening = self.play()
+
+        for milliseconds, end in (("300000\n", "after 5 min."), ("1800000\n", "after 30 min, so this shows nothing."), ("null\n", "does not say when its screensaver begins.")):
+            evening.device.ask = lambda line: milliseconds
+            self.assertTrue(evening.describe_screensaver().endswith(end), evening.describe_screensaver())
+
     def test_ends_when_somebody_wants_the_device(self):
         evening = self.play("film")
         evening.device.find_front = lambda: "com.example.another"
@@ -469,7 +496,7 @@ esac
 class Pretended:
     """A device with the shell of this PC, and with programs that only write down what they were asked for."""
 
-    address, host, is_asleep = "192.168.1.20", "192.168.1.20", True
+    address, host, wakefulness = "192.168.1.20", "192.168.1.20", "Asleep"
 
     def __init__(self, folder, keys="add device 1: /dev/input/event0\n"):
         self.folder, self.opened = folder, []
@@ -503,13 +530,14 @@ class Leaving(unittest.TestCase):
     """Whatever became of the device, what the evening found is kept."""
 
     def setUp(self):
+        self.parts = []
         self.folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(contextlib.redirect_stdout(None))
 
     def run_evening(self, device, part, **options):
         """Returns the table, and whether the bridge was ended."""
         bridge, evening = mock.Mock(), mock.Mock(**{"sum_up.return_value": "# what it found"})
-        evening.go_through.side_effect = lambda parts: part()
+        evening.go_through.side_effect = lambda parts: (self.parts.extend(parts), part())
         with mock.patch.multiple(measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0):
             measure.run(argparse.Namespace(**{"address": device.address, "folder": self.folder, "servers": [], "times": 1, "package": None, "only": None, "aloud": False} | options))
         return (self.folder / "table.md").read_text(), bridge.terminate.called
@@ -522,6 +550,14 @@ class Leaving(unittest.TestCase):
         self.assertIn(f"am force-stop {APP}", device.asked)
         self.assertIn("input keyevent KEYCODE_SLEEP", device.asked)
 
+    def test_plays_music_only_when_asked(self):
+        for only, parts in ((None, ["look", "live", "films", "next", "drawing", "away"]), ({"music", "look"}, ["look", "music"])):
+            with self.subTest(only):
+                self.parts.clear()
+                self.run_evening(Pretended(self.folder), lambda: None, only=only)
+
+                self.assertEqual(self.parts, parts)
+
     def test_leaves_the_volume_alone_when_asked(self):
         device = Pretended(self.folder)
 
@@ -531,7 +567,7 @@ class Leaving(unittest.TestCase):
 
     def test_lets_a_device_stay_on_that_was_on(self):
         device = Pretended(self.folder)
-        device.is_asleep = False
+        device.wakefulness = "Awake"
 
         self.run_evening(device, lambda: None)
 

@@ -5,7 +5,7 @@
       --package <file>    installs this first. It has to be a build that listens to this PC:
                           DEV_BRIDGE=http://127.0.0.1:8787 tool/build_android.sh
                           With another port there, this needs BRIDGE_PORT=<port>
-      --only look,films   only these parts: look live films next drawing away
+      --only look,films   only these parts: look live films next drawing away music
       --times 2           how often it goes through the ways of drawing, there and back
       --aloud             leaves the volume alone. Otherwise nothing is heard
   measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
@@ -20,6 +20,8 @@
   drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
             controls over a moving film. Whichever leaves out the fewest pictures is the one for MainActivity.kt
   away      Home during a film, and coming back, also after Android has ended the app
+  music     twenty minutes of it, and whether the device leaves it on the screen. Only when asked for, because nobody may touch
+            the device for all that time
 
 Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film. What it
 has no time for is in the table too.
@@ -54,6 +56,8 @@ TELL_SECONDS = 1
 # A recording that was ended is still written to for a moment.
 END_SECONDS = 3
 NEXT_TIMES = 5
+MUSIC_MINUTES = 20
+LOOK_SECONDS = 30
 START_SECONDS = 12
 AWAY_SECONDS = 10
 MOST_WAITED = 30
@@ -107,8 +111,9 @@ class Device:
             sys.exit(f"{front} is on its screen, so it is left alone.")
 
     @property
-    def is_asleep(self):
-        return "mWakefulness=Awake" not in self.ask("dumpsys power")
+    def wakefulness(self):
+        """Awake, Dreaming with a screensaver, Dozing or Asleep."""
+        return re.search(r"mWakefulness=(\w+)", self.ask("dumpsys power"))[1]
 
     def begin(self):
         """Counts pictures from here on. Before Android 10 nothing can be counted."""
@@ -306,7 +311,7 @@ class Evening:
         self.app = tour.App()
         self.tour = None
         self.ways = {}
-        self.about, self.channels_seen, self.recording_seen, self.films_seen, self.next_seen, self.away_seen = [], [], [], [], [], []
+        self.about, self.channels_seen, self.recording_seen, self.films_seen, self.next_seen, self.away_seen, self.music_seen = [], [], [], [], [], [], []
         # What the device played as it is, by the number of the server.
         self.played = {}
         self.left_out, self.wrong = [], []
@@ -695,6 +700,45 @@ class Evening:
             echo $(($(date +%s%3N) - began))"""
         ))
 
+    def music(self):
+        self.enter(0)
+        songs = self.server.ask("/Items", userId=self.tour.person, includeItemTypes="Audio", recursive="true", limit=200)["Items"]
+        if not songs:
+            raise RuntimeError("the first server has no music")
+        enough = 60 * (MUSIC_MINUTES + 1) // (sum(song["RunTimeTicks"] for song in songs) // 10**7) + 1
+        self.say(f"Music for {MUSIC_MINUTES} minutes")
+        with self.playlist("Audio", songs * enough) as playlist:
+            try:
+                self.app.do("go", "home")
+                self.app.do("open", playlist)
+                self.app.rest()
+                self.app.do("key", "select")
+                self.app.rest()
+                self.music_seen = [self.listen(), self.describe_screensaver()]
+            finally:
+                self.stop()
+        self.note("music", {"seen": self.music_seen})
+
+    def listen(self):
+        """How long the screen and the music went on by themselves."""
+        began = time.monotonic()
+        while (passed := (time.monotonic() - began) / 60) < MUSIC_MINUTES:
+            time.sleep(LOOK_SECONDS)
+            if (wakefulness := self.device.wakefulness) != "Awake":
+                return f"After {passed:.0f} min the device was {wakefulness.lower()}."
+            self.check_here()
+            # Not at once, because the next song may just be loading.
+            if (phase := self.wait_for_picture().get("phase")) != "playing":
+                return f"After {passed:.0f} min the music was {phase or 'gone'}."
+        return f"After {MUSIC_MINUTES} min the app was still on the screen and played."
+
+    def describe_screensaver(self):
+        said = self.device.ask("settings get system screen_off_timeout").strip()
+        if not said.isdigit():
+            return "The device does not say when its screensaver begins."
+        minutes = int(said) // 60000
+        return f"Left alone, the device begins its screensaver after {minutes} min" + (", so this shows nothing." if minutes >= MUSIC_MINUTES else ".")
+
     def sum_up(self):
         lines = [f"# {self.about[0] if self.about else self.device.address}, {time.strftime('%Y-%m-%d %H:%M')}", *(f"- {line}" for line in self.about[1:])]
         if self.ways:
@@ -709,6 +753,8 @@ class Evening:
             lines += ["", "## Next, from one film to another", "", *draw_table(self.next_seen)]
         if self.away_seen:
             lines += ["", "## Left with Home", "", *draw_table(self.away_seen)]
+        if self.music_seen:
+            lines += ["", "## Music", *(f"- {line}" for line in self.music_seen)]
         if self.left_out:
             lines += ["", "## What there was no time for", *(f"- {line}" for line in self.left_out)]
         if self.wrong:
@@ -764,8 +810,9 @@ def draw_table(rows):
     return ["| " + " | ".join(line) + " |" for line in lines]
 
 
-# How many minutes each may take. What one leaves over goes to those after it.
-PARTS = {"look": 1, "live": 3, "films": 11, "next": 2, "drawing": 9, "away": 2}
+# How many minutes each may take. What one leaves over goes to those after it. Those with none have a time of their own, and
+# are only there when somebody asks for them.
+PARTS = {"look": 1, "live": 3, "films": 11, "next": 2, "drawing": 9, "away": 2, "music": 0}
 
 
 def serve(device, folder):
@@ -802,7 +849,7 @@ class Loan:
 
     def __enter__(self):
         self.volume = 0 if self.is_aloud else read_volume(self.device.ask("dumpsys audio"))
-        self.back = self.device.open(write_return(self.volume, self.device.is_asleep))
+        self.back = self.device.open(write_return(self.volume, self.device.wakefulness != "Awake"))
         if self.volume:
             self.device.ask(turn_volume(0))
             if read_volume(self.device.ask("dumpsys audio")):
@@ -894,7 +941,7 @@ def run(options):
                     device.do("install", str(options.package))
                 device.do("start")
                 time.sleep(START_SECONDS)
-                evening.go_through([part for part in PARTS if not options.only or part in options.only])
+                evening.go_through([part for part in PARTS if (part in options.only if options.only else PARTS[part])])
         except InUse as error:
             loan.give_back("used")
             print(f"{error}. So this ends here.")
