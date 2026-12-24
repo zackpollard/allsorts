@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
@@ -16,7 +17,8 @@ import 'observe.dart';
 import 'room.dart';
 import 'under_top.dart';
 
-/// Lies around a menu or a question. A click or a tap there closes it, as Back does.
+/// Lies around a menu or a question. A click or a tap there closes it, as Back does. To a screen reader it is a button
+/// that comes after what is in there, because not every device has a key for that.
 class Beside extends StatelessWidget {
   const Beside({super.key, required this.child});
 
@@ -53,13 +55,21 @@ class _BesideState extends State<_Beside> {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
+      Semantics(
+        container: true,
+        sortKey: const OrdinalSortKey(1),
+        button: true,
+        label: t('close'),
         onTap: _close,
-        onSecondaryTap: _close,
+        onDismiss: _close,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: _close,
+          onSecondaryTap: _close,
+        ),
       ),
-      widget.child,
+      Semantics(container: true, explicitChildNodes: true, sortKey: const OrdinalSortKey(0), child: widget.child),
     ],
   );
 }

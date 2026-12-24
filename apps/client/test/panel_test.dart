@@ -9,6 +9,7 @@ import 'package:client/constants.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/theme.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,6 +50,36 @@ void main() {
   );
 
   double topOf(WidgetTester tester, String text) => tester.getTopLeft(find.text(text)).dy;
+
+  for (final size in const [_phone, Size(844, 390), Size(820, 1180)]) {
+    testWidgets('a screen reader can leave a menu on ${size.width.round()} by ${size.height.round()}', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = await begin(tester, phone: size);
+      final close = find.semantics.byLabel('Close');
+      expect(close, findsNothing);
+
+      for (final leave in [
+        () => tester.semantics.tap(close),
+        () => tester.semantics.performAction(close, SemanticsAction.dismiss),
+      ]) {
+        final choice = choose(ctx, newOptions(3));
+        await ctx.settle();
+        final read = [
+          for (final node in tester.semantics.simulatedAccessibilityTraversal())
+            if (node.label.isNotEmpty) node.label.split('\n').first,
+        ];
+        expect(read, ['Subtitles', 'Choice 0', 'Choice 1', 'Choice 2', 'Close']);
+
+        leave();
+        await ctx.settleMessages();
+        await ctx.settle();
+        expect(find.text('Subtitles'), findsNothing);
+        expect(await choice, isNull);
+      }
+      semantics.dispose();
+      await ctx.finish();
+    });
+  }
 
   group('on a narrow page', () {
     testWidgets('a menu comes from below and is as high as what is in it', (tester) async {
