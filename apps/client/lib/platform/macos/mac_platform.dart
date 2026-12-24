@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
 import '../platform.dart';
+import '../shared/apple_clock.dart';
 import '../shared/computer_platform.dart';
 import '../shared/input_methods.dart';
 import '../shared/lan_discovery.dart';
@@ -15,7 +16,6 @@ import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
 import '../shared/video_hole.dart';
-import 'mac_clock.dart';
 import 'mac_computer.dart';
 import 'mac_menus.dart';
 import 'mpv_library.dart';
@@ -73,7 +73,7 @@ class MacPlatform extends ComputerPlatform {
   final String deviceName;
 
   @override
-  final DeviceClock clock = MacClock();
+  final DeviceClock clock = AppleClock();
 
   @override
   VideoPlayer get player => _player ?? const MissingPlayer();

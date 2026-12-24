@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:client/components/clock.dart';
-import 'package:client/platform/macos/mac_clock.dart';
+import 'package:client/platform/shared/apple_clock.dart';
 import 'package:client/platform/shared/linux_clock.dart';
 import 'package:client/platform/shared/posix_clock.dart';
 import 'package:client/scope.dart';
@@ -36,7 +36,7 @@ void main() {
   });
 
   group('PosixClock', () {
-    final PosixClock sut = Platform.isMacOS ? MacClock() : LinuxClock();
+    final PosixClock sut = Platform.isMacOS ? AppleClock() : LinuxClock();
 
     test('counts how long the device has been on', () async {
       final before = sut.uptime;
