@@ -63,6 +63,8 @@ class PlainFetcher implements Fetcher {
 
   @override
   Future<void> want(List<FetchOrder> orders) async {
+    // Whoever wants one of these again has thrown it away.
+    _files.removeWhere((_, file) => file.report.phase == FetchPhase.done);
     final want = ++_wants;
     final present = await _folder.list();
     if (want != _wants) {

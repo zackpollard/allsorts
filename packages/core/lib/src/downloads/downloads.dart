@@ -156,8 +156,13 @@ class Downloads {
   });
 
   /// Makes something else of a wish as it is by then. Nothing happens to one that was dropped meanwhile, or when [change]
-  /// returns the same.
-  Future<void> change(String accountId, String key, DownloadWish Function(DownloadWish wish) change) => _add(() async {
+  /// returns the same. Files that are [outdated] with that are fetched again.
+  Future<void> change(
+    String accountId,
+    String key,
+    DownloadWish Function(DownloadWish wish) change, {
+    Set<String> outdated = const {},
+  }) => _add(() async {
     final wishes = _wishes[accountId] ?? const [];
     final place = wishes.indexWhere((wish) => wish.key == key);
     final changed = place < 0 ? null : change(wishes[place]);
@@ -167,6 +172,7 @@ class Downloads {
 
     await _writeWish(accountId, changed);
     wishes[place] = changed;
+    await _deleteAll([...outdated.where((name) => _present.remove(name) != null)]);
     await _settle();
   });
 

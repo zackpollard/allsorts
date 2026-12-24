@@ -438,16 +438,60 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         : BaseItemDto({...title.json, 'UserData': own.json});
   });
 
-  Future<void> _change(BaseItemDto Function(BaseItemDto title) change) async {
+  Future<void> _change(BaseItemDto Function(BaseItemDto title) change, {Set<String> outdated = const {}}) async {
     for (final wish in wishes) {
       await _downloads.change(_account.id, wish.key, (wish) {
         final titles = [...wish.titles.map(change)];
         final parents = [...wish.parents.map(change)];
         final isSame = _isSame(titles, wish.titles) && _isSame(parents, wish.parents);
         return isSame ? wish : wish.copyWith(titles: titles, parents: parents);
-      });
+      }, outdated: outdated);
     }
   }
+
+  /// Takes over the numbers that the tracks of [item] have on the server by now, for a file that is here. It counts anew
+  /// when subtitles are put beside a video, and everything here is known by these numbers.
+  Future<void> recount(BaseItemDto item) async {
+    final counted = [
+      for (final wish in wishes)
+        ...wish.titles.where((title) => title.id == item.id && !identical(_recount(title, item), title)),
+    ];
+    if (counted.isEmpty) {
+      return;
+    }
+
+    try {
+      final client = _newClient()!;
+      await _change(
+        (title) => title.id == item.id ? _recount(title, item) : title,
+        outdated: {
+          for (final title in counted)
+            for (final uri in listSubtitles(client, title)) nameOfCopy(uri, serverId: _account.serverId)!,
+        },
+      );
+    } on Exception catch (error, stack) {
+      _logger.error('Could not write down the new tracks', error, stack);
+    }
+  }
+
+  BaseItemDto _recount(BaseItemDto title, BaseItemDto item) {
+    final own = title.mediaSources.first;
+    final file = item.mediaSources.where((file) => file.id == own.id && file.size == own.size).firstOrNull;
+    if (file == null || !_isHere(title) || _listTracks(file) == _listTracks(own)) {
+      return title;
+    }
+
+    final counted = TitleCopy.of(own)?.recount(file, before: own).describe(file) ?? file;
+    return BaseItemDto({
+      ...title.json,
+      'MediaSources': [counted.json],
+    });
+  }
+
+  static String _listTracks(MediaSourceInfo file) => [
+    for (final MediaStream(:index, :type, :codec, :language, :path) in file.mediaStreams)
+      '$index $type $codec $language $path',
+  ].join('\n');
 
   static bool _isSame(List<BaseItemDto> a, List<BaseItemDto> b) =>
       a.indexed.every((entry) => identical(entry.$2.json, b[entry.$1].json));

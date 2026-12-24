@@ -83,7 +83,11 @@ class HereClient extends JellyfinClient {
 
     final asked = _ask(method, path, query: query, body: body);
     try {
-      return await (own.isWhole ? asked.timeout(hereWait) : asked);
+      final answer = await (own.isWhole ? asked.timeout(hereWait) : asked);
+      if ((Uri.parse(path).pathSegments, answer) case (['Items', _], final Map<String, Object?> json)) {
+        await _here.recount(BaseItemDto(json));
+      }
+      return answer;
     } on TimeoutException {
       return own.body;
     } on ServerUnreachable {

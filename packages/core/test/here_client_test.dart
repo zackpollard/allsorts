@@ -368,6 +368,70 @@ void main() {
     });
   });
 
+  group('a film whose tracks the server counts anew, since there are subtitles beside it', () {
+    Map<String, Object?> words(int index, String language, {String? beside}) => {
+      'Type': 'Subtitle',
+      'Codec': 'srt',
+      'Index': index,
+      'Language': language,
+      'IsTextSubtitleStream': true,
+      'IsExternal': beside != null,
+      'Path': ?beside,
+    };
+
+    void addFilm(List<Map<String, Object?>> subtitles, {int bytes = 100}) {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: bytes);
+      ((home.items['film']!['MediaSources']! as List<Object?>).single! as Map<String, Object?>)['MediaStreams'] = [
+        ...subtitles.where((track) => track['IsExternal'] == true),
+        {'Type': 'Video', 'Codec': 'h264', 'Index': subtitles.length - 2},
+        ...subtitles.where((track) => track['IsExternal'] == false),
+      ];
+      home.source.files.removeWhere((path, _) => path.contains('/Subtitles/'));
+      for (final track in subtitles) {
+        final path = Subtitles.pathOf(itemId: 'film', sourceId: 'film', index: track['Index']! as int);
+        home.source.files[Uri.parse(path).path] = utf8.encode(track['Language']! as String);
+      }
+    }
+
+    Future<String> read(int index) async {
+      final uri = Uri.parse('http://home${Subtitles.pathOf(itemId: 'film', sourceId: 'film', index: index)}');
+      final files = HereFiles(files: FakeFiles(const {}), here: ctx.of(), downloads: ctx.downloads);
+      return utf8.decode((await files.read(uri, authorization: '', start: 0, end: 100)).bytes);
+    }
+
+    setUp(() async {
+      addFilm([words(1, 'eng'), words(2, 'deu')]);
+      await ctx.take('film');
+    });
+
+    test('has the subtitles by their new numbers here as well, and the new ones', () async {
+      expect((await read(1), await read(2)), ('eng', 'deu'));
+      addFilm([words(0, 'fra', beside: '/film.srt'), words(2, 'eng'), words(3, 'deu')]);
+      final size = ctx.folder.log.length;
+      await ctx.run(() => library().getItem('film'));
+      expect((await read(0), await read(2), await read(3)), ('fra', 'eng', 'deu'));
+      expect(ctx.of().findFile('film')?.source.mediaStreams, hasLength(4));
+
+      home.isAway = true;
+      expect((await ctx.run(() => library().getItem('film'))).mediaSources.single.mediaStreams, hasLength(4));
+      expect(ctx.folder.log.skip(size).where((entry) => entry.contains('srv-film.mkv')), isEmpty);
+    });
+
+    test('stays as it is when the server has another file by then', () async {
+      addFilm([words(0, 'fra', beside: '/film.srt'), words(2, 'eng'), words(3, 'deu')], bytes: 200);
+      await ctx.run(() => library().getItem('film'));
+      expect((await read(1), await read(2)), ('eng', 'deu'));
+    });
+
+    test('is written down once', () async {
+      addFilm([words(0, 'fra', beside: '/film.srt'), words(2, 'eng'), words(3, 'deu')]);
+      await ctx.run(() => library().getItem('film'));
+      final done = ctx.folder.log.length;
+      await ctx.run(() => library().getItem('film'));
+      expect(ctx.folder.log.skip(done).where((entry) => entry.startsWith('write')), isEmpty);
+    });
+  });
+
   group('files', () {
     test('that are here are read from here, others from the server', () async {
       final others = FakeFiles({'/Items/other/File': utf8.encode('other')});

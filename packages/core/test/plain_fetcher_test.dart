@@ -463,6 +463,15 @@ void main() {
       expect(folder.files, {'film': bytesOf(1200)});
     });
 
+    test('are fetched again when they were thrown away since', () async {
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      await folder.delete('film');
+      source.files['/film'] = Uint8List(1000);
+      await want(sut, [order('film')]);
+      expect(folder.files, {'film': Uint8List(1000)});
+    });
+
     test('wait for what is thrown away when they are wanted again', () async {
       final gone = Completer<void>();
       final held = Completer<void>();

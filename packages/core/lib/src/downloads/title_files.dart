@@ -154,12 +154,28 @@ String _clean(String name) => name.replaceAll('/', '-').replaceAll(_unclean, '_'
 Set<Uri> listExtras(JellyfinClient client, BaseItemDto item) {
   final file = item.mediaSources.first;
   final (id, sourceId) = (item.id!, file.id!);
-  final subtitles = file.subtitleStreams;
   final previews = _previewsOf(item, file);
   // A picture is asked for by people who are not signed in, too.
   final open = client.withToken(null);
   return {
     ...listPictures(client, item),
+    ...listSubtitles(client, item),
+    if (file.subtitleStreams.any(isStyled))
+      for (final font in StyledSubtitles.listFonts(itemId: id, source: file)) client.resolve(font.path),
+    if (previews != null)
+      for (var sheet = 0; sheet < previews.sheetCount; sheet++) previews.sheetUri(open, sheet),
+    if (file.videoStream != null) client.resolve('/MediaSegments/$sourceId'),
+    if (item.hasLyrics ?? false) client.resolve('/Audio/$id/Lyrics'),
+    for (final chapter in mapChapters(item)) ?chapter.picture?.uri(client, width: keptCardWidth),
+  };
+}
+
+/// The subtitles of a title, each by the number of its track.
+Set<Uri> listSubtitles(JellyfinClient client, BaseItemDto item) {
+  final file = item.mediaSources.first;
+  final (id, sourceId) = (item.id!, file.id!);
+  final subtitles = file.subtitleStreams;
+  return {
     for (final MediaStream(:index!) in subtitles.where((stream) => stream.isTextSubtitleStream ?? false))
       client.resolve(Subtitles.pathOf(itemId: id, sourceId: sourceId, index: index)),
     for (final MediaStream(:index!) in subtitles.where(isStyled))
@@ -168,13 +184,6 @@ Set<Uri> listExtras(JellyfinClient client, BaseItemDto item) {
       (stream) => isPgs(stream) && stream.supportsExternalStream != false,
     ))
       client.resolve(PgsSubtitles.pathOf(itemId: id, sourceId: sourceId, index: index)),
-    if (subtitles.any(isStyled))
-      for (final font in StyledSubtitles.listFonts(itemId: id, source: file)) client.resolve(font.path),
-    if (previews != null)
-      for (var sheet = 0; sheet < previews.sheetCount; sheet++) previews.sheetUri(open, sheet),
-    if (file.videoStream != null) client.resolve('/MediaSegments/$sourceId'),
-    if (item.hasLyrics ?? false) client.resolve('/Audio/$id/Lyrics'),
-    for (final chapter in mapChapters(item)) ?chapter.picture?.uri(client, width: keptCardWidth),
   };
 }
 

@@ -464,6 +464,43 @@ void main() {
       }
     });
 
+    group('whose tracks the server counts anew, since there are subtitles beside the video', () {
+      setUp(() {
+        final streams = wmvOf('film', 90000)['MediaStreams']! as List<Map<String, Object?>>;
+        home.items['film']!['MediaSources'] = [
+          {
+            ...wmvOf('film', 90000),
+            'MediaStreams': [
+              {'Type': 'Subtitle', 'Codec': 'srt', 'Index': 0, 'IsExternal': true, 'Path': '/film.srt'},
+              for (final (index, stream) in streams.indexed) {...stream, 'Index': index + 1},
+            ],
+            'DefaultAudioStreamIndex': 2,
+          },
+        ];
+      });
+
+      for (final isAway in [false, true]) {
+        test('has the sound that it has ${isAway ? 'without' : 'with'} the server', () async {
+          await sut.play('film');
+          if (isAway) {
+            await goAway();
+            await sut.play('film');
+          }
+          expect(sut.uri, copyUri);
+          expect(state().audioIndex, 2);
+          expect(state().audioStreams.map((track) => (track.index, track.language)), [(2, 'eng'), (3, 'deu')]);
+          expect(questions(), isEmpty);
+        });
+      }
+
+      test('is left for the other track, and taken again for its own', () async {
+        await sut.play('film', tracks: const TrackChoice(sourceId: 'film', audioIndex: 3));
+        expect(sut.uri.host, 'home');
+        await ctx.run(() => sut.player.playback.selectAudio(2));
+        expect(sut.uri, copyUri);
+      });
+    });
+
     test('goes on with its own sound while the server is away, and says so', () async {
       await sut.play('film');
       await goAway();
