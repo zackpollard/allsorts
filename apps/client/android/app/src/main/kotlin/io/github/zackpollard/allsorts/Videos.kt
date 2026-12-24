@@ -90,7 +90,11 @@ class Videos(
             "setVolume" -> result.success(video.setVolume(call.float("volume")).let { null })
             "countSounds" -> result.success(video.countSounds())
             "chooseSound" -> result.success(video.chooseSound(call.int("ordinal")))
-            "describe" -> result.success(video.describe() + ("screen" to activity.screen.findHdr()))
+            "describe" -> {
+                val screen = activity.screen
+                val rate = screen.refreshRate.toDouble()
+                result.success(video.describe() + mapOf("screen" to screen.findHdr(), "screenRate" to rate))
+            }
             "close" -> {
                 val end = video.describe()
                 videos.remove(id)

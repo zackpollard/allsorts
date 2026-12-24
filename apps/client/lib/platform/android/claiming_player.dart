@@ -152,7 +152,7 @@ class _ClaimingSession implements PlayerSession {
   Future<ShownRange?> getShownRange() => _session.getShownRange();
 
   @override
-  Future<PictureDecoder?> getDecoder() => _session.getDecoder();
+  Future<PictureWork?> getPictureWork() => _session.getPictureWork();
 
   @override
   Future<Arrival> getArrival() => _session.getArrival();

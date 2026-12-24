@@ -226,7 +226,7 @@ class TizenPlayerSession implements PlayerSession {
 
   /// A TV always has a chip for this, and says nothing about it.
   @override
-  Future<PictureDecoder?> getDecoder() async => null;
+  Future<PictureWork?> getPictureWork() async => null;
 
   /// The player says nothing about this, but the TV counts what comes in.
   @override

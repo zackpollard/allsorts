@@ -279,7 +279,7 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
 
     test('never fails where someone only wants to know how it goes, also once it is closed', () async {
       final session = await open('film.mkv');
-      List<Future<Object?>> ask() => [session.getShownRange(), session.getDecoder(), session.getArrival()];
+      List<Future<Object?>> ask() => [session.getShownRange(), session.getPictureWork(), session.getArrival()];
 
       final before = ask();
       await session.close();

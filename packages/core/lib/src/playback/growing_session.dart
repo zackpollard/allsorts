@@ -308,7 +308,7 @@ class GrowingSession implements PlayerSession {
   Future<ShownRange?> getShownRange() async => _inner?.getShownRange();
 
   @override
-  Future<PictureDecoder?> getDecoder() async => _inner?.getDecoder();
+  Future<PictureWork?> getPictureWork() async => _inner?.getPictureWork();
 
   @override
   Future<Arrival> getArrival() async => await _inner?.getArrival() ?? unknownArrival;

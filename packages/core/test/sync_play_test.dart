@@ -140,7 +140,7 @@ class _ClockSession implements PlayerSession {
   Future<ShownRange?> getShownRange() async => null;
 
   @override
-  Future<PictureDecoder?> getDecoder() async => null;
+  Future<PictureWork?> getPictureWork() async => null;
 
   @override
   Future<Arrival> getArrival() async => unknownArrival;

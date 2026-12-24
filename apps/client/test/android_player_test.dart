@@ -243,14 +243,25 @@ void main() {
 
       expect(await session.getArrival(), unknownArrival);
       expect(await session.getShownRange(), isNull);
-      expect(await session.getDecoder(), isNull);
+      expect(await session.getPictureWork(), isNull);
     });
 
-    test('knows what makes the pictures', () async {
+    test('knows what makes the pictures, and how well', () async {
       final session = await open();
       for (final (isChip, decoder) in [(true, PictureDecoder.graphicsChip), (false, PictureDecoder.processor)]) {
-        media3.answers['describe'] = () => {'hasPicture': true, 'isChip': isChip};
-        expect(await session.getDecoder(), decoder);
+        media3.answers['describe'] = () => {
+          'hasPicture': true,
+          'isChip': isChip,
+          'decoder': 'c2.maker.hevc.decoder',
+          'dropped': 2,
+          'screenRate': 24.0,
+        };
+        expect(await session.getPictureWork(), (
+          decoder: decoder,
+          name: 'c2.maker.hevc.decoder',
+          dropped: 2,
+          screenRate: 24.0,
+        ));
       }
     });
   });

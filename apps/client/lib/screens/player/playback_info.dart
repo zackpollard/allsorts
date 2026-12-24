@@ -32,7 +32,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   late final Timer _looks;
   TranscodingInfo? _conversion;
   ShownRange? _shown;
-  PictureDecoder? _decoder;
+  PictureWork? _work;
   int? _measuredBitrate;
   bool _isAsking = false;
 
@@ -59,17 +59,17 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 
     _isAsking = true;
     final isAsMade = widget.playback.state.value.method == PlayMethod.directPlay;
-    final (conversion, shown, decoder) = await (
+    final (conversion, shown, work) = await (
       isAsMade ? Future<TranscodingInfo?>.value() : _extras.getConversion(),
       widget.playback.getShownRange(),
-      widget.playback.getDecoder(),
+      widget.playback.getPictureWork(),
     ).wait;
     _isAsking = false;
     if (mounted) {
       setState(() {
         _conversion = conversion;
         _shown = shown;
-        _decoder = decoder;
+        _work = work;
       });
     }
   }
@@ -104,7 +104,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
               conversion,
               _shown,
               hasSoundOutput: ServicesScope.of(context).platform.hasSoundOutput?.value ?? true,
-              decoder: _decoder,
+              work: _work,
               measuredBitrate: _measuredBitrate,
             ))
               Row(
@@ -134,7 +134,7 @@ List<(String label, String value)> describePlayback(
   TranscodingInfo? conversion,
   ShownRange? shown, {
   bool hasSoundOutput = true,
-  PictureDecoder? decoder,
+  PictureWork? work,
   int? measuredBitrate,
 }) {
   final source = state.source;
@@ -161,15 +161,24 @@ List<(String label, String value)> describePlayback(
         if ((isPictureKept ? measuredBitrate : null) ?? video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
     ),
-    (t('info_shown'), [shown?.range.value, if (shown?.isConverted ?? false) t('no_hdr')]),
+    (
+      t('info_shown'),
+      [
+        shown?.range.value,
+        if (shown?.isConverted ?? false) t('no_hdr'),
+        if (work?.screenRate case final double rate) '${formatShort(rate, decimals: 3)} Hz',
+      ],
+    ),
     (
       t('info_decoder'),
       [
-        switch (decoder) {
+        switch (work?.decoder) {
           PictureDecoder.graphicsChip => t('info_graphics_chip'),
           PictureDecoder.processor => t('info_processor'),
           null => null,
         },
+        if (work?.dropped case final int count) t('info_dropped', {'count': count}),
+        work?.name,
       ],
     ),
     (

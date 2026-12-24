@@ -1234,7 +1234,7 @@ class Playback {
   Future<ShownRange?> getShownRange() async => _session?.getShownRange();
 
   /// Null when nothing plays, or the device does not say.
-  Future<PictureDecoder?> getDecoder() async => _session?.getDecoder();
+  Future<PictureWork?> getPictureWork() async => _session?.getPictureWork();
 
   /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the file itself.
   Future<void> _followRange(PlayerSession session) async {

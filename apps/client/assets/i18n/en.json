@@ -387,6 +387,7 @@
   "info_default": "Default",
   "info_delivery": "Playing",
   "info_done": "Converted",
+  "info_dropped": "{count} dropped",
   "info_external": "In a file of its own",
   "info_file": "File",
   "info_flags": "Marked as",

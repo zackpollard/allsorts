@@ -97,8 +97,22 @@ void main() {
         (PictureDecoder.graphicsChip, 'The graphics chip'),
         (PictureDecoder.processor, 'The processor'),
       ]) {
-        expect(describePlayback(const PlaybackState(), null, null, decoder: decoder), [('Decoded by', words)]);
+        final work = (decoder: decoder, name: null, dropped: null, screenRate: null);
+        expect(describePlayback(const PlaybackState(), null, null, work: work), [('Decoded by', words)]);
       }
+      const work = (
+        decoder: PictureDecoder.graphicsChip,
+        name: 'c2.maker.hevc.decoder',
+        dropped: 3,
+        screenRate: 23.976024,
+      );
+      expect(
+        describePlayback(const PlaybackState(), null, (range: VideoRangeType.hdr10, isConverted: false), work: work),
+        [
+          ('On screen', 'HDR10  ·  23.976 Hz'),
+          ('Decoded by', 'The graphics chip  ·  3 dropped  ·  c2.maker.hevc.decoder'),
+        ],
+      );
       final [(label, words)] = describePlayback(const PlaybackState(), null, null, hasSoundOutput: false);
       expect(label, 'Audio');
       expect(words, startsWith('No speakers or headphones found'));

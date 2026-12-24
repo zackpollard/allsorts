@@ -364,11 +364,14 @@ class MpvSession implements PlayerSession {
       : (range: VideoRangeType.sdr, isConverted: const {'pq', 'hlg'}.contains(_picture?['gamma']));
 
   @override
-  Future<PictureDecoder?> getDecoder() async => switch (await _ask('hwdec-current')) {
-    null || '' => null,
-    'no' => PictureDecoder.processor,
-    _ => PictureDecoder.graphicsChip,
-  };
+  Future<PictureWork?> getPictureWork() async {
+    final decoder = switch (await _ask('hwdec-current')) {
+      null || '' => null,
+      'no' => PictureDecoder.processor,
+      _ => PictureDecoder.graphicsChip,
+    };
+    return decoder == null ? null : (decoder: decoder, name: null, dropped: null, screenRate: null);
+  }
 
   @override
   Future<Arrival> getArrival() async {

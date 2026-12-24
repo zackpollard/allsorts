@@ -181,9 +181,13 @@ class AndroidPlayerSession implements PlayerSession {
   Future<ShownRange?> getShownRange() async => findShownRange(await _describe() ?? const {});
 
   @override
-  Future<PictureDecoder?> getDecoder() async => switch (await _describe()) {
-    {'hasPicture': true, 'isChip': final bool isChip} =>
-      isChip ? PictureDecoder.graphicsChip : PictureDecoder.processor,
+  Future<PictureWork?> getPictureWork() async => switch (await _describe()) {
+    {'hasPicture': true, 'isChip': final bool isChip} && final facts => (
+      decoder: isChip ? PictureDecoder.graphicsChip : PictureDecoder.processor,
+      name: facts['decoder'] as String?,
+      dropped: facts['dropped'] as int?,
+      screenRate: facts['screenRate'] as double?,
+    ),
     _ => null,
   };
 
