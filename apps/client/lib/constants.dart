@@ -16,6 +16,9 @@ const slowFrame = Duration(milliseconds: 100);
 const focusDuration = Duration(milliseconds: 130);
 const scrollDuration = Duration(milliseconds: 220);
 const routeDuration = Duration(milliseconds: 180);
+
+/// For a page that moves under a finger.
+const pageDuration = Duration(milliseconds: 250);
 const shadeDuration = Duration(milliseconds: 400);
 const backdropDelay = Duration(milliseconds: 300);
 const backdropFade = Duration(milliseconds: 400);

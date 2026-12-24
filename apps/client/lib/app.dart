@@ -7,6 +7,7 @@ import 'components/edges.dart';
 import 'components/hdr_shade.dart';
 import 'components/keyboard_room.dart';
 import 'components/observe.dart';
+import 'components/page_change.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
 import 'components/toasts.dart';
@@ -201,16 +202,14 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   );
 }
 
-/// Screens fade into each other. Sliding whole screens is too much for older TVs.
-///
 /// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that
 /// fill the screen with something else. The person is left out where they are elsewhere on the screen, or where someone is
 /// busy typing.
-Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = true}) => PageRouteBuilder(
-  transitionDuration: routeDuration,
-  reverseTransitionDuration: routeDuration,
-  transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-  pageBuilder: (_, _, _) => hasCorner
+///
+/// Where it comes from is [way]. Without one, what fills the screen stays where it is.
+Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = true, PageWay? way}) => PageChange(
+  way: way ?? (hasCorner ? PageWay.side : PageWay.none),
+  page: hasCorner
       ? WithinEdges.below(
           child: WithMusicStrip(
             child: WithWayBack(
