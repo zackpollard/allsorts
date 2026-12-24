@@ -300,7 +300,9 @@ class FakeSleep implements SleepWatch {
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
-  final List<DiscoveredServer> nearby;
+  /// Who answers a search that begins from now on.
+  List<DiscoveredServer> nearby;
+  int searches = 0;
   int exits = 0;
 
   @override
@@ -383,6 +385,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   Stream<DiscoveredServer> search() async* {
+    searches++;
     for (final server in nearby) {
       yield server;
     }

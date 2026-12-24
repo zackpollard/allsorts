@@ -52,6 +52,9 @@ const panelRefresh = Duration(seconds: 5);
 const pictureLimit = Duration(seconds: 30);
 const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);
+
+/// How long after a search for servers at home that found none the next one begins.
+const searchAgainDelay = Duration(seconds: 2);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
 

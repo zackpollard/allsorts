@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 
 import '../components/markable.dart';
 import '../components/option_menu.dart';
+import '../components/sight_listener.dart';
 import '../components/spinner.dart';
+import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
@@ -41,9 +43,12 @@ class ConnectScreen extends StatefulWidget {
 }
 
 class _ConnectScreenState extends State<ConnectScreen> {
-  final _servers = <DiscoveredServer>[];
+  /// By their ID.
+  final _servers = <String, DiscoveredServer>{};
   late final Services _services = ServicesScope.of(context);
-  late final StreamSubscription<DiscoveredServer> _search;
+  late final SightListener _sight;
+  late StreamSubscription<DiscoveredServer> _search;
+  Timer? _again;
   bool _isSearching = true;
   bool _isConnecting = false;
   String? _message;
@@ -52,16 +57,36 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   void initState() {
     super.initState();
-    _search = _services.platform.discovery.search().listen(
-      (server) => setState(() => _servers.add(server)),
-      onDone: () => setState(() => _isSearching = false),
-    );
+    _sight = SightListener(_services.platform, onHide: _rest, onShow: _look);
+    _look();
   }
 
   @override
   void dispose() {
-    unawaited(_search.cancel());
+    _sight.dispose();
+    _rest();
     super.dispose();
+  }
+
+  /// Goes on until there is a server. A Mac lets no question out before its owner has allowed that, which can take a
+  /// while, and a server or the network may still be on its way.
+  void _look() {
+    _search = _services.platform.discovery.search().listen(
+      (server) => setState(() => _servers[server.id] = server),
+      onDone: () {
+        if (_isSearching) {
+          setState(() => _isSearching = false);
+        }
+        if (_servers.isEmpty) {
+          _again = Timer(searchAgainDelay, _look);
+        }
+      },
+    );
+  }
+
+  void _rest() {
+    _again?.cancel();
+    unawaited(_search.cancel());
   }
 
   Future<void> _choose(_Choice choice) async {
@@ -134,7 +159,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         detail: '${addressesOf(context, account).address}',
                         icon: AppIcons.server,
                       ),
-                    for (final server in _servers.where((server) => !known.containsKey(server.id)))
+                    for (final server in _servers.values.where((server) => !known.containsKey(server.id)))
                       Option(
                         value: _Found(server.address),
                         label: server.name,

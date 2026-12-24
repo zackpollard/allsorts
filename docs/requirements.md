@@ -396,10 +396,11 @@ Some players cannot move around in a stream that is still growing. The platform 
 - While the server cannot be reached, the client tries again by itself every few seconds. Switching to another person stays possible.
 - A server that is still starting answers with status 503, for up to minutes. That counts as one that cannot be reached, and so do the other answers above 501.
 - "Find the server" looks for it on the network. When the same server answers at another address, the client asks before it uses that address, because anything on the network can claim to be it. The new address then counts for everyone on that server, and takes the place of one at home where it no longer answers (PPL-7). Back calls the search off at once.
+- The page for choosing a server looks for some at home every few seconds, for as long as it is in sight and has found none. After the first few seconds it says that there are none, and one that comes later is listed all the same. A server or the network may still be starting, and some systems ask first whether the client may look around at home (DSK-12).
 - An address can also be entered. One that belongs to a different server is refused, with its name.
 - Something else can come to live at the old address, and it refuses everyone. A sign-in only counts as ended when the answer comes from the server it belongs to, by the ID it gives without a sign-in.
 
-**Check:** stop the server, start the client, then start the server and touch nothing. Give the server another address, start the client and choose "Find the server". Do the same from "Add someone", and see that the page for signing in stays. Put another Jellyfin server at the old address: nobody is signed out.
+**Check:** stop the server, start the client, then start the server and touch nothing. Give the server another address, start the client and choose "Find the server". Do the same from "Add someone", and see that the page for signing in stays. Put another Jellyfin server at the old address: nobody is signed out. Open the client for the first time while the server is off, wait until it says that there is none, and start the server: it is listed without a key press.
 
 ### PPL-4: people with an age limit
 
@@ -1088,7 +1089,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The green button fills the screen in a space of its own, and so do F and the menu (DSK-7).
 - While nothing moves, nothing is drawn, so the battery does not notice an app that is open.
 - The server lists the Mac by the name that its owner gave it.
-- The first time, macOS asks whether the app may look for devices at home. The question says what for: to find Jellyfin servers and to play from them. Nothing else is ever asked for.
+- The first time, macOS asks whether the app may look for devices at home. The question says what for: to find Jellyfin servers and to play from them. Whoever takes a while to allow it still sees the servers a few seconds later (PPL-3). Nothing else is ever asked for.
 
 **Check:** open the app and close the window with Cmd+W. Click it in the Dock: the same page is there. Do the same while a film plays, and look at its place on another device. Do it once more with the window about the app open beside it. Close the window while a song plays, and then end the app with Cmd+Q. Give a person a PIN, close the window for more than a minute and bring it back. Go through all menus on the first page, in the search with a marked word, over a film, and with the window closed, and see what is grey. Press Cmd+, on the page of a film. Press the green button, then F. Leave the first page open for a minute, and look at the processor time in the Activity Monitor: it stands still. Log out of the Mac while a film plays: nothing holds it up.
 
