@@ -229,7 +229,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-7: a connection that is not good enough
 
 - When the picture stands still for 15 seconds, the video goes on at a lower quality from the same place, and the client says so. It also does when a line that is a little too slow stops the picture for the third time within five minutes, and then after 3 seconds. Such a line brings something in with every second, and it is still not enough. A gap in a fast one does not count, and neither does the wait after a jump. Where there is no lower one, it is opened again as it is, in case the player hangs. While video still comes in, but less than it needs, that takes twice as long, because it would throw away what has come.
-- "Quality" is kept apart for at home and away.
+- "Quality" is kept apart for at home, away, and on mobile data (PHN-5).
 - A player that never comes back from a seek is opened again at the place that was asked for last, or, where the picture can only start every few seconds, at the start before it: after 10 seconds, or after 30 in a video that the server converts, because the server may have to start anew at that place. When it hangs there again, the client goes one step further: an original file is repackaged by the server, which leaves its picture as it is, or converts one that it cannot copy, such as MPEG-2.
 - A file without an index of its pictures (transport streams, MPEG and FLV) is repackaged by the server from the start when it goes on somewhere in the middle, and when someone jumps within the first 10 seconds. An FLV file is with the first jump whenever that comes, because players read those from the beginning up to there. The client says nothing about it, because nothing went wrong. It does so only where the server leaves the picture as it is and this person may have videos repackaged and converted, and never to a file that someone chose to see as it is. Where the server's version does not come, does not begin or stands still on a line that is good enough, the file itself plays after all, and has 30 seconds to find its way. When that fails as well, the server converts it.
 - Some players do not find their way in some files. A jump in an original file goes to a repackaged one instead when the player refuses it, when it takes more than 5 seconds in a file without an index that the server may help with, or more than 10 when someone chose the original, or when it is more than 15 seconds from where it should be, twice in a row. The same goes for a picture that stands still after a jump, unless the line is what is too slow: then something came in, but less than the video needs. The client says that it is another stream once the server has handed it out. When the server is at another of its addresses by then, the file is not to blame. It is opened there as it would be from any other place.
@@ -1314,6 +1314,21 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A trailer in another app, and pages of the system such as the one for choosing a picture, do not count as time away for the first 15 minutes.
 
 **Check:** sign in two people, one with a PIN, and start the app after each of them was the last one there: it opens with them. Hide it for an hour: nothing is asked. Turn on the first setting, play an album, hide the app for half a minute and for two minutes: the PIN is asked for the second time only, and the music never stops. Turn on both, and hide it for a quarter of an hour: everyone is shown, and one PIN is asked for. Choose the other person instead: the music ends. Remove one of the two: the page with everyone does not come any more.
+
+### PHN-5: at home, outside, and on mobile data
+
+- Whether a network costs something is what the device says about it. Mobile data usually does, and so does a Wi-Fi that somebody marked that way, such as that of another phone.
+- A video on such a network begins at 3 Mbit/s, until someone chooses otherwise. That is 1.4 GB an hour, and the least with which the server still makes 1080 lines. It is a choice of its own beside those for at home and away, "best" included, and goes for every network that costs something, also at home.
+- Music has no lower quality there by itself, because in the quality of a CD it takes less than that untouched. Someone can choose one, and then the lower of the two choices for music counts.
+- How fast a line is gets tried out only away from home, on a network that is free, and never while something plays.
+- When the device goes over to another network, everything follows at once and nobody has to do a thing:
+  - The server is looked for at all its known addresses. Whether that is at home is asked again, also when the address stays the same, as it does with one address for everywhere.
+  - A video goes on at the same place, in the quality for the new network. It is opened again only when that makes a difference for this file, or when nothing more comes in. The original stays when someone chose it by hand. A paused one stays paused.
+  - A song plays to its end as it is, and the next one has the quality for the new network. If nothing more comes in, the song is opened again at the same place.
+  - What was cut off goes on as soon as there is a network again and the server answers.
+- Without any network, what has come in already plays on.
+
+**Check:** with a phone and a server that has one address for everywhere, play a film of more than 3 Mbit/s at home and switch the Wi-Fi off: it goes on at the same place, and the playback information says 3 Mbit/s. Switch it on again: the film is as before. Do the same with a song: nothing is heard of it. Look at the server's log: on mobile data nobody asks for `BitrateTest`. Switch everything off for a minute during a film, and touch nothing.
 
 ## On an iPhone or iPad
 

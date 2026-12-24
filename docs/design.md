@@ -57,6 +57,7 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | Storage and device details | Where settings are kept, model and system version |
 | What texts call it | A TV. The start file says it, because the page for a failed start needs it as well |
 | Media controls | None. Android, Linux, Windows and the Mac each have some |
+| Network | None that ever changes. A phone says whether there is one, whether it costs something, and when it goes out another way |
 | Clocks | How long the TV has been on, asleep or not. Its time of day is not to be relied on: owners of other Samsung TVs report 1970 or a random time without internet |
 
 Shared code never asks which platform it is on. It reads what the platform supplied, such as "supports fMP4 segments: no". A quirk that cannot be described that way belongs inside the platform's folder.
@@ -126,6 +127,10 @@ Dependencies point one way: `client` uses `core`, and `core` knows only interfac
 Two versions of Flutter build it. The TV app needs `flutter-tizen`, which follows the official Flutter by weeks and leaves out some of its patches. Everything else takes the newest patch of the same 3.50 at once, because those mend hangs on Linux and crashes on Windows. `tool/env.sh` names both. They share one set of lock files, and `tool/check.sh` runs analysis and the client's tests with each. When to go to the next 3.x is up to the TV.
 
 What goes on does so without a page. On a phone the page is the first thing to go, while the music plays on, and a car starts the app without ever showing one. So who is signed in, what plays and the line to the server belong to one object of the program (`Running`, with a `SessionKeeper` for each person), made before the first frame. Pages show what they find there and own nothing that has to outlive them: the first one opens on what plays. Whoever wants something from outside of a page, such as another device, headphones or the lock screen, comes in through one `Entrance` in `core`. Out of sight the same rule holds for all of it: music that may go on there starts at once, and a video waits until someone looks. Pictures that no page shows are let go of then, because the kept ones are a large part of what the app takes, and most of them are on the disk. The photos and the pages of a comic beside the one that is open are not, so those come from the server again as soon as someone is back.
+
+**A device that is carried goes over to another network in the middle of a film.** The way out has a name (`Network.way`), and `Connection` keeps what it knows only for one address and one way together: a server with one address for everywhere looks the same from the street as from the sofa. On a change, `Playback` first only takes note (`changeLine`), because what comes in along the old line may do so for a while. From then on it takes one second without a picture to open the video again, instead of the 15 that a slow line gets. If the limit is known without trying out the line, it is compared at once, and the video only opened again when it changes something for this file (`adaptTo`).
+
+The value for mobile data was measured with Jellyfin 12.4 on a film in 1080p. At 1.5 and at 4 Mbit/s the server makes a picture of 720 lines, which came to 0.7 and 1.1 GB an hour, and at 3 Mbit/s one of 1080, which came to 1.4.
 
 The interface is built on Flutter's base widgets, not Material. Flutter 3.50 is moving Material out of the framework, and a TV interface should not look like an Android phone.
 

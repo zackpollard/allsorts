@@ -43,7 +43,7 @@ class TestContext {
       library: library,
       extras: VideoExtras(client: client, logger: logger),
       profile: profile,
-      connection: Connection(client: client, device: this.device, logger: logger, now: () => now),
+      connection: Connection(client: client, device: this.device, logger: logger, network: network, now: () => now),
       device: this.device,
       person: person,
       logger: logger,
@@ -69,6 +69,7 @@ class TestContext {
     'POST /Sessions/Playing/Stopped': 204,
   });
   final player = FakePlayer();
+  final network = FakeNetwork();
   final logger = MemoryLogger();
   final MemoryStore personStore;
   late final person = PersonPreferences(personStore, 'p');

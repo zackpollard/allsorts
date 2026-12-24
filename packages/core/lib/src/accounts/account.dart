@@ -106,6 +106,7 @@ class AccountStore {
   AccountStore(
     this._store, {
     DeviceUse use = DeviceUse.shared,
+    Network? network,
     bool Function()? isAskingWho,
     DateTime Function() now = DateTime.now,
     Future<ServerUnreachable?> Function(Uri address, {required String id})? check,
@@ -119,6 +120,7 @@ class AccountStore {
       active.value = last;
       _ask(_findQuestion(last, absence: Absence.outOfSight));
     }
+    network?.way.listen((way) => way.kind == NetworkKind.none ? null : lookAround());
   }
 
   static const _accountsKey = 'accounts';

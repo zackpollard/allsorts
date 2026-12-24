@@ -851,6 +851,27 @@ void main() {
         sut.lookAround();
         expect(asked, ['s1 http://server', 's1 https://films.example.org']);
       });
+
+      test('are asked about at once on another network, but not without one', () async {
+        final asked = <Uri>[];
+        final network = FakeNetwork();
+        final sut = AccountStore(
+          MemoryStore(),
+          network: network,
+          check: (address, {required id}) async {
+            asked.add(address);
+            return null;
+          },
+        );
+        await sut.signIn(newAccount(), address: _home);
+        sut.addressesOf('s1')!.add(outside);
+
+        network.way.value = (kind: NetworkKind.none, id: '');
+        expect(asked, isEmpty);
+        network.way.value = (kind: NetworkKind.costly, id: 'mobile');
+
+        expect(asked, [_home, outside]);
+      });
     });
 
     test('lets people in and changes between them when nothing can be stored', () async {

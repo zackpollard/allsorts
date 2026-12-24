@@ -43,6 +43,7 @@ class Services {
     accounts = AccountStore(
       platform.store,
       use: platform.use,
+      network: platform.network,
       isAskingWho: () => preferences.isAskingWho.value,
       now: clock.steadyNow,
       check: connector.check,
@@ -324,6 +325,7 @@ class Session {
     client: client,
     device: _services.preferences,
     logger: _services.logger,
+    network: _services.platform.network,
     now: _services.clock.steadyNow,
   );
 

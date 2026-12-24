@@ -361,8 +361,13 @@ class Playback {
   /// What the line can carry, as far as anyone knows.
   int? _measuredBitrate;
 
-  /// Finds out the limit for something that was to play from this device. Null once that is known.
+  /// Finds out the limit for something that was to play from this device, or that was opened along another line. Null once
+  /// that is known.
   Future<BitrateLimit> Function()? _findLimit;
+
+  /// Whether what plays was opened along a line that is not the one of this device any more. It may still come in for a
+  /// while.
+  bool _isLineOld = false;
 
   /// The limit we set ourselves because the connection could not keep up.
   int? _stallBitrate;
@@ -1125,6 +1130,39 @@ class Playback {
     return _open();
   }
 
+  /// This device goes out to the server along another line now. What plays goes on for as long as it comes in, and is opened
+  /// again as soon as it does not, with what [findLimit] says then.
+  void changeLine(Future<BitrateLimit> Function() findLimit) {
+    _findLimit = findLimit;
+    _isLineOld = true;
+  }
+
+  /// Opens what plays again when it is better or worse than [limit] has it. Someone who insisted on the file keeps it.
+  Future<void> adaptTo(BitrateLimit limit) async {
+    final PlaybackState(:phase, :source) = state.value;
+    final isOpen = _session != null || phase == PlaybackPhase.loading;
+    if (!isOpen || (_plan?.isHere ?? false) || chosenDelivery == Delivery.original) {
+      return;
+    }
+
+    int cap(int bitrate) => min(bitrate, source?.bitrate ?? bitrate);
+    if (cap(_mostOf(limit)) != cap(_bitrateLimit)) {
+      _keepTo(limit);
+      await _open();
+    }
+  }
+
+  void _keepTo(BitrateLimit limit) {
+    _findLimit = null;
+    _measuredBitrate = limit.measured;
+    _set(maxBitrate: () => limit.chosen);
+    // What the line before could not carry says nothing about this one.
+    _stallBitrate = null;
+    _canLowerQuality = true;
+    _patience = stallLimit;
+    _droughts.clear();
+  }
+
   Future<void> setVolume(PlaybackVolume next) async {
     await turnVolume(next);
     _reportProgress();
@@ -1399,15 +1437,16 @@ class Playback {
       delivery: _delivery,
       isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
     );
-    if (_findLimit case final find? when _planner.needsServer(describe())) {
-      final (:chosen, :measured) = await find();
+    // Again when the line changed meanwhile.
+    for (var find = _findLimit; find != null && _planner.needsServer(describe()); find = _findLimit) {
+      final limit = await find();
       if (isStale()) {
         return;
       }
 
-      _findLimit = null;
-      _measuredBitrate = measured;
-      _set(maxBitrate: () => chosen);
+      if (find == _findLimit) {
+        _keepTo(limit);
+      }
     }
 
     final current = state.value;
@@ -1419,6 +1458,7 @@ class Playback {
 
       // Known from here on, so that closing also tells the server, whatever happens next.
       _plan = plan;
+      _isLineOld = false;
       if (current.isGrowing) {
         _showTracks(plan.source);
       }
@@ -1829,8 +1869,10 @@ class Playback {
     return true;
   }
 
-  /// Whether what plays was opened at an address the server has left since. The player only finds that nothing comes.
-  bool get _isServerElsewhere => _plan != null && !_plan!.isHere && _plan!.uri.host != _client.baseUrl.host;
+  /// Whether what plays was opened at an address the server has left since, or this device has. The player only finds that
+  /// nothing comes.
+  bool get _isServerElsewhere =>
+      _plan != null && !_plan!.isHere && (_isLineOld || _plan!.uri.host != _client.baseUrl.host);
 
   /// Remembers what plays in the end, and that a file plays after all once someone insisted on it.
   void _learnRefusal() {
@@ -1996,7 +2038,9 @@ class Playback {
     return _canLowerQuality ? qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull : null;
   }
 
-  int get _bitrateLimit => _stallBitrate ?? state.value.maxBitrate ?? _measuredBitrate ?? qualitySteps.first;
+  int get _bitrateLimit => _stallBitrate ?? _mostOf((chosen: state.value.maxBitrate, measured: _measuredBitrate));
+
+  static int _mostOf(BitrateLimit limit) => limit.chosen ?? limit.measured ?? qualitySteps.first;
 
   Future<bool> _pickAudioTrack(PlayerSession session) async {
     final index = state.value.audioIndex;

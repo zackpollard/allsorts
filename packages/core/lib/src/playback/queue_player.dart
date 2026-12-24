@@ -104,7 +104,11 @@ class QueuePlayer {
     isUnnoted.listen((_) => playback.report());
     person.loudness.listen((_) => unawaited(_applyLoudness()));
     playback.volume.value = PlaybackVolume(level: _ownLevel);
-    _stopListening = device.maxMusicBitrate.listen(_onMusicQuality);
+    _stopListening = [
+      device.maxMusicBitrate.listen((_) => _onMusicQuality()),
+      device.maxMusicBitrateCostly.listen((_) => _onMusicQuality()),
+      connection.listen(() => unawaited(_onLine())),
+    ];
   }
 
   final Playback playback;
@@ -118,8 +122,8 @@ class QueuePlayer {
   final Logger _logger;
   final DateTime Function() _now;
 
-  /// The settings of the device outlive the person, and would keep everything of theirs in memory.
-  late final void Function() _stopListening;
+  /// The settings and the network of the device outlive the person, and would keep everything of theirs in memory.
+  late final List<void Function()> _stopListening;
 
   final state = Observable(const QueuePlayerState());
   QueueState _reported = const QueueState();
@@ -639,7 +643,7 @@ class QueuePlayer {
   /// Holds from now on, wherever this device is now. Null plays the best that gets through.
   Future<void> setQuality(int? maxBitrate) async {
     if (_isHeard) {
-      _device.maxMusicBitrate.value = maxBitrate;
+      _connection.musicQuality.value = maxBitrate;
       return;
     }
 
@@ -816,7 +820,9 @@ class QueuePlayer {
   /// For when this person is no longer the one here. What they asked for just before stays silent too.
   Future<void> close() {
     _isClosed = true;
-    _stopListening();
+    for (final stopListening in _stopListening) {
+      stopListening();
+    }
     return stop();
   }
 
@@ -867,9 +873,27 @@ class QueuePlayer {
   /// else may have chosen it.
   bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
 
-  void _onMusicQuality(int? limit) {
-    if (_isHeard && _hasMusicLimit) {
+  void _onMusicQuality() {
+    final limit = _connection.musicLimit;
+    if (_isHeard && _hasMusicLimit && limit != playback.state.value.maxBitrate) {
       unawaited(playback.setMaxBitrate(limit));
+    }
+  }
+
+  /// The device goes out another way now, such as after it left the house. Nobody has to notice: a video changes its
+  /// quality with the line, and a song plays to its end as it is.
+  Future<void> _onLine() async {
+    _askedAt = null;
+    final QueuePlayerState(:item) = state.value;
+    if (item == null) {
+      return;
+    }
+
+    final attempt = _attempt;
+    playback.changeLine(() => _getLimit(item));
+    final limit = item.isHeard ? null : await _connection.getKnownLimit();
+    if (limit != null && attempt == _attempt) {
+      await playback.adaptTo(limit);
     }
   }
 
@@ -941,6 +965,7 @@ class QueuePlayer {
     }
 
     final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(entry.item) : null;
+    final place = _connection.place;
     final limits = playback.isHere(entry.item.id!) ? null : _getLimit(entry.item);
     // What is known of the title is nearly always still true, so both questions go out together.
     if (limits != null) {
@@ -991,7 +1016,7 @@ class QueuePlayer {
         tracks: _findTracks(item, picked: tracks, previous: previous),
         maxBitrate: limit?.chosen,
         measuredBitrate: limit?.measured,
-        findLimit: limits == null ? () => _getLimit(item) : null,
+        findLimit: limits == null || place != _connection.place ? () => _getLimit(item) : null,
         entryId: entry.id,
       );
     } on Exception catch (error, stack) {
