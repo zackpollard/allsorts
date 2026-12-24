@@ -31,7 +31,8 @@ THIS_PC = "127.0.0.1"
 
 PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
 POLL_SECONDS = 20
-ANSWER_SECONDS = 25
+# The app gives up on coming to rest after twenty seconds of its own count, and a busy device counts slowly.
+ANSWER_SECONDS = 40
 KEY_PAUSE = 0.12
 
 
