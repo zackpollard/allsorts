@@ -299,19 +299,37 @@ void main() {
     expect(device.page, isNull);
   });
 
-  test('ends as a command too, when somebody presses Ctrl-C', () async {
-    final command = await Process.start(Platform.resolvedExecutable, [
-      ...['../../tool/device/cast_try.dart', _address.address, '${scratch.path}/found', scratch.path],
-      ...['--only', 'films', '--port', '${device.port}'],
-    ]);
-    addTearDown(() => command.kill(ProcessSignal.sigkill));
-    onceItMoves((_) => command.kill(ProcessSignal.sigint));
+  group('as a command', () {
+    Future<Process> start() async {
+      final command = await Process.start(Platform.resolvedExecutable, [
+        ...['../../tool/device/cast_try.dart', _address.address, '${scratch.path}/found', scratch.path],
+        ...['--only', 'films', '--port', '${device.port}'],
+      ]);
+      addTearDown(() => command.kill(ProcessSignal.sigkill));
+      return command;
+    }
 
-    expect(await command.exitCode, 1);
+    test('ends when somebody presses Ctrl-C', () async {
+      final command = await start();
+      onceItMoves((_) => command.kill(ProcessSignal.sigint));
 
-    expect(readTable(), contains('**Stopped before its end.** Told to'));
-    expect(device.page, isNull);
-    expect(server.tokens, isEmpty);
+      expect(await command.exitCode, 1);
+
+      expect(readTable(), contains('**Stopped before its end.** Told to'));
+      expect(device.page, isNull);
+      expect(server.tokens, isEmpty);
+    });
+
+    test('ends when it cannot write anything down', () async {
+      File('${scratch.path}/found').writeAsStringSync('not a folder');
+      final command = await start();
+      final trouble = command.stderr.transform(utf8.decoder).join();
+
+      expect(await command.exitCode.timeout(const Duration(seconds: 40)), 1);
+
+      expect(await trouble, contains('${scratch.path}/found'));
+      expect(device.asked, isEmpty);
+    });
   });
 
   group('somebody uses the device', () {

@@ -81,16 +81,23 @@ Future<void> main(List<String> arguments) async {
     exit(2);
   }
 
+  void report(Object error, StackTrace trace) => stderr.writeln('$error\n$trace');
   final isDone = Completer<bool>();
   runZonedGuarded(
     () async {
       for (final signal in [ProcessSignal.sigint, ProcessSignal.sigterm]) {
         signal.watch().listen((_) => walk.stop('Told to'));
       }
-      isDone.complete(await walk.run());
+      try {
+        isDone.complete(await walk.run());
+      } catch (error, trace) {
+        // It writes down whatever goes wrong, so it cannot write. Nothing else would end this program.
+        report(error, trace);
+        isDone.complete(false);
+      }
     },
     (error, trace) {
-      stderr.writeln('$error\n$trace');
+      report(error, trace);
       walk.stop('$error');
     },
   );
