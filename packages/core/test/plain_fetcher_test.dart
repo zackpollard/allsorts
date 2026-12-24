@@ -401,6 +401,31 @@ void main() {
       expect(reports.where((report) => report.name == 'other').map((report) => report.phase), [FetchPhase.running]);
     });
 
+    test('are thrown away also when they were just about to be done', () async {
+      final held = Completer<void>();
+      folder.hold = held.future;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      expect(folder.log, contains('rename film.1000.part'));
+      await want(sut, []);
+      held.complete();
+      await pumpEventQueue();
+      expect(folder.files, isEmpty);
+      expect(reports.map((report) => report.phase), isNot(contains(FetchPhase.done)));
+    });
+
+    test('are not taken for the next one of that name then', () async {
+      final held = Completer<void>();
+      folder.hold = held.future;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      source.files['/film'] = bytesOf(1200);
+      await want(sut, [order('film', size: 1200)]);
+      held.complete();
+      await pumpEventQueue();
+      expect(folder.files, {'film': bytesOf(1200)});
+    });
+
     test('go on when others are added', () async {
       final held = Completer<void>();
       source

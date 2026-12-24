@@ -140,7 +140,10 @@ class PlainFetcher implements Fetcher {
       final other => partOf(other.order) != partOf(file.order),
     };
     if (isOver) {
-      await _folder.delete(partOf(file.order)).onError<Exception>((error, _) => _logger.debug('Left behind: $error'));
+      // It may have been whole at the very moment it was stopped.
+      for (final left in [partOf(file.order), if (file.isStopped) name]) {
+        await _folder.delete(left).onError<Exception>((error, _) => _logger.debug('Left behind: $error'));
+      }
     }
     _startNext();
   }
