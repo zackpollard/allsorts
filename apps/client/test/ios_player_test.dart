@@ -38,6 +38,20 @@ void main() {
     expect(answered, asked);
   });
 
+  test('names the next song as it will be opened, and takes that back', () async {
+    final address = Uri.parse('http://server/Audio/s2/stream.flac?static=true');
+
+    sut
+      ..expect((uri: address, volume: 0.5))
+      ..expect(null);
+
+    expect(calls.map((call) => call.method), ['expect', 'expect']);
+    expect(calls.map((call) => call.arguments), [
+      {'uri': '$address', 'volume': 0.5},
+      {'uri': null, 'volume': null},
+    ]);
+  });
+
   test('leaves it to iOS where the picture lies, and says what shape it has', () async {
     final session = await sut.open(
       Uri.parse('http://server/a.mp4'),

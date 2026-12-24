@@ -1,15 +1,18 @@
+import 'package:core/core.dart' show NextSong;
+
 import '../shared/system_player.dart';
 
 /// Apple's player, AVPlayer, reached through `Videos.swift`.
 class IosPlayer extends SystemPlayer {
   IosPlayer(super.logger) : super(name: 'AVPlayer');
 
-  /// The screen stays as it is for every video.
+  /// The screen stays as it is for every video, but a song that nobody opens has to go.
   @override
-  void rest() {}
+  void rest() => SystemPlayer.channel.invokeMethod<void>('rest').ignore();
 
   @override
-  void expect(NextSong? next) {}
+  void expect(NextSong? next) =>
+      SystemPlayer.channel.invokeMethod<void>('expect', {'uri': next?.uri.toString(), 'volume': next?.volume}).ignore();
 
   /// `PictureView.swift` finds the place for it, so that the picture turns together with the device.
   @override

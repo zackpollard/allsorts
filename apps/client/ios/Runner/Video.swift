@@ -23,6 +23,13 @@ struct Wish {
   var isFile: Bool { address.pathExtension != "m3u8" }
 }
 
+/// A song that began by itself at the very end of the last one, with the player that both share.
+struct Successor {
+  let address: URL
+  let item: AVPlayerItem
+  let player: AVPlayer
+}
+
 /// Plays one video with AVPlayer. All of it is for the main thread, as the system wants it.
 final class Video {
   /// What waits for the player gets nil once it is there.
@@ -33,8 +40,11 @@ final class Video {
 
   private let wish: Wish
   private let tell: (String, [String: Any]) -> Void
-  private let player = AVPlayer()
+  private let player: AVPlayer
   private let item: AVPlayerItem
+  /// Whether it began before anyone opened it.
+  private let isUnderWay: Bool
+  private var next: (address: URL, item: AVPlayerItem, volume: Float)?
   private var observations: [NSKeyValueObservation] = []
   private var observers: [NSObjectProtocol] = []
   private var clock: Timer?
@@ -49,13 +59,13 @@ final class Video {
   private var hasMoved = false
   private var speed: Float = 1
 
-  init(_ wish: Wish, tell: @escaping (String, [String: Any]) -> Void) {
+  init(_ wish: Wish, after predecessor: Successor?, tell: @escaping (String, [String: Any]) -> Void) {
     self.wish = wish
     self.tell = tell
-    let asset = AVURLAsset(url: wish.address, options: Self.sign(as: wish.agent))
-    item = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [])
-    // Keeps the pitch at any speed, and is made for words.
-    item.audioTimePitchAlgorithm = .timeDomain
+    isUnderWay = predecessor != nil
+    player = predecessor?.player ?? (wish.hasPicture ? AVPlayer() : AVQueuePlayer())
+    player.actionAtItemEnd = .pause
+    item = predecessor?.item ?? Self.makeItem(wish.address, agent: wish.agent)
     layer = wish.hasPicture ? AVPlayerLayer(player: player) : nil
     pictureWatch = Watch(frameRate: wish.frameRate)
     // The app has a say in all of this itself: which sound it is, when the screen stays on, and what lies over the picture,
@@ -67,6 +77,14 @@ final class Video {
       // It would be heard in the room where the Mac is. This is the one place that decides so.
       player.isMuted = true
     #endif
+  }
+
+  private static func makeItem(_ address: URL, agent: String) -> AVPlayerItem {
+    let asset = AVURLAsset(url: address, options: sign(as: agent))
+    let item = AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [])
+    // Keeps the pitch at any speed, and is made for words.
+    item.audioTimePitchAlgorithm = .timeDomain
+    return item
   }
 
   /// The server goes by this name to tell who fetches a video from who asks for its list, and makes it twice for two.
@@ -85,7 +103,21 @@ final class Video {
     if wish.isGrowing || milliseconds > 0 {
       item.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
     }
-    player.replaceCurrentItem(with: item)
+    isUnderWay ? settle() : player.replaceCurrentItem(with: item)
+  }
+
+  /// Has a song begin by itself at the very end of this one. Nil takes that back.
+  func expect(_ address: URL?, volume: Float) {
+    guard let queue = player as? AVQueuePlayer else { return }
+
+    if let next {
+      queue.remove(next.item)
+    }
+    next = address.map { ($0, Self.makeItem($0, agent: wish.agent), volume) }
+    if let next {
+      queue.insert(next.item, after: item)
+    }
+    queue.actionAtItemEnd = next == nil ? .pause : .advance
   }
 
   private func observe() {
@@ -190,16 +222,23 @@ final class Video {
     ]
   }
 
-  func close() {
+  /// What goes on by itself.
+  func close() -> Successor? {
     clock?.invalidate()
     observations.removeAll()
     observers.forEach(NotificationCenter.default.removeObserver)
     observers.removeAll()
+    takeWaiting().forEach { $0(Failure("Closed")) }
+    if isEndTold, let next {
+      return Successor(address: next.address, item: next.item, player: player)
+    }
+
     item.cancelPendingSeeks()
     item.asset.cancelLoading()
+    (player as? AVQueuePlayer)?.removeAllItems()
     player.replaceCurrentItem(with: nil)
     layer?.player = nil
-    takeWaiting().forEach { $0(Failure("Closed")) }
+    return nil
   }
 
   private func takeJumps() -> [Answer] {
@@ -296,6 +335,9 @@ final class Video {
   private func tellEnd() {
     if isWanted, !isEndTold {
       isEndTold = true
+      if let next {
+        player.volume = next.volume
+      }
       tell("ended", [:])
     }
   }

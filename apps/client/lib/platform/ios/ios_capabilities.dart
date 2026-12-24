@@ -13,6 +13,7 @@ const publishedCapabilities = PlaybackCapabilities(
   audioContainers: _songs,
   canSeekGrowing: true,
   opensPieceLists: true,
+  isGapless: true,
   speeds: _speeds,
   pictureShapes: PictureShape.values,
 );
@@ -155,6 +156,7 @@ PlaybackCapabilities readCapabilities(Map<String, List<Object?>> facts) {
     audioContainers: _songs,
     canSeekGrowing: true,
     opensPieceLists: true,
+    isGapless: true,
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: screen,

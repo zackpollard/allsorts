@@ -42,11 +42,17 @@ Future<void> _try() async {
     setUp(() async => server = await VideoServer.start(videos));
     tearDown(() => server.close());
 
-    Future<PlayerSession> open(String name, {bool isGrowing = false, bool hasSound = false, Duration? start}) async {
+    Future<PlayerSession> open(
+      String name, {
+      bool isGrowing = false,
+      bool hasPicture = true,
+      bool hasSound = false,
+      Duration? start,
+    }) async {
       final session = await sut.open(
         server.find(name),
         isGrowing: isGrowing,
-        picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false),
+        picture: hasPicture ? (aspectRatio: null, frameRate: null, mayScreenFollow: false) : null,
         hasSound: hasSound,
       );
       addTearDown(session.close);
@@ -97,6 +103,36 @@ Future<void> _try() async {
 
       expect(await session.getPosition(), greaterThan(const Duration(seconds: 4)));
       expect(events, isEmpty);
+    });
+
+    test('goes over into the next song without a gap, however long the app takes to open it', () async {
+      final song = await open('song.flac', hasPicture: false);
+      sut.expect((uri: server.find('song.flac'), volume: 1));
+      await song.play();
+
+      await song.events.first;
+      final since = Stopwatch()..start();
+      await song.close();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final next = await open('song.flac', hasPicture: false);
+      await next.play();
+      final gap = since.elapsed - await next.getPosition();
+
+      expect(gap.inMilliseconds, inInclusiveRange(-100, 100));
+    });
+
+    test('plays a song anew that was over before the app opened it', () async {
+      final song = await open('song.flac', hasPicture: false);
+      sut.expect((uri: server.find('song.flac'), volume: 1));
+      await song.play();
+      await song.events.first;
+      await song.close();
+      await Future<void>.delayed(const Duration(milliseconds: 3500));
+
+      final next = await open('song.flac', hasPicture: false);
+      await next.play();
+
+      await expectLater(next.events.first.timeout(const Duration(seconds: 6)), completion(isA<PlayerEnded>()));
     });
 
     test('shows a picture as soon as it is ready, and none once it is closed', () async {

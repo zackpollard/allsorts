@@ -1521,10 +1521,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
 - The picture turns together with the device, and keeps its shape.
 - A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
+- One song of an album goes over into the next without a gap, unless the server has to convert it.
 - What plays next begins without the pages of the app ever standing still, also when the server does not answer.
 - A video whose length nobody knows, such as one that a browser recorded, plays from its beginning.
 
-**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Play a video that `ffmpeg -i <film> -live 1 -f webm pipe:1 > <file>` made.
+**Check:** `tool/test_ios_player.sh` passes. Play a film from the start and from the middle, turn the device, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Play a video that `ffmpeg -i <film> -live 1 -f webm pipe:1 > <file>` made. Play an album whose songs run into each other.
 
 ### IOS-11: what the device can play
 
