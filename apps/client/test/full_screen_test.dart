@@ -179,15 +179,17 @@ void main() {
         await ctx.settle();
       }
 
-      testWidgets('comes back as a window after the video that began it', (tester) async {
+      testWidgets('comes back as a window with the video that began it', (tester) async {
         final ctx = await start(tester);
         await ctx.play(newFilm(1));
         await say(isOn: true);
 
         await close(ctx);
-        await ctx.session.player.stop();
+        expect(wishes, [false]);
+        ctx.platform.setWindow(isThere: true);
         await ctx.settle();
 
+        expect(find.byType(PlayerScreen), findsOneWidget);
         expect(wishes, [false]);
         expect(screen.isOn.value, isFalse);
         await ctx.finish();

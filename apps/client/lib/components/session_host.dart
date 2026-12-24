@@ -57,6 +57,9 @@ class _SessionHostState extends State<SessionHost> {
         output.listen((hasOne) => hasOne ? null : _services.toasts.show(newSilenceToast())),
       if (_platform.fullScreen case final FullScreen screen)
         screen.isOn.listen((isOn) => _isFilled = isOn && _video != null),
+      // The video waits behind a closed window, which comes back as large as it was before it.
+      if (_platform.hasWindow case final Observable<bool> window)
+        window.listen((hasOne) => hasOne ? null : _endFullScreen()),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
       _music.notices.listen(_onNotice).cancel,
