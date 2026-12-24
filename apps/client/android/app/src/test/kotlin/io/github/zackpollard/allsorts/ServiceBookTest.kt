@@ -4,13 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ServiceBookTest {
+    private val service = 0
     private val asked = mutableListOf<String>()
     private val told = mutableListOf<List<ServiceNotice>>()
 
     /** What is to happen, and when. */
     private val plans = mutableListOf<Pair<Long, () -> Unit>>()
     private var now = 0L
-    private val sut = ServiceBook(asked::add, { delay, work -> plans += now + delay to work }, { told += it.toList() })
+    private val sut = ServiceBook<Int>({ name, _ -> asked += name }, { delay, work -> plans += now + delay to work }, { told += it.toList() })
 
     private fun newNotice(port: Int, address: String = "192.168.1.20") = ServiceNotice(listOf(address), port, mapOf("id" to "$port"))
 
@@ -27,8 +28,8 @@ class ServiceBookTest {
 
     @Test
     fun `asks about one after the other, and tells what it knows so far`() {
-        sut.find("one")
-        sut.find("two")
+        sut.find("one", service)
+        sut.find("two", service)
         assertEquals(listOf("one"), asked)
 
         sut.answer("one", newNotice(1))
@@ -41,7 +42,7 @@ class ServiceBookTest {
     @Test
     fun `says what it knows also when nothing is new, for whoever has just begun to look`() {
         sut.report()
-        sut.find("one")
+        sut.find("one", service)
         sut.answer("one", newNotice(1))
         sut.report()
 
@@ -50,7 +51,7 @@ class ServiceBookTest {
 
     @Test
     fun `notices another address by itself, and is quiet when nothing is new`() {
-        sut.find("one")
+        sut.find("one", service)
         sut.answer("one", newNotice(1))
 
         pass(10)
@@ -64,7 +65,7 @@ class ServiceBookTest {
 
     @Test
     fun `forgets who is gone, and whatever is said about it afterwards`() {
-        sut.find("one")
+        sut.find("one", service)
         sut.answer("one", newNotice(1))
         pass(10)
 
@@ -78,8 +79,8 @@ class ServiceBookTest {
 
     @Test
     fun `does not ask about one that has gone before its turn`() {
-        sut.find("one")
-        sut.find("two")
+        sut.find("one", service)
+        sut.find("two", service)
         sut.lose("two")
         sut.answer("one", newNotice(1))
 
@@ -88,7 +89,7 @@ class ServiceBookTest {
 
     @Test
     fun `says nothing when somebody goes of whom it knew nothing`() {
-        sut.find("one")
+        sut.find("one", service)
         sut.lose("one")
         sut.lose("two")
 
@@ -97,8 +98,8 @@ class ServiceBookTest {
 
     @Test
     fun `goes on with the next one when nobody answers`() {
-        sut.find("silent")
-        sut.find("two")
+        sut.find("silent", service)
+        sut.find("two", service)
         pass(1)
         assertEquals(listOf("silent"), asked)
 
@@ -109,7 +110,7 @@ class ServiceBookTest {
 
     @Test
     fun `forgets who does not answer any more, but not at once, and does not ask again`() {
-        sut.find("one")
+        sut.find("one", service)
         sut.answer("one", newNotice(1))
         pass(19)
         assertEquals(listOf(listOf(newNotice(1))), told)
@@ -123,7 +124,7 @@ class ServiceBookTest {
 
     @Test
     fun `an answer that comes late still counts, and the service is asked about again`() {
-        sut.find("one")
+        sut.find("one", service)
         pass(5)
 
         sut.answer("one", newNotice(1))
@@ -135,9 +136,9 @@ class ServiceBookTest {
 
     @Test
     fun `a late answer does not close the question about another one`() {
-        sut.find("silent")
-        sut.find("two")
-        sut.find("three")
+        sut.find("silent", service)
+        sut.find("two", service)
+        sut.find("three", service)
         pass(2)
 
         sut.answer("silent", newNotice(1))
@@ -147,11 +148,11 @@ class ServiceBookTest {
 
     @Test
     fun `has the whole time for each question`() {
-        sut.find("one")
-        sut.find("two")
+        sut.find("one", service)
+        sut.find("two", service)
         pass(1)
         sut.answer("one", newNotice(1))
-        sut.find("three")
+        sut.find("three", service)
 
         pass(1)
         assertEquals(listOf("one", "two"), asked)
@@ -162,15 +163,37 @@ class ServiceBookTest {
 
     @Test
     fun `listens to no more than a home can have`() {
-        repeat(300) { sut.find("made up $it") }
+        repeat(300) { sut.find("made up $it", service) }
         pass(3_600)
 
         assertEquals(200, asked.size)
     }
 
     @Test
+    fun `takes in anew who is there already, however many there are`() {
+        repeat(200) { sut.find("$it", service) }
+        repeat(200) { sut.answer(asked.last(), newNotice(it)) }
+
+        sut.find("7", service)
+
+        assertEquals("7", asked.last())
+    }
+
+    @Test
+    fun `asks about the service as it was found last`() {
+        val services = mutableListOf<Int>()
+        val sut = ServiceBook<Int>({ _, service -> services += service }, { _, _ -> }, {})
+
+        sut.find("one", 1)
+        sut.find("one", 2)
+        sut.answer("one", newNotice(1))
+
+        assertEquals(listOf(1, 2), services)
+    }
+
+    @Test
     fun `asks again when Android does not know, and forgets who stays unknown`() {
-        sut.find("one")
+        sut.find("one", service)
         sut.answer("one", null)
         pass(10)
         sut.answer("one", newNotice(1))
@@ -186,10 +209,10 @@ class ServiceBookTest {
 
     @Test
     fun `asks anew about one that has come back, though the old question is still open`() {
-        sut.find("one")
+        sut.find("one", service)
         pass(2)
         sut.lose("one")
-        sut.find("one")
+        sut.find("one", service)
         sut.answer("one", newNotice(1))
 
         assertEquals(listOf("one", "one"), asked)

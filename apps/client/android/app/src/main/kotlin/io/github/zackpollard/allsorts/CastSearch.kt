@@ -69,7 +69,6 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
     NsdManager.DiscoveryListener {
     private val main = Handler(Looper.getMainLooper())
     private val lock = services.newLock()
-    private val found = HashMap<String, NsdServiceInfo>()
     private val questions = HashSet<Question>()
     private val book = ServiceBook(::ask, ::later, tell)
     private var isOver = false
@@ -99,26 +98,18 @@ private class Look(private val services: Services, tell: (Collection<ServiceNoti
         later(RETRY_MS, ::begin)
     }
 
-    override fun onServiceFound(service: NsdServiceInfo) = onMain {
-        val name = nameOf(service)
-        found[name] = service
-        book.find(name)
-    }
+    override fun onServiceFound(service: NsdServiceInfo) = onMain { book.find(nameOf(service), service) }
 
-    override fun onServiceLost(service: NsdServiceInfo) = onMain {
-        val name = nameOf(service)
-        found -= name
-        book.lose(name)
-    }
+    override fun onServiceLost(service: NsdServiceInfo) = onMain { book.lose(nameOf(service)) }
 
     override fun onDiscoveryStopped(type: String) = Unit
 
     override fun onStopDiscoveryFailed(type: String, code: Int) = Unit
 
-    private fun ask(name: String) {
+    private fun ask(name: String, service: NsdServiceInfo) {
         val question = Question(name, services.takeAsker())
         questions += question
-        quietly { question.ask(found.getValue(name)) }
+        quietly { question.ask(service) }
     }
 
     private fun onMain(work: () -> Unit) = later(0, work)

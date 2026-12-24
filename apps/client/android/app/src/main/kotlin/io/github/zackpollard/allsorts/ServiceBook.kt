@@ -16,12 +16,12 @@ data class ServiceNotice(val addresses: List<String>, val port: Int, val texts: 
  * Asks about each service that was found, one after the other, and [tell]s what is known about all of them whenever that
  * changes.
  */
-class ServiceBook(
-    private val ask: (name: String) -> Unit,
+class ServiceBook<S>(
+    private val ask: (name: String, service: S) -> Unit,
     private val later: (delay: Long, work: () -> Unit) -> Unit,
     private val tell: (Collection<ServiceNotice>) -> Unit,
 ) {
-    private val there = LinkedHashSet<String>()
+    private val there = LinkedHashMap<String, S>()
     private val notices = LinkedHashMap<String, ServiceNotice>()
     private val waiting = LinkedHashSet<String>()
 
@@ -39,12 +39,12 @@ class ServiceBook(
 
     fun report() = tell(notices.values)
 
-    fun find(name: String) {
-        if (there.size == MOST_SERVICES) {
+    fun find(name: String, service: S) {
+        if (there.size == MOST_SERVICES && name !in there) {
             return
         }
 
-        there += name
+        there[name] = service
         waiting += name
         askNext()
     }
@@ -79,7 +79,7 @@ class ServiceBook(
         if (notices.keys.removeAll(silent)) {
             report()
         }
-        waiting += there - open
+        waiting += there.keys - open
         askNext()
         later(RENEW_MS, ::renew)
     }
@@ -101,6 +101,6 @@ class ServiceBook(
                 askNext()
             }
         }
-        ask(name)
+        ask(name, there.getValue(name))
     }
 }
