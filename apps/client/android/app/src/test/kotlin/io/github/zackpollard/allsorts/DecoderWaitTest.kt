@@ -12,17 +12,17 @@ class DecoderWaitTest {
     fun `a decoder that the last video still has is asked for twice more`() {
         chip.onReleased(newDecoder(), 10_000)
 
-        assertEquals("a second after it was closed", 1_000L, sut.findNext(11_000))
-        assertEquals(3_000L, sut.findNext(13_000))
-        assertNull("nobody has it any more", sut.findNext(17_000))
+        assertEquals("longer than Android takes to free one that failed", 4_000L, sut.findNext(12_000))
+        assertEquals("longer than any that is known to be too short", 6_000L, sut.findNext(17_000))
+        assertNull("nobody has it any more", sut.findNext(24_000))
     }
 
     @Test
     fun `the second time comes also when the first try took long to fail`() {
         chip.onReleased(newDecoder(), 10_000)
 
-        assertEquals(1_000L, sut.findNext(15_000))
-        assertEquals(3_000L, sut.findNext(18_000))
+        assertEquals(4_000L, sut.findNext(18_000))
+        assertEquals(6_000L, sut.findNext(28_000))
     }
 
     @Test
@@ -31,7 +31,7 @@ class DecoderWaitTest {
 
         chip.onReleased(newDecoder(), 10_000)
 
-        assertNull(sut.findNext(15_001))
+        assertNull(sut.findNext(18_001))
     }
 
     @Test
@@ -39,7 +39,7 @@ class DecoderWaitTest {
         chip.onReleased(newDecoder(), 0)
         chip.onReleased(newDecoder(), 5_500)
 
-        assertEquals(1_000L, sut.findNext(6_500))
+        assertEquals(4_000L, sut.findNext(9_000))
     }
 
     @Test

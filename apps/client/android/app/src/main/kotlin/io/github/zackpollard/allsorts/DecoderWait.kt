@@ -4,11 +4,17 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 
-/** A chip can need some seconds to let go of a video that is closed. One from Realtek takes three. */
-private const val LETTING_GO_MS = 5_000L
+/**
+ * How long a chip can need to let go of a video. One from Realtek still refused after 6.4 seconds, and was ready after 8.4:
+ * https://github.com/jellyfin/jellyfin-androidtv/issues/5908
+ */
+private const val LETTING_GO_MS = 8_000L
 
-/** How long to wait before each further try. */
-private val WAITS_MS = listOf(1_000L, 3_000L)
+/**
+ * How long to wait before each further try. There a decoder that has failed is held as well, until Android takes it away
+ * after 3 seconds. So whoever tries earlier only makes that begin again.
+ */
+private val WAITS_MS = listOf(4_000L, 6_000L)
 
 /** What decodes the pictures of one video after the other. */
 class Chip {

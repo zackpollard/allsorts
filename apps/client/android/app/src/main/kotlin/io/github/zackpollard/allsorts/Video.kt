@@ -100,7 +100,7 @@ interface Answer {
 @OptIn(UnstableApi::class)
 class Video(
     private val context: Context,
-    looper: Looper,
+    private val looper: Looper,
     private val wish: Wish,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
@@ -110,9 +110,9 @@ class Video(
 ) : Player.Listener, AnalyticsListener {
     private val clock = Handler(looper)
     private val choice = DecoderChoice(blind)
-    private val renderers = Renderers(context, choice)
-    private val trackChoice = TrackChoice(context)
-    private val player = newPlayer(looper)
+    private lateinit var renderers: Renderers
+    private lateinit var trackChoice: TrackChoice
+    private var player = newPlayer()
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
     private val decoderWait = DecoderWait(chip)
@@ -129,6 +129,7 @@ class Video(
 
     private val isList = wish.uri.path.orEmpty().endsWith(".m3u8")
     private var preparing: Answer? = null
+    private var startMs = 0L
     private val jumps = mutableListOf<Answer>()
     private var surface: Surface? = null
     private var hasShown = false
@@ -146,7 +147,9 @@ class Video(
             settle()
         }
 
-    private fun newPlayer(looper: Looper): ExoPlayer {
+    private fun newPlayer(): ExoPlayer {
+        renderers = Renderers(context, choice)
+        trackChoice = TrackChoice(context)
         val memory = context.getSystemService(ActivityManager::class.java)
         val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem
         val load = DefaultLoadControl.Builder()
@@ -216,9 +219,10 @@ class Video(
             )
     }
 
-    fun prepare(startMs: Long, answer: Answer) {
+    fun prepare(fromMs: Long, answer: Answer) {
         preparing = answer
-        player.setMediaSource(newSource(), if (isList) maxOf(startMs, LIST_BEGINNING_MS) else startMs)
+        startMs = if (isList) maxOf(fromMs, LIST_BEGINNING_MS) else fromMs
+        player.setMediaSource(newSource(), startMs)
         player.prepare()
         clock.post(look)
     }
@@ -337,9 +341,16 @@ class Video(
 
     fun close() {
         clock.removeCallbacksAndMessages(null)
+        release()
+        takeWaiting().forEach { it.fail("Closed") }
+    }
+
+    private fun release() {
+        // It would say so when the decoder does not go in time, and that is no failure of the video.
+        player.removeListener(this)
+        player.removeAnalyticsListener(this)
         player.release()
         chip.onReleased(renderers.pictureDecoder, SystemClock.elapsedRealtime())
-        takeWaiting().forEach { it.fail("Closed") }
     }
 
     private fun takeWaiting() = (listOfNotNull(preparing) + jumps).also {
@@ -460,6 +471,11 @@ class Video(
             )
         }
 
+        // Where this was reported, a player that had failed once never played again.
+        release()
+        player = newPlayer()
+        player.setVideoSurface(surface)
+        player.setMediaSource(newSource(), startMs)
         clock.postDelayed({ player.prepare() }, wait)
     }
 
