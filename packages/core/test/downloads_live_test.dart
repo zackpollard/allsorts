@@ -1,0 +1,337 @@
+@Tags(['live'])
+@Timeout(Duration(minutes: 5))
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fakes.dart';
+import 'io_downloads.dart';
+import 'live.dart';
+import 'playback_test.dart' show FakePlayer;
+
+/// Carries questions to the server for as long as it is not away.
+class _Line implements ApiTransport {
+  _Line(this._transport);
+
+  final ApiTransport _transport;
+  bool isAway = false;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) =>
+      isAway ? Future.error(const ServerUnreachable('away', wasHeard: false)) : _transport.send(request);
+}
+
+/// Takes titles along from a real server, watches them, and tells it later. What it marked there is put back.
+void main() => withServer('downloads', (find) {
+  const capabilities = PlaybackCapabilities(
+    containers: ['mkv', 'mp4'],
+    video: [
+      VideoSupport(codec: 'h264', maxBitDepth: 10),
+      VideoSupport(codec: 'hevc', maxBitDepth: 10),
+    ],
+    audioContainers: ['mp3', 'flac', 'm4a', 'ogg'],
+    audioCodecs: ['aac', 'ac3', 'eac3', 'mp3', 'flac', 'opus', 'vorbis'],
+    segmentFormat: SegmentFormat.ts,
+    segmentVideoCodecs: ['h264'],
+    segmentAudioCodecs: ['aac'],
+  );
+  late Directory root;
+  late IoSource source;
+  late _Line line;
+  late MemoryStore store;
+  late AccountStore accounts;
+  late Downloads downloads;
+  late Account account;
+
+  JellyfinClient newClient(ServerRoute route, {String? token}) =>
+      JellyfinClient(route: route, identity: find().client.identity, transport: line, token: token);
+
+  Downloads newDownloads() {
+    final folder = IoFolder(root);
+    return Downloads(
+      accounts: accounts,
+      newClient: newClient,
+      folder: folder,
+      fetcher: PlainFetcher(folder: folder, source: source, logger: find().logger, now: DateTime.now),
+      store: store,
+      findCapabilities: () => capabilities,
+      device: DevicePreferences(MemoryStore()),
+      logger: find().logger,
+      now: DateTime.now,
+    );
+  }
+
+  setUp(() async {
+    final LiveContext(:client, :user) = find();
+    root = await Directory('.dart_tool/live-downloads').create(recursive: true);
+    await for (final left in root.list()) {
+      await left.delete(recursive: true);
+    }
+    source = IoSource();
+    line = _Line(client.transport);
+    store = MemoryStore();
+    accounts = AccountStore(store);
+    account = Account(
+      serverId: user.serverId!,
+      serverName: 'Home',
+      userId: user.id!,
+      userName: 'Someone',
+      token: client.token,
+    );
+    await accounts.signIn(account, address: client.baseUrl);
+    downloads = newDownloads();
+    await downloads.open();
+  });
+  tearDown(() async {
+    source.close();
+    await root.delete(recursive: true);
+  });
+
+  Future<List<BaseItemDto>> list(BaseItemKind kind, {String? parentId}) async => (await find().client.library.getItems(
+    recursive: true,
+    includeItemTypes: [kind],
+    parentId: parentId,
+    limit: 50,
+  )).items;
+
+  Future<void> untilHere(DownloadWish Function() find, {FetchPhase phase = FetchPhase.done}) async {
+    for (var tries = 0; downloads.of(account).sumUp(find()).phase != phase; tries++) {
+      expect(tries, lessThan(1200), reason: '${downloads.of(account).sumUp(find())}');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Runs [body], and leaves the server knowing of [ids] what it did before.
+  Future<void> keepingMarks(Iterable<String> ids, Future<void> Function() body) async {
+    final LiveContext(:client) = find();
+    final before = {for (final id in ids) id: await client.userData.getItemUserData(itemId: id)};
+    try {
+      await body();
+    } finally {
+      for (final MapEntry(key: id, value: marks) in before.entries) {
+        await client.userData.markUnplayedItem(itemId: id);
+        await client.userData.updateItemUserData(
+          itemId: id,
+          body: UpdateUserItemDataDto.of(
+            playbackPositionTicks: marks.playbackPositionTicks ?? 0,
+            playCount: marks.playCount ?? 0,
+            played: marks.played ?? false,
+            isFavorite: marks.isFavorite ?? false,
+            lastPlayedDate: marks.lastPlayedDate,
+          ),
+        );
+      }
+    }
+  }
+
+  QueuePlayer newPlayer(HereClient client, PersonDownloads here, FakePlayer device) {
+    final LiveContext(:logger) = find();
+    final queue = PlayQueue();
+    final preferences = DevicePreferences(MemoryStore());
+    return QueuePlayer(
+      queue: queue,
+      library: Library(client: client, logger: logger),
+      extras: VideoExtras(client: client, logger: logger),
+      profile: Profile(client: client, logger: logger),
+      connection: Connection(client: client, device: preferences, logger: logger),
+      device: preferences,
+      person: PersonPreferences(MemoryStore(), 'p'),
+      logger: logger,
+      playback: Playback(
+        client: client,
+        player: device,
+        planner: PlaybackPlanner(client: client, findCapabilities: () => capabilities, here: here),
+        reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
+        files: HereFiles(files: FakeFiles(const {}), here: here, downloads: downloads),
+        logger: logger,
+      ),
+    );
+  }
+
+  test('a film comes in two goes, plays from its file without the server, and is told of later', () async {
+    final films = await list(BaseItemKind.movie);
+    if (films.isEmpty) {
+      return markTestSkipped('No films on this server');
+    }
+
+    final LiveContext(:client) = find();
+    final film = films.reduce((a, b) => b.runTimeTicks! > a.runTimeTicks! ? b : a);
+    final isLong = film.runTimeTicks!.ticks >= shortestWithPlace;
+    final offer = await downloads.of(account).look(film, DownloadKind.title);
+    final file = offer.titles.single.files.single.source;
+    expect(offer.isAllowed, isTrue);
+    expect(offer.size, file.size);
+    expect(offer.titles.single.files.single.canPlay, isTrue);
+
+    final half = file.size! ~/ 2;
+    source.cutAfter = half;
+    await downloads.of(account).add(offer);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    while (source.cutAfter != 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    // The app is ended, and begins again.
+    source
+      ..cutAfter = null
+      ..starts.clear();
+    downloads = newDownloads();
+    final watch = Stopwatch()..start();
+    await downloads.open();
+    printOnFailure('Opened in ${watch.elapsed}');
+    await untilHere(() => downloads.of(account).wishes.single);
+    final start = int.parse(source.starts.singleWhere((entry) => entry.endsWith('/Download')).split(' ').first);
+    expect(start, inInclusiveRange(half - fetchBlockBytes, half + fetchBlockBytes));
+
+    final here = downloads.of(account).findFile(film.id!)!;
+    final kept = File.fromUri(here.uri);
+    expect(await kept.length(), file.size);
+    final whole = await HttpClient().getUrl(client.library.getDownloadUri(itemId: film.id!)).then((request) {
+      request.headers.set(HttpHeaders.authorizationHeader, client.authorization);
+      return request.close();
+    });
+    final own = await kept.open();
+    await for (final block in whole) {
+      expect(await own.read(block.length), block);
+    }
+    await own.close();
+
+    await keepingMarks([film.id!], () async {
+      final sut = HereClient(
+        client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
+        here: downloads.of(account),
+        downloads: downloads,
+        logger: find().logger,
+        now: DateTime.now,
+      );
+      line.isAway = true;
+      expect(await sut.look(), isFalse);
+      final device = FakePlayer();
+      final player = newPlayer(sut, downloads.of(account), device);
+      await player.playAll([film]);
+      expect(device.current.uri, here.uri);
+      final middle = film.runTimeTicks!.ticks ~/ 2;
+      device.current.position = middle;
+      await player.tick();
+      await player.stop();
+      await player.playback.reported;
+      final at = DateTime.now();
+
+      line.isAway = false;
+      await downloads.refresh();
+      final told = await client.userData.getItemUserData(itemId: film.id!);
+      // The server keeps no places in short ones.
+      expect((told.playbackPositionTicks, told.played), (isLong ? middle.inTicks : 0, !isLong));
+      expect(told.lastPlayedDate!.difference(at).abs(), lessThan(const Duration(seconds: 5)));
+
+      // Somebody watches on elsewhere, and that is known here.
+      await client.userData.updateItemUserData(
+        itemId: film.id!,
+        body: UpdateUserItemDataDto.of(playbackPositionTicks: middle.inTicks + 1000, lastPlayedDate: DateTime.now()),
+      );
+      await downloads.refresh();
+      expect(downloads.of(account).find(film.id!)?.userData?.playbackPositionTicks, middle.inTicks + 1000);
+    });
+    await downloads.of(account).removeAll();
+    expect(root.listSync(), isEmpty);
+  });
+
+  test('a season comes with what its pages need, and marks of it are told later', () async {
+    final seasons = await list(BaseItemKind.season);
+    if (seasons.isEmpty) {
+      return markTestSkipped('No series on this server');
+    }
+
+    final LiveContext(:client) = find();
+    final season = seasons.first;
+    await downloads.of(account).add(await downloads.of(account).look(season, DownloadKind.whole));
+    await untilHere(() => downloads.of(account).wishes.single);
+    final person = downloads.of(account);
+    final episodes = person.titles;
+    expect(episodes, isNotEmpty);
+
+    await keepingMarks([for (final episode in episodes) episode.id!], () async {
+      final sut = HereClient(
+        client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
+        here: person,
+        downloads: downloads,
+        logger: find().logger,
+        now: DateTime.now,
+      );
+      line.isAway = true;
+      await sut.look();
+      final library = Library(client: sut, logger: find().logger);
+      expect([for (final item in await library.getSeasons(season.seriesId!)) item.id], [season.id]);
+      final listed = await library.getEpisodes(seriesId: season.seriesId!, seasonId: season.id!);
+      expect([for (final item in listed) item.id], [for (final item in episodes) item.id]);
+      await library.setPlayed(listed.first.id!, isPlayed: true);
+      await library.setFavorite(listed.last.id!, isFavorite: true);
+
+      line.isAway = false;
+      await downloads.refresh();
+      expect((await client.userData.getItemUserData(itemId: listed.first.id!)).played, isTrue);
+      expect((await client.userData.getItemUserData(itemId: listed.last.id!)).isFavorite, isTrue);
+    });
+  });
+
+  test('an album comes as a whole, and its songs play from here', () async {
+    final albums = await list(BaseItemKind.musicAlbum);
+    if (albums.isEmpty) {
+      return markTestSkipped('No music on this server');
+    }
+
+    final album = albums.first;
+    final offer = await downloads.of(account).look(album, DownloadKind.whole);
+    await downloads.of(account).add(offer);
+    await untilHere(() => downloads.of(account).wishes.single);
+    final person = downloads.of(account);
+    final songs = await person.getSongs(album.id!);
+    expect(songs, hasLength(offer.titles.length));
+    expect((await person.getTitles()).single.id, album.id);
+
+    await keepingMarks([for (final song in songs) song.id!], () async {
+      final sut = HereClient(
+        client: newClient(accounts.addressesOf(account.serverId)!, token: account.token),
+        here: person,
+        downloads: downloads,
+        logger: find().logger,
+        now: DateTime.now,
+      );
+      line.isAway = true;
+      await sut.look();
+      final device = FakePlayer();
+      final player = newPlayer(sut, person, device);
+      await player.playAll(songs);
+      expect(device.current.uri.isScheme('file'), isTrue);
+      await player.stop();
+      await player.playback.reported;
+
+      line.isAway = false;
+      await downloads.refresh();
+      final told = await find().client.userData.getItemUserData(itemId: songs.first.id!);
+      expect(told.played, isTrue);
+      expect(told.lastPlayedDate!.difference(DateTime.now()).abs(), lessThan(const Duration(seconds: 10)));
+    });
+  });
+
+  test('a book comes with its file', () async {
+    final books = await list(BaseItemKind.book);
+    if (books.isEmpty) {
+      return markTestSkipped('No books on this server');
+    }
+
+    final person = downloads.of(account);
+    await person.add(await person.look(books.first, DownloadKind.title));
+    await untilHere(() => person.wishes.single);
+    final uri = find().client.library.getFileUri(itemId: books.first.id!);
+    final files = HereFiles(files: FakeFiles(const {}), here: person, downloads: downloads);
+    final file = await RemoteFile.open(files, () => uri, client: find().client);
+    expect(file.length, greaterThan(0));
+  });
+});
