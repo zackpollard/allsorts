@@ -642,3 +642,16 @@ const castLimit = 20;
 
 /// Most that is asked for of a list of names, such as all albums. At 700 bytes each, that is all anyone waits for.
 const longListLimit = 20000;
+
+/// Most entries in one place of a car. Google asks for few, and cars cut longer lists off without a word, as they do
+/// with those of more than 256 KB. So no name may be longer than this either.
+const mediaListLimit = 200;
+const mediaTextLimit = 80;
+
+/// What there is to go on with, by kind, and how many of the songs heard last tell which albums they were from.
+const mediaRecentLimit = 20;
+const mediaBegunLimit = 10;
+const mediaHeardLimit = 100;
+
+/// How often the place in what plays is written down, for the case that the device ends the app.
+const mediaPlaceInterval = Duration(seconds: 30);
