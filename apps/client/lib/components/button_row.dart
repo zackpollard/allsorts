@@ -91,6 +91,10 @@ enum RowKind {
   /// tiles below it, as many as fit, and the rest is under More.
   actions,
 
+  /// What can be done with a video, as tiles below it on every page. All of them are in sight, in two lines where texts
+  /// are large.
+  tiles,
+
   /// Answers to a question, the most likely one first. All are in sight, also where they do not fit into one line. Only
   /// across the room the remote brings along what does not.
   choices,
@@ -381,6 +385,7 @@ class _ButtonRowState extends State<ButtonRow> {
   bool get _hasLines => switch (widget.kind) {
     RowKind.tools => false,
     RowKind.actions => Room.of(context).isNarrow,
+    RowKind.tiles => true,
     RowKind.choices => Room.of(context).isNarrow || Hands.of(context) != null,
   };
 
@@ -405,13 +410,15 @@ class _ButtonRowState extends State<ButtonRow> {
   /// Several lines of them, where one is too short.
   Widget _buildLines() => LayoutBuilder(
     builder: (context, room) {
-      if (!Room.of(context).isNarrow && _findExcess(room.maxWidth) <= 0) {
+      if (widget.kind != RowKind.tiles && !Room.of(context).isNarrow && _findExcess(room.maxWidth) <= 0) {
         return _buildLine();
       }
 
-      final places = _places = widget.kind == RowKind.actions
-          ? _placeActions(room.maxWidth)
-          : _placeChoices(room.maxWidth);
+      final places = _places = switch (widget.kind) {
+        RowKind.tiles => _placeTiles(room.maxWidth),
+        RowKind.actions => _placeActions(room.maxWidth),
+        _ => _placeChoices(room.maxWidth),
+      };
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -442,10 +449,10 @@ class _ButtonRowState extends State<ButtonRow> {
     final shown = others.take(hasMore ? _mostTiles - 1 : _mostTiles).toList();
     final underMore = others.skip(shown.length).toList();
     final tiles = [...shown, ...underMore.take(1)];
-    final hasTiles = ButtonTile.canHold(
+    final hasTiles = _canHoldTiles(
       [for (final index in shown) widget.actions[index]._fewWords, if (hasMore) t('more')],
-      wide: (width - ButtonTile.gap * (tiles.length - 1)) / max(1, tiles.length),
-      around: context,
+      perLine: tiles.length,
+      width: width,
     );
     return _Places(
       [
@@ -457,6 +464,25 @@ class _ButtonRowState extends State<ButtonRow> {
       hasTiles: hasTiles,
     );
   }
+
+  /// As many in a line as can be read there, and no more lines than that takes.
+  _Places _placeTiles(double width) {
+    final count = widget.actions.length;
+    final names = [for (final action in widget.actions) action._fewWords];
+    final perLine = [
+      count,
+      (count / 2).ceil(),
+    ].where((perLine) => _canHoldTiles(names, perLine: perLine, width: width)).firstOrNull;
+    return _Places(_divide(count, perLine: perLine ?? 1), hasTiles: perLine != null);
+  }
+
+  bool _canHoldTiles(List<String> names, {required int perLine, required double width}) =>
+      ButtonTile.canHold(names, wide: (width - ButtonTile.gap * (perLine - 1)) / max(1, perLine), around: context);
+
+  static List<List<int>> _divide(int count, {required int perLine}) => [
+    for (var first = 0; first < count; first += perLine)
+      [for (var index = first; index < min(first + perLine, count); index++) index],
+  ];
 
   /// Beside each other as long as all answers can be read there, and below each other on a page that is high. Any other has
   /// two of them in a line before that, because it has no height to give away.
@@ -474,10 +500,7 @@ class _ButtonRowState extends State<ButtonRow> {
       > 2 when (isLow || !isNarrow) && canHold(2, lines: 2) => 2,
       _ => 1,
     };
-    return _Places([
-      for (var first = 0; first < count; first += perLine)
-        [for (var index = first; index < min(first + perLine, count); index++) index],
-    ]);
+    return _Places(_divide(count, perLine: perLine));
   }
 
   Widget _placed(int index) {
@@ -487,7 +510,7 @@ class _ButtonRowState extends State<ButtonRow> {
     final isMain = widget.kind == RowKind.choices ? index == 0 : action.isMain;
     // Whoever goes over the others with the keys sees one white button and not two.
     final isFocused = _hasFocus ? places.standIn(_index) == index : isMain;
-    final label = isMore ? t('more') : (widget.kind == RowKind.actions ? action._fewWords : action._words);
+    final label = isMore ? t('more') : (widget.kind == RowKind.choices ? action._words : action._fewWords);
     final icon = isMore ? const Icon(AppIcons.more) : action._sign;
     return Pressable(
       key: _keys[index],

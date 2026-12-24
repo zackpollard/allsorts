@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../format.dart';
 import '../../i18n.dart';
@@ -29,6 +30,9 @@ String? badgeOf(Programme programme, GuideSettings settings) => switch (programm
   Programme(isRepeat: true) when settings.isRepeatShown.value => t('rerun'),
   _ => null,
 };
+
+/// `4   Meridian`.
+String describeChannel(BaseItemDto channel) => [?channel.channelNumber, channel.name ?? ''].join('   ');
 
 /// `S2 E5 · The storm`, or as much of it as is known.
 String? episodeOf(Programme programme) {

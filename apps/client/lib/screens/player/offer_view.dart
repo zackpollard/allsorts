@@ -38,7 +38,7 @@ class OfferView extends StatelessWidget {
   Widget _buildOffer() => switch (offer) {
     SkipOffer(:final segment) => ButtonRow(
       focusNode: focusNode,
-      actions: [RowAction(label: _describe(segment.type), icon: AppIcons.next, onSelect: onAccept)],
+      actions: [RowAction(label: describeSkip(segment.type), icon: AppIcons.next, onSelect: onAccept)],
       isOpenEnded: true,
     ),
     NextOffer(:final item, :final secondsLeft) => _Card(
@@ -73,16 +73,16 @@ class OfferView extends StatelessWidget {
       ],
     ),
   };
-
-  static String _describe(MediaSegmentType type) => switch (type) {
-    MediaSegmentType.intro => t('skip_intro'),
-    MediaSegmentType.outro => t('skip_credits'),
-    MediaSegmentType.recap => t('skip_recap'),
-    MediaSegmentType.preview => t('skip_preview'),
-    MediaSegmentType.commercial => t('skip_commercial'),
-    _ => t('skip'),
-  };
 }
+
+String describeSkip(MediaSegmentType type) => switch (type) {
+  MediaSegmentType.intro => t('skip_intro'),
+  MediaSegmentType.outro => t('skip_credits'),
+  MediaSegmentType.recap => t('skip_recap'),
+  MediaSegmentType.preview => t('skip_preview'),
+  MediaSegmentType.commercial => t('skip_commercial'),
+  _ => t('skip'),
+};
 
 /// As wide as there is room for, up to what suits it. In a narrow room the words and the buttons need all of that.
 class _Card extends StatelessWidget {

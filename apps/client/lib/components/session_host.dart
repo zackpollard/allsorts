@@ -120,6 +120,7 @@ class _SessionHostState extends State<SessionHost> {
     final route = _video = screenRoute<void>(
       const Directionality(textDirection: TextDirection.ltr, child: PlayerScreen()),
       hasCorner: false,
+      hasArrow: false,
     );
     unawaited(
       widget.navigator.currentState!.push(route).then((_) {

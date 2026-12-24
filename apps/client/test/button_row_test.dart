@@ -345,6 +345,28 @@ void main() {
       expect(find.byType(Pressable), findsNothing);
     });
 
+    testWidgets('what can be done with a video is all in sight, in no more lines than its names need', (tester) async {
+      final actions = [
+        for (final label in ['Channels', 'Number', 'Record', 'Guide', 'More']) newWork(label),
+      ];
+      List<double> linesOf() => {for (final action in actions) placeOf(tester, action.label).top}.toList();
+      await showNarrow(tester, actions, kind: RowKind.tiles);
+      expect(linesOf(), hasLength(1));
+      expect(find.byType(ButtonTile), findsNWidgets(5));
+
+      await showNarrow(tester, actions, kind: RowKind.tiles, growth: 1.5);
+      expect(linesOf(), hasLength(2));
+      expect(find.byType(ButtonTile), findsNWidgets(5));
+      expectTargets(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(select);
+      expect(done, ['Guide'], reason: 'it is below the first one');
+
+      await showNarrow(tester, actions, kind: RowKind.tiles, growth: 3);
+      expect(linesOf(), hasLength(5));
+      expect(find.byType(BroadButton), findsNWidgets(5));
+    });
+
     testWidgets('large texts make full buttons of the tiles, below each other', (tester) async {
       await showNarrow(tester, newFilm(8), growth: 1.6);
 
@@ -762,7 +784,7 @@ void main() {
     });
   });
 
-  testWidgets('with more room every row is one line, whatever it is for', (tester) async {
+  testWidgets('with more room every row is one line, and only below a video they are tiles', (tester) async {
     for (final kind in RowKind.values) {
       await show(
         tester,
@@ -777,7 +799,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(ButtonTile), findsNothing);
+      expect(find.byType(ButtonTile), kind == RowKind.tiles ? findsNWidgets(3) : findsNothing);
       expect(find.byType(BroadButton), findsNothing);
       expect(tester.getCenter(find.text('Play')).dy, tester.getCenter(find.text('More')).dy);
     }

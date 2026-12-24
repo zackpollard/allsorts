@@ -210,8 +210,15 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 /// fill the screen with something else. The person is left out where they are elsewhere on the screen, or where someone is
 /// busy typing.
 ///
-/// Where it comes from is [way]. Without one, what fills the screen stays where it is.
-Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = true, PageWay? way}) => PageChange(
+/// Where it comes from is [way]. Without one, what fills the screen stays where it is. It has the way back at its corner,
+/// unless it says itself when that [hasArrow].
+Route<T> screenRoute<T>(
+  Widget screen, {
+  bool hasCorner = true,
+  bool hasPerson = true,
+  bool hasArrow = true,
+  PageWay? way,
+}) => PageChange(
   way: way ?? (hasCorner ? PageWay.side : PageWay.none),
   page: hasCorner
       ? WithinEdges.below(
@@ -221,5 +228,5 @@ Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = 
             ),
           ),
         )
-      : WithWayBack(isPassing: true, child: screen),
+      : (hasArrow ? WithWayBack(isPassing: true, child: screen) : screen),
 );

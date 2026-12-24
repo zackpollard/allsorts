@@ -30,6 +30,11 @@ String formatLeft(Duration duration) => duration.inMinutes < 60
     ? t('minutes_left', {'minutes': duration.inMinutes < 1 ? 1 : duration.inMinutes})
     : t('time_left', {'time': formatRuntime(duration)});
 
+/// `10 min`, or `1h 5m` from an hour on. Never none.
+String formatMinutes(Duration duration) => duration.inMinutes < 60
+    ? t('minutes_short', {'minutes': duration.inMinutes < 1 ? 1 : duration.inMinutes})
+    : formatRuntime(duration);
+
 /// `20:15`, or `8:15 pm`.
 String formatTime(DateTime time, {bool? is24Hour}) {
   final minutes = time.minute.toString().padLeft(2, '0');

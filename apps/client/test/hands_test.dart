@@ -8,7 +8,7 @@ import 'package:client/input/hands.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/item_list_view.dart';
-import 'package:client/screens/player_controls.dart';
+import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -227,13 +227,13 @@ void main() {
   }
 
   group('over a video', () {
-    bool hasControls() => find.byType(PlayerControls).evaluate().isNotEmpty;
+    bool hasControls() => find.byType(HandButton).evaluate().isNotEmpty;
 
     Future<TestContext> play(WidgetTester tester) async {
       final ctx = TestContext(tester, const {});
       await ctx.start(phone: _tablet);
       await ctx.play(newFilm(1));
-      await ctx.settle(controlsTimeout);
+      await ctx.settle(controlsTimeout * 1.5);
       expect(hasControls(), isFalse);
       return ctx;
     }

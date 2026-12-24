@@ -6,6 +6,7 @@ import 'package:client/components/way_back.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/player/live_graphs.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,9 +131,10 @@ void main() {
     });
   }
 
-  for (final (phone, edges) in const [
-    (Size(393, 852), EdgeInsets.only(top: 59, bottom: 34)),
-    (Size(852, 393), EdgeInsets.only(left: 59, right: 59, bottom: 21)),
+  for (final (phone, edges, part) in const [
+    // Below the picture it stands on the page, without a box of its own.
+    (Size(393, 852), EdgeInsets.only(top: 59, bottom: 34), LiveGraphs),
+    (Size(852, 393), EdgeInsets.only(left: 59, right: 59, bottom: 21), DecoratedBox),
   ]) {
     testWidgets('the playback information is clear of the edges of $phone', (tester) async {
       final ctx = TestContext(tester, const {});
@@ -144,11 +146,11 @@ void main() {
       // Where there is no room for both, it waits until the controls are gone.
       await ctx.settle(const Duration(seconds: 10));
 
-      final box = tester.getRect(
-        find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(DecoratedBox)).first,
-      );
+      final box = find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(part)).first;
+      await tester.ensureVisible(box);
+      await ctx.settle();
       final free = edges.deflateRect(Offset.zero & phone);
-      expect(free.expandToInclude(box), free);
+      expect(free.expandToInclude(tester.getRect(box)), free);
       await ctx.finish();
     });
   }

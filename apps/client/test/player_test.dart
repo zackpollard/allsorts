@@ -8,103 +8,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'episodes.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
-const _length = Duration(minutes: 30);
-
-Map<String, Object?> _newSubtitle(int index, String title, {bool isText = true}) => {
-  'Type': 'Subtitle',
-  'Index': index,
-  'Codec': isText ? 'subrip' : 'PGSSUB',
-  'DisplayTitle': title,
-  'IsTextSubtitleStream': isText,
-  'SupportsExternalStream': isText,
-};
-
-/// Thirty minutes long, with an intro after half a minute and credits for the last two minutes.
-Map<String, Object?> _newEpisode(int number, {List<Map<String, Object?>> versions = const []}) => {
-  'Id': 'e$number',
-  'Name': 'Episode $number',
-  'Type': 'Episode',
-  'MediaType': 'Video',
-  'SeriesId': 'series',
-  'SeriesName': 'The Series',
-  'IndexNumber': number,
-  'ParentIndexNumber': 1,
-  'RunTimeTicks': _length.inTicks,
-  'Chapters': [
-    {'Name': 'Opening', 'StartPositionTicks': 0},
-    {'Name': 'The harbour', 'StartPositionTicks': const Duration(minutes: 10).inTicks},
-  ],
-  'MediaSources': [
-    {
-      'Id': 'e$number',
-      'Name': 'Small',
-      'Container': 'mkv',
-      'Bitrate': 9000000,
-      'RunTimeTicks': _length.inTicks,
-      'SupportsDirectPlay': true,
-      'SupportsTranscoding': true,
-      'HasSegments': true,
-      'DefaultAudioStreamIndex': 1,
-      'MediaStreams': [
-        {
-          'Type': 'Video',
-          'Index': 0,
-          'Codec': 'h264',
-          'BitRate': 8800000,
-          'Width': 1920,
-          'Height': 1080,
-          'RealFrameRate': 23.976,
-        },
-        {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
-        {'Type': 'Audio', 'Index': 2, 'Codec': 'aac', 'DisplayTitle': 'French'},
-        _newSubtitle(3, 'Danish'),
-        _newSubtitle(4, 'German'),
-      ],
-    },
-    ...versions,
-  ],
-};
-
-Map<String, Object?> _newLines(String text) => {
-  'TrackEvents': [
-    {
-      'StartPositionTicks': const Duration(seconds: 1).inTicks,
-      'EndPositionTicks': const Duration(seconds: 20).inTicks,
-      'Text': text,
-    },
-  ],
-};
-
 void main() {
   Future<TestContext> play(WidgetTester tester, {Map<String, Object?> answers = const {}, UserPolicy? policy}) async {
-    final ctx = TestContext(tester, {
-      for (final number in [1, 2]) ...{
-        'GET /Items/e$number': _newEpisode(number),
-        'POST /Items/e$number/PlaybackInfo': {
-          'PlaySessionId': 'p',
-          'MediaSources': _newEpisode(number)['MediaSources'],
-        },
-        'GET /Videos/e$number/e$number/Subtitles/3/0/Stream.js': _newLines('Goddag'),
-        'GET /Videos/e$number/e$number/Subtitles/4/0/Stream.js': _newLines('Guten Tag'),
-      },
-      'GET /Shows/series/Episodes': newPage([_newEpisode(1), _newEpisode(2)]),
-      'GET /MediaSegments/e1': newPage([
-        _newSegment('Intro', from: const Duration(seconds: 30), to: const Duration(seconds: 90)),
-        _newSegment('Outro', from: const Duration(minutes: 28), to: _length),
-      ]),
-      'GET /Users/Me': {
-        'Id': 'u1',
-        'Name': 'Zed',
-        'Policy': (policy ?? UserPolicy.of(enableSubtitleManagement: true, enableVideoPlaybackTranscoding: true)).json,
-        'Configuration': {'EnableNextEpisodeAutoPlay': true},
-      },
-      ...answers,
-    });
+    final ctx = TestContext(tester, {...newSeriesAnswers(policy: policy), ...answers});
     await ctx.start();
-    await ctx.play(_newEpisode(1));
+    await ctx.play(newEpisode(1));
     expect(find.byType(PlayerScreen), findsOneWidget);
     return ctx;
   }
@@ -134,7 +46,7 @@ void main() {
     testWidgets('a transport stream in the middle: the server $handling for someone who may have videos converted: '
         '$isAllowed', (tester) async {
       final ctx = await play(tester, policy: UserPolicy.of(enableVideoPlaybackTranscoding: isAllowed));
-      final version = (_newEpisode(2)['MediaSources']! as List).cast<Map<String, Object?>>().single;
+      final version = (newEpisode(2)['MediaSources']! as List).cast<Map<String, Object?>>().single;
       ctx.server.answers['POST /Items/e2/PlaybackInfo'] = {
         'PlaySessionId': 'p',
         'MediaSources': [
@@ -142,7 +54,7 @@ void main() {
         ],
       };
 
-      await ctx.play(_newEpisode(2), from: const Duration(minutes: 5));
+      await ctx.play(newEpisode(2), from: const Duration(minutes: 5));
 
       final asked = ctx.server.to('/Items/e2/PlaybackInfo').last.body! as Map<String, Object?>;
       expect(asked['EnableDirectPlay'], !isAllowed);
@@ -392,7 +304,7 @@ void main() {
     });
 
     testWidgets('find subtitles, add them and turn them on', (tester) async {
-      final source = (_newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>;
+      final source = (newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>;
       final ctx = await play(
         tester,
         answers: {
@@ -415,13 +327,13 @@ void main() {
 
       ctx.server.answers['POST /Items/e1/RemoteSearch/Subtitles/r2'] = 204;
       ctx.server.answers['GET /Items/e1'] = {
-        ..._newEpisode(1),
+        ...newEpisode(1),
         'MediaSources': [
           {
             ...source,
             'MediaStreams': [
               ...source['MediaStreams']! as List<Object?>,
-              {..._newSubtitle(5, 'English - External'), 'Path': '/media/e1.eng.srt'},
+              {...newSubtitle(5, 'English - External'), 'Path': '/media/e1.eng.srt'},
             ],
           },
         ],
@@ -491,12 +403,12 @@ void main() {
 
     testWidgets('choose another version, from the same place', (tester) async {
       final other = {
-        ...(_newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
+        ...(newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
         'Id': 'big',
         'Name': 'Large',
         'Size': 4200000000,
       };
-      final item = _newEpisode(1, versions: [other]);
+      final item = newEpisode(1, versions: [other]);
       final ctx = await play(
         tester,
         answers: {
@@ -528,7 +440,7 @@ void main() {
       await ctx.settle(const Duration(seconds: 6));
       await jump(ctx, const Duration(minutes: 28, seconds: 1));
       await open(ctx, 0);
-      await jump(ctx, _length);
+      await jump(ctx, episodeLength);
       expect(find.text('French'), findsOneWidget);
 
       ctx.platform.player.sessions.last.sink.add(const PlayerEnded());
@@ -561,8 +473,8 @@ void main() {
   group('the queue', () {
     const toMore = 5;
     final three = {
-      'GET /Items/e3': _newEpisode(3),
-      'GET /Shows/series/Episodes': newPage([_newEpisode(1), _newEpisode(2), _newEpisode(3)]),
+      'GET /Items/e3': newEpisode(3),
+      'GET /Shows/series/Episodes': newPage([newEpisode(1), newEpisode(2), newEpisode(3)]),
     };
 
     Future<TestContext> openQueue(WidgetTester tester) async {
@@ -626,7 +538,7 @@ void main() {
       final ctx = await play(
         tester,
         answers: {
-          'GET /Shows/series/Episodes': newPage([_newEpisode(1)]),
+          'GET /Shows/series/Episodes': newPage([newEpisode(1)]),
         },
       );
       await open(ctx, toMore);
@@ -647,7 +559,7 @@ void main() {
       session.position = Duration(seconds: watched.inSeconds % 8);
       await tester.pump(step);
     }
-    await jump(ctx, _length);
+    await jump(ctx, episodeLength);
 
     session.sink.add(const PlayerEnded());
     await ctx.settle();
@@ -675,7 +587,7 @@ void main() {
 
   testWidgets('offers another way to play a video that does not play', (tester) async {
     final source = {
-      ...(_newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
+      ...(newEpisode(1)['MediaSources']! as List<Object?>).single! as Map<String, Object?>,
       'TranscodingUrl': '/videos/e1/master.m3u8',
     };
     final ctx = await play(
@@ -775,7 +687,7 @@ void main() {
   testWidgets('the play key starts the episode that is announced', (tester) async {
     final ctx = await play(tester, answers: {'GET /MediaSegments/e1': newPage([])});
     ctx.session.preferences.isNextOffered.value = false;
-    await jump(ctx, _length);
+    await jump(ctx, episodeLength);
     ctx.platform.player.sessions.last.sink.add(const PlayerEnded());
     await ctx.settle();
     expect(find.text('Episode 2'), findsOneWidget);
@@ -788,8 +700,8 @@ void main() {
 
   testWidgets('holding the key for the next one goes a single episode further', (tester) async {
     final ctx = await play(tester);
-    ctx.server.answers['GET /Items/e3'] = _newEpisode(3);
-    ctx.session.player.queue.add([BaseItemDto(_newEpisode(3))]);
+    ctx.server.answers['GET /Items/e3'] = newEpisode(3);
+    ctx.session.player.queue.add([BaseItemDto(newEpisode(3))]);
 
     await ctx.hold(LogicalKeyboardKey.mediaTrackNext);
 
@@ -814,11 +726,3 @@ void main() {
     await ctx.finish();
   });
 }
-
-Map<String, Object?> _newSegment(String type, {required Duration from, required Duration to}) => {
-  'Id': type,
-  'ItemId': 'e1',
-  'Type': type,
-  'StartTicks': from.inTicks,
-  'EndTicks': to.inTicks,
-};

@@ -74,37 +74,95 @@ class PlayerMenu {
   bool get _canSearch => _session.profile.canManageSubtitles && (_state.item?.canFindSubtitles ?? false);
 
   /// [special] is what only this kind of video has. It comes right after the way back to live.
-  List<RowAction> actionsWith(List<RowAction> special) {
-    final queue = _player.queue.state.value;
-    final item = _state.item;
-    return [
-      if (_playback.isBehind)
-        RowAction(label: t('go_to_live'), icon: AppIcons.liveTv, onSelect: () => unawaited(_player.catchUp())),
+  List<RowAction> actionsWith(List<RowAction> special) => [
+    if (_playback.isBehind)
+      RowAction(label: t('go_to_live'), icon: AppIcons.liveTv, onSelect: () => unawaited(_player.catchUp())),
+    ...special,
+    ?_audio,
+    ?_subtitles,
+    ?_chapters,
+    ?_previous,
+    ?_next,
+    ?_favorite,
+    RowAction(label: t('more'), icon: AppIcons.more, onSelect: () => open(_showMore)),
+  ];
+
+  /// The few that fingers want most. The others are under More, together with the [lesser] ones of this kind of video.
+  /// What comes before and after has buttons of its own where the controls are [isBelow] the picture.
+  List<RowAction> actionsForFingers({
+    List<RowAction> special = const [],
+    List<RowAction> lesser = const [],
+    required bool isBelow,
+  }) {
+    final isLive = special.isNotEmpty;
+    final shown = [
       ...special,
-      if (_state.audioStreams.length > 1)
-        RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => open(_chooseAudio)),
-      if (_state.subtitleStreams.isNotEmpty || _canSearch)
-        RowAction(label: t('subtitles'), icon: AppIcons.subtitles, onSelect: () => open(_chooseSubtitles)),
-      if (_player.chapters.value.length > 1)
-        RowAction(label: t('chapters'), icon: AppIcons.chapters, onSelect: () => open(chooseChapter)),
-      if (queue.before != null)
-        RowAction(label: t('previous'), icon: AppIcons.previous, onSelect: () => unawaited(_player.previous())),
-      if (queue.after case final QueueEntry next)
-        RowAction(
-          label: next.item.type == BaseItemKind.episode ? t('next_episode') : t('next'),
-          icon: AppIcons.next,
-          onSelect: () => unawaited(_player.next()),
-        ),
-      if (item != null)
-        RowAction(
-          label: item.isFavorite ? t('favorite_remove') : t('favorite_add'),
-          icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
-          isIconOnly: true,
-          onSelect: () => unawaited(_toggleFavorite(item)),
-        ),
-      RowAction(label: t('more'), icon: AppIcons.more, onSelect: () => open(_showMore)),
+      if (!isLive) ?_audio,
+      if (!isLive || !isBelow) ?_subtitles,
+      if (!isLive && isBelow) ?_speed,
+      if (!isBelow) ...[?_queue, ?_next],
+    ];
+    final others = [
+      ...lesser,
+      if (isLive) ?_audio,
+      if (isLive && isBelow) ?_subtitles,
+      ?_chapters,
+      if (!isBelow) ?_previous,
+      ?_favorite,
+    ];
+    return [
+      ...shown,
+      RowAction(
+        label: t('more'),
+        icon: AppIcons.more,
+        onSelect: () => open((context) => _showMore(context, others: others)),
+      ),
     ];
   }
+
+  RowAction? get _audio => _state.audioStreams.length > 1
+      ? RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => open(_chooseAudio))
+      : null;
+
+  RowAction? get _subtitles => _state.subtitleStreams.isNotEmpty || _canSearch
+      ? RowAction(label: t('subtitles'), icon: AppIcons.subtitles, onSelect: () => open(_chooseSubtitles))
+      : null;
+
+  RowAction? get _speed => _findCapabilities().speeds.length > 1 && _player.canSetSpeed
+      ? RowAction(label: t('speed'), icon: AppIcons.speed, onSelect: () => open(chooseSpeed))
+      : null;
+
+  RowAction? get _queue =>
+      _hasQueue ? RowAction(label: t('queue'), icon: AppIcons.playlist, onSelect: () => open(_showQueue)) : null;
+
+  RowAction? get _chapters => _player.chapters.value.length > 1
+      ? RowAction(label: t('chapters'), icon: AppIcons.chapters, onSelect: () => open(chooseChapter))
+      : null;
+
+  RowAction? get _previous => _player.queue.state.value.before == null
+      ? null
+      : RowAction(label: t('previous'), icon: AppIcons.previous, onSelect: () => unawaited(_player.previous()));
+
+  RowAction? get _next => switch (_player.queue.state.value.after) {
+    final QueueEntry next => RowAction(
+      label: next.item.type == BaseItemKind.episode ? t('next_episode') : t('next'),
+      icon: AppIcons.next,
+      onSelect: () => unawaited(_player.next()),
+    ),
+    null => null,
+  };
+
+  RowAction? get _favorite => switch (_state.item) {
+    final BaseItemDto item => RowAction(
+      label: item.isFavorite ? t('favorite_remove') : t('favorite_add'),
+      icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+      isIconOnly: true,
+      onSelect: () => unawaited(_toggleFavorite(item)),
+    ),
+    null => null,
+  };
+
+  bool get _hasQueue => !_state.isLive && _player.queue.state.value.entries.length > 1;
 
   Future<void> _toggleFavorite(BaseItemDto item) async {
     try {
@@ -192,7 +250,7 @@ class PlayerMenu {
     }
   }
 
-  Future<void> _showMore(BuildContext context) async {
+  Future<void> _showMore(BuildContext context, {List<RowAction> others = const []}) async {
     final state = _state;
     final queue = _player.queue.state.value;
     final versions = state.item?.mediaSources ?? const [];
@@ -205,9 +263,10 @@ class PlayerMenu {
       context,
       title: t('more'),
       options: [
+        for (final RowAction(:label, :icon, :onSelect) in others) option((_) async => onSelect(), label, icon!),
         if (state.item case final BaseItemDto item when hasStory(item))
           option(_showAbout, t('about_title'), AppIcons.info),
-        if (!state.isLive && queue.entries.length > 1)
+        if (_hasQueue)
           option(
             _showQueue,
             t('queue'),

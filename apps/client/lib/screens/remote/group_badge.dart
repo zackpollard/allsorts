@@ -12,12 +12,14 @@ import 'group_panel.dart';
 /// Says over the video why a group stands still, because it was not the viewer here who stopped it.
 /// Together with the controls it also tells who is watching.
 class GroupBadge extends StatelessWidget {
-  const GroupBadge({super.key, required this.group, required this.hasControls});
+  const GroupBadge({super.key, required this.group, required this.hasControls, this.top = usualTop});
 
+  static const usualTop = 32.0;
   static const _width = 520.0;
 
   final Observable<Group?> group;
   final bool hasControls;
+  final double top;
 
   @override
   Widget build(BuildContext context) => Observe(
@@ -30,7 +32,7 @@ class GroupBadge extends StatelessWidget {
               alignment: Alignment.topLeft,
               child: Container(
                 constraints: const BoxConstraints(maxWidth: _width),
-                margin: Room.sidesOf(context, top: 32),
+                margin: Room.sidesOf(context, top: top),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
                 child: Row(

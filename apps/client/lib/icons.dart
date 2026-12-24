@@ -126,6 +126,8 @@ abstract final class AppIcons {
   static const requests = IconData(0xe05f, fontFamily: _family);
   static const ticked = IconData(0xe157, fontFamily: _family);
   static const unticked = IconData(0xe158, fontFamily: _family);
+  static const fitScreen = IconData(0xe28c, fontFamily: _family);
+  static const turnScreen = IconData(0xe55f, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }

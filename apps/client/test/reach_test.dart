@@ -2,7 +2,7 @@ import 'package:client/components/pressable.dart';
 import 'package:client/input/hands.dart';
 import 'package:client/input/reach.dart';
 import 'package:client/screens/details_screen.dart';
-import 'package:client/screens/player_controls.dart';
+import 'package:client/screens/player/hand_controls.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -141,7 +141,7 @@ void main() {
         await ctx.press([select]);
         await ctx.press([down]);
         ctx.services.hands!.useFinger();
-        expect(find.byType(PlayerControls), findsOneWidget);
+        expect(find.byType(HandControls), findsOneWidget);
         expectTargets(tester);
         await ctx.finish();
       });

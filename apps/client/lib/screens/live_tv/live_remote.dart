@@ -75,31 +75,62 @@ class LiveRemote {
 
   /// [programme] is the one on the screen.
   List<RowAction> actionsFor(Programme? programme) => [
-    RowAction(label: t('channels'), icon: AppIcons.channels, onSelect: () => open(_showChannels)),
-    RowAction(label: t('channel_number'), icon: AppIcons.number, isIconOnly: true, onSelect: () => open(_dial)),
-    if (_watch.previous case final BaseItemDto previous)
-      RowAction(label: previous.name ?? '', icon: AppIcons.lastChannel, onSelect: () => unawaited(_watch.goBack())),
-    if (programme != null) ..._programmeActions(programme),
-    RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => open(_showGuide)),
+    _channels,
+    _number,
+    ?_lastChannel,
+    ?_fromStartOf(programme),
+    ?_recordingOf(programme),
+    _guide,
   ];
 
-  List<RowAction> _programmeActions(Programme programme) {
-    final now = _session.liveTv.now();
-    final isRecording = programme.isRecordingAt(now);
-    return [
-      if (isRecording)
-        RowAction(
+  /// The few that fingers want most, and then the others.
+  (List<RowAction>, List<RowAction>) actionsForFingers(Programme? programme) =>
+      ([_channels, _number, ?_recordingOf(programme, isRed: true), _guide], [?_lastChannel, ?_fromStartOf(programme)]);
+
+  RowAction get _channels =>
+      RowAction(label: t('channels'), icon: AppIcons.channels, onSelect: () => open(_showChannels));
+
+  RowAction get _number => RowAction(
+    label: t('channel_number'),
+    word: t('number'),
+    icon: AppIcons.number,
+    isIconOnly: true,
+    onSelect: () => open(_dial),
+  );
+
+  RowAction get _guide => RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => open(_showGuide));
+
+  RowAction? get _lastChannel => switch (_watch.previous) {
+    final BaseItemDto previous => RowAction(
+      label: previous.name ?? '',
+      icon: AppIcons.lastChannel,
+      onSelect: () => unawaited(_watch.goBack()),
+    ),
+    null => null,
+  };
+
+  /// Only of what is being recorded there is a beginning to go to.
+  RowAction? _fromStartOf(Programme? programme) => programme != null && programme.isRecordingAt(_session.liveTv.now())
+      ? RowAction(
           label: t('watch_from_start'),
           icon: AppIcons.replay,
           onSelect: () => open((context) => watchFromStart(context, programme)),
-        ),
-      if (_session.liveTv.canRecord && !programme.isOverAt(now))
-        RowAction(
-          label: isRecording ? t('recording_stop') : t('record'),
-          icon: isRecording ? AppIcons.stop : AppIcons.record,
-          onSelect: () => open((context) => _record(context, programme)),
-        ),
-    ];
+        )
+      : null;
+
+  RowAction? _recordingOf(Programme? programme, {bool isRed = false}) {
+    final now = _session.liveTv.now();
+    if (programme == null || !_session.liveTv.canRecord || programme.isOverAt(now)) {
+      return null;
+    }
+
+    final isRecording = programme.isRecordingAt(now);
+    return RowAction(
+      label: isRecording ? t('recording_stop') : t('record'),
+      icon: isRecording ? AppIcons.stop : AppIcons.record,
+      picture: isRed ? Icon(isRecording ? AppIcons.stop : AppIcons.record, color: Palette.recording) : null,
+      onSelect: () => open((context) => _record(context, programme)),
+    );
   }
 
   /// Does the only thing there is to do about it, or lets someone choose.

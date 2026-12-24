@@ -10,15 +10,22 @@ import '../../theme.dart';
 
 /// The picture at one moment of the video, cut from a sheet of them.
 class SeekPreviewImage extends StatefulWidget {
-  const SeekPreviewImage({super.key, required this.previews, required this.position, this.rest = Duration.zero});
+  const SeekPreviewImage({
+    super.key,
+    required this.previews,
+    required this.position,
+    this.rest = Duration.zero,
+    this.width = usualWidth,
+  });
 
-  static const width = 256.0;
+  static const usualWidth = 256.0;
 
   final SeekPreviews previews;
   final Duration position;
 
   /// How long to wait for another sheet. A mouse can pass all of them at once, and only the last one matters.
   final Duration rest;
+  final double width;
 
   @override
   State<SeekPreviewImage> createState() => _SeekPreviewImageState();
@@ -100,7 +107,7 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
   ImageProvider _pictureOf(int sheet) {
     final uri = widget.previews.sheetUri(SessionScope.of(context).client, sheet);
     // A sheet holds a hundred pictures, so decoding more pixels than are shown is a waste of memory.
-    final pixels = (SeekPreviewImage.width * MediaQuery.devicePixelRatioOf(context)).round();
+    final pixels = (widget.width * MediaQuery.devicePixelRatioOf(context)).round();
     final picture = pictureAt(context, uri, isKept: false);
     return widget.previews.width > pixels ? ResizeImage(picture, width: pixels * widget.previews.columns) : picture;
   }
@@ -129,8 +136,8 @@ class _SeekPreviewImageState extends State<SeekPreviewImage> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: SeekPreviewImage.width,
-    height: SeekPreviewImage.width / widget.previews.aspectRatio,
+    width: widget.width,
+    height: widget.width / widget.previews.aspectRatio,
     child: switch (_shown) {
       null => const ColoredBox(color: Palette.surface),
       (:final sheet, :final preview) => CustomPaint(painter: _CutPainter(sheet.image, widget.previews, preview)),

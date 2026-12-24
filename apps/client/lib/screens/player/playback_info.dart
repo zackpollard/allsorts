@@ -19,12 +19,16 @@ import 'live_graphs.dart';
 
 /// What is played and what the server does to it, for people who want to know why.
 class PlaybackInfo extends StatefulWidget {
-  const PlaybackInfo({super.key, required this.playback, required this.hasControls});
+  const PlaybackInfo({super.key, required this.playback, required this.hasControls}) : _isWithin = false;
+
+  /// As wide as what it stands in, among the controls instead of over the picture.
+  const PlaybackInfo.within({super.key, required this.playback}) : hasControls = true, _isWithin = true;
 
   final Playback playback;
 
   /// Whether the controls are in sight.
   final bool hasControls;
+  final bool _isWithin;
 
   @override
   State<PlaybackInfo> createState() => _PlaybackInfoState();
@@ -127,6 +131,9 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
       ),
     );
     LiveGraphs graphs(double labelWidth) => LiveGraphs(stats: widget.playback.liveStats, labelWidth: labelWidth);
+    if (widget._isWithin) {
+      return Column(mainAxisSize: MainAxisSize.min, spacing: _gap, children: [facts, graphs(_labelWidth)]);
+    }
 
     // A window can be lower than a TV, and has the way back in this corner.
     final isLow = platform.isNear && TvCanvas.missingHeight(context) > 0;

@@ -67,6 +67,7 @@ const searchDelay = Duration(milliseconds: 400);
 const searchAgainDelay = Duration(seconds: 2);
 const playbackTick = Duration(milliseconds: 500);
 const controlsTimeout = Duration(seconds: 4);
+const dimTimeout = Duration(seconds: 5);
 
 /// How soon after the window came to the front a click on it was only for that.
 const arrivalDelay = Duration(milliseconds: 200);

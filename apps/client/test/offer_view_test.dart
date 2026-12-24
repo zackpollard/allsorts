@@ -1,14 +1,14 @@
-import 'dart:math';
-
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/offer_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
@@ -43,24 +43,22 @@ void main() {
     await ctx.settle(const Duration(seconds: 6));
     ctx.platform.player.sessions.last.position = const Duration(seconds: 10);
     await ctx.settle();
-    expect(find.byIcon(AppIcons.more), findsNothing, reason: 'the controls are gone');
+    expect(find.byIcon(phone == null ? AppIcons.more : AppIcons.cast), findsNothing, reason: 'the controls are gone');
     return ctx;
   }
 
   Rect skipButton(TestContext ctx) =>
       ctx.placeOf(find.ancestor(of: find.text('Skip intro'), matching: find.byType(Pressable)));
 
-  for (final (phone, edges, margin) in const [
-    (Size(390, 844), _edges, 16.0),
-    (Size(844, 390), EdgeInsets.only(left: 59, right: 59, bottom: 21), 20.0),
-    (Size(390, 844), EdgeInsets.zero, 16.0),
+  for (final (phone, edges, place) in const [
+    (Size(390, 844), _edges, Offset(378, 47 + 219.375 - 12)),
+    (Size(390, 844), EdgeInsets.zero, Offset(378, 219.375 - 12)),
+    (Size(844, 390), EdgeInsets.only(left: 59, right: 59, bottom: 21), Offset(844 - 59 - 20, 390 - 21)),
   ]) {
-    testWidgets('the button to skip is clear of the lower edge of $phone with $edges', (tester) async {
+    testWidgets('the button to skip is at the lower right of the picture on $phone with $edges', (tester) async {
       final ctx = await playIntro(tester, phone: phone, edges: edges);
 
-      final button = skipButton(ctx);
-      expect(button.bottom, phone.height - max(margin, edges.bottom));
-      expect(button.right, phone.width - edges.right - margin);
+      expect(skipButton(ctx).bottomRight, offsetMoreOrLessEquals(place));
       await ctx.finish();
     });
   }
@@ -101,22 +99,38 @@ void main() {
   Rect card(TestContext ctx) =>
       ctx.placeOf(find.descendant(of: find.byType(OfferView), matching: find.byType(Container)).first);
 
+  for (final phone in const [Size(390, 844), Size(320, 640)]) {
+    testWidgets('the card for more time to listen fits $phone with all of its buttons', (tester) async {
+      final ctx = await hearLastMinute(tester, phone: phone);
+
+      final place = card(ctx);
+      expect((place.left, place.right), (16, phone.width - 16));
+      for (final button in find.descendant(of: find.byType(OfferView), matching: find.byType(Pressable)).evaluate()) {
+        final box = tester.getRect(find.byWidget(button.widget));
+        expect(box.left, greaterThan(place.left));
+        expect(box.right, lessThan(place.right));
+      }
+      await ctx.finish();
+    });
+
+    testWidgets('the next episode is one white button on the picture of $phone, and can be sent away', (tester) async {
+      final ctx = await watchToCredits(tester, phone: phone);
+      final offer = find.byType(WhiteOffer);
+
+      expect(find.descendant(of: offer, matching: find.text('Next episode')), findsOneWidget);
+      expect(find.descendant(of: offer, matching: find.textContaining('Up next in')), findsOneWidget);
+      expect(tester.getRect(offer).left, greaterThan(0));
+      expectTargets(tester);
+      await ctx.fingers.tap(tester.getCenter(find.descendant(of: offer, matching: find.byIcon(AppIcons.close))));
+      await ctx.settle();
+
+      expect(offer, findsNothing);
+      expect(ctx.session.player.queue.state.value.index, 0);
+      await ctx.finish();
+    });
+  }
+
   for (final (name, open) in [('the next episode', watchToCredits), ('more time to listen', hearLastMinute)]) {
-    for (final phone in const [Size(390, 844), Size(320, 640)]) {
-      testWidgets('the card for $name fits $phone with all of its buttons', (tester) async {
-        final ctx = await open(tester, phone: phone);
-
-        final place = card(ctx);
-        expect((place.left, place.right), (16, phone.width - 16));
-        for (final button in find.descendant(of: find.byType(OfferView), matching: find.byType(Pressable)).evaluate()) {
-          final box = tester.getRect(find.byWidget(button.widget));
-          expect(box.left, greaterThan(place.left));
-          expect(box.right, lessThan(place.right));
-        }
-        await ctx.finish();
-      });
-    }
-
     testWidgets('the card for $name is as wide as ever on a TV, with its picture', (tester) async {
       final ctx = await open(tester);
 

@@ -12,9 +12,13 @@ import '../../theme.dart';
 
 /// The time now, and when the video will be over.
 class VideoClock extends StatefulWidget {
-  const VideoClock({super.key, required this.playback});
+  const VideoClock({super.key, required this.playback}) : _isEndOnly = false;
+
+  /// Leaves out the time now, where the system shows it as well.
+  const VideoClock.end({super.key, required this.playback}) : _isEndOnly = true;
 
   final Playback playback;
+  final bool _isEndOnly;
 
   @override
   State<VideoClock> createState() => _VideoClockState();
@@ -47,10 +51,12 @@ class _VideoClockState extends State<VideoClock> {
           : TimelineSpan.of(widget.playback, now: SessionScope.of(context).liveTv.now()).end - position;
       return Text(
         [
-          formatTime(now),
+          if (!widget._isEndOnly) formatTime(now),
           if (left > Duration.zero) t('ends_at', {'time': formatTime(now.add(left * (1 / state.speed)))}),
         ].join('   '),
-        style: TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        style: (widget._isEndOnly ? TextStyles.small : TextStyles.label).copyWith(
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       );
     },
   );

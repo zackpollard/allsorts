@@ -83,7 +83,7 @@ class _Heading extends StatelessWidget {
           children: [
             Flexible(
               child: Text(
-                [?channel.channelNumber, channel.name ?? ''].join('   '),
+                describeChannel(channel),
                 style: TextStyles.heading,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

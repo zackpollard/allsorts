@@ -6,30 +6,42 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/edges.dart';
 import '../components/load_view.dart';
+import '../components/observe.dart';
 import '../components/panel.dart';
 import '../components/room.dart';
+import '../components/sheet.dart';
 import '../components/spinner.dart';
 import '../components/toasts.dart';
 import '../components/volume.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
+import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../input/wheel.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'live_tv/live_controls.dart';
 import 'live_tv/live_remote.dart';
+import 'live_tv/on_channel.dart';
+import 'player/below_lists.dart';
 import 'player/cover.dart';
+import 'player/hand_buttons.dart';
+import 'player/hand_controls.dart';
 import 'player/offer_view.dart';
 import 'player/playback_info.dart';
 import 'player/player_menu.dart';
+import 'player/screen_hold.dart';
 import 'player/video_clicks.dart';
+import 'player/video_stage.dart';
 import 'player/video_subtitles.dart';
 import 'player_controls.dart';
+import 'remote/device_panel.dart';
 import 'remote/group_badge.dart';
 
 /// Shows whatever video the player has, and lets the remote control it.
@@ -75,18 +87,44 @@ class _PlayerScreenState extends State<PlayerScreen> {
     goToControls: () => _goTo(_isReady ? _firstStop : _screen),
   );
 
+  /// Of a picture that fills a narrow page.
+  static const _seenOverSheet = 0.4;
+
+  /// Beside what is offered on a picture that does not fill the page.
+  static const _offerMargin = 12.0;
+
   /// Has focus while there is nothing on the screen but the video.
   final _screen = FocusNode();
   final _timeline = FocusNode();
   final _buttons = FocusNode();
   final _offer = FocusNode();
+  final _list = FocusNode();
+  late final ScreenHold _hold = ScreenHold(_services.platform.screenCare);
+
+  /// How everything lay when it was last built.
+  late VideoStage _stage;
+
+  /// The form for which the keys have found their place.
+  ControlsForm? _settledForm;
+
+  /// What sheets over this leave in sight. Their contexts begin at [_inside].
+  final _inSight = ValueNotifier(0.0);
+  final _inside = GlobalKey();
+
+  /// Whether the picture has all of a page that has room for more, because someone asked for that.
+  bool _isFilled = false;
   late final List<void Function()> _stops;
   late final StreamSubscription<PlaybackNotice> _notices;
   Timer? _hide;
   Timer? _offerEnd;
+  Timer? _dimming;
   bool _hasControls = true;
+  bool _isDim = false;
   bool _hasInfo = false;
   bool _hasPanel = false;
+
+  /// One menu can lead to another, which then takes its place.
+  int _menus = 0;
 
   /// Someone went to the offer from the controls. It did not only come up.
   bool _isOfferChosen = false;
@@ -123,10 +161,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool get _isOfferShown =>
       _isReady && !_isCovered && !_isScrubbing && _player.offer.value != null && (_hasControls || !_isOfferOld);
 
-  double get _controlsHeight => _live.isOn ? LiveControls.height : PlayerControls.height;
+  /// Whether there are controls to go to. Below the picture they stay.
+  bool get _areControlsOut => _hasControls || _stage.isBelow;
 
-  double get _offerInset =>
-      _hasControls ? _controlsHeight : Room.sidesOf(context, bottom: Room.of(context).margin).bottom;
+  /// How much of the picture they take at its foot.
+  double get _controlsHeight => switch (_stage.form) {
+    _ when !_hasControls => 0,
+    ControlsForm.bar => _live.isOn ? LiveControls.height : PlayerControls.height,
+    ControlsForm.over => HandControls.footIn(context),
+    ControlsForm.below => 0,
+  };
+
+  double get _offerInset => switch (_stage.form) {
+    ControlsForm.below => _offerMargin,
+    _ when _hasControls => _controlsHeight,
+    _ => Room.sidesOf(context, bottom: Room.of(context).margin).bottom,
+  };
 
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles, except in a
   /// window that is narrower than a TV.
@@ -134,10 +184,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final isNarrow = _services.platform.isNear && MediaQuery.sizeOf(context).width < Sizes.canvas.width;
     final offerHeight = switch (_isOfferShown ? _player.offer.value : null) {
       null => 0.0,
+      _ when !_stage.isBar => WhiteOffer.height,
       SkipOffer() => isNarrow ? OfferView.skipHeight : 0.0,
       _ => OfferView.cardHeight,
     };
-    final bottom = offerHeight > 0 ? _offerInset + offerHeight : (_hasControls ? _controlsHeight : 0.0);
+    final hasSheet = _hasPanel && _stage.form == ControlsForm.over && Room.of(context).isNarrow;
+    final bottom = switch (offerHeight) {
+      _ when hasSheet => _stage.picture.height - _headOfSheets,
+      > 0 => _offerInset + offerHeight,
+      _ => _controlsHeight,
+    };
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
@@ -149,7 +205,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   FocusNode get _firstStop => _player.canSeek ? _timeline : _buttons;
 
   bool get _isAmongControls =>
-      _timeline.hasFocus || _buttons.hasFocus && !_isPointed || _hasControls && _offer.hasFocus && _isOfferChosen;
+      _list.hasFocus ||
+      _timeline.hasFocus ||
+      _buttons.hasFocus && !_isPointed ||
+      _hasControls && _offer.hasFocus && _isOfferChosen;
 
   /// At a desk only keys that mean the controls lead there. Until then up and down are for how loud it is, whatever
   /// brought the controls.
@@ -183,6 +242,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
       if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onHand()).cancel,
+      if (_services.platform.screenCare case final ScreenCare care) care.canTurn.listen((_) => _refresh()),
     ];
     _notices = _playback.notices.listen(_onNotice);
     // A key that leads there has hidden the pointer before.
@@ -200,10 +260,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     unawaited(_notices.cancel());
     _scrubber.cancel();
-    for (final timer in [_hide, _offerEnd]) {
+    _hold.giveBack();
+    _inSight.dispose();
+    for (final timer in [_hide, _offerEnd, _dimming]) {
       timer?.cancel();
     }
-    for (final node in [_screen, _timeline, _buttons, _offer]) {
+    for (final node in [_screen, _timeline, _buttons, _offer, _list]) {
       node.dispose();
     }
     super.dispose();
@@ -243,9 +305,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onPlayback(PlaybackState state) {
     // Paused from elsewhere, or by leaving the app, which takes the picture away as well.
     _hasControls = _hasControls || state.phase == PlaybackPhase.paused;
+    _isDim = _isDim && state.phase == PlaybackPhase.playing;
     _refresh();
     if (state.phase == PlaybackPhase.playing) {
       _hideSoon();
+      if (!_isDim) {
+        _dimSoon();
+      }
     }
   }
 
@@ -314,6 +380,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_hasControls) {
       _hideSoon();
     }
+    _dimSoon();
     return false;
   }
 
@@ -342,14 +409,34 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _refresh();
     }
     _hideSoon();
+    _dimSoon();
   }
+
+  /// Whether nobody is busy with the controls. Who has them read aloud cannot tell that they went, so they stay.
+  bool get _isLeftAlone =>
+      _phase == PlaybackPhase.playing &&
+      !_isScrubbing &&
+      (ModalRoute.of(context)?.isCurrent ?? false) &&
+      (_stage.isBar || !MediaQuery.accessibleNavigationOf(context));
 
   void _hideSoon() {
     _hide?.cancel();
     _hide = Timer(controlsTimeout, () {
-      final isInFront = ModalRoute.of(context)?.isCurrent ?? false;
-      if (_phase == PlaybackPhase.playing && _hasControls && !_isScrubbing && isInFront) {
+      if (_hasControls && _isLeftAlone) {
         _hideControls();
+      }
+    });
+  }
+
+  /// What stays below the picture shines less once nobody has touched anything for a while.
+  void _dimSoon() {
+    _dimming?.cancel();
+    if (_isDim) {
+      setState(() => _isDim = false);
+    }
+    _dimming = Timer(dimTimeout, () {
+      if (_stage.isBelow && _isLeftAlone) {
+        setState(() => _isDim = true);
       }
     });
   }
@@ -392,10 +479,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
 
-    final hasButtons = _hasControls && _isReady;
+    final hasButtons = _areControlsOut && _isReady;
     final places = [
       if (_isOfferShown) _offer,
-      if (hasButtons) ...[_firstStop, _buttons],
+      if (hasButtons) ...[_firstStop, _buttons, if (_stage.isBelow) _list],
       if (!_isOfferShown && (_hasVolume || !hasButtons)) _screen,
     ];
     if (!places.any((place) => place.hasPrimaryFocus)) {
@@ -404,13 +491,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
   });
 
   Future<void> _openMenu(Future<void> Function(BuildContext context) menu) async {
+    _menus++;
     setState(() => _hasPanel = true);
     try {
-      await menu(context);
+      await menu(_inside.currentContext!);
     } finally {
+      _menus--;
       if (mounted) {
-        _hasPanel = false;
+        _hasPanel = _hasPanel && _menus > 0;
         _hideSoon();
+        _dimSoon();
         _refresh();
       }
     }
@@ -437,7 +527,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
 
     final isAtTop = press.key == RemoteKey.up && _timeline.hasFocus;
-    if (_live.onPress(press, isBare: isBeside || !_hasControls || !_isReady || _isCovered || isAtTop)) {
+    if (_live.onPress(press, isBare: isBeside || !_areControlsOut || !_isReady || _isCovered || isAtTop)) {
       return true;
     }
 
@@ -450,6 +540,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _scrub(-1, press);
       case RemoteKey.right || RemoteKey.forward:
         _scrub(1, press);
+      case RemoteKey.down when _stage.isBelow && _buttons.hasFocus && !_isPointed:
+        _list.requestFocus();
+      case RemoteKey.up when _list.hasFocus:
+        _goTo(_buttons);
       case RemoteKey.down:
         _goTo(_hasControls && _offer.hasFocus ? _firstStop : _buttons);
       case RemoteKey.up:
@@ -518,83 +612,321 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// The arrows of a tablet and of a small window ask for all of the page, and a phone is turned.
+  void _fillScreen() {
+    if (_services.platform.fullScreen case final FullScreen fullScreen) {
+      fullScreen.toggle();
+    } else if (_hold.canTurn) {
+      _hold.turn(isLying: true);
+    } else {
+      setState(() => _isFilled = true);
+    }
+  }
+
+  void _leaveFilledScreen() {
+    if (_isFilled) {
+      setState(() => _isFilled = false);
+    } else {
+      _hold.turn(isLying: false);
+    }
+  }
+
+  VideoStage _findStage(BuildContext context) {
+    final platform = _services.platform;
+    return !platform.isNear
+        ? VideoStage.whole(context)
+        : VideoStage.of(
+            context,
+            // The controls stay where they are from channel to channel.
+            aspect: _live.isOn ? null : _playback.state.value.source?.aspectRatio,
+            isFilled: _isFilled || (platform.fullScreen?.isOn.value ?? false),
+            isTouched: platform.fullScreen == null && platform.atHand.value.touch,
+          );
+  }
+
+  /// What the system has along the edges stands on the picture where that fills the page. A page over the video wants it
+  /// back.
+  void _followStage() {
+    if (_settledForm != _stage.form) {
+      _settledForm = _stage.form;
+      _settleFocus();
+    }
+    final hasPicture = TickerMode.valuesOf(context).enabled;
+    final isWhole = _stage.form == ControlsForm.over;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _hold.showBars(isOn: !hasPicture || !isWhole);
+        _inSight.value = _headOfSheets;
+      }
+    });
+  }
+
+  /// Where a sheet begins at the highest: below the picture, or where that fills the page, below much of it.
+  double get _headOfSheets => switch (_stage.form) {
+    ControlsForm.below => _stage.picture.bottom,
+    ControlsForm.over => _stage.picture.height * _seenOverSheet,
+    ControlsForm.bar => 0,
+  };
+
   @override
   Widget build(BuildContext context) {
     final state = _playback.state.value;
     final queue = _player.state.value;
-    final offer = _player.offer.value;
+    final stage = _stage = _findStage(context);
+    _followStage();
     return BackForKeys(
       isKept: !_canLeave,
       isBegun: _isScrubbing,
       onBack: _onBack,
-      child: RemoteArea(
-        focusNode: _screen,
-        isAutofocused: true,
-        takesLetters: true,
-        onPress: _onPress,
-        onTab: _onTab,
-        onNumber: _live.isOn ? _live.onNumber : null,
-        canBeginWithDash: !_hasVolume,
-        child: WheelSteps(
-          onStep: _hasVolume ? (direction) => turnVolume(_services, _player, steps: -direction) : null,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Nothing may be painted under this: the video is behind the app.
-              _services.platform.buildVideo(context),
-              if (_hands != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
-              if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
-              if (_hasInfo && _isReady && !_isCovered)
-                PlaybackInfo(playback: _playback, hasControls: _hasControls)
-              else
-                GroupBadge(group: _session.syncPlay.group, hasControls: _hasControls),
-              if (_isCovered) const ColoredBox(color: Palette.scrim),
-              // Whoever goes from channel to channel has to see which one it was that failed.
-              if (queue.item case final BaseItemDto item when _isCovered ? _live.isOn : _hasControls)
-                _live.isOn
-                    ? LiveControls(
-                        scrubber: _scrubber,
-                        timelineNode: _timeline,
-                        buttonsNode: _buttons,
-                        actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
-                        isReady: _isReady && !_isCovered,
-                      )
-                    : PlayerControls(
-                        item: item,
-                        player: _player,
-                        scrubber: _scrubber,
-                        timelineNode: _timeline,
-                        buttonsNode: _buttons,
-                        actions: _isReady ? _menu.actionsWith(const []) : const [],
-                        isReady: _isReady,
+      child: InSight(
+        height: _inSight,
+        child: RemoteArea(
+          key: _inside,
+          focusNode: _screen,
+          isAutofocused: true,
+          takesLetters: true,
+          onPress: _onPress,
+          onTab: _onTab,
+          onNumber: _live.isOn ? _live.onNumber : null,
+          canBeginWithDash: !_hasVolume,
+          child: WheelSteps(
+            onStep: _hasVolume ? (direction) => turnVolume(_services, _player, steps: -direction) : null,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (stage.isBelow) CustomPaint(painter: _GroundPainter(around: stage.picture)),
+                // Nothing may be painted under this: the video is behind the app.
+                Positioned.fromRect(
+                  key: const ValueKey('picture'),
+                  rect: stage.picture,
+                  child: _services.platform.buildVideo(context),
+                ),
+                _onPicture([
+                  if (_hands != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
+                  if (_isWaiting(state)) const _Waiting(),
+                  if (_hasInfo && _isReady && !_isCovered && !stage.isBelow)
+                    PlaybackInfo(playback: _playback, hasControls: _hasControls)
+                  else
+                    GroupBadge(
+                      group: _session.syncPlay.group,
+                      hasControls: _hasControls,
+                      top: stage.isBar ? GroupBadge.usualTop : HandControls.headHeight,
+                    ),
+                ]),
+                if (_isCovered) _overVideo(const ColoredBox(color: Palette.scrim)),
+                // Whoever goes from channel to channel has to see which one it was that failed.
+                if (queue.item case final BaseItemDto item when stage.isBar && (_isCovered ? _live.isOn : _hasControls))
+                  _live.isOn
+                      ? LiveControls(
+                          scrubber: _scrubber,
+                          timelineNode: _timeline,
+                          buttonsNode: _buttons,
+                          actionsFor: (programme) => _menu.actionsWith(_live.actionsFor(programme)),
+                          isReady: _isReady && !_isCovered,
+                        )
+                      : PlayerControls(
+                          item: item,
+                          player: _player,
+                          scrubber: _scrubber,
+                          timelineNode: _timeline,
+                          buttonsNode: _buttons,
+                          actions: _isReady ? _menu.actionsWith(const []) : const [],
+                          isReady: _isReady,
+                        ),
+                if (!stage.isBar && (!_isCovered || _live.isOn)) _buildHandControls(queue.item),
+                if (_isCovered)
+                  _overVideo(
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: stage.isBar && _live.isOn ? LiveControls.heightIn(Room.of(context)) : 0,
                       ),
-              if (_isCovered)
-                Padding(
-                  padding: EdgeInsets.only(bottom: _live.isOn ? LiveControls.heightIn(Room.of(context)) : 0),
-                  child: _buildCover(state, queue),
-                ),
-              // Clicks on the words are for the picture behind them.
-              if (_isReady && !_isCovered && !_isScrubbing)
-                IgnorePointer(
-                  child: VideoSubtitles(playback: _playback, insets: _subtitleInsets),
-                ),
-              if (_isOfferShown)
-                Positioned(
-                  left: Room.sidesOf(context).left,
-                  right: Room.sidesOf(context).right,
-                  bottom: _offerInset,
-                  child: OfferView(
-                    offer: offer!,
-                    focusNode: _offer,
-                    onAccept: () => unawaited(_player.acceptOffer()),
-                    onDismiss: _player.dismissOffer,
+                      child: _buildCover(state, queue),
+                    ),
                   ),
-                ),
-            ],
+                if (_hands case final Hands hands when stage.isBar || _isCovered) _buildArrow(hands),
+                _onPicture([
+                  // Clicks on the words are for the picture behind them.
+                  if (_isReady && !_isCovered && !_isScrubbing)
+                    IgnorePointer(
+                      child: VideoSubtitles(playback: _playback, insets: _subtitleInsets),
+                    ),
+                  if (_isOfferShown)
+                    Positioned(
+                      left: stage.isBelow ? _offerMargin : Room.sidesOf(context).left,
+                      right: stage.isBelow ? _offerMargin : Room.sidesOf(context).right,
+                      bottom: _offerInset,
+                      child: _buildOffer(offer: _player.offer.value!),
+                    ),
+                ]),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// What belongs to the picture goes by the room that has, and not by that of the page.
+  Widget _onPicture(List<Widget> children) {
+    final stack = Stack(fit: StackFit.expand, children: children);
+    return Positioned.fromRect(
+      rect: _stage.picture,
+      child: _stage.isBelow
+          ? MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(size: _stage.picture.size, padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero),
+              child: stack,
+            )
+          : stack,
+    );
+  }
+
+  /// Whoever is on a channel that fails still has the others below it.
+  Widget _overVideo(Widget child) => _stage.isBelow && _live.isOn
+      ? Positioned.fromRect(
+          rect: _stage.picture,
+          child: RoomScope(
+            room: Room(step: Room.of(context).step, isLow: true),
+            child: child,
+          ),
+        )
+      : Positioned.fill(child: child);
+
+  Widget _buildOffer({required Offer offer}) {
+    void accept() => unawaited(_player.acceptOffer());
+    return _stage.isBar
+        ? OfferView(offer: offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer)
+        : Align(
+            alignment: Alignment.centerRight,
+            heightFactor: 1,
+            child: WhiteOffer.of(offer, focusNode: _offer, onAccept: accept, onDismiss: _player.dismissOffer),
+          );
+  }
+
+  /// The way back comes and goes with the controls, and with the pointer of a mouse.
+  Widget _buildArrow(Hands hands) {
+    final (:start, :top) = BackArrow.placeIn(context);
+    final edges = WithinEdges.of(context);
+    return Positioned(
+      top: top + edges.top,
+      left: start + edges.start,
+      child: Observe(
+        hands.inUse,
+        builder: (context, hand) => hand == Hand.mouse || hand == Hand.finger && (_hasControls || _isCovered)
+            ? const BackArrow()
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  Widget _buildHandControls(BaseItemDto? item) {
+    if (!_live.isOn) {
+      return _handControls(
+        caption: item == null ? const VideoCaption(title: '') : VideoCaption.of(item),
+        actions: _menu.actionsForFingers(isBelow: _stage.isBelow),
+        before: _toolOf(AppIcons.previous, t('previous'), _player.queue.state.value.before, _player.previous),
+        after: _toolOf(AppIcons.next, t('next'), _next, _player.next),
+        list: QueueBelow(player: _player, focusNode: _list, onMenu: (menu) => unawaited(_openMenu(menu))),
+      );
+    }
+
+    return OnChannel(
+      scrubber: _scrubber,
+      builder: (context, moment) {
+        final ChannelMoment(:programme, :times, :time) = moment;
+        final (special, lesser) = _live.actionsForFingers(programme);
+        return _handControls(
+          caption: VideoCaption.on(moment, _session.liveTv.settings),
+          actions: _menu.actionsForFingers(special: special, lesser: lesser, isBelow: _stage.isBelow),
+          before: HandTool(
+            icon: AppIcons.arrowDown,
+            label: t('channel_down'),
+            onPress: () => unawaited(_session.watch.step(-1)),
+          ),
+          after: HandTool(
+            icon: AppIcons.arrowUp,
+            label: t('channel_up'),
+            onPress: () => unawaited(_session.watch.step(1)),
+          ),
+          programme: times,
+          line: programme == null ? null : ProgrammeLine(programme: programme, time: time),
+          list: OnNowBelow(focusNode: _list, onMenu: (menu) => unawaited(_openMenu(menu))),
+        );
+      },
+    );
+  }
+
+  /// Greyed out where there is nothing on that side. Without anything on both it is not there.
+  HandTool? _toolOf(IconData icon, String label, Object? target, Future<void> Function() go) =>
+      _player.queue.state.value.entries.length < 2
+      ? null
+      : HandTool(icon: icon, label: label, onPress: target == null ? null : () => unawaited(go()));
+
+  Widget _handControls({
+    required VideoCaption caption,
+    required List<RowAction> actions,
+    required HandTool? before,
+    required HandTool? after,
+    required Widget list,
+    ProgrammeTimes? programme,
+    Widget? line,
+  }) {
+    final platform = _services.platform;
+    return ObserveAll(
+      [if (_hasVolume) _playback.volume, ?platform.fullScreen?.isOn, _services.preferences.pictureShape],
+      builder: (context) => HandControls(
+        stage: _stage,
+        isShown: _hasControls || _isCovered,
+        isDim: _isDim,
+        isCovered: _isCovered,
+        caption: caption,
+        player: _player,
+        scrubber: _scrubber,
+        timelineNode: _timeline,
+        buttonsNode: _buttons,
+        actions: actions,
+        tools: _findTools(),
+        lowerTools: _findLowerTools(),
+        isReady: _isReady && !_isCovered,
+        programme: programme,
+        line: line,
+        before: before,
+        after: after,
+        info: _hasInfo && _isReady ? PlaybackInfo.within(playback: _playback) : null,
+        list: list,
+      ),
+    );
+  }
+
+  List<HandTool> _findTools() => [
+    if (_hasVolume)
+      HandTool(
+        icon: volumeIcon(_playback.volume.value),
+        label: t(_playback.volume.value.isMuted ? 'unmute' : 'mute'),
+        onPress: _player.toggleMute,
+      ),
+    HandTool(icon: AppIcons.cast, label: t('play_on'), onPress: () => unawaited(_openMenu(openDevices))),
+    if (_stage.isBelow) HandTool(icon: AppIcons.fullScreen, label: t('full_screen'), onPress: _fillScreen),
+  ];
+
+  List<HandTool> _findLowerTools() {
+    final shape = _services.preferences.pictureShape.value;
+    final isLying = _stage.picture.width > _stage.picture.height;
+    return [
+      if (_services.platform.capabilities.pictureShapes.contains(PictureShape.zoom))
+        HandTool(
+          icon: AppIcons.fitScreen,
+          label: t(shape == PictureShape.zoom ? 'picture_fit' : 'picture_zoom'),
+          onPress: () => _player.setPictureShape(shape == PictureShape.zoom ? PictureShape.fit : PictureShape.zoom),
+        ),
+      if (_isFilled)
+        HandTool(icon: AppIcons.leaveFullScreen, label: t('full_screen_leave'), onPress: _leaveFilledScreen)
+      else if (_hold.canTurn)
+        isLying
+            ? HandTool(icon: AppIcons.turnScreen, label: t('turn_back'), onPress: _leaveFilledScreen)
+            : HandTool(icon: AppIcons.fullScreen, label: t('full_screen'), onPress: _fillScreen),
+    ];
   }
 
   Widget? _buildCover(PlaybackState state, QueuePlayerState queue) {
@@ -635,4 +967,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackProblem.noPlayer => t('player_error_missing', {'app': appName}),
     _ => _live.isOn ? t('player_error_channel') : t('player_error_unplayable'),
   };
+}
+
+/// Presses go to the picture behind it.
+class _Waiting extends StatelessWidget {
+  const _Waiting();
+
+  @override
+  Widget build(BuildContext context) => const IgnorePointer(child: Center(child: Spinner(size: 64)));
+}
+
+/// Everything beside a picture that does not fill the page.
+class _GroundPainter extends CustomPainter {
+  const _GroundPainter({required this.around});
+
+  final Rect around;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final ground = Paint()..color = Palette.background;
+    canvas
+      ..drawRect(Rect.fromLTRB(0, 0, size.width, around.top), ground)
+      ..drawRect(Rect.fromLTRB(0, around.bottom, size.width, size.height), ground);
+  }
+
+  @override
+  bool shouldRepaint(_GroundPainter old) => old.around != around;
 }
