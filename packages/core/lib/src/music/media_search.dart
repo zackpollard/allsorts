@@ -9,7 +9,7 @@ import 'media_shelves.dart';
 
 /// What someone asked for with their voice, as far as whoever listened made sense of it.
 class MediaWish {
-  const MediaWish({this.words = '', this.song, this.album, this.artist, this.playlist});
+  const MediaWish({this.words = '', this.song, this.album, this.artist, this.playlist, this.genre});
 
   /// All of it, as it was said.
   final String words;
@@ -17,9 +17,10 @@ class MediaWish {
   final String? album;
   final String? artist;
   final String? playlist;
+  final String? genre;
 
   /// "Play", and nothing more.
-  bool get isEmpty => [words, song, album, artist, playlist].every((part) => (part ?? '').trim().isEmpty);
+  bool get isEmpty => [words, song, album, artist, playlist, genre].every((part) => (part ?? '').trim().isEmpty);
 }
 
 /// How well a name fits what was said, the best first.
@@ -51,13 +52,14 @@ class MediaSearch {
 
   /// The one thing that was meant, or null when nothing goes by that name. Never something else instead.
   Future<BaseItemDto?> findBest(MediaWish wish) async {
-    final MediaWish(:words, :song, :album, :artist, :playlist) = wish;
+    final MediaWish(:words, :song, :album, :artist, :playlist, :genre) = wish;
     final attempts = [
       if (_isSaid(playlist)) () => _findNamed(playlist!, const [BaseItemKind.playlist]),
       if (_isSaid(song)) () => _findNamed(song!, const [BaseItemKind.audio], artist: artist),
       if (_isSaid(album)) () => _findNamed(album!, const [BaseItemKind.musicAlbum], artist: artist),
       if (_isSaid(artist) && !_isSaid(song) && !_isSaid(album))
         () => _findNamed(artist!, const [BaseItemKind.musicArtist]),
+      if (_isSaid(genre)) () => _findGenre(genre!),
       if (_isSaid(words)) () => _findSaid(words),
     ];
     for (final attempt in attempts) {
@@ -98,6 +100,14 @@ class MediaSearch {
     }
 
     return (await _findRanked(name, kinds, artistIds: artistIds)).firstOrNull;
+  }
+
+  /// Only by its whole name, because every other word is in the name of some song.
+  Future<BaseItemDto?> _findGenre(String name) async {
+    final genres = await _shelves.get(MediaShelf.genres);
+    return [
+      for (final genre in genres) BaseItemDto.of(id: genre.id, name: genre.name, type: genre.type),
+    ].where((genre) => _isCalled(genre, name)).firstOrNull;
   }
 
   /// The best first.

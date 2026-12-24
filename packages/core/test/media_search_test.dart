@@ -187,6 +187,15 @@ void main() {
       expect(await _best(items, const MediaWish(words: 'home', playlist: 'Home')), 'list Home');
     });
 
+    test('means a genre only when that was heard, and only by its whole name', () async {
+      final items = [aSong('Folk Tale'), aGenre('Hip-Hop'), aGenre('Folk')];
+
+      expect(await _best(items, const MediaWish(words: 'folk', genre: 'Folk')), 'genre Folk');
+      expect(await _best(items, const MediaWish(words: 'hip hop', genre: 'hip hop')), 'genre Hip-Hop');
+      expect(await _best(items, const MediaWish(words: 'folk')), 'song Folk Tale');
+      expect(await _best(items, const MediaWish(words: 'hop', genre: 'Hop')), isNull);
+    });
+
     test('counts as a whole when its parts lead nowhere', () async {
       final best = await _best([aSong('Home')], const MediaWish(words: 'home', song: 'Hum', artist: 'Nobody'));
 

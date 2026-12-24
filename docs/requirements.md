@@ -401,6 +401,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - "Home by Someone" finds the song or album of that artist. "Stand by Me" is a name all the same.
 - Accents, capitals, signs and a "the" in front make no difference. "Simon and Garfunkel" finds "Simon & Garfunkel", and "dont stop" finds "Don't Stop".
 - A song goes on with others like it, an artist plays mixed, an album and a playlist in their order, and a book where it was left.
+- "Play jazz" plays a genre mixed when the device understood it as one, and only where a genre is called exactly that.
 - When nothing goes by that name, it says so. It never plays something else instead.
 - "Play" and nothing more goes on with what was on last, at its place. Where this device knows of nothing, it is the album, playlist or book heard last on any device, and else the whole library mixed.
 
