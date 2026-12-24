@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:client/platform/shared/host_controls.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';

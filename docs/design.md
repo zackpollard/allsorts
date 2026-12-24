@@ -32,7 +32,7 @@ Plezy and Fladder are open-source Flutter clients for Jellyfin, and both have un
 | Samsung 2021 and later | `flutter-tizen`, maintained by Samsung | High |
 | Android TV, Google TV, Fire OS, phones, tablets | Flutter | High |
 | iPhone, iPad, Mac, Windows, Linux | Flutter | High |
-| LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good; older LG TVs are excluded |
+| LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good. LG updates its TVs of 2022 and later to webOS 26; older ones stay out. The Back button does not reach an app yet |
 | Apple TV | `flutter-tvos`, a community project | Moderate; not backed by Google or Apple |
 | Fire TV on Vega OS | React Native or web only | Needs its own UI |
 | Roku | Roku's own language only (from memory, not re-checked) | Needs its own UI |
