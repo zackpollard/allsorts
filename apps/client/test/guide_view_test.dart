@@ -64,6 +64,26 @@ void main() {
     });
   }
 
+  testWidgets('fits what it shows again when someone chooses another typeface', (tester) async {
+    final ctx = await LiveTvServer(tester).open(window: const Size(3840, 2160));
+    ctx.services.preferences.zoom.value = 60;
+    await ctx.settle();
+    GuideTexts texts() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((widget) => widget.painter)
+        .whereType<GuidePainter>()
+        .single
+        .texts;
+    final before = texts();
+    expect(before.most, greaterThan(GuideTexts.least));
+
+    ctx.session.preferences.typeface.value = Typeface.readable;
+    await ctx.settle();
+    expect(texts(), isNot(before));
+    expect(texts().most, before.most);
+    await ctx.finish();
+  });
+
   testWidgets('asks again how far the guide goes when that failed', (tester) async {
     final server = LiveTvServer(tester);
     final answers = server.context.server.answers;
