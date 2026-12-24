@@ -371,9 +371,9 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### MUS-5: nothing burns in
 
-- Five minutes after the last key press, what is playing becomes small, on black, and moves every half minute. The line being sung stays with it. Any key brings the screen back and does nothing else. On a computer only in full screen (DSK-9).
+- Five minutes after the last key press, however many songs have come and gone meanwhile, what is playing becomes small, on black, and moves every half minute. The line being sung stays with it. Any key brings the screen back and does nothing else. On a computer only in full screen (DSK-9).
 
-**Check:** leave the screen of what is playing alone for ten minutes, with a song that has lyrics.
+**Check:** leave the screen of what is playing alone for ten minutes, with a song that has lyrics. Do the same with an album of short songs, also on the home page where ATV-4 asks for it.
 
 ## In the car
 

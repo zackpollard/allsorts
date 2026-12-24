@@ -33,6 +33,7 @@ class Services {
     refusedFiles = RefusedFiles(platform.store, software: software);
     idle = IdleWatch(
       limit: () => preferences.screensaverDelay,
+      steady: () => clock.steady,
       // A window is one of many, and the screen belongs to the desktop, which has a screensaver of its own.
       canRest: () => !platform.isAtDesk || (platform.fullScreen?.isOn.value ?? false),
       onFree: () => accounts.notePlayed(),

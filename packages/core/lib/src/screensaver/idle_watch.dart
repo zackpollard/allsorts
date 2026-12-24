@@ -4,13 +4,22 @@ import '../observable.dart';
 
 /// Notices when nobody has touched the remote for a while.
 class IdleWatch {
-  IdleWatch({required Duration? Function() limit, bool Function()? canRest, void Function()? onFree})
-    : _limit = limit,
-      _canRest = canRest,
-      _onFree = onFree;
+  IdleWatch({
+    required Duration? Function() limit,
+    required Duration Function() steady,
+    bool Function()? canRest,
+    void Function()? onFree,
+  }) : _limit = limit,
+       _steady = steady,
+       _canRest = canRest,
+       _onFree = onFree,
+       _since = steady();
 
   /// How long is too long. Null for never.
   final Duration? Function() _limit;
+
+  /// Goes on evenly, whatever happens to the time of day.
+  final Duration Function() _steady;
 
   /// Whether anything happens at all when nobody is there. That is looked at with every [touch].
   final bool Function()? _canRest;
@@ -26,11 +35,14 @@ class IdleWatch {
   final _protections = <Duration>[];
   Timer? _timer;
 
+  /// When someone was there for the last time, or something had to be seen.
+  Duration _since;
+
   /// Someone is there. Returns whether nobody was until now.
   bool touch() {
     final wasIdle = isIdle.value;
     isIdle.value = false;
-    _wait();
+    _waitAnew();
     return wasIdle;
   }
 
@@ -50,7 +62,7 @@ class IdleWatch {
       if (!isOver) {
         isOver = true;
         _reasonsToStay--;
-        _wait();
+        _waitAnew();
         if (_reasonsToStay == 0) {
           _onFree?.call();
         }
@@ -65,8 +77,8 @@ class IdleWatch {
     return () => _readingTimes.remove(limit);
   }
 
-  /// Something bright stands still on screen, so it stays no longer than [limit] even for those who want no
-  /// screensaver. Goes on until the function returned is called.
+  /// Something bright stands still on screen, so it stays no longer than [limit] after the last key, even for those who
+  /// want no screensaver. Goes on until the function returned is called.
   void Function() protect(Duration limit) {
     _protections.add(limit);
     _wait();
@@ -79,11 +91,19 @@ class IdleWatch {
 
   void stop() => _timer?.cancel();
 
+  void _waitAnew() {
+    _since = _steady();
+    _wait();
+  }
+
+  /// Songs come and go while nobody is there, so what is left of the wait goes by the last key.
   void _wait() {
     _timer?.cancel();
     final limits = [?_limit(), ..._protections]..sort();
     if (limits.isNotEmpty && _reasonsToStay == 0 && (_canRest?.call() ?? true)) {
-      _timer = Timer(limits.first, () => _restUnlessReading(limits.first));
+      final waited = _steady() - _since;
+      final due = limits.first > waited ? limits.first : waited;
+      _timer = Timer(due - waited, () => _restUnlessReading(due));
     }
   }
 

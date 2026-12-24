@@ -458,7 +458,8 @@ void main() {
   });
 
   test('stays away until the last reason is gone', () async {
-    final sut = IdleWatch(limit: () => const Duration(milliseconds: 20));
+    final time = Stopwatch()..start();
+    final sut = IdleWatch(limit: () => const Duration(milliseconds: 20), steady: () => time.elapsed);
     sut.rest();
     final first = sut.stayAwake();
     final second = sut.stayAwake();

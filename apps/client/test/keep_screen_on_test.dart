@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:client/constants.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
 final _song = newFilm(1, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
+final _next = newFilm(2, extra: {'Type': 'Audio', 'MediaType': 'Audio'});
 
 void main() {
   testWidgets('the screen is kept on while a film moves, and no longer', (tester) async {
@@ -77,6 +81,31 @@ void main() {
       await ctx.settle();
 
       expect(find.byType(MusicRest), rests ? findsOneWidget : findsNothing);
+      await ctx.finish();
+    });
+  }
+
+  for (final kind in [ScreensaverKind.off, ScreensaverKind.clock]) {
+    testWidgets('an album whose songs are short gets small five minutes after the last key with ${kind.name}', (
+      tester,
+    ) async {
+      final ctx = TestContext(tester, {'GET /Items/m1': _song, 'GET /Items/m2': _next})
+        ..platform.screensaverHidesApp = true;
+      await ctx.start();
+      ctx.services.preferences.screensaver.value = kind;
+      unawaited(ctx.session.player.playAll([BaseItemDto(_song), BaseItemDto(_next)]));
+      await ctx.settle();
+      await ctx.back();
+
+      await tester.pump(musicRestDelay - const Duration(minutes: 1));
+      ctx.platform.player.sessions.last.sink.add(const PlayerEnded());
+      await ctx.settle();
+      expect(ctx.session.player.state.value.item?.id, 'm2');
+      expect(find.byType(MusicRest), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+      await ctx.settle();
+
+      expect(find.byType(MusicRest), findsOneWidget);
       await ctx.finish();
     });
   }
