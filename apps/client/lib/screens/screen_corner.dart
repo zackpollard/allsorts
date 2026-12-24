@@ -9,6 +9,7 @@ import '../components/observe.dart';
 import '../components/pressable.dart';
 import '../components/room.dart';
 import '../components/session_host.dart';
+import '../components/under_top.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
@@ -95,8 +96,8 @@ class _ScreenCornerState extends State<ScreenCorner> {
   bool _hasFocus = false;
   bool _isOnPerson = false;
 
-  /// The list that has scrolled under the corner and taken it along. Null while the corner is there.
-  BuildContext? _over;
+  /// Whether a list has scrolled under the corner and taken it along.
+  bool _isGone = false;
 
   bool get _hasSong => _music?.song.value != null;
 
@@ -163,44 +164,6 @@ class _ScreenCornerState extends State<ScreenCorner> {
       // Whoever holds the key to get to the top of a list wants to stop there.
       press.key == RemoteKey.up && !press.isRepeat && !_hasFocus && _enter();
 
-  /// A list also gets elsewhere without scrolling: when what is above changes, or another list takes its place.
-  bool _onNotification(Notification notification) {
-    switch (notification) {
-      case ScrollUpdateNotification(depth: 0, :final metrics, :final BuildContext context) ||
-          ScrollMetricsNotification(depth: 0, :final metrics, :final context):
-        _place(context, metrics);
-    }
-    return false;
-  }
-
-  /// Only what gets under the corner takes it along. Below a row that stays in place, the corner stays as well.
-  void _place(BuildContext list, ScrollMetrics metrics) {
-    if (!mounted || !list.mounted || metrics.axis != Axis.vertical) {
-      return;
-    }
-
-    final view = list.findRenderObject()! as RenderBox;
-    final top = view.localToGlobal(Offset.zero, ancestor: context.findRenderObject()).dy;
-    final cornerTop = ScreenCorner._topIn(_room);
-    final isUnder = top < cornerTop + Sizes.corner && metrics.extentBefore > cornerTop;
-    // One beside it says nothing about the one that is under the corner.
-    if (isUnder ? _over == list : _over != list) {
-      return;
-    }
-
-    setState(() => _over = isUnder ? list : null);
-    _watch();
-  }
-
-  /// A list that goes away tells nobody.
-  void _watch() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted || _over == null) {
-      return;
-    }
-
-    _over!.mounted ? _watch() : setState(() => _over = null);
-  });
-
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.left when _isOnPerson && _hasSong:
@@ -251,8 +214,10 @@ class _ScreenCornerState extends State<ScreenCorner> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          NotificationListener(
-            onNotification: _onNotification,
+          UnderTop(
+            top: ScreenCorner._topIn(_room),
+            height: Sizes.corner,
+            onChange: (isUnder) => setState(() => _isGone = isUnder),
             child: RemoteArea(focusNode: _screenNode, canFocus: false, onPress: _onScreenPress, child: widget.child),
           ),
           PositionedDirectional(
@@ -260,7 +225,7 @@ class _ScreenCornerState extends State<ScreenCorner> {
             end: Room.marginsOf(context, inset: 16).end,
             child: AnimatedOpacity(
               key: const ValueKey('corner'),
-              opacity: _over != null && !_hasFocus ? 0 : 1,
+              opacity: _isGone && !_hasFocus ? 0 : 1,
               duration: scrollDuration,
               child: RemoteArea(
                 focusNode: _node,
