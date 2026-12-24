@@ -13,6 +13,27 @@ import 'way_back.dart';
 
 enum _Puller { finger, system }
 
+/// Wants only a finger that goes the way back. One that goes the other way may be scrolling something.
+class _Sideways extends HorizontalDragGestureRecognizer {
+  _Sideways() : super(supportedDevices: fingers);
+
+  /// 1 is to the right, and -1 to the left.
+  int way = 1;
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      globalDistanceMoved * way > 0 && super.hasSufficientGlobalDistanceToAccept(pointerDeviceKind, deviceTouchSlop);
+}
+
+/// As [_Sideways].
+class _Down extends VerticalDragGestureRecognizer {
+  _Down() : super(supportedDevices: fingers);
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      globalDistanceMoved > 0 && super.hasSufficientGlobalDistanceToAccept(pointerDeviceKind, deviceTouchSlop);
+}
+
 /// Goes back with a finger that pulls from the edge of the screen, or by what the system tells where it watches that edge
 /// itself, as Android does.
 ///
@@ -39,8 +60,8 @@ class _PullBackState extends State<PullBack> with WidgetsBindingObserver {
   /// In units for each second. Of a finger that is quicker, only the direction counts.
   static const _quick = 400.0;
 
-  final _sideways = HorizontalDragGestureRecognizer(supportedDevices: fingers);
-  final _down = VerticalDragGestureRecognizer(supportedDevices: fingers);
+  final _sideways = _Sideways();
+  final _down = _Down();
 
   /// The finger on the glass that may pull. One that comes later does not.
   int? _finger;
@@ -73,6 +94,7 @@ class _PullBackState extends State<PullBack> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _sideways.gestureSettings = _down.gestureSettings = MediaQuery.gestureSettingsOf(context);
+    _sideways.way = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
   }
 
   @override
@@ -164,7 +186,7 @@ class _PullBackState extends State<PullBack> with WidgetsBindingObserver {
   }
 
   /// Which way leads back.
-  int get _direction => _route?.axis != Axis.vertical && Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+  int get _direction => _route?.axis == Axis.vertical ? 1 : _sideways.way;
 
   double get _share {
     final size = context.size!;

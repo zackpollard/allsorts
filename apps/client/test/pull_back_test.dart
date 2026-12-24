@@ -50,6 +50,18 @@ void main() {
       )
       .ignore();
 
+  void speak(String language) {
+    final before = reading.value;
+    addTearDown(() => reading.value = before);
+    reading.value = (
+      language: LanguageTag(language: language),
+      local: before.local,
+      texts: before.texts,
+      is24Hour: before.is24Hour,
+      dates: before.dates,
+    );
+  }
+
   /// A page is in front of the first one.
   Future<TestContext> open(
     WidgetTester tester, {
@@ -59,10 +71,13 @@ void main() {
     bool hasCorner = true,
     PageWay? way,
     BackAtStart backAtStart = BackAtStart.nothing,
+    String language = 'en',
   }) async {
     final ctx = TestContext(tester, const {});
     await ctx.start(phone: phone, window: window);
     ctx.platform.backAtStart = backAtStart;
+    speak(language);
+    await ctx.settle();
     push(tester, child, hasCorner: hasCorner, way: way);
     await ctx.settle();
     return ctx;
@@ -253,18 +268,10 @@ void main() {
     });
 
     testWidgets('breaks nothing when another language starts all pages over', (tester) async {
-      final before = reading.value;
-      addTearDown(() => reading.value = before);
       final ctx = await open(tester);
       final finger = await pull(tester, _edge, const Offset(300, 400));
 
-      reading.value = (
-        language: const LanguageTag(language: 'da'),
-        local: before.local,
-        texts: before.texts,
-        is24Hour: before.is24Hour,
-        dates: before.dates,
-      );
+      speak('da');
       await ctx.settle();
       await finger.moveBy(const Offset(40, 0));
       await finger.up();
@@ -543,6 +550,60 @@ void main() {
         }
       });
     }
+
+    for (final (name, language, towards) in [
+      ('to the left', 'en', -1.0),
+      ('to the right, where that leads on,', 'ar', 1.0),
+    ]) {
+      testWidgets('a list scrolls for a finger that begins a little $name', (tester) async {
+        final list = ScrollController();
+        addTearDown(list.dispose);
+        final ctx = await open(
+          tester,
+          language: language,
+          child: ListView(controller: list, children: const [SizedBox(height: 4000)]),
+        );
+
+        await move(tester, _middle, [
+          Offset(10 * towards, -7),
+          Offset(10 * towards, -9),
+          for (var i = 0; i < 20; i++) Offset(towards, -15),
+        ]);
+
+        expect(list.offset, greaterThan(280));
+        await expectStays(ctx);
+      });
+    }
+
+    testWidgets('a row scrolls for a finger that begins a little upwards, on a page from below', (tester) async {
+      final row = ScrollController();
+      addTearDown(row.dispose);
+      final ctx = await open(
+        tester,
+        hasCorner: false,
+        way: PageWay.below,
+        child: ListView(controller: row, scrollDirection: Axis.horizontal, children: const [SizedBox(width: 4000)]),
+      );
+
+      await move(tester, const Offset(380, 400), [
+        const Offset(-7, -10),
+        const Offset(-9, -10),
+        for (var i = 0; i < 20; i++) const Offset(-15, -1),
+      ]);
+
+      expect(row.offset, greaterThan(280));
+      await expectStays(ctx);
+    });
+
+    testWidgets('a page is pulled to the left where people read from the right', (tester) async {
+      final ctx = await open(tester, language: 'ar');
+
+      final finger = await pull(tester, _middle, const Offset(20, 420));
+      expect(placeOf(tester).dx, inInclusiveRange(-180, -130));
+      await finger.up();
+
+      await expectBack(ctx);
+    });
 
     testWidgets('a page that fills the screen has it as well', (tester) async {
       final ctx = await open(tester, hasCorner: false);
