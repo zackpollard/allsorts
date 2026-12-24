@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
@@ -50,22 +51,30 @@ class TabbedView extends StatefulWidget {
 class _TabbedViewState extends State<TabbedView> {
   final _row = FocusNode();
   final _ownContent = FocusNode();
-  late int _index = _initialIndex;
+  late int _index = _indexOf(widget.initialId);
   late int _highlighted = _index;
   Timer? _change;
 
   FocusNode get _content => widget.focusNode ?? _ownContent;
 
-  int get _initialIndex {
-    final index = widget.tabs.indexWhere((tab) => tab.id == widget.initialId);
-    return index < 0 ? 0 : index;
-  }
+  int _indexOf(String? id) => max(0, widget.tabs.indexWhere((tab) => tab.id == id));
 
   @override
   void initState() {
     super.initState();
     if (widget.focusNode case final PageNode page) {
       page._row = _row;
+    }
+  }
+
+  /// The same tabs can stand in another order on a page with another width.
+  @override
+  void didUpdateWidget(TabbedView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final index = _indexOf(oldWidget.tabs[_index].id);
+    if (index != _index) {
+      _change?.cancel();
+      _index = _highlighted = index;
     }
   }
 

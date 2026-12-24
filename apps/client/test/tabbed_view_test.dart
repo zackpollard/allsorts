@@ -7,9 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 
 void main() {
-  Future<FocusNode> show(WidgetTester tester, {String? initialId}) async {
-    final focusNode = FocusNode();
-    addTearDown(focusNode.dispose);
+  Future<FocusNode> show(
+    WidgetTester tester, {
+    FocusNode? content,
+    String? initialId,
+    List<String> tabs = const ['films', 'genres', 'studios'],
+  }) async {
+    final focusNode = content ?? FocusNode();
+    if (content == null) {
+      addTearDown(focusNode.dispose);
+    }
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -17,7 +24,7 @@ void main() {
           focusNode: focusNode,
           initialId: initialId,
           tabs: [
-            for (final id in ['films', 'genres', 'studios'])
+            for (final id in tabs)
               ViewTab(
                 id: id,
                 label: id,
@@ -52,6 +59,22 @@ void main() {
 
   testWidgets('starts on the first tab when the one asked for is gone', (tester) async {
     await show(tester, initialId: 'playlists');
+
+    expect(find.text('inside films'), findsOneWidget);
+  });
+
+  testWidgets('stays on its tab when they come in another order', (tester) async {
+    final content = await show(tester, initialId: 'genres');
+    await show(tester, content: content, tabs: ['genres', 'films', 'studios']);
+
+    expect(find.text('inside genres'), findsOneWidget);
+    await press(tester, [up, right, down]);
+    expect(find.text('inside films'), findsOneWidget);
+  });
+
+  testWidgets('goes to the first tab when its own is gone', (tester) async {
+    final content = await show(tester, initialId: 'studios');
+    await show(tester, content: content, tabs: ['films', 'genres']);
 
     expect(find.text('inside films'), findsOneWidget);
   });
