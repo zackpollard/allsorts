@@ -108,9 +108,13 @@ class Device:
         return str(self.ip) if self.ip and not self.ip.is_loopback else bridge.THIS_PC
 
     def find_front(self):
-        """The app on its screen, or None while it sleeps or shows a screensaver."""
-        found = re.search(r"mCurrentFocus=Window\{\S+ u\d+ ([\w.]+)/", self.ask("dumpsys window"))
-        return found and found[1]
+        """The app on its screen, or None while it sleeps or shows a screensaver. What a TV lays over that for a moment, such as
+        its volume, belongs to no app."""
+        said = self.ask("dumpsys window")
+        found = re.search(r"mCurrentFocus=Window\{\S+ u\d+ ([^\s}]+)", said)
+        if found and "/" not in found[1]:
+            found = re.search(r"mFocusedApp=.* u\d+ ([\w.]+)/", said)
+        return found and found[1].split("/")[0]
 
     def check_free(self):
         home = self.ask("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").split("\n")[-2:]

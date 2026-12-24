@@ -650,6 +650,21 @@ class Ways(unittest.TestCase):
                 self.assertEqual((opened.call_args.args[0][2], device.host), (serial, host))
 
 
+    def test_knows_what_is_on_the_screen(self):
+        behind = f"\n  mFocusedApp=ActivityRecord{{52997960 u0 {APP}/x.MainActivity t24}}"
+        for focus, front in (
+            (f"Window{{134371f u0 {APP}/x.MainActivity}}", APP),
+            ("Window{134371f u0 com.example.guide/com.example.guide.Main}", "com.example.guide"),
+            ("Window{134371f u0 Volume Dialog}", APP),
+            ("null", None),
+        ):
+            with self.subTest(focus):
+                device = measure.Device("192.168.1.20")
+                device.ask = lambda line: f"  mCurrentFocus={focus}{behind}"
+
+                self.assertEqual(device.find_front(), front)
+
+
 class Tool(unittest.TestCase):
     """With an adb that only writes down what it was asked for."""
 
