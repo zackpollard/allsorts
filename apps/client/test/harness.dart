@@ -287,6 +287,64 @@ class FakeFullScreen implements FullScreen {
   Future<void> set({required bool isOn}) async => this.isOn.value = isOn;
 }
 
+/// Does what it is asked for, and remembers it.
+class FakeScreenCare implements ScreenCare {
+  @override
+  final canTurn = Observable(true);
+
+  ScreenTurn turned = ScreenTurn.free;
+  bool hasBars = true;
+
+  /// What the system shows without anybody asking.
+  double usualBrightness = 0.5;
+  double? brightness;
+
+  @override
+  FakeVolume? volume = FakeVolume();
+
+  @override
+  Future<void> turn(ScreenTurn turn) async => turned = turn;
+
+  @override
+  Future<void> showBars({required bool isOn}) async => hasBars = isOn;
+
+  @override
+  Future<double> getBrightness() async => brightness ?? usualBrightness;
+
+  @override
+  Future<void> setBrightness(double? brightness) async => this.brightness = brightness;
+}
+
+class FakeVolume implements DeviceVolume {
+  double level = 0.5;
+
+  @override
+  Future<double> get() async => level;
+
+  @override
+  Future<void> set(double volume) async => level = volume;
+}
+
+class FakeSmallWindow implements SmallWindow {
+  @override
+  final isOn = Observable(false);
+
+  Size? offered;
+  bool isAllowed = true;
+
+  @override
+  Future<void> offer(Size? picture) async => offered = picture;
+
+  @override
+  Future<bool> enter() async {
+    isOn.value = isAllowed;
+    return isAllowed;
+  }
+
+  /// Someone goes to another app.
+  void leave() => isOn.value = isAllowed && offered != null;
+}
+
 class FakeMenus implements AppMenus {
   final sink = StreamController<MenuChoice>.broadcast(sync: true);
   Set<MenuChoice> offered = const {};
@@ -377,6 +435,12 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeFullScreen? fullScreen;
 
   @override
+  FakeScreenCare? screenCare;
+
+  @override
+  FakeSmallWindow? smallWindow;
+
+  @override
   FakeMenus? menus;
 
   @override
@@ -454,6 +518,17 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   Future<VersionWay?> findVersionWay() async => versionWay;
+}
+
+extension PretendHand on FakePlatform {
+  /// A phone or a tablet, by the size of its [screen].
+  void takeInHand(Size screen) {
+    final isTablet = screen.shortestSide >= 600;
+    thisDevice = isTablet ? DeviceKind.tablet : DeviceKind.phone;
+    screenCare = FakeScreenCare()..canTurn.value = !isTablet;
+    smallWindow = FakeSmallWindow();
+    atHand.value = inHand;
+  }
 }
 
 /// As on a Mac, where the app goes on without its window.
@@ -637,14 +712,10 @@ class TestContext {
       ..isAtDesk = near != null
       ..followsMouse = near != null
       ..fullScreen = window == null ? null : FakeFullScreen();
+    thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;
     if (phone != null) {
-      platform.atHand.value = inHand;
+      platform.takeInHand(phone);
     }
-    thisDevice = switch (near) {
-      null => DeviceKind.tv,
-      _ when phone != null => DeviceKind.other,
-      _ => DeviceKind.computer,
-    };
     tester.view
       ..physicalSize = near ?? const Size(1920, 1080)
       ..devicePixelRatio = near == null ? 1.6 : 1;

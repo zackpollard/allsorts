@@ -100,10 +100,10 @@ void main() {
       ..isAtDesk = isAtDesk
       ..followsMouse = isAtDesk
       ..fullScreen = isAtDesk && !isPhone ? FakeFullScreen() : null;
+    thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     if (isPhone) {
-      look.platform.atHand.value = inHand;
+      look.platform.takeInHand(tester.view.physicalSize / pixels);
     }
-    thisDevice = isPhone ? DeviceKind.other : (isAtDesk ? DeviceKind.computer : DeviceKind.tv);
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
     final running = Running(look.services);

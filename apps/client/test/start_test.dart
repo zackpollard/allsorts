@@ -89,25 +89,33 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('can be tried again with a finger, in letters that can be read in a hand', (tester) async {
-      var isBroken = true;
-      final ctx = await start(
+    for (final (kind, screen) in const [
+      (DeviceKind.phone, Size(402, 874)),
+      (DeviceKind.tablet, Size(820, 1180)),
+      (DeviceKind.other, Size(402, 874)),
+    ]) {
+      testWidgets('can be tried again with a finger, in letters that can be read in a hand: ${kind.name}', (
         tester,
-        on: DeviceKind.other,
-        screen: const Size(402, 874),
-        (services) async => isBroken ? throw StateError('no directory') : services,
-      );
-      final message = tester.getRect(find.textContaining('could not start'));
-      expect(message.width, greaterThan(200));
-      await ctx.shoot('start_failure_in_a_hand');
+      ) async {
+        var isBroken = true;
+        final ctx = await start(
+          tester,
+          on: kind,
+          screen: screen,
+          (services) async => isBroken ? throw StateError('no directory') : services,
+        );
+        final message = tester.getRect(find.textContaining('could not start'));
+        expect(message.width, greaterThan(200));
+        await ctx.shoot('start_failure_on_${kind.name}');
 
-      isBroken = false;
-      await tester.tap(find.text('Try again'));
-      await ctx.settle();
+        isBroken = false;
+        await tester.tap(find.text('Try again'));
+        await ctx.settle();
 
-      expect(find.byType(ClientApp), findsOneWidget);
-      await ctx.finish();
-    });
+        expect(find.byType(ClientApp), findsOneWidget);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('gives up on a device that never answers', (tester) async {
       final ctx = await start(tester, (_) => Completer<Services>().future);

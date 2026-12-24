@@ -76,6 +76,8 @@ void main() {
     for (final (device, language, name, hint) in [
       (DeviceKind.tv, 'en', 'This TV', 'Hold OK on anything to add it to your favourites'),
       (DeviceKind.computer, 'en', 'This computer', 'Right-click anything to add it to your favourites'),
+      (DeviceKind.phone, 'en', 'This phone', 'Press and hold anything to add it to your favourites'),
+      (DeviceKind.tablet, 'en', 'This tablet', 'Press and hold anything to add it to your favourites'),
       (DeviceKind.other, 'en', 'This device', 'Press and hold anything to add it to your favourites'),
       // It has no wording for a TV, and no word for any of them.
       (DeviceKind.tv, 'da', 'Denne TV', 'Hold nede'),
@@ -96,7 +98,8 @@ void main() {
     for (final (device, foreign) in [
       // What Escape does is not for a text to promise: in full screen it only brings the window back at first.
       (DeviceKind.computer, RegExp(r'\b(TV|[Rr]emote|OK|[Pp]hoto of|[Tt]ap|[Pp]ress and hold|Esc(ape)?)\b|\{device\}')),
-      (DeviceKind.other, RegExp(r'\b(TV|[Rr]emote|OK|[Cc]lick|Esc(ape)?)\b|(,| and) Enter\b|\{device\}')),
+      for (final inHand in [DeviceKind.phone, DeviceKind.tablet, DeviceKind.other])
+        (inHand, RegExp(r'\b(TV|[Rr]emote|OK|[Cc]lick|Esc(ape)?)\b|(,| and) Enter\b|\{device\}')),
     ]) {
       testWidgets('is never taken for another one: ${device.name}', (tester) async {
         thisDevice = device;
@@ -105,8 +108,7 @@ void main() {
 
         expect({
           for (final MapEntry(:key, value: text) in reading.value.texts.entries)
-            if (!key.endsWith('_on_tv') &&
-                !key.endsWith('_on_computer') &&
+            if (!DeviceKind.values.any((kind) => key.endsWith('_on_${kind.name}')) &&
                 !always.contains(key) &&
                 foreign.hasMatch(text))
               key: text,

@@ -134,7 +134,10 @@ class _Page extends StatelessWidget {
         color: Palette.background,
         child: TypefaceScope(
           // In a hand, a canvas as wide as that of a TV has letters that nobody can read.
-          child: thisDevice == DeviceKind.other ? WithinEdges(child: child) : TvCanvas(child: child),
+          child: switch (thisDevice) {
+            DeviceKind.tv || DeviceKind.computer => TvCanvas(child: child),
+            DeviceKind.phone || DeviceKind.tablet || DeviceKind.other => WithinEdges(child: child),
+          },
         ),
       ),
     ),

@@ -6,6 +6,7 @@ import 'package:client/components/clock.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/qr_view.dart';
 import 'package:client/format.dart';
+import 'package:client/i18n.dart';
 import 'package:client/screens/item_list_view.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -780,7 +781,8 @@ void main() {
     };
 
     final wordings = {
-      for (final key in used) ...{'${key}_on_tv', '${key}_on_computer'},
+      for (final key in used)
+        for (final kind in DeviceKind.values) '${key}_on_${kind.name}',
     };
     expect(strings.difference({...used, ...wordings}), isEmpty, reason: 'unused texts');
     expect(
