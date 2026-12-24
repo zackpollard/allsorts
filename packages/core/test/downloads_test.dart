@@ -488,6 +488,46 @@ void main() {
     });
   });
 
+  group('what was watched while the server was away', () {
+    setUp(() async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      home.isAway = true;
+      final client = ctx.clientOf();
+      await ctx.run(client.look);
+      await ctx.run(() => client.userData.markPlayedItem(itemId: 'film'));
+      await ctx.run(ctx.of().removeAll);
+      home.isAway = false;
+    });
+
+    test('is told although it was taken away before', () async {
+      await ctx.run(ctx.of().refresh);
+      expect(home.marks['ann/film'], containsPair('Played', true));
+      expect(ctx.store.values.keys.where((key) => key.contains('watched')), isEmpty);
+
+      home.requests.clear();
+      await ctx.run(ctx.of().refresh);
+      expect(home.requests, isEmpty);
+    });
+
+    test('is told after a restart as well', () async {
+      await ctx.restart();
+      await ctx.run(ctx.downloads.refresh);
+      expect(home.marks['ann/film'], containsPair('Played', true));
+    });
+  });
+
+  test('what was said of a title does not count any more when it is taken along again', () async {
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+    await ctx.take('film');
+    await ctx.run(() => ctx.clientOf().userData.markPlayedItem(itemId: 'film'));
+    await ctx.run(ctx.of().removeAll);
+    await ctx.run(ctx.of().refresh);
+    home.mark('film', {'Played': false});
+    await ctx.take('film');
+    expect(ctx.of().find('film')?.isPlayed, isFalse);
+  });
+
   group('two people', () {
     setUp(() async {
       await begin(people: ['ann', 'ben']);

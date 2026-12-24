@@ -305,9 +305,10 @@ class Downloads {
     }
   }
 
-  /// See [PersonDownloads.refresh]. For everyone, because nobody else tells the server what they have watched.
+  /// See [PersonDownloads.refresh]. For everyone, because nobody else tells the server what they have watched, and that
+  /// may be of something that is not here any more.
   Future<void> refresh() async {
-    for (final account in [..._wishes.keys].map(_accounts.find).nonNulls) {
+    for (final account in _accounts.all.value) {
       await of(account).refresh();
     }
   }

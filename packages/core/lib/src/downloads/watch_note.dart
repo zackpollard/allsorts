@@ -203,7 +203,7 @@ class WatchNotes {
     }
   }
 
-  /// Only what is about [ids] is of any use.
+  /// Only what is about [ids] is still of use, and what the server has not heard.
   Future<void> keep(Set<String> ids) => forget({
     for (final MapEntry(key: id, value: note) in _notes.entries)
       if (!ids.contains(id) && note.isTold) id: note,

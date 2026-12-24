@@ -258,9 +258,17 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<void> allowCost(DownloadWish wish, {required bool isAllowed}) =>
       _downloads.change(_account.id, wish.key, (wish) => wish.copyWith(mayCost: isAllowed));
 
-  Future<void> remove(DownloadWish wish) => _downloads.drop(_account.id, {wish.key});
+  Future<void> remove(DownloadWish wish) => _drop({wish.key});
 
-  Future<void> removeAll() => _downloads.drop(_account.id, {for (final wish in wishes) wish.key});
+  Future<void> removeAll() => _drop({for (final wish in wishes) wish.key});
+
+  Future<void> _drop(Set<String> keys) async {
+    await _downloads.drop(_account.id, keys);
+    await _forgetOthers();
+  }
+
+  /// What was noted of titles that are not here any more, as far as the server knows it.
+  Future<void> _forgetOthers() => _notes.keep({..._known.titles.keys});
 
   /// Those that were watched to the end, which someone may want to have the room of.
   List<BaseItemDto> get watched => [...titles.where((title) => title.isPlayed)];
@@ -285,6 +293,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
             : wish.copyWith(titles: left, refused: {...wish.refused, ...ids});
       });
     }
+    await _forgetOthers();
   }
 
   /// Takes down what has happened to a title that is here. See [WatchNotes.change].
@@ -306,12 +315,17 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<void> _refresh() async {
-    if (wishes.isEmpty || (_newClient()?.token == null)) {
+    if (_newClient()?.token == null) {
       return;
     }
 
     try {
+      // Also what has happened to titles that were taken away since.
       await _tell();
+      if (wishes.isEmpty) {
+        return;
+      }
+
       await _renew();
       await _findNext();
     } on ServerUnreachable catch (error) {
