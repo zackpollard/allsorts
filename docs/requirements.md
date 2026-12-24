@@ -1400,6 +1400,19 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** connect a keyboard and a mouse to a tablet. Open a library with a finger, scroll it a few screens down, and press Down twice: the first time a title in sight is framed, the second time the one below it. Touch the page: the frame is gone. Move the mouse: titles light up under it, and its other button opens the menu. Switch both off in the middle of a page, and go on with fingers. Play a film with a tap, and press the space bar: it pauses. Type half of a name in the search on the keyboard, and the rest on the screen.
 
+### PHN-12: going back with a finger
+
+- Under a finger a page comes from the side, over the one before it, and what plays comes from below. It takes a quarter of a second. Languages that are read from right to left have it the other way round.
+- Pulling from the edge of the screen goes back. The page stays under the finger, with the one before it beside it, and goes when it is let go of past a third of the way, or quicker in that direction. Otherwise it comes back. The page of the music is pulled down, from anywhere on it. Where the device has no way back of its own, as on an iPhone, a page can also be pulled from its middle, unless something there moves sideways itself, such as a row.
+- Where Android watches the edge itself, it does the same with its own gesture.
+- No page ever stays half open: not with a second finger, a call that comes in, a device that is turned, or another page that opens meanwhile.
+- What fills the screen (a video, a photo, a book) stays where it is while someone pulls, and so does a page on which something was begun. An arrow at the edge lights up as soon as letting go counts. Then they do what Back does, so a page may ask first. A menu or a question goes before the page behind it.
+- On a phone with Android, Back at the top of the home page leaves without asking, and music goes on. From another place it leads home first, and further down the home page to its top. An iPhone has no Back there.
+- With "Reduce Motion" of an iPhone, or "Remove animations" of Android, pages fade or are there at once, and the arrow at the edge takes the place of the movement.
+- TVs and computers keep the short fade.
+
+**Check:** on a phone with Android that uses gestures, on one with three buttons, and on an iPhone: open a series, a season and an episode, and go back from each with a slow pull, a quick one, and one that turns round. Let go halfway. Begin to move a title of a playlist and pull. Open a menu and pull. Play a film and pull: the picture does not move. Play an album and pull its page down. On Android, scroll down the home page and go back twice: the first leads to the top, the second leaves, and the album is still to be heard. Do some of it with movement switched off in the settings of the device.
+
 ## On an iPhone or iPad
 
 ### IOS-1: starting and leaving
