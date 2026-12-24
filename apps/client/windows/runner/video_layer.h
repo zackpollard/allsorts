@@ -24,6 +24,10 @@ class VideoLayer {
   static constexpr UINT kSurfaceMessage = WM_APP;
   void ShowApp();
 
+  // Has Flutter draw into one that can be seen through. For the window to call whenever it has another size, because
+  // nothing is drawn for one that is put away.
+  void AskForSurface();
+
   // The window may be on another display.
   void Follow();
 

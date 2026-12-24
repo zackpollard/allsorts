@@ -59,6 +59,15 @@ void main() {
     expect(takeCalls(), containsAllInOrder(['attach null', 'wid 42']));
   });
 
+  test('gives mpv something to draw on while the window is put away, and has no size', () async {
+    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first..physicalSize = Size.zero;
+    addTearDown(view.reset);
+
+    await sut.attach(mpv);
+
+    expect(takeCalls(), contains('d3d11-composition-size 1280x720'));
+  });
+
   test('says that there is nothing to draw on where Windows does not do it', () async {
     computer.refusal = PlatformException(code: 'failed', message: 'Windows says 5');
 
@@ -121,6 +130,16 @@ void main() {
 
       await Future<void>.delayed(const Duration(milliseconds: 150));
       expect(takeCalls(), ['d3d11-composition-size 120x100']);
+    });
+
+    test('is nowhere while the window is put away, and mpv keeps the size it has', () async {
+      sut.place(Rect.zero);
+      await settle();
+      expect(takeCalls(), isEmpty);
+
+      sut.place(const Rect.fromLTRB(0, 0, 100, 100));
+      await settle();
+      expect(takeCalls(), ['place [0, 0, 100, 100]', 'd3d11-composition-size 100x100']);
     });
 
     test('is told anew for the next video', () async {

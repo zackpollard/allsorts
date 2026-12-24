@@ -208,6 +208,7 @@ LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
   switch (message) {
     case WM_SIZE:
       MoveWindow(flutter_->view()->GetNativeWindow(), 0, 0, LOWORD(low), HIWORD(low), TRUE);
+      video_->AskForSurface();
       return 0;
 
     case WM_SETFOCUS:

@@ -144,24 +144,36 @@ HRESULT VideoLayer::PutTogether() {
   }
 
   TRY(target.As(&target_));
-  // Flutter only asks for another surface when its part of the window changes size.
-  RECT area;
-  GetClientRect(view_, &area);
-  MoveWindow(view_, 0, 0, area.right, area.bottom + 1, TRUE);
-  MoveWindow(view_, 0, 0, area.right, area.bottom, TRUE);
+  AskForSurface();
   return S_OK;
 }
 
+void VideoLayer::AskForSurface() {
+  RECT area;
+  GetClientRect(view_, &area);
+  if (target_ == nullptr || see_through_surface() != nullptr || IsRectEmpty(&area)) {
+    return;
+  }
+
+  // Flutter only asks Windows for one when its part of the window changes size. ShowApp takes this back, and nobody
+  // sooner: Flutter draws in the last size it was given, and waits forever for a picture in the one before.
+  MoveWindow(view_, 0, 0, area.right, area.bottom + 1, TRUE);
+}
+
 void VideoLayer::ShowApp() {
+  const ComPtr<IDXGISwapChain1> surface = see_through_surface();
   // Any program may send this message to a window.
-  if (target_ == nullptr) {
+  if (surface == nullptr) {
     return;
   }
 
   // Before there is anything of the app on them, the layers would cover it.
-  if (SUCCEEDED(show_surface(compositor_.Get(), see_through_surface().Get(), app_picture_.Get()))) {
+  if (SUCCEEDED(show_surface(compositor_.Get(), surface.Get(), app_picture_.Get()))) {
     target_->put_Root(layers_.Get());
   }
+  RECT area;
+  GetClientRect(window_, &area);
+  MoveWindow(view_, 0, 0, area.right, area.bottom, TRUE);
 }
 
 HRESULT VideoLayer::Show(IDXGISwapChain* video) { return show_surface(compositor_.Get(), video, video_picture_.Get()); }

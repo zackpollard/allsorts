@@ -35,6 +35,9 @@ class VideoLayer implements MpvScreen {
   /// By then, whoever drags the edge of the window has stopped. Until then the last size is stretched.
   static const _patience = Duration(milliseconds: 100);
 
+  /// For as long as the window is put away and has none. Without a size, mpv would not start to draw at all.
+  static const _sizeOutOfSight = Size(1280, 720);
+
   final Directory _shaders;
   late final Mpv _mpv;
   List<int>? _place;
@@ -48,6 +51,9 @@ class VideoLayer implements MpvScreen {
 
   @override
   Future<void> attach(Mpv mpv) async {
+    // The runner changes it for a moment.
+    final size = WidgetsBinding.instance.platformDispatcher.views.first.physicalSize;
+    final Size(:width, :height) = size.isEmpty ? _sizeOutOfSight : size;
     final int? window;
     try {
       window = await _channel.invokeMethod<int>('attach');
@@ -56,7 +62,6 @@ class VideoLayer implements MpvScreen {
     }
 
     _mpv = mpv;
-    final Size(:width, :height) = PlatformDispatcher.instance.views.first.physicalSize;
     await [
       // Tells mpv which display it is on.
       mpv.set('wid', window!),
@@ -85,8 +90,12 @@ class VideoLayer implements MpvScreen {
     }
   }
 
-  /// Shows the video at [area], in points of the display.
+  /// Shows the video at [area], in points of the display. That is empty while the window is put away.
   void place(Rect area) {
+    if (area.isEmpty) {
+      return;
+    }
+
     final sides = [area.left, area.top, area.right, area.bottom].map((side) => side.round()).toList();
     if (listEquals(sides, _place)) {
       return;
