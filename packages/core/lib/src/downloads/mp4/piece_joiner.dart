@@ -205,15 +205,28 @@ class PieceJoiner {
 
   /// [run] at its time here, without what is here already.
   SampleRun _cut(SampleRun run, int shift) {
-    final samples = _samplesOf(run);
-    final end = samples.isEmpty ? samples.unitsOf(_lead.endsAt) : samples.end;
     var time = run.start + shift;
     var first = 0;
-    while (first < run.length && time + run.durations[first] ~/ 2 < end) {
+    while (!_joined.contains(run.trackId) && first < run.length && _isKnown(run, first, time)) {
       time += run.durations[first++];
     }
     return run.from(first, start: time);
   }
+
+  /// Whether the one at [index] in [run] is here already, which begins at [time] or about then.
+  bool _isKnown(SampleRun run, int index, int time) {
+    final samples = _samplesOf(run);
+    final last = samples.lastStart;
+    if (last == null) {
+      return time + run.durations[index] ~/ 2 < samples.unitsOf(_lead.endsAt);
+    }
+
+    final step = index > 0 ? run.durations[index - 1] : samples.end - last;
+    return time <= last + (_isRecognised(samples) ? samples.unitsOf(timeRounding) : step ~/ 2);
+  }
+
+  /// Whether the times of these are exact since the server began anew.
+  bool _isRecognised(TrackSamples samples) => samples.track.isVideo && !_isRemade;
 
   /// Whether [run] begins after everything of its track.
   bool _isBeyond(SampleRun run) {
@@ -228,16 +241,17 @@ class PieceJoiner {
   /// Whether pictures would be missing that others are made from.
   bool _isTorn(SampleRun run) => _samplesOf(run).track.isVideo && !_joined.contains(run.trackId) && run.keys.first == 0;
 
-  /// The first of a track after a break begin where the last ones end. They are off by half of one at the most.
+  /// The first of a track after a break begin where the last ones end, or where one of them does that is another by now.
+  /// Pictures that were recognised are at their time already.
   SampleRun _join(SampleRun run) {
     final samples = _samplesOf(run);
-    final gap = samples.end - run.start;
     final isFirst = _joined.add(run.trackId);
-    if (!isFirst || samples.isEmpty || gap.abs() > (run.durations.first + 1) ~/ 2) {
+    if (!isFirst || samples.isEmpty || _isRecognised(samples)) {
       return run;
     }
 
-    _shifts[run.trackId] = _shifts[run.trackId]! + gap;
-    return run.from(0, start: samples.end);
+    final place = samples.findPlace(run);
+    _shifts[run.trackId] = _shifts[run.trackId]! + place - run.start;
+    return run.from(0, start: place);
   }
 }

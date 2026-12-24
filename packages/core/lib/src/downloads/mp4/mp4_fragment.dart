@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../constants.dart';
 import 'mp4_boxes.dart';
 
 /// What the head of a video in pieces says about one of its tracks.
@@ -217,7 +218,7 @@ void _mendFirst(SampleRun run, {required int timescale}) {
     decodedAt.add(decodedAt.last + duration);
   }
   final shownAt = [for (var i = 1; i < run.length; i++) decodedAt[i] + run.shifts[i]]..sort();
-  final rounding = timescale * _timeRounding.inMicroseconds ~/ Duration.microsecondsPerSecond;
+  final rounding = timescale * timeRounding.inMicroseconds ~/ Duration.microsecondsPerSecond;
   bool isSame(int? time, int other) => time != null && (time - other).abs() <= rounding;
   var after = shownAt.length;
   for (var i = run.length - 2; i >= 0; i--) {
@@ -237,9 +238,6 @@ void _mendFirst(SampleRun run, {required int timescale}) {
     }
   }
 }
-
-/// How far two times can be apart that were the same before they were counted in other units.
-const _timeRounding = Duration(milliseconds: 2);
 
 SampleRun _readRun(BoxReader reader, int trackId, int start, SampleDefaults defaults) {
   final count = reader.next();

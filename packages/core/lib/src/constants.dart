@@ -721,6 +721,9 @@ const fetchLongestPause = Duration(hours: 1);
 const pictureOverlap = Duration(seconds: 1);
 const soundOverlap = Duration(milliseconds: 250);
 
+/// How far two times of a video can be apart that were the same before they were counted in other units.
+const timeRounding = Duration(milliseconds: 2);
+
 /// Sound alone that is no longer than this begins anew after a break. A server goes on with it up to a tenth of a second
 /// beside the right place, which is heard in a song, and it makes all of one within seconds.
 const longestSong = Duration(minutes: 20);

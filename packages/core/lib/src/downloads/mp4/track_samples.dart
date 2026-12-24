@@ -26,21 +26,26 @@ class TrackSamples {
 
   int unitsOf(Duration time) => time.inMicroseconds * track.timescale ~/ Duration.microsecondsPerSecond;
 
+  /// When the last one is decoded. Unlike the end of it that is no guess of the server.
+  int? get lastStart => _lastStart;
+  int? _lastStart;
+
   /// Puts [run] behind the others, and in the place of those that are there from then on. The last of them lasts until then.
   void add(SampleRun run) {
-    _endAt(run.start - run.durations.first ~/ 2);
+    _endBefore(run.start);
     if (runs.lastOrNull?.durations case final durations?) {
-      durations.last = max(0, durations.last + run.start - _end);
+      durations.last += run.start - _end;
     }
     runs.add(run);
     _end = run.end;
+    _lastStart = _end - run.durations.last;
   }
 
-  /// Leaves out what begins after [time].
-  void _endAt(int time) {
-    while (runs.isNotEmpty && runs.last.timeOf(runs.last.length - 1) > time) {
+  /// Leaves out what begins at [time] or later.
+  void _endBefore(int time) {
+    while (runs.isNotEmpty && runs.last.timeOf(runs.last.length - 1) >= time) {
       final last = runs.removeLast();
-      final count = [for (var i = 0; i < last.length; i++) last.timeOf(i)].where((begin) => begin <= time).length;
+      final count = [for (var i = 0; i < last.length; i++) last.timeOf(i)].where((begin) => begin < time).length;
       if (count > 0) {
         runs.add(last.until(count));
       }
@@ -50,13 +55,24 @@ class TrackSamples {
 
   /// Whether [run] can take the place of all that is there from then on: no picture stays that is made from one that goes.
   bool canEndBefore(SampleRun run) {
-    final half = run.durations.first ~/ 2;
-    final shownFrom = [for (var i = 0; i < run.length; i++) run.timeOf(i) + run.shifts[i]].reduce(min);
-    return between(run.start - unitsOf(pictureOverlap), _end).every((sample) {
-      final isGone = sample.time > run.start - half;
-      final isShownLater = sample.time + sample.shift > shownFrom - half;
+    final start = findPlace(run);
+    final shownFrom =
+        start - run.start + [for (var i = 0; i < run.length; i++) run.timeOf(i) + run.shifts[i]].reduce(min);
+    return between(start - unitsOf(pictureOverlap), _end).every((sample) {
+      final isGone = sample.time >= start;
+      final isShownLater = sample.time + sample.shift >= shownFrom - unitsOf(timeRounding);
       return isGone == isShownLater;
     });
+  }
+
+  /// When [run] begins that goes behind these, or in the place of some: when one of them does, or where they end. The times
+  /// of the server are off by half a picture at the most.
+  int findPlace(SampleRun run) {
+    final half = (run.durations.first + 1) ~/ 2;
+    int measure(int time) => (time - run.start).abs();
+    final places = [_end, for (final sample in between(run.start - half, run.start + half)) sample.time]
+      ..sort((a, b) => measure(a).compareTo(measure(b)));
+    return measure(places.first) <= half ? places.first : run.start;
   }
 
   /// Those that begin at [from] or later, and at [to] at the latest.
