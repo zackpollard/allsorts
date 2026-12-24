@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show GestureSettings;
 
 import 'package:client/app.dart';
 import 'package:client/components/desk_field.dart';
@@ -99,6 +100,34 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     return finger;
   }
+
+  /// By one step after the other, and lets go at rest.
+  Future<void> move(WidgetTester tester, Offset from, List<Offset> steps) async {
+    final finger = await tester.startGesture(from);
+    for (final (index, step) in steps.indexed) {
+      await finger.moveBy(step, timeStamp: _step * (index + 1));
+      await tester.pump(_step);
+    }
+    await tester.pump(const Duration(milliseconds: 200));
+    await finger.up(timeStamp: _step * (steps.length + 5));
+  }
+
+  Widget newLine(VoidCallback onMove) => LineMouse(
+    describe: (_, spot) => (share: spot.share, child: const SizedBox()),
+    onHold: (_) => onMove(),
+    onDrop: () {},
+    onCancel: () {},
+    child: const SizedBox(width: 300, height: 48),
+  );
+
+  Widget newGuide(ValueChanged<String> tell) => GuideHand(
+    onPoint: (_, {isClick = false}) => true,
+    onPress: () => tell('press'),
+    onHold: () => tell('hold'),
+    onPull: (_) => tell('pull'),
+    onLetGo: (_) => tell('let go'),
+    child: const SizedBox.expand(),
+  );
 
   group('a page that is pulled at the edge', () {
     testWidgets('follows the finger, over the page below it', (tester) async {
@@ -263,6 +292,51 @@ void main() {
       await expectStays(ctx);
     });
   });
+
+  group('at the edge', () {
+    for (final (name, hasCorner) in [('a page that follows', true), ('a page that stays', false)]) {
+      testWidgets('the guide has nothing of a finger that pulls $name', (tester) async {
+        final told = <String>[];
+        final ctx = await open(tester, hasCorner: hasCorner, child: newGuide(told.add));
+
+        await move(tester, const Offset(18, 400), [
+          for (var i = 0; i < 5; i++) const Offset(18, -14),
+          // Too early.
+          const Offset(-60, 0),
+        ]);
+        await rest(ctx);
+
+        expect(told, isEmpty);
+        expect(placeOf(tester), Offset.zero);
+        await ctx.fingers.pull(_middle, const Offset(200, 200));
+        expect(told.toSet(), {'pull', 'let go'}, reason: 'The next one is its own again');
+        await expectStays(ctx);
+      });
+    }
+
+    testWidgets('the guide is not pressed by a finger that pulled the page only a little', (tester) async {
+      tester.view.gestureSettings = const GestureSettings(physicalTouchSlop: 8);
+      addTearDown(tester.view.resetGestureSettings);
+      final told = <String>[];
+      final ctx = await open(tester, child: newGuide(told.add));
+
+      await move(tester, const Offset(18, 400), const [Offset(6, 0), Offset(6, 0)]);
+
+      expect(told, isEmpty);
+      await expectStays(ctx);
+    });
+
+    testWidgets('the guide scrolls up and down', (tester) async {
+      final told = <String>[];
+      final ctx = await open(tester, child: newGuide(told.add));
+
+      await move(tester, const Offset(18, 400), [for (var i = 0; i < 8; i++) const Offset(4, -14)]);
+
+      expect(told.toSet(), {'pull', 'let go'});
+      await expectStays(ctx);
+    });
+  });
+
   testWidgets('a page is pulled down where it came from below, and not by its side', (tester) async {
     final ctx = await open(tester, hasCorner: false, way: PageWay.below);
 
@@ -426,27 +500,8 @@ void main() {
     });
 
     for (final (name, build) in <(String, Widget Function(VoidCallback onMove))>[
-      (
-        'a line',
-        (onMove) => LineMouse(
-          describe: (_, spot) => (share: spot.share, child: const SizedBox()),
-          onHold: (_) => onMove(),
-          onDrop: () {},
-          onCancel: () {},
-          child: const SizedBox(width: 300, height: 48),
-        ),
-      ),
-      (
-        'the guide',
-        (onMove) => GuideHand(
-          onPoint: (_, {isClick = false}) => true,
-          onPress: () {},
-          onHold: () {},
-          onPull: (_) => onMove(),
-          onLetGo: (_) {},
-          child: const SizedBox.expand(),
-        ),
-      ),
+      ('a line', newLine),
+      ('the guide', (onMove) => newGuide((_) => onMove())),
     ]) {
       testWidgets('$name has the movement for itself', (tester) async {
         var moves = 0;

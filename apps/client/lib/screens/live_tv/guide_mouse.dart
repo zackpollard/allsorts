@@ -59,12 +59,18 @@ class GuideHand extends StatefulWidget {
 }
 
 class _GuideHandState extends State<GuideHand> {
-  /// A hand that only clicks moves less than this. A finger is not that steady.
-  static double _slackOf(PointerDeviceKind kind) => kind == PointerDeviceKind.mouse ? 6 : kTouchSlop;
+  /// A mouse that only clicks moves less than this.
+  static const _slack = 6.0;
 
   /// Where the button went down.
   PointerDownEvent? _down;
+
+  /// The last that was heard of it since.
+  late PointerEvent _last;
   _Pull? _pull;
+
+  /// Whether the finger that is down has gone to something else, such as the page that it pulls back from the edge.
+  bool _isElsewhere = false;
   bool _isOver = false;
 
   @override
@@ -86,7 +92,8 @@ class _GuideHandState extends State<GuideHand> {
     final isLeftOver = FrontScreen.notePress(context, at: event.position, isTyping: false);
     final isMeant = event.buttons & (kPrimaryButton | kSecondaryButton) != 0;
     if (_down == null && isMeant && !isLeftOver && widget.onPoint(event.localPosition, isClick: true)) {
-      _down = event;
+      _down = _last = event;
+      _isElsewhere = false;
     }
   }
 
@@ -96,18 +103,25 @@ class _GuideHandState extends State<GuideHand> {
       return;
     }
 
-    if (_pull == null) {
-      final by = event.localPosition - down.localPosition;
-      if (by.distance < _slackOf(down.kind)) {
-        return;
-      }
-
-      setState(() => _pull = _Pull(event));
-      widget.onPull(by);
-    } else {
+    _last = event;
+    if (_pull case final pull?) {
       widget.onPull(event.localDelta);
+      pull.move(event.localDelta, at: event.timeStamp);
+    } else if (!fingers.contains(event.kind) && _movedFrom(down).distance >= _slack) {
+      _take();
     }
-    _pull!.move(event.localDelta, at: event.timeStamp);
+  }
+
+  Offset _movedFrom(PointerDownEvent down) => _last.localPosition - down.localPosition;
+
+  /// From now on the guide goes along. What was there when the hand came down stays with it. A finger can also mean the
+  /// page or a list, so it comes here only once it is settled that it means the guide.
+  void _take() {
+    if (_down case final down? when _pull == null) {
+      final by = _movedFrom(down);
+      setState(() => _pull = _Pull(_last)..move(by, at: _last.timeStamp));
+      widget.onPull(by);
+    }
   }
 
   void _onUp(PointerUpEvent event) {
@@ -123,7 +137,7 @@ class _GuideHandState extends State<GuideHand> {
     }
 
     _down = null;
-    if (widget.onPoint(event.localPosition, isClick: true)) {
+    if (!_isElsewhere && widget.onPoint(event.localPosition, isClick: true)) {
       down!.buttons & kPrimaryButton == 0 ? widget.onHold() : widget.onPress();
     }
   }
@@ -173,7 +187,13 @@ class _GuideHandState extends State<GuideHand> {
         child: FingerHold(
           onHold: _onStay,
           excludeFromSemantics: true,
-          child: FingerKept(
+          child: GestureDetector(
+            supportedDevices: fingers,
+            excludeFromSemantics: true,
+            onHorizontalDragStart: (_) => _take(),
+            onVerticalDragStart: (_) => _take(),
+            // Also when it turns out to go up or down, and then the guide has it after all.
+            onHorizontalDragCancel: () => _isElsewhere = true,
             child: Listener(
               behavior: HitTestBehavior.opaque,
               onPointerDown: _onDown,
