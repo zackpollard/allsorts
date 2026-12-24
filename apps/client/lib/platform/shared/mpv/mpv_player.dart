@@ -324,7 +324,8 @@ class MpvSession implements PlayerSession {
   @override
   Future<ShownRange?> getShownRange() async {
     final picture = _picture;
-    if (picture == null) {
+    // Until mpv has decoded a picture, it only says how large the file calls it.
+    if (picture == null || picture['gamma'] == null) {
       return null;
     }
 

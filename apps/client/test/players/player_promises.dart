@@ -271,12 +271,10 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
         final session = await open(file);
         await session.play();
 
-        await waitUntil(
-          () async => switch (await session.getShownRange()) {
-            (:final range, :final isConverted) => (range != VideoRangeType.sdr || isConverted) == isHdr,
-            null => false,
-          },
-        );
+        ShownRange? shown;
+        await waitUntil(() async => (shown = await session.getShownRange()) != null);
+
+        expect(shown!.range != VideoRangeType.sdr || shown!.isConverted, isHdr);
       });
     }
 
