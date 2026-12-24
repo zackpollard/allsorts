@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks how the tour sums up and compares, when it refuses to press anything, and what the bridge takes. Needs no app and no
 server."""
-import contextlib, io, json, pathlib, re, sys, tempfile, types, unittest
+import contextlib, http.client, io, json, pathlib, re, sys, tempfile, threading, types, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
@@ -155,6 +155,41 @@ class Waiting(unittest.TestCase):
         self.assertEqual(bridge.Bridge.next_command(handler), {"id": 2})
 
 
+class Serving(unittest.TestCase):
+    """A bridge that listens on this PC, asked from two of its addresses."""
+
+    HERE, ELSEWHERE = "127.0.0.1", "127.0.0.2"
+
+    def setUp(self):
+        self.enterContext(mock.patch.multiple(bridge, POLL_SECONDS=0, THIS_PC=self.HERE))
+        self.enterContext(mock.patch.multiple(bridge.Bridge, tv=bridge.FIRST, used=bridge.queue.SimpleQueue()))
+        self.server = bridge.http.server.ThreadingHTTPServer(("0.0.0.0", 0), bridge.Bridge)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        threading.Thread(target=self.server.serve_forever).start()
+
+    def ask(self, source, method, path, body=b""):
+        connection = http.client.HTTPConnection(self.HERE, self.server.server_port, source_address=(source, 0), timeout=10)
+        with contextlib.closing(connection):
+            connection.request(method, path, body)
+            answer = connection.getresponse()
+            return answer.status, answer.read()
+
+    def test_belongs_to_the_first_device_that_asks_what_to_do(self):
+        self.assertEqual(self.ask(self.ELSEWHERE, "POST", "/log", b"hello")[0], 403)
+        self.assertEqual(self.ask(self.ELSEWHERE, "GET", "/next")[0], 204)
+
+        self.assertEqual(json.loads(self.ask(self.HERE, "POST", "/target")[1]), {"address": self.ELSEWHERE})
+        self.assertEqual(self.ask("127.0.0.3", "GET", "/next")[0], 403)
+
+    def test_tells_once_what_somebody_did(self):
+        self.ask(self.ELSEWHERE, "GET", "/next")
+        for what in ("touched the screen", "hidden"):
+            self.ask(self.ELSEWHERE, "POST", "/use", what.encode())
+
+        self.assertEqual([json.loads(self.ask(self.HERE, "POST", "/used")[1]) for _ in range(2)], [["touched the screen", "hidden"], []])
+
+
 class Commands(unittest.TestCase):
     def test_the_bridge_takes_each_that_it_explains(self):
         explained = set(re.findall(r"^  bridge\.py (\w+)", bridge.__doc__, re.M)) - {"serve"}
@@ -162,7 +197,7 @@ class Commands(unittest.TestCase):
 
         for command in explained:
             with self.subTest(command), contextlib.redirect_stdout(io.StringIO()) as said:
-                with mock.patch.object(sys, "argv", ["bridge.py", command, "right"]), mock.patch.multiple(bridge, send=lambda *_: "done", signin=lambda *_: "done"):
+                with mock.patch.object(sys, "argv", ["bridge.py", command, "right"]), mock.patch.multiple(bridge, send=lambda *_: "done", ask=lambda *_: "done", signin=lambda *_: "done"):
                     bridge.main()
 
                 self.assertEqual(said.getvalue(), "done\n")

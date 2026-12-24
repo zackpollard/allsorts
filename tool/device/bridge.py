@@ -2,6 +2,7 @@
 """Drives a development build on the TV from this PC.
 
   bridge.py serve <tv address> <folder for logs and screenshots>
+                                     "first" instead of the address is the first device that asks what to do
   bridge.py key down down select     press keys: up down left right select back playpause play pause stop
                                      forward rewind next previous channelup channeldown
   bridge.py hold right 30            hold a key for that many repeats
@@ -16,6 +17,15 @@
   bridge.py go home                  go to home, search, discover or settings
   bridge.py signin <folder> [name]   someone on the test server whose server.json is in this folder, by default whoever made it.
                                      Everyone else who is signed in is removed
+  bridge.py drag 50 80 50 20 150     a finger from one place to another, in hundredths of the screen across and down, in that many
+                                     milliseconds. It lets go there, so whatever is under it flies on
+  bridge.py jump 90                  goes to that second of what plays, or to "live", and says how long that took
+  bridge.py subtitle 3               shows the subtitles of that number, and none without one
+  bridge.py picture                  what the screen shows of a video, and who decodes it
+  bridge.py device                   its heat, its memory, how bright its screen can get and how loud it is. Only iPhones and iPads
+  bridge.py awake 60                 leaves the screen on for that many seconds
+  bridge.py hide                     as if somebody had left the app. Only on iPhones and iPads
+  bridge.py used                     what somebody did with the app since this was last asked, and when it went out of sight
   bridge.py times                    how long the last key, hold, text, open or go took to show its effect, and
                                      everything that came with it. Waits until that is there
   bridge.py opening                  the same for the start of the app
@@ -28,18 +38,23 @@ Only the TV and this PC may use the server.
 import http.server, itertools, json, os, pathlib, queue, select, socket, sys, time, urllib.request
 
 THIS_PC = "127.0.0.1"
+FIRST = "first"
 
 PORT = int(os.environ.get("BRIDGE_PORT", "8787"))
 POLL_SECONDS = 20
 # The app gives up on coming to rest after twenty seconds of its own count, and a busy device counts slowly.
 ANSWER_SECONDS = 40
 KEY_PAUSE = 0.12
+COMMANDS = {
+    "hold", "type", "shot", "frames", "texts", "heard", "read", "info", "open", "go", "times", "opening", "leave",
+    "drag", "jump", "subtitle", "picture", "device", "awake", "hide",
+}
 
 
 class Bridge(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     tv, folder = "", pathlib.Path()
-    commands, answers, ids = queue.Queue(), {}, itertools.count(1)
+    commands, answers, ids, used = queue.Queue(), {}, itertools.count(1), queue.SimpleQueue()
 
     def log_message(self, *_):
         pass
@@ -51,6 +66,8 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def is_allowed(self):
+        if self.tv == FIRST and self.path == "/next":
+            Bridge.tv = self.client_address[0]
         if self.client_address[0] in (THIS_PC, self.tv):
             return True
         self.reply(403)
@@ -96,6 +113,10 @@ class Bridge(http.server.BaseHTTPRequestHandler):
             (self.folder / f"{pathlib.Path(rest[0]).name}.png").write_bytes(body)
         elif kind == "done":
             self.answers.pop(int(rest[0]), queue.Queue()).put(body)
+        elif kind == "use":
+            self.used.put(body.decode())
+        elif kind == "used":
+            return self.reply(200, json.dumps([self.used.get() for _ in range(self.used.qsize())]).encode())
         elif kind == "target":
             return self.reply(200, json.dumps({"address": self.tv}).encode())
         elif kind == "command" and self.client_address[0] == THIS_PC:
@@ -144,7 +165,9 @@ def main():
         print(answer)
     elif command == "signin":
         print(signin(*values))
-    elif command in ("hold", "type", "shot", "frames", "texts", "heard", "read", "info", "open", "go", "times", "opening", "leave"):
+    elif command == "used":
+        print(ask("used", ""))
+    elif command in COMMANDS:
         print(send(command, " ".join(values)))
     else:
         sys.exit(__doc__)
