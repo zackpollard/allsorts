@@ -96,7 +96,7 @@ void main() {
 
   test('ScreenCare.kt knows every way to turn', () {
     expect(
-      {...find(r'"(\w+)" -> ActivityInfo', '$_host/ScreenCare.kt'), ScreenTurn.free.name},
+      {...find(r'"(\w+)" -> turn\.to', '$_host/ScreenCare.kt'), ScreenTurn.free.name},
       {for (final turn in ScreenTurn.values) turn.name},
     );
   });

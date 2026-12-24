@@ -33,6 +33,7 @@ class Hand(app: Context, private val front: Front, picture: Picture, messenger: 
 
     fun close() {
         surroundings.close()
+        screen.close()
         network.close()
         castSearch.close()
     }

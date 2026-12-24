@@ -2,7 +2,6 @@ package io.github.zackpollard.allsorts
 
 import android.app.Activity
 import android.content.Context
-import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
@@ -44,6 +43,7 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
     MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "client/screen").also { it.setMethodCallHandler(this) }
     private val audio = app.getSystemService(AudioManager::class.java)
+    private val turn = Turn(app, front)
 
     init {
         front.want("room") { it.fillScreen() }
@@ -55,7 +55,11 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
             "describe" -> return result.success(describe())
             "getBrightness" -> return result.success(getBrightness())
             "getVolume" -> return result.success(getVolume())
-            "turn" -> turn(call.arguments as String)
+            "turn" -> when (call.arguments as String) {
+                "lying" -> turn.to(isLying = true)
+                "upright" -> turn.to(isLying = false)
+                else -> turn.letGo()
+            }
             "showBars" -> showBars(call.arguments as Boolean)
             "setBrightness" -> setBrightness(call.arguments as Double?)
             "setVolume" -> setVolume(call.arguments as Double)
@@ -64,21 +68,14 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
         result.success(null)
     }
 
+    fun close() = turn.close()
+
     fun tell() = channel.invokeMethod("change", describe())
 
     private fun describe() = mapOf(
         "canTurn" to canTurn(front.page?.isInMultiWindowMode ?: false, findScreenWidth(app), Build.VERSION.SDK_INT),
         "hasVolume" to !audio.isVolumeFixed,
     )
-
-    /** Lying is either way round, as it is held. */
-    private fun turn(turn: String) = front.want("turn") {
-        it.requestedOrientation = when (turn) {
-            "lying" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            "upright" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
-    }
 
     /** The app is always dark, so what stands in the bars is light, whatever the phone is set to. */
     private fun showBars(isOn: Boolean) = front.want("bars") {
