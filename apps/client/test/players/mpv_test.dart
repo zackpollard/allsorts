@@ -1,6 +1,7 @@
 @Tags(['players'])
 library;
 
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../harness.dart';
 import 'memory_screen.dart';
 import 'player_promises.dart';
+import 'video_server.dart';
 
 /// Pictures and sound go nowhere, at the pace at which someone would see and hear them.
 const _nowhere = {'vo': 'null', 'ao': 'null', 'hwdec': 'no'};
@@ -96,8 +98,8 @@ void main() {
         );
       });
 
-      Future<PlayerSession> play({required Duration from}) async {
-        final session = await sut.open(Uri.file('${videos.path}/film.mkv'));
+      Future<PlayerSession> play({Uri? uri, Duration from = Duration.zero}) async {
+        final session = await sut.open(uri ?? Uri.file('${videos.path}/film.mkv'), isGrowing: uri != null);
         addTearDown(session.close);
         await session.prepare(start: from);
         await session.play();
@@ -114,7 +116,7 @@ void main() {
 
       test('says so, and has sound in the middle of a film', () async {
         expect(sut.sound.isThere.value, isTrue, reason: 'nobody has looked yet');
-        await play(from: Duration.zero);
+        await play();
         await waitFor(isThere: false);
 
         outputs.writeAsStringSync('pcm.later { type null }');
@@ -130,6 +132,21 @@ void main() {
         outputs.writeAsStringSync('pcm.later { type null }');
 
         expect(await ending.timeout(const Duration(seconds: 10)), isA<PlayerEnded>());
+      });
+
+      test('has sound in a channel, which never has more than the next few seconds, and comes to its end', () async {
+        final server = await VideoServer.start(videos);
+        addTearDown(server.close);
+        final session = await play(uri: server.find('live.m3u8'));
+        final ending = session.events.first;
+        final making = Timer.periodic(const Duration(milliseconds: 900), (_) => server.pieces++);
+        addTearDown(making.cancel);
+        await waitFor(isThere: false);
+
+        outputs.writeAsStringSync('pcm.later { type null }');
+
+        await waitFor(isThere: true);
+        expect(await ending.timeout(const Duration(seconds: 20)), isA<PlayerEnded>());
       });
     });
   });

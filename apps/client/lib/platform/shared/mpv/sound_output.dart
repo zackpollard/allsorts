@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:core/core.dart';
 
@@ -82,10 +83,17 @@ class SoundOutput {
       return;
     }
 
-    final left = double.tryParse(await _mpv.get('playtime-remaining') ?? '');
-    if (isSearching && (left == null || left > _tooLate)) {
+    final isEnding = await _isEnding();
+    if (isSearching && !isEnding) {
       _hasNews = false;
       _mpv.command(const ['ao-reload']).ignore();
     }
+  }
+
+  /// A channel never has more than the next few seconds, so it also counts whether the end has come in.
+  Future<bool> _isEnding() async {
+    final [left, loaded] = await ['playtime-remaining', 'demuxer-cache-state'].map(_mpv.get).wait;
+    return (double.tryParse(left ?? '') ?? double.infinity) <= _tooLate &&
+        (jsonDecode(loaded ?? '{}') as Map<String, Object?>)['eof'] == true;
   }
 }
