@@ -1007,7 +1007,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ATV-3: what belongs to the device
 
 - Sign-ins and settings are never copied: not to the cloud, and not when somebody moves to a new device. No other app can read them.
-- The app may use the network and install its own new versions (VER-2), and asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about.
+- The app may use the network, see what kind it is, and install its own new versions (VER-2). It asks for nothing else. On a Fire TV it may also hear from Alexa (DEV-5), which nobody is asked about.
 - What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 

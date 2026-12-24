@@ -1,5 +1,6 @@
 AndroidManifest.xml
 DebugProbesKt.bin
+android.permission.ACCESS_NETWORK_STATE
 android.permission.INTERNET
 android.permission.REQUEST_INSTALL_PACKAGES
 android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION

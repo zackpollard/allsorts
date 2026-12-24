@@ -148,7 +148,7 @@ class AndroidPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  Network? get network => null;
+  Network? get network => _hand?.network;
 
   @override
   OtherApps? get otherApps => _facts.hasYouTube ? _device : null;

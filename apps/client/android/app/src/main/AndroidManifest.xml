@@ -6,8 +6,9 @@
          second time. The owner of the device has to allow the first of them in its settings. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
-    <!-- Media3 asks for these, for what the app does not use. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
+    <!-- Whether a phone is on a network that costs something. A TV does not look. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Media3 asks for this, for what the app does not use. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove"/>
     <!-- Made for TVs, and nothing here keeps it off anything else. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
@@ -19,7 +20,7 @@
         <package android:name="com.google.android.youtube"/>
     </queries>
     <!-- What is kept here signs people in, so it is copied to nowhere: neither to the cloud nor to the next device, which
-         newer versions ask about separately. Plain http is allowed because most servers at home have nothing else. -->
+         newer versions ask about separately. -->
     <application
         android:label="${label}"
         android:icon="@drawable/icon"
@@ -28,7 +29,7 @@
         android:appCategory="video"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_copies"
-        android:usesCleartextTraffic="true">
+        android:networkSecurityConfig="@xml/network">
         <!-- There is only ever one, whoever starts it. What changes about the device or the screen never starts it anew. -->
         <activity
             android:name=".MainActivity"

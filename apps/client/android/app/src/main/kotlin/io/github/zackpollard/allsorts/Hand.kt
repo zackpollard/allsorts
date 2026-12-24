@@ -8,6 +8,7 @@ import io.flutter.plugin.common.BinaryMessenger
 class Hand(app: Context, private val front: Front, picture: Picture, messenger: BinaryMessenger) {
     private val surroundings = Surroundings(app, front, messenger)
     private val screen = ScreenCare(app, front, messenger)
+    private val network = Network(app, messenger)
     private val smallWindow = if (hasSmallWindow(app)) SmallWindow(front, picture, messenger) else null
 
     /** A page has come or gone. */
@@ -26,5 +27,8 @@ class Hand(app: Context, private val front: Front, picture: Picture, messenger: 
 
     fun onSmallWindow(isOn: Boolean) = smallWindow?.onChange(isOn)
 
-    fun close() = surroundings.close()
+    fun close() {
+        surroundings.close()
+        network.close()
+    }
 }

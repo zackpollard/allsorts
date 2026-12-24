@@ -19,6 +19,7 @@ class _Phone {
     _answer('surroundings', {'describe': () => around});
     _answer('screen', {'describe': () => screen, 'getBrightness': () => 0.5, 'getVolume': () => 0.25});
     _answer('small_window', {'enter': () => true});
+    _answer('network', {'describe': () => way});
   }
 
   final TestDefaultBinaryMessenger _messenger;
@@ -40,6 +41,7 @@ class _Phone {
   };
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};
   Map<String, Object?> screen = {'canTurn': true, 'hasVolume': true};
+  Map<String, Object?> way = {'kind': 'free', 'id': '100 [1]'};
 
   void _answer(String name, Map<String, Object? Function()> answers) {
     _channels.add(name);
@@ -81,6 +83,7 @@ void main() {
   for (final (dart, kotlin) in [
     ('android_screen_care', 'ScreenCare'),
     ('android_small_window', 'SmallWindow'),
+    ('android_network', 'Network'),
   ]) {
     test('$kotlin.kt answers all that $dart.dart asks', () {
       final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/android/$dart.dart');
@@ -195,4 +198,14 @@ void main() {
     expect((await phone.load()).smallWindow, isNull);
   });
 
+  test('knows its network from the start, and hears of the next', () async {
+    final sut = (await phone.load()).network!;
+    expect(sut.way.value, (kind: NetworkKind.free, id: '100 [1]'));
+
+    await phone.say('network', 'change', {'kind': 'costly', 'id': '101 [0]'});
+    expect(sut.way.value, (kind: NetworkKind.costly, id: '101 [0]'));
+
+    await phone.say('network', 'change', {'kind': 'none', 'id': ''});
+    expect(sut.way.value.kind, NetworkKind.none);
+  });
 }

@@ -332,6 +332,7 @@ It is the same file as for TVs. The host finds out once, before Dart begins, wha
 - **A video goes on in a small window** when somebody leaves the app, once the player has offered its picture (`SmallWindow.kt`). From Android 12 on the system does that by itself, and lets the window grow out of the place the picture has. Devices with little memory have no such window.
 - **Brightness** is in steps that look alike: half as bright for the eye is a quarter of the light. It goes with the window, so no other app ever has it. Where the device has sound that no app may change, the volume is not offered.
 - **From Android 16 on nothing turns an app on a large screen**, and in a window no version does. `ScreenCare.canTurn` says so before a page offers it.
+- **The network** is the one that Android has chosen for everybody, a VPN included. What counts as costly is what Android calls metered.
 
 ### Mac specifics
 

@@ -10,15 +10,15 @@ void main() {
   final manifest = read('AndroidManifest.xml');
   Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
 
-  test('asks for the network, what Alexa needs and its own new versions, and for nothing its libraries want', () {
+  test('asks for the network, what Alexa needs and its own new versions, and for nothing else its libraries want', () {
     expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
       'android.permission.INTERNET',
       'com.amazon.permission.media.session.voicecommandcontrol',
       'android.permission.REQUEST_INSTALL_PACKAGES',
       'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+      'android.permission.ACCESS_NETWORK_STATE',
     ]);
     expect(findAll('<uses-permission android:name="([^"]+)" tools:node="remove"/>', manifest), [
-      'android.permission.ACCESS_NETWORK_STATE',
       'android.permission.WAKE_LOCK',
     ]);
     expect(findAll('(<uses-permission)', manifest), hasLength(6));
@@ -74,6 +74,11 @@ void main() {
     expect(read('res/values/styles.xml'), contains(fills));
     expect(findAll('<bool name="fills_screen">(.+)</bool>', read('res/values/styles.xml')), ['false']);
     expect(findAll('<bool name="fills_screen">(.+)</bool>', read('res/values-television/styles.xml')), ['true']);
+  });
+
+  test('gets to servers at home that have no certificate', () {
+    expect(manifest, contains('android:networkSecurityConfig="@xml/network"'));
+    expect(read('res/xml/network.xml'), contains('<base-config cleartextTrafficPermitted="true"/>'));
   });
 
   test('begins in the colour that every page has', () {

@@ -1,18 +1,21 @@
 import '../shared/surroundings.dart';
+import 'android_network.dart';
 import 'android_screen_care.dart';
 
 /// What Android has only on a device that people hold, see `Hand.kt`.
 class AndroidHand {
-  AndroidHand._({required this.surroundings, required this.screenCare});
+  AndroidHand._({required this.surroundings, required this.screenCare, required this.network});
 
   static Future<AndroidHand> look() async {
-    final (surroundings, screenCare) = await (
+    final (surroundings, screenCare, network) = await (
       Surroundings.look(),
       AndroidScreenCare.look(),
+      AndroidNetwork.look(),
     ).wait;
-    return AndroidHand._(surroundings: surroundings, screenCare: screenCare);
+    return AndroidHand._(surroundings: surroundings, screenCare: screenCare, network: network);
   }
 
   final Surroundings surroundings;
   final AndroidScreenCare screenCare;
+  final AndroidNetwork network;
 }
