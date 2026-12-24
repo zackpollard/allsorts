@@ -27,8 +27,9 @@ class Program private constructor(private val app: Context, flags: List<String>,
     private val controls = Controls(app, messenger)
     private val blind = BlindDecoders(app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
     private val receiver = findReceiver(app)
-    private val abilities = Abilities(app, front, messenger, blind, receiver)
-    private val videos = Videos(app, front, picture, blind, receiver, messenger)
+    private val abilities = Abilities(app, front, messenger, blind, receiver, isInHand)
+    private val screen = DeviceScreen(app, front, isInHand)
+    private val videos = Videos(app, front, screen, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
 
     /** Null on a TV. */

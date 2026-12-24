@@ -38,6 +38,9 @@ fun chooseMode(all: List<ScreenMode>, now: ScreenMode, pictures: Float): ScreenM
     return even.filter { it.findTurns(pictures) == best }.minByOrNull { abs(it.rate / pictures / best!! - 1) }
 }
 
+/** Just as large as [now], so that nothing on it changes its size. */
+fun chooseQuickest(all: List<ScreenMode>, now: ScreenMode) = all.filter { it.isAsLargeAs(now) }.maxByOrNull { it.rate } ?: now
+
 /** What [ScreenRate] needs of the device. */
 interface RateControl {
     val mode: ScreenMode

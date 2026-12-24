@@ -57,4 +57,12 @@ class ScreenModeTest {
         assertNull(chooseMode(listOf(sixty, small), sixty, 25f))
         assertNotNull(sixty.findTurns(1f))
     }
+
+    @Test
+    fun `under a finger the screen is as quick as it can be, and as large as it was`() {
+        val quick = small.copy(id = 7, rate = 120f)
+
+        assertEquals(sixty, chooseQuickest(all + quick, fifty))
+        assertEquals("the only one", small, chooseQuickest(listOf(sixty, small), small))
+    }
 }

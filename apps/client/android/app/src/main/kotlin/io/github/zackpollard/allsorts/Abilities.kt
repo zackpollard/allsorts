@@ -57,6 +57,7 @@ class Abilities(
     messenger: BinaryMessenger,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
+    private val isInHand: Boolean,
 ) {
     private val channel = MethodChannel(messenger, "client/abilities")
     private val main = Handler(Looper.getMainLooper())
@@ -112,7 +113,7 @@ class Abilities(
             "passedOn" to receiver.findTaken(),
             "hasCable" to outputs.any { isCable(it.type, it.encodings) },
             "hdr" to front.screen.findHdr(),
-            "hasScreenRates" to front.screen.run { mode.toScreenMode().hasOthers(findModes()) },
+            "hasScreenRates" to (!isInHand && front.screen.run { mode.toScreenMode().hasOthers(findModes()) }),
         )
     }
 

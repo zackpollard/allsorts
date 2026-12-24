@@ -24,6 +24,7 @@ private const val LET_GO_MS = 1_000L
 class Videos(
     private val app: Context,
     private val front: Front,
+    private val screen: DeviceScreen,
     private val picture: Picture,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
@@ -33,7 +34,6 @@ class Videos(
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("player", Process.THREAD_PRIORITY_DISPLAY).also(HandlerThread::start)
     private val player = Handler(thread.looper)
-    private val screen = DeviceScreen(app, front)
     private val rate = ScreenRate(screen, ::onScreenSettled)
 
     /** The one that the picture belongs to. */
