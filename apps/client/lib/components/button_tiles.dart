@@ -64,6 +64,7 @@ class BroadButton extends StatelessWidget {
     required this.isFocused,
     this.isOn = false,
     this.isCentered = true,
+    this.isIconOnly = false,
   });
 
   /// Between two of them.
@@ -83,6 +84,9 @@ class BroadButton extends StatelessWidget {
   /// Whether its name stands in its middle. Several below each other are easier to read from one line on.
   final bool isCentered;
 
+  /// Whether it is no wider than its icon needs. The name is still read aloud.
+  final bool isIconOnly;
+
   /// Whether all [labels] fit into so many [lines] on buttons without an icon that are so [wide].
   static bool canHold(Iterable<String> labels, {required double wide, int lines = 1, required BuildContext around}) =>
       _canHold(labels, TextStyles.label, wide: wide - _padding.horizontal, lines: lines, around: around);
@@ -95,21 +99,23 @@ class BroadButton extends StatelessWidget {
       isFocused: isFocused,
       isOn: isOn,
       height: _height,
+      width: isIconOnly ? _height : 0,
       padding: _padding,
       child: Row(
         mainAxisAlignment: isCentered ? MainAxisAlignment.center : MainAxisAlignment.start,
         spacing: 12,
         children: [
           if (icon case final Widget icon) _Icon(color: color, child: icon),
-          Flexible(
-            child: ButtonName(
-              label,
-              detail: detail,
-              color: color,
-              isFocused: isFocused,
-              textAlign: isCentered ? TextAlign.center : TextAlign.start,
+          if (!isIconOnly)
+            Flexible(
+              child: ButtonName(
+                label,
+                detail: detail,
+                color: color,
+                isFocused: isFocused,
+                textAlign: isCentered ? TextAlign.center : TextAlign.start,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -201,6 +207,7 @@ class _Ground extends StatelessWidget {
     required this.isFocused,
     required this.isOn,
     required this.height,
+    this.width = 0,
     required this.padding,
     required this.child,
   });
@@ -211,6 +218,7 @@ class _Ground extends StatelessWidget {
 
   /// At least. Large texts need more.
   final double height;
+  final double width;
   final EdgeInsets padding;
   final Widget child;
 
@@ -221,7 +229,7 @@ class _Ground extends StatelessWidget {
     label: label,
     excludeSemantics: true,
     child: Container(
-      constraints: BoxConstraints(minHeight: height),
+      constraints: BoxConstraints(minHeight: height, minWidth: width),
       padding: padding,
       decoration: BoxDecoration(
         color: isFocused ? Palette.focus : Palette.surfaceRaised,

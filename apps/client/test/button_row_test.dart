@@ -316,6 +316,42 @@ void main() {
       expectTargets(tester);
     });
 
+    testWidgets('above other things all stay in one line, the main one over what the icons leave', (tester) async {
+      Rect iconOf(IconData icon) =>
+          tester.getRect(find.ancestor(of: find.byIcon(icon), matching: find.byType(BroadButton)));
+      for (final growth in [1.0, 2.0]) {
+        await showNarrow(
+          tester,
+          [
+            newWork('Resume', isMain: true),
+            RowAction(
+              label: 'From the start',
+              icon: AppIcons.replay,
+              isIconOnly: true,
+              onSelect: () => done.add('start'),
+            ),
+            RowAction(label: 'More', icon: AppIcons.more, isIconOnly: true, onSelect: () => done.add('more')),
+          ],
+          kind: RowKind.start,
+          growth: growth,
+        );
+
+        final (main, start, more) = (placeOf(tester, 'Resume'), iconOf(AppIcons.replay), iconOf(AppIcons.more));
+        expect((main.left, start.left - main.right, more.left - start.right, more.right), (16, 10, 10, 374));
+        expect((start.width, more.width), (52, 52));
+        expect({main.height, start.height, more.height}, hasLength(1));
+        expect(find.text('More'), findsNothing);
+        expect(find.bySemanticsLabel('From the start'), findsOneWidget);
+        expectTargets(tester);
+      }
+
+      for (final key in [right, right, right, select]) {
+        await press(tester, key);
+      }
+
+      expect(done, ['more']);
+    });
+
     testWidgets('of more than four, the last tile opens the rest', (tester) async {
       await showNarrow(tester, newFilm(8));
 

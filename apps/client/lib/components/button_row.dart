@@ -91,6 +91,10 @@ enum RowKind {
   /// tiles below it, as many as fit, and the rest is under More.
   actions,
 
+  /// The same for the first of many things on a page, which keep their place below it. So they stay in one line there, with
+  /// the main one over all of it that the icons of the others leave.
+  start,
+
   /// What can be done with a video, as tiles below it on every page. All of them are in sight, in two lines where texts
   /// are large.
   tiles,
@@ -174,6 +178,8 @@ class _ButtonRowState extends State<ButtonRow> {
   /// Whether fingers are in use. The row stays where they pulled it then: there is no highlight to follow, and what they
   /// press is in sight.
   bool get _isTouched => Hands.of(context)?.hasFinger ?? false;
+
+  List<int> get _all => [for (var index = 0; index < widget.actions.length; index++) index];
 
   int get _trailingStart => widget.actions.length - widget.trailing;
 
@@ -281,7 +287,7 @@ class _ButtonRowState extends State<ButtonRow> {
       return _onTabAmongPages(press);
     }
 
-    final stops = _places?.stops ?? [for (var index = 0; index < widget.actions.length; index++) index];
+    final stops = _places?.stops ?? _all;
     final next = press.from(stops.indexOf(_places?.standIn(_index) ?? _index), count: stops.length);
     if (next != null) {
       _highlight(stops[next]);
@@ -384,7 +390,7 @@ class _ButtonRowState extends State<ButtonRow> {
   /// Whether there may be more than one line of them.
   bool get _hasLines => switch (widget.kind) {
     RowKind.tools => false,
-    RowKind.actions => Room.of(context).isNarrow,
+    RowKind.actions || RowKind.start => Room.of(context).isNarrow,
     RowKind.tiles => true,
     RowKind.choices => Room.of(context).isNarrow || Hands.of(context) != null,
   };
@@ -415,8 +421,9 @@ class _ButtonRowState extends State<ButtonRow> {
       }
 
       final places = _places = switch (widget.kind) {
-        RowKind.tiles => _placeTiles(room.maxWidth),
         RowKind.actions => _placeActions(room.maxWidth),
+        RowKind.start => _Places([_all]),
+        RowKind.tiles => _placeTiles(room.maxWidth),
         _ => _placeChoices(room.maxWidth),
       };
       return Column(
@@ -432,13 +439,18 @@ class _ButtonRowState extends State<ButtonRow> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: places.hasTiles ? ButtonTile.gap : BroadButton.gap,
-                  children: [for (final index in line) Expanded(child: _placed(index))],
+                  children: [
+                    for (final index in line)
+                      if (_isSmall(index)) _placed(index) else Expanded(child: _placed(index)),
+                  ],
                 ),
               ),
         ],
       );
     },
   );
+
+  bool _isSmall(int index) => widget.kind == RowKind.start && widget.actions[index].isIconOnly;
 
   _Places _placeActions(double width) {
     final others = [
@@ -524,7 +536,8 @@ class _ButtonRowState extends State<ButtonRow> {
               detail: isMore ? null : action.detail,
               isFocused: isFocused,
               isOn: !isMore && action.isOn,
-              isCentered: isMain || widget.kind == RowKind.choices,
+              isCentered: isMain || widget.kind == RowKind.choices || _isSmall(index),
+              isIconOnly: _isSmall(index),
             ),
     );
   }
