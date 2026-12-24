@@ -165,6 +165,22 @@ class PlaybackPlanner {
     null => false,
   };
 
+  /// [item] with the file that is on this device as it was when it came here. The server may have put another one in its
+  /// place since, with other tracks. The same where it has not.
+  BaseItemDto describeHere(BaseItemDto item) {
+    final own = _here?.findFile(item.id!)?.source;
+    final isReplaced = own != null && item.mediaSources.any((file) => file.id == own.id && !_isSameFile(file, own));
+    return isReplaced
+        ? BaseItemDto({
+            ...item.json,
+            'MediaSources': [for (final file in item.mediaSources) (file.id == own.id ? own : file).json],
+          })
+        : item;
+  }
+
+  static bool _isSameFile(MediaSourceInfo a, MediaSourceInfo b) =>
+      a.id == b.id && (a.size == null || b.size == null || a.size == b.size);
+
   /// The version to start with where nobody chose one: the one that is on this device, if there is one. Null leaves it
   /// to the server.
   MediaSourceInfo? findVersion(BaseItemDto item) {
@@ -237,7 +253,7 @@ class PlaybackPlanner {
     final here = _here?.findFile(request.itemId);
     final isWanted =
         here != null &&
-        here.source.id == request.source.id &&
+        _isSameFile(here.source, request.source) &&
         request.delivery == Delivery.original &&
         (request.isForced || isHere(request.itemId));
     return isWanted

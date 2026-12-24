@@ -953,7 +953,9 @@ class QueuePlayer {
       );
     }
     try {
-      final found = await _titles.take(_describe(entry.item.id!), () => _library.getItem(entry.item.id!));
+      final known = await _titles.take(_describe(entry.item.id!), () => _library.getItem(entry.item.id!));
+      // Whoever chose a track chose it among those that the server has.
+      final found = tracks.hasTrack ? known : playback.describeHere(known);
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
       final item = found.type == BaseItemKind.recording
           ? BaseItemDto({...found.json, 'Name': ?entry.item.name})

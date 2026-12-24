@@ -70,6 +70,8 @@ class TrackChoice {
   /// Negative for no subtitles.
   final int? subtitleIndex;
   final int? secondSubtitleIndex;
+
+  bool get hasTrack => [audioIndex, subtitleIndex, secondSubtitleIndex].any((index) => index != null && index >= 0);
 }
 
 class PlaybackState {
@@ -1013,6 +1015,9 @@ class Playback {
 
   /// See [PlaybackPlanner.findVersion].
   MediaSourceInfo? findVersion(BaseItemDto item) => _planner.findVersion(item);
+
+  /// See [PlaybackPlanner.describeHere].
+  BaseItemDto describeHere(BaseItemDto item) => _planner.describeHere(item);
 
   /// See [PlaybackPlanner.isHere].
   bool isHere(String itemId) => _planner.isHere(itemId);

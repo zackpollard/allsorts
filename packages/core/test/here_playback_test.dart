@@ -168,6 +168,37 @@ void main() {
     expect(sut.uri.host, 'home');
   });
 
+  group('a film whose file the server has replaced since', () {
+    setUp(() {
+      home.items['film']!['MediaSources'] = [
+        {
+          'Id': 'film',
+          'Container': 'mkv',
+          'Size': 777,
+          'DefaultAudioStreamIndex': 2,
+          'MediaStreams': [
+            {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
+            {'Type': 'Audio', 'Codec': 'aac', 'Index': 1},
+            {'Type': 'Audio', 'Codec': 'aac', 'Index': 2},
+          ],
+        },
+      ];
+    });
+
+    test('plays from here with the tracks it has here', () async {
+      await sut.play('film');
+      expect(sut.uri, fileUri);
+      final PlaybackState(:source, :audioIndex, :audioStreams) = sut.player.playback.state.value;
+      expect((source?.size, audioStreams.length, audioIndex), (100, 1, null));
+    });
+
+    test('comes from the server when someone chose what is only in the new one', () async {
+      await sut.play('film', tracks: const TrackChoice(sourceId: 'film', audioIndex: 2));
+      expect(sut.uri.host, 'home');
+      expect(sut.player.playback.state.value.audioIndex, 2);
+    });
+  });
+
   group('what comes from the server although the film is here', () {
     late List<Object?> limits;
 
