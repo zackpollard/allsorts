@@ -14,6 +14,16 @@ This is a test version. It has run on one TV so far, The Frame of 2021, and is m
 
 Install the next version the same way, over the old one, and everybody stays signed in.
 
+**TVs from 2023 on** want to know who installs an app. Nobody has tried Allsorts on one of them yet. This is what others say about their apps:
+
+- The first time, Apps2Samsung opens a page in the browser of the computer or phone, where you sign in with a Samsung account. Any account will do. Nobody signs in on the TV.
+- Export the certificate that it makes then, and keep it. The TV takes the next version only with the same one. With another one you have to remove Allsorts first, and everybody has to sign in again.
+- If the remote has no digits, press its key 123 to type 12345. On Tizen 10, go down to "App Settings" before you type.
+- If Apps2Samsung does not find the TV, pull its plug for a minute. The power button only puts it to sleep.
+- A large update of the TV can remove Allsorts, as the one from Tizen 9 to 10 does. If your TV offers that one, take it first.
+
+**TVs up to 2020** cannot run it, because Samsung blocks what it is made with there. A stick or box with Android TV or Fire TV, plugged into such a TV, is a way around that.
+
 ## Trying it on a Mac
 
 There is no download for it yet. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.

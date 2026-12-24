@@ -19,7 +19,9 @@ Samsung allows two kinds of third-party TV app: web apps, and .NET packages (`.t
 | Shared Rust core, native UI per platform | Through .NET | All | Best fit per platform, but N user interfaces to build and debug |
 | Web app | 2016 and later | All | What we are replacing |
 
-The cost of this choice is Samsung TVs from 2020 and earlier. Flutter does not run on them. They keep the official Jellyfin web app.
+The cost of this choice is Samsung TVs from 2020 and earlier. Flutter does not run on them: before Tizen 6.0, Samsung [loads no native library out of an app's folder](https://github.com/flutter-tizen/flutter-tizen/wiki/Limitations#tv-limitations) unless it has signed it, and Flutter is one. Two ways are left for them. A stick or box with Android can run this app, though none was tried yet. The official Jellyfin web app has to be installed from a file, because Samsung's shop [has taken nothing new for these TVs](https://github.com/jellyfin/jellyfin-tizen/issues/222#issuecomment-3566091979) since March 2025.
+
+This app as a web page is not a third way. In the browser engine of a TV from 2020, on a PC and working as it would on the TV, it took 8 s to start and 0.1 s of work for each press. The TV would have to be as fast as that PC.
 
 ### Existing Flutter clients
 
@@ -844,7 +846,17 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
 
 The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
 
-Sideloading comes first. It needs Developer Mode on the TV, and the Frame accepts the free Tizen developer certificate with no Samsung account. Samsung's Tizen 10 emulator refuses it, so newer TVs may need a Samsung certificate. The author key must be backed up: with a different key the TV refuses updates, and reinstalling loses the app's data. The free certificates hang on an authority that ends on 1 January 2027. The TV took a distributor certificate that ended in 2022, so it does not seem to look at the date; try an update after that day before anyone relies on it.
+Sideloading comes first. It needs Developer Mode on the TV, and two certificates in the package: one says who made it (author), the other that it may be handed out (distributor).
+
+| TVs | Certificate | How we know |
+| --- | --- | --- |
+| Tizen 6.0, 2021 | The free ones for Tizen developers, without a Samsung account | The Frame accepts them |
+| Tizen 7 and later, 2023 on | From Samsung, for whoever signs in with a Samsung account, and with the ID of the TV in it | [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) asks for it from 7.0 on. Samsung's Tizen 10 emulator refused all five free kinds, because it trusts only Samsung's own to hand out apps. No TV was tried |
+
+- **The author key must be backed up.** With a different key the TV refuses updates, and reinstalling loses the app's data. That goes for the certificate that Apps2Samsung makes for a newer TV as well.
+- **A large update of the TV can remove the app.** Others [say so](https://github.com/RitwickVerma/TizenAmbilight#compatibility) of the one from Tizen 9 to 10, so that one comes first and then the app.
+- **Our free author certificate ends on 1 January 2027.** The Frame took a distributor certificate that ended in 2022, so it does not seem to look at the date; try an update after that day before anyone relies on it. What Apps2Samsung signs anew does not depend on it.
+- **Whether the package runs on anything newer than Tizen 6.0 is not proven.** Every library and function that it needs is in Samsung's Tizen 10 image, which is not made for the processor of a TV. Install it on one with that certificate, and go through the pages, a film, a channel, a running recording and the digits of the key 123.
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
