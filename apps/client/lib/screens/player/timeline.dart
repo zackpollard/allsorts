@@ -93,8 +93,9 @@ class _TimelineState extends State<Timeline> {
                     final (:place, :isLive) = aim(spot);
                     return (
                       share: span.shareOf(place),
-                      child: SizedBox(
-                        width: SeekPreviewImage.width,
+                      // Words alone stay by the pointer at the ends of the line.
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: SeekPreviewImage.width),
                         child: _buildBubble(place, now, previews, isLive: isLive, rest: previewDelay),
                       ),
                     );

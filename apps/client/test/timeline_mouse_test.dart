@@ -64,6 +64,8 @@ void main() {
     await mouse.moveTo(placeAt(tester, 0.6));
     expect(hint(tester), '1:00:00');
     expect(mouse.cursor, SystemMouseCursors.click);
+    await mouse.moveTo(placeAt(tester, 0.05));
+    expect(tester.getCenter(find.text('5:00')).dx, moreOrLessEquals(mouse.place.dx, epsilon: 1));
 
     expect(hasHighlight(tester), isFalse);
     expect(jumps(ctx), isEmpty);
