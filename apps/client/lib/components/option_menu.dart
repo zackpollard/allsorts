@@ -56,21 +56,24 @@ Future<Option<T>?> showOptions<T>(
 
 const panelWidth = 460.0;
 
-/// Slides a panel in from the side, over what is there. Without [title] it says itself what it is.
+/// Slides a panel in from the side, over what is there. It fades in for whoever wants less movement on this device.
+/// Without [title] it says itself what it is.
 Future<T?> showPanel<T>(BuildContext context, {required String? title, required WidgetBuilder builder}) =>
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
         transitionDuration: routeDuration,
         reverseTransitionDuration: routeDuration,
-        transitionsBuilder: (context, animation, _, child) => SlideTransition(
-          textDirection: Directionality.of(context),
-          position: Tween(
-            begin: const Offset(1, 0),
-            end: Offset.zero,
-          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-          child: child,
-        ),
+        transitionsBuilder: (context, animation, _, child) => MediaQuery.reduceMotionOf(context)
+            ? FadeTransition(opacity: animation, child: child)
+            : SlideTransition(
+                textDirection: Directionality.of(context),
+                position: Tween(
+                  begin: const Offset(1, 0),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
+                child: child,
+              ),
         pageBuilder: (context, _, _) => Beside(
           child: Align(
             alignment: AlignmentDirectional.centerEnd,

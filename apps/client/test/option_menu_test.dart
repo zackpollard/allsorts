@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/option_menu.dart';
+import 'package:client/constants.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,6 +45,33 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((await choice)?.value, 1);
+  });
+
+  testWidgets('slides in from the side, and fades in for someone who wants less movement', (tester) async {
+    for (final (reduceMotion, slides) in [(false, true), (true, false)]) {
+      final page = GlobalKey();
+      await tester.pumpWidget(
+        MediaQuery(
+          key: ValueKey(reduceMotion),
+          data: MediaQueryData(size: const Size(1280, 720), reduceMotion: reduceMotion),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Navigator(
+              onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => SizedBox(key: page)),
+            ),
+          ),
+        ),
+      );
+      final panel = showPanel<void>(page.currentContext!, title: 'Playlists', builder: (_) => const SizedBox());
+      await tester.pump();
+      await tester.pump(routeDuration * 0.5);
+      final halfway = tester.getTopLeft(find.text('Playlists')).dx;
+      await tester.pumpAndSettle();
+
+      expect(halfway > tester.getTopLeft(find.text('Playlists')).dx, slides);
+      Navigator.of(page.currentContext!).pop();
+      await panel;
+    }
   });
 
   testWidgets('stays on the choice someone moved to when others come before it', (tester) async {

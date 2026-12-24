@@ -67,6 +67,7 @@ class _RunningTextState extends State<RunningText> with SingleTickerProviderStat
   /// Some screen readers ask for semantics and nothing else.
   bool get _canMove =>
       !MediaQuery.disableAnimationsOf(context) &&
+      !MediaQuery.reduceMotionOf(context) &&
       !MediaQuery.accessibleNavigationOf(context) &&
       !View.of(context).platformDispatcher.semanticsEnabled;
 

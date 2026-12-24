@@ -133,6 +133,7 @@ void main() {
 
   for (final (name, media) in [
     ('for someone who wants less movement', const MediaQueryData(disableAnimations: true)),
+    ('for someone who wants less of it on an iPhone', const MediaQueryData(reduceMotion: true)),
     ('with a screen reader', const MediaQueryData(accessibleNavigation: true)),
   ]) {
     testWidgets('nothing runs $name', (tester) async {
