@@ -103,6 +103,8 @@ if ! ask "$@"; then
   export SIMCTL_CHILD_DYLD_FRAMEWORK_PATH=$developer/Library/Frameworks:$developer/Library/PrivateFrameworks
   xcrun simctl --set simulators install "$device" "$runner"
   xcrun simctl --set simulators launch --terminate-running-process "$device" "$hands" >&2
+  # They begin once they are out of sight, and on an iPad they do not get there by themselves.
+  xcrun simctl --set simulators launch "$device" "$app" >&2
   wait_for "$work/ready"
   ask "$@"
 fi
