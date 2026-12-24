@@ -280,6 +280,9 @@ void main() {
 
       expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
       showApp(tester);
+      await ctx.settle();
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+      expect(find.byType(PlayerScreen), findsOneWidget);
       await ctx.finish();
     });
 
