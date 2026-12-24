@@ -351,6 +351,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           if (_offer case final SleepOffer offer)
             Positioned(
               top: _margins.top,
+              left: _margins.left,
               right: _margins.right,
               child: OfferView(
                 offer: offer,

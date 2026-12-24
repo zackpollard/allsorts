@@ -615,6 +615,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               if (_isOfferShown)
                 Positioned(
+                  left: Room.sidesOf(context).left,
                   right: Room.sidesOf(context).right,
                   bottom: _offerInset,
                   child: OfferView(

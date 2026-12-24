@@ -5,12 +5,14 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
+import '../../components/room.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
 
-/// Offers to pass over the intro and the like, to start the next episode, or to stay awake.
+/// Offers to pass over the intro and the like, to start the next episode, or to stay awake. Stands at the right of the
+/// room it is given.
 class OfferView extends StatelessWidget {
   const OfferView({
     super.key,
@@ -31,7 +33,9 @@ class OfferView extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => switch (offer) {
+  Widget build(BuildContext context) => Align(alignment: Alignment.centerRight, heightFactor: 1, child: _buildOffer());
+
+  Widget _buildOffer() => switch (offer) {
     SkipOffer(:final segment) => ButtonRow(
       focusNode: focusNode,
       actions: [RowAction(label: _describe(segment.type), icon: AppIcons.next, onSelect: onAccept)],
@@ -80,6 +84,7 @@ class OfferView extends StatelessWidget {
   };
 }
 
+/// As wide as there is room for, up to what suits it. In a narrow room the words and the buttons need all of that.
 class _Card extends StatelessWidget {
   const _Card({
     required this.picture,
@@ -103,10 +108,11 @@ class _Card extends StatelessWidget {
     child: Row(
       spacing: 16,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Sizes.radius / 2),
-          child: SizedBox(height: 99, child: picture),
-        ),
+        if (!Room.of(context).isNarrow)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(Sizes.radius / 2),
+            child: SizedBox(height: 99, child: picture),
+          ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
