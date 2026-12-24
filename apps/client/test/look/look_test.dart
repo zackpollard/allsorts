@@ -57,7 +57,7 @@ const _keys = {
 /// NEAR=yes is a phone or a tablet, with SCREEN=390x844 in points, EDGES=47,0,34,0 for what the system has at the top,
 /// right, bottom and left, and TEXT=1.3 for how much larger it wants its texts. Fingers are there on every screen:
 /// `tap:Some_text` or `tap:200,400`, `hold:200,400`, `pull:200,600,200,200` slowly, `throw:200,600,200,200`, and
-/// `pinch:200,400,2` to make it twice as large.
+/// `pinch:200,400,2` to make it twice as large. `pull:200,600,200,200:NAME` takes a picture before it lets go.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
@@ -216,8 +216,11 @@ void main() {
           await fingers.hold(placeOf(rest.first));
         case 'pull' || 'throw':
           final [fromX, fromY, toX, toY] = rest.first.split(',').map(double.parse).toList();
-          final move = key == 'pull' ? fingers.pull : fingers.throwAcross;
-          await move(Offset(fromX, fromY), Offset(toX, toY));
+          final (from, to) = (Offset(fromX, fromY), Offset(toX, toY));
+          final path = rest.length < 2 ? null : '${environment['SHOTS'] ?? '.'}/${rest.last}.png';
+          await (key == 'throw'
+              ? fingers.throwAcross(from, to)
+              : fingers.pull(from, to, meanwhile: path == null ? null : () => saveScreen(path)));
         case 'pinch':
           final [x, y, scale] = rest.first.split(',').map(double.parse).toList();
           await fingers.pinch(Offset(x, y), scale: scale);

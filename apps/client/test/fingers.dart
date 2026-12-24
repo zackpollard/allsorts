@@ -20,8 +20,9 @@ class Fingers {
     await finger.up();
   }
 
-  /// Slowly, and lets go at rest, so that nothing moves on after it.
-  Future<void> pull(Offset from, Offset to) => _move([(from, to)], step: const Duration(milliseconds: 40), rests: true);
+  /// Slowly, and lets go at rest, so that nothing moves on after it. Before that comes [meanwhile].
+  Future<void> pull(Offset from, Offset to, {Future<void> Function()? meanwhile}) =>
+      _move([(from, to)], step: const Duration(milliseconds: 40), rests: true, meanwhile: meanwhile);
 
   /// Quickly, and lets go on the way.
   Future<void> throwAcross(Offset from, Offset to) => _move([(from, to)], step: const Duration(milliseconds: 8));
@@ -38,7 +39,12 @@ class Fingers {
     );
   }
 
-  Future<void> _move(List<(Offset, Offset)> ways, {required Duration step, bool rests = false}) async {
+  Future<void> _move(
+    List<(Offset, Offset)> ways, {
+    required Duration step,
+    bool rests = false,
+    Future<void> Function()? meanwhile,
+  }) async {
     final fingers = [for (final (from, _) in ways) await tester.startGesture(from)];
     var time = Duration.zero;
     for (var i = 1; i <= _steps; i++) {
@@ -52,6 +58,7 @@ class Fingers {
       time += const Duration(milliseconds: 200);
       await tester.pump(const Duration(milliseconds: 200));
     }
+    await meanwhile?.call();
     for (final finger in fingers) {
       await finger.up(timeStamp: time);
     }
