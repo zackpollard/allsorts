@@ -354,7 +354,7 @@ class FileAnswer {
   /// Length of the whole file. Null when the server does not say.
   final int? total;
 
-  /// Nothing for any status but 200 and 206.
+  /// Nothing for any status but 200 and 206. Ends in [ServerUnreachable] when the line breaks.
   final Stream<List<int>> bytes;
 }
 
