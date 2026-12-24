@@ -1267,7 +1267,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - From the touch on the icon until the first page is there, the screen has the colour of the app. It is never white.
 - Whoever comes back finds the app as they left it, at once. That goes for another app, the Home Screen, and a screen that was locked.
 - When iOS has ended the app in the meantime, it starts from the beginning, with everybody still signed in. What the same person had on is there again, paused at the same place, as on Android TV (ATV-1). Nothing is there after somebody closed the app with a finger in the list of apps, or once someone else has used it.
-- Out of sight nothing of the app runs, unless music plays.
+- Out of sight nothing of the app runs, unless music plays (IOS-9).
 - When iOS runs short of memory, or the app goes out of sight, it gives up the pictures it keeps in memory. The page on the screen stays whole.
 - The app has no button to end it. No app on an iPhone or iPad has one.
 
@@ -1305,9 +1305,44 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Sign-ins and settings are never copied: neither to iCloud, nor to a computer, nor when somebody moves to a new device. That one begins signed out.
 - They stay when the app is signed again after its 7 days, and when a new version is installed over the old one.
 - The server lists the device as "iPhone" or "iPad", because iOS does not tell apps what their owner calls it.
-- The app asks for one permission, to reach devices on the local network. The question says what for.
+- The app asks for one permission, to reach devices on the local network (IOS-7).
 
 **Check:** put the next version over this one, and let AltStore or SideStore sign it again: everybody is still signed in. Move to another device, or restore a backup there: Allsorts begins with its first page.
+
+### IOS-6: the sound, and the lock screen
+
+- Opening the app leaves music from another app alone. That stops when something plays here, and goes on when nothing follows here any more: at the end, after going back out of a video, after a theme song. It does not start in a pause or between two songs.
+- The switch on the side of an iPhone does not silence a film or a song.
+- A call, an alarm, Siri or another app pauses what plays. It goes on by itself only when iOS says so, and only if nobody paused it in between. When headphones are pulled out or go away it pauses, and waits for someone.
+- Music goes on with the screen off and behind other apps, from one song to the next. A video stops there, and is there again, paused where it was, for whoever comes back.
+- The lock screen, Control Centre, the keys of headphones and the Dynamic Island show and do what DEV-5 says. A film has buttons for jumps there, as far as those of the app go. A song has buttons for the next and the last one. A channel has neither and no line to drag.
+- Music that was paused can be started again from the lock screen.
+
+**Check:** play a podcast in another app, open Allsorts and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked.
+
+### IOS-7: finding servers at home
+
+- The page for choosing a server finds those at home by itself (PPL-3). iOS asks first whether the app may look for devices on the network, and that question says what for. Whoever takes a while to answer still sees the servers a few seconds later.
+- Whoever said no is told so, and a button leads to the settings of the app, where it can be allowed. An address can be typed all the same, but iOS then keeps the app from every server at home, and the page says that as well.
+- Each address of the network is asked by itself, 48 at a time, and all of them twice, because a question gets lost now and then. It stops when someone leaves the page. In a network of more than 254 addresses it only looks at those near its own.
+
+**Check:** on a new device, wait 20 seconds before saying yes to the question: the server is listed soon after. Take the app off, put it on again, and say no: the page says that it may not look, its button opens the settings, and with the switch there turned on the server is found after coming back. Do it with the server switched off: it says that there is none, and says nothing about permission.
+
+### IOS-8: what someone has set on the device
+
+- Where all texts of iOS are set to be larger, those of the app are too, at once, up to the largest size. Everything grows as long as there is room for it, and after that only the texts do. That is the automatic zoom level (ENV-6), and whoever chooses another one gets that.
+- With Reduce Motion, menus and the pages of books and photos fade in place of sliding, and long names do not run past.
+- VoiceOver reads the name of everything that can be touched, in the order in which it is on the page, and says which tab is open and what is turned on. A double tap does what a tap does.
+- Pages outside of the app, such as trailers (TTL-8), open in the app that belongs to them, or else in the browser. iOS shows a way back to Allsorts at the top.
+
+**Check:** in the settings of iOS, set the largest text there is, and go through home, a title, the settings and signing in: no text is cut off in the middle of a line. Turn on Reduce Motion and open a menu. Turn on VoiceOver, sign in with a password, find a film and play it. Open the trailer of a film that only has one on the web, with and without the YouTube app.
+
+### IOS-9: out of sight
+
+- Within ten seconds after going out of sight without music, the app does nothing at all any more. Until then the server hears where a film was left, also over a slow line, and the connection for messages is closed. Nobody finds the device as one to play on after that.
+- With music, it asks for no more than the next song, its picture and what the server has to know.
+
+**Check:** play a film, go to the Home Screen, and look at its place on another device at once. Leave the app out of sight for a night: in Settings > Battery it has no time in the background. Do the same after an album, which has the time of that album there.
 
 ## When something goes wrong
 
