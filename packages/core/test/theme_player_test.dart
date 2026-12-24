@@ -204,6 +204,20 @@ void main() {
     expect(ctx.player.current.log.where((entry) => entry == 'play'), hasLength(1));
   });
 
+  test('says that nothing follows, unless something chosen does', () async {
+    final ctx = TestContext();
+    await ctx.show('page', 'series');
+    expect(ctx.player.rests, 0);
+
+    await ctx.sut.stop();
+    expect(ctx.player.rests, 1);
+    await ctx.show('page', 'film');
+    await ctx.queue.play(_newItem('chosen', type: 'Movie'));
+    await pumpEventQueue();
+
+    expect((ctx.player.sessions.length, ctx.player.rests), (3, 1));
+  });
+
   test('is quiet at once when stopped, whatever it was waiting for', () async {
     final ctx = TestContext();
     await ctx.show('page', 'series');

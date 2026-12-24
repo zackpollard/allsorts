@@ -276,6 +276,9 @@ class ThemePlayer {
     _session = null;
     hasPicture.value = false;
     await _turns.take(session.close);
+    if (_session == null && _queue.isIdle) {
+      _player.rest();
+    }
   }
 }
 

@@ -575,6 +575,21 @@ void main() {
       expect(ctx.player.rests, 1);
     });
 
+    test('lets the device rest while the app is out of sight, unless somebody is back by then', () async {
+      final ctx = TestContext(type: 'Movie');
+      await ctx.sut.play(BaseItemDto(newItem('e1', type: 'Movie')));
+
+      await ctx.sut.suspend();
+      expect((ctx.player.rests, ctx.player.current.isClosed), (1, true));
+      ctx.sut.resume();
+      await ctx.sut.togglePause();
+      final leaving = ctx.sut.suspend();
+      ctx.sut.resume();
+      await leaving;
+
+      expect(ctx.player.rests, 1);
+    });
+
     test('lets no screen rest for something that starts while the last one stops', () async {
       final ctx = TestContext();
       await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);

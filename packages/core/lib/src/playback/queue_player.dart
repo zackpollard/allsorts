@@ -824,6 +824,9 @@ class QueuePlayer {
       _isMusicCut = _isMusicOn;
     }
     await playback.suspend();
+    if (_hidden != null) {
+      playback.rest();
+    }
   }
 
   void resume() {
