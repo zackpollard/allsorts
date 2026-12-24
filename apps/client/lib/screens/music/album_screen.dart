@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/edges.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/room.dart';
@@ -126,7 +127,9 @@ class _AlbumViewState extends State<_AlbumView> {
     final AlbumPage(:moreFromArtist, :videos, :similar) = widget.page;
     return Stack(
       children: [
-        Positioned.fill(child: CoverGlow(artwork: _album.poster)),
+        Positioned.fill(
+          child: BehindEdges(child: CoverGlow(artwork: _album.poster)),
+        ),
         Positioned.fill(child: ThemeMedia(item: _album)),
         Positioned.fill(
           child: SectionColumn(
