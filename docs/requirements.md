@@ -987,6 +987,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### ATV-1: starting and leaving
 
 - The app is in the start menu of the TV with its name and a picture of its own. Fire TV and Google TV show only the icon, so there the name stands in it. A device without such a menu, such as a tablet, has it among its other apps.
+- A box at a TV has the same pages as a TV, also when it says that it has a touchscreen, as long as none is there.
 - Until the first page is there, the screen has the colour of the app. It is never white.
 - Back on the first screen leaves without asking, also on "Who's watching?". Everywhere else it goes back, or closes what is open.
 - Whoever comes back finds the app as they left it, at once. That goes for Back, the Home key, and a screen that was off. Starting it while it runs shows the one that runs.

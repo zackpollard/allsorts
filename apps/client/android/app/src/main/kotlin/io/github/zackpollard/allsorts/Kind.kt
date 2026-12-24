@@ -29,10 +29,12 @@ fun chooseKind(isTelevision: Boolean, hasTouch: Boolean, isComputer: Boolean, ha
 
 fun findKind(app: Context): Kind {
     fun has(what: String) = app.packageManager.hasSystemFeature(what)
-    val mode = app.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+    val now = app.resources.configuration
+    val mode = now.uiMode and Configuration.UI_MODE_TYPE_MASK
     return chooseKind(
         isTelevision = mode == Configuration.UI_MODE_TYPE_TELEVISION || has(PackageManager.FEATURE_LEANBACK),
-        hasTouch = has(PackageManager.FEATURE_TOUCHSCREEN),
+        // A box at a TV may name one among its features, so that shops hold back no apps from it. This goes by what is connected.
+        hasTouch = now.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH,
         isComputer = has(PackageManager.FEATURE_PC),
         hasHinge = has(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
         width = findScreenWidth(app),

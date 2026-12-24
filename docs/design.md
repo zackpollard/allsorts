@@ -338,7 +338,7 @@ The host is a small program in Kotlin (`apps/client/android`) with one page that
 
 ### Android on phones and tablets
 
-It is the same file as for TVs. The host finds out once, before Dart begins, what it runs on (`Kind.kt`) and says so to `main`. Without a touchscreen it is a TV, unless it is a computer. A tablet begins at 600 points for the shorter side, as for Android itself, and what folds is a phone. On a TV nothing of what follows is even made (`Hand.kt`).
+It is the same file as for TVs. The host finds out once, before Dart begins, what it runs on (`Kind.kt`) and says so to `main`. Without a touchscreen it is a TV, unless it is a computer. A box at a TV may name one among its features, so that shops hold back no apps from it. So the host goes by what is connected, which Android tells every app at its start. A tablet begins at 600 points for the shorter side, as for Android itself, and what folds is a phone. On a TV nothing of what follows is even made (`Hand.kt`).
 
 - **There are two halves.** Whatever needs no page belongs to the process (`Program.kt`): the engine with the app in it, the players, the sound, the media session. A page (`MainActivity.kt`) borrows the engine and brings the window. So the app can go on without a page, and does not start anew with the next one. What something wants of the window is asked for in one place (`Front.kt`): the screen that stays on, a rate, a brightness. A page that comes later gets all of it as well.
 - **Leaving.** On a TV the program ends together with its page, as it always did. On a phone it does so only when somebody has put the app away. When Android takes the page for want of room, the next one shows what the last one did.

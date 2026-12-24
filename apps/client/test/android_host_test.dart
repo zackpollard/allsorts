@@ -66,6 +66,13 @@ void main() {
     }
   });
 
+  test('goes by the touchscreen that is there, and not by one that a box at a TV only names', () {
+    final kind = read('kotlin/io/github/zackpollard/allsorts/Kind.kt');
+
+    expect(kind, contains('.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH'));
+    expect(kind, isNot(contains('FEATURE_TOUCHSCREEN')));
+  });
+
   test('has nothing copied to the cloud, nor to the next device', () {
     expect(manifest, contains('android:allowBackup="false"'));
     expect(manifest, contains('android:dataExtractionRules="@xml/no_copies"'));
