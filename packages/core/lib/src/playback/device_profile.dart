@@ -147,10 +147,15 @@ bool canPlayFile(
 }) {
   final containers = [...?file.container?.toLowerCase().split(',')];
   final video = file.videoStream;
+  final support = capabilities.video.where((support) => support.codec == video?.codec?.toLowerCase()).firstOrNull;
+  bool isRefused(String container) =>
+      support != null &&
+      support.refusedTags.followedBy(support.refusedTagsIn[container] ?? const []).contains(video?.codecTag);
   bool isKnown(String container) => video == null
       ? capabilities.audioContainers.contains(container)
-      : capabilities.containers.contains(container) ||
-            (capabilities.codecsIn[container]?.contains(video.codec?.toLowerCase()) ?? false);
+      : !isRefused(container) &&
+            (capabilities.containers.contains(container) ||
+                (capabilities.codecsIn[container]?.contains(video.codec?.toLowerCase()) ?? false));
   final sound = file.audioStreams;
   return containers.any(isKnown) &&
       canPlayPicture(file, capabilities, choices: choices) &&

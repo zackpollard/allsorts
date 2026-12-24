@@ -11,7 +11,13 @@ const _capabilities = PlaybackCapabilities(
   },
   video: [
     VideoSupport(codec: 'h264'),
-    VideoSupport(codec: 'mpeg4'),
+    VideoSupport(
+      codec: 'mpeg4',
+      refusedTagsIn: {
+        'avi': ['FMP4'],
+      },
+    ),
+    VideoSupport(codec: 'hevc', refusedTags: ['hev1']),
   ],
   audioCodecs: ['aac', 'mp3', 'flac'],
   segmentFormat: SegmentFormat.ts,
@@ -26,6 +32,7 @@ Map<String, Object?> _video(String codec, {int width = 1920}) => {
   'Width': width,
   'Height': width * 9 ~/ 16,
 };
+Map<String, Object?> _tagged(String tag) => {..._video(tag == 'FMP4' ? 'mpeg4' : 'hevc'), 'CodecTag': tag};
 Map<String, Object?> _audio(String codec, {int channels = 2}) => {
   'Type': 'Audio',
   'Codec': codec,
@@ -67,6 +74,9 @@ void main() {
       ('more channels than it plays', _file('a', 'mkv', [_video('h264'), _audio('aac', channels: 8)]), false),
       ('no sound at all', _file('a', 'mkv', [_video('h264')]), true),
       ('too many tracks', _file('a', 'mkv', [_video('h264'), for (var i = 0; i < 4; i++) _audio('aac')]), false),
+      ('a name for the picture that its player does not know', _file('a', 'mp4', [_tagged('hev1')]), false),
+      ('a name that it knows', _file('a', 'mp4', [_tagged('hvc1')]), true),
+      ('a name that it does not know in such files', _file('a', 'avi', [_tagged('FMP4')]), false),
       ('a song', _file('a', 'flac', [_audio('flac')]), true),
       ('a song in a video container', _file('a', 'mkv', [_audio('flac')]), false),
       ('a file nobody has looked into', const <String, Object?>{'Id': 'a'}, false),
