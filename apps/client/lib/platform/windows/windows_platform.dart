@@ -9,6 +9,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../constants.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
+import '../shared/host_controls.dart';
 import '../shared/input_methods.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
@@ -67,6 +68,9 @@ class WindowsPlatform extends ComputerPlatform {
 
   @override
   final DeviceClock clock = WindowsClock();
+
+  @override
+  final MediaControls mediaControls = HostControls();
 
   @override
   VideoPlayer get player => _player ?? const MissingPlayer();

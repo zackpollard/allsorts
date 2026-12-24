@@ -7,12 +7,12 @@
 
 // Has Flutter draw into a surface that Windows can put above another one.
 //
-// Flutter asks for one that belongs to its part of the window. Windows takes that for opaque, and shows nothing below it.
-// ANGLE, through which Flutter draws, would ask for the right kind by itself if it was told to, but Flutter has no way to
-// tell it. So the request is answered in the place of Windows, the way ANGLE would have asked.
+// Flutter asks for one that belongs to its part of the window. Windows takes that for opaque, and shows nothing below
+// it. ANGLE, through which Flutter draws, would ask for the right kind by itself if it was told to, but Flutter has no
+// way to tell it. So the request is answered in the place of Windows, the way ANGLE would have asked.
 
-// From the next surface on that Flutter asks for [view], which it does when that changes size. Whenever there is another
-// one, [window] gets [message]. Returns false where this cannot be done.
+// From the next surface on that Flutter asks for [view], which it does when that changes size. Whenever there is
+// another one, [window] gets [message]. Returns false where this cannot be done.
 bool make_see_through(HWND view, HWND window, UINT message);
 
 // What Flutter draws into. Null before there is one.

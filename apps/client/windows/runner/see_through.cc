@@ -10,7 +10,8 @@ using MakeSurface = HRESULT(STDMETHODCALLTYPE*)(IDXGIFactory2*, IUnknown*, HWND,
                                                 const DXGI_SWAP_CHAIN_FULLSCREEN_DESC*, IDXGIOutput*,
                                                 IDXGISwapChain1**);
 
-// Where IDXGIFactory2 has CreateSwapChainForHwnd among its functions. That is fixed for good, as for every such interface.
+// Where IDXGIFactory2 has CreateSwapChainForHwnd among its functions. That is fixed for good, as for every such
+// interface.
 constexpr size_t kMakeSurface = 15;
 
 MakeSurface make_as_before = nullptr;
@@ -24,8 +25,8 @@ ComPtr<IDXGISwapChain1> surface;
 
 bool is_made_by(IUnknown* device) {
   ComPtr<IUnknown> maker, asker;
-  return SUCCEEDED(surface->GetDevice(IID_PPV_ARGS(&maker))) && SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&asker))) &&
-         maker == asker;
+  return SUCCEEDED(surface->GetDevice(IID_PPV_ARGS(&maker))) &&
+         SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&asker))) && maker == asker;
 }
 
 HRESULT STDMETHODCALLTYPE make_surface(IDXGIFactory2* factory, IUnknown* device, HWND window,

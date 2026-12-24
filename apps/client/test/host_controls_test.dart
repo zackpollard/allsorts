@@ -53,6 +53,7 @@ void main() {
     expect(calls.single.arguments, {
       'title': {
         'number': 1,
+        'isVideo': true,
         'name': 'Pilot',
         'detail': 'Show · S1 E2',
         'album': null,

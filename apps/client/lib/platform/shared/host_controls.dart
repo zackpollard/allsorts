@@ -5,7 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../../constants.dart';
 
-/// The media controls of a computer, which the program around the app talks to: `linux/runner/media_controls.cc` on Linux.
+/// The media controls of a computer, which the program around the app talks to: `media_controls.cc` of
+/// `linux/runner` and of `windows/runner`.
 class HostControls implements MediaControls {
   HostControls() {
     _channel.setMethodCallHandler(_onAsked);
@@ -50,6 +51,7 @@ class HostControls implements MediaControls {
   /// The number stands for the id, which would name something on the server.
   Map<String, Object?> _describe(PlayingTitle title) => {
     'number': _number,
+    'isVideo': title.isVideo,
     'name': title.name ?? appName,
     'detail': title.detail,
     'album': title.album,

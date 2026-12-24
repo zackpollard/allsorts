@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "outcome.h"
 #include "see_through.h"
 
 using ABI::Windows::UI::Composition::Desktop::ICompositorDesktopInterop;
@@ -17,11 +18,6 @@ using ABI::Windows::UI::Composition::Desktop::IDesktopWindowTarget;
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Wrappers::HStringReference;
 using namespace ABI::Windows::UI::Composition;
-
-#define TRY(step)                                         \
-  if (const HRESULT outcome = (step); FAILED(outcome)) { \
-    return outcome;                                       \
-  }
 
 namespace {
 
@@ -164,9 +160,7 @@ void VideoLayer::ShowApp() {
   }
 }
 
-HRESULT VideoLayer::Show(IDXGISwapChain* video) {
-  return show_surface(compositor_.Get(), video, video_picture_.Get());
-}
+HRESULT VideoLayer::Show(IDXGISwapChain* video) { return show_surface(compositor_.Get(), video, video_picture_.Get()); }
 
 HRESULT VideoLayer::Place(const RECT& area) {
   TRY(video_->put_Offset({static_cast<float>(area.left), static_cast<float>(area.top), 0}));

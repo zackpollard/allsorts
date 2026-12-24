@@ -6,14 +6,14 @@
 #include <flutter/method_channel.h>
 #include <windows.h>
 #include <windows.system.h>
-#include <windows.ui.composition.h>
 #include <windows.ui.composition.desktop.h>
+#include <windows.ui.composition.h>
 #include <wrl/client.h>
 
 #include <memory>
 
-// The video on a layer of its own below the app, for lib/platform/windows/video_layer.dart. Windows puts the two together,
-// so that the video keeps its HDR, and whoever takes a picture of the window has both.
+// The video on a layer of its own below the app, for lib/platform/windows/video_layer.dart. Windows puts the two
+// together, so that the video keeps its HDR, and whoever takes a picture of the window has both.
 class VideoLayer {
  public:
   // [view] is the part of the [window] that Flutter draws.
