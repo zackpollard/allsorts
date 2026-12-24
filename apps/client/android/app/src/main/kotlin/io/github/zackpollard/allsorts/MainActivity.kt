@@ -91,6 +91,11 @@ class MainActivity : FlutterActivity() {
     /** After Back on the first page the app is still there, as after the Home key, and comes back at once. */
     override fun popSystemNavigator() = moveTaskToBack(true)
 
+    /** What Android does by itself with a Back that nobody wants, unless the app was opened from the home screen. */
+    override fun finishAfterTransition() {
+        moveTaskToBack(true)
+    }
+
     /** Android repeats a held key twice as often as that. What Flutter had no use for comes by a second time. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.repeatCount > 0 && event.eventTime - lastPress in 1 until REPEAT_MS) {
