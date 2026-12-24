@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:client/components/zoom_host.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/macos/mac_platform.dart';
 import 'package:client/platform/platform.dart';
@@ -93,6 +94,12 @@ void main() {
 
       final texts = shown.last.arguments as Map;
       expect((shown.last.method, texts['quit'], texts['search']), ('show', 'Quit Allsorts', 'Search'));
+    });
+
+    test('names the first zoom level as the settings do', () async {
+      await loadStrings();
+
+      expect(t('menu_zoom_reset'), contains(ZoomHost.describe(DisplayZoom.automatic)));
     });
 
     test('hears what someone chose there, and says what can be', () async {

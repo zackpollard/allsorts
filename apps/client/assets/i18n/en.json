@@ -502,7 +502,7 @@
   "menu_window": "Window",
   "menu_zoom_in": "Zoom In",
   "menu_zoom_out": "Zoom Out",
-  "menu_zoom_reset": "Actual Size",
+  "menu_zoom_reset": "Automatic Size",
   "message_from": "Message from {name}",
   "milliseconds": "{count} ms",
   "minutes_one": "{count} minute",
