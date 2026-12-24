@@ -73,10 +73,7 @@ final class Video {
     player.appliesMediaSelectionCriteriaAutomatically = false
     player.preventsDisplaySleepDuringVideoPlayback = false
     player.allowsExternalPlayback = false
-    #if targetEnvironment(simulator)
-      // It would be heard in the room where the Mac is. This is the one place that decides so.
-      player.isMuted = true
-    #endif
+    player.isMuted = isSilent
   }
 
   private static func makeItem(_ address: URL, agent: String) -> AVPlayerItem {

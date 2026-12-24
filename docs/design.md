@@ -553,7 +553,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
   - Dolby Digital Plus stays as it is, with Atmos in it. DTS, TrueHD, VC-1 and MPEG-2 are nothing to AVPlayer.
   - It is asked anew when another screen comes or goes.
 - **The sound of the device** belongs to `Sound.swift`, as on Android to its audio focus. The player never touches it.
-- **In a simulator it is mute**, so that no Mac makes a sound for a test. That is decided in one place, in `Video.swift`.
+- **A build for development is mute**, on a device as in a simulator, so that nothing makes a sound for a test. That is decided in one place, in `Silence.swift`, when it is built: `tool/build_ios.sh` says `DEVELOPMENT` for whatever has a bridge, and looks into the app whether it is so. Films, music, theme songs and trailers all get their player in one place, `Video.swift`, and are mute from there on. Trailers on YouTube are not opened, because another app would play them, and no Chromecast at home is found. On a device it also shares the sound (`mixWithOthers`), so the music of another app goes on. The price: an app that shares gets no buttons on the lock screen, no calls and alarms are told to it as to others, and iOS may stop it sooner out of sight. All that has to do with sound is for the app that everybody gets.
 - `tool/test_ios_player.sh` has the real player keep the same promises as the others, on a simulated iPhone. `tool/test_swift.sh` tests the rules in Swift that need nothing of Apple's: where the picture goes, and when one that does not come is given up. That runs on any computer with a Swift compiler, so `tool/check.sh` does it as well. On a Mac it also looks for a service that this Mac offers to nobody but itself.
 
 ### Subtitles

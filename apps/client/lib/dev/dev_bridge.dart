@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -16,11 +18,13 @@ import '../components/desk_text.dart';
 import '../input/back.dart';
 import '../input/front_screen.dart';
 import '../logger.dart';
+import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/open_item.dart';
 import 'app_launch.dart';
 import 'heard_keys.dart';
 import 'screen_reader.dart';
+import 'this_device.dart';
 import 'timing.dart';
 
 /// Lets a developer's PC press keys, take screenshots, read the log and take times.
@@ -32,6 +36,9 @@ class DevBridge {
 
   /// Long enough for the answer to a command to get there first.
   static const _leaveDelay = Duration(milliseconds: 500);
+
+  /// No finger of a person has this number.
+  static const _finger = 1 << 20;
 
   /// Some minutes of a moving screen.
   static const _mostFrames = 20000;
@@ -57,7 +64,10 @@ class DevBridge {
   final ClientLogger _logger;
   final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   final _frames = <FrameTiming>[];
-  final _heard = HeardKeys();
+  late final _heard = HeardKeys(onUse: _tellUse);
+
+  /// Lets the screen go off again.
+  Timer? _sleep;
 
   /// What the last command did on the screen, or else the start of the app.
   late Run _last;
@@ -69,9 +79,14 @@ class DevBridge {
     _logger.sink = (line) => unawaited(_post('/log', 'text/plain; charset=utf-8', utf8.encode(line)));
     SchedulerBinding.instance.addTimingsCallback(_onFrames);
     HardwareKeyboard.instance.addHandler(_heard.onKey);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_heard.onPointer);
+    AppLifecycleListener(onStateChange: (state) => _tellUse(state.name));
     _opening = _timeOpening(opening, launch);
     unawaited(_follow());
   }
+
+  /// Somebody may want the device. Whoever measures on it hears of that at once, and not with the next answer.
+  void _tellUse(String what) => unawaited(_post('/use', 'text/plain; charset=utf-8', utf8.encode(what)));
 
   void _onFrames(List<FrameTiming> frames) {
     _frames.addAll(frames);
@@ -132,7 +147,22 @@ class DevBridge {
       case 'opening':
         return _opening;
       case 'leave':
-        Timer(_leaveDelay, () => unawaited(ServicesScope.of(rootBoundary.currentContext!).platform.exit()));
+        Timer(_leaveDelay, () => unawaited(_leave()));
+      case 'hide':
+        await ThisDevice.hide();
+      case 'device':
+        return ThisDevice.describe();
+      case 'awake':
+        await _stayAwake(Duration(seconds: int.parse(value)));
+      case 'drag':
+        final [fromX, fromY, toX, toY, ms] = [...value.split(' ').map(int.parse)];
+        await _drag((fromX, fromY), (toX, toY), Duration(milliseconds: ms));
+      case 'jump':
+        return _jump(value);
+      case 'subtitle':
+        await SessionScope.of(_front).player.selectSubtitle(int.tryParse(value));
+      case 'picture':
+        return _describePicture();
       case 'shot':
         await _screenshot(value);
       case 'frames':
@@ -157,6 +187,61 @@ class DevBridge {
       'state': WidgetsBinding.instance.lifecycleState?.name,
       // Behind another app nothing has the highlight.
       if (FocusManager.instance.primaryFocus?.context != null) ..._describePlace(),
+    };
+  }
+
+  ClientPlatform get _platform => ServicesScope.of(rootBoundary.currentContext!).platform;
+
+  Future<void> _leave() async {
+    await _platform.exit();
+    await ThisDevice.close();
+  }
+
+  /// Even when nobody touches the screen, and not for long after the last word from the bridge.
+  Future<void> _stayAwake(Duration time) async {
+    _sleep?.cancel();
+    _sleep = Timer(time, () => unawaited(_platform.keepScreenOn(isOn: false)));
+    await _platform.keepScreenOn(isOn: true);
+  }
+
+  /// A finger that goes from one place to another, both in hundredths of the screen, and throws what is under it.
+  Future<void> _drag((int, int) from, (int, int) to, Duration time) async {
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView!;
+    final screen = view.physicalSize / view.devicePixelRatio;
+    Offset find((int, int) place) => Offset(place.$1 * screen.width, place.$2 * screen.height) / 100;
+    void send(PointerEvent event) => _heard.ignore(() => GestureBinding.instance.handlePointerEvent(event));
+
+    _begin();
+    final (start, end) = (find(from), find(to));
+    final watch = Stopwatch()..start();
+    send(PointerDownEvent(pointer: _finger, position: start));
+    for (var place = start; place != end;) {
+      await SchedulerBinding.instance.endOfFrame;
+      final next = Offset.lerp(start, end, min(1, watch.elapsedMicroseconds / time.inMicroseconds))!;
+      send(PointerMoveEvent(pointer: _finger, position: next, delta: next - place, timeStamp: watch.elapsed));
+      place = next;
+    }
+    send(PointerUpEvent(pointer: _finger, position: end, timeStamp: watch.elapsed));
+  }
+
+  /// To a second of what plays, or to `live`. Ends when the picture is there.
+  Future<Map<String, Object?>> _jump(String to) async {
+    final player = SessionScope.of(_front).player;
+    final watch = Stopwatch()..start();
+    await (to == 'live' ? player.catchUp() : player.seekTo(Duration(seconds: int.parse(to))));
+    return {'tookMs': watch.elapsedMilliseconds, ..._describePlace()};
+  }
+
+  /// What the screen shows of a video, and who decodes it.
+  Future<Map<String, Object?>> _describePicture() async {
+    final playback = SessionScope.of(_front).player.playback;
+    final (shown, work) = await (playback.getShownRange(), playback.getPictureWork()).wait;
+    return {
+      'range': shown?.range.value,
+      'isConverted': shown?.isConverted,
+      'decoder': work?.decoder.name,
+      'dropped': work?.dropped,
+      ..._describePlace(),
     };
   }
 

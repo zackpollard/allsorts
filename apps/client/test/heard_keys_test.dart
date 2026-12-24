@@ -1,4 +1,5 @@
 import 'package:client/dev/heard_keys.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,5 +39,23 @@ void main() {
     final heard = HeardKeys()..onKey(press(const LogicalKeyboardKey(LogicalKeyboardKey.androidPlane + 293)));
 
     expect(heard.take(), ['0x1100000125']);
+  });
+
+  test('tells at once when somebody uses it, and not when the bridge does', () {
+    final used = <String>[];
+    final heard = HeardKeys(onUse: used.add);
+
+    heard
+      ..onKey(press(LogicalKeyboardKey.select))
+      ..onPointer(const PointerDownEvent())
+      ..onPointer(const PointerMoveEvent())
+      ..onPointer(const PointerHoverEvent())
+      ..ignore(
+        () => heard
+          ..onKey(press(LogicalKeyboardKey.select))
+          ..onPointer(const PointerDownEvent()),
+      );
+
+    expect(used, ['pressed Select', 'touched the screen']);
   });
 }

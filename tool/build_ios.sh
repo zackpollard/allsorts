@@ -5,7 +5,7 @@
 # MAC=name@address, as ssh knows it, has it built over there, set up as well, and brings it back. On that Mac everything
 # stays in one folder: MAC_FOLDER, or else allsorts-build in the home of whoever signs in.
 # "simulator" as the first argument builds for a simulated device instead, which is what tool/device/ios.sh installs.
-# DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_macos.sh.
+# DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_macos.sh. Such a build makes no sound and stops nobody else's.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 folder=$root/apps/client/build/ios
@@ -42,6 +42,7 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   name="$name ($suffix)"
   # Flutter hands these on to Xcode.
   export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=io.github.zackpollard.allsorts.$suffix
+  export FLUTTER_XCODE_SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEVELOPMENT
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
 flutter=("$flutter" --no-version-check)
@@ -54,6 +55,14 @@ rm -rf "${built:?}/$products"
   "${flutter[@]}" pub get --enforce-lockfile
   "${flutter[@]}" build ios --no-pub "${target[@]}" --target lib/main_ios.dart "$@"
 )
+
+# What only a build for development has, `Silence.swift` among it, and nobody else may get.
+is_silent=no
+! grep -qF client/development "$built/$products/$name.app/$name"* || is_silent=yes
+if [[ $is_silent != "$([[ -n ${DEV_BRIDGE:-} ]] && echo yes || echo no)" ]]; then
+  echo "This would be a build for everybody with parts for development in it, or one for development that can be heard"
+  exit 1
+fi
 
 rm -rf "$folder"
 mkdir -p "$folder"

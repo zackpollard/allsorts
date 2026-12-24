@@ -23,6 +23,8 @@ final class Device {
     case ("keepScreenOn", let isOn as Bool):
       UIApplication.shared.isIdleTimerDisabled = isOn
       result(nil)
+    case ("open", _) where isSilent:
+      result(failure("Whatever opens it may not be silent"))
     case ("open", let page as String):
       open(page, result)
     case ("openSettings", _):

@@ -54,7 +54,7 @@ final class Sound {
     do {
       let mode: AVAudioSession.Mode = isVideo ? .moviePlayback : .default
       if session.category != .playback || session.mode != mode {
-        try session.setCategory(.playback, mode: mode)
+        try session.setCategory(.playback, mode: mode, options: soundOptions)
       }
       try session.setActive(true)
       isClaimed = true

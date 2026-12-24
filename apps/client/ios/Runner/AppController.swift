@@ -16,7 +16,11 @@ final class AppController: UIViewController {
     device = Device(messenger, isComingBack: isComingBack)
     surroundings = Surroundings(messenger)
     videos = Videos(messenger, picture: picture)
-    helpers = [Abilities(messenger), Sound(messenger), MediaControls(messenger), CastSearch(messenger)]
+    var helpers: [AnyObject] = [Abilities(messenger), Sound(messenger), MediaControls(messenger), CastSearch(messenger)]
+    #if DEVELOPMENT
+      helpers.append(Development(messenger))
+    #endif
+    self.helpers = helpers
     super.init(nibName: nil, bundle: nil)
   }
 
