@@ -415,6 +415,12 @@ void main() {
       expect(find.byType(BroadButton), findsNWidgets(4));
     });
 
+    testWidgets('the same goes for few tiles with large texts', (tester) async {
+      await showNarrow(tester, [newWork('Watched'), newWork('Favourite'), newWork('More')], growth: 2);
+
+      expect(find.byType(ButtonTile), findsNothing);
+    });
+
     testWidgets('keys go from line to line and through each of them, and leave at the ends', (tester) async {
       final unused = <LogicalKeyboardKey>[];
       await showNarrow(tester, newFilm(8));

@@ -174,14 +174,10 @@ bool _canHold(
   required int lines,
   required BuildContext around,
 }) => labels.every(
-  (label) => measureText(
-    label,
-    style,
-    around,
-    (text) => !text.didExceedMaxLines && text.minIntrinsicWidth <= wide,
-    width: wide,
-    lines: lines,
-  ),
+  (label) =>
+      // Where there is too little room, a text says of itself that its widest word is as wide as a part of it.
+      measureText(label, style, around, (text) => text.minIntrinsicWidth) <= wide &&
+      measureText(label, style, around, (text) => !text.didExceedMaxLines, width: wide, lines: lines),
 );
 
 class _Icon extends StatelessWidget {
