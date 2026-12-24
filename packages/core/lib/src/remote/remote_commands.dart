@@ -113,7 +113,8 @@ class RemoteCommands {
   final Profile _profile;
   final Logger _logger;
 
-  RemoteScreen? _screen;
+  /// Null while no page of the app is there. What needs one is then left undone.
+  RemoteScreen? screen;
   List<void Function()> _stops = const [];
 
   /// Counts the pages asked for, so that a slow answer to an old wish does not replace a newer one.
@@ -122,8 +123,7 @@ class RemoteCommands {
 
   Playback get _playback => _player.playback;
 
-  void start(RemoteScreen screen) {
-    _screen = screen;
+  void start() {
     _stops = [
       _events.isConnected.listen((_) => _announce()),
       for (final (type, handle) in [
@@ -137,7 +137,6 @@ class RemoteCommands {
   }
 
   void stop() {
-    _screen = null;
     for (final stop in _stops) {
       stop();
     }
@@ -151,7 +150,7 @@ class RemoteCommands {
         await handle(event);
       } on Exception catch (error, stack) {
         _logger.error('${event.type.value} from another device failed', error, stack);
-        _screen?.explain(RemoteProblem.failed);
+        screen?.explain(RemoteProblem.failed);
       }
     });
     return () => unawaited(subscription.cancel());
@@ -203,7 +202,7 @@ class RemoteCommands {
     }
 
     if (items.isEmpty) {
-      _screen?.explain(RemoteProblem.notAllowed);
+      screen?.explain(RemoteProblem.notAllowed);
       return;
     }
 
@@ -225,7 +224,7 @@ class RemoteCommands {
     final asked = _player.asked.value;
     final items = await _library.getItems([...ids.take(queueLimit)]);
     if (items.isEmpty) {
-      _screen?.explain(RemoteProblem.notAllowed);
+      screen?.explain(RemoteProblem.notAllowed);
       return;
     }
 
@@ -268,29 +267,29 @@ class RemoteCommands {
 
     switch (command.name) {
       case GeneralCommandType.moveUp:
-        _screen?.press(RemoteButton.up);
+        screen?.press(RemoteButton.up);
       case GeneralCommandType.moveDown:
-        _screen?.press(RemoteButton.down);
+        screen?.press(RemoteButton.down);
       case GeneralCommandType.moveLeft:
-        _screen?.press(RemoteButton.left);
+        screen?.press(RemoteButton.left);
       case GeneralCommandType.moveRight:
-        _screen?.press(RemoteButton.right);
+        screen?.press(RemoteButton.right);
       case GeneralCommandType.select:
-        _screen?.press(RemoteButton.select);
+        screen?.press(RemoteButton.select);
       case GeneralCommandType.back:
-        _screen?.press(RemoteButton.back);
+        screen?.press(RemoteButton.back);
       case GeneralCommandType.channelUp:
         await _changeChannel(RemoteButton.channelUp, _player.next);
       case GeneralCommandType.channelDown:
         await _changeChannel(RemoteButton.channelDown, _player.previous);
       case GeneralCommandType.sendString:
-        _screen?.type(read('String'));
+        screen?.type(read('String'));
       case GeneralCommandType.goHome:
-        _screen?.open(Place.home);
+        screen?.open(Place.home);
       case GeneralCommandType.goToSearch:
-        _screen?.open(Place.search);
+        screen?.open(Place.search);
       case GeneralCommandType.goToSettings:
-        _screen?.open(Place.settings);
+        screen?.open(Place.settings);
       case GeneralCommandType.displayContent:
         await _show(read('ItemId'));
       case GeneralCommandType.displayMessage:
@@ -328,7 +327,7 @@ class RemoteCommands {
 
   /// Where nothing on screen changes channels, these go through the queue as in the official app.
   Future<void> _changeChannel(RemoteButton button, Future<void> Function() orElse) async {
-    if (!(_screen?.press(button) ?? false) && !_player.isIdle) {
+    if (!(screen?.press(button) ?? false) && !_player.isIdle) {
       await orElse();
     }
   }
@@ -343,7 +342,7 @@ class RemoteCommands {
     final wish = (++_pages, _player.asked.value);
     final item = await _library.getItem(itemId);
     if (wish == (_pages, _player.asked.value) && !_player.hasVideo) {
-      _screen?.show(item);
+      screen?.show(item);
     }
   }
 
@@ -352,7 +351,7 @@ class RemoteCommands {
       return;
     }
 
-    _screen?.tell(
+    screen?.tell(
       RemoteMessage(
         title: title.isEmpty ? null : title,
         text: text,
@@ -368,7 +367,7 @@ class RemoteCommands {
       return;
     }
 
-    trailers.isEmpty ? _screen?.explain(RemoteProblem.noTrailer) : await _player.playAll(trailers);
+    trailers.isEmpty ? screen?.explain(RemoteProblem.noTrailer) : await _player.playAll(trailers);
   }
 
   Future<void> _setLevel(int level) => _setVolume(PlaybackVolume(level: level.clamp(0, PlaybackVolume.highest)));
@@ -381,7 +380,7 @@ class RemoteCommands {
       return;
     }
 
-    _screen?.showVolume(volume);
+    screen?.showVolume(volume);
     await _playback.setVolume(volume);
   }
 

@@ -7,6 +7,7 @@ import 'package:client/app.dart';
 import 'package:client/i18n.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
+import 'package:client/running.dart';
 import 'package:client/scope.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
@@ -84,7 +85,8 @@ void main() {
     thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
-    await tester.pumpWidget(ClientApp(services: look.services));
+    final running = Running(look.services);
+    await tester.pumpWidget(ClientApp(running: running));
     Future<void> wait(double seconds) => Future<void>.delayed(Duration(milliseconds: (seconds * 1000).round()));
 
     final mouse = TestPointer(9, PointerDeviceKind.mouse);
@@ -198,6 +200,7 @@ void main() {
       await wait(0.4);
     }
     await tester.pumpWidget(const SizedBox());
+    running.close();
     await look.signOut();
   });
 }

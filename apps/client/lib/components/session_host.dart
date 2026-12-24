@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../constants.dart';
@@ -15,12 +13,11 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player_screen.dart';
-import 'sight_listener.dart';
 import 'toasts.dart';
 import 'volume.dart';
 
-/// Keeps the player and the line to the server going wherever someone is in the app, and brings up the video
-/// screen whenever a video starts, whoever started it.
+/// Brings up the screens for what plays wherever someone is in the app, whoever started it, and has the keys for playing
+/// work there. The playing itself needs no page, see `SessionKeeper`.
 class SessionHost extends StatefulWidget {
   const SessionHost({super.key, required this.navigator, required this.child});
 
@@ -38,83 +35,41 @@ class _SessionHostState extends State<SessionHost> {
   late final QueuePlayer _player = _session.player;
   late final Session _session = SessionScope.of(context);
   late final Services _services = ServicesScope.of(context);
-  late final IdleWatch _idle = _services.idle;
   late final ClientPlatform _platform = _services.platform;
   late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
-  late final SightListener _sight;
-  Timer? _ticker;
-  Timer? _refresh;
   Route<void>? _video;
 
   /// Whether the window fills the screen because of [_video].
   bool _isFilled = false;
   Route<void>? _listening;
 
-  /// Set while what plays has the screen on: a picture that moves or is about to, or music where that needs it.
-  ({bool isVideo, void Function() end})? _awake;
-
-  /// Whether nobody here needs the line to the server any longer.
-  bool _isLeaving = false;
-
   bool _isWarned = false;
-
-  /// What happened on the server and is not on screen yet.
-  LibraryChange? _pending;
 
   @override
   void initState() {
     super.initState();
     _stops = [
       _player.state.listen((_) => _follow()),
-      _player.playback.state.listen((_) => _stayAwake()),
       _player.offer.listen(_onOffer),
       if (_platform.hasSoundOutput case final Observable<bool> output)
         output.listen((hasOne) => hasOne ? null : _services.toasts.show(newSilenceToast())),
       if (_platform.fullScreen case final FullScreen screen)
         screen.isOn.listen((isOn) => _isFilled = isOn && _video != null),
-      if (_platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _suspend, onWake: _onWake),
-      _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
       _music.notices.listen(_onNotice).cancel,
-      _session.events.all.listen(_onEvent).cancel,
-      _session.changes.stream.listen(_onChange).cancel,
-      _services.accounts.active.listen((_) => _onPerson()),
     ];
-    _session.events.open();
-    _session.controls?.start();
-    if (_session.comeback case final Comeback comeback) {
-      unawaited(_platform.isComingBack! ? comeback.startAgain() : comeback.forget());
-    }
-    _sight = SightListener(_platform, onHide: _onHide, onShow: _onShow);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _showPlaying() : null);
   }
 
   @override
   void dispose() {
-    _sight.dispose();
     for (final stop in _stops) {
       stop();
     }
-    _rest();
     _endFullScreen();
-    _ticker?.cancel();
-    _refresh?.cancel();
-    _end();
     super.dispose();
-  }
-
-  /// This goes away with the next picture. Out of sight none is drawn, and what plays must not outstay its owner.
-  void _onPerson() {
-    if (_session.isOver && !SchedulerBinding.instance.framesEnabled) {
-      _end();
-    }
-  }
-
-  void _end() {
-    _session.controls?.stop();
-    unawaited(_hangUp(_player.close()));
-    unawaited(_session.theme.stop());
   }
 
   /// A new navigator starts without the screens for what plays.
@@ -127,99 +82,17 @@ class _SessionHostState extends State<SessionHost> {
     }
   }
 
-  bool get _goesOn => switch (_platform.whileHidden) {
-    WhileHidden.nothing => false,
-    WhileHidden.music => !_player.isIdle && !_player.hasVideo,
-    WhileHidden.everything => true,
-  };
-
-  void _onHide() {
-    if (!_goesOn) {
-      unawaited(_suspend());
-    }
-  }
-
-  /// The device has the player back, or sleeps, so from out there nothing could go on. Completes when the server knows.
-  Future<void> _suspend() async {
-    _session.controls?.stop();
-    final suspended = [_hangUp(_player.suspend()), _session.theme.stop(), ?_session.comeback?.leave()].wait;
+  /// Something may have begun before there was a page, or go on since the last one.
+  void _showPlaying() {
     _follow();
-    await suspended;
-  }
-
-  void _onShow() {
-    if (_session.isOver) {
-      return;
-    }
-
-    _isLeaving = false;
-    _player.resume();
-    _follow();
-    unawaited(_session.comeback?.comeBack());
-    _session.controls?.start();
-    _session.events.open();
-  }
-
-  /// Without its window, a computer that wakes up has only music to go on with.
-  void _onWake() {
-    if (_sight.isInSight || _goesOn) {
-      _onShow();
+    if (_music.song.value != null) {
+      _showMusic();
     }
   }
 
-  /// The server counts someone who hangs up before the last report as two viewers of a channel. With them it takes
-  /// away the stream that a recording needs.
-  Future<void> _hangUp(Future<void> stop) async {
-    _isLeaving = true;
-    await _session.untilReported(stop);
-    if (_isLeaving) {
-      await _session.events.close();
-    }
-  }
-
-  /// Something was added, or watched on another device.
-  void _onEvent(ServerEvent event) => switch (event.type) {
-    SessionMessageType.libraryChanged => _refreshSoon(LibraryChange.fromContent(event.data)),
-    SessionMessageType.userDataChanged when !_music.isOwnEcho(event) => _refreshSoon(
-      LibraryChange.fromMarks(event.data),
-    ),
-    _ => null,
-  };
-
-  /// Changes come in bursts, so wait for the end.
-  void _refreshSoon(LibraryChange change) {
-    _remember(change);
-    _refresh?.cancel();
-    _refresh = Timer(refreshDelay, _refreshNow);
-  }
-
-  void _onChange(LibraryChange change) {
-    _remember(change);
-    _refreshNow();
-  }
-
-  void _remember(LibraryChange change) => _pending = switch (_pending) {
-    final LibraryChange pending => pending + change,
-    null => change,
-  };
-
-  /// Behind a video nobody sees it, so it waits until the video is over.
-  void _refreshNow() {
-    final change = _pending;
-    if (change == null || _video != null) {
-      return;
-    }
-
-    _pending = null;
-    _session.library.markChanged(change);
-  }
-
-  /// The server is about to hear where the video stopped, which changes the same lists once more.
-  void _refreshAfterVideo() {
+  void _onVideoGone() {
     _video = null;
     _endFullScreen();
-    _refresh?.cancel();
-    _refresh = Timer(refreshDelay, _refreshNow);
   }
 
   /// What filled the screen before the video still does after it.
@@ -231,50 +104,10 @@ class _SessionHostState extends State<SessionHost> {
   }
 
   void _follow() {
-    if (_player.isIdle || _isLeaving) {
-      _ticker?.cancel();
-      _ticker = null;
-    } else {
-      _ticker ??= Timer.periodic(playbackTick, (_) => unawaited(_player.tick()));
-    }
-
     if (_player.hasVideo && _video == null) {
       _show();
     } else if (!_player.hasVideo && _video != null) {
       _hide();
-    }
-    _stayAwake();
-  }
-
-  /// A paused film does not hold the screensaver back, because that is when a picture burns in.
-  void _stayAwake() {
-    final isVideo = _player.hasVideo;
-    if (!_player.isMoving || !(isVideo || _platform.screensaverHidesApp)) {
-      return _rest();
-    }
-
-    final before = _awake;
-    if (before?.isVideo == isVideo) {
-      return;
-    }
-
-    // Where the device may not protect the screen, this app has to, also for those who want no screensaver.
-    final end = isVideo ? _idle.stayAwake() : _idle.protect(musicRestDelay);
-    final endScreen = _services.screen.keepOn();
-    _awake = (
-      isVideo: isVideo,
-      end: () {
-        end();
-        endScreen();
-      },
-    );
-    before?.end();
-  }
-
-  void _rest() {
-    if (_awake case (isVideo: _, :final end)) {
-      _awake = null;
-      end();
     }
   }
 
@@ -288,7 +121,7 @@ class _SessionHostState extends State<SessionHost> {
       widget.navigator.currentState!.push(route).then((_) {
         // Someone left the screen, rather than the video being over.
         if (_video == route) {
-          _refreshAfterVideo();
+          _onVideoGone();
           unawaited(_player.stop());
         }
       }),
@@ -298,7 +131,7 @@ class _SessionHostState extends State<SessionHost> {
   /// Also takes away a menu that is still open over the video.
   void _hide() {
     final route = _video!;
-    _refreshAfterVideo();
+    _onVideoGone();
     if (route.isActive) {
       widget.navigator.currentState!
         ..popUntil((other) => other == route)

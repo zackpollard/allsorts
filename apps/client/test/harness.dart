@@ -11,6 +11,7 @@ import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/input/back.dart';
 import 'package:client/platform/platform.dart';
+import 'package:client/running.dart';
 import 'package:client/scope.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
@@ -571,11 +572,20 @@ class TestContext {
     ),
   );
 
+  /// What goes on without a page, from [begin] to [finish].
+  Running? running;
+
   /// Where the server of whoever is signed in is taken to be.
   String get serverAddress => '${services.accounts.addressesOf('s1')?.address}';
 
   /// With a [window] it is a computer on a desk, and otherwise a TV.
   Future<void> start({bool isSignedIn = true, Size? window}) async {
+    await begin(isSignedIn: isSignedIn, window: window);
+    await openApp();
+  }
+
+  /// The program without a page, as when a car asks a phone for something.
+  Future<void> begin({bool isSignedIn = true, Size? window}) async {
     platform
       ..isAtDesk = window != null
       ..followsMouse = window != null
@@ -594,7 +604,12 @@ class TestContext {
         address: Uri.parse('http://server'),
       );
     }
-    await tester.pumpWidget(ClientApp(services: services));
+    running = Running(services);
+  }
+
+  /// Shows what goes on.
+  Future<void> openApp() async {
+    await tester.pumpWidget(ClientApp(running: running!));
     await settle();
   }
 
@@ -642,7 +657,7 @@ class TestContext {
     return brightest;
   }
 
-  Session get session => tester.widget<SessionScope>(find.byType(SessionScope)).session;
+  Session get session => running!.session.value!;
 
   /// Plays something without looking for it first.
   Future<void> play(Map<String, Object?> item, {Duration from = Duration.zero}) async {
@@ -773,6 +788,7 @@ class TestContext {
   /// Takes the app down, so that nothing it started outlives the test. The last to give up are lists that failed.
   Future<void> finish() async {
     await tester.pumpWidget(const SizedBox());
+    running?.close();
     await settle(retryDelay * 2);
   }
 }

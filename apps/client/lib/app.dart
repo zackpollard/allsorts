@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show AppExitResponse;
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -10,7 +9,6 @@ import 'components/keyboard_room.dart';
 import 'components/observe.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
-import 'components/sight_listener.dart';
 import 'components/toasts.dart';
 import 'components/way_back.dart';
 import 'components/zoom_host.dart';
@@ -23,6 +21,7 @@ import 'input/mouse.dart';
 import 'input/scrolling.dart';
 import 'input/shortcuts.dart';
 import 'platform/platform.dart';
+import 'running.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/exit_dialog.dart';
@@ -35,19 +34,17 @@ import 'theme.dart';
 final rootBoundary = GlobalKey();
 
 class ClientApp extends StatefulWidget {
-  const ClientApp({super.key, required this.services});
+  const ClientApp({super.key, required this.running});
 
-  final Services services;
+  final Running running;
 
   @override
   State<ClientApp> createState() => _ClientAppState();
 }
 
 class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
+  late final Services _services = widget.running.services;
   late final List<void Function()> _stops;
-  late final AppLifecycleListener _exit;
-  late final SightListener _sight;
-  void Function()? _stopReading;
   late LanguageTag _language;
   late Observable<int> _zoom;
   late Observable<Typeface> _typeface;
@@ -58,49 +55,17 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _enter();
-    final accounts = widget.services.accounts;
-    _stops = [accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
-    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
-    _sight = SightListener(
-      widget.services.platform,
-      onHide: _onHide,
-      onShow: () => accounts
-        ..lookAround()
-        ..comeBack(Absence.outOfSight),
-    );
+    _stops = [widget.running.session.listen((_) => setState(_enter)), reading.listen(_onReading)];
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _exit.dispose();
-    _sight.dispose();
     for (final stop in _stops) {
       stop();
     }
-    _stopReading?.call();
     super.dispose();
-  }
-
-  /// Behind another window it still counts as in sight.
-  void _onHide() {
-    if (widget.services.platform.whileHidden != WhileHidden.everything) {
-      widget.services.accounts.leave(Absence.outOfSight);
-    }
-  }
-
-  Future<void> _changePerson() async {
-    final account = widget.services.accounts.active.value;
-    if (account == null) {
-      // What was on screen may not be for whoever is there now.
-      setState(_enter);
-    }
-    await loadStrings(widget.services.readingOf(account));
-    // Someone else may have been chosen meanwhile.
-    if (mounted && account != null && account == widget.services.accounts.active.value) {
-      setState(_enter);
-    }
   }
 
   /// Texts are part of the screens, so another language starts them over. What plays goes on.
@@ -113,36 +78,19 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     }
   }
 
-  @override
-  void didChangeLocales(List<Locale>? locales) => unawaited(loadStrings(_session?.preferences.reading));
-
   /// Another person starts with a fresh stack of screens.
   void _enter() {
-    _stopReading?.call();
-    final services = widget.services;
-    final account = services.accounts.active.value;
+    final session = _session = widget.running.session.value;
     _navigator = GlobalKey();
     _language = reading.value.language;
-    _session = account == null
-        ? null
-        : Session(account: account, client: services.clientOf(account), services: services);
-    _zoom = services.zoomOf(_session);
-    _typeface = _session?.preferences.typeface ?? Observable(Typeface.ordinary);
-    final wishes = _session?.preferences.reading;
-    _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
-    unawaited(_session?.loadProfile());
-  }
-
-  /// Someone closed the window. Nobody is asked, but the server still hears where they stopped.
-  Future<AppExitResponse> _onExitRequested() async {
-    await widget.services.leave(_session);
-    return AppExitResponse.exit;
+    _zoom = _services.zoomOf(session);
+    _typeface = session?.preferences.typeface ?? Observable(Typeface.ordinary);
   }
 
   /// The Back key. Screens that want it for themselves use [PopScope].
   @override
   Future<bool> didPopRoute() async {
-    if (widget.services.noticePress(_session)) {
+    if (_services.noticePress(_session)) {
       return true;
     }
 
@@ -157,7 +105,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final session = _session;
     return ServicesScope(
-      services: widget.services,
+      services: _services,
       child: WidgetsApp(
         title: appName,
         color: Palette.background,
@@ -168,7 +116,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         builder: (context, _) => RepaintBoundary(
           key: rootBoundary,
           child: ScrollConfiguration(
-            behavior: ListBehavior(hasBars: widget.services.platform.isAtDesk),
+            behavior: ListBehavior(hasBars: _services.platform.isAtDesk),
             child: Directionality(
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
               child: HdrShade(
@@ -180,20 +128,20 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                     child: ZoomHost(
                       level: _zoom,
                       child: ToastHost(
-                        toasts: widget.services.toasts,
+                        toasts: _services.toasts,
                         child: ScreensaverHost(
                           session: session,
                           // Inside, because what ends the screensaver does nothing else.
                           child: MouseHost(
-                            mouse: widget.services.mouse,
+                            mouse: _services.mouse,
                             child: ShortcutHost(
-                              services: widget.services,
+                              services: _services,
                               session: session,
                               navigator: _navigator,
                               child: _withMenus(
                                 session == null
                                     ? _navigate(
-                                        widget.services.accounts.all.value.isEmpty
+                                        _services.accounts.all.value.isEmpty
                                             ? const ConnectScreen()
                                             : const PeopleScreen(),
                                       )
@@ -221,7 +169,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     );
   }
 
-  Widget _withMenus(Widget child) => switch (widget.services.platform.menus) {
+  Widget _withMenus(Widget child) => switch (_services.platform.menus) {
     final AppMenus menus => MenuHost(menus: menus, session: _session, navigator: _navigator, child: child),
     null => child,
   };
@@ -233,7 +181,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         key: _navigator,
         observers: [
           if (devBridgeUrl.isNotEmpty) PageObserver(),
-          if (widget.services.mouse case final Mouse mouse) MousePages(mouse),
+          if (_services.mouse case final Mouse mouse) MousePages(mouse),
         ],
         onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
       ),

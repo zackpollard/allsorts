@@ -7,7 +7,6 @@ import 'package:client/screens/live_tv/live_controls.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -71,18 +70,18 @@ void main() {
   });
 
   group('the server hears that nobody watches before the line to it goes away', () {
-    Future<void> hide(WidgetTester tester) async => hideApp(tester);
+    Future<void> hide(TestContext ctx) async => hideApp(ctx.tester);
     for (final (name, leave, canClose) in [
       ('when the app goes out of sight', hide, true),
       ('when the app goes out of sight and the player does not let go', hide, false),
-      ('when somebody else is next', (WidgetTester tester) => tester.pumpWidget(const SizedBox()), true),
+      ('when somebody else is next', (TestContext ctx) => ctx.services.accounts.activate(null), true),
     ]) {
       testWidgets(name, (tester) async {
         final ctx = await watch(LiveTvServer(tester));
         ctx.platform.player.sessions.last.canClose = canClose;
         final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
 
-        await leave(tester);
+        await leave(ctx);
         await tester.pump();
         expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
         expect(ctx.socket.isOpen, isTrue);

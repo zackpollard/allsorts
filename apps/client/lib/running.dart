@@ -1,0 +1,106 @@
+import 'dart:async';
+import 'dart:ui' show AppExitResponse;
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import 'components/sight_listener.dart';
+import 'i18n.dart';
+import 'platform/platform.dart';
+import 'scope.dart';
+import 'session_keeper.dart';
+
+/// What goes on for as long as the program runs, whether or not anybody sees a page of it: who is watching, what they
+/// play and their line to the server. Pages come and go. They show what they find here, and own nothing that has to
+/// outlive them.
+class Running with WidgetsBindingObserver {
+  Running(this.services) {
+    _sight = SightListener(services.platform, onHide: _onHide, onShow: _onShow);
+    _enter();
+    _stops = [
+      services.accounts.active.listen((_) => unawaited(_changePerson())),
+      if (services.platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _onSleep, onWake: _onWake),
+    ];
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  final Services services;
+
+  /// Null while nobody is signed in, or nobody has said yet who is watching.
+  final session = Observable<Session?>(null);
+  SessionKeeper? _keeper;
+  late final SightListener _sight;
+  late final AppLifecycleListener _exit;
+  late final List<void Function()> _stops;
+  void Function()? _stopReading;
+
+  /// Ends everything here, as if the program was over.
+  void close() {
+    WidgetsBinding.instance.removeObserver(this);
+    _exit.dispose();
+    _sight.dispose();
+    for (final stop in _stops) {
+      stop();
+    }
+    _stopReading?.call();
+    _keeper?.end();
+    services.idle.stop();
+  }
+
+  Future<void> _changePerson() async {
+    final account = services.accounts.active.value;
+    if (account == null) {
+      // What is on screen may not be for whoever is there now.
+      _enter();
+    }
+    await loadStrings(services.readingOf(account));
+    // Someone else may have been chosen meanwhile.
+    if (account != null && account == services.accounts.active.value) {
+      _enter();
+    }
+  }
+
+  void _enter() {
+    _stopReading?.call();
+    _keeper?.end();
+    final account = services.accounts.active.value;
+    final next = account == null
+        ? null
+        : Session(account: account, client: services.clientOf(account), services: services);
+    final wishes = next?.preferences.reading;
+    _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
+    _keeper = next == null
+        ? null
+        : (SessionKeeper(next, services: services, isInSight: () => _sight.isInSight)..start());
+    session.value = next;
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => unawaited(loadStrings(session.value?.preferences.reading));
+
+  /// Behind another window it still counts as in sight.
+  void _onHide() {
+    if (services.platform.whileHidden != WhileHidden.everything) {
+      services.accounts.leave(Absence.outOfSight);
+    }
+    _keeper?.hide();
+  }
+
+  void _onShow() {
+    services.accounts
+      ..lookAround()
+      ..comeBack(Absence.outOfSight);
+    _keeper?.show();
+  }
+
+  Future<void> _onSleep() async => await _keeper?.suspend();
+
+  void _onWake() => _keeper?.wake();
+
+  /// Someone closed the window. Nobody is asked, but the server still hears where they stopped.
+  Future<AppExitResponse> _onExitRequested() async {
+    await services.leave(session.value);
+    return AppExitResponse.exit;
+  }
+}

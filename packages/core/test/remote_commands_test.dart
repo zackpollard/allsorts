@@ -76,7 +76,9 @@ class _Context {
   List<String?> get entries => [for (final entry in player.queue.state.value.entries) entry.item.id];
 
   Future<void> start() async {
-    sut.start(screen);
+    sut
+      ..screen = screen
+      ..start();
     line.open();
     await pumpEventQueue();
   }

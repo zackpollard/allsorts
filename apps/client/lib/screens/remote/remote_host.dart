@@ -63,14 +63,11 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   void initState() {
     super.initState();
     _notices = _session.notices.all.listen(_onNotice);
-    _session.notices.start();
-    _session.commands.start(this);
+    _session.commands.screen = this;
     _groupNotices = _session.syncPlay.notices.listen(_onGroupNotice);
     _stopAside = _session.syncPlay.isAside.listen(_onAside);
-    _session.syncPlay.start();
     _deviceNotices = _session.devices.notices.listen(_onDeviceNotice);
     _starts = _session.devices.started.listen((_) => openControls(_navigator));
-    _session.devices.start();
   }
 
   /// A new navigator starts without the message that was on screen.
@@ -84,14 +81,13 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   @override
   void dispose() {
-    _session.devices.stop();
     unawaited(_deviceNotices.cancel());
     unawaited(_starts.cancel());
     _stopAside();
     unawaited(_groupNotices.cancel());
-    _session.syncPlay.stop();
-    _session.commands.stop();
-    _session.notices.stop();
+    if (_session.commands.screen == this) {
+      _session.commands.screen = null;
+    }
     unawaited(_notices.cancel());
     super.dispose();
   }

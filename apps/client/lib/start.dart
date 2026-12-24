@@ -13,6 +13,7 @@ import 'components/edges.dart';
 import 'components/message_panel.dart';
 import 'components/spinner.dart';
 import 'components/tv_canvas.dart';
+import 'running.dart';
 import 'scope.dart';
 import 'theme.dart';
 
@@ -20,7 +21,7 @@ import 'theme.dart';
 Future<void> startApp(Future<Services> Function() load, {required Logger logger}) async {
   runApp(const _Page(child: Center(child: Spinner())));
   try {
-    runApp(ClientApp(services: await load().timeout(startLimit)));
+    runApp(ClientApp(running: Running(await load().timeout(startLimit))));
   } on Object catch (error, stack) {
     logger.error('Could not start', error, stack);
     runApp(

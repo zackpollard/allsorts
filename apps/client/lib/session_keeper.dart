@@ -1,0 +1,214 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'constants.dart';
+import 'platform/platform.dart';
+import 'scope.dart';
+
+/// Keeps going what belongs to whoever is watching, wherever they are in the app and also without a page of it: what
+/// plays, the line to the server, and what others ask for from there.
+class SessionKeeper {
+  SessionKeeper(this._session, {required Services services, required bool Function() isInSight})
+    : _services = services,
+      _isInSight = isInSight;
+
+  final Session _session;
+  final Services _services;
+  final bool Function() _isInSight;
+  late final QueuePlayer _player = _session.player;
+  late final MusicPlayer _music = _session.music;
+  late final List<void Function()> _stops;
+  Timer? _ticker;
+  Timer? _refresh;
+  bool _hadVideo = false;
+
+  /// Set while what plays has the screen on: a picture that moves or is about to, or music where that needs it.
+  ({bool isVideo, void Function() end})? _awake;
+
+  /// Whether nobody here needs the line to the server any longer.
+  bool _isLeaving = false;
+
+  /// What happened on the server and is not on screen yet.
+  LibraryChange? _pending;
+
+  ClientPlatform get _platform => _services.platform;
+
+  void start() {
+    unawaited(_session.loadProfile());
+    _stops = [
+      _player.state.listen((_) => _follow()),
+      _player.playback.state.listen((_) => _stayAwake()),
+      _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
+      _session.events.all.listen(_onEvent).cancel,
+      _session.changes.stream.listen(_onChange).cancel,
+    ];
+    _session.events.open();
+    _session.controls?.start();
+    if (_session.comeback case final Comeback comeback) {
+      unawaited(_platform.isComingBack! ? comeback.startAgain() : comeback.forget());
+    }
+    _session.notices.start();
+    _session.commands.start();
+    _session.syncPlay.start();
+    _session.devices.start();
+  }
+
+  /// This person is no longer the one here.
+  void end() {
+    _session.devices.stop();
+    _session.syncPlay.stop();
+    _session.commands.stop();
+    _session.notices.stop();
+    for (final stop in _stops) {
+      stop();
+    }
+    _rest();
+    _ticker?.cancel();
+    _refresh?.cancel();
+    _session.controls?.stop();
+    unawaited(_hangUp(_player.close()));
+    unawaited(_session.theme.stop());
+  }
+
+  bool get _goesOn => switch (_platform.whileHidden) {
+    WhileHidden.nothing => false,
+    WhileHidden.music => !_player.isIdle && !_player.hasVideo,
+    WhileHidden.everything => true,
+  };
+
+  /// Nobody can see the app any longer.
+  void hide() {
+    if (!_goesOn) {
+      unawaited(suspend());
+    }
+  }
+
+  /// The device has the player back, or sleeps, so from out there nothing could go on. Completes when the server knows.
+  Future<void> suspend() async {
+    _session.controls?.stop();
+    final suspended = [_hangUp(_player.suspend()), _session.theme.stop(), ?_session.comeback?.leave()].wait;
+    _follow();
+    await suspended;
+  }
+
+  /// Someone sees the app again.
+  void show() {
+    if (_session.isOver) {
+      return;
+    }
+
+    _isLeaving = false;
+    _player.resume();
+    _follow();
+    unawaited(_session.comeback?.comeBack());
+    _session.controls?.start();
+    _session.events.open();
+  }
+
+  /// The device has slept. Out of sight there is only something to do where something goes on.
+  void wake() {
+    if (_isInSight() || _goesOn) {
+      show();
+    }
+  }
+
+  /// The server counts someone who hangs up before the last report as two viewers of a channel. With them it takes
+  /// away the stream that a recording needs.
+  Future<void> _hangUp(Future<void> stop) async {
+    _isLeaving = true;
+    await _session.untilReported(stop);
+    if (_isLeaving) {
+      await _session.events.close();
+    }
+  }
+
+  /// Something was added, or watched on another device.
+  void _onEvent(ServerEvent event) {
+    final change = switch (event.type) {
+      SessionMessageType.libraryChanged => LibraryChange.fromContent(event.data),
+      SessionMessageType.userDataChanged when !_music.isOwnEcho(event) => LibraryChange.fromMarks(event.data),
+      _ => null,
+    };
+    if (change != null) {
+      _remember(change);
+      _refreshSoon();
+    }
+  }
+
+  /// Changes come in bursts, so wait for the end.
+  void _refreshSoon() {
+    _refresh?.cancel();
+    _refresh = Timer(refreshDelay, _refreshNow);
+  }
+
+  void _onChange(LibraryChange change) {
+    _remember(change);
+    _refreshNow();
+  }
+
+  void _remember(LibraryChange change) => _pending = switch (_pending) {
+    final LibraryChange pending => pending + change,
+    null => change,
+  };
+
+  /// Behind a video nobody sees it, so it waits until the video is over.
+  void _refreshNow() {
+    final change = _pending;
+    if (change == null || _player.hasVideo) {
+      return;
+    }
+
+    _pending = null;
+    _session.library.markChanged(change);
+  }
+
+  void _follow() {
+    if (_player.isIdle || _isLeaving) {
+      _ticker?.cancel();
+      _ticker = null;
+    } else {
+      _ticker ??= Timer.periodic(playbackTick, (_) => unawaited(_player.tick()));
+    }
+
+    if (_hadVideo && !_player.hasVideo) {
+      // The server is about to hear where the video stopped, which changes the same lists once more.
+      _refreshSoon();
+    }
+    _hadVideo = _player.hasVideo;
+    _stayAwake();
+  }
+
+  /// A paused film does not hold the screensaver back, because that is when a picture burns in.
+  void _stayAwake() {
+    final isVideo = _player.hasVideo;
+    if (!_player.isMoving || !(isVideo || _platform.screensaverHidesApp)) {
+      return _rest();
+    }
+
+    final before = _awake;
+    if (before?.isVideo == isVideo) {
+      return;
+    }
+
+    // Where the device may not protect the screen, this app has to, also for those who want no screensaver.
+    final end = isVideo ? _services.idle.stayAwake() : _services.idle.protect(musicRestDelay);
+    final endScreen = _services.screen.keepOn();
+    _awake = (
+      isVideo: isVideo,
+      end: () {
+        end();
+        endScreen();
+      },
+    );
+    before?.end();
+  }
+
+  void _rest() {
+    if (_awake case (isVideo: _, :final end)) {
+      _awake = null;
+      end();
+    }
+  }
+}

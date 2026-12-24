@@ -430,7 +430,7 @@ class Session {
     onDeleted: () => unawaited(_services.checkSignIn(account.token!)),
   );
 
-  /// What playing changed, for [SessionHost] to pass on to the library once no video hides the pages.
+  /// What playing changed, for the library to hear of once no video hides the pages.
   final changes = StreamController<LibraryChange>.broadcast();
 
   /// Parts of the first screen that someone asked for from elsewhere, see [goTo].

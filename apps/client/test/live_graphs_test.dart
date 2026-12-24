@@ -119,6 +119,7 @@ void main() {
 
       expect(find.byType(PlaybackInfo), findsOneWidget);
       expect(find.text('Converted by your server'), findsNothing);
+      await ctx.finish();
     });
 
     testWidgets('shows how a channel comes in, in numbers and graphs', (tester) async {
