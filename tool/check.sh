@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Everything that has to be green: format, analysis, tests, and generated code that matches its source.
 # The TV app is built with another Flutter than the rest, so analysis and the client's tests run with both.
+# tool/check.sh <name>... does only the parts of these names, such as test-core.
 set -uo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$root/.toolchain"
@@ -11,8 +12,10 @@ skipped=
 # On a machine with few processors they take turns. Some tests wait for real time, and fail where all of it is taken.
 places=$((($(nproc) + 3) / 4))
 
+only=" $* "
 run() {
   local name=$1; shift
+  [[ $only == "  " || $only == *" $name "* ]] || return 0
   while (($(jobs -rp | wc -l) >= places)); do sleep 0.1; done
   "$@" >"$logs/$name" 2>&1 &
   jobs[$name]=$!
