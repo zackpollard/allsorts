@@ -9,6 +9,7 @@ import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../picture_area.dart';
+import 'video_hole.dart';
 
 /// The player that a system has for all its apps, reached over a channel. The other end keeps the videos in turn, by
 /// numbers, so the next one can be asked for while the last one still closes.
@@ -72,6 +73,17 @@ abstract class SystemPlayer implements VideoPlayer {
     if (session == _session) {
       _pictureSize.value = picture;
     }
+  }
+
+  /// Where in the window the app has room for the picture, in points of the display. Null until it says so.
+  @protected
+  Rect? get frame => _frame;
+  Rect? _frame;
+
+  /// See [VideoHole.onFrame].
+  void moveTo(Rect frame) {
+    _frame = frame;
+    placePicture();
   }
 
   /// Puts the picture where the app leaves a hole for it, on a layer behind.

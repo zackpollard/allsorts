@@ -40,6 +40,12 @@ private func testPictureArea(_ cases: [PictureCase]) {
   expect(
     "a picture that nobody knows yet has the whole screen", findPictureArea(nil, in: phone, shape: "fit", scale: 3),
     CGRect(x: 0, y: 0, width: 2556, height: 1179))
+  expect(
+    "a picture in a part of the screen is in the middle of that",
+    findPictureArea(
+      CGSize(width: 1920, height: 960), in: CGSize(width: 390, height: 219), at: CGPoint(x: 0, y: 47), shape: "fit",
+      scale: 3),
+    CGRect(x: 0, y: 177, width: 1170, height: 585))
 }
 
 /// The second at which it gives up, looking once a second.

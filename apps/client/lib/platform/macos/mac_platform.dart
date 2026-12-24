@@ -104,7 +104,11 @@ class MacPlatform extends ComputerPlatform {
 
   @override
   Widget buildVideo(BuildContext context) => switch (_player) {
-    MpvPlayer(:final pictureSize, :final shape) => VideoHole(picture: pictureSize, shape: shape),
+    MpvPlayer(:final pictureSize, :final shape) => VideoHole(
+      picture: pictureSize,
+      shape: shape,
+      onFrame: _video.moveTo,
+    ),
     null => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand()),
   };
 }

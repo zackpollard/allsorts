@@ -118,7 +118,7 @@ class VideoLayer implements MpvScreen {
 }
 
 /// Leaves a hole in the app for the video, and has [layer] put it there.
-class LayeredVideo extends StatelessWidget {
+class LayeredVideo extends StatefulWidget {
   const LayeredVideo({super.key, required this.layer, required this.picture, required this.shape});
 
   final VideoLayer layer;
@@ -128,17 +128,39 @@ class LayeredVideo extends StatelessWidget {
   final ValueListenable<PictureShape> shape;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => ListenableBuilder(
-      listenable: Listenable.merge([picture, shape]),
-      builder: (context, hole) {
-        if (picture.value case final Size size) {
-          final screen = constraints.biggest * MediaQuery.devicePixelRatioOf(context);
-          layer.place(pictureArea(picture: size, screen: screen, shape: shape.value));
-        }
-        return hole!;
-      },
-      child: VideoHole(picture: picture, shape: shape),
-    ),
+  State<LayeredVideo> createState() => _LayeredVideoState();
+}
+
+class _LayeredVideoState extends State<LayeredVideo> {
+  late final Listenable _changes = Listenable.merge([widget.picture, widget.shape]);
+  Rect? _frame;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes.addListener(_place);
+  }
+
+  @override
+  void dispose() {
+    _changes.removeListener(_place);
+    super.dispose();
+  }
+
+  void _place() {
+    if ((widget.picture.value, _frame) case (final Size picture, final Rect frame)) {
+      final area = pictureArea(picture: picture, screen: frame.size, shape: widget.shape.value);
+      widget.layer.place(area.shift(frame.topLeft));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => VideoHole(
+    picture: widget.picture,
+    shape: widget.shape,
+    onFrame: (frame) {
+      _frame = frame;
+      _place();
+    },
   );
 }

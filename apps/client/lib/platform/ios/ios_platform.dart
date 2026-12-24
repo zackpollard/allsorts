@@ -170,7 +170,8 @@ class IosPlatform implements ClientPlatform {
   Observable<bool>? get hasSoundOutput => null;
 
   @override
-  Widget buildVideo(BuildContext context) => VideoHole(picture: _videos.pictureSize, shape: _videos.shape);
+  Widget buildVideo(BuildContext context) =>
+      VideoHole(picture: _videos.pictureSize, shape: _videos.shape, onFrame: _videos.moveTo);
 
   @override
   Future<void> keepScreenOn({required bool isOn}) => _device.keepScreenOn(isOn: isOn);

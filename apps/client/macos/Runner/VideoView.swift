@@ -16,6 +16,8 @@ final class VideoView: NSView {
   /// Of the video. Null until there is one.
   private var pictureSize: CGSize?
   private var shape = "fit"
+  /// Where the app has room for it, from the top left of the window. Null while that is all of it.
+  private var part: CGRect?
   private var wasHdr = false
   /// Whether the picture is drawn for light that is brighter than white.
   private var isBright = false
@@ -48,6 +50,8 @@ final class VideoView: NSView {
     case ("place", let place as [Any]):
       pictureSize = CGSize(width: place[0] as! Double, height: place[1] as! Double)
       shape = place[2] as! String
+      let sides = place.dropFirst(3).map { $0 as! Double }
+      part = sides.isEmpty ? nil : CGRect(x: sides[0], y: sides[1], width: sides[2], height: sides[3])
       picture.wantsExtendedDynamicRangeContent = isBright
       self.place()
       result(nil)
@@ -90,7 +94,9 @@ final class VideoView: NSView {
 
   private func place() {
     let scale = window?.backingScaleFactor ?? 1
-    let area = findPictureArea(pictureSize, in: bounds.size, shape: shape, scale: scale)
+    // Layers count from below.
+    let room = part.map { CGRect(x: $0.minX, y: bounds.height - $0.maxY, width: $0.width, height: $0.height) } ?? bounds
+    let area = findPictureArea(pictureSize, in: room.size, at: room.origin, shape: shape, scale: scale)
     picture.frame = area.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
     drawer.size = area.size
   }

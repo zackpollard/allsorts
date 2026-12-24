@@ -7,6 +7,8 @@ final class PictureView: UIView {
   private var picture: AVPlayerLayer?
   private var size = CGSize.zero
   private var shape = "fit"
+  /// Where the app has room for it. Null while that is the whole screen.
+  private var part: CGRect?
 
   func show(_ next: AVPlayerLayer?) {
     picture?.removeFromSuperlayer()
@@ -19,9 +21,10 @@ final class PictureView: UIView {
     }
   }
 
-  func place(_ size: CGSize, shape: String) {
+  func place(_ size: CGSize, shape: String, part: CGRect?) {
     self.size = size
     self.shape = shape
+    self.part = part
     place()
   }
 
@@ -32,7 +35,8 @@ final class PictureView: UIView {
 
   private func place() {
     let scale = traitCollection.displayScale
-    let area = findPictureArea(size, in: bounds.size, shape: shape, scale: scale)
+    let room = part ?? bounds
+    let area = findPictureArea(size, in: room.size, at: room.origin, shape: shape, scale: scale)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     picture?.frame = area.applying(CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))

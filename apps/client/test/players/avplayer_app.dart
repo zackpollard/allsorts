@@ -32,7 +32,7 @@ void main() {
 Future<void> _try() async {
   WidgetsFlutterBinding.ensureInitialized();
   final sut = IosPlayer(MemoryLogger());
-  runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape));
+  runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
   describePlayer(() async => sut, videos: videos, kind: 'mp4');

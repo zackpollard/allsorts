@@ -56,6 +56,7 @@ class _PretendMpv extends Fake implements Mpv {
 void main() {
   late PretendComputer computer;
   late _PretendMpv mpv;
+  late VideoLayer layer;
   setUp(() {
     computer = PretendComputer(answers: {'name': 'Mac', 'isHdr': true});
     mpv = _PretendMpv(computer.calls);
@@ -79,7 +80,7 @@ void main() {
 
   /// Plays a film that begins with [picture].
   Future<(MpvPlayer, PlayerSession)> play(Map<String, Object?> picture) async {
-    final layer = await VideoLayer.open();
+    layer = await VideoLayer.open();
     final player = MpvPlayer(mpv, screen: layer, logger: MemoryLogger());
     layer.follow(player);
     final session = await player.open(Uri.parse('http://server/film'));
@@ -98,6 +99,23 @@ void main() {
   }
 
   const bright = ['target-trc pq', 'target-prim bt.2020'], ordinary = ['target-trc auto', 'target-prim auto'];
+
+  test('tells which part of the window is for the picture, as long as that is not all of it', () async {
+    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first
+      ..devicePixelRatio = 2
+      ..physicalSize = const Size(960, 1400);
+    addTearDown(view.reset);
+    await play(_ordinary);
+    takeCalls();
+
+    layer.moveTo(const Rect.fromLTWH(0, 0, 960, 540));
+    await settle();
+    expect(takeCalls(), ['place [1920.0, 1080.0, fit, 0.0, 0.0, 480.0, 270.0]']);
+
+    layer.moveTo(const Rect.fromLTWH(0, 0, 960, 1400));
+    await settle();
+    expect(takeCalls(), ['place [1920.0, 1080.0, fit]']);
+  });
 
   test('the program around the app answers all that is asked about the video', () {
     final asked = RegExp(

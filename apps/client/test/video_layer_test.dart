@@ -181,7 +181,8 @@ void main() {
     addTearDown(tester.view.reset);
     final (picture, shape) = (ValueNotifier<Size?>(null), ValueNotifier(PictureShape.fit));
 
-    await tester.pumpWidget(LayeredVideo(layer: sut, picture: picture, shape: shape));
+    final video = LayeredVideo(key: GlobalKey(), layer: sut, picture: picture, shape: shape);
+    await tester.pumpWidget(video);
     expect(find.byType(VideoHole), findsOneWidget);
     expect(takeCalls(), isEmpty);
 
@@ -192,6 +193,9 @@ void main() {
     shape.value = PictureShape.stretch;
     await tester.pump();
     expect(takeCalls(), ['place [0, 0, 1500, 900]']);
+
+    await tester.pumpWidget(Padding(padding: const EdgeInsets.fromLTRB(0, 20, 0, 80), child: video));
+    expect(takeCalls(), ['place [0, 30, 1500, 780]']);
     await tester.pump(const Duration(milliseconds: 100));
   });
 }

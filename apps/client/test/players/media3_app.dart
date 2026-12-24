@@ -14,7 +14,7 @@ import 'video_server.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final sut = AndroidPlayer(MemoryLogger());
-  runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape));
+  runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
   describePlayer(() async => sut, videos: videos);

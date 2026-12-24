@@ -1,6 +1,7 @@
 import 'package:core/core.dart' show NextSong;
 
 import '../shared/system_player.dart';
+import '../shared/video_hole.dart';
 
 /// Apple's player, AVPlayer, reached through `Videos.swift`.
 class IosPlayer extends SystemPlayer {
@@ -22,6 +23,7 @@ class IosPlayer extends SystemPlayer {
         'width': picture.width,
         'height': picture.height,
         'shape': shape.value.name,
+        if (partOfWindow(frame) case final part?) 'part': [part.left, part.top, part.width, part.height],
       }).ignore();
     }
   }

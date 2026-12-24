@@ -4,7 +4,6 @@ import 'package:client/platform/android/android_player.dart';
 import 'package:client/platform/shared/system_player.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 
@@ -53,7 +52,6 @@ void main() {
     media3 = _FakeMedia3(messenger);
     sut = AndroidPlayer(MemoryLogger());
   });
-  tearDown(() => WidgetsBinding.instance.removeObserver(sut));
 
   Future<PlayerSession> open({bool isGrowing = false, Duration? start, double? aspectRatio}) async {
     final session = await sut.open(
@@ -211,8 +209,8 @@ void main() {
       expect(media3.about('place'), newPlace(0, 0, 1920, 1080));
 
       sut.setPictureShape(PictureShape.fit);
-      tester.view.physicalSize = const Size(3840, 2160);
-      expect(media3.about('place'), newPlace(480, 0, 2880, 2160));
+      sut.moveTo(const Rect.fromLTWH(0, 141, 1170, 658));
+      expect(media3.about('place'), newPlace(146, 141, 878, 658));
     });
   });
 

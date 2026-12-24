@@ -52,7 +52,7 @@ void main() {
     ]);
   });
 
-  test('leaves it to iOS where the picture lies, and says what shape it has', () async {
+  test('leaves it to iOS where the picture lies, and says what shape it has and which part of the screen', () async {
     final session = await sut.open(
       Uri.parse('http://server/a.mp4'),
       picture: (aspectRatio: 16 / 9, frameRate: null, mayScreenFollow: true),
@@ -69,5 +69,15 @@ void main() {
     sut.setPictureShape(PictureShape.zoom);
 
     expect(calls.last.arguments, containsPair('shape', 'zoom'));
+
+    final view = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first
+      ..devicePixelRatio = 3
+      ..physicalSize = const Size(1170, 2532);
+    addTearDown(view.reset);
+    sut.moveTo(const Rect.fromLTWH(0, 141, 1170, 657));
+    expect(calls.last.arguments, containsPair('part', [0.0, 47.0, 390.0, 219.0]));
+
+    sut.moveTo(const Rect.fromLTWH(0, 0, 1170, 2532));
+    expect(calls.last.arguments, isNot(contains('part')));
   });
 }

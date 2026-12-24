@@ -23,8 +23,10 @@ final class Videos {
 
   private func answer(_ method: String, _ about: [String: Any], _ result: @escaping FlutterResult) {
     if method == "place" {
+      let part = (about["part"] as? [Double]).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
       picture.place(
-        CGSize(width: about["width"] as! Double, height: about["height"] as! Double), shape: about["shape"] as! String)
+        CGSize(width: about["width"] as! Double, height: about["height"] as! Double), shape: about["shape"] as! String,
+        part: part)
       return result(nil)
     }
 

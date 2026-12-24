@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 
 import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_player.dart';
+import '../shared/video_hole.dart';
 
 /// The picture of mpv on a layer of its own, which `macos/Runner/VideoView.swift` has below the app. Only there can it be
 /// brighter than the white of the app.
@@ -46,17 +48,27 @@ class VideoLayer implements MpvScreen {
   /// The kinds of HDR that the screen shows which the window is on.
   List<VideoRangeType> get hdr => _isHdr ? const [VideoRangeType.hdr10, VideoRangeType.hlg] : const [];
 
+  /// Where in the window the app leaves a hole for the picture. Null until it says so.
+  final _frame = ValueNotifier<Rect?>(null);
+
+  /// See [VideoHole.onFrame].
+  void moveTo(Rect frame) => _frame.value = frame;
+
   /// Has the picture put where the app leaves a hole for it, and only once it is in the right light.
   void follow(MpvPlayer player) {
     Future<void> place() async {
       await _adapting;
       if (player.pictureSize.value case final size?) {
-        await _channel.invokeMethod<void>('place', [size.width, size.height, player.shape.value.name]);
+        await _channel.invokeMethod<void>('place', [
+          size.width,
+          size.height,
+          player.shape.value.name,
+          if (partOfWindow(_frame.value) case final part?) ...[part.left, part.top, part.width, part.height],
+        ]);
       }
     }
 
-    player.pictureSize.addListener(place);
-    player.shape.addListener(place);
+    Listenable.merge([player.pictureSize, player.shape, _frame]).addListener(place);
   }
 
   @override
