@@ -1027,7 +1027,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Everything that can be pressed can be clicked, and the pointer is a hand over it. The highlight goes along with the mouse, and nothing scrolls or opens because of it. The other button of the mouse does what holding OK does.
 - After the wheel, an arrow goes on from what is on the screen, and not from where the highlight was before. A long text goes on from there as well.
 - The wheel moves the page also from its margin, or from what is said above the rows. Over the bar at the top it moves the bar.
-- A row that is longer than the screen has an arrow at each end where it goes on, while the mouse is over it. A list has a bar at its side at a desk, while it moves and while the mouse is there.
+- A row that is longer than the screen has an arrow at each end where it goes on, while the mouse is over it. Names at the top and buttons that do not all fit have it all the time. A list has a bar at its side at a desk, while it moves and while the mouse is there.
 - A key hides the pointer, and moving the mouse brings it back. A page that opens under a mouse at rest starts where it always does, and one that is left with it shows what was opened there, also right after the wheel.
 - A double click on a title opens one page.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
@@ -1191,6 +1191,14 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - About has the licences of everything in the file, also of what opens it.
 
 **Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then in the other way that the README has for that. Remove it as the README says, and search the home folder for `allsorts` and `/tmp` for `appimage`.
+
+### DSK-18: a small window
+
+- Nothing is cut off, covers something else or is out of reach in a window as small as 640 by 360 points (DSK-1), whatever is open.
+- Where there is no room for the names of all buttons over a video, those further to the right show only their sign. With more room the names are back.
+- The playback information (PLY-15) stands clear of the arrow for going back. In a low window its graphs are beside the facts, so that it ends above the buttons.
+
+**Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
 
 ## When something goes wrong
 

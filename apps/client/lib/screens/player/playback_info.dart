@@ -4,6 +4,8 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/tv_canvas.dart';
+import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -23,6 +25,12 @@ class PlaybackInfo extends StatefulWidget {
 
 class _PlaybackInfoState extends State<PlaybackInfo> {
   static const _labelWidth = 130.0;
+  static const _width = 560.0;
+  static const _gap = 5.0;
+
+  /// The graphs beside the facts, where both below each other would reach down to the controls.
+  static const _graphsWidth = 344.0;
+  static const _graphLabelWidth = 84.0;
 
   late final VideoExtras _extras = VideoExtras(
     client: SessionScope.of(context).client,
@@ -98,43 +106,63 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   Widget build(BuildContext context) {
     final state = widget.playback.state.value;
     final conversion = state.method == PlayMethod.directPlay ? null : _conversion;
+    final platform = ServicesScope.of(context).platform;
+    final facts = _buildFacts(
+      describePlayback(
+        state,
+        conversion,
+        _shown,
+        hasSoundOutput: platform.hasSoundOutput?.value ?? true,
+        work: _work,
+        measuredBitrate: _measuredBitrate,
+      ),
+    );
+    LiveGraphs graphs(double labelWidth) => LiveGraphs(stats: widget.playback.liveStats, labelWidth: labelWidth);
+
+    // A window can be lower than a TV, and has the way back in this corner.
+    final isLow = platform.isAtDesk && TvCanvas.missingHeight(context) > 0;
     return Align(
       alignment: Alignment.topLeft,
       child: Container(
-        width: 560,
-        margin: const EdgeInsets.all(40),
+        width: isLow ? _width + _graphsWidth : _width,
+        margin: platform.isAtDesk
+            ? const EdgeInsets.fromLTRB(Sizes.gutter, BackArrow.top, Sizes.gutter, 0)
+            : const EdgeInsets.all(40),
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
         decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 5,
-          children: [
-            for (final (label, value) in describePlayback(
-              state,
-              conversion,
-              _shown,
-              hasSoundOutput: ServicesScope.of(context).platform.hasSoundOutput?.value ?? true,
-              work: _work,
-              measuredBitrate: _measuredBitrate,
-            ))
-              Row(
+        child: isLow
+            ? Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 24,
                 children: [
-                  SizedBox(
-                    width: _labelWidth,
-                    child: Text(label, style: TextStyles.small),
-                  ),
-                  Expanded(
-                    child: Text(value, style: TextStyles.small.copyWith(color: Palette.text)),
-                  ),
+                  Expanded(child: facts),
+                  SizedBox(width: _graphsWidth, child: graphs(_graphLabelWidth)),
                 ],
-              ),
-            LiveGraphs(stats: widget.playback.liveStats, labelWidth: _labelWidth),
-          ],
-        ),
+              )
+            : Column(mainAxisSize: MainAxisSize.min, spacing: _gap, children: [facts, graphs(_labelWidth)]),
       ),
     );
   }
+
+  Widget _buildFacts(List<(String label, String value)> facts) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: _gap,
+    children: [
+      for (final (label, value) in facts)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: _labelWidth,
+              child: Text(label, style: TextStyles.small),
+            ),
+            Expanded(
+              child: Text(value, style: TextStyles.small.copyWith(color: Palette.text)),
+            ),
+          ],
+        ),
+    ],
+  );
 }
 
 /// Leaves out whatever is unknown. Of a channel the server only guesses the bitrates. Once [measuredBitrate] is known,

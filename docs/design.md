@@ -97,6 +97,8 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 
 **How large everything is** until someone chooses goes by the window (`TvCanvas.roomOn`). At one unit for each point, a page gets lost in a full window on a large screen. If it grew along with the window, a large screen would only show the same page larger. So 0.7 of the growth, as a power, goes into the size, and the rest is room for more. It is always one of the levels: while a window is pulled larger, the page then changes size a few times and not with every step, and the pictures on it are not fetched anew each time. With that the usual text is about 6 mm high, from its tallest to its lowest letters, on a 27-inch screen with 2560 by 1440 points and 5 mm on one with 3840 by 2160. A laptop with 1280 by 800 has 4 mm, from closer by. Apps get to know the points of a window and not the inches of the screen, so this is a guess that suits most, and the reason why there is a choice.
 
+**Small windows.** The canvas is never less than 1000 by 562.5 units, so a window of 640 by 360 points shows the same page as one of 853 by 480. Buttons over a video measure their names in the typeface in use and leave out as many as it takes. TVs have none of that: no page there is narrower than 1024 units, and a remote reaches what goes on beyond the edge.
+
 **Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `followsMouse` is false, and the highlight belongs to the remote alone.
 
 ## Structure
