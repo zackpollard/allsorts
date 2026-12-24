@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Checks how the tour sums up and compares, and when it refuses to press anything. Needs no app and no server."""
-import io, json, pathlib, sys, tempfile, types, unittest
+"""Checks how the tour sums up and compares, when it refuses to press anything, and what the bridge takes. Needs no app and no
+server."""
+import contextlib, io, json, pathlib, re, sys, tempfile, types, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
@@ -152,6 +153,19 @@ class Waiting(unittest.TestCase):
             handler.commands.put({"id": id})
 
         self.assertEqual(bridge.Bridge.next_command(handler), {"id": 2})
+
+
+class Commands(unittest.TestCase):
+    def test_the_bridge_takes_each_that_it_explains(self):
+        explained = set(re.findall(r"^  bridge\.py (\w+)", bridge.__doc__, re.M)) - {"serve"}
+        self.assertIn("key", explained)
+
+        for command in explained:
+            with self.subTest(command), contextlib.redirect_stdout(io.StringIO()) as said:
+                with mock.patch.object(sys, "argv", ["bridge.py", command, "right"]), mock.patch.multiple(bridge, send=lambda *_: "done", signin=lambda *_: "done"):
+                    bridge.main()
+
+                self.assertEqual(said.getvalue(), "done\n")
 
 
 if __name__ == "__main__":

@@ -144,7 +144,7 @@ def main():
         print(answer)
     elif command == "signin":
         print(signin(*values))
-    elif command in ("hold", "type", "shot", "frames", "texts", "read", "info", "open", "go", "times", "opening", "leave"):
+    elif command in ("hold", "type", "shot", "frames", "texts", "heard", "read", "info", "open", "go", "times", "opening", "leave"):
         print(send(command, " ".join(values)))
     else:
         sys.exit(__doc__)
