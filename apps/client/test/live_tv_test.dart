@@ -1,8 +1,15 @@
 import 'package:client/components/item_card.dart';
+import 'package:client/components/option_menu.dart';
 import 'package:client/components/picture_card.dart';
+import 'package:client/components/pressable.dart';
 import 'package:client/components/row_list.dart';
 import 'package:client/components/setting_list.dart';
+import 'package:client/components/tabbed_view.dart';
 import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
+import 'package:client/screens/live_tv/channels_view.dart';
+import 'package:client/screens/live_tv/guide_view.dart';
+import 'package:client/screens/live_tv/schedule_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +21,59 @@ import 'live_tv_server.dart';
 Finder card(String name) => find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name);
 
 void main() {
+  group('without a choice', () {
+    for (final (name, screen, first) in [
+      ('a phone', const Size(390, 844), LiveTvTab.channels),
+      ('one that lies', const Size(844, 390), LiveTvTab.channels),
+      ('a tablet', const Size(820, 1180), LiveTvTab.guide),
+    ]) {
+      testWidgets('starts on ${first.name} on $name', (tester) async {
+        final ctx = await LiveTvServer(tester).open(phone: screen);
+
+        expect(tester.widget<TabbedView>(find.byType(TabbedView)).tabs.first.id, first.id);
+        expect(find.byType(first == LiveTvTab.guide ? GuideView : ChannelsView), findsOneWidget);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('a phone that is turned stays on the same part', (tester) async {
+      final ctx = await LiveTvServer(tester).open(phone: const Size(390, 844), tab: LiveTvTab.schedule);
+
+      tester.view.physicalSize = const Size(1180, 820) * tester.view.devicePixelRatio;
+      await ctx.settle();
+      expect(tester.widget<TabbedView>(find.byType(TabbedView)).tabs.first.id, LiveTvTab.guide.id);
+      expect(find.byType(ScheduleView), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('the settings say so, and what someone chooses there counts everywhere', (tester) async {
+      final ctx = await LiveTvServer(
+        tester,
+        answers: const {
+          'GET /DisplayPreferences/usersettings': <String, Object?>{},
+          'POST /DisplayPreferences/usersettings': 204,
+        },
+      ).open(phone: const Size(390, 844));
+      final landing = ctx.session.liveTv.settings.landing;
+      Future<void> tap(Finder what) async {
+        await tester.ensureVisible(what);
+        await ctx.settle();
+        await ctx.fingers.tap(tester.getCenter(what));
+        await ctx.settle();
+      }
+
+      await tap(find.descendant(of: find.byType(ChannelsView), matching: find.byIcon(AppIcons.settings)));
+      final row = find.ancestor(of: find.text(t('live_tv_opens_on')), matching: find.byType(Pressable));
+      expect(find.descendant(of: row, matching: find.text(t('channels'))), findsOneWidget);
+      expect(landing.value, isNull);
+
+      await tap(row);
+      await tap(find.descendant(of: find.byType(OptionList<LiveTvTab>), matching: find.text(t('guide'))));
+      expect(landing.value, LiveTvTab.guide);
+      await ctx.finish();
+    });
+  });
+
   testWidgets('starts on the tab someone chose', (tester) async {
     final server = LiveTvServer(
       tester,

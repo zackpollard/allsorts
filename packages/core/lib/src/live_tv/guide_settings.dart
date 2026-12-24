@@ -34,7 +34,11 @@ enum LiveTvTab {
 class GuideSettings {
   GuideSettings(Profile profile)
     : order = _choice(profile.custom('livetv-channelorder'), choices: ChannelOrder.values, id: (order) => order.id),
-      landing = _choice(profile.custom('landing-livetv'), choices: LiveTvTab.values, id: (tab) => tab.id),
+      landing = _read(
+        profile.custom('landing-livetv'),
+        (stored) => LiveTvTab.values.where((tab) => tab.id == stored).firstOrNull,
+        (tab) => tab?.id ?? '',
+      ),
       hasFavoritesFirst = _flag(profile.custom('livetv-favoritechannelsattop'), initial: true),
       isHdShown = _flag(profile.custom('guide-indicator-hd'), initial: false),
       isLiveShown = _flag(profile.custom('guide-indicator-live'), initial: true),
@@ -45,8 +49,8 @@ class GuideSettings {
 
   final Observable<ChannelOrder> order;
 
-  /// Where live TV opens.
-  final Observable<LiveTvTab> landing;
+  /// Where live TV opens. Null for as long as nobody has said so.
+  final Observable<LiveTvTab?> landing;
   final Observable<bool> hasFavoritesFirst;
   final Observable<bool> isHdShown;
   final Observable<bool> isLiveShown;

@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
@@ -12,6 +13,7 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../live_tv/live_tv_view.dart';
 import '../open_item.dart';
 import 'settings_page.dart';
 
@@ -111,7 +113,7 @@ class _LibraryRowsState extends State<_LibraryRows> {
   }
 
   List<SettingRow> _settingsFor(BaseItemDto library) {
-    final tabs = describeTabs(library);
+    final tabs = describeTabs(library, Room.of(context));
     return [
       if (_session.profile.canChange) ...[
         if (_libraries.length > 1)
@@ -127,7 +129,9 @@ class _LibraryRowsState extends State<_LibraryRows> {
         if (hasNews(library))
           SettingRow.flag(_arrangement.isLeftOut(library), label: t('library_leave_out'), icon: AppIcons.home),
       ],
-      if (tabs.length > 1)
+      if (library.collectionType == CollectionType.livetv)
+        liveTvStart(context, label: t('library_start'), icon: AppIcons.look)
+      else if (tabs.length > 1)
         SettingRow.choice(
           _startOf(library),
           label: t('library_start'),
@@ -144,7 +148,7 @@ class _LibraryRowsState extends State<_LibraryRows> {
       return t('library_hidden');
     }
 
-    final tabs = describeTabs(library);
+    final tabs = describeTabs(library, Room.of(context));
     final start = tabs[_startOf(library).value];
     return [
       if (start != null && start != tabs.values.first) t('library_starts_on', {'tab': start}),

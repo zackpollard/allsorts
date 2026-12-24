@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:client/components/row_list.dart';
+import 'package:client/components/tabbed_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -210,17 +213,20 @@ class LiveTvServer {
     });
   }
 
-  /// Opens the app on the live TV library, with the remote on what is on at the first channel.
-  Future<TestContext> open({
-    LiveTvTab tab = LiveTvTab.guide,
-    Size? window,
-    Size? phone,
-    EdgeInsets edges = EdgeInsets.zero,
-  }) async {
+  /// Opens the app on the live TV library, with the remote on the first of what is there. Without a [tab] it stays where
+  /// that begins.
+  Future<TestContext> open({LiveTvTab? tab, Size? window, Size? phone, EdgeInsets edges = EdgeInsets.zero}) async {
     await context.start(window: window, phone: phone, edges: edges);
     await context.openPlace('Live TV');
-    if (tab != LiveTvTab.guide) {
-      await context.press([up, up, for (var i = 0; i < tab.index; i++) right, down]);
+    if (tab == null) {
+      return context;
+    }
+
+    final TabbedView(:initialId, :tabs) = context.tester.widget<TabbedView>(find.byType(TabbedView));
+    int indexOf(String? id) => max(0, tabs.indexWhere((it) => it.id == id));
+    final (from, to) = (indexOf(initialId), indexOf(tab.id));
+    if (from != to) {
+      await context.press([up, up, for (var i = from; i != to; i += (to - from).sign) to > from ? right : left, down]);
     }
     await context.settle();
     return context;

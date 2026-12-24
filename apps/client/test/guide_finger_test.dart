@@ -22,7 +22,7 @@ const _throw = Duration(seconds: 3);
 
 /// With a finger as what was used last.
 Future<TestContext> _open(LiveTvServer server, {Size phone = _phone}) async {
-  final ctx = await server.open(phone: phone);
+  final ctx = await server.open(tab: LiveTvTab.guide, phone: phone);
   ctx.services.hands!.useFinger();
   await ctx.settle();
   return ctx;
@@ -43,7 +43,7 @@ void main() {
   }
 
   testWidgets('the number stands below the logo where there is little room, also at a desk', (tester) async {
-    final ctx = await LiveTvServer(tester).open(window: const Size(480, 700));
+    final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.guide, window: const Size(480, 700));
     final logo = tester.getRect(find.byType(ChannelLogo).first);
     final number = tester.getRect(find.text('1'));
 

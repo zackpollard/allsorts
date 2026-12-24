@@ -1,6 +1,9 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/option_menu.dart';
+import '../../components/room.dart';
+import '../../components/setting_list.dart';
 import '../../components/tabbed_view.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
@@ -21,6 +24,33 @@ extension LiveTvTabLabel on LiveTvTab {
   };
 }
 
+/// The parts of live TV on a page with that much [room]. Whoever has not said where it opens gets the first one: a list
+/// is what a thumb can use, and the guide is for a large screen.
+List<LiveTvTab> liveTvTabsIn(Room room) => room.isTight
+    ? [LiveTvTab.channels, ...LiveTvTab.values.where((tab) => tab != LiveTvTab.channels)]
+    : LiveTvTab.values;
+
+/// Where live TV opens, for a list of settings.
+SettingRow liveTvStart(BuildContext context, {required String label, IconData? icon}) {
+  final landing = SessionScope.of(context).liveTv.settings.landing;
+  final tabs = liveTvTabsIn(Room.of(context));
+  return SettingRow(
+    label: label,
+    icon: icon,
+    setting: landing,
+    detail: () => (landing.value ?? tabs.first).label,
+    onSelect: (context) async {
+      final chosen = await showOptions(
+        context,
+        title: label,
+        selected: landing.value ?? tabs.first,
+        options: [for (final tab in tabs) Option(value: tab, label: tab.label)],
+      );
+      landing.value = chosen?.value ?? landing.value;
+    },
+  );
+}
+
 /// Everything about television under the tab of its library.
 class LiveTvView extends StatelessWidget {
   const LiveTvView({super.key, required this.focusNode});
@@ -30,9 +60,10 @@ class LiveTvView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TabbedView(
     focusNode: focusNode,
-    initialId: SessionScope.of(context).liveTv.settings.landing.value.id,
+    initialId: SessionScope.of(context).liveTv.settings.landing.value?.id,
     tabs: [
-      for (final tab in LiveTvTab.values) ViewTab(id: tab.id, label: tab.label, builder: (node) => _build(tab, node)),
+      for (final tab in liveTvTabsIn(Room.of(context)))
+        ViewTab(id: tab.id, label: tab.label, builder: (node) => _build(tab, node)),
     ],
   );
 

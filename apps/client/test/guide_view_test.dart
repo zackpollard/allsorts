@@ -78,7 +78,7 @@ void main() {
     (Size(820, 1180), EdgeInsets.only(bottom: 100)),
   ]) {
     testWidgets('goes on under the lower edge of $phone, and its last channel ends above it', (tester) async {
-      final ctx = await LiveTvServer(tester, channels: 40).open(phone: phone, edges: edges);
+      final ctx = await LiveTvServer(tester, channels: 40).open(tab: LiveTvTab.guide, phone: phone, edges: edges);
       Rect rowOf(int channel) =>
           tester.getRect(find.ancestor(of: find.text('$channel'), matching: find.byType(Container)).first);
       final foot = phone.height - edges.bottom;
@@ -102,7 +102,7 @@ void main() {
   }
 
   testWidgets('has texts of the size that suits the room, and no larger than its rows can hold', (tester) async {
-    final ctx = await LiveTvServer(tester).open(window: const Size(1280, 440));
+    final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.guide, window: const Size(1280, 440));
     expect(_textsOf(tester).scaler.scale(16), 15);
 
     setDevice(tester, textScale: 2);

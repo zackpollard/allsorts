@@ -300,7 +300,7 @@ void main() {
     });
   });
 
-  test('live TV opens on the guide until someone chooses another part', () async {
+  test('live TV opens on the part that someone chose', () async {
     final ctx = LiveTvContext(
       answers: {
         'GET /DisplayPreferences/usersettings': {
@@ -309,11 +309,14 @@ void main() {
       },
     );
     final landing = ctx.liveTv.settings.landing;
-    expect(landing.value, LiveTvTab.guide);
+    expect(landing.value, isNull);
 
     await ctx.profile.load();
-
     expect(landing.value, LiveTvTab.series);
+
+    landing.value = LiveTvTab.guide;
+    await pumpEventQueue();
+    expect(ctx.bodies('/DisplayPreferences/usersettings').last['CustomPrefs'], {'landing-livetv': 'guide'});
   });
 
   group('recordingActions', () {

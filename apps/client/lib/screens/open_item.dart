@@ -95,8 +95,8 @@ Widget tabFor(BaseItemDto view, FocusNode focusNode) => switch (view.collectionT
 };
 
 /// The tabs of a library, by what a setting remembers them by. It opens on the first unless someone chose another.
-Map<String, String> describeTabs(BaseItemDto view) => switch (view.collectionType) {
-  CollectionType.livetv => {for (final tab in LiveTvTab.values) tab.id: tab.label},
+Map<String, String> describeTabs(BaseItemDto view, Room room) => switch (view.collectionType) {
+  CollectionType.livetv => {for (final tab in liveTvTabsIn(room)) tab.id: tab.label},
   CollectionType.homevideos => describePhotoTabs(),
   CollectionType.music => describeMusicTabs(),
   _ => {for (final section in LibrarySection.of(view)) section.stored: describeSection(section, view)},

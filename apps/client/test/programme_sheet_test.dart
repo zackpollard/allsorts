@@ -3,6 +3,7 @@ import 'package:client/components/pressable.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/programme_sheet.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,7 +45,7 @@ void main() {
   group('a finger on what is on', () {
     testWidgets('opens its sheet, and only the button watches it', (tester) async {
       server = LiveTvServer(tester);
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
       await tapAt(ctx, 2, now);
       expect(inSheet('Show 2-0'), findsOneWidget);
@@ -68,7 +69,7 @@ void main() {
       server.context.server.answers['GET /LiveTv/Recordings'] = newPage([
         {...newRecording(server), 'DateCreated': since.toUtc().toIso8601String()},
       ]);
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
       await tapAt(ctx, 2, now);
       expect(inSheetWith(t('recording_now')), findsOneWidget);
@@ -85,7 +86,7 @@ void main() {
 
     testWidgets('has its sheet also when the server says no more about it', (tester) async {
       server = LiveTvServer(tester, answers: {'GET $guidePath/2-0': 500});
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
       await tapAt(ctx, 2, now);
       expect(inSheet('Show 2-0'), findsOneWidget);
@@ -104,7 +105,7 @@ void main() {
           },
         },
       );
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
       await tapAt(ctx, 2, now);
       expect(inSheet(t('watch_it_live')), findsNothing);
@@ -121,7 +122,7 @@ void main() {
         '2-0': {'EndDate': change},
         '2-1': {'StartDate': change},
       });
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
       await tapAt(ctx, 2, const Duration(minutes: 1));
       expect(inSheet(t('watch_it_live')), findsOneWidget);
 
@@ -136,7 +137,7 @@ void main() {
 
   testWidgets('a finger on what comes later has the time it begins, and records it', (tester) async {
     server = LiveTvServer(tester);
-    final ctx = await server.open(phone: _phone, edges: _edges);
+    final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
     await tapAt(ctx, 3, later);
     expect(inSheet('Show 3-1'), findsOneWidget);
@@ -154,7 +155,7 @@ void main() {
 
   testWidgets('a finger on a logo watches at once, and one that stays there opens the menu', (tester) async {
     server = LiveTvServer(tester);
-    final ctx = await server.open(phone: _phone, edges: _edges);
+    final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
     final logo = find.byType(ChannelLogo).at(2);
 
     await ctx.fingers.hold(tester.getCenter(logo));
@@ -171,7 +172,7 @@ void main() {
 
   testWidgets('the keys watch what is on without a sheet, as they do on a TV', (tester) async {
     server = LiveTvServer(tester);
-    final ctx = await server.open(phone: _phone, edges: _edges);
+    final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
     await ctx.press([down, select]);
     expect(find.byType(ProgrammeSheet), findsNothing);
@@ -196,7 +197,7 @@ void main() {
         },
       );
       server.record();
-      final ctx = await server.open(phone: phone, edges: edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: phone, edges: edges);
       setDevice(tester, edges: edges, textScale: textScale);
       await ctx.settle();
 
@@ -229,7 +230,7 @@ void main() {
 
     testWidgets('of five minutes can be met with a finger', (tester) async {
       server = newOddServer(tester);
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
       await tapAt(ctx, 2, const Duration(minutes: 22, seconds: 30));
       expect(inSheet('Show short'), findsOneWidget);
@@ -239,7 +240,7 @@ void main() {
 
     testWidgets('of twelve hours can be met long after its beginning', (tester) async {
       server = newOddServer(tester);
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
       final guide = GuideOnScreen(tester);
       final before = guide.view.time;
 
@@ -255,7 +256,7 @@ void main() {
 
     testWidgets('that goes on past midnight says when it ends', (tester) async {
       server = newOddServer(tester);
-      final ctx = await server.open(phone: _phone, edges: _edges);
+      final ctx = await server.open(tab: LiveTvTab.guide, phone: _phone, edges: _edges);
 
       await ctx.fingers.throwAcross(const Offset(370, 500), const Offset(250, 500));
       await ctx.settle(const Duration(seconds: 3));
