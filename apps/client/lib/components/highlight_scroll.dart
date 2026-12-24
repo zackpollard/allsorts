@@ -71,10 +71,15 @@ class ListScroll extends ScrollController {
 /// Scrolls a list to where its highlight is. The list is there from the start, so nothing before that is built, and
 /// again each time more or less of it fits on the screen.
 class HighlightScroll extends ListScroll {
-  HighlightScroll(this._offsetIn, {super.onHand}) : super(keepScrollOffset: false);
+  HighlightScroll(this._offsetIn, {double Function()? extentOf, super.onHand})
+    : _extentOf = extentOf ?? (() => 0),
+      super(keepScrollOffset: false);
 
   /// Where the list belongs, for how much of it is in sight. May be past an end.
   final double Function(double height) _offsetIn;
+
+  /// How much each line takes, for a list where that can change.
+  final double Function() _extentOf;
 
   double _offsetFor(double viewport) => _offsetIn(viewport - lower);
 
@@ -93,7 +98,13 @@ class HighlightScroll extends ListScroll {
 
   @override
   ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
-      _HighlightPosition(physics: physics, context: context, oldPosition: oldPosition, offsetIn: _offsetFor);
+      _HighlightPosition(
+        physics: physics,
+        context: context,
+        oldPosition: oldPosition,
+        offsetIn: _offsetFor,
+        extentOf: _extentOf,
+      );
 }
 
 class _HighlightPosition extends ScrollPositionWithSingleContext {
@@ -102,20 +113,27 @@ class _HighlightPosition extends ScrollPositionWithSingleContext {
     required super.context,
     required super.oldPosition,
     required this.offsetIn,
+    required this.extentOf,
   }) : super(keepScrollOffset: false);
 
   final double Function(double viewport) offsetIn;
+  final double Function() extentOf;
+
+  /// When the list was last put in its place.
+  double? _extent;
 
   /// Whether the list was just put in its place, without knowing yet how long it is.
   bool _isPlaced = false;
 
   @override
   bool applyViewportDimension(double viewportDimension) {
-    if (hasViewportDimension && viewportDimension == this.viewportDimension) {
+    final extent = extentOf();
+    if (hasViewportDimension && viewportDimension == this.viewportDimension && extent == _extent) {
       return super.applyViewportDimension(viewportDimension);
     }
 
     super.applyViewportDimension(viewportDimension);
+    _extent = extent;
     final before = pixels;
     correctPixels(max(0, offsetIn(viewportDimension)));
     _isPlaced = true;

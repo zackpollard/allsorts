@@ -57,6 +57,34 @@ void main() {
     });
   }
 
+  testWidgets('a list is at its highlight again when each line takes more', (tester) async {
+    var extent = row;
+    final scroll = HighlightScroll((viewport) => 70.5 * extent - viewport / 2, extentOf: () => extent);
+    addTearDown(scroll.dispose);
+    Future<void> show() => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ListView.builder(
+          controller: scroll,
+          itemExtent: extent,
+          itemCount: 100,
+          itemBuilder: (_, index) => Text('$index'),
+        ),
+      ),
+    );
+    final viewport = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+
+    await show();
+    extent = 80;
+    await show();
+    expect(scroll.offset, 70.5 * 80 - viewport / 2);
+
+    // Nothing else moves it.
+    scroll.jumpTo(0);
+    await show();
+    expect(scroll.offset, 0);
+  });
+
   testWidgets('goes to the highlight when told, and nowhere without a list', (tester) async {
     var index = 0;
     final scroll = HighlightScroll((_) => index * row);

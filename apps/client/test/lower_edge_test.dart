@@ -177,6 +177,39 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (name, list) in [('cards', ItemCard), ('songs', SongRow), ('choices', OptionRow), ('rows', Text)]) {
+    testWidgets('$name stay where they are when the device goes back to smaller texts', (tester) async {
+      final ctx = await open(tester, lists[name]!.$1());
+      Future<void> want(double textScale) async {
+        setDevice(tester, edges: _edges, textScale: textScale);
+        await ctx.settle();
+      }
+
+      Rect highlighted() => tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget.runtimeType == list &&
+              switch (widget) {
+                ItemCard(:final isFocused) || SongRow(:final isFocused) || OptionRow(:final isFocused) => isFocused,
+                Text(:final data) => data == 'Line 25',
+                _ => false,
+              },
+        ),
+      );
+      await want(2.6);
+      await ctx.press([for (var i = 0; i < (list == ItemCard ? 5 : 25); i++) down]);
+
+      for (final textScale in [1.6, 1.3, 1.0, 2.6]) {
+        await want(textScale);
+
+        final place = highlighted();
+        expect(place.top, greaterThanOrEqualTo(_edges.top), reason: 'at $textScale');
+        expect(place.bottom, lessThanOrEqualTo(_foot), reason: 'at $textScale');
+      }
+      await ctx.finish();
+    });
+  }
+
   testWidgets('a list in a section keeps nothing free at its end', (tester) async {
     late double lower;
     final ctx = await open(

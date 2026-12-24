@@ -55,7 +55,7 @@ class RowList extends StatefulWidget {
 }
 
 class _RowListState extends State<RowList> {
-  late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
+  late final _scroll = HighlightScroll(_offsetIn, extentOf: () => _extent, onHand: Mouse.follow(context, _stayInSight));
   bool _hasFocus = false;
   late Room _room;
   late double _growth;

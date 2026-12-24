@@ -102,7 +102,11 @@ class _SongListState extends State<SongList> {
   late final QueuePlayer _player = SessionScope.of(context).player;
   late final void Function() _stop;
   late void Function() _stopSongs;
-  late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
+  late final _scroll = HighlightScroll(
+    _offsetIn,
+    extentOf: () => _rowHeight,
+    onHand: Mouse.follow(context, _stayInSight),
+  );
   final _ownHighlight = ValueNotifier(0);
   final _hasFocus = ValueNotifier(false);
   Timer? _passing;

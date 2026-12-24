@@ -138,7 +138,11 @@ class OptionList<T> extends StatefulWidget {
 
 class _OptionListState<T> extends State<OptionList<T>> {
   late int _index = _selectedIndex;
-  late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
+  late final _scroll = HighlightScroll(
+    _offsetIn,
+    extentOf: () => _rowHeight,
+    onHand: Mouse.follow(context, _stayInSight),
+  );
   bool _hasFocus = false;
   bool _hasMoved = false;
   late double _rowHeight;

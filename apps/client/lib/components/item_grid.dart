@@ -83,6 +83,7 @@ class ItemGridState extends State<ItemGrid> {
 
   late final _scroll = HighlightScroll(
     (_) => _index ~/ _columns * _rowExtent,
+    extentOf: () => _rowExtent,
     onHand: Mouse.follow(context, _stayInSight),
   );
   late void Function() _stop;
@@ -120,11 +121,10 @@ class ItemGridState extends State<ItemGrid> {
 
   /// The highlight stays on its card while the rows get other cards.
   void _arrange() {
-    final extent = _rowExtent;
     final (:columns, :card) = widget.shape.gridOn(context);
     _card = card;
     _labelHeight = PictureCard.labelHeightOf(context);
-    if (columns != _columns || _rowExtent != extent) {
+    if (columns != _columns) {
       _columns = columns;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
@@ -144,9 +144,6 @@ class ItemGridState extends State<ItemGrid> {
         _listKey = UniqueKey();
       }
       _listen();
-    } else if (old.shape != widget.shape || old.hasTitles != widget.hasTitles) {
-      // The rows have another height now, and other cards in them.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
     _follow();
   }
