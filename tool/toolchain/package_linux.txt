@@ -47,4 +47,5 @@ usr/share/licences/mpv.txt
 usr/share/licences/nv-codec-headers.txt
 usr/share/licences/player.sh
 usr/share/licences/player_mpv.patch
+usr/share/licences/player_parts.sh
 usr/share/licences/sources.txt
