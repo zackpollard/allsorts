@@ -27,7 +27,8 @@ class Window {
   static LRESULT CALLBACK OnMessage(HWND handle, UINT message, WPARAM wide, LPARAM low);
 
   LRESULT Answer(UINT message, WPARAM wide, LPARAM low);
-  void AddFlutter();
+  // [place] is where the window comes up.
+  void AddFlutter(const WindowPlace& place);
   void ShowFirst();
   void BringForward();
 

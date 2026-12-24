@@ -78,8 +78,10 @@ Window::Window(int show) : show_(show) {
   kind.lpszClassName = APPLICATION_ID;
   RegisterClass(&kind);
 
-  const WindowPlace place = WindowPlace::Load();
-  if (place.is_maximized && is_usual(show_)) {
+  WindowPlace place = WindowPlace::Load();
+  if (!is_usual(show_)) {
+    place.is_full_screen = false;
+  } else if (place.is_maximized && !place.is_full_screen) {
     show_ = SW_SHOWMAXIMIZED;
   }
   const RECT& area = place.area;
@@ -87,12 +89,15 @@ Window::Window(int show) : show_(show) {
   CreateWindow(kind.lpszClassName, APPLICATION_NAME, WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, area.left, area.top,
                area.right - area.left, area.bottom - area.top, nullptr, nullptr, program, this);
   make_dark(handle_);
-  AddFlutter();
+  if (place.is_full_screen) {
+    FullScreen::Begin(handle_);
+  }
+  AddFlutter(place);
   RegisterPowerSettingNotification(handle_, &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
 }
 
 void Window::End() {
-  full_screen_->PlaceWithout().Save();
+  full_screen_->SavePlace();
   controls_.reset();
   // Windows takes back all the rest. To take Flutter down first would be a crash whenever mpv, on threads of its own,
   // still has something to tell Dart.
@@ -104,7 +109,7 @@ UINT Window::ShowMessage() {
   return message;
 }
 
-void Window::AddFlutter() {
+void Window::AddFlutter(const WindowPlace& place) {
   RECT area;
   GetClientRect(handle_, &area);
   flutter::DartProject project(L"data");
@@ -116,7 +121,7 @@ void Window::AddFlutter() {
   RegisterPlugins(engine);
   HWND view = flutter_->view()->GetNativeWindow();
   device_ = std::make_unique<Device>(engine->messenger(), view);
-  full_screen_ = std::make_unique<FullScreen>(engine->messenger(), handle_);
+  full_screen_ = std::make_unique<FullScreen>(engine->messenger(), handle_, place);
   sleep_ = std::make_unique<SleepWatch>(engine->messenger());
   video_ = std::make_unique<VideoLayer>(engine->messenger(), handle_, view);
   controls_ = std::make_unique<MediaControls>(engine->messenger(), handle_);
@@ -162,7 +167,7 @@ void Window::Leave() {
 void Window::LeaveNow() {
   Leave();
   run_until(has_left_, kCloseLimit);
-  full_screen_->PlaceWithout().Save();
+  full_screen_->SavePlace();
 }
 
 LRESULT CALLBACK Window::OnMessage(HWND handle, UINT message, WPARAM wide, LPARAM low) {

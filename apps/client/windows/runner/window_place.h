@@ -21,6 +21,8 @@ struct WindowPlace {
   // How many of those go to an inch, which is how large everything is shown there.
   int density = USER_DEFAULT_SCREEN_DPI;
   bool is_maximized = false;
+  // Whether it goes over the whole screen, and back to all of the above when that is over.
+  bool is_full_screen = false;
 
  private:
   // Into sight, and as large as it looked: screens come and go, and get another size or scale.

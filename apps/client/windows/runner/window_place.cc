@@ -114,6 +114,7 @@ WindowPlace WindowPlace::Of(HWND window) {
 WindowPlace WindowPlace::Load() {
   WindowPlace place;
   place.is_maximized = read(L"is_maximized").value_or(FALSE);
+  place.is_full_screen = read(L"is_full_screen").value_or(FALSE);
   const auto x = read(L"x");
   const auto y = read(L"y");
   const int width = read(L"width").value_or(0);
@@ -138,6 +139,7 @@ void WindowPlace::Save() const {
   write(L"height", area.bottom - area.top);
   write(L"density", density);
   write(L"is_maximized", is_maximized);
+  write(L"is_full_screen", is_full_screen);
 }
 
 void WindowPlace::Fit() {
