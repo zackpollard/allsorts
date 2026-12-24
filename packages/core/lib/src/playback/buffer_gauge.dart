@@ -1,5 +1,6 @@
 import '../constants.dart';
 import 'growing_list.dart';
+import 'limit.dart';
 
 /// Works out how much video waits in a player that does not say so, from the bytes that reach the device.
 ///
@@ -62,13 +63,8 @@ class BufferGauge {
       null => least,
       // The player is ahead of us, with a piece that our own list does not show yet.
       final supply when supply > list.length + list.longest ~/ 4 => supply,
-      final supply => _limit(list.borderNear(supply), least, most),
+      final supply => limit(list.borderNear(supply), least: least, most: most),
     };
-  }
-
-  static Duration _limit(Duration value, Duration least, Duration most) {
-    final capped = value > most ? most : value;
-    return capped < least ? least : capped;
   }
 
   /// Bits per second for the list itself, which holds all pieces since the beginning. The player reads all of it again

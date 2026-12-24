@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../constants.dart';
 import 'capabilities.dart';
+import 'limit.dart';
 
 /// Works out how much of a finished video waits in a player that loads it in pieces and does not say so.
 ///
@@ -21,6 +22,9 @@ class PieceGauge {
   int? _bitrate;
   bool _isResting = false;
   bool _wasStalled = false;
+
+  /// Since when the count says what cannot be.
+  DateTime? _wrongSince;
   _Look? _last;
 
   /// Something began to come that is not large enough yet to be a piece: the last look before it, and what was there.
@@ -34,7 +38,7 @@ class PieceGauge {
 
   /// Takes one look, about every [liveStatsRefresh]. [received] counts what reached the device. [bitrate] is a first
   /// guess. [isStalled] says that the picture should be moving but is not. The server has the video ready up to
-  /// [made], if that is known.
+  /// [made]. Without that, pieces that come one by one because the server is slow would look like those of a full player.
   Duration? measure({
     required DateTime at,
     required int received,
@@ -42,7 +46,7 @@ class PieceGauge {
     required bool isStalled,
     required int? bitrate,
     required Duration ahead,
-    Duration? made,
+    required Duration made,
   }) {
     final last = _last;
     final look = _last = (at: at, received: received, position: position);
@@ -50,39 +54,61 @@ class PieceGauge {
     _wasStalled = isStalled;
     final isFresh =
         last == null || !at.isAfter(last.at) || received < last.received || at.difference(last.at) > liveStatsGap;
-    if (isFresh || hasStopped) {
+    if (isFresh) {
       _known.clear();
-      _supply = isStalled ? (least: position, most: position, likely: position) : null;
+    }
+    if (isFresh || hasStopped) {
+      final had = _supply;
+      // Having had enough to go on, either the count is wrong or the player.
+      final isEmpty = isStalled && (isFresh || had == null || had.likely - position <= restartBuffer);
+      _supply = isEmpty ? (least: position, most: position, likely: position) : null;
       _next = null;
       _run.clear();
       _isResting = false;
+      _wrongSince = null;
     } else {
       _count(last, look, bitrate, ahead);
     }
 
     final supply = _supply;
+    final full = _borders[_findBorder(position + ahead + pieceDelay)];
+    // A player that has more than it wants rests, and one that has nothing left stands still.
+    final isWrong =
+        supply != null &&
+        last != null &&
+        !isStalled &&
+        (supply.likely > position + ahead + pieceDelay && !_isResting ||
+            supply.likely <= position && position > last.position);
+    final wrongSince = _wrongSince = isWrong ? _wrongSince ?? at : null;
+    if (wrongSince != null && at.difference(wrongSince) >= countDoubt) {
+      // What scenes needed up to now says nothing about these.
+      _bitrate = null;
+      _supply = null;
+      return null;
+    }
     if (supply == null || supply.most < position) {
-      // It goes on without anything left, so the count was wrong.
       _supply = null;
       return null;
     }
 
     final most = [
-      _borders[_findBorder(position + ahead + pieceDelay)],
+      full,
       if (isStalled) position + restartBuffer,
-      ?made,
-    ].reduce(_least);
+      // What the server said before a jump is about another place.
+      if (made > position) made,
+    ].reduce((a, b) => a < b ? a : b);
     final limited = _supply = (
-      least: _limit(supply.least, position, most),
-      most: _limit(supply.most, position, most),
-      likely: _limit(supply.likely, position, most),
+      least: limit(supply.least, least: position, most: most),
+      most: limit(supply.most, least: position, most: most),
+      likely: limit(supply.likely, least: position, most: most),
     );
     return _isCertain(limited) ? limited.likely - position : null;
   }
 
   void _count(_Look last, _Look look, int? guess, Duration ahead) {
     final seconds = look.at.difference(last.at).inMicroseconds / Duration.microsecondsPerSecond;
-    if (_countBits(last.received, look.received) / seconds < restingRate) {
+    final little = max(restingRate, (_bitrate ?? guess ?? 0) * restingShare);
+    if (_countBits(last.received, look.received) / seconds < little) {
       _isResting = true;
       return;
     }
@@ -95,17 +121,15 @@ class PieceGauge {
     _supply = supply == null ? null : _add(supply, _countBits(last.received, look.received), guess);
     final next = _next;
     final enough = min(leastPiece, (_bitrate ?? guess ?? leastPiece * 8) ~/ 8);
-    if (next != null && look.at.difference(next.look.at) > pieceHurry) {
-      _next = null;
-    } else if (next != null && look.received - next.look.received >= enough) {
+    if (next != null && look.received - next.look.received >= enough) {
       _next = null;
       _recognise(next.look, next.supply, look, ahead, guess);
     }
   }
 
-  ({double busy, double quiet, Duration doubt}) get _scenes => _bitrate == null ? guessedScenes : knownScenes;
+  ({double busy, double quiet}) get _scenes => _bitrate == null ? guessedScenes : knownScenes;
 
-  bool _isCertain(_Supply supply) => supply.most - supply.least <= _scenes.doubt;
+  bool _isCertain(_Supply supply) => supply.most - supply.least <= mostDoubt;
 
   /// How long [bits] can be watched. Scenes need more or less than usual, and what is only a guess can be far off.
   _Supply? _add(_Supply supply, double bits, int? guess) {
@@ -114,7 +138,7 @@ class PieceGauge {
       return null;
     }
 
-    final (:busy, :quiet, doubt: _) = _scenes;
+    final (:busy, :quiet) = _scenes;
     return (
       least: supply.least + _playsFor(bits, bitrate * busy),
       most: supply.most + _playsFor(bits, bitrate * quiet),
@@ -132,9 +156,6 @@ class PieceGauge {
 
     bool isDue(_Start start) => start.index < _borders.length - 1 && start.delay.abs() <= pieceDelay;
     bool isLike(_Start start, _Start earlier) => isDue(start) && (start.delay - earlier.delay).abs() <= pieceDrift;
-    bool isPossible(_Start start) =>
-        supply == null ||
-        _borders[start.index] >= supply.least - pieceDoubt && _borders[start.index] <= supply.most + pieceDoubt;
 
     if (_known.lastOrNull case final last? when isLike(begin(last.index + 1), last)) {
       return _settle([begin(last.index + 1)], to, guess);
@@ -155,8 +176,7 @@ class PieceGauge {
         ..clear()
         ..addAll([if (isDue(nearest)) nearest]);
     }
-    if (_run.isNotEmpty &&
-        _borders[_run.last.index] - _borders[_run.first.index] >= pieceRun * (isPossible(_run.last) ? 1 : 2)) {
+    if (_run.isNotEmpty && _borders[_run.last.index] - _borders[_run.first.index] >= pieceRun) {
       _settle(_run, to, guess);
     }
   }
@@ -196,10 +216,6 @@ class PieceGauge {
     }
     return first;
   }
-
-  static Duration _least(Duration a, Duration b) => a < b ? a : b;
-
-  static Duration _limit(Duration value, Duration least, Duration most) => value < least ? least : _least(value, most);
 
   static double _countBits(int from, int to) => (to - from) * 8 / lineOverhead;
 

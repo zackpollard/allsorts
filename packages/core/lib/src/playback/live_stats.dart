@@ -95,11 +95,11 @@ class LiveStats {
   ({LiveView view, int bytes, DateTime at})? _received;
   ({LiveView view, BufferGauge growing, FileGauge whole})? _buffer;
 
-  /// A video in pieces takes a list of them to work out, which nobody asks for until someone looks. Until then, there is
-  /// only what was seen in the last [liveStatsMemory].
+  /// A video in pieces takes a list of them to work out, and how far the server has come with it. Nobody asks for these
+  /// until someone looks. Until then, there is only what was seen in the last [liveStatsMemory].
   PieceGauge? _pieces;
   final _seen = ListQueue<_Look>();
-  bool _isListAsked = false;
+  DateTime? _listAskedAt;
   ({Duration upTo, DateTime at})? _made;
 
   /// The bytes in the newest pieces. Null where the server did not say.
@@ -137,7 +137,9 @@ class LiveStats {
     }
   }
 
-  /// Whoever asks for looks has a clock of their own.
+  /// Whoever asks for looks has a clock of their own, and they do not beat as one.
+  static final _soonest = liveStatsRefresh * 0.75;
+
   bool get _isRecent {
     final last = samples.value.lastOrNull;
     if (last == null || _find().videoId != _videoId) {
@@ -145,7 +147,7 @@ class LiveStats {
     }
 
     final passed = _now().difference(last.at);
-    return !passed.isNegative && passed < liveStatsRefresh * 0.75;
+    return !passed.isNegative && passed < _soonest;
   }
 
   Future<void> _measure() async {
@@ -161,9 +163,10 @@ class LiveStats {
     }
 
     final session = view.session;
-    final position = await _ask(session?.getPosition);
+    // On its way to another place, a player may answer only once it is there.
+    final position = view.jumps == null ? null : await _askPlayer(session?.getPosition);
     // Counted last, because the player may take long to answer and the count has to be from the same moment.
-    final arrival = await _ask(session?.getArrival);
+    final arrival = await _askPlayer(session?.getArrival);
     // Whatever was asked belongs to something else by now.
     if (_find() != view) {
       return;
@@ -188,10 +191,16 @@ class LiveStats {
     samples.value = [...before, sample];
   }
 
+  /// Nobody waits for a player that is too busy to answer.
+  Future<T?> _askPlayer<T>(Future<T> Function()? question) async {
+    Never giveUp() => throw const PlayerException('No answer');
+    return question == null ? null : _ask(() => question().timeout(positionLimit, onTimeout: giveUp));
+  }
+
   /// Players that are going away answer with an error.
-  Future<T?> _ask<T>(Future<T> Function()? question) async {
+  Future<T?> _ask<T>(Future<T> Function() question) async {
     try {
-      return await question?.call();
+      return await question();
     } on PlayerException {
       return null;
     }
@@ -216,7 +225,7 @@ class LiveStats {
       _buffer = (view: view, growing: BufferGauge(), whole: FileGauge());
       _pieces = null;
       _seen.clear();
-      _isListAsked = false;
+      _listAskedAt = null;
     }
     final (session, received) = (view.session, arrival?.received);
     if (received == null || position == null) {
@@ -247,34 +256,45 @@ class LiveStats {
   /// The list of the pieces takes a moment on a slow line, and nobody waits for it.
   Future<void> _beginPieces(LiveView view) async {
     final (video, findStarts) = (view.finished, _findStarts);
-    final isNew = _buffer?.view == view && view.jumps != null && !_isListAsked;
-    if (video == null || video.isWhole || _room == null || findStarts == null || !isNew) {
+    final askedAt = _listAskedAt;
+    final isDue = askedAt == null || _now().difference(askedAt).abs() >= pieceListRest;
+    final isWanted = _buffer?.view == view && view.jumps != null && _pieces == null && _recentlyMade != null;
+    if (video == null || video.isWhole || _room == null || findStarts == null || !isWanted || !isDue) {
       return;
     }
 
-    _isListAsked = true;
+    _listAskedAt = _now();
     final starts = await findStarts();
-    if (_buffer?.view != view || starts.isEmpty) {
+    final (made, last) = (_recentlyMade, _seen.lastOrNull);
+    if (_buffer?.view != view || starts.isEmpty || made == null || last == null) {
       return;
     }
 
     final gauge = _pieces = PieceGauge(starts: starts, length: video.length);
-    final buffered = {for (final look in _seen) look.at: _gaugePieces(gauge, look, video)};
+    // How far the server was before is not known. But if it is far ahead now, it hardly was slower than the player.
+    final wasAhead = made >= last.position + _room.pieces + serverLead || made >= video.length;
+    final buffered = {
+      if (wasAhead)
+        for (final look in _seen) look.at: _gaugePieces(gauge, look, video, made: video.length),
+    };
     _seen.clear();
     samples.value = [for (final sample in samples.value) sample.withBuffered(buffered[sample.at] ?? sample.buffered)];
   }
 
-  Duration? _gaugePieces(PieceGauge gauge, _Look look, FinishedVideo video) => gauge.measure(
+  /// Up to where the server has the video ready. Null when nobody said so for a while.
+  Duration? get _recentlyMade => switch (_made) {
+    (:final upTo, :final at) when _now().difference(at).abs() <= liveStatsGap => upTo,
+    _ => null,
+  };
+
+  Duration? _gaugePieces(PieceGauge gauge, _Look look, FinishedVideo video, {required Duration made}) => gauge.measure(
     at: look.at,
     received: look.received,
     position: look.position,
     isStalled: look.isStalled,
     bitrate: video.bitrate,
     ahead: _room!.pieces,
-    made: switch (_made) {
-      (:final upTo, :final at) when look.at.difference(at).abs() <= liveStatsGap => upTo,
-      _ => null,
-    },
+    made: made,
   );
 
   Duration? _gaugeFinished(FinishedVideo video, int? waiting, int received, Duration position, DateTime at) {
@@ -284,10 +304,11 @@ class LiveStats {
     }
     if (!video.isWhole) {
       final look = (at: at, received: received, position: position, isStalled: isStalled);
-      if (_pieces case final gauge?) {
-        return _gaugePieces(gauge, look, video);
+      if ((_pieces, _recentlyMade) case (final gauge?, final made?)) {
+        return _gaugePieces(gauge, look, video, made: made);
       }
 
+      _pieces = null;
       _seen.add(look);
       if (at.difference(_seen.first.at) > liveStatsMemory) {
         _seen.removeFirst();

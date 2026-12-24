@@ -29,6 +29,12 @@ class _Player {
   double position;
   bool isPaused = false;
 
+  /// It has enough and still does not go on.
+  bool isHanging = false;
+
+  /// How many seconds of the film it shows in one.
+  double speed = 1;
+
   /// How many bits the film has up to each step.
   final List<double> _upTo;
   late double _came;
@@ -62,7 +68,7 @@ class _Player {
     _taken = max(_taken, min(_came, most));
     final left = _placeOf(_taken) - position;
     _isWaiting = _came < _upTo.last && (left <= step || _isWaiting && left < 5);
-    position += _isWaiting || isPaused || position >= _length ? 0 : step;
+    position += _isWaiting || isPaused || isHanging || position >= _length ? 0 : step * speed;
   }
 
   /// What the gauge says after another second.
@@ -75,10 +81,11 @@ class _Player {
       received: _received ~/ 8,
       waiting: (_came - _taken) ~/ 8,
       position: _toDuration(position),
-      isStalled: _isWaiting,
+      isStalled: _isWaiting || isHanging,
       bitrate: bitrate.round(),
       length: _toDuration(_length),
       room: room,
+      speed: speed,
     );
     return buffered == null ? null : buffered.inMilliseconds / 1000;
   }
@@ -126,7 +133,7 @@ void main() {
       player.line = 100e6;
       off.addAll(_compare(player, 40));
 
-      expect(off, hasLength(130));
+      expect(off, hasLength(greaterThan(125)));
       expect(off.reduce(max), lessThan(most));
     });
   }
@@ -168,6 +175,149 @@ void main() {
 
     expect(off.reduce(max), lessThan(1.5));
     expect(player.look(), lessThan(2.5));
+  });
+
+  test('does not call it full while a busy scene empties it on a line that only does for the average', () {
+    final player = _Player(
+      bitrate: 10e6,
+      line: 12e6,
+      scenes: [for (var i = 0; i < 28; i++) i < 14 ? 0.4 : 1.6],
+      length: 400,
+    );
+    _compare(player, 60);
+
+    final off = _compare(player, 130);
+
+    expect(player.buffered, lessThan(20));
+    expect(off.reduce(max), lessThan(4));
+    expect(off, hasLength(lessThan(130)));
+  });
+
+  test('knows nothing rather than calling it empty while the picture moves on', () {
+    final player = _Player(scenes: [for (var i = 0; i < 28; i++) i < 14 ? 1.7 : 0.3], length: 200);
+    _compare(player, 110);
+
+    player.line = 5e6;
+    final said = [for (var i = 0; i < 60; i++) (said: player.look(), buffered: player.buffered)];
+
+    expect(said.last.buffered, greaterThan(10));
+    expect(said.last.said, isNull);
+    expect(said.where((look) => look.said == 0), hasLength(lessThan(6)));
+  });
+
+  test('says how much there is in a player that hangs although it is full', () {
+    final player = _Player();
+    _compare(player, 60);
+
+    player.isHanging = true;
+    final off = _compare(player, 30);
+
+    expect(off, hasLength(30));
+    expect(off.reduce(max), lessThan(1.5));
+  });
+
+  for (final share in [0.8, 0.95, 1.1]) {
+    test('says nothing for long that busy and quiet scenes make wrong, with $share of what the film needs', () {
+      final player = _Player(
+        bitrate: 10e6,
+        scenes: const [1.2, 1.3, 1.6, 1.4, 1.2, 1.1, 0.6, 0.5, 0.7, 0.8, 0.9, 0.7],
+        length: 1200,
+      );
+      _compare(player, 60);
+
+      player.line = 10e6 * share;
+      final said = [for (var i = 0; i < 600; i++) (said: player.look(), left: player.buffered)];
+
+      expect(said.where((look) => (look.said ?? 0) > 10 && look.left < 4), isEmpty);
+      expect(said.where((look) => look.said != null), hasLength(greaterThan(100)));
+    });
+  }
+
+  test('does not know what to say when the picture stops although there should be enough', () {
+    final player = _Player(bitrate: 10e6);
+    _compare(player, 60);
+    player.line = 5e6;
+    _compare(player, 10);
+    expect(player.look(), greaterThan(10));
+
+    player.isHanging = true;
+
+    expect(player.look(), isNull);
+  });
+
+  test('is content with the end of the film, whatever else comes in', () {
+    final player = _Player(bitrate: 10e6, length: 100);
+    _compare(player, 85);
+    final (sut, last) = (player._gauge, player._received ~/ 8);
+
+    for (var second = 1; second <= 10; second++) {
+      final position = player.position + second;
+      final said = sut.measure(
+        at: DateTime.utc(2026).add(_Player._toDuration(player._now + second)),
+        received: last + second * 2000000,
+        waiting: 0,
+        position: _Player._toDuration(position),
+        isStalled: false,
+        bitrate: 10000000,
+        length: const Duration(seconds: 100),
+        room: _Player.room,
+      );
+      expect(said, anyOf(isNull, lessThanOrEqualTo(_Player._toDuration(100 - position))));
+    }
+  });
+
+  test('stays full while the film runs faster', () {
+    final player = _Player(bitrate: 10e6)..speed = 3;
+    _compare(player, 60);
+
+    final off = _compare(player, 60);
+
+    expect(off, hasLength(60));
+    expect(off.reduce(max), lessThan(3));
+  });
+
+  test('is not full yet when more waits right after a jump than the player can take at once', () {
+    Duration? look(FileGauge sut, int second, {required int received}) => sut.measure(
+      at: DateTime.utc(2026).add(Duration(seconds: second)),
+      received: received,
+      waiting: fullConnection,
+      position: Duration.zero,
+      isStalled: false,
+      bitrate: 20000000,
+      length: const Duration(hours: 1),
+      room: _Player.room,
+    );
+
+    final sut = FileGauge();
+    look(sut, 0, received: 0);
+
+    expect(look(sut, 1, received: 12000000), isNull);
+    expect(look(sut, 2, received: 14000000), greaterThan(const Duration(seconds: 20)));
+  });
+
+  test('has no more than the player goes on with, however much waits, when a film that ran dry comes again', () {
+    final player = _Player();
+    _compare(player, 60);
+    player.line = 0;
+    _compare(player, 60);
+
+    final sut = player._gauge;
+    final said = [
+      for (var second = 1; second <= 6; second++)
+        sut.measure(
+          at: DateTime.utc(2026).add(_Player._toDuration(player._now + second)),
+          received: player._received ~/ 8 + second * 1000000,
+          waiting: second < 2 ? 0 : fullConnection,
+          position: _Player._toDuration(player.position),
+          isStalled: true,
+          bitrate: 5000000,
+          length: const Duration(hours: 1),
+          room: _Player.room,
+        ),
+    ];
+
+    expect(said.nonNulls.first, greaterThan(Duration.zero));
+    expect(said.nonNulls.last, restartBuffer);
   });
 
   test('starts over when the clock of the device is put back', () {

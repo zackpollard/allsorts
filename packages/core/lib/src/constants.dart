@@ -113,6 +113,9 @@ const stallLimit = Duration(seconds: 15);
 /// there, and until then the picture stands still.
 const positionLimit = Duration(seconds: 1);
 
+/// How long the same picture stays before it counts as standing still.
+const standstillLimit = Duration(seconds: 1);
+
 /// A line that is a little too slow stops the picture for a few seconds, again and again. After [mostDroughts] of these
 /// within [droughtMemory], the next one lowers the quality as soon as it has lasted for [droughtLimit]. When nothing
 /// came in for a [droughtStep], it was a gap in the line instead.
@@ -162,6 +165,9 @@ const furtherBack = Duration(seconds: 5);
 
 /// How long a jump waits for the server to say where the pieces of a stream begin.
 const pieceListLimit = Duration(seconds: 3);
+
+/// How long someone who looks at how a video comes in waits before asking for that list again.
+const pieceListRest = Duration(seconds: 10);
 
 /// How often to ask for a server that went away while something played, and for how long. Later than that, nobody
 /// expects a picture or a sound.
@@ -249,10 +255,12 @@ const growingStartLimit = Duration(seconds: 20);
 const lineOverhead = 1.045;
 const restingRate = 200000;
 
-/// How many bytes have to come after a rest to be a piece of a video, unless a second of it has fewer, and how soon.
-/// Other things that reach the device add up to as much, but slowly.
+/// While nothing comes of a video in pieces, other things still may. As much as this share of what the video needs
+/// counts as nothing too.
+const restingShare = 0.08;
+
+/// How many bytes have to come after a rest to be a piece of a video, unless a second of it has fewer.
 const leastPiece = 250000;
-const pieceHurry = Duration(milliseconds: 2500);
 
 /// How far from the expected moment a piece may come, and how far a count may be from where it begins. Of pieces that
 /// come one after another, each comes at the same moment as the one before, give or take [pieceDrift].
@@ -267,14 +275,24 @@ const pieceAverage = Duration(seconds: 40);
 /// How much more or less than on average a stretch of a video can need, and how far apart the least and the most that
 /// can be there may be before it is better to say nothing. Of a video that the server converts, only the most it may
 /// need is known at first.
-const knownScenes = (busy: 1.5, quiet: 0.65, doubt: Duration(seconds: 20));
-const guessedScenes = (busy: 1.2, quiet: 0.2, doubt: Duration(seconds: 12));
+const knownScenes = (busy: 1.5, quiet: 0.65);
+const guessedScenes = (busy: 1.2, quiet: 0.2);
+const mostDoubt = Duration(seconds: 12);
 
 /// About how much a player collects before it goes on after it ran dry.
 const restartBuffer = Duration(seconds: 5);
 
-/// When this many bytes wait in a connection, whoever reads from it has no room for more.
+/// When this many bytes wait in a connection, whoever reads from it has no room for more. Unless more than [fillingRate]
+/// times what the video needs just came in: then it only did not get to it yet.
 const fullConnection = 500000;
+const fillingRate = 2;
+
+/// For how long a count may say what cannot be, such as full while the player takes all it gets, or empty while the
+/// picture moves on. After that, nobody knows.
+const countDoubt = Duration(seconds: 5);
+
+/// When the server has this much more ready than a player wants next, no piece had to wait for the server lately.
+const serverLead = Duration(seconds: 10);
 
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);

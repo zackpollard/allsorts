@@ -227,7 +227,9 @@ class Playback {
       jumps: isSeeking.value ? null : _seeks,
       finished: _finished,
     ),
-    isStalled: () => state.value.isStalled,
+    // The state holds on to it until the picture moves again, also while the viewer pauses to let more of it load.
+    isStalled: () =>
+        state.value.isStalled && state.value.phase == PlaybackPhase.playing && _stoodStill >= standstillLimit,
     findStarts: _findStarts,
     room: _planner.room,
     relay: _relay,
@@ -811,6 +813,8 @@ class Playback {
       return readPieceStarts(await relay.read(findPieceList(await relay.read(uri), of: uri)));
     } on Exception catch (error) {
       _logger.debug('Where the pieces begin is not known: $error');
+      // The line may only be gone for a moment.
+      _starts = null;
       return const [];
     }
   }
@@ -1838,9 +1842,12 @@ class Playback {
   /// The server writes "no subtitles" as a negative index.
   int? _mapSubtitle(int? index) => index == null || index < 0 ? null : index;
 
+  /// For how long the player shows the same picture, or takes to go on since it was told to.
+  Duration get _stoodStill => _now().difference(_movedAt ?? _now());
+
   Future<void> _checkForStall() async {
-    final stoodStill = _now().difference(_movedAt ?? _now());
-    if (stoodStill < const Duration(seconds: 1)) {
+    final stoodStill = _stoodStill;
+    if (stoodStill < standstillLimit) {
       return;
     }
 

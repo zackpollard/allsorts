@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:client/constants.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
@@ -90,7 +91,12 @@ void main() {
   setUp(() {
     tizen.VideoPlayerPlatform.instance = player = _FakeTizen();
     shape = ValueNotifier(PictureShape.fit);
-    sut = TizenPlayerSession(1, onPicture: (_) {}, shape: shape, port: 8096);
+    sut = TizenPlayerSession(
+      1,
+      onPicture: (_) {},
+      shape: shape,
+      server: Uri(host: '192.168.1.1', port: 8096),
+    );
   });
 
   for (final (name, isGrowing, limit) in [
@@ -189,6 +195,51 @@ Inter-|   Receive                                                |  Transmit
     expect(findWaiting('$table$newer', port: other), 0x300000);
     expect(findWaiting('$table$newer', port: 0x2334), isNull);
     expect(findWaiting('', port: server), isNull);
+  });
+
+  test('tells how much waits in the connection to its own server', () async {
+    const tables = {
+      '/proc/net/dev':
+          '  eth0:    1000       1    0    0    0     0          0         0        0       0    0    0    0     0       0          0',
+      '/proc/net/tcp': '''
+   0: 9F0AA8C0:B86B 0101A8C0:1FA0 01 00000000:00000100 00:00000000 00000000  5001        0 95653 1 cef344c0 250 0 0 10 0
+   1: 9F0AA8C0:B85F 08080808:1FA0 01 00000000:002DC6C0 00:00000000 00000000  5001        0 95654 1 cef344c0 250 0 0 10 0
+   2: 9F0AA8C0:B85E 0101A8C0:01BB 01 00000000:003DC6C0 00:00000000 00000000  5001        0 95655 1 cef344c0 250 0 0 10 0
+''',
+    };
+    final session = TizenPlayerSession(
+      1,
+      onPicture: (_) {},
+      shape: shape,
+      server: Uri(host: '192.168.1.1', port: 8096),
+      readTable: (path) async => tables[path] ?? '',
+    );
+
+    expect((await session.getArrival()).received, 1000);
+    // Until its address is known, others at the same port count as well.
+    while ((await session.getArrival()).waiting == 0x2dc6c0) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+
+    expect((await session.getArrival()).waiting, 0x100);
+  });
+
+  test('leaves out what waits for other apps in connections to other servers at the same port', () {
+    const table = '''
+   2: 9F0AA8C0:B86B 0101A8C0:01BB 01 00000000:00000100 00:00000000 00000000  5001        0 95653 1 cef344c0 250 0 0 10 0
+   3: 9F0AA8C0:B85F 08080808:01BB 01 00000000:002DC6C0 00:00000000 00000000  5001        0 95654 1 cef344c0 250 0 0 10 0
+   6: 0000000000000000FFFF00009F0AA8C0:C1F7 0000000000000000FFFF00000201A8C0:01BB 01 00000000:00000200 00:00000000 00000000  5001        0 29745 1 ce1706c0 52 10 24 10 -1
+   8: B80D01200000EE12D0A5CFD5A5902C58:AD58 B80D012082B66C0700000000991083C5:01BB 01 00000000:00000300 00:00000000 00000000  5001        0 568961 1 c4528d80 58 10 1 16 -1
+''';
+    int? find(List<String> addresses) =>
+        findWaiting(table, port: 443, addresses: [...addresses.map(InternetAddress.new)]);
+
+    expect(find(['192.168.1.1']), 0x100);
+    expect(find(['192.168.1.2']), 0x200);
+    expect(find(['2001:db8:76c:b682::c583:1099']), 0x300);
+    expect(find(['192.168.1.1', '192.168.1.2']), 0x200);
+    expect(find(['192.168.1.3']), isNull);
+    expect(findWaiting(table, port: 443), 0x2dc6c0);
   });
 
   test('tells how many audio tracks the TV lists, and picks one of those', () async {
@@ -375,7 +426,13 @@ Inter-|   Receive                                                |  Transmit
   });
 
   test('the picture gets the shape the server knows of, not that of its pixels', () async {
-    TizenPlayerSession(1, onPicture: (_) {}, shape: shape, port: 8096, aspectRatio: 16 / 9);
+    TizenPlayerSession(
+      1,
+      onPicture: (_) {},
+      shape: shape,
+      server: Uri(host: '192.168.1.1', port: 8096),
+      aspectRatio: 16 / 9,
+    );
 
     player.events.add(tizen.VideoEvent(eventType: tizen.VideoEventType.initialized, size: const Size(720, 576)));
 

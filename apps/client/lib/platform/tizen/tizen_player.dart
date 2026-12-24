@@ -19,9 +19,6 @@ class TizenVideoPlayer implements VideoPlayer {
   /// on a slow line. With 2 seconds, a news channel stood still now and then.
   static const _startBuffer = Duration(seconds: 3);
 
-  /// The same after it ran dry. The player counts a jump as that too, so this may not be much.
-  static const _restartBuffer = Duration(seconds: 5);
-
   final _pictureSize = ValueNotifier<Size?>(null);
   final _shape = ValueNotifier(PictureShape.fit);
 
@@ -49,7 +46,8 @@ class TizenVideoPlayer implements VideoPlayer {
           httpHeaders: const {'User-Agent': videoAgent},
           playerOptions: {
             'prebufferMs': _startBuffer.inMilliseconds,
-            'rebufferMs': (isGrowing ? _startBuffer : _restartBuffer).inMilliseconds,
+            // The player counts a jump as running dry too, so this may not be much.
+            'rebufferMs': (isGrowing ? _startBuffer : restartBuffer).inMilliseconds,
           },
         ),
       );
@@ -57,7 +55,7 @@ class TizenVideoPlayer implements VideoPlayer {
         id!,
         onPicture: (size) => _pictureSize.value = size,
         shape: _shape,
-        port: uri.port,
+        server: uri,
         aspectRatio: picture?.aspectRatio,
         // Only what is still being made says how much to wait for. Of some channels, the first of it comes late.
         prepareLimit: isGrowing ? growingWaitLimit : defaultPrepareLimit,
@@ -73,12 +71,14 @@ class TizenPlayerSession implements PlayerSession {
     this._id, {
     required ValueChanged<Size> onPicture,
     required ValueListenable<PictureShape> shape,
-    required int port,
+    required Uri server,
     this.aspectRatio,
     this.prepareLimit = defaultPrepareLimit,
+    Future<String> Function(String path) readTable = _readTable,
   }) : _onPicture = onPicture,
        _shape = shape,
-       _port = port {
+       _server = server,
+       _read = readTable {
     // Nobody waits for this before `prepare`, but the player may already fail.
     _ready.future.ignore();
     _subscription = _player.videoEventsFor(_id).listen(_onEvent, onError: _onError);
@@ -98,8 +98,12 @@ class TizenPlayerSession implements PlayerSession {
   final ValueChanged<Size> _onPicture;
   final ValueListenable<PictureShape> _shape;
 
-  /// Where the server is reached.
-  final int _port;
+  final Uri _server;
+  final Future<String> Function(String path) _read;
+
+  /// Where that is. Null as long as nobody knows.
+  List<InternetAddress>? _addresses;
+  late final Future<void> _search = _findAddresses();
   final _events = StreamController<PlayerEvent>.broadcast();
   final _ready = Completer<void>();
   late final StreamSubscription<tizen.VideoEvent> _subscription;
@@ -240,13 +244,23 @@ class TizenPlayerSession implements PlayerSession {
   /// The player says nothing about this, but the TV counts what comes in, and knows what waits in its connections.
   @override
   Future<Arrival> getArrival() async {
+    // This takes long when the line is gone, and that is when the rest matters most.
+    unawaited(_search);
     final [counters, connections, newerConnections] = await Future.wait(
-      const ['/proc/net/dev', '/proc/net/tcp', '/proc/net/tcp6'].map(_readTable),
+      const ['/proc/net/dev', '/proc/net/tcp', '/proc/net/tcp6'].map(_read),
     );
     return Arrival(
       received: countReceived(counters),
-      waiting: findWaiting('$connections\n$newerConnections', port: _port),
+      waiting: findWaiting('$connections\n$newerConnections', port: _server.port, addresses: _addresses),
     );
+  }
+
+  Future<void> _findAddresses() async {
+    try {
+      _addresses = await InternetAddress.lookup(_server.host);
+    } on SocketException {
+      // Then the port has to do.
+    }
   }
 
   static Future<String> _readTable(String path) async {
