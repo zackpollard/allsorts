@@ -12,6 +12,7 @@ import '../shared/missing_player.dart';
 import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
+import '../shared/mpv/player_licences.dart';
 import 'mpv_library.dart';
 import 'sound_outputs.dart';
 import 'video_texture.dart';

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../picture_area.dart';
+import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_player.dart';
 
 /// The picture of mpv within the app's own, drawn by `linux/runner/video_texture.cc`. Such pictures have ordinary colours
@@ -22,13 +23,16 @@ class VideoTexture implements MpvScreen {
   final _id = ValueNotifier<int?>(null);
 
   @override
-  Future<void> attach(int player) async {
+  Future<void> attach(Mpv mpv) async {
     try {
-      _id.value = await _channel.invokeMethod<int>('attach', player);
+      _id.value = await _channel.invokeMethod<int>('attach', mpv.address);
     } on PlatformException catch (error) {
       throw PlayerException('Nothing to draw on: ${error.message}');
     }
   }
+
+  @override
+  void onChange(MpvChanged change) {}
 
   @override
   void clear() => unawaited(_channel.invokeMethod<void>('clear'));

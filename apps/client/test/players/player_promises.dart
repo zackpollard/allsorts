@@ -270,10 +270,13 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
       test('says what the screen shows of ${isHdr ? 'a film in HDR' : 'an ordinary film'}', () async {
         final session = await open(file);
         await session.play();
-        ShownRange? shown;
-        await waitUntil(() async => (shown = await session.getShownRange()) != null);
 
-        expect(shown!.range == VideoRangeType.sdr && !shown!.isConverted, !isHdr);
+        await waitUntil(
+          () async => switch (await session.getShownRange()) {
+            (:final range, :final isConverted) => (range != VideoRangeType.sdr || isConverted) == isHdr,
+            null => false,
+          },
+        );
       });
     }
 

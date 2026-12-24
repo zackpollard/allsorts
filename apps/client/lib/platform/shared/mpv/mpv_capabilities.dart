@@ -100,8 +100,8 @@ const _segmentVideo = ['h264', 'hevc'];
 const _segmentSound = ['aac', 'ac3', 'eac3', 'mp3'];
 
 /// Everything this build of mpv decodes. How large and how fast a video may be is up to the computer, which nobody can
-/// ask. mpv leaves out pictures where it is too slow.
-PlaybackCapabilities mpvCapabilities(MpvAbilities abilities) {
+/// ask. mpv leaves out pictures where it is too slow. [hdr] is what the screen shows.
+PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeType> hdr = const []}) {
   List<String> known(Iterable<String> codecs) => [...codecs.where(abilities.codecs.contains)];
   List<String> readable(Map<String, List<String>> files) => [
     for (final MapEntry(:key, :value) in files.entries)
@@ -125,6 +125,7 @@ PlaybackCapabilities mpvCapabilities(MpvAbilities abilities) {
     segmentVideoCodecs: known(_segmentVideo),
     segmentAudioCodecs: known(_segmentSound),
     maxAudioChannels: 8,
+    hdr: hdr,
     audioContainers: readable(_soundFiles),
     canSeekGrowing: true,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],

@@ -9,6 +9,7 @@ import 'package:client/platform/shared/c_library.dart';
 import 'package:client/platform/shared/mpv/mpv.dart';
 import 'package:client/platform/shared/mpv/mpv_capabilities.dart';
 import 'package:client/platform/shared/mpv/mpv_player.dart';
+import 'package:client/platform/shared/mpv/mpv_start.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,7 +23,10 @@ const _nowhere = {'vo': 'null', 'ao': 'null', 'hwdec': 'no'};
 
 class _BrokenScreen implements MpvScreen {
   @override
-  Future<void> attach(int player) async => throw const PlayerException('no graphics');
+  Future<void> attach(Mpv mpv) async => throw const PlayerException('no graphics');
+
+  @override
+  void onChange(MpvChanged change) {}
 
   @override
   void clear() {}

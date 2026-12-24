@@ -1,8 +1,10 @@
 import 'dart:ffi' hide Size;
+import 'dart:io';
 
 import 'package:client/platform/linux/video_texture.dart';
 import 'package:client/platform/shared/c_library.dart';
 import 'package:client/platform/shared/mpv/mpv_capabilities.dart';
+import 'package:client/platform/shared/mpv/player_licences.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +40,55 @@ void main() {
       expect([...hevc.ranges, ...hevc.rangesInFiles], isNot(contains(VideoRangeType.dovi)));
     });
 
-    test('shows no HDR', () => expect(sut.hdr, isEmpty));
+    test('shows the HDR that the screen has, and none without', () {
+      expect(sut.hdr, isEmpty);
+
+      final bright = mpvCapabilities((codecs: {'hevc'}, files: {}), hdr: const [VideoRangeType.hdr10]);
+
+      expect(bright.hdr, [VideoRangeType.hdr10]);
+    });
+  });
+
+  group('readPlayerLicences', () {
+    late Directory home;
+
+    setUp(() => home = Directory.systemTemp.createTempSync('licences'));
+    tearDown(() => home.deleteSync(recursive: true));
+
+    test('says of each library where its source is, and leaves out what only builds them', () async {
+      File('${home.path}/sources.txt').writeAsStringSync(
+        '# name version sha256 address\n'
+        'mpv 0.42.0 abc https://example.com/mpv.tar.gz\n'
+        'meson 1.13.1 def https://example.com/meson.tar.gz\n',
+      );
+      File('${home.path}/mpv.txt').writeAsStringSync('The licence of mpv');
+
+      final licences = await readPlayerLicences(home).toList();
+
+      expect(licences.expand((licence) => licence.packages), ['mpv']);
+      expect(licences.expand((licence) => licence.paragraphs).map((paragraph) => paragraph.text), [
+        'mpv 0.42.0, https://example.com/mpv.tar.gz',
+        'The licence of mpv',
+      ]);
+    });
+
+    test('says where to find what was changed in a library', () async {
+      File('${home.path}/sources.txt').writeAsStringSync('mpv 0.42.0 abc https://example.com/mpv.tar.gz\n');
+      File('${home.path}/mpv.txt').writeAsStringSync('The licence of mpv');
+      File('${home.path}/player_mpv.patch').createSync();
+
+      final licence = (await readPlayerLicences(home).toList()).single;
+
+      expect(licence.paragraphs.map((paragraph) => paragraph.text), [
+        'mpv 0.42.0, https://example.com/mpv.tar.gz',
+        'Changed for Allsorts, as ${home.path}/player_mpv.patch says. How it is built is in player.sh beside that.',
+        'The licence of mpv',
+      ]);
+    });
+
+    test('has none to tell where the app came without a player', () async {
+      expect(await readPlayerLicences(home).toList(), isEmpty);
+    });
   });
 
   group('VideoPicture', () {

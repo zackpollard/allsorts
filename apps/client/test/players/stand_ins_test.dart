@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:client/platform/shared/mpv/mpv.dart';
 import 'package:client/platform/shared/mpv/mpv_player.dart';
+import 'package:client/platform/shared/mpv/mpv_start.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 

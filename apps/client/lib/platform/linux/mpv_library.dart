@@ -2,11 +2,9 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:core/core.dart';
-import 'package:flutter/foundation.dart';
 
-import '../../constants.dart';
 import '../shared/mpv/mpv.dart';
-import '../shared/mpv/mpv_player.dart';
+import '../shared/mpv/mpv_start.dart';
 import 'video_texture.dart';
 
 const _name = 'libmpv.so.2';
@@ -20,16 +18,8 @@ const _standIns = ['libva.so.2', 'libva-drm.so.2', 'libpulse.so.0', 'libasound.s
 const _soundOutputs = {'ao': 'pulse,alsa'};
 
 /// Null when there is no mpv that works, and then nothing plays.
-Future<Mpv?> openMpv(Logger logger) async {
-  try {
-    return await Mpv.open(_findLibrary, options: const {...mpvOptions, ..._soundOutputs, ...VideoTexture.options});
-  } on MpvProblem catch (error) {
-    logger.error('mpv does not start', error);
-  } on ArgumentError catch (error) {
-    logger.error('There is no mpv', error);
-  }
-  return null;
-}
+Future<Mpv?> openMpv(Logger logger) =>
+    startMpv(logger, find: _findLibrary, options: const {..._soundOutputs, ...VideoTexture.options});
 
 /// The one that came with the app, or else that of the system, as while the app is developed.
 String _findLibrary() {
@@ -53,34 +43,5 @@ bool _canLoad(String library) {
     return true;
   } on ArgumentError {
     return false;
-  }
-}
-
-/// The licences of mpv and all that came with it, each below where its source is. Nothing where the app was not built with
-/// one of its own. The [folder] is made by `tool/toolchain/player.sh` and `tool/build_linux.sh`.
-Stream<LicenseEntry> readPlayerLicences(Directory folder) async* {
-  final sources = File('${folder.path}/sources.txt');
-  if (!sources.existsSync()) {
-    return;
-  }
-
-  for (final line in await sources.readAsLines()) {
-    final [name, ...facts] = line.split(' ');
-    final licence = File('${folder.path}/$name.txt');
-    // What is only needed for building has none here.
-    if (!licence.existsSync()) {
-      continue;
-    }
-
-    final change = File('${folder.path}/player_$name.patch');
-    yield LicenseEntryWithLineBreaks(
-      [name],
-      [
-        '$name ${facts.first}, ${facts.last}',
-        if (change.existsSync())
-          'Changed for $appName, as ${change.path} says. How it is built is in player.sh beside that.',
-        await licence.readAsString(),
-      ].join('\n\n'),
-    );
   }
 }

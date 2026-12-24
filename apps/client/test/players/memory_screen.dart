@@ -2,6 +2,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:client/platform/shared/c_library.dart';
+import 'package:client/platform/shared/mpv/mpv.dart';
 import 'package:client/platform/shared/mpv/mpv_player.dart';
 
 final class _Parameter extends Struct {
@@ -13,7 +14,10 @@ final class _Parameter extends Struct {
 /// For what is only listened to.
 class NoScreen implements MpvScreen {
   @override
-  Future<void> attach(int player) async {}
+  Future<void> attach(Mpv mpv) async {}
+
+  @override
+  void onChange(MpvChanged change) {}
 
   @override
   void clear() {}
@@ -32,20 +36,26 @@ class MemoryScreen implements MpvScreen {
   late final Pointer<Void> _context;
 
   @override
-  Future<void> attach(int player) async {
+  Future<void> attach(Mpv mpv) async {
     final create = _library
         .lookupFunction<
           Int Function(Pointer<Pointer<Void>>, Pointer<Void>, Pointer<_Parameter>),
           int Function(Pointer<Pointer<Void>>, Pointer<Void>, Pointer<_Parameter>)
         >('mpv_render_context_create');
     final made = allocate(sizeOf<Pointer<Void>>()).cast<Pointer<Void>>();
-    final result = withText('sw', (kind) => create(made, Pointer.fromAddress(player), _list({_apiType: kind.cast()})));
+    final result = withText(
+      'sw',
+      (kind) => create(made, Pointer.fromAddress(mpv.address), _list({_apiType: kind.cast()})),
+    );
     if (result < 0) {
       throw StateError('mpv cannot draw into memory: $result');
     }
 
     _context = made.value;
   }
+
+  @override
+  void onChange(MpvChanged change) {}
 
   @override
   void clear() {}
