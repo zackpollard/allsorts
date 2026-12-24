@@ -336,6 +336,7 @@ class DevBridge {
   LogicalKeyboardKey _find(String key) => _keys[key] ?? (throw ArgumentError.value(key, 'key', 'Not on the remote'));
 
   void _press(LogicalKeyboardKey key, {String? character}) {
+    _useKeys();
     _begin();
     _send(KeyDownEvent(physicalKey: _physical(key), logicalKey: key, character: character, timeStamp: Duration.zero));
     _send(KeyUpEvent(physicalKey: _physical(key), logicalKey: key, timeStamp: Duration.zero));
@@ -344,6 +345,7 @@ class DevBridge {
   /// As if held down, at the rate a remote repeats.
   Future<void> _hold(LogicalKeyboardKey key, int count) async {
     final physical = _physical(key);
+    _useKeys();
     _begin();
     _send(KeyDownEvent(physicalKey: physical, logicalKey: key, timeStamp: Duration.zero));
     for (var i = 0; i < count; i++) {
@@ -352,6 +354,9 @@ class DevBridge {
     }
     _send(KeyUpEvent(physicalKey: physical, logicalKey: key, timeStamp: Duration.zero));
   }
+
+  /// After a finger the first key of a person only shows the highlight. One of the bridge does what it says.
+  void _useKeys() => ServicesScope.of(rootBoundary.currentContext!).hands?.useKeys();
 
   PhysicalKeyboardKey _physical(LogicalKeyboardKey key) => PhysicalKeyboardKey(key.keyId);
 
