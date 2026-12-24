@@ -98,6 +98,33 @@ void main() {
     });
   });
 
+  group('a number that only others begin with', () {
+    test('offers those, and goes to the first by itself', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typing(['10-1', '10-2', '101', '9'], '10');
+        expect(sut.state.value!.matches!.map((channel) => channel.name), ['10-1', '10-2']);
+        expect(found, isEmpty);
+
+        await timers.elapse(dialPause);
+
+        expect(found, ['10-1']);
+      });
+    });
+
+    test('offers nothing below a number that a channel has', () async {
+      final sut = await typing(['10', '10-1', '10-2'], '10');
+
+      expect(sut.state.value!.matches!.map((channel) => channel.name), ['10']);
+    });
+
+    test('offers nothing after its first digit', () async {
+      final sut = await typing(['10-1', '10-2'], '1');
+
+      expect(sut.state.value!.matches, isEmpty);
+    });
+  });
+
   test('says when there is no such channel, and lets someone start over', () async {
     final timers = HeldTimers();
     await timers.run(() async {

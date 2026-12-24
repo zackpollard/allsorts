@@ -33,7 +33,8 @@ class DialState {
 
 /// Getting to a channel by typing its number.
 ///
-/// Numbers like `10-2` can also be typed as `102`, because few remotes have a dash.
+/// Numbers like `10-2` can also be typed as `102`, because few remotes have a dash. Where nothing has the number `10`,
+/// that is the way to `10-1` and all others below it.
 class ChannelDial {
   ChannelDial({required LiveTv liveTv, required Logger logger}) : _liveTv = liveTv, _logger = logger;
 
@@ -150,6 +151,7 @@ class ChannelDial {
     final start = current.text.endsWith(_dash) ? '${typed.text}$_dash' : typed.text;
     final exact = <BaseItemDto>[];
     final glued = <BaseItemDto>[];
+    final below = <BaseItemDto>[];
     var canGrow = false;
     for (final channel in channels) {
       final number = _ChannelNumber(channel.channelNumber ?? '');
@@ -162,12 +164,16 @@ class ChannelDial {
       } else if (!hasDash && number.digits == start) {
         glued.add(channel);
       } else {
+        if (!hasDash && number.text.startsWith('$start$_dash')) {
+          below.add(channel);
+        }
         canGrow = canGrow || start == '0' || (hasDash ? number.text : number.digits).startsWith(start);
       }
     }
-    state.value = DialState(text: current.text, matches: [...exact, ...glued]);
+    final whole = [...exact, ...glued];
+    state.value = DialState(text: current.text, matches: whole.isEmpty ? below : whole);
 
-    final isClear = !canGrow && exact.length + glued.length <= 1;
+    final isClear = !canGrow && whole.length <= 1;
     isClear || _isConfirmed ? _settle() : _wait();
   }
 
