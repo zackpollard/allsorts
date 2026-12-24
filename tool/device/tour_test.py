@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Checks how the tour sums up and compares, and when it refuses to press anything. Needs no app and no server."""
-import pathlib, sys, tempfile, types, unittest
+import io, json, pathlib, sys, tempfile, types, unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import bridge, tour
@@ -111,6 +112,24 @@ class Refusal(unittest.TestCase):
             with self.subTest(id=id), self.assertRaisesRegex(SystemExit, "left alone"):
                 tour.Tour(server, app, times=1, launch=None).check()
             self.assertEqual(app.told, ["info"])
+
+
+class SigningIn(unittest.TestCase):
+    def test_is_another_device_for_each_bridge(self):
+        folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (folder / "server.json").write_text(json.dumps({"url": "http://test.invalid", "username": "someone", "password": "secret"}))
+        asked = []
+
+        def answer(request, timeout):
+            asked.append(request.get_header("Authorization"))
+            return io.BytesIO(b'{"Id": "test", "AccessToken": "token"}')
+
+        for port in (8791, 8792):
+            with mock.patch.object(bridge, "PORT", port), mock.patch.object(tour.urllib.request, "urlopen", answer):
+                tour.Server(folder)
+
+        self.assertEqual(['DeviceId="tour-8791"' in one for one in asked], [True, True, False, False])
+        self.assertEqual(['DeviceId="tour-8792"' in one for one in asked], [False, False, True, True])
 
 
 class Restoring(unittest.TestCase):

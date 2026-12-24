@@ -65,7 +65,8 @@ class Server:
     token = None
 
     def ask(self, path, body=None, method=None, **query):
-        identity = 'MediaBrowser Client="tour", Device="tour", DeviceId="tour", Version="1"' + (f', Token="{self.token}"' if self.token else "")
+        # Signing in once more on the same device ends what was there, so two at the same time have to be two devices.
+        identity = f'MediaBrowser Client="tour", Device="tour", DeviceId="tour-{bridge.PORT}", Version="1"' + (f', Token="{self.token}"' if self.token else "")
         request = urllib.request.Request(
             f"{self.state['url']}{path}?{urllib.parse.urlencode(query)}",
             None if body is None else json.dumps(body).encode(),
