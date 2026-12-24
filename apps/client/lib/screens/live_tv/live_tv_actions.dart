@@ -9,13 +9,16 @@ import '../../components/dialog.dart';
 import '../../components/option_menu.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../scope.dart';
 import '../attempt.dart';
 import '../item_menu.dart';
 import 'channel_screen.dart';
 import 'programme_screen.dart';
+import 'programme_sheet.dart';
 import 'recording_options.dart';
 import 'series_rule_screen.dart';
 
@@ -34,9 +37,18 @@ Future<void> watchChannel(BuildContext context, BaseItemDto channel) => SessionS
 void selectChannel(BuildContext context, BaseItemDto channel) =>
     _canWatch(context) ? unawaited(watchChannel(context, channel)) : openChannel(context, channel.id!);
 
-/// Shows what is on now, and tells about what comes later.
-void selectProgramme(BuildContext context, Programme programme) =>
-    _isOnFor(context, programme) ? unawaited(watchProgramme(context, programme)) : openProgramme(context, programme.id);
+/// Shows what is on now, and tells about what comes later. A finger is asked first, see [showProgrammeSheet].
+void selectProgramme(BuildContext context, Programme programme) {
+  if (_isByFinger(context)) {
+    unawaited(showProgrammeSheet(context, programme));
+  } else if (_isOnFor(context, programme)) {
+    unawaited(watchProgramme(context, programme));
+  } else {
+    openProgramme(context, programme.id);
+  }
+}
+
+bool _isByFinger(BuildContext context) => Hands.of(context)?.hasFinger ?? false;
 
 /// Opens a channel, a programme or a recording in the making. Returns whether [item] is one of those.
 bool openBroadcast(BuildContext context, BaseItemDto item) {
@@ -118,7 +130,14 @@ Future<void> watchFromStart(BuildContext context, Programme programme) {
 }
 
 /// What can be done with a programme, wherever it is shown. A page about it leaves out the way to itself.
-List<ItemAction> programmeActions(BuildContext context, Programme programme, {bool isOwnPage = false}) {
+///
+/// The first one is what most people want with it as long as it [hasMainAction]. A recording is there [recordedSince].
+List<ItemAction> programmeActions(
+  BuildContext context,
+  Programme programme, {
+  bool isOwnPage = false,
+  DateTime? recordedSince,
+}) {
   final isOn = _isOnFor(context, programme);
   final isRecording = programme.isRecordingAt(SessionScope.of(context).liveTv.now());
   return [
@@ -132,6 +151,7 @@ List<ItemAction> programmeActions(BuildContext context, Programme programme, {bo
       ItemAction(
         label: t('watch_from_start'),
         icon: AppIcons.replay,
+        detail: recordedSince == null ? null : t('recorded_since', {'time': formatTime(recordedSince.toLocal())}),
         onSelect: () => watchFromStart(context, programme),
       ),
     ...recordingItemActions(context, programme),
@@ -144,6 +164,13 @@ List<ItemAction> programmeActions(BuildContext context, Programme programme, {bo
         onSelect: () => openChannel(context, programme.channelId),
       ),
   ];
+}
+
+/// Whether it can be watched, or else recorded and is not yet.
+bool hasMainAction(BuildContext context, Programme programme) {
+  final liveTv = SessionScope.of(context).liveTv;
+  final recording = recordingActions(programme, now: liveTv.now(), canRecord: liveTv.canRecord);
+  return _isOnFor(context, programme) || recording.firstOrNull == RecordingAction.record;
 }
 
 /// What can be done about the recording of a programme. Nothing, for those who may not.
@@ -234,8 +261,9 @@ List<ItemAction> channelActions(BuildContext context, BaseItemDto channel, {bool
   ];
 }
 
-Future<void> showProgrammeMenu(BuildContext context, Programme programme) =>
-    showActionMenu(context, title: programme.name, actions: programmeActions(context, programme));
+Future<void> showProgrammeMenu(BuildContext context, Programme programme) => _isByFinger(context)
+    ? showProgrammeSheet(context, programme)
+    : showActionMenu(context, title: programme.name, actions: programmeActions(context, programme));
 
 /// For something on TV that is shown among other things. Returns whether [item] is that.
 bool showBroadcastMenu(BuildContext context, BaseItemDto item) {

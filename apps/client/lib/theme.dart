@@ -17,6 +17,9 @@ abstract final class Palette {
   static const marked = Color(0x596FE0CF);
   static const recording = Color(0xFFE5484D);
 
+  /// The same for words, which are thin.
+  static const recordingText = Color(0xFFFF7A7E);
+
   /// Dark pixels rest on many TVs.
   static const black = Color(0xFF000000);
 

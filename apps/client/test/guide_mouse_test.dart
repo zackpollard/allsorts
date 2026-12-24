@@ -5,6 +5,7 @@ import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
 import 'package:client/screens/live_tv/guide_view.dart';
 import 'package:client/screens/live_tv/programme_band.dart';
+import 'package:client/screens/live_tv/programme_sheet.dart';
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -169,8 +170,7 @@ void main() {
     await tester.tapAt(guide.placeOf(5, 1));
     await guide.ctx.settle();
 
-    expect(find.text(t('open_details')), findsNothing);
-    expect(find.text('Show 5-1'), findsOneWidget);
+    expect(find.descendant(of: find.byType(ProgrammeSheet), matching: find.text('Show 5-1')), findsOneWidget);
     expect(find.text(t('record')), findsOneWidget);
     await guide.ctx.finish();
   });

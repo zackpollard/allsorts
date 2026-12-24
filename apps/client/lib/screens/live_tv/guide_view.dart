@@ -32,7 +32,6 @@ import 'guide_mouse.dart';
 import 'guide_painter.dart';
 import 'guide_settings_panel.dart';
 import 'live_tv_actions.dart';
-import 'live_tv_texts.dart';
 import 'programme_band.dart';
 
 /// What is on, on every channel, for as far as the guide goes. One stop for the remote.
@@ -515,7 +514,10 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
 
     final cell = _cursor.cell;
     final programme = cell?.programme;
-    if (_cursor.place.value.isOnChannel || (programme == null && !(cell?.contains(_liveTv.now()) ?? false))) {
+    if (_cursor.place.value.isOnChannel && (Hands.of(context)?.hasFinger ?? false)) {
+      // The logo is the largest thing in its row, and nobody meets it by mistake.
+      selectChannel(context, channel);
+    } else if (_cursor.place.value.isOnChannel || (programme == null && !(cell?.contains(_liveTv.now()) ?? false))) {
       openChannel(context, channel.id!);
     } else if (programme == null) {
       selectChannel(context, channel);

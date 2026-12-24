@@ -260,7 +260,7 @@ class LiveTv {
   Future<List<BaseItemDto>> getRunningRecordings() async {
     final listed = await _client.liveTv.getRecordings(
       isInProgress: true,
-      fields: const [ItemFields.channelInfo, ItemFields.overview],
+      fields: const [ItemFields.channelInfo, ItemFields.overview, ItemFields.dateCreated],
       enableImageTypes: _cardImages,
       imageTypeLimit: 1,
       enableTotalRecordCount: false,

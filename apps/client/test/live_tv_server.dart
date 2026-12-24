@@ -148,7 +148,7 @@ class LiveTvServer {
             },
           ],
         },
-        for (var hour = 0; hour < 5; hour++) 'GET $guidePath/$i-$hour': newShow(i, hour),
+        for (var hour = 0; hour < 5; hour++) 'GET $guidePath/$i-$hour': (ApiRequest _) => newShow(i, hour),
       },
       'POST /LiveStreams/Close': 204,
       'DELETE /Videos/ActiveEncodings': 204,
