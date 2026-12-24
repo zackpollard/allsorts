@@ -268,6 +268,26 @@ void main() {
     });
   });
 
+  test('a title that is wanted with two sounds keeps both, whatever is compared meanwhile', () async {
+    home.addSeries(episodes: 1);
+    home.items['s1e1']!['MediaSources'] = [wmvOf('s1e1', 90000)];
+    home.addFile('/Items/s1e1/File', 90000);
+    home.source.breakAt = (piece: 3, after: 900);
+    await ctx.take('season1', kind: DownloadKind.whole);
+    final offer = await look('s1e1');
+    await ctx.run(() => ctx.of().add(offer, audioIndex: 2));
+    Iterable<int?> sounds() =>
+        ctx.of().wishes.map((wish) => TitleCopy.of(wish.titles.single.mediaSources.single)?.audioIndex);
+    expect(sounds(), [1, 2]);
+
+    home.source.breakAt = null;
+    await ctx.run(ctx.downloads.refresh);
+    await ctx.time.pass(fetchFirstPause);
+    await pumpEventQueue(times: 600);
+    expect(sounds(), [1, 2]);
+    expectCopies(2);
+  });
+
   group('when the server has changed', () {
     setUp(() async {
       home.source.breakAt = (piece: 3, after: 900);

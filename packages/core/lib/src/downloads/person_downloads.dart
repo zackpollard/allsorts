@@ -513,17 +513,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       for (final MapEntry(key: id, value: note) in before.entries)
         if (note.isTold && found.containsKey(id)) id: note,
     });
-    final missing = {
-      for (final MapEntry(key: id, value: title) in titles.entries)
-        if (!_isHere(title) && found.containsKey(id)) id,
-    };
-    await _renewFiles(missing);
+    // One title may be to come twice, with the sound of another track each.
+    Iterable<BaseItemDto> listMissing() =>
+        wishes.expand((wish) => wish.titles).where((title) => found.containsKey(title.id) && !_isHere(title));
+    await _renewFiles([...listMissing()]);
     // The server still knows them, so their files may be there again.
     await _downloads.retry(
-      names: {
-        for (final title in _known.titles.values)
-          if (missing.contains(title.id) && reportOf(title).problem == FetchProblem.gone) _nameOf(title),
-      },
+      names: {...listMissing().where((title) => reportOf(title).problem == FetchProblem.gone).map(_nameOf)},
     );
   }
 
@@ -572,27 +568,26 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     return hidden;
   }
 
-  /// The server may have other files by now for what is still to come.
-  Future<void> _renewFiles(Set<String> ids) async {
-    if (ids.isEmpty) {
+  /// The server may have other files by now for [titles] that are still to come.
+  Future<void> _renewFiles(List<BaseItemDto> titles) async {
+    if (titles.isEmpty) {
       return;
     }
 
-    final found = {for (final item in await _newFinder().getFacts(ids)) item.id!: item};
+    final found = {
+      for (final item in await _newFinder().getFacts({for (final title in titles) title.id!})) item.id!: item,
+    };
     final renewed = <String, BaseItemDto>{};
-    for (final MapEntry(key: id, value: item) in found.entries) {
-      final own = _known.titles[id];
-      // Taken away meanwhile.
-      if (own == null) {
-        continue;
-      }
-
-      if (await _chooseAgain(item, own) case final BaseItemDto title) {
-        renewed[id] = title;
+    for (final own in titles) {
+      final item = found[own.id];
+      final title = item == null ? null : await _chooseAgain(item, own);
+      if (title != null) {
+        renewed[_nameOf(own)] = title;
       }
     }
     await _change((title) {
-      final item = renewed[title.id];
+      // What a title belongs to has no file.
+      final item = found.containsKey(title.id) ? renewed[_nameOf(title)] : null;
       return item == null || _isHere(title) || isSameJson(item.json, title.json) ? title : item;
     });
   }
