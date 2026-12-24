@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../app.dart';
 import '../../components/avatar.dart';
 import '../../components/dialog.dart';
 import '../../components/load_view.dart';
@@ -184,17 +183,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  Future<void> _approveDevice() async {
-    final canApprove = await _try(_own.canApproveDevices());
-    if (canApprove == null || !mounted) {
-      return;
-    }
-
-    canApprove
-        ? await Navigator.of(context).push(screenRoute<void>(const ApproveDeviceScreen()))
-        : await tell(context, title: t('approve_off'), detail: t('approve_off_detail'));
-  }
-
   Future<void> _signOut() async {
     final account = _session.account;
     if (await confirm(context, question: t('sign_out_question', {'name': account.userName}), yes: t('sign_out'))) {
@@ -217,7 +205,7 @@ class _ProfilePageState extends State<ProfilePage> {
         label: t('approve_device'),
         detail: () => t('approve_device_detail'),
         icon: AppIcons.devices,
-        onSelect: (_) => _approveDevice(),
+        onSelect: openDeviceApproval,
       ),
       SettingRow(label: t('manage_people'), icon: AppIcons.group, onSelect: (_) => managePeople(context)),
       if (hasOthers)

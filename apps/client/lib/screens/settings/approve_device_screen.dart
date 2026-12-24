@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/digit_input.dart';
@@ -16,6 +17,26 @@ import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+
+/// Goes to where another device is signed in, or says why that is not possible.
+Future<void> openDeviceApproval(BuildContext context) async {
+  final Session(:own) = SessionScope.of(context);
+  final Services(:logger) = ServicesScope.of(context);
+  final bool canApprove;
+  try {
+    canApprove = await holdWhile(context, own.canApproveDevices());
+  } on Exception catch (error, stack) {
+    logger.error('Could not ask whether devices can be signed in', error, stack);
+    return context.mounted ? tell(context, title: describeError(error)) : null;
+  }
+  if (!context.mounted) {
+    return;
+  }
+
+  canApprove
+      ? await Navigator.of(context).push(screenRoute<void>(const ApproveDeviceScreen()))
+      : await tell(context, title: t('approve_off'), detail: t('approve_off_detail'));
+}
 
 /// Signs in another device by the code it shows, so that nobody has to type a password there.
 class ApproveDeviceScreen extends StatefulWidget {
