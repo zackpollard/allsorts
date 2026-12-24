@@ -34,7 +34,7 @@ class TizenVideoPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     _pictureSize.value = null;
     mark(Moment.answered);
     try {

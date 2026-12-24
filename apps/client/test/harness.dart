@@ -170,7 +170,7 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     if (isMissing) {
       throw const PlayerMissing();
     }

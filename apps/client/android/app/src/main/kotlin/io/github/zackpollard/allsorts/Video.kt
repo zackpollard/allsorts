@@ -76,6 +76,7 @@ class Wish(
     val agent: String,
     val isGrowing: Boolean,
     val hasPicture: Boolean,
+    val hasSound: Boolean,
     val frameRate: Double?,
 )
 
@@ -384,11 +385,13 @@ class Video(
     }
 
     private fun findLoss(tracks: Tracks) = findLoss(
-        picture = Part(tracks.containsType(C.TRACK_TYPE_VIDEO), tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)),
-        sound = Part(tracks.containsType(C.TRACK_TYPE_AUDIO), tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)),
-        isPictureExpected = wish.hasPicture,
+        picture = tracks.findPart(C.TRACK_TYPE_VIDEO, isExpected = wish.hasPicture),
+        sound = tracks.findPart(C.TRACK_TYPE_AUDIO, isExpected = wish.hasSound),
         isKnownToReceiver = sounds.any { receiver.knows(it.getTrackFormat(0)) },
     )
+
+    private fun Tracks.findPart(type: @C.TrackType Int, isExpected: Boolean) =
+        Part(isExpected, isThere = containsType(type), isPlaying = isTypeSelected(type))
 
     /** Some decoders take a video, and then neither show it nor complain. */
     private fun checkPicture() {

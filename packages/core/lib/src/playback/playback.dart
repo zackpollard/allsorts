@@ -1545,7 +1545,7 @@ class Playback {
     final relay = _relay;
     final picture = _expectPicture(plan.source);
     if (relay == null || !state.value.isGrowing) {
-      return _player.open(plan.uri, picture: picture);
+      return _player.open(plan.uri, picture: picture, hasSound: _hasSound(plan));
     }
 
     return GrowingSession(
@@ -1559,6 +1559,10 @@ class Playback {
       now: _now,
     );
   }
+
+  /// Only of the file itself is it known what is in there.
+  bool _hasSound(PlaybackPlan plan) =>
+      plan.method == PlayMethod.directPlay && plan.source.audioStreams.any((stream) => !(stream.isExternal ?? false));
 
   ExpectedPicture? _expectPicture(MediaSourceInfo source) {
     final video = source.videoStream;

@@ -65,7 +65,7 @@ class MpvPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     try {
       // Where there is nothing to draw on when a file is loaded, mpv plays its sound only.
       await (_attaching ??= _attach());

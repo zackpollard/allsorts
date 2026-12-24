@@ -25,11 +25,12 @@ Future<void> main() async {
     setUp(() async => server = await VideoServer.start(videos));
     tearDown(() => server.close());
 
-    Future<PlayerSession> open(String name, {bool isGrowing = false}) async {
+    Future<PlayerSession> open(String name, {bool isGrowing = false, bool hasSound = false}) async {
       final session = await sut.open(
         server.find(name),
         isGrowing: isGrowing,
         picture: (aspectRatio: null, frameRate: null),
+        hasSound: hasSound,
       );
       addTearDown(session.close);
       await session.prepare();
@@ -41,6 +42,14 @@ Future<void> main() async {
     test('refuses a film whose sound it cannot decode, rather than play it silently', () async {
       await expectLater(open('unheard.mkv'), isRefused());
     });
+
+    for (final name in ['left-out.avi', 'left-out.mov']) {
+      test('refuses a film like $name when it finds no sound where the server has', () async {
+        await open(name);
+
+        await expectLater(open(name, hasSound: true), isRefused());
+      });
+    }
 
     test('refuses the files of discs, so that the server repackages them', () async {
       await expectLater(open('disc.m2ts'), isRefused());

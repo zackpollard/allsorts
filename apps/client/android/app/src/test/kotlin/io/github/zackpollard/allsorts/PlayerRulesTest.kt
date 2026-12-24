@@ -9,31 +9,39 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerRulesTest {
-    private val none = Part(isThere = false, isPlaying = false)
-    private val plays = Part(isThere = true, isPlaying = true)
-    private val silent = Part(isThere = true, isPlaying = false)
+    private val none = Part(isExpected = false, isThere = false, isPlaying = false)
+    private val lost = none.copy(isExpected = true)
+    private val plays = Part(isExpected = true, isThere = true, isPlaying = true)
+    private val unknown = plays.copy(isPlaying = false)
 
-    private fun lossOf(picture: Part, sound: Part, isPictureExpected: Boolean = true, isKnownToReceiver: Boolean = false) =
-        findLoss(picture, sound, isPictureExpected, isKnownToReceiver)
+    private fun lossOf(picture: Part, sound: Part, isKnownToReceiver: Boolean = false) =
+        findLoss(picture, sound, isKnownToReceiver)
 
     @Test
     fun `a film without its sound or its picture is not playing`() {
         assertNull(lossOf(plays, plays))
-        assertEquals(Loss("The sound cannot be decoded"), lossOf(plays, silent))
-        assertEquals(Loss("The picture cannot be decoded"), lossOf(silent, plays))
-        assertEquals(Loss("There is no picture"), lossOf(none, plays))
+        assertEquals(Loss("The sound cannot be decoded"), lossOf(plays, unknown))
+        assertEquals(Loss("The picture cannot be decoded"), lossOf(unknown, plays))
+    }
+
+    @Test
+    fun `what the server has found is missed when Media3 finds none`() {
+        assertEquals(Loss("There is no picture"), lossOf(lost, plays))
+        assertEquals(Loss("There is no sound"), lossOf(plays, lost))
+        assertEquals("a song", Loss("There is no sound"), lossOf(none, lost))
     }
 
     @Test
     fun `only sound can come back, with the receiver`() {
-        assertEquals(true, lossOf(plays, silent, isKnownToReceiver = true)?.mayComeBack)
-        assertEquals(false, lossOf(silent, silent, isKnownToReceiver = true)?.mayComeBack)
-        assertEquals(false, lossOf(none, silent, isKnownToReceiver = true)?.mayComeBack)
+        assertEquals(true, lossOf(plays, unknown, isKnownToReceiver = true)?.mayComeBack)
+        assertEquals(false, lossOf(unknown, unknown, isKnownToReceiver = true)?.mayComeBack)
+        assertEquals(false, lossOf(lost, unknown, isKnownToReceiver = true)?.mayComeBack)
+        assertEquals(false, lossOf(plays, lost, isKnownToReceiver = true)?.mayComeBack)
     }
 
     @Test
     fun `what was never there is not missing`() {
-        assertNull("a song", lossOf(none, plays, isPictureExpected = false))
+        assertNull("a song", lossOf(none, plays))
         assertNull("a silent film", lossOf(plays, none))
     }
 

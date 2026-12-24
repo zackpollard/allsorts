@@ -41,7 +41,12 @@ class _RefusingPlayer extends FakePlayer {
   int refusals = 1;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async =>
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+  }) async =>
       refusals-- > 0 ? throw const PlayerException('busy') : super.open(uri, isGrowing: isGrowing, picture: picture);
 }
 

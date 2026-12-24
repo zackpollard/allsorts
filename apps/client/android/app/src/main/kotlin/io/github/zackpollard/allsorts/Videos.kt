@@ -112,6 +112,7 @@ class Videos(
             agent = call.argument("agent")!!,
             isGrowing = call.argument("isGrowing")!!,
             hasPicture = call.argument("hasPicture")!!,
+            hasSound = call.argument("hasSound")!!,
             frameRate = call.argument("frameRate"),
         )
         videos.values.forEach { it.setSurface(null) }

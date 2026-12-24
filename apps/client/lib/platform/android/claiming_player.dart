@@ -21,8 +21,8 @@ class ClaimingPlayer implements VideoPlayer {
   bool _isLent = false;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
-    final session = await _player.open(uri, isGrowing: isGrowing, picture: picture);
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
+    final session = await _player.open(uri, isGrowing: isGrowing, picture: picture, hasSound: hasSound);
     final claiming = _ClaimingSession(session, this);
     _open.add(claiming);
     return claiming;

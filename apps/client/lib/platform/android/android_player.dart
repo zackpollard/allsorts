@@ -37,7 +37,7 @@ class AndroidPlayer with WidgetsBindingObserver implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     mark(Moment.answered);
     _pictureSize.value = null;
     final session = _session = AndroidPlayerSession._(
@@ -51,6 +51,7 @@ class AndroidPlayer with WidgetsBindingObserver implements VideoPlayer {
       'agent': videoAgent,
       'isGrowing': isGrowing,
       'hasPicture': picture != null,
+      'hasSound': hasSound,
       'frameRate': picture?.frameRate,
     });
     return session;

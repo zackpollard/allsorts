@@ -25,14 +25,18 @@ private val TAKEN =
 fun chooseBufferBytes(device: Long, app: Long) =
     minOf(device / DEVICE_SHARE, app / APP_SHARE).coerceIn(BUFFER_BYTES).toInt()
 
-/** Whether there is a picture or sound in the file, and whether it plays. */
-data class Part(val isThere: Boolean, val isPlaying: Boolean)
+/** The picture or the sound of a file: whether the server has found it, whether Media3 has, and whether it plays. */
+data class Part(val isExpected: Boolean, val isThere: Boolean, val isPlaying: Boolean)
 
-/** Media3 plays what it can and says nothing of the rest, such as a film without its sound. This says what is missing. */
-fun findLoss(picture: Part, sound: Part, isPictureExpected: Boolean, isKnownToReceiver: Boolean) = when {
+/**
+ * Media3 plays what it can and says nothing of the rest, such as a film without its sound. In some kinds of file it does not
+ * even find sound that it would know in others. This says what is missing.
+ */
+fun findLoss(picture: Part, sound: Part, isKnownToReceiver: Boolean) = when {
     picture.isThere && !picture.isPlaying -> Loss("The picture cannot be decoded")
-    isPictureExpected && !picture.isThere -> Loss("There is no picture")
+    picture.isExpected && !picture.isThere -> Loss("There is no picture")
     sound.isThere && !sound.isPlaying -> Loss("The sound cannot be decoded", mayComeBack = isKnownToReceiver)
+    sound.isExpected && !sound.isThere -> Loss("There is no sound")
     else -> null
 }
 

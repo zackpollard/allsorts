@@ -30,16 +30,27 @@ class _FakeAndroid {
   );
 }
 
+/// Remembers what it was told of the last video.
+class _ToldPlayer extends FakePlayer {
+  ({bool isGrowing, ExpectedPicture? picture, bool hasSound})? told;
+
+  @override
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) {
+    told = (isGrowing: isGrowing, picture: picture, hasSound: hasSound);
+    return super.open(uri);
+  }
+}
+
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   final uri = Uri.parse('http://server/video');
   late _FakeAndroid android;
-  late FakePlayer player;
+  late _ToldPlayer player;
   late ClaimingPlayer sut;
   late List<PlayerEvent> events;
   setUp(() {
     android = _FakeAndroid(messenger);
-    player = FakePlayer();
+    player = _ToldPlayer();
     sut = ClaimingPlayer(player, AndroidSound());
     events = [];
   });
@@ -203,6 +214,14 @@ void main() {
     await expectLater(session.close(), throwsA(isA<PlayerException>()));
 
     expect(android.calls.last, 'giveBack');
+  });
+
+  test('passes on what is known of the video', () async {
+    const picture = (aspectRatio: 1.5, frameRate: 24.0);
+
+    await sut.open(uri, isGrowing: true, picture: picture, hasSound: true);
+
+    expect(player.told, (isGrowing: true, picture: picture, hasSound: true));
   });
 
   test('passes on what the player says', () async {

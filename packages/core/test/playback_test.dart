@@ -167,6 +167,7 @@ class FakePlayer implements VideoPlayer {
   bool canSetSpeed = true;
   bool? isGrowing;
   ExpectedPicture? picture;
+  bool? hasSound;
   PictureShape shape = PictureShape.fit;
   ShownRange? shown;
 
@@ -181,7 +182,7 @@ class FakePlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture}) async {
+  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     if (isMissing) {
       throw const PlayerMissing('no graphics');
     }
@@ -193,6 +194,7 @@ class FakePlayer implements VideoPlayer {
 
     this.isGrowing = isGrowing;
     this.picture = picture;
+    this.hasSound = hasSound;
     final session = FakeSession(uri, this)
       ..position = startsAt
       ..canSeek = canSeek
@@ -371,6 +373,21 @@ void main() {
 
       expect(ctx.player.picture, (aspectRatio: 16 / 9, frameRate: 23.976));
     });
+
+    for (final (what, isDirect, isExternal, hasSound) in [
+      ('is in the file', true, false, true),
+      ('lies beside the file', true, true, false),
+      ('comes from the server, which may have found none after all', false, false, false),
+    ]) {
+      test('tells the player ${hasSound ? 'to miss' : 'nothing of'} sound that $what', () async {
+        final sound = {'Codec': 'mp2', 'IsExternal': isExternal};
+        final ctx = TestContext(isDirect: isDirect, firstAudio: sound, secondAudio: sound);
+
+        await ctx.sut.start(ctx.item);
+
+        expect(ctx.player.hasSound, hasSound);
+      });
+    }
 
     test('goes by what the device can play by now, and leaves alone what plays', () async {
       final ctx = TestContext();
