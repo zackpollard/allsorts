@@ -22,6 +22,9 @@ class HostControls implements MediaControls {
   Stream<ControlRequest> get requests => _requests.stream;
 
   @override
+  bool get showsQueue => false;
+
+  @override
   Future<void> show(NowPlaying? playing) {
     final before = _title;
     final title = _title = playing?.title;

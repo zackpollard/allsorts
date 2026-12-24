@@ -281,6 +281,9 @@ class FakeControls implements MediaControls {
   Stream<ControlRequest> get requests => _requests.stream;
 
   @override
+  bool showsQueue = false;
+
+  @override
   Future<void> show(NowPlaying? playing) async {
     shown = playing;
     changes++;

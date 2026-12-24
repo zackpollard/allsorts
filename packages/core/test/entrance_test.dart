@@ -141,6 +141,32 @@ void main() {
     expect(ctx.server.to('/UserFavoriteItems/s1'), hasLength(2));
   });
 
+  test('repeats the queue, then the song, then nothing', () async {
+    final ctx = _Context();
+    await ctx.sut.playTitles(['s1', 's2']);
+    RepeatMode look() => ctx.queue.state.value.repeat;
+
+    await ctx.press(const ControlPress(ControlButton.repeat));
+    expect(look(), RepeatMode.repeatAll);
+    await ctx.press(const ControlPress(ControlButton.repeat));
+    expect(look(), RepeatMode.repeatOne);
+    await ctx.press(const ControlPress(ControlButton.repeat));
+
+    expect(look(), RepeatMode.repeatNone);
+  });
+
+  test('goes to a title of the queue, and nowhere when it is gone from there', () async {
+    final ctx = _Context();
+    await ctx.sut.playTitles(['s1', 's2', 's3']);
+    final last = ctx.queue.state.value.entries.last.id;
+
+    await ctx.press(ControlEntry(last));
+    expect(ctx.playing, 's3');
+    await ctx.press(const ControlEntry('gone'));
+
+    expect(ctx.playing, 's3');
+  });
+
   test('changes nothing where nothing plays', () async {
     final ctx = _Context();
 

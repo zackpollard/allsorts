@@ -1,5 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../library/artwork.dart';
+
 /// What is on, as a device writes it down outside of this app. It is the same object for as long as nothing in it
 /// changes, so a device has to take it over only when it is another one.
 class PlayingTitle {
@@ -43,6 +47,22 @@ class PlayingTitle {
   Object get _facts => (id, isVideo, name, detail, album, picture, length);
 }
 
+/// One title of the queue, for a device that shows all of it.
+class QueuedTitle {
+  const QueuedTitle({required this.id, required this.name, this.detail, this.length, this.picture});
+
+  /// The same as [PlayingTitle.id] once it plays.
+  final String id;
+  final String name;
+
+  /// Whose it is.
+  final String? detail;
+  final Duration? length;
+
+  /// Where on the server its picture is. The device must not pass that on either.
+  final Artwork? picture;
+}
+
 enum PlayingStatus {
   playing,
 
@@ -67,7 +87,9 @@ class NowPlaying {
     this.volume = 1,
     this.isFavorite,
     this.isShuffled,
+    this.repeat,
     this.awaitsServer = false,
+    this.queue = const [],
   });
 
   final PlayingTitle title;
@@ -99,16 +121,22 @@ class NowPlaying {
   /// Null where there is nothing to mix.
   final bool? isShuffled;
 
+  /// Null where nobody repeats anything.
+  final RepeatMode? repeat;
+
   /// Whether it is [PlayingStatus.paused] only because the server is out of reach, and goes on by itself once that is
   /// back. A device that falls asleep before that would never hear of it.
   final bool awaitsServer;
+
+  /// Of music and audiobooks, where [MediaControls.showsQueue]. It is the same list for as long as nothing in it changes.
+  final List<QueuedTitle> queue;
 
   /// Whether there is nothing new in it but the place.
   bool isLike(NowPlaying other) => other._facts == _facts;
 
   Object get _facts => (
     (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume),
-    (isFavorite, isShuffled, awaitsServer),
+    (isFavorite, isShuffled, repeat, awaitsServer, queue),
   );
 }
 
@@ -130,6 +158,9 @@ enum ControlButton {
 
   /// Mixes what is still to come, or puts it back in order.
   shuffle,
+
+  /// Repeats the queue, then the song, then nothing.
+  repeat,
 }
 
 class ControlPress extends ControlRequest {
@@ -151,6 +182,13 @@ class ControlSeek extends ControlRequest {
   final Duration to;
 }
 
+/// Goes to the title of the queue with this [id].
+class ControlEntry extends ControlRequest {
+  const ControlEntry(this.id);
+
+  final String id;
+}
+
 class ControlSpeed extends ControlRequest {
   const ControlSpeed(this.speed);
 
@@ -169,6 +207,9 @@ class ControlVolume extends ControlRequest {
 abstract interface class MediaControls {
   /// What someone pressed there.
   Stream<ControlRequest> get requests;
+
+  /// Whether the queue has a place there as well, as in a car.
+  bool get showsQueue;
 
   /// Takes the place of what was shown before. Told once and again only when something changes that the device cannot
   /// know. Null when nothing plays any more, and then nothing of it may stay behind.

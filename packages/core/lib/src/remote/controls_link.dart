@@ -9,6 +9,7 @@ import '../library/artwork.dart';
 import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
+import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/queue_player.dart';
 import '../playback/viewing_settings.dart';
@@ -53,6 +54,10 @@ class ControlsLink {
   /// What the device knows, and since when.
   NowPlaying? _shown;
   late DateTime _shownAt;
+
+  /// What the device was told of the queue, and the entries that this is about.
+  List<QueuedTitle> _titles = const [];
+  List<QueueEntry> _entries = const [];
 
   Artwork? _artwork;
   Uint8List? _picture;
@@ -156,8 +161,28 @@ class ControlsLink {
       // Not [item], which nobody tells what was marked since.
       isFavorite: item.isSong ? entry.item.isFavorite : null,
       isShuffled: item.isSong ? queue.order == PlaybackOrder.shuffle : null,
+      repeat: item.isSong ? queue.repeat : null,
       awaitsServer: _player.awaitsServer.value && !_playback.isPaused.value,
+      queue: _controls.showsQueue && item.isHeard && !_player.isUnnoted.value ? _describeQueue(queue) : const [],
     );
+  }
+
+  /// Anew only for other entries, of which there can be hundreds.
+  List<QueuedTitle> _describeQueue(QueueState queue) {
+    if (!queue.hasEntries(_entries)) {
+      _entries = queue.entries;
+      _titles = [
+        for (final QueueEntry(:id, :item) in queue.entries)
+          QueuedTitle(
+            id: id,
+            name: item.name ?? '',
+            detail: _join([item.artistLine]),
+            length: item.runTimeTicks?.ticks,
+            picture: item.poster,
+          ),
+      ];
+    }
+    return _titles;
   }
 
   PlayingStatus _findStatus({required bool isOpen}) {
@@ -233,9 +258,11 @@ class ControlsLink {
       ControlPress(button: ControlButton.previous) => shown.hasPrevious,
       ControlPress(button: ControlButton.favorite) => shown.isFavorite != null,
       ControlPress(button: ControlButton.shuffle) => shown.isShuffled != null,
+      ControlPress(button: ControlButton.repeat) => shown.repeat != null,
       ControlPress() => true,
       ControlSkip() || ControlSeek() => shown.canSeek,
       ControlSpeed() => shown.speeds.length > 1,
+      ControlEntry(:final id) => shown.queue.any((title) => title.id == id),
       ControlVolume() => true,
     };
     if (isOffered) {

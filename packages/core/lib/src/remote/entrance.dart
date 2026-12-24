@@ -93,17 +93,22 @@ class Entrance {
           ControlButton.previous => _player.previous(),
           ControlButton.favorite => _music.toggleFavorite(),
           ControlButton.shuffle => _toggleShuffle(),
+          ControlButton.repeat => _changeRepeat(),
         };
       case ControlSkip(:final by):
         await _player.seekBy(by);
       case ControlSeek(:final to):
         await _player.seekTo(to);
+      case ControlEntry(:final id):
+        await _player.goTo(_player.queue.state.value.entries.where((entry) => entry.id == id).firstOrNull);
       case ControlSpeed(:final speed):
         await _player.setSpeed(speed);
       case ControlVolume(:final volume):
         _player.setLevel((volume * PlaybackVolume.highest).round());
     }
   }
+
+  Future<void> _changeRepeat() async => _player.queue.setRepeat(_player.queue.state.value.repeat.after);
 
   Future<void> _toggleShuffle() async => _player.queue.setOrder(
     _player.queue.state.value.order == PlaybackOrder.shuffle ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle,

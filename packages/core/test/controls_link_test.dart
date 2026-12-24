@@ -27,6 +27,9 @@ class FakeControls implements MediaControls {
   Stream<ControlRequest> get requests => _requests.stream;
 
   @override
+  bool showsQueue = false;
+
+  @override
   Future<void> show(NowPlaying? playing) async => log.add(playing);
 }
 
@@ -512,6 +515,26 @@ void main() {
       }
     });
 
+    test('to repeat songs, and says how', () async {
+      final ctx = given([newSong(1), newSong(2)]);
+      await ctx.play();
+      expect(ctx.shown.repeat, RepeatMode.repeatNone);
+
+      await ctx.press(const ControlPress(ControlButton.repeat));
+
+      expect(ctx.shown.repeat, RepeatMode.repeatAll);
+    });
+
+    test('nobody to repeat a film', () async {
+      final ctx = given([video('Movie', const {})]);
+      await ctx.play();
+
+      await ctx.press(const ControlPress(ControlButton.repeat));
+
+      expect(ctx.shown.repeat, isNull);
+      expect(ctx.queue.state.value.repeat, RepeatMode.repeatNone);
+    });
+
     test('another speed for videos and audiobooks, but not for songs', () async {
       for (final (type, isOffered) in [('Movie', true), ('AudioBook', true), ('Audio', false)]) {
         final ctx = given([
@@ -540,6 +563,56 @@ void main() {
 
       expect(ctx.shown.speeds, hasLength(4));
     });
+  });
+
+  group('the queue', () {
+    const album = {
+      'AlbumId': 'al1',
+      'AlbumPrimaryImageTag': 'cover',
+      'Artists': ['Ada'],
+    };
+
+    test('is there where the device shows it, and any title in it can be chosen', () async {
+      final ctx = given([newSong(1, extra: album), newSong(2, extra: album), newSong(3)])..controls.showsQueue = true;
+      await ctx.play();
+
+      final [first, second, third] = ctx.shown.queue;
+      expect(first.id, ctx.shown.title.id);
+      expect((second.name, second.detail, second.length), ('Song 2', 'Ada', const Duration(minutes: 3)));
+      expect((second.picture!.itemId, second.picture!.tag), ('al1', 'cover'));
+      expect((third.detail, third.picture), (null, null));
+      await ctx.press(ControlEntry(third.id));
+
+      expect((ctx.playing, ctx.shown.title.id), ('s3', third.id));
+    });
+
+    test('is the same list from song to song, and another one for other titles', () async {
+      final ctx = given([newSong(1), newSong(2)])..controls.showsQueue = true;
+      await ctx.play();
+      final queue = ctx.shown.queue;
+
+      await ctx.press(const ControlPress(ControlButton.next));
+      expect(ctx.shown.queue, same(queue));
+      ctx.queue.addNext(ctx.songs);
+      await pumpEventQueue();
+
+      expect(ctx.shown.queue, hasLength(4));
+    });
+
+    for (final (what, item, isUnnoted, showsQueue) in [
+      ('where the device has no place for it', newSong(1), false, false),
+      ('of videos', video('Movie', const {}), false, true),
+      ('when someone listens without a note', newSong(1), true, true),
+    ]) {
+      test('is not there $what', () async {
+        final ctx = given([item])..controls.showsQueue = showsQueue;
+        ctx.player.isUnnoted.value = isUnnoted;
+
+        await ctx.play();
+
+        expect(ctx.shown.queue, isEmpty);
+      });
+    }
   });
 
   group('what is pressed', () {
