@@ -109,8 +109,8 @@ class PlayerControls extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        if (item.episodeCode != null)
-          Text(detail!, style: TextStyles.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (item.episodeCode case final String code)
+          Text(detail ?? code, style: TextStyles.body, maxLines: 1, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 8),
       ],
     );

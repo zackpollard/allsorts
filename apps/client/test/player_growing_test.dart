@@ -34,6 +34,8 @@ void main() {
       'Name': 'The Evening Show',
       'Type': type.value,
       'MediaType': 'Video',
+      'ParentIndexNumber': 2,
+      'IndexNumber': 4,
       'StartDate': start.toIso8601String(),
       'EndDate': start.add(const Duration(minutes: 30)).toIso8601String(),
       'MediaSources': [
@@ -56,6 +58,14 @@ void main() {
     expect(ctx.session.player.playback.position.value, greaterThan(const Duration(seconds: 90)));
     expect(find.text('Live'), findsOneWidget);
     expect(find.text('Go to live'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a running recording says which episode it is', (tester) async {
+    final ctx = await play(tester, BaseItemKind.recording, relay: FakeRelay());
+
+    expect(find.text('The Evening Show'), findsOneWidget);
+    expect(find.text('S2 E4'), findsOneWidget);
     await ctx.finish();
   });
 
