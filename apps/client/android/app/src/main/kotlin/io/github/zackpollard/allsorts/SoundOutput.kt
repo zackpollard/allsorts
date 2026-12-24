@@ -1,6 +1,7 @@
 package io.github.zackpollard.allsorts
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -18,6 +19,27 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
+/**
+ * These say that they pass DTS-HD on, and then nothing is to be heard, which no app can notice. So far it is the Fire TV Stick
+ * 4K Max of 2023: https://github.com/NuvioMedia/NuvioTV/issues/2786
+ */
+private val SILENT_WITH_DTS_HD = setOf("AFTKRT")
+
+/** The most that plain DTS has. */
+private const val DTS_CHANNELS = 6
+
+/** As what sound is passed on. Plain DTS is inside of DTS-HD, and whoever decodes it leaves the rest alone. */
+@OptIn(UnstableApi::class)
+fun findPassedOn(format: Format, model: String): Format =
+    if (format.sampleMimeType == MimeTypes.AUDIO_DTS_HD && model in SILENT_WITH_DTS_HD) {
+        format.buildUpon()
+            .setSampleMimeType(MimeTypes.AUDIO_DTS)
+            .setChannelCount(minOf(format.channelCount, DTS_CHANNELS))
+            .build()
+    } else {
+        format
+    }
+
 /** Where the sound goes: as it is to whatever takes it, such as a receiver, and else decoded. */
 @OptIn(UnstableApi::class)
 class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
@@ -31,8 +53,23 @@ class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
         if (isAlwaysDecoded && format.sampleMimeType != MimeTypes.AUDIO_RAW) {
             AudioSink.SINK_FORMAT_UNSUPPORTED
         } else {
-            sink.getFormatSupport(format)
+            sink.getFormatSupport(findPassedOn(format, Build.MODEL))
         }
+
+    override fun configure(config: AudioSink.AudioSinkConfig) {
+        val format = findPassedOn(config.format, Build.MODEL)
+        if (format == config.format) {
+            return sink.configure(config)
+        }
+
+        sink.configure(
+            AudioSink.AudioSinkConfig.Builder(format)
+                .setOutputChannelMapping(config.outputChannelMapping)
+                .setTimeline(config.timeline)
+                .setMediaPeriodId(config.mediaPeriodId)
+                .build(),
+        )
+    }
 }
 
 /** What turns a video into pictures and sound. */

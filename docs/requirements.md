@@ -1026,7 +1026,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### ATV-6: what the device can play
 
-- The app asks the device what it can play, and so do its settings ("What this TV can play"). There is no list of devices.
+- The app asks the device what it can play, and so do its settings ("What this TV can play"). There is no list of devices, apart from those with a fault that no app can notice: so far one stick, which is silent when it passes DTS-HD on.
 - Sound goes to a soundbar or receiver as it is, for everything that this one takes. When it is switched on or off, that counts for the next film, and the one that plays goes on.
 - A receiver that is away for a moment, as when the screen changes its rate, changes nothing: the film begins with its own sound once it is back.
 - What the device decodes too slowly, and every kind of HDR that its screen does not show, is converted by the server.
