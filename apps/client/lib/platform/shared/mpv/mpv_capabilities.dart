@@ -99,6 +99,9 @@ const _soundFiles = {
 const _segmentVideo = ['h264', 'hevc'];
 const _segmentSound = ['aac', 'ac3', 'eac3', 'mp3'];
 
+/// Of the mpv that comes with the app, without asking it: it was built with all that is in these lists.
+final ownAbilities = (codecs: {..._video.keys, ..._sound}, files: {..._files.keys, ..._soundFiles.keys});
+
 /// Everything this build of mpv decodes. How large and how fast a video may be is up to the computer, which nobody can
 /// ask. mpv leaves out pictures where it is too slow. [hdr] is what the screen shows.
 PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeType> hdr = const []}) {

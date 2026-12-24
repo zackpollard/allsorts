@@ -13,6 +13,7 @@ import 'package:client/platform/windows/windows_clock.dart';
 import 'package:client/platform/windows/windows_platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'pretend_computer.dart';
@@ -150,6 +151,20 @@ void main() {
     expect(sut.deviceName, isNotEmpty);
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
   });
+
+  for (final (isInHdr, hdr) in [
+    (false, <VideoRangeType>[]),
+    (true, [VideoRangeType.hdr10, VideoRangeType.hlg]),
+  ]) {
+    test('has ${isInHdr ? 'HDR where the display gets it' : 'no HDR where it is switched off'}', () async {
+      PretendComputer(answers: {'isInHdr': isInHdr});
+
+      final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+      expect(sut.capabilities.hdr, hdr);
+      expect(sut.capabilities.video, isNotEmpty, reason: 'nobody waits for mpv to know that');
+    });
+  }
 
   test('closes its window to end the app', () async {
     final computer = PretendComputer(answers: const {'isInHdr': false});

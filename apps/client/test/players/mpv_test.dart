@@ -215,6 +215,11 @@ void main() {
       final mpv = await open();
       final sut = mpvCapabilities(mpv.abilities);
 
+      final untold = mpvCapabilities(ownAbilities);
+      expect(sut.video.map((video) => video.codec), untold.video.map((video) => video.codec));
+      expect(sut.audioCodecs, untold.audioCodecs);
+      expect(sut.containers, untold.containers);
+      expect(sut.audioContainers, untold.audioContainers);
       expect(sut.video.map((video) => video.codec), containsAll(['h264', 'hevc', 'av1', 'vp9', 'mpeg2video', 'vc1']));
       expect(sut.audioCodecs, containsAll(['aac', 'ac3', 'eac3', 'dts', 'truehd', 'flac', 'opus', 'mp3']));
       final asked = {...sut.video.map((video) => video.codec), ...sut.audioCodecs};
