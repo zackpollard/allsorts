@@ -10,17 +10,17 @@ import '../constants.dart';
 class UnderTop extends StatefulWidget {
   const UnderTop({
     super.key,
-    required this.top,
-    required this.height,
-    required this.onChange,
+    this.top = 0,
+    this.height = double.infinity,
+    this.onChange,
     this.onScroll,
     required this.child,
   });
 
-  /// Where that begins, from the top of [child], and how high it is.
+  /// Where that begins, from the top of [child], and how high it is. Any list on the page counts otherwise.
   final double top;
   final double height;
-  final ValueChanged<bool> onChange;
+  final ValueChanged<bool>? onChange;
 
   /// Told how far such a list has scrolled, each time that it does.
   final ValueChanged<double>? onScroll;
@@ -76,7 +76,7 @@ class UnderTopState extends State<UnderTop> {
     final wasUnder = _under != null;
     _under = list;
     if (wasUnder != (list != null)) {
-      widget.onChange(list != null);
+      widget.onChange?.call(list != null);
     }
   }
 

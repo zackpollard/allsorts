@@ -153,6 +153,17 @@ class _TabbedViewState extends State<TabbedView> {
   );
 }
 
+/// A page that has what one of the first screen has, under its [title].
+class UnderTitle extends StatelessWidget {
+  const UnderTitle(this.title, {super.key, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [child, TitleAbove(title)]);
+}
+
 /// The name of a page that has what one of the first screen has: it stands where the places are there.
 class TitleAbove extends StatelessWidget {
   const TitleAbove(this.title, {super.key});
@@ -165,7 +176,7 @@ class TitleAbove extends StatelessWidget {
     final room = Room.of(context);
     return PositionedDirectional(
       top: room.isAmple ? 32 : 14,
-      start: margins.start + (room.hasLine ? BackArrow.sizeIn(context) : 0),
+      start: margins.start + (room.hasLine && ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0),
       end: margins.end,
       child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
     );

@@ -134,7 +134,7 @@ List<String?> shownSongs(WidgetTester tester) => [for (final row in songRows(tes
 extension MusicSteps on TestContext {
   /// Opens the music library on one of its tabs, counted from Suggestions.
   Future<void> openLibrary({int tab = 0}) async {
-    await press([up, right, select]);
+    await openPlace('Music');
     if (tab > 0) {
       await press([up]);
       await press([for (var i = 0; i < tab; i++) right, down]);

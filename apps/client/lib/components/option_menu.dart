@@ -319,7 +319,7 @@ class OptionRow extends StatelessWidget {
 
   static const iconSize = 24.0;
   static const _margin = EdgeInsets.symmetric(vertical: 2);
-  static const _inset = 16.0;
+  static const inset = 16.0;
   static const _gap = 14.0;
 
   /// Above and below texts that go on in more lines.
@@ -345,7 +345,7 @@ class OptionRow extends StatelessWidget {
     required bool isSelected,
   }) {
     final hasPicture = option.picture != null || option.icon != null;
-    final room = width - 2 * _inset - (hasPicture ? iconWidth + _gap : 0) - (isSelected ? _gap + iconSize : 0);
+    final room = width - 2 * inset - (hasPicture ? iconWidth + _gap : 0) - (isSelected ? _gap + iconSize : 0);
     double height(String text, TextStyle style) =>
         measureText(text, style, context, (text) => text.height, width: max(0, room));
     return height(option.label, TextStyles.label) +
@@ -362,7 +362,7 @@ class OptionRow extends StatelessWidget {
       selected: isSelected,
       child: Container(
         margin: _margin,
-        padding: const EdgeInsets.symmetric(horizontal: _inset),
+        padding: const EdgeInsets.symmetric(horizontal: inset),
         decoration: BoxDecoration(
           color: isFocused ? Palette.focus : Palette.clear,
           borderRadius: BorderRadius.circular(Sizes.radius),

@@ -28,7 +28,7 @@ void main() {
       'GET /Items': (ApiRequest request) => newPage([for (var i = 0; i < count(); i++) newFilm(i)]),
     });
     await ctx.start(phone: phone, window: window);
-    await ctx.press([up, right, select]);
+    await ctx.openPlace('Films');
     return ctx;
   }
 

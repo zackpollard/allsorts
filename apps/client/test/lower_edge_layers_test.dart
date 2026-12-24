@@ -341,8 +341,10 @@ void main() {
 
       expect(boxOf(tester).bottom, 746 - 12);
       navigator.pop();
+      layers.hasPlaces.value = false;
       await ctx.settle();
-      expect(boxOf(tester).bottom, 844 - 34 - 12);
+      // The first page has places of its own.
+      expect(boxOf(tester).bottom, 746 - 12);
       await ctx.finish();
     });
 

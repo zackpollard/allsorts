@@ -58,6 +58,8 @@ abstract final class AppIcons {
   static const group = IconData(0xe2eb, fontFamily: _family);
   static const cast = IconData(0xe144, fontFamily: _family);
   static const language = IconData(0xe366, fontFamily: _family);
+  static const libraries = IconData(0xe6a5, fontFamily: _family);
+  static const chevron = IconData(0xe15f, fontFamily: _family, matchTextDirection: true);
   static const home = IconData(0xe318, fontFamily: _family);
   static const collection = IconData(0xe17b, fontFamily: _family);
   static const trailer = IconData(0xe655, fontFamily: _family);

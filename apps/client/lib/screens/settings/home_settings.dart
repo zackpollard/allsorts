@@ -13,6 +13,8 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../home_shell.dart';
+import '../libraries_view.dart';
 import 'libraries_page.dart';
 import 'settings_page.dart';
 
@@ -25,7 +27,8 @@ class HomeSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Session(:profile, :preferences) = SessionScope.of(context);
+    final Session(:home, :profile, :preferences) = SessionScope.of(context);
+    final views = home.keptViews ?? const [];
     return SettingsPage(
       title: t('home'),
       rows: [
@@ -40,6 +43,14 @@ class HomeSettings extends StatelessWidget {
           icon: AppIcons.folder,
           onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const LibrariesPage())),
         ),
+        if (HomeShell.hasBar(context) && views.isNotEmpty)
+          SettingRow(
+            label: t('bar_library'),
+            icon: AppIcons.libraries,
+            setting: preferences.thirdPlace,
+            detail: () => home.thirdPlaceIn(views)?.name ?? '',
+            onSelect: (context) => unawaited(chooseThirdPlace(context, views)),
+          ),
         SettingRow.choice(
           preferences.nextUpDays,
           label: t('next_up_days'),

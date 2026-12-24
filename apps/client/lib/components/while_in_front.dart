@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 /// Does something from time to time, but not behind another page: what is there, such as a video, needs the line more.
+/// Nor on a page that is only kept beside the open one, where nothing moves either.
 ///
 /// Whoever asks which page is in front is built again each time that changes. Here that ends at [child].
 class WhileInFront extends StatefulWidget {
@@ -29,7 +30,7 @@ class _WhileInFrontState extends State<WhileInFront> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _isInFront = ModalRoute.isCurrentOf(context) ?? true;
+    _isInFront = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
   }
 
   @override

@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:client/app.dart';
-import 'package:client/components/button_row.dart';
 import 'package:client/components/edges.dart';
+import 'package:client/components/places_bar.dart';
 import 'package:client/components/playing_strip.dart';
 import 'package:client/components/spinner.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/i18n.dart';
-import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/music/music_sign.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
-import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/screens/search_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -101,14 +101,13 @@ void main() {
     testWidgets('leaves the places their room on $phone with texts of ${(100 * textScale).round()} %', (tester) async {
       final ctx = await listen(tester, phone: phone, textScale: textScale);
 
-      expect(tester.getRect(find.byType(ButtonRow).first).width, greaterThan(phone.width * 0.8));
-      for (final icon in [AppIcons.search, AppIcons.settings]) {
-        await tester.ensureVisible(find.byIcon(icon));
-        await ctx.settle();
-        await tap(ctx, find.byIcon(icon));
+      final bar = find.byType(PlacesBar);
+      expect(tester.getRect(strip).bottom, lessThanOrEqualTo(tester.getRect(bar).top));
+      expect(tester.getRect(bar).width, phone.width);
+      for (final (name, page) in [('Search', SearchView), ('Libraries', LibrariesView)]) {
+        await tap(ctx, find.descendant(of: bar, matching: find.text(name)));
+        expect(find.byType(page), findsOneWidget);
       }
-
-      expect(find.byType(SettingsView), findsOneWidget);
       await ctx.finish();
     });
   }

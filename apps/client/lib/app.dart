@@ -199,7 +199,8 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
             if (devBridgeUrl.isNotEmpty) PageObserver(),
             if (_services.hands case final Hands hands) HandsOnPages(hands),
           ],
-          onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false),
+          // What the first page has at its lower edge, it puts there itself.
+          onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasStrip: false),
         ),
       ),
     ),
@@ -208,7 +209,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
 /// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that
 /// fill the screen with something else. The person is left out where they are elsewhere on the screen, or where someone is
-/// busy typing.
+/// busy typing, and the strip with the music by a page that has its own.
 ///
 /// Where it comes from is [way]. Without one, what fills the screen stays where it is. It has the way back at its corner,
 /// unless it says itself when that [hasArrow].
@@ -216,17 +217,14 @@ Route<T> screenRoute<T>(
   Widget screen, {
   bool hasCorner = true,
   bool hasPerson = true,
+  bool hasStrip = true,
   bool hasArrow = true,
   PageWay? way,
-}) => PageChange(
-  way: way ?? (hasCorner ? PageWay.side : PageWay.none),
-  page: hasCorner
-      ? WithinEdges.below(
-          child: WithMusicStrip(
-            child: WithWayBack(
-              child: ScreenCorner(hasPerson: hasPerson, child: screen),
-            ),
-          ),
-        )
-      : (hasArrow ? WithWayBack(isPassing: true, child: screen) : screen),
-);
+}) {
+  final page = hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen;
+  final withArrow = hasArrow ? WithWayBack(isPassing: !hasCorner, child: page) : page;
+  return PageChange(
+    way: way ?? (hasCorner ? PageWay.side : PageWay.none),
+    page: hasCorner ? WithinEdges.below(child: hasStrip ? WithMusicStrip(child: withArrow) : withArrow) : withArrow,
+  );
+}

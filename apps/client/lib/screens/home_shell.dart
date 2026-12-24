@@ -8,8 +8,11 @@ import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/highlight.dart';
+import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
+import '../components/places_bar.dart';
+import '../components/pull_to_load.dart';
 import '../components/quiet_panel.dart';
 import '../components/room.dart';
 import '../components/tabbed_view.dart';
@@ -27,6 +30,8 @@ import 'exit_dialog.dart';
 import 'find_server.dart';
 import 'favorites_view.dart';
 import 'home_view.dart';
+import 'libraries_view.dart';
+import 'music/music_strip.dart';
 import 'new_version/new_version_host.dart';
 import 'open_item.dart';
 import 'people_screen.dart';
@@ -38,9 +43,13 @@ import 'search_view.dart';
 import 'settings/settings_view.dart';
 import 'unnoted.dart';
 
-/// The first screen after signing in: navigation above, the chosen part below.
+/// The first screen after signing in, with all places of the app: in a line above the open one, or in a bar at the edge of
+/// a small screen.
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
+
+  /// Whether the places are in a bar. That has only some of them, and the way to the others.
+  static bool hasBar(BuildContext context) => ServicesScope.of(context).platform.isNear && Room.of(context).isTight;
 
   @override
   Widget build(BuildContext context) => ColoredBox(
@@ -51,30 +60,32 @@ class HomeShell extends StatelessWidget {
       isPulled: false,
       placeholder: switch (SessionScope.of(context).home.keptViews) {
         final List<BaseItemDto> views => _Tabs(views: views, areKept: true),
-        null => null,
+        null => const WithMusicStrip(child: LoadingPanel()),
       },
       builder: (context, views) => _Tabs(views: views),
-      onFailure: (context, error, retry) => ErrorPanel.of(
-        error,
-        // The server refuses everything outside the hours someone may use it.
-        message: error is RequestRejected && error.statusCode == 403 ? t('error_refused') : null,
-        onRetry: retry,
-        otherActions: [
-          // A server that knows nobody here may be another one at the old address.
-          if (error is ServerUnreachable || (error is RequestRejected && error.isUnauthorized))
-            RowAction(
-              label: t('server_find'),
-              icon: AppIcons.search,
-              onSelect: () => unawaited(_findServer(context, retry)),
-            ),
-          RowAction(
-            label: t('switch_person'),
-            icon: AppIcons.switchPerson,
-            onSelect: () => unawaited(openPersonMenu(context)),
-          ),
-        ],
-      ),
+      onFailure: (context, error, retry) => WithMusicStrip(child: _explain(context, error, retry)),
     ),
+  );
+
+  Widget _explain(BuildContext context, Object error, VoidCallback retry) => ErrorPanel.of(
+    error,
+    // The server refuses everything outside the hours someone may use it.
+    message: error is RequestRejected && error.statusCode == 403 ? t('error_refused') : null,
+    onRetry: retry,
+    otherActions: [
+      // A server that knows nobody here may be another one at the old address.
+      if (error is ServerUnreachable || (error is RequestRejected && error.isUnauthorized))
+        RowAction(
+          label: t('server_find'),
+          icon: AppIcons.search,
+          onSelect: () => unawaited(_findServer(context, retry)),
+        ),
+      RowAction(
+        label: t('switch_person'),
+        icon: AppIcons.switchPerson,
+        onSelect: () => unawaited(openPersonMenu(context)),
+      ),
+    ],
   );
 
   Future<void> _findServer(BuildContext context, VoidCallback retry) async {
@@ -92,16 +103,59 @@ class HomeShell extends StatelessWidget {
   }
 }
 
+/// One of the places.
 class _Tab {
-  const _Tab({required this.id, required this.label, required this.builder, this.icon, this.count = 0});
+  const _Tab({
+    required this.id,
+    required this.label,
+    required this.builder,
+    this.icon,
+    this.barIcon,
+    this.count = 0,
+    this.hasName = true,
+  });
 
   final String id;
   final String label;
+
+  /// Stands in the line for the label.
   final IconData? icon;
+
+  /// Stands in the bar above the label.
+  final IconData? barIcon;
 
   /// How much waits there for this person.
   final int count;
+
+  /// Whether its page needs the label above it where that does not stand in a line.
+  final bool hasName;
   final Widget Function(FocusNode node) builder;
+}
+
+/// What an open place has on the screen.
+class _Page {
+  final node = PageNode();
+  final scroll = GlobalKey<UnderTopState>();
+  final _content = GlobalKey();
+
+  /// Whether it has scrolled, which is only known where people are near.
+  final isScrolled = ValueNotifier(false);
+  _Tab? _tab;
+  late Widget _child;
+
+  /// The same one for as long as the place is the same, so that it is only built again when something in it changes.
+  Widget contentOf(_Tab tab) {
+    if (tab != _tab) {
+      _tab = tab;
+      _child = KeyedSubtree(key: _content, child: tab.builder(node));
+    }
+    return _child;
+  }
+
+  void dispose() {
+    node.dispose();
+    isScrolled.dispose();
+  }
 }
 
 class _Tabs extends StatefulWidget {
@@ -118,46 +172,63 @@ class _Tabs extends StatefulWidget {
 }
 
 class _TabsState extends State<_Tabs> {
+  static const _searchId = 'search';
+
   /// Where you start.
   static const _homeId = 'home';
   static const _discoverId = 'discover';
+  static const _settingsId = 'settings';
+
+  /// Where everything else is that the bar has no room for. The line has all of that itself.
+  static const _librariesId = 'libraries';
 
   final _navigation = FocusNode();
-  final _content = PageNode();
+
+  /// By the place. Those in the bar stay as they were left. Of all others there is only the open one, as on a TV.
+  final _pages = <String, _Page>{};
   late List<_Tab> _tabs = _newTabs();
   late int _index = _homeIndex;
   late int _highlighted = _index;
+  bool _hasBar = false;
   Timer? _change;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
   late final ClientPlatform _platform = ServicesScope.of(context).platform;
-
-  /// Whether the open tab has scrolled, which is only known where people are near.
-  final _isScrolled = ValueNotifier(false);
-  final _scroll = GlobalKey<UnderTopState>();
   late final List<void Function()> _stops;
 
   int get _homeIndex => _indexOf(_homeId);
 
   int _indexOf(String id) => _tabs.indexWhere((tab) => tab.id == id);
 
+  _Page get _page => _pageOf(_tabs[_index]);
+
+  _Page _pageOf(_Tab tab) => _pages.putIfAbsent(tab.id, _Page.new);
+
+  /// With the mouse or a finger nobody goes to the places for another page, or to the page from there.
+  bool get _hasKeys => (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
+
   List<_Tab> _newTabs() => [
     _Tab(
-      id: 'search',
+      id: _searchId,
       label: t('search'),
       icon: AppIcons.search,
+      barIcon: AppIcons.search,
+      hasName: false,
       builder: (node) => SearchView(focusNode: node),
     ),
     _Tab(
       id: _homeId,
       label: t('home'),
+      barIcon: AppIcons.home,
+      hasName: false,
       builder: (node) => HomeView(focusNode: node),
     ),
     for (final view in widget.views)
       _Tab(
         id: view.id!,
         label: view.name ?? '',
-        builder: (node) => widget.areKept ? LoadingPanel(focusNode: node) : tabFor(view, node),
+        barIcon: iconOf(view),
+        builder: (node) => _once(node, () => tabFor(view, node)),
       ),
     // It also stays while the service is away, because one that comes and goes would move the others.
     if (SeerrState.connected.contains(_session.seerr.state.value))
@@ -174,12 +245,37 @@ class _TabsState extends State<_Tabs> {
       builder: (node) => FavoritesView(focusNode: node),
     ),
     _Tab(
-      id: 'settings',
+      id: _settingsId,
       label: t('settings'),
       icon: AppIcons.settings,
       builder: (node) => SettingsView(focusNode: node),
     ),
+    _Tab(
+      id: _librariesId,
+      label: t('libraries'),
+      barIcon: AppIcons.libraries,
+      hasName: false,
+      builder: (node) => _once(node, () => LibrariesView(views: widget.views, focusNode: node)),
+    ),
   ];
+
+  Widget _once(FocusNode node, Widget Function() build) => widget.areKept ? LoadingPanel(focusNode: node) : build();
+
+  /// The places in the bar, by which of them has a page of its own for one library.
+  List<_Tab> get _barTabs => [
+    for (final id in [_homeId, _librariesId, ?_session.home.thirdPlaceIn(widget.views)?.id, _searchId])
+      _tabs[_indexOf(id)],
+  ];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _hasBar = HomeShell.hasBar(context);
+    if (!_hasBar && _tabs[_index].id == _librariesId) {
+      _index = _highlighted = _homeIndex;
+    }
+    _dropPages();
+  }
 
   @override
   void didUpdateWidget(_Tabs old) {
@@ -191,16 +287,32 @@ class _TabsState extends State<_Tabs> {
   /// someone is about to open.
   void _renewTabs() {
     final (open, old) = (_tabs[_index].id, _tabs);
+    final hadFocus = _page.node.hasFocus;
     _tabs = _newTabs();
-    final hadFocus = _content.hasFocus;
     final index = _indexOf(open);
     _highlighted = index < 0 && _highlighted == _index
         ? _homeIndex
         : followHighlight(_highlighted, from: [for (final tab in old) tab.id], to: [for (final tab in _tabs) tab.id]);
     _index = index < 0 ? _highlighted : index;
+    _dropPages();
     if (index < 0 && hadFocus) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _content.requestFocus());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _page.node.requestFocus());
     }
+  }
+
+  void _dropPages() {
+    final kept = {
+      _tabs[_index].id,
+      if (_hasBar)
+        for (final tab in _barTabs) tab.id,
+    };
+    final gone = [for (final id in _pages.keys.toSet().difference(kept)) _pages.remove(id)!];
+    // After this frame, because what is on its way out still holds them.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final page in gone) {
+        page.dispose();
+      }
+    });
   }
 
   @override
@@ -208,8 +320,10 @@ class _TabsState extends State<_Tabs> {
     super.initState();
     _stops = [
       _session.syncPlay.group.listen((_) => setState(() {})),
+      _session.player.isUnnoted.listen((_) => setState(() {})),
       _session.devices.current.listen((_) => setState(() {})),
       _session.requests.waiting.listen((_) => setState(_renewTabs)),
+      _session.preferences.thirdPlace.listen((_) => setState(_dropPages)),
       _session.seerr.state.listen((_) {
         setState(_renewTabs);
         _countWaiting();
@@ -218,13 +332,13 @@ class _TabsState extends State<_Tabs> {
     _countWaiting();
     _places = _session.places.stream.listen((place) {
       _open(switch (place) {
-        Place.search => 0,
+        Place.search => _indexOf(_searchId),
         Place.home => _homeIndex,
         Place.discover => _indexOf(_discoverId),
-        Place.settings => _tabs.length - 1,
+        Place.settings => _indexOf(_settingsId),
       });
       if (place == Place.home) {
-        _scroll.currentState?.goToTop();
+        _page.scroll.currentState?.goToTop();
       }
     });
   }
@@ -238,9 +352,10 @@ class _TabsState extends State<_Tabs> {
       stop();
     }
     _change?.cancel();
-    _isScrolled.dispose();
     _navigation.dispose();
-    _content.dispose();
+    for (final page in _pages.values) {
+      page.dispose();
+    }
     super.dispose();
   }
 
@@ -260,7 +375,10 @@ class _TabsState extends State<_Tabs> {
   /// The page that is open already is left alone, because building it again takes a while.
   void _show(int index) {
     if (index != _index) {
-      setState(() => _index = index);
+      setState(() {
+        _index = index;
+        _dropPages();
+      });
     }
   }
 
@@ -296,11 +414,35 @@ class _TabsState extends State<_Tabs> {
 
     _change?.cancel();
     _highlighted = index;
+    // A finger finds it as it was, without the keyboard of the device over it.
+    final isLeftAlone = _pages.containsKey(_tabs[index].id) && !_hasKeys;
     _show(index);
+    if (isLeftAlone) {
+      return;
+    }
+
     WidgetsBinding.instance
-      ..addPostFrameCallback((_) => (isTop ? _content.top : _content).requestFocus())
+      ..addPostFrameCallback((_) => (isTop ? _page.node.top : _page.node).requestFocus())
       // Nothing may have changed that is drawn.
       ..ensureVisualUpdate();
+  }
+
+  void _select(int index) => index == _index && !_hasKeys ? _goAgain() : _open(index);
+
+  /// Pressing the open place leads to its top, and from there to what is new. A search starts over.
+  void _goAgain() {
+    if (_page.isScrolled.value) {
+      return _page.scroll.currentState!.goToTop();
+    }
+
+    if (_tabs[_index].id == _searchId) {
+      final old = _pages.remove(_searchId)!;
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      setState(() {});
+      return _open(_index);
+    }
+
+    PullToLoad.loadIn(_page.scroll.currentContext!);
   }
 
   bool _onContentPress(RemotePress press) {
@@ -316,32 +458,76 @@ class _TabsState extends State<_Tabs> {
   bool get _isLeftByBack => _platform.backAtStart == BackAtStart.hides;
 
   void _onBack() {
-    // With the mouse or a finger nobody goes to the bar for another page.
-    final hasKeys = (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
-    if (!_navigation.hasFocus && hasKeys) {
+    if (!_hasBar && !_navigation.hasFocus && _hasKeys) {
       _navigation.requestFocus();
     } else if (_index != _homeIndex) {
       _open(_homeIndex);
-    } else if (_isLeftByBack && _isScrolled.value) {
-      _scroll.currentState!.goToTop();
+    } else if (_isLeftByBack && _page.isScrolled.value) {
+      _page.scroll.currentState!.goToTop();
     } else {
       unawaited(leaveApp(context));
     }
   }
 
-  Widget _follow(Widget tab) => _platform.isNear
-      ? UnderTop(
-          key: _scroll,
-          top: 0,
-          height: double.infinity,
-          onChange: (isScrolled) => _isScrolled.value = isScrolled,
-          child: tab,
+  Widget _buildPage(_Tab tab) {
+    final page = _pageOf(tab);
+    final content = page.contentOf(tab);
+    final named = _hasBar && tab.hasName ? UnderTitle(tab.label, child: content) : content;
+    return _platform.isNear
+        ? UnderTop(key: page.scroll, onChange: (isScrolled) => page.isScrolled.value = isScrolled, child: named)
+        : named;
+  }
+
+  Widget _buildPages() => _hasBar
+      ? Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final (index, tab) in _tabs.indexed)
+              if (index == _index || _pages.containsKey(tab.id))
+                _Shown(key: ValueKey(tab.id), isShown: index == _index, child: _buildPage(tab)),
+          ],
         )
-      : tab;
+      : _buildPage(_tabs[_index]);
+
+  /// What someone has to know of themselves that the bar has no room to say.
+  ({IconData icon, String label})? get _sign {
+    if (_session.player.isUnnoted.value) {
+      return (icon: AppIcons.visibilityOff, label: t('unnoted'));
+    }
+
+    return _session.syncPlay.group.value == null ? null : (icon: AppIcons.group, label: t('watch_together'));
+  }
+
+  Widget _buildBar(BuildContext context) {
+    final open = _tabs[_index].id;
+    final tabs = _barTabs;
+    return PlacesBar(
+      focusNode: _navigation,
+      places: [
+        for (final tab in tabs)
+          BarPlace(
+            label: tab.label,
+            icon: tab.barIcon,
+            // It is the way to every library, also to one that was opened while there was a line.
+            isOpen: tab.id == open || tab.id == _librariesId && tabs.every((other) => other.id != open),
+            onSelect: () => _select(_indexOf(tab.id)),
+            onHold: widget.views.any((view) => view.id == tab.id)
+                ? () => unawaited(chooseThirdPlace(context, widget.views))
+                : null,
+          ),
+        BarPlace(
+          label: _session.account.userName,
+          picture: const OwnAvatar(size: PlacesBar.iconSize),
+          sign: _sign,
+          onSelect: () => unawaited(openPersonMenu(context)),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _isScrolled,
+    valueListenable: _page.isScrolled,
     builder: (context, isScrolled, child) => PopScope(
       // The system shows beforehand where this leads, so it has to know.
       canPop: _isLeftByBack && _index == _homeIndex && !isScrolled,
@@ -353,71 +539,89 @@ class _TabsState extends State<_Tabs> {
       onTurn: _countWaiting,
       child: NewVersionHost(
         isFree: !widget.areKept && _index == _homeIndex,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: RemoteArea(
-                canFocus: false,
-                onPress: _onContentPress,
-                child: _follow(KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content))),
+        child: WithMusicStrip(
+          places: _hasBar ? _buildBar(context) : null,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: RemoteArea(canFocus: false, onPress: _onContentPress, child: _buildPages()),
               ),
-            ),
-            PositionedDirectional(
-              top: Room.of(context).barTop,
-              start: Room.marginsOf(context, inset: 20).start,
-              end: Room.marginsOf(context, inset: 20).end,
-              child: Row(
-                children: [
-                  // Long rows of libraries end at the clock instead of running under it.
-                  Expanded(
-                    child: RemoteArea(
-                      canFocus: false,
-                      // Whoever holds the key to get to the end of the row wants to stop there.
-                      onPress: (press) =>
-                          press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
-                      child: ButtonRow(
-                        focusNode: _navigation,
-                        isQuiet: true,
-                        isOpenEnded: true,
-                        pinned: _menus.length,
-                        onHighlight: _onHighlight,
-                        onPress: (press) {
-                          if (press.key == RemoteKey.down) {
-                            _open(_highlighted, isTop: true);
-                          }
-                          return press.key == RemoteKey.down;
-                        },
-                        actions: [
-                          ..._menus,
-                          for (final (index, tab) in _tabs.indexed)
-                            RowAction(
-                              id: tab.id,
-                              label: tab.label,
-                              icon: tab.icon,
-                              count: tab.count,
-                              isIconOnly: tab.icon != null,
-                              isOn: index == _index,
-                              onSelect: () => _open(index),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
-                  Observe(
-                    SessionScope.of(context).preferences.hasClock,
-                    // A narrow page has no room for it beside the places.
-                    builder: (context, isShown) => isShown && !Room.of(context).isNarrow
-                        ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
-                        : const SizedBox.shrink(),
-                  ),
-                  const CornerSpace.beside(),
-                ],
-              ),
-            ),
-          ],
+              if (!_hasBar)
+                PositionedDirectional(
+                  top: Room.of(context).barTop,
+                  start: Room.marginsOf(context, inset: 20).start,
+                  end: Room.marginsOf(context, inset: 20).end,
+                  child: _buildLine(context),
+                ),
+            ],
+          ),
         ),
       ),
+    ),
+  );
+
+  Widget _buildLine(BuildContext context) => Row(
+    children: [
+      // Long rows of libraries end at the clock instead of running under it.
+      Expanded(
+        child: RemoteArea(
+          canFocus: false,
+          // Whoever holds the key to get to the end of the row wants to stop there.
+          onPress: (press) => press.key == RemoteKey.right && !press.isRepeat && ScreenCorner.enter(context),
+          child: ButtonRow(
+            focusNode: _navigation,
+            isQuiet: true,
+            isOpenEnded: true,
+            pinned: _menus.length,
+            onHighlight: _onHighlight,
+            onPress: (press) {
+              if (press.key == RemoteKey.down) {
+                _open(_highlighted, isTop: true);
+              }
+              return press.key == RemoteKey.down;
+            },
+            actions: [
+              ..._menus,
+              for (final (index, tab) in _tabs.indexed)
+                if (tab.id != _librariesId)
+                  RowAction(
+                    id: tab.id,
+                    label: tab.label,
+                    icon: tab.icon,
+                    count: tab.count,
+                    isIconOnly: tab.icon != null,
+                    isOn: index == _index,
+                    onSelect: () => _select(index),
+                  ),
+            ],
+          ),
+        ),
+      ),
+      const UnnotedSign(padding: EdgeInsetsDirectional.only(start: 20)),
+      Observe(
+        _session.preferences.hasClock,
+        builder: (context, isShown) => isShown
+            ? const Padding(padding: EdgeInsetsDirectional.only(start: 20, end: 20), child: Clock())
+            : const SizedBox.shrink(),
+      ),
+      const CornerSpace.beside(),
+    ],
+  );
+}
+
+/// A page beside others that are kept. Nothing moves on one that is not [isShown], and the remote does not get there.
+class _Shown extends StatelessWidget {
+  const _Shown({super.key, required this.isShown, required this.child});
+
+  final bool isShown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage: !isShown,
+    child: TickerMode(
+      enabled: isShown,
+      child: ExcludeFocus(excluding: !isShown, child: child),
     ),
   );
 }

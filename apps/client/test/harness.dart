@@ -5,9 +5,11 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:client/app.dart';
+import 'package:client/components/button_row.dart';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/desk_text.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/places_bar.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/input/back.dart';
@@ -943,8 +945,31 @@ class TestContext {
 
   /// Opens a page of the settings, which are behind the last button in the bar.
   Future<void> openSettings(String page) async {
-    await press([up, for (var i = 0; i < 12; i++) right, down]);
+    if (_bar == null) {
+      await press([up, for (var i = 0; i < 12; i++) right, down]);
+    } else {
+      session.places.add(Place.settings);
+      await settle();
+    }
     await choose(page);
+  }
+
+  PlacesBar? get _bar => tester.widgetList<PlacesBar>(find.byType(PlacesBar)).firstOrNull;
+
+  /// Goes to one of the places of the first page with the keys, whatever form they have there.
+  Future<void> openPlace(String name) async {
+    services.hands?.useKeys();
+    final open = switch (_bar) {
+      PlacesBar(:final places) => places.firstWhere((place) => place.label == name).onSelect,
+      null =>
+        tester
+            .widgetList<ButtonRow>(find.byType(ButtonRow))
+            .expand((row) => row.actions)
+            .firstWhere((action) => action.label == name)
+            .onSelect,
+    };
+    open();
+    await settle();
   }
 
   /// Where that is in units of the canvas, of which a TV has a few more than points.

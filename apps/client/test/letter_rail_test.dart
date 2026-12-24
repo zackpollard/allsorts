@@ -15,7 +15,7 @@ void main() {
   Future<TestContext> openFilms(WidgetTester tester, {Size? phone, Size? window, required EdgeInsets edges}) async {
     final ctx = TestContext(tester, const {});
     await ctx.start(phone: phone, window: window, edges: edges);
-    await ctx.press([up, right, select]);
+    await ctx.openPlace('Films');
     return ctx;
   }
 

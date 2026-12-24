@@ -20,8 +20,10 @@ import 'now_playing_screen.dart';
 /// A page with the music that plays at its lower edge, where a thumb gets at it. Everywhere else a small sign of it is in
 /// the corner, see `ScreenCorner`.
 class WithMusicStrip extends StatelessWidget {
-  const WithMusicStrip({super.key, required this.child});
+  const WithMusicStrip({super.key, this.places, required this.child});
 
+  /// See [LowerEdge.places].
+  final Widget? places;
   final Widget child;
 
   /// Goes by [ClientPlatform.atHand] as well, which can change.
@@ -41,6 +43,7 @@ class WithMusicStrip extends StatelessWidget {
       builder: (context) {
         final hasMusic = music.song.value != null || music.isFetching.value;
         return LowerEdge(
+          places: places,
           strip: hasMusic && isUsedOn(Room.of(context), platform) ? const MusicStrip() : null,
           child: child,
         );

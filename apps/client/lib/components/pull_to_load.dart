@@ -22,6 +22,19 @@ class PullToLoad extends StatelessWidget {
   final Future<void> Function() onLoad;
   final Widget child;
 
+  /// Loads what is on the page [around] again, as if someone had pulled its list down.
+  static void loadIn(BuildContext around) => _findIn(around)?.load();
+
+  /// The first one, and of several around each other the closest one to the list.
+  static _PullState? _findIn(BuildContext around) {
+    _PullState? found;
+    around.visitChildElements(
+      (child) => found ??=
+          _findIn(child) ?? (child is StatefulElement && child.state is _PullState ? child.state as _PullState : null),
+    );
+    return found;
+  }
+
   @override
   Widget build(BuildContext context) {
     final hands = Hands.of(context);
@@ -104,6 +117,16 @@ class _PullState extends State<_Pull> with TickerProviderStateMixin {
     );
     setState(() => _top = max(top.dy, WithinEdges.of(context).top) + _gap);
     return true;
+  }
+
+  void load() {
+    if (_isLoading) {
+      return;
+    }
+
+    setState(() => _top = max(_top, WithinEdges.of(context).top + _gap));
+    _pulled.value = 1;
+    unawaited(_letGo());
   }
 
   Future<void> _letGo() async {

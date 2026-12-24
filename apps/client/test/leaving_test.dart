@@ -3,7 +3,7 @@ import 'package:client/components/item_card.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
-import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/screens/libraries_view.dart';
 import 'package:client/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -84,14 +84,12 @@ void main() {
 
   testWidgets('from another place, Back leads home before', (tester) async {
     final ctx = await open(tester);
-    await tester.ensureVisible(find.byIcon(AppIcons.settings));
+    await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.libraries)));
     await ctx.settle();
-    await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.settings)));
-    await ctx.settle();
-    expect(find.byType(SettingsView), findsOneWidget);
+    expect(find.byType(LibrariesView), findsOneWidget);
 
     await ctx.back();
-    expect(find.byType(SettingsView), findsNothing);
+    expect(find.byType(LibrariesView), findsNothing);
     expect(ctx.platform.exits, 0);
     await ctx.back();
 

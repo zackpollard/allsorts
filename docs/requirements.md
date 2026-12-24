@@ -1420,6 +1420,19 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** on a phone with Android that uses gestures, on one with three buttons, and on an iPhone: open a series, a season and an episode, and go back from each with a slow pull, a quick one, and one that turns round. Let go halfway. Begin to move a title of a playlist and pull. Open a menu and pull. Play a film and pull: the picture does not move. On an iPhone or with three buttons, take the mark of a book at its first page and move it to the right: the book stays. Open the guide from its card, pull it a little from the edge and upwards at once, and let go: the page comes back, and the guide shows what it did before. On an iPhone, scroll a long page with a thumb that starts to the left. Play an album and pull its page down. On Android, scroll down the home page and go back twice: the first leads to the top, the second leaves, and the album is still to be heard. Do some of it with movement switched off in the settings of the device.
 
+### PHN-14: the places of the app
+
+- A narrow page has the places in a bar at its foot, and one that is low down its side: Home, Libraries, one that everybody chooses for themselves, Search, and the face of who is watching with their name. Everywhere else they are in the line at the top, all of them, as on a TV.
+- The one to choose is any library. It is what is on TV until then, without that the music, and without both the first library. It is changed by holding it, or in the settings of home, and is the same on every device of a person. Once that library is gone it is as if nobody had chosen.
+- Libraries has all of them in the order that a person gave them, with their pictures and how much is in each, and below them the favourites and what else there is to discover, with how many requests wait. A library opens as a page of its own with an arrow. Libraries is lit for everything that is in there.
+- Each place of the bar stays as it was left: how far it was scrolled, which part of it was open, what was searched for. One that nobody sees asks the server for nothing.
+- Pressing the place one is in leads to its top. From there it loads what is new, and Search begins with an empty field.
+- With the keys, up from the top of a page leads to the places in every form. In a bar, down from its end does too.
+- The strip with what plays stands above the bar, or beside the places at the side.
+- A small sign at the face says that nothing is noted (PPL-8), or that this person watches together with others (DEV-3).
+
+**Check:** on a phone, scroll home, go to Libraries, to Live TV and back: home is where it was. Press Home: it goes to its top. Press it again: the sign for loading comes. Search for something, look at home, and come back: it is still there. Hold the third place and choose another library. Open Libraries, one of them, and go back. Turn the phone in each place. Do it with music on. In a window of a computer, make it narrower and wider in one of the places: it stays open.
+
 ### PHN-18: a video, upright and lying
 
 - Held upright, a video stands at the top of the page. Below it are its name, its line, the buttons, and then what else there is: the rest of the queue, or what is on the other channels now. A tap on one of those plays it. All of that stays, and turns dim after 5 seconds without a touch. A touch still does what it is for at once.

@@ -1,5 +1,6 @@
 import 'package:client/components/channel_logo.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/places_bar.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
@@ -133,11 +134,11 @@ void main() {
     testWidgets('stops at the last channel', (tester) async {
       final ctx = await _open(LiveTvServer(tester, channels: 30));
 
-      await ctx.fingers.throwAcross(const Offset(300, 780), const Offset(300, 300));
+      await ctx.fingers.throwAcross(const Offset(300, 740), const Offset(300, 300));
       await ctx.settle(_throw);
-      expect(tester.getRect(find.text('30')).bottom, lessThan(_phone.height));
+      expect(tester.getRect(find.text('30')).bottom, lessThan(tester.getRect(find.byType(PlacesBar)).top));
       final end = GuideOnScreen(tester).view;
-      await ctx.fingers.throwAcross(const Offset(300, 780), const Offset(300, 300));
+      await ctx.fingers.throwAcross(const Offset(300, 740), const Offset(300, 300));
       await ctx.settle(_throw);
       expect(GuideOnScreen(tester).view, end);
       await ctx.finish();

@@ -70,7 +70,8 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
   BaseItemKind.season => SeasonScreen(card: item),
   BaseItemKind.person => PersonScreen(card: item),
   BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
-  BaseItemKind.collectionFolder || BaseItemKind.userView => _LibraryScreen(view: item),
+  BaseItemKind.collectionFolder ||
+  BaseItemKind.userView => PlaceScreen(title: item.name ?? '', builder: (node) => tabFor(item, node)),
   _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
   BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),
   BaseItemKind.photo => PhotoViewer(first: item, load: () => SessionScope.of(context).photos.reelAround(item)),
@@ -101,18 +102,21 @@ Map<String, String> describeTabs(BaseItemDto view) => switch (view.collectionTyp
   _ => {for (final section in LibrarySection.of(view)) section.stored: describeSection(section, view)},
 };
 
-/// A library as a page of its own, with its name where the navigation otherwise is.
-class _LibraryScreen extends StatefulWidget {
-  const _LibraryScreen({required this.view});
+/// One of the places of the first screen as a page of its own, with its name where the navigation otherwise is.
+class PlaceScreen extends StatefulWidget {
+  const PlaceScreen({super.key, required this.title, required this.builder});
 
-  final BaseItemDto view;
+  final String title;
+
+  /// What it shows. Its first stop for the remote takes [node].
+  final Widget Function(FocusNode node) builder;
 
   @override
-  State<_LibraryScreen> createState() => _LibraryScreenState();
+  State<PlaceScreen> createState() => _PlaceScreenState();
 }
 
-class _LibraryScreenState extends State<_LibraryScreen> {
-  /// Focus waits here until what is in the library has loaded.
+class _PlaceScreenState extends State<PlaceScreen> {
+  /// Focus waits here until what is there has loaded.
   final _content = FocusNode()..requestFocus();
 
   @override
@@ -124,12 +128,7 @@ class _LibraryScreenState extends State<_LibraryScreen> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: Stack(
-      children: [
-        Positioned.fill(child: tabFor(widget.view, _content)),
-        TitleAbove(widget.view.name ?? ''),
-      ],
-    ),
+    child: UnderTitle(widget.title, child: widget.builder(_content)),
   );
 }
 

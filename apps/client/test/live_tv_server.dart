@@ -218,7 +218,7 @@ class LiveTvServer {
     EdgeInsets edges = EdgeInsets.zero,
   }) async {
     await context.start(window: window, phone: phone, edges: edges);
-    await context.press([up, right, select]);
+    await context.openPlace('Live TV');
     if (tab != LiveTvTab.guide) {
       await context.press([up, up, for (var i = 0; i < tab.index; i++) right, down]);
     }
