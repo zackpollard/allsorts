@@ -513,7 +513,11 @@ PARTS = ("look", "drawing", "films", "away")
 
 def serve(device, folder):
     """Listens to the app, which reaches this PC as if it was the device itself."""
-    device.do("reverse", str(bridge.PORT))
+    try:
+        device.do("reverse", str(bridge.PORT))
+    except RuntimeError as error:
+        # Some older ones only let whoever is on a cable do that.
+        print(f"{error}\nSo the app has to know the address of this PC: DEV_BRIDGE=http://<address>:{bridge.PORT} tool/build_android.sh")
     log = (folder / "bridge.log").open("a")
     return subprocess.Popen([sys.executable, pathlib.Path(bridge.__file__), "serve", device.host, folder / "bridge"], stdout=log, stderr=log, stdin=subprocess.DEVNULL)
 
