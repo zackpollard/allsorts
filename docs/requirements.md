@@ -337,7 +337,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### MUS-1: music goes on while someone does something else
 
-- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, a photo or a book, and can be reached with the arrow keys. On a page that scrolls under it, it goes with the top of the page and comes back with it.
+- Leaving the screen of what is playing leaves the music on. A small sign of it stays on every other screen, except over a video, a photo or a book, and can be reached with the arrow keys. On a page that scrolls under it, it goes with the top of the page and comes back with it. For a finger, and where a page is narrow, a strip at the lower edge takes its place (PHN-7).
 - The keys for play, pause, stop, next and previous work on every screen while music plays, also in photos and books, where they otherwise turn pages and run the slideshow. On a list they start what is highlighted only while nothing plays. The keys for forward and rewind go as far as PLY-1 says.
 - Starting a video ends the music. Opening a page with a theme song does not.
 - A song that cannot be played is passed over. After several in a row the music stops and says why, on whatever screen someone is, and the sign shows it. While the server is only out of reach, it waits.
@@ -1279,8 +1279,8 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A page takes its form from the room it has and never from what it is shown on. Below 600 units across it is narrow, below 1000 it is middle, and from there on it is wide. Below 480 from top to bottom it is low as well. Half of a tablet, a phone, a small window of a computer and a high zoom level (ENV-6) are all the same to it. A TV always has a wide page.
 - One unit is one point of the screen, at a zoom level of 100 %.
 - With less room, margins and cards are smaller and stand closer together, and large headings give way more than small texts do. The usual text never has less than 16 units, and nothing less than 13. In a library, three posters stand beside each other on a phone held upright, and four on a tablet.
-- Unless a page is wide and not low, the arrow for going back and what is in the corner have a line of their own above it.
-- Beside the places of the first page there is no clock where that is narrow, and music that plays is only its picture there, which opens it.
+- Where a page is neither wide nor low, the arrow for going back and what is in the corner have a line of their own above it (PHN-8).
+- Beside the places of the first page there is no clock where that is narrow.
 - Turning the device, folding it and pulling at a window keep the page, its place, what is highlighted and what was typed.
 
 **Check:** on a phone, upright and on its side, on a tablet, and in a window made as narrow as it gets, go through the home page, a library, a film, a series, the guide, the search and the settings. Nothing is cut off at a side, and what belongs together stands together. Put the app beside another one in every size that the tablet offers. Turn the device in the middle of a long library: the same titles are in sight.
@@ -1342,6 +1342,27 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - It asks for no permission.
 
 **Check:** start the app from the home screen, with the phone set to light and to dark. Pull at the left edge on the first page, hold, and go back again; then let go further in. Open a film, leave with a swipe up, and come back. In the developer settings switch on "Don't keep activities" and do that again. Turn the phone during a film, and put the app beside another one. Swipe it away and start it.
+
+### PHN-7: what plays, at the lower edge
+
+- While music plays, a strip at the lower edge has its picture, its name, who plays it, and how far it is. It is there where a finger is in use and in every narrow window, on every page but a video, a photo, a book and the page of the music itself. Everywhere else the sign in the corner stays (MUS-1), and so it does when a mouse alone is used on a wide page.
+- It has pause and the next song, and from a tablet on the song before as well. A tap beside the buttons opens the page of the music, and so does pulling the strip up.
+- While songs are on their way it says so, and when one cannot be played it says why.
+- Pages go on under it and end above it, so nothing at the end of a list stays covered. On a phone on its side it is short and stands at the end of the edge.
+- A message of the app stands above it on a phone, and above the keyboard while one types. On a tablet messages stay in the corner at the top.
+- With a keyboard, down leads there from the end of a page. Up and Back lead back.
+
+**Check:** play an album on a phone, go back, and scroll the home page, a library and the album to their ends: the last line can be read and touched. Stop and go on in the strip, go to the next song until there is none, open the page of the music with a tap and by pulling. Turn the phone. Add a title to a playlist: the message does not cover the strip. Do it on a tablet, and in a window of a computer that is made narrower and wider while it plays.
+
+### PHN-8: a way back on every page
+
+- Every page but the first has an arrow at the top left, exactly one, which stays there while the page scrolls. It is 48 units across for a finger and 40 for a mouse. Where the page has no margin for it, what scrolls goes out under it instead of running into it, and a picture behind the page goes up with it.
+- On a phone on its side it stands beside the page, in a column of its own, unless the phone is so small that the page needs that room.
+- It is clear of the camera and of the buttons that a window has on an iPad.
+- Holding a finger on it leaves everything and goes to the start of the first page. A page on which something was begun is asked first, as with Back.
+- A tap beside a menu or a question closes it, on a phone as well.
+
+**Check:** on a phone, open a series from a library, a season, an episode and someone from its cast. Scroll down on each: the arrow stays, and no word runs through it. Hold it: the home page is there, at its top. Begin to move a title of a playlist, and do it again. Turn the phone. On an iPad, make a window small: the arrow is below its buttons.
 
 ## On an iPhone or iPad
 
