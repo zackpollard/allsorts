@@ -135,8 +135,23 @@ void main() {
       final (ctx, layers) = await open(tester, hasPlaces: false, hasStrip: false);
 
       expect(layers.lower, _upright.bottom);
+      expect(find.byType(EdgeFade), findsNothing);
       await ctx.finish();
     });
+
+    for (final zoom in [100, 150]) {
+      testWidgets('a page goes out behind buttons of the system, at $zoom %', (tester) async {
+        const edges = EdgeInsets.only(top: 24, bottom: 48);
+        final (ctx, _) = await open(tester, edges: edges, hasPlaces: false, hasStrip: false);
+        ctx.session.preferences.zoom.value = zoom;
+        await ctx.settle();
+
+        final place = tester.getRect(find.byType(EdgeFade));
+        expect(place.bottom, moreOrLessEquals(_phone.height));
+        expect(place.height, greaterThan(edges.bottom));
+        await ctx.finish();
+      });
+    }
   });
 
   testWidgets('a page keeps what it has when a strip comes and goes, and when the phone is turned', (tester) async {

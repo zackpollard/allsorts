@@ -35,6 +35,10 @@ class _LowerEdgeState extends State<LowerEdge> {
   /// How high above the places the page begins to go out.
   static const _fade = 46.0;
 
+  /// The three buttons that Android can have there are higher than this, in its own units, and nothing dims what is behind
+  /// them. A line to swipe on is lower, and a page may be seen there.
+  static const _systemButtons = 40.0;
+
   /// Of its texts, which can be larger than usual.
   static const _stripLines = 34.0;
 
@@ -66,6 +70,11 @@ class _LowerEdgeState extends State<LowerEdge> {
     _ when widget.places != null => 4,
     _ => 6,
   };
+
+  bool get _hasSystemButtons {
+    final view = View.of(context);
+    return view.viewPadding.bottom / view.devicePixelRatio > _systemButtons;
+  }
 
   double get _covered => _barHeight + (widget.strip == null ? 0 : _stripGap + _stripHeight);
 
@@ -176,7 +185,7 @@ class _LowerEdgeState extends State<LowerEdge> {
             more: EdgeInsetsDirectional.only(start: rail, bottom: _covered),
             child: RemoteArea(focusNode: _pageNode, canFocus: false, onPress: _onPagePress, child: widget.child),
           ),
-          if (_covered > 0 && !_room.isLow)
+          if (_covered > 0 && !_room.isLow || _hasSystemButtons)
             Positioned(
               left: 0,
               right: 0,

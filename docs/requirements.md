@@ -1289,7 +1289,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-2: what the system has on the screen
 
 - Nothing to read or to touch lies under the camera, the round corners, or the bars of the system, whichever way the device is turned. The picture behind a page goes up to the edge.
-- A list goes on below the lower bar, and its last line ends above it. What is highlighted is never under it.
+- A list goes on below the lower bar, and its last line ends above it. What is highlighted is never under it. Behind the three buttons that Android can have there it goes out into the dark, so that no word runs through them.
 - On its side, rows reach both ends of the screen and begin clear of the camera.
 - A zoom level makes no difference to how much is kept free.
 
