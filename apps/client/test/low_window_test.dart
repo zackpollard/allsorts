@@ -6,12 +6,16 @@ import 'package:client/components/desk_field.dart';
 import 'package:client/components/digit_pad.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/pressable.dart';
+import 'package:client/icons.dart';
+import 'package:client/input/remote.dart';
 import 'package:client/screens/form_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/music_list_view.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/pin_screen.dart';
+import 'package:client/screens/remote/remote_pad.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -144,4 +148,24 @@ void main() {
       what: find.descendant(of: find.byType(ButtonRow), matching: find.byType(Pressable)),
     );
   });
+
+  check(
+    'the panel with the arrows of another device',
+    atHome,
+    (ctx) async {
+      final device = RemotePlayer(
+        client: ctx.session.client,
+        library: ctx.session.library,
+        session: SessionInfoDto(const {'Id': 's2', 'DeviceName': 'Television in the living room'}),
+        steady: () => Duration.zero,
+        logger: ctx.logger,
+        onStarted: () {},
+        onProblem: (_) {},
+      );
+      unawaited(openRemotePad(home(ctx.tester), device));
+      await ctx.settle();
+    },
+    page: find.ancestor(of: find.byIcon(AppIcons.arrowDown), matching: find.byType(RemoteArea)).first,
+    what: find.byType(Pressable),
+  );
 }

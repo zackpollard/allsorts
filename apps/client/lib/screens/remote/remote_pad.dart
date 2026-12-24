@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/option_menu.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/mouse.dart';
@@ -85,17 +86,25 @@ class _RemotePadState extends State<_RemotePad> {
             style: TextStyles.body.copyWith(color: Palette.textMuted),
           ),
         ),
-        const SizedBox(height: 48),
-        _key(RemoteButton.up, AppIcons.arrowUp),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _key(RemoteButton.left, AppIcons.arrowLeft),
-            _key(RemoteButton.select, AppIcons.check),
-            _key(RemoteButton.right, AppIcons.arrowRight),
-          ],
+        SizedBox(height: Room.of(context).isLow ? 16 : 48),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              children: [
+                _key(RemoteButton.up, AppIcons.arrowUp),
+                Row(
+                  children: [
+                    _key(RemoteButton.left, AppIcons.arrowLeft),
+                    _key(RemoteButton.select, AppIcons.check),
+                    _key(RemoteButton.right, AppIcons.arrowRight),
+                  ],
+                ),
+                _key(RemoteButton.down, AppIcons.arrowDown),
+              ],
+            ),
+          ),
         ),
-        _key(RemoteButton.down, AppIcons.arrowDown),
       ],
     ),
   );
