@@ -14,10 +14,17 @@ import 'harness.dart';
 
 void main() {
   group('startApp', () {
-    Future<TestContext> start(WidgetTester tester, Future<Services> Function(Services services) load) async {
+    Future<TestContext> start(
+      WidgetTester tester,
+      Future<Services> Function(Services services) load, {
+      DeviceKind on = DeviceKind.tv,
+      Size screen = const Size(1200, 675),
+    }) async {
       final ctx = TestContext(tester, {});
+      thisDevice = on;
+      addTearDown(() => thisDevice = DeviceKind.other);
       tester.view
-        ..physicalSize = const Size(1920, 1080)
+        ..physicalSize = screen * 1.6
         ..devicePixelRatio = 1.6;
       addTearDown(tester.view.reset);
       await tester.runAsync(TestContext.loadRealText);
@@ -53,8 +60,6 @@ void main() {
     });
 
     testWidgets('has a button that copies all that at a desk', (tester) async {
-      thisDevice = DeviceKind.computer;
-      addTearDown(() => thisDevice = DeviceKind.other);
       String? copied;
       final messenger = tester.binding.defaultBinaryMessenger
         ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -65,7 +70,11 @@ void main() {
         });
       addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
       var isBroken = true;
-      final ctx = await start(tester, (services) async => isBroken ? throw StateError('no directory') : services);
+      final ctx = await start(
+        tester,
+        on: DeviceKind.computer,
+        (services) async => isBroken ? throw StateError('no directory') : services,
+      );
       expect(find.textContaining('photo'), findsNothing);
 
       await tester.tap(find.text('Copy'));
@@ -76,6 +85,26 @@ void main() {
 
       isBroken = false;
       await ctx.press([left, select]);
+      expect(find.byType(ClientApp), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('can be tried again with a finger, in letters that can be read in a hand', (tester) async {
+      var isBroken = true;
+      final ctx = await start(
+        tester,
+        on: DeviceKind.other,
+        screen: const Size(402, 874),
+        (services) async => isBroken ? throw StateError('no directory') : services,
+      );
+      final message = tester.getRect(find.textContaining('could not start'));
+      expect(message.width, greaterThan(200));
+      await ctx.shoot('start_failure_in_a_hand');
+
+      isBroken = false;
+      await tester.tap(find.text('Try again'));
+      await ctx.settle();
+
       expect(find.byType(ClientApp), findsOneWidget);
       await ctx.finish();
     });

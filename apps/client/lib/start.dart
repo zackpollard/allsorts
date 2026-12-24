@@ -9,6 +9,7 @@ import 'constants.dart';
 import 'i18n.dart';
 import 'input/remote.dart';
 import 'components/button_row.dart';
+import 'components/edges.dart';
 import 'components/message_panel.dart';
 import 'components/spinner.dart';
 import 'components/tv_canvas.dart';
@@ -68,9 +69,8 @@ class _StartFailureState extends State<_StartFailure> {
     child: Column(
       children: [
         Expanded(
-          child: thisDevice == DeviceKind.computer
-              ? _buildAtDesk()
-              : RemoteArea(
+          child: thisDevice == DeviceKind.tv
+              ? RemoteArea(
                   isAutofocused: true,
                   onPress: _onPress,
                   child: const MessagePanel(
@@ -78,7 +78,8 @@ class _StartFailureState extends State<_StartFailure> {
                     action: 'Try again',
                     isFocused: true,
                   ),
-                ),
+                )
+              : _buildWithButtons(),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 40),
@@ -94,14 +95,17 @@ class _StartFailureState extends State<_StartFailure> {
     ),
   );
 
-  Widget _buildAtDesk() => Column(
+  Widget _buildWithButtons() => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     spacing: 20,
     children: [
-      Text(
-        '$appName could not start.\nWhat it says below helps to find out why.',
-        style: TextStyles.heading,
-        textAlign: TextAlign.center,
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Text(
+          '$appName could not start.\nWhat it says below helps to find out why.',
+          style: TextStyles.heading,
+          textAlign: TextAlign.center,
+        ),
       ),
       ButtonRow(
         isAutofocused: true,
@@ -127,7 +131,10 @@ class _Page extends StatelessWidget {
       key: rootBoundary,
       child: ColoredBox(
         color: Palette.background,
-        child: TypefaceScope(child: TvCanvas(child: child)),
+        child: TypefaceScope(
+          // In a hand, a canvas as wide as that of a TV has letters that nobody can read.
+          child: thisDevice == DeviceKind.other ? WithinEdges(child: child) : TvCanvas(child: child),
+        ),
       ),
     ),
   );
