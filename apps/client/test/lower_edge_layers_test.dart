@@ -9,6 +9,7 @@ import 'package:client/components/toasts.dart';
 import 'package:client/icons.dart';
 import 'package:client/input/remote.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -268,6 +269,27 @@ void main() {
       expect(isOnPage(), isTrue);
       await ctx.press([down, select]);
       expect(layers.pressed, ['Libraries']);
+      await ctx.finish();
+    });
+
+    testWidgets('show where they are, and no longer once a finger is used', (tester) async {
+      final (ctx, layers) = await open(tester);
+      final lit = find.byWidgetPredicate(
+        (widget) =>
+            widget is Container && (widget.color ?? (widget.decoration as BoxDecoration?)?.color) == Palette.focus,
+      );
+      await ctx.press([down]);
+      expect(lit, findsOneWidget);
+
+      for (final name in ['First Light', 'Home']) {
+        await ctx.fingers.tap(tester.getCenter(find.text(name)));
+        await ctx.settle();
+        expect(lit, findsNothing);
+      }
+
+      expect(layers.pressed, ['open', 'Home']);
+      await ctx.press([right]);
+      expect(lit, findsOneWidget);
       await ctx.finish();
     });
 
