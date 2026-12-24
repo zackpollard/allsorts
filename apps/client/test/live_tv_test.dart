@@ -12,9 +12,11 @@ import 'package:client/screens/live_tv/guide_view.dart';
 import 'package:client/screens/live_tv/schedule_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
 
@@ -422,6 +424,41 @@ void main() {
       final body = server.bodies('POST', '/LiveTv/SeriesTimers/s1').single! as Map<String, Object?>;
       expect(body['RecordNewOnly'], isTrue);
       expect(body['Priority'], 7);
+      await ctx.finish();
+    });
+
+    testWidgets('has what is planned below the options on a phone, and all of it scrolls', (tester) async {
+      final server = newServer(tester);
+      server.context.server.answers['GET $timersPath'] = newPage([
+        for (var channel = 1; channel <= 12; channel++) newTimer(server, '$channel-2', extra: {'SeriesTimerId': 's1'}),
+      ]);
+      const edges = EdgeInsets.only(top: 24, bottom: 24);
+      final ctx = await server.open(tab: LiveTvTab.series, phone: const Size(360, 640), edges: edges);
+      await ctx.fingers.tap(tester.getCenter(find.text('Night Boat')));
+      await ctx.settle();
+      expectTargets(tester);
+      expect(find.text('Show 12-2').hitTestable(), findsNothing);
+
+      final option = tester.getTopLeft(find.text(t('rule_episodes')));
+      await ctx.fingers.pull(const Offset(180, 500), const Offset(180, 200));
+      await ctx.settle();
+      await ctx.shoot('series-rule');
+      expect(find.text('Show 1-2').hitTestable(), findsOneWidget);
+      if (find.text(t('rule_episodes')).evaluate().isNotEmpty) {
+        expect(tester.getTopLeft(find.text(t('rule_episodes'))).dy, lessThan(option.dy - 200));
+      }
+
+      await ctx.finish();
+    });
+
+    testWidgets('goes from the options to what is planned and back with the keys of a small window', (tester) async {
+      final ctx = await newServer(tester).open(tab: LiveTvTab.series, window: const Size(480, 700));
+      await ctx.press([select]);
+
+      await ctx.press([for (var i = 0; i < 8; i++) down]);
+      expect(highlighted(tester), 'Show 2-2');
+      await ctx.press([up, select]);
+      expect(find.text(t('series_recording_cancel_question', {'name': 'Night Boat'})), findsOneWidget);
       await ctx.finish();
     });
 

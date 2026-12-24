@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/reading_page.dart';
 import '../../components/room.dart';
+import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -58,14 +59,21 @@ class _RulePage extends StatefulWidget {
 class _RulePageState extends State<_RulePage> {
   static const _optionsWidth = 340.0;
 
-  /// The most of a narrow page that these take.
+  /// The most of a page that these take beside the list.
   static const _optionsShare = 0.4;
+
+  /// More than all options take in the largest size. Lists with rows of several heights cannot do without an end.
+  static const _mostHeight = 4000.0;
+
+  /// Before the title and the first letter of each option.
+  static const _inset = 16.0;
 
   /// How many episodes to keep. Zero keeps all of them.
   static const _counts = [0, 1, 2, 3, 5, 10, 15, 20, 30, 40, 50];
 
   late final LiveTv _liveTv = SessionScope.of(context).liveTv;
   final _options = FocusNode();
+  final _optionsKey = GlobalKey();
   final _list = FocusNode();
   late List<SettingRow> _rows = _newRows();
 
@@ -84,11 +92,15 @@ class _RulePageState extends State<_RulePage> {
     super.dispose();
   }
 
+  /// Too little of the list would be left beside the options, so these are above it, and scroll away with it.
+  bool get _isAbove => Room.of(context).isNarrow;
+
   bool _onPress(RemotePress press) {
+    final (toList, toOptions) = _isAbove ? (RemoteKey.down, RemoteKey.up) : (RemoteKey.right, RemoteKey.left);
     switch (press.key) {
-      case RemoteKey.right when _options.hasFocus && widget.timers.isNotEmpty:
+      case final key when key == toList && _options.hasFocus && widget.timers.isNotEmpty:
         _list.requestFocus();
-      case RemoteKey.left when _list.hasFocus && _liveTv.canRecord:
+      case final key when key == toOptions && _list.hasFocus && _liveTv.canRecord:
         _options.requestFocus();
       case _:
         return false;
@@ -153,47 +165,76 @@ class _RulePageState extends State<_RulePage> {
   }
 
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    canFocus: false,
-    onPress: _onPress,
-    child: Padding(
-      padding: EdgeInsetsDirectional.only(
-        top: Room.of(context).titleTop,
-        start: Room.marginsOf(context, inset: 16).start,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: EdgeInsetsDirectional.only(start: 16, end: Room.marginsOf(context).end, bottom: 18),
-            child: Text(widget.rule.name ?? '', style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 30,
-              children: [
-                SizedBox(
-                  width: min(_optionsWidth, MediaQuery.sizeOf(context).width * _optionsShare),
-                  child: _liveTv.canRecord ? SettingList(rows: _rows, focusNode: _options) : _facts(),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(end: Room.marginsOf(context, inset: TimerRows.inset).end),
-                    child: _timers(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) =>
+      RemoteArea(canFocus: false, onPress: _onPress, child: _isAbove ? _buildAbove() : _buildBeside());
+
+  Widget _buildBeside() => Padding(
+    padding: EdgeInsetsDirectional.only(
+      top: Room.of(context).titleTop,
+      start: Room.marginsOf(context, inset: _inset).start,
     ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: _inset, end: Room.marginsOf(context).end, bottom: 18),
+          child: Text(widget.rule.name ?? '', style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 30,
+            children: [
+              SizedBox(width: min(_optionsWidth, MediaQuery.sizeOf(context).width * _optionsShare), child: _settings()),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsetsDirectional.only(end: Room.marginsOf(context, inset: TimerRows.inset).end),
+                  child: _timers(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildAbove() {
+    final head = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(_inset, Room.of(context).titleTop, _inset, 12),
+          child: Text(widget.rule.name ?? '', style: TextStyles.title, maxLines: 3, overflow: TextOverflow.ellipsis),
+        ),
+        // The list below goes on under the lower edge, and these do not.
+        MediaQuery.removeViewPadding(
+          context: context,
+          removeBottom: true,
+          child: LimitedBox(maxHeight: _mostHeight, child: _settings()),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(_inset, 24, _inset, 8),
+          child: Text(t('schedule'), style: TextStyles.heading),
+        ),
+      ],
+    );
+    return Padding(
+      padding: Room.marginsOf(context, inset: _inset),
+      child: widget.timers.isEmpty
+          ? SingleChildScrollView(child: Column(children: [head, _timers()]))
+          : ListHead(head: head, child: _timers()),
+    );
+  }
+
+  Widget _settings() => KeyedSubtree(
+    key: _optionsKey,
+    child: _liveTv.canRecord ? SettingList(rows: _rows, focusNode: _options) : _facts(),
   );
 
   /// For those who may not change anything.
   Widget _facts() => Padding(
-    padding: const EdgeInsetsDirectional.only(start: 16),
+    padding: const EdgeInsetsDirectional.only(start: _inset),
     child: FactList(
       labelWidth: 110,
       facts: [
