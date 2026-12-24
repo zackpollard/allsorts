@@ -1168,7 +1168,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The next version takes the place of the file, and everybody stays signed in. Whoever removes the file and two folders, which the README names, has nothing of it left.
 - About has the licences of everything in the file, also of what opens it.
 
-**Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then again with `--appimage-extract-and-run`. Remove it as the README says, and search the home folder for `allsorts`.
+**Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then in the other way that the README has for that. Remove it as the README says, and search the home folder for `allsorts` and `/tmp` for `appimage`.
 
 ## When something goes wrong
 

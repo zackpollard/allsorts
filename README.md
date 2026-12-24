@@ -51,7 +51,9 @@ To have it in the menu of your desktop, open the file with [Gear Lever](https://
 
 Put the next version in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/io.github.zackpollard.allsorts`, and pictures it has kept in `~/.cache/io.github.zackpollard.allsorts`. If you used Gear Lever, remove the app there first.
 
-If nothing happens when you open it, open it in a terminal: it says what is missing. "Cannot mount AppImage" means that FUSE is missing. Install the package `fuse3`, or start the app with `--appimage-extract-and-run`, which takes a little longer each time.
+If nothing happens when you open it, open it in a terminal: it says what is missing. "Cannot mount AppImage" means that FUSE is missing: install the package `fuse3`.
+
+If you cannot install that, open a terminal in the folder with the file, and start it once with `--appimage-extract`. That makes a folder `squashfs-root`, and `AppRun` in there opens the app. The file is no longer needed then. To remove the app, or before you do the same with the next version, delete that folder.
 
 ## When something is wrong
 
