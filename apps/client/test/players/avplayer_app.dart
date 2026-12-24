@@ -1,0 +1,110 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:client/platform/ios/ios_player.dart';
+import 'package:client/platform/shared/video_hole.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../harness.dart';
+import 'device_videos.dart';
+import 'player_promises.dart';
+import 'video_server.dart';
+
+/// Tries Apple's player on a simulated device, as an app of its own that `tool/test_ios_player.sh` puts there, and prints
+/// how it goes.
+void main() {
+  runZoned(
+    () => unawaited(_try()),
+    zoneSpecification: ZoneSpecification(
+      // What is printed goes to the log of the device otherwise.
+      print: (_, _, _, line) {
+        stdout.writeln(line);
+        if (line.endsWith('All tests passed!') || line.endsWith('Some tests failed.')) {
+          exit(0);
+        }
+      },
+    ),
+  );
+}
+
+Future<void> _try() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final sut = IosPlayer(MemoryLogger());
+  runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape));
+  final videos = await fetchVideos();
+
+  describePlayer(() async => sut, videos: videos, kind: 'mp4');
+
+  group('AVPlayer', () {
+    late VideoServer server;
+    setUp(() async => server = await VideoServer.start(videos));
+    tearDown(() => server.close());
+
+    Future<PlayerSession> open(String name, {bool isGrowing = false, bool hasSound = false, Duration? start}) async {
+      final session = await sut.open(
+        server.find(name),
+        isGrowing: isGrowing,
+        picture: (aspectRatio: null, frameRate: null),
+        hasSound: hasSound,
+      );
+      addTearDown(session.close);
+      await session.prepare(start: start);
+      return session;
+    }
+
+    Matcher isRefused() => throwsA(isA<PlayerException>().having((error) => error.isRefusal, 'isRefusal', isTrue));
+
+    for (final name in ['unheard.mp4', 'undeclared.mp4']) {
+      test('refuses a film like $name whose sound it cannot decode, rather than play it silently', () async {
+        await expectLater(open(name, hasSound: true), isRefused());
+      });
+    }
+
+    test('refuses a film that it says it can decode, when no picture comes of it', () async {
+      await expectLater(open('dark.mp4'), isRefused());
+    });
+
+    test('begins where it was told to in what is still being made', () async {
+      server.pieces = 8;
+      final session = await open('live.m3u8', isGrowing: true, start: const Duration(milliseconds: 2500));
+
+      final place = await session.getPosition();
+
+      expect((place.inMilliseconds - 2500).abs(), lessThan(100));
+    });
+
+    test('goes no further than there is of a video that is still being made', () async {
+      final session = await open('live.m3u8', isGrowing: true);
+      await session.play();
+
+      await session.seek(const Duration(hours: 1)).timeout(const Duration(seconds: 5));
+
+      expect(await session.getPosition(), lessThan(const Duration(seconds: 4)));
+    });
+
+    test('waits for a video that has stopped growing, and goes on with it', () async {
+      final session = await open('live.m3u8', isGrowing: true);
+      final events = <PlayerEvent>[];
+      session.events.listen(events.add);
+      await session.play();
+
+      await Future<void>.delayed(const Duration(seconds: 12));
+      expect(await session.getPosition(), lessThan(const Duration(seconds: 4)));
+      server.pieces = 8;
+      await Future<void>.delayed(const Duration(seconds: 4));
+
+      expect(await session.getPosition(), greaterThan(const Duration(seconds: 4)));
+      expect(events, isEmpty);
+    });
+
+    test('shows a picture as soon as it is ready, and none once it is closed', () async {
+      final session = await open('film.mp4');
+      expect(sut.pictureSize.value, const Size(320, 180));
+
+      await session.close();
+      expect(sut.pictureSize.value, isNull);
+    });
+  });
+}
