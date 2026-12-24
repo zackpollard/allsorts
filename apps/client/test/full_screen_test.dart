@@ -129,29 +129,85 @@ void main() {
     await ctx.finish();
   });
 
-  group('WindowFullScreen', () {
+  group('the window of a computer', () {
     const channel = MethodChannel('client/full_screen');
     final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    final wishes = <Object?>[];
 
-    test('asks the window, and goes by what it says', () async {
-      final calls = <MethodCall>[];
+    setUp(() {
+      wishes.clear();
       messenger.setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
+        wishes.add(call.arguments);
         return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    });
+
+    Future<void> say({required bool isOn}) => messenger.handlePlatformMessage(
+      channel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('isOn', isOn)),
+      (_) {},
+    );
+
+    test('is asked, and says itself how it is', () async {
       final sut = WindowFullScreen()..toggle();
       await Future<void>.delayed(Duration.zero);
-      expect(calls.map((call) => (call.method, call.arguments)), [('set', true)]);
+      expect(wishes, [true]);
       expect(sut.isOn.value, isFalse);
 
-      await messenger.handlePlatformMessage(
-        channel.name,
-        const StandardMethodCodec().encodeMethodCall(const MethodCall('isOn', true)),
-        (_) {},
-      );
+      await say(isOn: true);
 
       expect(sut.isOn.value, isTrue);
+    });
+
+    group('that a Mac has closed in full screen', () {
+      late WindowFullScreen screen;
+
+      Future<TestContext> start(WidgetTester tester) async {
+        final ctx = TestContext(tester, const {});
+        await ctx.begin(window: _window);
+        ctx.platform.setWindow(isThere: true);
+        ctx.platform.fullScreen = screen = WindowFullScreen(hasWindow: ctx.platform.hasWindow);
+        await ctx.openApp();
+        return ctx;
+      }
+
+      /// macOS says so just as if someone had left full screen.
+      Future<void> close(TestContext ctx) async {
+        ctx.platform.setWindow(isThere: false);
+        await say(isOn: false);
+        await ctx.settle();
+      }
+
+      testWidgets('comes back as a window after the video that began it', (tester) async {
+        final ctx = await start(tester);
+        await ctx.play(newFilm(1));
+        await say(isOn: true);
+
+        await close(ctx);
+        await ctx.session.player.stop();
+        await ctx.settle();
+
+        expect(wishes, [false]);
+        expect(screen.isOn.value, isFalse);
+        await ctx.finish();
+      });
+
+      testWidgets('stays so after a video that came later', (tester) async {
+        final ctx = await start(tester);
+        await say(isOn: true);
+        await ctx.play(newFilm(1));
+
+        await close(ctx);
+        await say(isOn: true);
+        ctx.platform.setWindow(isThere: true);
+        await ctx.session.player.stop();
+        await ctx.settle();
+
+        expect(wishes, isEmpty);
+        expect(screen.isOn.value, isTrue);
+        await ctx.finish();
+      });
     });
   });
 }

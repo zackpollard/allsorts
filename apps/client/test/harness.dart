@@ -441,7 +441,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   final Observable<Rect?> windowButtons = Observable(null);
 
   @override
-  FakeFullScreen? fullScreen;
+  FullScreen? fullScreen;
 
   @override
   FakeScreenCare? screenCare;

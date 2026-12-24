@@ -20,7 +20,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   ComputerPlatform({required this.computer, required KeptFiles files, required HttpClient http})
     : store = files.store,
       _cache = files.cache,
-      _http = http;
+      _http = http {
+    fullScreen = WindowFullScreen(hasWindow: hasWindow);
+  }
 
   /// The name of the computer without the network it is in, as most routers add one.
   static String nameDevice(String host, {required String system}) => switch (host.split('.').first) {
@@ -66,7 +68,7 @@ abstract class ComputerPlatform implements ClientPlatform {
   final Observable<Rect?> windowButtons = Observable(null);
 
   @override
-  final FullScreen fullScreen = WindowFullScreen();
+  late final FullScreen fullScreen;
 
   @override
   ScreenCare? get screenCare => null;
