@@ -548,6 +548,30 @@ void main() {
     });
   });
 
+  group('the library with a place of its own', () {
+    const tv = BaseItemDto({'Id': 'tv', 'Name': 'Live TV', 'CollectionType': 'livetv'});
+    const music = BaseItemDto({'Id': 'music', 'Name': 'Music', 'CollectionType': 'music'});
+
+    for (final (reason, views, expected) in [
+      ('is what is on TV', [films, music, tv], tv),
+      ('is music without TV', [films, series, music], music),
+      ('is the first one without either', [series, films], series),
+      ('is none where there are none', <BaseItemDto>[], null),
+    ]) {
+      test(reason, () => expect(newContext().sut.thirdPlaceIn(views), expected));
+    }
+
+    test('is the one that was chosen, for as long as it is there', () {
+      final ctx = newContext();
+
+      ctx.preferences.thirdPlace.value = 'films';
+
+      expect(ctx.sut.thirdPlaceIn(const [tv, series, films]), films);
+      expect(ctx.sut.thirdPlaceIn(const [tv, series]), tv);
+      expect(ctx.sut.thirdPlaceIn(const [tv, series, films]), films);
+    });
+  });
+
   test('has the rows of someone the server could not tell about at first', () async {
     final context = newContext(
       sections: const {'homesection0': 'livetv'},

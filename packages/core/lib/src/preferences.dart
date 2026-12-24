@@ -294,6 +294,7 @@ class PersonPreferences {
         write: (rows) => [for (final row in rows) row.toJson()],
       ),
       hasSuggestions = Setting.flag(store, '$accountId/home_suggestions', initial: false),
+      thirdPlace = Setting.code(store, '$accountId/third_place'),
       suggestions = Setting.json(
         store,
         '$accountId/suggestions',
@@ -408,6 +409,9 @@ class PersonPreferences {
 
   /// Whether the home screen has suggestions under its other rows.
   final Setting<bool> hasSuggestions;
+
+  /// The library beside the home screen where there is room for only one. Null for what [Home.thirdPlaceIn] picks.
+  final Setting<String?> thirdPlace;
 
   /// See [HomeSuggestions].
   final Setting<KeptSuggestions> suggestions;

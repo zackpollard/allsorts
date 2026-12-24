@@ -159,6 +159,16 @@ class Home {
   /// people who may no longer see it, and what is new anywhere for one that is gone.
   List<BaseItemDto>? get keptViews => _kept.read();
 
+  /// The one of these libraries that has a place of its own where there is room for only one. What is on TV and music
+  /// come first for someone who never chose, or whose choice is gone. Null without any library.
+  BaseItemDto? thirdPlaceIn(List<BaseItemDto> views) {
+    BaseItemDto? find(bool Function(BaseItemDto view) test) => views.where(test).firstOrNull;
+    return find((view) => view.id == _preferences.thirdPlace.value) ??
+        find((view) => view.collectionType == CollectionType.livetv) ??
+        find((view) => view.collectionType == CollectionType.music) ??
+        views.firstOrNull;
+  }
+
   /// Asks which libraries there are, and shows the rows for them.
   Future<List<BaseItemDto>> loadViews() async {
     final attempt = ++_attempt;

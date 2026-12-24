@@ -70,6 +70,7 @@ class FollowingSettings implements KeyValueStore {
     'text_size',
     'theme_songs',
     'theme_videos',
+    'third_place',
     'two_columns',
     'typeface',
   };
