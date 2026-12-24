@@ -409,6 +409,59 @@ void main() {
       });
     }
 
+    for (final (what, isPermitted, goAway, isAsked) in <(String, bool, void Function(WidgetTester), bool)>[
+      (
+        'the system took nothing and asked nothing',
+        true,
+        (_) => installer.answer.complete(InstallProblem.failed),
+        true,
+      ),
+      (
+        'the question of the system lay over the app',
+        true,
+        (tester) {
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          installer.answer.complete(InstallProblem.declined);
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        },
+        true,
+      ),
+      (
+        'the settings lay beside the app',
+        false,
+        (tester) => [
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ].forEach(tester.binding.handleAppLifecycleStateChanged),
+        true,
+      ),
+      ('the settings are what somebody went to', false, (_) {}, false),
+      ('the question of the system is what hid the app', true, (_) {}, false),
+    ]) {
+      testWidgets('and ${isAsked ? 'a' : 'no'} PIN is asked for afterwards when $what', (tester) async {
+        final ctx = await openOffered(tester);
+        final accounts = ctx.services.accounts;
+        await accounts.update(accounts.active.value!, (known) => known.copyWith(pin: () => '1234'));
+        installer.isOwnerWilling = isPermitted;
+        await ctx.press([select, if (!isPermitted) select]);
+        expect(installer.log.last, isPermitted ? 'install' : 'ask');
+
+        goAway(tester);
+        await ctx.settle();
+        hideApp(tester);
+        await ctx.settle(const Duration(minutes: 2));
+        if (!installer.answer.isCompleted) {
+          installer.answer.complete(InstallProblem.declined);
+          await ctx.settle();
+        }
+        showApp(tester);
+        await ctx.settle();
+
+        expect(accounts.active.value, isAsked ? isNull : isNotNull);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('at another try, after the line broke', (tester) async {
       final ctx = await openOffered(tester);
       final bytes = ctx.releases!.bytes;

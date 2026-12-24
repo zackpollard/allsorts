@@ -180,7 +180,8 @@ class AccountStore {
   /// This app opens another one now, for whoever is watching. They come back from there.
   void sendAway() => _sentAway = _now();
 
-  /// The other app did not open, so whoever leaves now, or has left meanwhile, went by themselves.
+  /// The other app did not open, or they are back from it. So whoever leaves now, or has left meanwhile, went by
+  /// themselves.
   void keepHere() {
     _sentAway = null;
     _isOnErrand = false;

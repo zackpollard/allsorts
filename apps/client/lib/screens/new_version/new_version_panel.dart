@@ -42,7 +42,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
     // The settings of a TV lie beside the app, which never goes out of sight then.
     _lifecycle = AppLifecycleListener(onResume: () => unawaited(_versions.comeBack()));
     // Whoever said that they want it need not say so again, as long as they are still here.
-    _stop = _versions.step.listen((step) => step is VersionReady && _isWaitedFor ? _finish() : null);
+    _stop = _versions.step.listen((step) => step is VersionReady && _isWaitedFor ? unawaited(_finish()) : null);
     if (_versions.step.value == null) {
       _versions.noteSaid();
     }
@@ -64,10 +64,13 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
 
   void _install() => unawaited(_versions.install());
 
-  /// The system may ask about it in front of this app.
-  void _finish() {
+  /// The system may ask about it in front of this app, or say no without a question.
+  Future<void> _finish() async {
     _services.accounts.sendAway();
-    unawaited(_versions.finish());
+    await _versions.finish();
+    if (_isAppInFront) {
+      _services.accounts.keepHere();
+    }
   }
 
   Future<void> _openPermitPage() async {
@@ -139,7 +142,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
       t('new_version_ready', _names(release)),
       detail: t('new_version_closes', {'app': appName}),
       actions: [
-        RowAction(label: t('install'), onSelect: _finish),
+        RowAction(label: t('install'), onSelect: () => unawaited(_finish())),
         _later,
       ],
     ),

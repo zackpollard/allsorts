@@ -79,6 +79,11 @@ class Running with WidgetsBindingObserver {
   @override
   void didChangeLocales(List<Locale>? locales) => unawaited(loadStrings(session.value?.preferences.reading));
 
+  /// Whoever is in front of the app is with no other one, also when that lay beside it or over it and never hid it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed ? services.accounts.keepHere() : null;
+
   /// Behind another window it still counts as in sight.
   void _onHide() {
     if (services.platform.whileHidden != WhileHidden.everything) {
