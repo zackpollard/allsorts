@@ -317,7 +317,23 @@ void main() {
       expect((shown(sut), sut.place.value.time), ('a2', null));
     });
 
-    test('shows more time where there is room, and keeps what someone is on in it', () async {
+    test('keeps the highlight in it when fewer channels fit', () async {
+      final sut = await openMany();
+      sut
+        ..point(5)
+        ..fit(rows: 6.1);
+      expect((sut.top, sut.place.value.row), (0, 5));
+
+      sut.fit(rows: 4.5);
+      expect((sut.top, sut.place.value.row), (3, 5));
+      sut
+        ..point(7)
+        ..fit(rows: 4.5);
+
+      expect((sut.top, sut.place.value.row), (3, 7), reason: 'the size is the same, so nothing moves');
+    });
+
+    test('shows as much time as there is room for, and keeps what someone is on in it', () async {
       final (ctx: _, :sut) = await open();
       sut
         ..end = at(18)
@@ -329,7 +345,13 @@ void main() {
       expect((shown(sut), sut.place.value.start), ('a5', at(14)));
       sut.fit(rows: 3, span: const Duration(hours: 1));
 
-      expect((shown(sut), sut.place.value.start), ('a4', at(14)));
+      expect((shown(sut), sut.place.value.start), ('a5', at(15, 30)));
+      sut
+        ..fit(rows: 3, span: const Duration(hours: 4))
+        ..point(0)
+        ..fit(rows: 3, span: const Duration(hours: 1));
+
+      expect(sut.place.value.start, at(14), reason: 'the channel itself is always in view');
     });
   });
 

@@ -90,10 +90,17 @@ class GuideCursor {
 
   /// Another size of the screen, or of what is on it.
   void fit({required double rows, Duration span = guideSpan}) {
+    final hasOtherRows = rows != _rows;
     _rows = rows;
+    if (hasOtherRows && place.value.top != null && !_isInView(place.value.row)) {
+      place.value = place.value.copyWith(top: () => null);
+    }
     if (span != _span) {
       _span = span;
-      final start = limit(place.value.start);
+      final GuidePlace(start: old, :isOnChannel) = place.value;
+      final highlit = isOnChannel ? null : cell?.start;
+      final isPast = highlit != null && !highlit.isBefore(limit(old).add(span));
+      final start = limit(isPast ? _floor(highlit).subtract(guideStep) : old);
       place.value = place.value.copyWith(start: start, time: () => _timeInView(channelId, start));
     }
   }
@@ -101,6 +108,9 @@ class GuideCursor {
   /// The first channel in view. That of the highlight is in the middle, unless that goes past an end or a hand has
   /// moved the view.
   double get top => limitTop(place.value.top ?? (place.value.row - rows.floor() ~/ 2).toDouble());
+
+  /// All of it.
+  bool _isInView(int row) => row >= top && row + 1 <= top + rows;
 
   double limitTop(double top) => top.clamp(0, max(0, _total - rows.floor())).toDouble();
 
@@ -180,8 +190,7 @@ class GuideCursor {
     final hasMoved = next != place.value.row;
     _wanted = _guide.channels.value[next]?.id;
     if (hasMoved) {
-      final isInView = next >= top && next + 1 <= top + rows;
-      place.value = place.value.copyWith(row: next, top: isInView ? null : () => null);
+      place.value = place.value.copyWith(row: next, top: _isInView(next) ? null : () => null);
     }
     return hasMoved;
   }
